@@ -26,6 +26,7 @@
     "how": "運作方式"
   },
   "e": {
+    "d1128c": "<b>沒有空的 Fly Box。</b>最小的獎品現在是 10,000 $FLYAI。盒子裡有：5 個 Bullas、4 個 Waifus、4 個 Enjoyoors、2 個 Ruyui、1 個 Bad Bunnz、Trader Flies、白名單名額，以及每售出一個盒子就獲得 40% 的頭獎。<a href=\"/traderflies/boxes\">買一個盒子</a>",
     "d1128b": "<b>又銷毀了 5M $FLYAI。</b>累計銷毀 56.6M（5.66%）；總供應量現在是 943,395,364。",
     "d1128a": "<b>Fly Boxes 來了。</b>Robinhood Chain 上的密封禮物盒：質押者已免費獲得，任何人都可以 $10 鑄造（USDG、ETH 或 $FLYAI；質押 40 萬以上享 8 折），12 月 12 日前可交易。之後開啟：$FLYAI、獎池 USDG、Trader Flies、合作 NFT，或唯一的頭獎。<a href=\"/traderflies/boxes\">取得盒子</a>",
     "d1124a": "<b>交易排行榜第 5 賽季。</b>新獎金：500,000 / 250,000 / 100,000 $FLYAI，發放到得獎者的 Trader Fly 中並鎖定 14 天。排行榜現在由我們的伺服器計算，關聯錢包（彼此直接轉過 $FLYAI，或由同一個錢包注資）之間的交易不計入，關聯錢包只能得獎一次。<a href=\"/traderflies/market#leaderboard\">頂尖交易者</a>",

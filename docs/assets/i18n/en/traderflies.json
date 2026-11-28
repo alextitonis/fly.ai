@@ -3030,9 +3030,10 @@
       "mDiscountStake": "Stake {amount}+ $FLYAI for {pct}% off.",
       "soonTitle": "Santa's gifts arrive soon",
       "jpTitle": "The jackpot: one box in all",
-      "jpWhat": "{usd} + {flyai} $FLYAI and a rare Trader Fly. It grows with every box sold.",
+      "jpWhat": "{usd} + {flyai} $FLYAI and a rare Trader Fly. 40% of every box sold goes into the jackpot.",
       "jpHow": "Nobody knows which box it is, not even us: when the sale ends, the hash of a future block on Robinhood Chain shuffles every box's prize. It can be one you got for free.",
-      "canBe": "Every box holds one of these. Which one is a mystery until it opens."
+      "canBe": "Every box holds one of these. Which one is a mystery until it opens.",
+      "minPrize": "No empty boxes: the smallest prize is 10,000 $FLYAI."
     },
     "tier": {
       "Jackpot": "Jackpot",

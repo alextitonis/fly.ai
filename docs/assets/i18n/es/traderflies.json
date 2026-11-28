@@ -3008,9 +3008,10 @@
       "mDiscountStake": "Stakea {amount}+ $FLYAI para un {pct}% de descuento.",
       "soonTitle": "Los regalos de Papá Noel llegan pronto",
       "jpTitle": "El premio gordo: una sola caja",
-      "jpWhat": "{usd} + {flyai} $FLYAI y una Trader Fly rara. Crece con cada caja vendida.",
+      "jpWhat": "{usd} + {flyai} $FLYAI y una Trader Fly rara. El 40% de cada caja vendida va al premio gordo.",
       "jpHow": "Nadie sabe cuál es, ni siquiera nosotros: cuando termina la venta, el hash de un bloque futuro de Robinhood Chain reparte los premios de todas las cajas. Puede ser una que recibiste gratis.",
-      "canBe": "Cada caja guarda uno de estos. Cuál es un misterio hasta que se abre."
+      "canBe": "Cada caja guarda uno de estos. Cuál es un misterio hasta que se abre.",
+      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 10.000 $FLYAI."
     },
     "tier": {
       "Jackpot": "Premio mayor",
