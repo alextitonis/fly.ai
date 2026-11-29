@@ -328,8 +328,21 @@
     return li;
   }
 
+  let xpWiredAt = 0, xpWatch = false;
   function wireAccount(nav) {
     wireXp(nav);
+    xpWiredAt = Date.now();
+    // 2026-11-29: the ring only read XP on page load, so a tab left open across a level-up kept the old level
+    // (a holder saw 12 next to a "You reached XP level 13" bell note). Re-read it when the tab comes back after 5 min.
+    if (!xpWatch) {
+      xpWatch = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible" || Date.now() - xpWiredAt < 300_000) return;
+        xpWiredAt = Date.now();
+        const n = document.querySelector('nav[aria-label="Main"]');
+        if (n && n.querySelector("li.acct .acct-btn")) wireXp(n, true);
+      });
+    }
     const li = nav.querySelector("li.acct");
     if (!li) return;
     if (li.dataset.signin) {
