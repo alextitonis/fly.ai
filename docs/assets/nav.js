@@ -328,7 +328,9 @@
     return li;
   }
 
-  let xpWiredAt = 0, xpWatch = false;
+  // var, not let (2026-11-30): wireAccount runs above this line (the page's first wiring), and a let here threw
+  // "Cannot access 'xpWiredAt' before initialization" - the account, XP and quests never drew on any page
+  var xpWiredAt, xpWatch;
   function wireAccount(nav) {
     wireXp(nav);
     xpWiredAt = Date.now();
