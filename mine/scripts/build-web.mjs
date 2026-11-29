@@ -29,7 +29,9 @@ const CONNECTOME = process.env.MINE_CONNECTOME ?? "/simulation/connectome";
 // Reown (WalletConnect) project id: public, it ships in the page anyway; only listed domains can use it
 // 2026-11-29: Reown refused 330e75825d85bf92782cfe559e12bd63 (403 on project-limits: the shared Sign in found no wallets,
 // "I can't connect to the site"); the Trader Flies app's id (flytrade/web/src/wallet.ts) works on the same domains
-const WC_PROJECT_ID = process.env.MINE_WC_PROJECT_ID ?? "cef28742a48f04534ae188bccd21c43a";
+// 2026-11-30: its own project again (sharing the app's let the two WalletConnect kits on one page overwrite each other's
+// session: "when I sign in I don't see it")
+const WC_PROJECT_ID = process.env.MINE_WC_PROJECT_ID ?? "957701233149ae473d962ce2768f6cd7";
 // this build's id: open mining pages compare it with <out>/version.json and reload into a newer build (web/app.ts)
 const BUILD = (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 12) || `t${Date.now()}`;
 
