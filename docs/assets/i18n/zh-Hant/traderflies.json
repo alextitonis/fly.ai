@@ -3117,7 +3117,9 @@
         "back": "已退款"
       },
       "practiceLine": "練習點數 {credits} · {w}–{l} · 最佳連勝 {s}",
-      "creditsUnit": "點數"
+      "creditsUnit": "點數",
+      "nameFromProfile": "排行榜上顯示你的 fly.ai 個人名稱。",
+      "nameSignIn": "在上方登入即可在排行榜顯示你的 fly.ai 名稱。"
     },
     "up": "漲",
     "down": "跌",
@@ -3226,6 +3228,10 @@
       "sent": "已送出。約一分鐘後鏈上檢查完成，市場即開放（或退還保證金）。",
       "badOutcomes": "需要 2 到 8 個不同結果。",
       "badTimes": "請檢查時間：下注截止須早於結果時間且在未來。"
+    },
+    "flies": {
+      "in": "參與的蒼蠅：",
+      "on": "押 {side}"
     }
   }
 }

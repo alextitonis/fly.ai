@@ -3119,7 +3119,9 @@
         "back": "devuelta"
       },
       "practiceLine": "{credits} créditos de práctica · {w}–{l} · mejor racha {s}",
-      "creditsUnit": "créditos"
+      "creditsUnit": "créditos",
+      "nameFromProfile": "Tu nombre en la tabla es el de tu perfil de fly.ai.",
+      "nameSignIn": "Inicia sesión arriba para mostrar tu nombre de fly.ai en la tabla."
     },
     "up": "Sube",
     "down": "Baja",
@@ -3228,6 +3230,10 @@
       "sent": "Enviado. La revisión corre en un minuto y luego se abre el mercado (o vuelve la fianza).",
       "badOutcomes": "De 2 a 8 resultados distintos.",
       "badTimes": "Revisa las horas: las apuestas deben cerrar antes del resultado y en el futuro."
+    },
+    "flies": {
+      "in": "Moscas dentro:",
+      "on": "a {side}"
     }
   }
 }

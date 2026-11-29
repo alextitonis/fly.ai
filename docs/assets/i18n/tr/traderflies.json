@@ -3111,7 +3111,9 @@
         "back": "iade"
       },
       "practiceLine": "{credits} alıştırma kredisi · {w}–{l} · en iyi seri {s}",
-      "creditsUnit": "kredi"
+      "creditsUnit": "kredi",
+      "nameFromProfile": "Tablodaki adın fly.ai profil adın.",
+      "nameSignIn": "Tabloda fly.ai adının görünmesi için yukarıdan giriş yap."
     },
     "err": {
       "minIs": "En küçük bahis ücretten sonra {min} $FLYAI.",
@@ -3150,6 +3152,10 @@
       "sent": "Gönderildi. Kontrol yaklaşık bir dakikada biter, sonra piyasa açılır (ya da teminat geri gelir).",
       "badOutcomes": "2 ile 8 farklı sonuç.",
       "badTimes": "Saatleri kontrol et: bahis sonuçtan önce ve gelecekte kapanmalı."
+    },
+    "flies": {
+      "in": "Sinekler:",
+      "on": "{side} tarafında"
     }
   }
 }

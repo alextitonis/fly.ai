@@ -3117,7 +3117,9 @@
         "back": "환불"
       },
       "practiceLine": "연습 크레딧 {credits} · {w}–{l} · 최고 연승 {s}",
-      "creditsUnit": "크레딧"
+      "creditsUnit": "크레딧",
+      "nameFromProfile": "순위표 이름은 fly.ai 프로필 이름입니다.",
+      "nameSignIn": "위에서 로그인하면 순위표에 fly.ai 이름이 표시됩니다."
     },
     "up": "상승",
     "down": "하락",
@@ -3226,6 +3228,10 @@
       "sent": "보냈습니다. 약 1분 뒤 검사가 끝나면 마켓이 열립니다 (또는 보증금이 돌아옵니다).",
       "badOutcomes": "서로 다른 결과 2~8개.",
       "badTimes": "시간을 확인하세요: 베팅 마감은 결과보다 앞서고 미래여야 합니다."
+    },
+    "flies": {
+      "in": "참여한 파리:",
+      "on": "{side}"
     }
   }
 }

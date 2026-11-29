@@ -3119,7 +3119,9 @@
         "back": "refunded"
       },
       "practiceLine": "{credits} practice credits · {w}–{l} · best streak {s}",
-      "creditsUnit": "credits"
+      "creditsUnit": "credits",
+      "nameFromProfile": "Your name on the board is your fly.ai profile name.",
+      "nameSignIn": "Sign in above to show your fly.ai name on the board."
     },
     "up": "Up",
     "down": "Down",
@@ -3228,6 +3230,10 @@
       "sent": "Sent. The check runs on chain in about a minute, then the market opens (or the bond comes back).",
       "badOutcomes": "2 to 8 different outcomes.",
       "badTimes": "Check the times: betting must close before the result, in the future."
+    },
+    "flies": {
+      "in": "Flies in:",
+      "on": "on {side}"
     }
   }
 }
