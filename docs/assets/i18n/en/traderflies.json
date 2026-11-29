@@ -1355,7 +1355,11 @@
       "take_profit": "take profit",
       "panic_sell": "sell",
       "deposit": "lend",
-      "redeem": "back"
+      "redeem": "back",
+      "bet": "bet",
+      "won": "won",
+      "lost": "lost",
+      "refund": "refund"
     },
     "empty": "This fly's wallet is empty. Fund it and it starts trading on the next 5-minute bar.",
     "emptySol": "This fly trades its Solana money (above). Its Robinhood Chain wallet is empty: fund it to trade here too.",
@@ -1511,6 +1515,9 @@
       "stockgap": {
         "title": "Stock gap",
         "blurb": "Buys a stock token when it trades under the real share price on the US market, and sells once the gap has closed. Only in the US morning session, only in deep pools."
+      },
+      "buzz": {
+        "title": "Buzz bets"
       }
     },
     "params": {
@@ -3059,7 +3066,7 @@
     "sub": "Up or down? Make the call on live prices, beat the crowd, and beat a real fruit fly brain.",
     "practiceOnly": "In your region Buzz is practice only: free Blitz rounds with practice credits, which have no value.",
     "tab": {
-      "blitz": "Blitz · practice",
+      "blitz": "Blitz",
       "rounds": "Rounds",
       "markets": "Markets"
     },
@@ -3071,7 +3078,8 @@
       "risk": "I can lose what I bet. Pools pay out in $FLYAI, whose price moves.",
       "oracle": "Results come from public prices (price markets) or three independent AI judges with a dispute window; unclear results are refunded.",
       "agree": "I agree",
-      "continue": "Continue"
+      "continue": "Continue",
+      "balance": "Money I add to my Buzz balance is held by Buzz until I withdraw it."
     },
     "blitz": {
       "credits": "Practice credits",
@@ -3093,7 +3101,25 @@
       "leaders": "Leaderboard",
       "noLeaders": "Play 5 rounds to get on the board.",
       "namePlaceholder": "Your name on the board",
-      "saveName": "Save"
+      "saveName": "Save",
+      "money": "Money",
+      "practiceMode": "Practice",
+      "moneyNeedsBalance": "Sign in and add money above to make money calls. Practice is free.",
+      "moneyClosed": "Money calls are paused for a moment. Practice is open.",
+      "vsLock": "vs ${price} at lock",
+      "stakeLine": "{stake} {unit} · a win pays {win}",
+      "pays": "pays {x}x",
+      "inThisRound": "You're in this round.",
+      "called": "{side} on {asset}: you're in.",
+      "how": "Call before the clock hits 0. The round then runs {s} seconds: above the lock price wins Up, below wins Down, unchanged refunds.",
+      "yourCalls": "Your calls",
+      "noCalls": "No calls yet.",
+      "res": {
+        "wait": "running",
+        "back": "refunded"
+      },
+      "practiceLine": "{credits} practice credits · {w}–{l} · best streak {s}",
+      "creditsUnit": "credits"
     },
     "up": "Up",
     "down": "Down",
@@ -3105,15 +3131,19 @@
       "max": "That's above the per-bet maximum.",
       "slip": "The price moved too much during the swap; try again.",
       "blocked": "This wallet can't bet here.",
-      "amount": "Enter an amount."
+      "amount": "Enter an amount.",
+      "minIs": "The smallest bet is {min} $FLYAI after the fee.",
+      "token": "That token can't be used here."
     },
     "rounds": {
       "done": "Bet placed.",
-      "intro": "Real-money rounds: up or down over 5 minutes. One $FLYAI pool per round; winners split it. Pay with $FLYAI, USDG or ETH.",
+      "intro": "Real-money rounds: up or down over 5 minutes on BTC, ETH, $FLYAI, SOL and DOGE. One $FLYAI pool per round; winners split it. Pay with $FLYAI, USDG or ETH.",
       "toClaim": "{asset}: {amount} $FLYAI to collect",
       "locked": "Locked at ${price}, ends in {t}",
       "question": "{asset} in the next {m} minutes?",
-      "none": "Rounds start soon."
+      "none": "Rounds start soon.",
+      "min": "Min {min} $FLYAI {usd}",
+      "empty": "Nobody in yet: if only one side bets, it's refunded."
     },
     "claimed": "Collected.",
     "claim": "Collect",
@@ -3146,6 +3176,31 @@
       "disputed": "Disputed",
       "settled": "Settled",
       "cancelled": "Refunded"
+    },
+    "tabSub": {
+      "blitz": "60-second calls",
+      "rounds": "5-minute pools",
+      "markets": "daily & sports"
+    },
+    "bank": {
+      "connect": "Connect a wallet to play with money.",
+      "signInWhy": "Sign in once (a free signature, no money moves) to use your Buzz balance.",
+      "signIn": "Sign in",
+      "balance": "Buzz balance",
+      "add": "Add money",
+      "withdraw": "Withdraw",
+      "amount": "Amount",
+      "addGo": "Add to balance",
+      "working": "Working…",
+      "addNote": "Paid once into BuzzBank and turned into $FLYAI. After that every Blitz call is instant, no signing.",
+      "added": "Added to your Buzz balance.",
+      "withdrawAmount": "$FLYAI (min {min})",
+      "withdrawGo": "Withdraw",
+      "withdrawAll": "All",
+      "withdrawNote": "Sent to this wallet in $FLYAI, usually within a minute.",
+      "withdrawing": "Withdrawal on its way.",
+      "pending": "{amount} $FLYAI on its way to your wallet",
+      "overMax": "That's above the most one deposit can be."
     }
   }
 }

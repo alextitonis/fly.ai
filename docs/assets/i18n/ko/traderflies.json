@@ -1353,7 +1353,11 @@
       "take_profit": "익절",
       "panic_sell": "매도",
       "deposit": "대출",
-      "redeem": "회수"
+      "redeem": "회수",
+      "bet": "베팅",
+      "won": "적중",
+      "lost": "실패",
+      "refund": "환불"
     },
     "empty": "이 파리의 지갑이 비어 있어요. 입금하면 다음 5분 봉부터 거래를 시작해요.",
     "emptySol": "이 파리는 Solana 자금(위)으로 거래합니다. Robinhood Chain 지갑은 비어 있습니다. 여기서도 거래하려면 자금을 넣으세요.",
@@ -1509,6 +1513,9 @@
       "stockgap": {
         "title": "주가 갭",
         "blurb": "주식 토큰이 미국 시장의 실제 주가보다 싸게 거래되면 사고, 차이가 좁혀지면 팝니다. 미국 오전 장에만, 깊은 풀에서만 거래합니다."
+      },
+      "buzz": {
+        "title": "Buzz 베팅"
       }
     },
     "params": {
@@ -3057,7 +3064,7 @@
     "sub": "오를까, 내릴까? 실시간 가격으로 예측하고, 다른 사람들과 진짜 초파리 뇌를 이겨 보세요.",
     "practiceOnly": "현재 지역에서는 Buzz를 연습 모드로만 이용할 수 있습니다. 가치가 없는 연습 크레딧으로 무료 Blitz 라운드를 즐기세요.",
     "tab": {
-      "blitz": "Blitz · 연습",
+      "blitz": "블리츠",
       "rounds": "라운드",
       "markets": "마켓"
     },
@@ -3069,7 +3076,8 @@
       "risk": "베팅한 금액을 잃을 수 있습니다. 풀은 가격이 변하는 $FLYAI로 지급됩니다.",
       "oracle": "결과는 공개 가격(가격 마켓) 또는 이의 제기 기간이 있는 독립적인 AI 심판 3명이 정하며, 불분명한 결과는 환불됩니다.",
       "agree": "동의합니다",
-      "continue": "계속"
+      "continue": "계속",
+      "balance": "Buzz 잔액에 넣은 돈은 출금할 때까지 Buzz가 보관합니다."
     },
     "blitz": {
       "credits": "연습 크레딧",
@@ -3091,7 +3099,25 @@
       "leaders": "리더보드",
       "noLeaders": "5라운드를 플레이하면 순위에 오릅니다.",
       "namePlaceholder": "순위에 표시할 이름",
-      "saveName": "저장"
+      "saveName": "저장",
+      "money": "실전",
+      "practiceMode": "연습",
+      "moneyNeedsBalance": "실전 예측을 하려면 위에서 로그인하고 충전하세요. 연습은 무료입니다.",
+      "moneyClosed": "실전 예측이 잠시 멈췄습니다. 연습은 열려 있습니다.",
+      "vsLock": "잠금가 ${price} 대비",
+      "stakeLine": "{stake} {unit} · 맞히면 {win}",
+      "pays": "{x}배 지급",
+      "inThisRound": "이 라운드에 참여했습니다.",
+      "called": "{asset} {side}: 참여 완료.",
+      "how": "시계가 0이 되기 전에 예측하세요. 라운드는 {s}초 동안 진행됩니다: 잠금가보다 높으면 상승, 낮으면 하락이 이기고, 같으면 환불됩니다.",
+      "yourCalls": "내 예측",
+      "noCalls": "아직 예측이 없습니다.",
+      "res": {
+        "wait": "진행 중",
+        "back": "환불"
+      },
+      "practiceLine": "연습 크레딧 {credits} · {w}–{l} · 최고 연승 {s}",
+      "creditsUnit": "크레딧"
     },
     "up": "상승",
     "down": "하락",
@@ -3103,15 +3129,19 @@
       "max": "베팅당 최대 금액을 넘었습니다.",
       "slip": "스왑 중 가격이 너무 많이 움직였습니다. 다시 시도하세요.",
       "blocked": "이 지갑은 여기서 베팅할 수 없습니다.",
-      "amount": "금액을 입력하세요."
+      "amount": "금액을 입력하세요.",
+      "minIs": "최소 베팅은 수수료 후 {min} $FLYAI입니다.",
+      "token": "여기서는 쓸 수 없는 토큰입니다."
     },
     "rounds": {
       "done": "베팅 완료.",
-      "intro": "실제 자금 라운드: 5분 동안 오를지 내릴지 예측합니다. 라운드마다 $FLYAI 풀 하나, 승자가 나눠 갖습니다. $FLYAI, USDG, ETH로 결제할 수 있습니다.",
+      "intro": "실전 라운드: BTC, ETH, $FLYAI, SOL, DOGE가 5분 뒤 오를지 내릴지. 라운드마다 $FLYAI 풀 하나, 이긴 사람들이 나눕니다. $FLYAI, USDG, ETH로 결제.",
       "toClaim": "{asset}: 받을 수 있는 {amount} $FLYAI",
       "locked": "기준가 ${price}, {t} 후 종료",
       "question": "다음 {m}분 동안 {asset}는?",
-      "none": "곧 라운드가 시작됩니다."
+      "none": "곧 라운드가 시작됩니다.",
+      "min": "최소 {min} $FLYAI {usd}",
+      "empty": "아직 아무도 없습니다: 한쪽만 베팅하면 환불됩니다."
     },
     "claimed": "수령 완료.",
     "claim": "받기",
@@ -3144,6 +3174,31 @@
       "disputed": "이의 제기됨",
       "settled": "정산 완료",
       "cancelled": "환불됨"
+    },
+    "tabSub": {
+      "blitz": "60초 예측",
+      "rounds": "5분 풀",
+      "markets": "데일리·스포츠"
+    },
+    "bank": {
+      "connect": "돈으로 플레이하려면 지갑을 연결하세요.",
+      "signInWhy": "Buzz 잔액을 쓰려면 한 번 로그인하세요 (무료 서명, 돈은 움직이지 않음).",
+      "signIn": "로그인",
+      "balance": "Buzz 잔액",
+      "add": "충전",
+      "withdraw": "출금",
+      "amount": "금액",
+      "addGo": "잔액에 추가",
+      "working": "처리 중…",
+      "addNote": "BuzzBank에 한 번 입금하면 $FLYAI로 바뀝니다. 그 후 블리츠 예측은 서명 없이 바로 됩니다.",
+      "added": "Buzz 잔액에 추가되었습니다.",
+      "withdrawAmount": "$FLYAI (최소 {min})",
+      "withdrawGo": "출금",
+      "withdrawAll": "전부",
+      "withdrawNote": "이 지갑으로 $FLYAI가 보내집니다. 보통 1분 안에 도착합니다.",
+      "withdrawing": "출금이 진행 중입니다.",
+      "pending": "{amount} $FLYAI가 지갑으로 가는 중",
+      "overMax": "한 번에 입금할 수 있는 최대치를 넘었습니다."
     }
   }
 }

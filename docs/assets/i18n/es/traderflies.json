@@ -1355,7 +1355,11 @@
       "take_profit": "toma de ganancia",
       "panic_sell": "venta",
       "deposit": "prestar",
-      "redeem": "recuperar"
+      "redeem": "recuperar",
+      "bet": "apuesta",
+      "won": "ganada",
+      "lost": "perdida",
+      "refund": "reembolso"
     },
     "empty": "La wallet de esta mosca está vacía. Deposítale fondos y empieza a operar en la siguiente vela de 5 minutos.",
     "emptySol": "Esta mosca opera su dinero en Solana (arriba). Su billetera en Robinhood Chain está vacía: añade fondos para operar aquí también.",
@@ -1511,6 +1515,9 @@
       "stockgap": {
         "title": "Brecha de acciones",
         "blurb": "Compra un token de acción cuando cotiza por debajo del precio real de la acción en EE. UU. y lo vende cuando la brecha se cierra. Solo en la sesión de mañana de EE. UU. y solo en pools profundos."
+      },
+      "buzz": {
+        "title": "Apuestas Buzz"
       }
     },
     "params": {
@@ -3059,7 +3066,7 @@
     "sub": "¿Sube o baja? Predice con precios en vivo, gana a la multitud y a un cerebro real de mosca de la fruta.",
     "practiceOnly": "En tu región Buzz es solo de práctica: rondas Blitz gratis con créditos de práctica, que no tienen valor.",
     "tab": {
-      "blitz": "Blitz · práctica",
+      "blitz": "Blitz",
       "rounds": "Rondas",
       "markets": "Mercados"
     },
@@ -3071,7 +3078,8 @@
       "risk": "Puedo perder lo que apueste. Los pozos pagan en $FLYAI, cuyo precio varía.",
       "oracle": "Los resultados vienen de precios públicos (mercados de precio) o de tres jueces de IA independientes con un periodo de disputa; los resultados dudosos se reembolsan.",
       "agree": "Acepto",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "balance": "El dinero que añado a mi saldo Buzz lo guarda Buzz hasta que lo retire."
     },
     "blitz": {
       "credits": "Créditos de práctica",
@@ -3093,7 +3101,25 @@
       "leaders": "Clasificación",
       "noLeaders": "Juega 5 rondas para entrar en la tabla.",
       "namePlaceholder": "Tu nombre en la tabla",
-      "saveName": "Guardar"
+      "saveName": "Guardar",
+      "money": "Dinero",
+      "practiceMode": "Práctica",
+      "moneyNeedsBalance": "Inicia sesión y añade dinero arriba para apostar con dinero. La práctica es gratis.",
+      "moneyClosed": "Las apuestas con dinero están en pausa un momento. La práctica sigue abierta.",
+      "vsLock": "vs ${price} al bloquear",
+      "stakeLine": "{stake} {unit} · si ganas cobras {win}",
+      "pays": "paga {x}x",
+      "inThisRound": "Estás en esta ronda.",
+      "called": "{side} en {asset}: estás dentro.",
+      "how": "Apuesta antes de que el reloj llegue a 0. La ronda dura {s} segundos: por encima del precio de bloqueo gana Sube, por debajo gana Baja, sin cambio se devuelve.",
+      "yourCalls": "Tus apuestas",
+      "noCalls": "Aún no hay apuestas.",
+      "res": {
+        "wait": "en curso",
+        "back": "devuelta"
+      },
+      "practiceLine": "{credits} créditos de práctica · {w}–{l} · mejor racha {s}",
+      "creditsUnit": "créditos"
     },
     "up": "Sube",
     "down": "Baja",
@@ -3105,15 +3131,19 @@
       "max": "Supera el máximo por apuesta.",
       "slip": "El precio se movió demasiado durante el cambio; inténtalo de nuevo.",
       "blocked": "Esta cartera no puede apostar aquí.",
-      "amount": "Introduce una cantidad."
+      "amount": "Introduce una cantidad.",
+      "minIs": "La apuesta mínima es {min} $FLYAI después de la comisión.",
+      "token": "Ese token no se puede usar aquí."
     },
     "rounds": {
       "done": "Apuesta realizada.",
-      "intro": "Rondas con dinero real: sube o baja en 5 minutos. Un pozo de $FLYAI por ronda; los ganadores se lo reparten. Paga con $FLYAI, USDG o ETH.",
+      "intro": "Rondas con dinero real: sube o baja en 5 minutos en BTC, ETH, $FLYAI, SOL y DOGE. Una bolsa de $FLYAI por ronda; los ganadores la reparten. Paga con $FLYAI, USDG o ETH.",
       "toClaim": "{asset}: {amount} $FLYAI por cobrar",
       "locked": "Fijada en ${price}, termina en {t}",
       "question": "¿{asset} en los próximos {m} minutos?",
-      "none": "Las rondas empiezan pronto."
+      "none": "Las rondas empiezan pronto.",
+      "min": "Mín. {min} $FLYAI {usd}",
+      "empty": "Aún no hay nadie: si solo apuesta un lado, se devuelve."
     },
     "claimed": "Cobrado.",
     "claim": "Cobrar",
@@ -3146,6 +3176,31 @@
       "disputed": "En disputa",
       "settled": "Resuelto",
       "cancelled": "Reembolsado"
+    },
+    "tabSub": {
+      "blitz": "apuestas de 60 s",
+      "rounds": "bolsas de 5 min",
+      "markets": "diarios y deportes"
+    },
+    "bank": {
+      "connect": "Conecta una billetera para jugar con dinero.",
+      "signInWhy": "Inicia sesión una vez (una firma gratis, no mueve dinero) para usar tu saldo Buzz.",
+      "signIn": "Iniciar sesión",
+      "balance": "Saldo Buzz",
+      "add": "Añadir dinero",
+      "withdraw": "Retirar",
+      "amount": "Cantidad",
+      "addGo": "Añadir al saldo",
+      "working": "Procesando…",
+      "addNote": "Se paga una vez a BuzzBank y se convierte en $FLYAI. Después cada apuesta de Blitz es instantánea, sin firmar.",
+      "added": "Añadido a tu saldo Buzz.",
+      "withdrawAmount": "$FLYAI (mín. {min})",
+      "withdrawGo": "Retirar",
+      "withdrawAll": "Todo",
+      "withdrawNote": "Se envía a esta billetera en $FLYAI, normalmente en un minuto.",
+      "withdrawing": "Retiro en camino.",
+      "pending": "{amount} $FLYAI en camino a tu billetera",
+      "overMax": "Supera el máximo de un depósito."
     }
   }
 }

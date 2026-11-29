@@ -1355,7 +1355,11 @@
       "take_profit": "kâr al",
       "panic_sell": "sat",
       "deposit": "ödünç",
-      "redeem": "geri"
+      "redeem": "geri",
+      "bet": "bahis",
+      "won": "kazandı",
+      "lost": "kaybetti",
+      "refund": "iade"
     },
     "empty": "Bu sineğin cüzdanı boş. Yükleme yap, bir sonraki 5 dakikalık mumda işleme başlasın.",
     "emptySol": "Bu sinek Solana'daki parasıyla işlem yapıyor (yukarıda). Robinhood Chain cüzdanı boş: burada da işlem yapması için para ekleyin.",
@@ -1511,6 +1515,9 @@
       "stockgap": {
         "title": "Hisse farkı",
         "blurb": "Bir hisse tokenı ABD piyasasındaki gerçek hisse fiyatının altında işlem görünce alır, fark kapanınca satar. Yalnızca ABD sabah seansında ve yalnızca derin havuzlarda."
+      },
+      "buzz": {
+        "title": "Buzz bahisleri"
       }
     },
     "params": {
@@ -3052,6 +3059,68 @@
           "noFly": "1 ile {n} arasında bir kutu numarası yaz."
         }
       }
+    }
+  },
+  "buzz": {
+    "tab": {
+      "blitz": "Blitz"
+    },
+    "tabSub": {
+      "blitz": "60 saniyelik tahmin",
+      "rounds": "5 dakikalık havuz",
+      "markets": "günlük ve spor"
+    },
+    "bank": {
+      "connect": "Parayla oynamak için bir cüzdan bağla.",
+      "signInWhy": "Buzz bakiyeni kullanmak için bir kez giriş yap (ücretsiz imza, para hareket etmez).",
+      "signIn": "Giriş yap",
+      "balance": "Buzz bakiyesi",
+      "add": "Para ekle",
+      "withdraw": "Çek",
+      "amount": "Tutar",
+      "addGo": "Bakiyeye ekle",
+      "working": "İşleniyor…",
+      "addNote": "BuzzBank'e bir kez ödenir ve $FLYAI'ye çevrilir. Sonra her Blitz tahmini anında, imzasız.",
+      "added": "Buzz bakiyene eklendi.",
+      "withdrawAmount": "$FLYAI (en az {min})",
+      "withdrawGo": "Çek",
+      "withdrawAll": "Tümü",
+      "withdrawNote": "Bu cüzdana $FLYAI olarak gönderilir, genelde bir dakika içinde.",
+      "withdrawing": "Çekim yolda.",
+      "pending": "{amount} $FLYAI cüzdanına geliyor",
+      "overMax": "Bir yatırımın üst sınırını aşıyor."
+    },
+    "terms": {
+      "balance": "Buzz bakiyeme eklediğim parayı çekene kadar Buzz tutar."
+    },
+    "blitz": {
+      "money": "Para",
+      "practiceMode": "Alıştırma",
+      "moneyNeedsBalance": "Parayla tahmin için yukarıdan giriş yap ve para ekle. Alıştırma ücretsiz.",
+      "moneyClosed": "Parayla tahminler kısa bir süre durdu. Alıştırma açık.",
+      "vsLock": "kilit fiyatı ${price} ile",
+      "stakeLine": "{stake} {unit} · kazanırsan {win}",
+      "pays": "{x}x öder",
+      "inThisRound": "Bu turdasın.",
+      "called": "{asset} için {side}: turdasın.",
+      "how": "Saat 0'a gelmeden tahmin et. Tur {s} saniye sürer: kilit fiyatının üstü Yukarı'yı, altı Aşağı'yı kazandırır, değişmezse iade edilir.",
+      "yourCalls": "Tahminlerin",
+      "noCalls": "Henüz tahmin yok.",
+      "res": {
+        "wait": "sürüyor",
+        "back": "iade"
+      },
+      "practiceLine": "{credits} alıştırma kredisi · {w}–{l} · en iyi seri {s}",
+      "creditsUnit": "kredi"
+    },
+    "err": {
+      "minIs": "En küçük bahis ücretten sonra {min} $FLYAI.",
+      "token": "Bu token burada kullanılamaz."
+    },
+    "rounds": {
+      "min": "En az {min} $FLYAI {usd}",
+      "empty": "Henüz kimse yok: sadece bir taraf bahis yaparsa iade edilir.",
+      "intro": "Gerçek parayla turlar: BTC, ETH, $FLYAI, SOL ve DOGE 5 dakikada yukarı mı aşağı mı. Tur başına tek $FLYAI havuzu; kazananlar paylaşır. $FLYAI, USDG veya ETH ile öde."
     }
   }
 }

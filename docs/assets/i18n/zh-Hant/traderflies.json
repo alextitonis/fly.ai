@@ -1353,7 +1353,11 @@
       "take_profit": "停利",
       "panic_sell": "賣出",
       "deposit": "出借",
-      "redeem": "取回"
+      "redeem": "取回",
+      "bet": "下注",
+      "won": "贏",
+      "lost": "輸",
+      "refund": "退款"
     },
     "empty": "這隻蒼蠅的錢包是空的。存入資金後，它會從下一根 5 分鐘 K 線開始交易。",
     "emptySol": "這隻蒼蠅正在用牠在 Solana 上的資金交易（見上方）。牠的 Robinhood Chain 錢包是空的：入金後也會在這裡交易。",
@@ -1509,6 +1513,9 @@
       "stockgap": {
         "title": "股價差",
         "blurb": "當股票代幣的價格低於美股真實股價時買入，價差收窄後賣出。只在美股上午時段、只在深度池中交易。"
+      },
+      "buzz": {
+        "title": "Buzz 下注"
       }
     },
     "params": {
@@ -3057,7 +3064,7 @@
     "sub": "漲還是跌？根據即時價格做出判斷，贏過大眾，也贏過一個真實的果蠅大腦。",
     "practiceOnly": "在你所在的地區，Buzz 只能練習：使用沒有任何價值的練習積分玩免費的 Blitz 回合。",
     "tab": {
-      "blitz": "Blitz · 練習",
+      "blitz": "閃電",
       "rounds": "回合",
       "markets": "市場"
     },
@@ -3069,7 +3076,8 @@
       "risk": "我可能會輸掉下注的金額。獎池以價格會波動的 $FLYAI 支付。",
       "oracle": "結果來自公開價格（價格市場）或三位獨立 AI 裁判，並設有異議期；結果不明確時全額退款。",
       "agree": "我同意",
-      "continue": "繼續"
+      "continue": "繼續",
+      "balance": "我存入 Buzz 餘額的錢由 Buzz 保管，直到我提領。"
     },
     "blitz": {
       "credits": "練習積分",
@@ -3091,7 +3099,25 @@
       "leaders": "排行榜",
       "noLeaders": "玩滿 5 回合即可上榜。",
       "namePlaceholder": "你在排行榜上的名字",
-      "saveName": "儲存"
+      "saveName": "儲存",
+      "money": "真錢",
+      "practiceMode": "練習",
+      "moneyNeedsBalance": "請先在上方登入並儲值，才能用真錢預測。練習免費。",
+      "moneyClosed": "真錢預測暫停片刻，練習照常開放。",
+      "vsLock": "對比鎖定價 ${price}",
+      "stakeLine": "{stake} {unit} · 猜中得 {win}",
+      "pays": "賠付 {x} 倍",
+      "inThisRound": "你已加入本輪。",
+      "called": "{asset} {side}：已加入。",
+      "how": "在倒數歸零前預測。本輪持續 {s} 秒：高於鎖定價「漲」贏，低於鎖定價「跌」贏，不變則退款。",
+      "yourCalls": "我的預測",
+      "noCalls": "還沒有預測。",
+      "res": {
+        "wait": "進行中",
+        "back": "已退款"
+      },
+      "practiceLine": "練習點數 {credits} · {w}–{l} · 最佳連勝 {s}",
+      "creditsUnit": "點數"
     },
     "up": "漲",
     "down": "跌",
@@ -3103,15 +3129,19 @@
       "max": "超過單筆下注上限。",
       "slip": "兌換時價格波動過大，請重試。",
       "blocked": "這個錢包不能在這裡下注。",
-      "amount": "請輸入金額。"
+      "amount": "請輸入金額。",
+      "minIs": "最低下注為扣費後 {min} $FLYAI。",
+      "token": "此處不能使用該代幣。"
     },
     "rounds": {
       "done": "下注成功。",
-      "intro": "真錢回合：判斷 5 分鐘內是漲是跌。每回合一個 $FLYAI 獎池，由贏家瓜分。可用 $FLYAI、USDG 或 ETH 支付。",
+      "intro": "真錢回合：BTC、ETH、$FLYAI、SOL、DOGE 5 分鐘後漲還是跌。每輪一個 $FLYAI 獎池，贏家平分。可用 $FLYAI、USDG 或 ETH 支付。",
       "toClaim": "{asset}：可領取 {amount} $FLYAI",
       "locked": "鎖定價 ${price}，{t} 後結束",
       "question": "{asset} 接下來 {m} 分鐘？",
-      "none": "回合即將開始。"
+      "none": "回合即將開始。",
+      "min": "最低 {min} $FLYAI {usd}",
+      "empty": "還沒人下注：如果只有一方下注，將會退款。"
     },
     "claimed": "已領取。",
     "claim": "領取",
@@ -3144,6 +3174,31 @@
       "disputed": "有異議",
       "settled": "已結算",
       "cancelled": "已退款"
+    },
+    "tabSub": {
+      "blitz": "60 秒預測",
+      "rounds": "5 分鐘獎池",
+      "markets": "每日與體育"
+    },
+    "bank": {
+      "connect": "連接錢包即可用真錢玩。",
+      "signInWhy": "登入一次（免費簽名，不動用資金）即可使用 Buzz 餘額。",
+      "signIn": "登入",
+      "balance": "Buzz 餘額",
+      "add": "儲值",
+      "withdraw": "提領",
+      "amount": "金額",
+      "addGo": "存入餘額",
+      "working": "處理中…",
+      "addNote": "一次存入 BuzzBank 並換成 $FLYAI。之後每次閃電預測即時完成，無需簽名。",
+      "added": "已存入你的 Buzz 餘額。",
+      "withdrawAmount": "$FLYAI（最少 {min}）",
+      "withdrawGo": "提領",
+      "withdrawAll": "全部",
+      "withdrawNote": "以 $FLYAI 發送到這個錢包，通常一分鐘內到帳。",
+      "withdrawing": "提領處理中。",
+      "pending": "{amount} $FLYAI 正在發往你的錢包",
+      "overMax": "超過單次存入上限。"
     }
   }
 }
