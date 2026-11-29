@@ -3018,7 +3018,13 @@
       "jpWhat": "{usd} + {flyai} $FLYAI y una Trader Fly rara. El 40% de cada caja vendida va al premio gordo.",
       "jpHow": "Nadie sabe cuál es, ni siquiera nosotros: cuando termina la venta, el hash de un bloque futuro de Robinhood Chain reparte los premios de todas las cajas. Puede ser una que recibiste gratis.",
       "canBe": "Cada caja guarda uno de estos. Cuál es un misterio hasta que se abre.",
-      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 10.000 $FLYAI."
+      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 10.000 $FLYAI.",
+      "mAway": "Otra cadena",
+      "mAwayFrom": "Pagar desde",
+      "mAwayToken": "Moneda",
+      "mAwayNote": "Paga desde Base, Arbitrum, Ethereum, BNB Chain o MegaETH: Relay lo convierte en el precio exacto en USDG en Robinhood Chain (más un poco de gas allí si no tienes), y luego se compra la caja. Tu wallet cambiará de cadena.",
+      "mStepAway": "Paso 1 de 3: confirma el pago en {chain}",
+      "mStepAwayWait": "Moviéndolo a Robinhood Chain (normalmente menos de un minuto)..."
     },
     "tier": {
       "Jackpot": "Premio mayor",

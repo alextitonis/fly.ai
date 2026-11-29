@@ -3016,7 +3016,13 @@
       "jpWhat": "{usd} + {flyai} $FLYAI，外加一只稀有 Trader Fly。每售出一个盒子，40% 进入头奖。",
       "jpHow": "没有人知道是哪一个，连我们也不知道：销售结束时，Robinhood Chain 上一个未来区块的哈希会打乱所有盒子的奖品。它可能就是你免费拿到的那个。",
       "canBe": "每个盒子里都有其中之一。是哪一个，打开前都是秘密。",
-      "minPrize": "没有空盒：最小的奖品也有 10,000 $FLYAI。"
+      "minPrize": "没有空盒：最小的奖品也有 10,000 $FLYAI。",
+      "mAway": "其他链",
+      "mAwayFrom": "支付链",
+      "mAwayToken": "币种",
+      "mAwayNote": "可从 Base、Arbitrum、Ethereum、BNB Chain 或 MegaETH 支付：Relay 会在 Robinhood Chain 上换成准确的 USDG 价格（如果你那里没有 gas，也会附带一点），然后买下盒子。你的钱包会切换链。",
+      "mStepAway": "第 1/3 步：在 {chain} 上确认付款",
+      "mStepAwayWait": "正在转到 Robinhood Chain（通常不到一分钟）..."
     },
     "tier": {
       "Jackpot": "头奖",

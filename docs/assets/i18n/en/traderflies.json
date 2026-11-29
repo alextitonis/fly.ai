@@ -3040,7 +3040,13 @@
       "jpWhat": "{usd} + {flyai} $FLYAI and a rare Trader Fly. 40% of every box sold goes into the jackpot.",
       "jpHow": "Nobody knows which box it is, not even us: when the sale ends, the hash of a future block on Robinhood Chain shuffles every box's prize. It can be one you got for free.",
       "canBe": "Every box holds one of these. Which one is a mystery until it opens.",
-      "minPrize": "No empty boxes: the smallest prize is 10,000 $FLYAI."
+      "minPrize": "No empty boxes: the smallest prize is 10,000 $FLYAI.",
+      "mAway": "Other chain",
+      "mAwayFrom": "Pay from",
+      "mAwayToken": "Coin",
+      "mAwayNote": "Pay from Base, Arbitrum, Ethereum, BNB Chain or MegaETH: Relay turns it into the exact USDG price on Robinhood Chain (plus a little gas there if you have none), then the box is bought. Your wallet will switch chains.",
+      "mStepAway": "Step 1 of 3: confirm the payment on {chain}",
+      "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)..."
     },
     "tier": {
       "Jackpot": "Jackpot",
