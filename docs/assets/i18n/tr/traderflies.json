@@ -3121,6 +3121,35 @@
       "min": "En az {min} $FLYAI {usd}",
       "empty": "Henüz kimse yok: sadece bir taraf bahis yaparsa iade edilir.",
       "intro": "Gerçek parayla turlar: BTC, ETH, $FLYAI, SOL ve DOGE 5 dakikada yukarı mı aşağı mı. Tur başına tek $FLYAI havuzu; kazananlar paylaşır. $FLYAI, USDG veya ETH ile öde."
+    },
+    "markets": {
+      "all": "Tümü",
+      "byUser": "oyuncudan"
+    },
+    "create": {
+      "open": "Piyasa oluştur",
+      "close": "Kapat",
+      "title": "Piyasa oluştur",
+      "how": "Soruyu, sonuçları, kesin kuralı ve herkese açık bir kaynağı yaz. Yapay zekâ kontrolü ücretsiz; oluşturmak için {bond} $FLYAI teminat{usd} gerekir, piyasa sonuçlanınca (ya da reddedilirse) geri gelir. Her bahsin %2'si senin.",
+      "ideas": "Popüler piyasalardan fikirler ({n})",
+      "ends": "{t} biter",
+      "question": "Soru",
+      "questionPh": "BTC 31 Aralık'ta 100 bin doların üstünde kapanır mı?",
+      "outcomes": "Sonuçlar",
+      "addOutcome": "Sonuç ekle",
+      "rule": "Kural (her sonuç tam olarak ne zaman kazanır)",
+      "rulePh": "Kaynak … UTC'de … gösterirse Evet; yoksa Hayır.",
+      "source": "Kaynak (cevabın olacağı tek açık bağlantı)",
+      "category": "Kategori",
+      "closes": "Bahis kapanışı",
+      "resolves": "Sonuç zamanı",
+      "check": "Kontrol et (ücretsiz)",
+      "checkOk": "İyi görünüyor: yayına girebilir.",
+      "checkNo": "Henüz değil:",
+      "go": "Oluştur · {bond} $FLYAI teminat",
+      "sent": "Gönderildi. Kontrol yaklaşık bir dakikada biter, sonra piyasa açılır (ya da teminat geri gelir).",
+      "badOutcomes": "2 ile 8 farklı sonuç.",
+      "badTimes": "Saatleri kontrol et: bahis sonuçtan önce ve gelecekte kapanmalı."
     }
   }
 }

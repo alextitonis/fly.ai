@@ -3154,7 +3154,9 @@
       "closesIn": "{t} 後停止下注",
       "flyPick": "🪰 果蠅選擇 {pick}",
       "none": "目前沒有開放的市場。",
-      "recent": "最近"
+      "recent": "最近",
+      "all": "全部",
+      "byUser": "玩家建立"
     },
     "cat": {
       "crypto": "加密貨幣",
@@ -3199,6 +3201,31 @@
       "withdrawing": "提領處理中。",
       "pending": "{amount} $FLYAI 正在發往你的錢包",
       "overMax": "超過單次存入上限。"
+    },
+    "create": {
+      "open": "建立市場",
+      "close": "關閉",
+      "title": "建立市場",
+      "how": "寫下問題、結果、準確規則和一個公開來源。AI 檢查免費；建立需要 {bond} $FLYAI 保證金{usd}，市場結算（或被拒）後退還。你可獲得每筆下注的 2%。",
+      "ideas": "熱門市場靈感（{n}）",
+      "ends": "{t} 結束",
+      "question": "問題",
+      "questionPh": "BTC 會在 12 月 31 日收在 10 萬美元以上嗎？",
+      "outcomes": "結果",
+      "addOutcome": "新增結果",
+      "rule": "規則（每個結果何時勝出）",
+      "rulePh": "若來源在 UTC … 顯示 …，則為是；否則為否。",
+      "source": "來源（一個會公布答案的公開連結）",
+      "category": "類別",
+      "closes": "下注截止",
+      "resolves": "結果時間",
+      "check": "檢查（免費）",
+      "checkOk": "沒問題：可以上線。",
+      "checkNo": "還不行：",
+      "go": "建立 · {bond} $FLYAI 保證金",
+      "sent": "已送出。約一分鐘後鏈上檢查完成，市場即開放（或退還保證金）。",
+      "badOutcomes": "需要 2 到 8 個不同結果。",
+      "badTimes": "請檢查時間：下注截止須早於結果時間且在未來。"
     }
   }
 }

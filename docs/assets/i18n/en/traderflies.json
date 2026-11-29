@@ -3156,7 +3156,9 @@
       "closesIn": "Betting closes in {t}",
       "flyPick": "🪰 the fly picks {pick}",
       "none": "No open markets right now.",
-      "recent": "Recent"
+      "recent": "Recent",
+      "all": "All",
+      "byUser": "by a player"
     },
     "cat": {
       "crypto": "Crypto",
@@ -3201,6 +3203,31 @@
       "withdrawing": "Withdrawal on its way.",
       "pending": "{amount} $FLYAI on its way to your wallet",
       "overMax": "That's above the most one deposit can be."
+    },
+    "create": {
+      "open": "Create a market",
+      "close": "Close",
+      "title": "Create a market",
+      "how": "Write the question, the outcomes, the exact rule and a public source. The AI check is free; creating needs a {bond} $FLYAI bond{usd}, back to you when the market settles (or if it's turned down). You earn 2% of every bet.",
+      "ideas": "Ideas from trending markets ({n})",
+      "ends": "ends {t}",
+      "question": "Question",
+      "questionPh": "Will BTC close above $100k on Dec 31?",
+      "outcomes": "Outcomes",
+      "addOutcome": "Add outcome",
+      "rule": "Rule (exactly when each outcome wins)",
+      "rulePh": "Yes if the source shows … at … UTC; otherwise No.",
+      "source": "Source (one public link with the answer)",
+      "category": "Category",
+      "closes": "Betting closes",
+      "resolves": "Result at",
+      "check": "Check it (free)",
+      "checkOk": "Looks good: it can go live.",
+      "checkNo": "Not yet:",
+      "go": "Create · {bond} $FLYAI bond",
+      "sent": "Sent. The check runs on chain in about a minute, then the market opens (or the bond comes back).",
+      "badOutcomes": "2 to 8 different outcomes.",
+      "badTimes": "Check the times: betting must close before the result, in the future."
     }
   }
 }

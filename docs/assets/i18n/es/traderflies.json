@@ -3156,7 +3156,9 @@
       "closesIn": "Las apuestas cierran en {t}",
       "flyPick": "🪰 la mosca elige {pick}",
       "none": "No hay mercados abiertos ahora.",
-      "recent": "Recientes"
+      "recent": "Recientes",
+      "all": "Todos",
+      "byUser": "de un jugador"
     },
     "cat": {
       "crypto": "Cripto",
@@ -3201,6 +3203,31 @@
       "withdrawing": "Retiro en camino.",
       "pending": "{amount} $FLYAI en camino a tu billetera",
       "overMax": "Supera el máximo de un depósito."
+    },
+    "create": {
+      "open": "Crear un mercado",
+      "close": "Cerrar",
+      "title": "Crear un mercado",
+      "how": "Escribe la pregunta, los resultados, la regla exacta y una fuente pública. La revisión con IA es gratis; crear requiere una fianza de {bond} $FLYAI{usd}, que vuelve cuando el mercado se liquida (o si se rechaza). Ganas el 2% de cada apuesta.",
+      "ideas": "Ideas de mercados populares ({n})",
+      "ends": "termina {t}",
+      "question": "Pregunta",
+      "questionPh": "¿Cerrará BTC por encima de $100k el 31 de dic.?",
+      "outcomes": "Resultados",
+      "addOutcome": "Añadir resultado",
+      "rule": "Regla (cuándo gana cada resultado)",
+      "rulePh": "Sí si la fuente muestra … a las … UTC; si no, No.",
+      "source": "Fuente (un enlace público con la respuesta)",
+      "category": "Categoría",
+      "closes": "Cierre de apuestas",
+      "resolves": "Resultado a las",
+      "check": "Revisar (gratis)",
+      "checkOk": "Bien: puede publicarse.",
+      "checkNo": "Aún no:",
+      "go": "Crear · fianza {bond} $FLYAI",
+      "sent": "Enviado. La revisión corre en un minuto y luego se abre el mercado (o vuelve la fianza).",
+      "badOutcomes": "De 2 a 8 resultados distintos.",
+      "badTimes": "Revisa las horas: las apuestas deben cerrar antes del resultado y en el futuro."
     }
   }
 }
