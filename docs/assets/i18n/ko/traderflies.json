@@ -3051,5 +3051,99 @@
         }
       }
     }
+  },
+  "buzz": {
+    "kicker": "예측하세요",
+    "sub": "오를까, 내릴까? 실시간 가격으로 예측하고, 다른 사람들과 진짜 초파리 뇌를 이겨 보세요.",
+    "practiceOnly": "현재 지역에서는 Buzz를 연습 모드로만 이용할 수 있습니다. 가치가 없는 연습 크레딧으로 무료 Blitz 라운드를 즐기세요.",
+    "tab": {
+      "blitz": "Blitz · 연습",
+      "rounds": "라운드",
+      "markets": "마켓"
+    },
+    "foot": "연습 크레딧은 가치가 없으며 획득·구매·교환할 수 없습니다. 실제 자금 Buzz는 Robinhood Chain에서 운영되며, 예측 시장은 일부 국가에서 이용할 수 없습니다.",
+    "terms": {
+      "title": "실제 자금으로 참여하기 전에",
+      "age": "만 18세 이상입니다.",
+      "region": "예측 시장이 제한된 국가(미국, 튀르키예 포함)에 있지 않으며, 위치를 숨기기 위해 VPN을 사용하지 않습니다.",
+      "risk": "베팅한 금액을 잃을 수 있습니다. 풀은 가격이 변하는 $FLYAI로 지급됩니다.",
+      "oracle": "결과는 공개 가격(가격 마켓) 또는 이의 제기 기간이 있는 독립적인 AI 심판 3명이 정하며, 불분명한 결과는 환불됩니다.",
+      "agree": "동의합니다",
+      "continue": "계속"
+    },
+    "blitz": {
+      "credits": "연습 크레딧",
+      "record": "전적",
+      "streak": "연승",
+      "best": "최고 {n}",
+      "beatFly": "초파리를 이긴 횟수",
+      "practice": "연습 크레딧은 매일 1,000으로 다시 채워지며, 가치가 없습니다.",
+      "stake": "베팅",
+      "running": "진행 중인 라운드 기준가 ${price}",
+      "question": "다음 1분 동안 {asset}는?",
+      "locksIn": "{t} 후 마감",
+      "flyCalls": "🪰 초파리의 선택: {side}",
+      "flyThinking": "🪰 초파리가 고민 중",
+      "crowd": "참여자: 상승 {up} · 하락 {down}",
+      "last": "최근 라운드",
+      "flyRecord": "초파리 뇌의 전적",
+      "flyRecordText": "진짜 초파리 커넥톰이 매 라운드 예측합니다. 지금까지 {w}번 적중, {l}번 실패.",
+      "leaders": "리더보드",
+      "noLeaders": "5라운드를 플레이하면 순위에 오릅니다.",
+      "namePlaceholder": "순위에 표시할 이름",
+      "saveName": "저장"
+    },
+    "up": "상승",
+    "down": "하락",
+    "offline": "지금은 Buzz에 연결할 수 없습니다. 다시 시도하는 중…",
+    "err": {
+      "closed": "이 라운드의 예측이 방금 마감되었습니다.",
+      "min": "최소 베팅 금액보다 적습니다.",
+      "cap": "이 마켓의 풀이 지금은 가득 찼습니다.",
+      "max": "베팅당 최대 금액을 넘었습니다.",
+      "slip": "스왑 중 가격이 너무 많이 움직였습니다. 다시 시도하세요.",
+      "blocked": "이 지갑은 여기서 베팅할 수 없습니다.",
+      "amount": "금액을 입력하세요."
+    },
+    "rounds": {
+      "done": "베팅 완료.",
+      "intro": "실제 자금 라운드: 5분 동안 오를지 내릴지 예측합니다. 라운드마다 $FLYAI 풀 하나, 승자가 나눠 갖습니다. $FLYAI, USDG, ETH로 결제할 수 있습니다.",
+      "toClaim": "{asset}: 받을 수 있는 {amount} $FLYAI",
+      "locked": "기준가 ${price}, {t} 후 종료",
+      "question": "다음 {m}분 동안 {asset}는?",
+      "none": "곧 라운드가 시작됩니다."
+    },
+    "claimed": "수령 완료.",
+    "claim": "받기",
+    "claimAmount": "{amount} $FLYAI 받기",
+    "markets": {
+      "done": "베팅 완료.",
+      "intro": "더 긴 마켓: 일일 가격과 스포츠. 공개 가격 또는 AI 심판 3명이 결과를 정합니다. 마켓마다 $FLYAI 풀 하나.",
+      "rule": "결과 판정 방법",
+      "source": "출처",
+      "closesIn": "{t} 후 베팅 마감",
+      "flyPick": "🪰 초파리의 선택: {pick}",
+      "none": "지금 열린 마켓이 없습니다.",
+      "recent": "최근"
+    },
+    "cat": {
+      "crypto": "크립토",
+      "flyai": "$FLYAI",
+      "stocks": "주식",
+      "sports": "스포츠",
+      "other": "기타"
+    },
+    "settle": {
+      "code": "가격으로 판정",
+      "judges": "AI 심판 3명이 판정"
+    },
+    "status": {
+      "open": "진행 중",
+      "proposed": "결과 제안됨 (이의 제기 기간)",
+      "review": "검토 중",
+      "disputed": "이의 제기됨",
+      "settled": "정산 완료",
+      "cancelled": "환불됨"
+    }
   }
 }

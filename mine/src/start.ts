@@ -16,6 +16,7 @@
  * minutes) still ends the machine, for fly to start it fresh.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
 import { Agent, createServer, request } from "node:http";
 import { fileURLToPath } from "node:url";
 
@@ -99,6 +100,25 @@ await listening(USER_PORT, 60_000);
 run("research", RESEARCH_PORT);
 await listening(RESEARCH_PORT, 120_000);
 
+// An optional private side process (2026-11-29): its code is shipped by deploy.sh from a private folder that isn't
+// in git, and it is started only when present. It answers under /api/buzz/... (rewritten to its own /api/... and
+// /oracle/... paths) and is restarted if it exits. Missing or crashed, every other route is unaffected.
+const BUZZ_PORT = PORT + 4;
+const BUZZ_MAIN = "/app/buzz/main.mjs";
+let buzz: ChildProcess | null = null;
+function runBuzz() {
+  if (stopping || !existsSync(BUZZ_MAIN)) return;
+  buzz = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", BUZZ_MAIN], {
+    env: { ...process.env, BUZZ_PORT: String(BUZZ_PORT) }, cwd: "/app/buzz", stdio: ["ignore", "inherit", "inherit"],
+  });
+  buzz.on("exit", () => { buzz = null; if (!stopping) setTimeout(runBuzz, 10_000); });
+}
+runBuzz();
+const buzzPath = (url: string) => {
+  const rest = url.slice("/api/buzz".length) || "/";
+  return rest.startsWith("/oracle/") ? rest : `/api${rest}`;
+};
+
 const agent = new Agent({ keepAlive: true, maxSockets: 512 });
 const server = createServer((req, res) => {
   if (req.url === "/healthz") {
@@ -108,8 +128,11 @@ const server = createServer((req, res) => {
     return;
   }
   const path = (req.url ?? "/").split("?")[0];
-  const port = USER_PATHS.test(path) || PUBLIC_PATHS.test(path) ? USER_PORT : RESEARCH_PATHS.test(path) ? RESEARCH_PORT : MINING_PORT;
-  const up = request({ host: "127.0.0.1", port, method: req.method, path: req.url, headers: req.headers, agent }, (r) => {
+  const isBuzz = path === "/api/buzz" || path.startsWith("/api/buzz/");
+  const port = isBuzz ? BUZZ_PORT
+    : USER_PATHS.test(path) || PUBLIC_PATHS.test(path) ? USER_PORT : RESEARCH_PATHS.test(path) ? RESEARCH_PORT : MINING_PORT;
+  const target = isBuzz ? buzzPath(req.url ?? "/") : req.url;
+  const up = request({ host: "127.0.0.1", port, method: req.method, path: target, headers: req.headers, agent }, (r) => {
     res.writeHead(r.statusCode ?? 502, r.headers);
     r.pipe(res);
   });
@@ -128,5 +151,5 @@ server.listen(PORT, () => console.log(`proxy on ${PORT}: mining on ${MINING_PORT
 
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
   // both servers stop as the single one did (their own signal handling), then the machine
-  process.on(sig, () => { stopping = true; for (const c of children.values()) c.kill(sig); setTimeout(() => process.exit(0), 20_000).unref(); });
+  process.on(sig, () => { stopping = true; buzz?.kill(sig); for (const c of children.values()) c.kill(sig); setTimeout(() => process.exit(0), 20_000).unref(); });
 }

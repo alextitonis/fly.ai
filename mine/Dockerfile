@@ -16,6 +16,9 @@ COPY mine/src mine/src
 COPY mine/web mine/web
 # Flyverse Maker (closed test): shipped by deploy.sh from the private flyverse/ folder, may be empty
 COPY flyverse flyverse
+# an optional private side process: shipped by deploy.sh, may be empty (start.ts starts it only when main.mjs exists)
+COPY buzz /app/buzz
+RUN if [ -f /app/buzz/package.json ]; then cd /app/buzz && npm ci --omit=dev; fi
 
 ARG GIT_SHA=unknown
 ENV GIT_SHA=$GIT_SHA PORT=8080 MINE_DB=/data/mine.db TRUST_PROXY=1

@@ -3053,5 +3053,99 @@
       "Bullas": "Bullas NFT (sent on Berachain)",
       "Enjoyoors": "Enjoyoors NFT (sent on MegaETH)"
     }
+  },
+  "buzz": {
+    "kicker": "Call it",
+    "sub": "Up or down? Make the call on live prices, beat the crowd, and beat a real fruit fly brain.",
+    "practiceOnly": "In your region Buzz is practice only: free Blitz rounds with practice credits, which have no value.",
+    "tab": {
+      "blitz": "Blitz · practice",
+      "rounds": "Rounds",
+      "markets": "Markets"
+    },
+    "foot": "Practice credits have no value and can't be won, bought or exchanged. Real-money Buzz runs on Robinhood Chain; prediction markets are not available in every country.",
+    "terms": {
+      "title": "Before you play with real money",
+      "age": "I am 18 or older.",
+      "region": "I am not in a country where prediction markets are restricted (including the US and Türkiye), and I'm not using a VPN to hide where I am.",
+      "risk": "I can lose what I bet. Pools pay out in $FLYAI, whose price moves.",
+      "oracle": "Results come from public prices (price markets) or three independent AI judges with a dispute window; unclear results are refunded.",
+      "agree": "I agree",
+      "continue": "Continue"
+    },
+    "blitz": {
+      "credits": "Practice credits",
+      "record": "Record",
+      "streak": "Streak",
+      "best": "best {n}",
+      "beatFly": "Beat the fly",
+      "practice": "Practice credits refill to 1,000 every day. They have no value.",
+      "stake": "Stake",
+      "running": "Running round locked at ${price}",
+      "question": "{asset} in the next minute?",
+      "locksIn": "Calls close in {t}",
+      "flyCalls": "🪰 The fly calls {side}",
+      "flyThinking": "🪰 The fly is thinking",
+      "crowd": "crowd: {up} up · {down} down",
+      "last": "Last rounds",
+      "flyRecord": "The fly brain's record",
+      "flyRecordText": "A real fruit fly connectome calls every round: {w} right, {l} wrong so far.",
+      "leaders": "Leaderboard",
+      "noLeaders": "Play 5 rounds to get on the board.",
+      "namePlaceholder": "Your name on the board",
+      "saveName": "Save"
+    },
+    "up": "Up",
+    "down": "Down",
+    "offline": "Can't reach Buzz right now. Retrying…",
+    "err": {
+      "closed": "Calls for this round just closed.",
+      "min": "That's below the minimum bet.",
+      "cap": "This market's pool is full for now.",
+      "max": "That's above the per-bet maximum.",
+      "slip": "The price moved too much during the swap; try again.",
+      "blocked": "This wallet can't bet here.",
+      "amount": "Enter an amount."
+    },
+    "rounds": {
+      "done": "Bet placed.",
+      "intro": "Real-money rounds: up or down over 5 minutes. One $FLYAI pool per round; winners split it. Pay with $FLYAI, USDG or ETH.",
+      "toClaim": "{asset}: {amount} $FLYAI to collect",
+      "locked": "Locked at ${price}, ends in {t}",
+      "question": "{asset} in the next {m} minutes?",
+      "none": "Rounds start soon."
+    },
+    "claimed": "Collected.",
+    "claim": "Collect",
+    "claimAmount": "Collect {amount} $FLYAI",
+    "markets": {
+      "done": "Bet placed.",
+      "intro": "Longer markets: daily prices and sports, settled by public prices or three AI judges. One $FLYAI pool per market.",
+      "rule": "How it settles",
+      "source": "Source",
+      "closesIn": "Betting closes in {t}",
+      "flyPick": "🪰 the fly picks {pick}",
+      "none": "No open markets right now.",
+      "recent": "Recent"
+    },
+    "cat": {
+      "crypto": "Crypto",
+      "flyai": "$FLYAI",
+      "stocks": "Stocks",
+      "sports": "Sports",
+      "other": "Other"
+    },
+    "settle": {
+      "code": "Settled by price",
+      "judges": "Settled by 3 AI judges"
+    },
+    "status": {
+      "open": "Open",
+      "proposed": "Result proposed (dispute window)",
+      "review": "Being reviewed",
+      "disputed": "Disputed",
+      "settled": "Settled",
+      "cancelled": "Refunded"
+    }
   }
 }

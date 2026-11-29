@@ -3053,5 +3053,99 @@
         }
       }
     }
+  },
+  "buzz": {
+    "kicker": "Haz tu jugada",
+    "sub": "¿Sube o baja? Predice con precios en vivo, gana a la multitud y a un cerebro real de mosca de la fruta.",
+    "practiceOnly": "En tu región Buzz es solo de práctica: rondas Blitz gratis con créditos de práctica, que no tienen valor.",
+    "tab": {
+      "blitz": "Blitz · práctica",
+      "rounds": "Rondas",
+      "markets": "Mercados"
+    },
+    "foot": "Los créditos de práctica no tienen valor y no se pueden ganar, comprar ni canjear. Buzz con dinero real funciona en Robinhood Chain; los mercados de predicción no están disponibles en todos los países.",
+    "terms": {
+      "title": "Antes de jugar con dinero real",
+      "age": "Tengo 18 años o más.",
+      "region": "No estoy en un país donde los mercados de predicción estén restringidos (incluidos EE. UU. y Turquía) y no uso una VPN para ocultar dónde estoy.",
+      "risk": "Puedo perder lo que apueste. Los pozos pagan en $FLYAI, cuyo precio varía.",
+      "oracle": "Los resultados vienen de precios públicos (mercados de precio) o de tres jueces de IA independientes con un periodo de disputa; los resultados dudosos se reembolsan.",
+      "agree": "Acepto",
+      "continue": "Continuar"
+    },
+    "blitz": {
+      "credits": "Créditos de práctica",
+      "record": "Récord",
+      "streak": "Racha",
+      "best": "mejor {n}",
+      "beatFly": "Le ganaste a la mosca",
+      "practice": "Los créditos de práctica vuelven a 1.000 cada día. No tienen valor.",
+      "stake": "Apuesta",
+      "running": "Ronda en curso fijada en ${price}",
+      "question": "¿{asset} en el próximo minuto?",
+      "locksIn": "Se cierra en {t}",
+      "flyCalls": "🪰 La mosca dice {side}",
+      "flyThinking": "🪰 La mosca está pensando",
+      "crowd": "multitud: {up} suben · {down} bajan",
+      "last": "Últimas rondas",
+      "flyRecord": "El récord del cerebro de mosca",
+      "flyRecordText": "Un conectoma real de mosca de la fruta predice cada ronda: {w} aciertos, {l} fallos hasta ahora.",
+      "leaders": "Clasificación",
+      "noLeaders": "Juega 5 rondas para entrar en la tabla.",
+      "namePlaceholder": "Tu nombre en la tabla",
+      "saveName": "Guardar"
+    },
+    "up": "Sube",
+    "down": "Baja",
+    "offline": "No podemos conectar con Buzz ahora. Reintentando…",
+    "err": {
+      "closed": "Las predicciones de esta ronda acaban de cerrarse.",
+      "min": "Está por debajo de la apuesta mínima.",
+      "cap": "El pozo de este mercado está lleno por ahora.",
+      "max": "Supera el máximo por apuesta.",
+      "slip": "El precio se movió demasiado durante el cambio; inténtalo de nuevo.",
+      "blocked": "Esta cartera no puede apostar aquí.",
+      "amount": "Introduce una cantidad."
+    },
+    "rounds": {
+      "done": "Apuesta realizada.",
+      "intro": "Rondas con dinero real: sube o baja en 5 minutos. Un pozo de $FLYAI por ronda; los ganadores se lo reparten. Paga con $FLYAI, USDG o ETH.",
+      "toClaim": "{asset}: {amount} $FLYAI por cobrar",
+      "locked": "Fijada en ${price}, termina en {t}",
+      "question": "¿{asset} en los próximos {m} minutos?",
+      "none": "Las rondas empiezan pronto."
+    },
+    "claimed": "Cobrado.",
+    "claim": "Cobrar",
+    "claimAmount": "Cobrar {amount} $FLYAI",
+    "markets": {
+      "done": "Apuesta realizada.",
+      "intro": "Mercados más largos: precios diarios y deportes, resueltos por precios públicos o tres jueces de IA. Un pozo de $FLYAI por mercado.",
+      "rule": "Cómo se resuelve",
+      "source": "Fuente",
+      "closesIn": "Las apuestas cierran en {t}",
+      "flyPick": "🪰 la mosca elige {pick}",
+      "none": "No hay mercados abiertos ahora.",
+      "recent": "Recientes"
+    },
+    "cat": {
+      "crypto": "Cripto",
+      "flyai": "$FLYAI",
+      "stocks": "Acciones",
+      "sports": "Deportes",
+      "other": "Otros"
+    },
+    "settle": {
+      "code": "Se resuelve por precio",
+      "judges": "Lo resuelven 3 jueces de IA"
+    },
+    "status": {
+      "open": "Abierto",
+      "proposed": "Resultado propuesto (periodo de disputa)",
+      "review": "En revisión",
+      "disputed": "En disputa",
+      "settled": "Resuelto",
+      "cancelled": "Reembolsado"
+    }
   }
 }

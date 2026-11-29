@@ -39,6 +39,15 @@ if [ -d "$ROOT/flyverse/server" ]; then
   [ -d "$ROOT/flyverse/data/textures" ] && cp -r "$ROOT"/flyverse/data/textures "$STAGE/flyverse/data/"
 fi
 
+# An optional private side process (2026-11-29): ship flytrade/buzz when it's here (code, lockfile, the contract ABI;
+# no data, tests or node_modules), else an empty folder and start.ts doesn't start it
+mkdir -p "$STAGE/buzz"
+if [ -f "$ROOT/flytrade/buzz/main.mjs" ]; then
+  (cd "$ROOT/flytrade/buzz" && cp *.mjs package.json package-lock.json "$STAGE/buzz/")
+  mkdir -p "$STAGE/buzz/abi"
+  node -e 'const j=require(process.argv[1]);require("fs").writeFileSync(process.argv[2],JSON.stringify(j.abi))'     "$ROOT/flytrade/contracts/out/FlyPredict.sol/FlyPredict.json" "$STAGE/buzz/abi/FlyPredict.json"
+fi
+
 SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 git -C "$ROOT" diff --quiet HEAD -- mine world/src/connectome.ts world/src/rng.ts world/src/roulette world/src/slots world/src/race world/src/arena 2>/dev/null \
   && [ -z "$(git -C "$ROOT" ls-files --others --exclude-standard mine world/src/slots world/src/race world/src/arena)" ] || SHA="$SHA-dirty"

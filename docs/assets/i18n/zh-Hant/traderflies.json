@@ -3051,5 +3051,99 @@
         }
       }
     }
+  },
+  "buzz": {
+    "kicker": "下判斷",
+    "sub": "漲還是跌？根據即時價格做出判斷，贏過大眾，也贏過一個真實的果蠅大腦。",
+    "practiceOnly": "在你所在的地區，Buzz 只能練習：使用沒有任何價值的練習積分玩免費的 Blitz 回合。",
+    "tab": {
+      "blitz": "Blitz · 練習",
+      "rounds": "回合",
+      "markets": "市場"
+    },
+    "foot": "練習積分沒有價值，不能贏取、購買或兌換。真錢 Buzz 運行在 Robinhood Chain 上；預測市場並非在所有國家都可用。",
+    "terms": {
+      "title": "使用真錢之前",
+      "age": "我已年滿 18 歲。",
+      "region": "我不在限制預測市場的國家（包括美國和土耳其），也沒有用 VPN 隱藏所在地。",
+      "risk": "我可能會輸掉下注的金額。獎池以價格會波動的 $FLYAI 支付。",
+      "oracle": "結果來自公開價格（價格市場）或三位獨立 AI 裁判，並設有異議期；結果不明確時全額退款。",
+      "agree": "我同意",
+      "continue": "繼續"
+    },
+    "blitz": {
+      "credits": "練習積分",
+      "record": "戰績",
+      "streak": "連勝",
+      "best": "最佳 {n}",
+      "beatFly": "贏過果蠅",
+      "practice": "練習積分每天恢復到 1,000，沒有任何價值。",
+      "stake": "下注",
+      "running": "進行中的回合鎖定價 ${price}",
+      "question": "{asset} 接下來一分鐘？",
+      "locksIn": "{t} 後截止",
+      "flyCalls": "🪰 果蠅判斷：{side}",
+      "flyThinking": "🪰 果蠅正在思考",
+      "crowd": "大眾：{up} 看漲 · {down} 看跌",
+      "last": "最近回合",
+      "flyRecord": "果蠅大腦的戰績",
+      "flyRecordText": "真實的果蠅連接組每回合都會判斷：目前對 {w} 次，錯 {l} 次。",
+      "leaders": "排行榜",
+      "noLeaders": "玩滿 5 回合即可上榜。",
+      "namePlaceholder": "你在排行榜上的名字",
+      "saveName": "儲存"
+    },
+    "up": "漲",
+    "down": "跌",
+    "offline": "暫時無法連線 Buzz，正在重試…",
+    "err": {
+      "closed": "本回合的判斷剛剛截止。",
+      "min": "低於最低下注額。",
+      "cap": "這個市場的獎池暫時已滿。",
+      "max": "超過單筆下注上限。",
+      "slip": "兌換時價格波動過大，請重試。",
+      "blocked": "這個錢包不能在這裡下注。",
+      "amount": "請輸入金額。"
+    },
+    "rounds": {
+      "done": "下注成功。",
+      "intro": "真錢回合：判斷 5 分鐘內是漲是跌。每回合一個 $FLYAI 獎池，由贏家瓜分。可用 $FLYAI、USDG 或 ETH 支付。",
+      "toClaim": "{asset}：可領取 {amount} $FLYAI",
+      "locked": "鎖定價 ${price}，{t} 後結束",
+      "question": "{asset} 接下來 {m} 分鐘？",
+      "none": "回合即將開始。"
+    },
+    "claimed": "已領取。",
+    "claim": "領取",
+    "claimAmount": "領取 {amount} $FLYAI",
+    "markets": {
+      "done": "下注成功。",
+      "intro": "更長期的市場：每日價格與體育賽事，由公開價格或三位 AI 裁判結算。每個市場一個 $FLYAI 獎池。",
+      "rule": "結算方式",
+      "source": "來源",
+      "closesIn": "{t} 後停止下注",
+      "flyPick": "🪰 果蠅選擇 {pick}",
+      "none": "目前沒有開放的市場。",
+      "recent": "最近"
+    },
+    "cat": {
+      "crypto": "加密貨幣",
+      "flyai": "$FLYAI",
+      "stocks": "股票",
+      "sports": "體育",
+      "other": "其他"
+    },
+    "settle": {
+      "code": "按價格結算",
+      "judges": "由 3 位 AI 裁判結算"
+    },
+    "status": {
+      "open": "開放中",
+      "proposed": "已提出結果（異議期）",
+      "review": "審核中",
+      "disputed": "有異議",
+      "settled": "已結算",
+      "cancelled": "已退款"
+    }
   }
 }
