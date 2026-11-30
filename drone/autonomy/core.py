@@ -159,3 +159,4 @@ class Hardware:
     gps: GpsSensor | None = None
     down_camera: Camera | None = None
     radio: Radio | None = None
+    beacon: object | None = None   # beacon.Beacon: the dock's light, seen from far off (optional)

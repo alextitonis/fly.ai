@@ -20,6 +20,8 @@ Test 2, seeds 9921-9928, 6 min, GPS, into runs/autonomy/test2/: brain (b), brain
     SAFE       no failure in the 8 b runs
     STEERS     b route progress at least 0.4 laps more than r on average, and more on at least 6 of 8 seeds
     FINDS      b finds at least 90% of all targets, pooled
+    Decided 11-28 (user), before any test 2 seed ran: the dock light is ON (the default since test 4). Rules unchanged. With GPS on
+    the light only sharpens the position, and the route's goals don't depend on it, so STEERS still measures the steering.
 Result test 1 (11-05): 2 of 5. GPS runs all clean (8/8 two charges, 96% found, 0 false, 1.27 m); no-GPS and GPS-lost left the world on 14 of 16
 (own-motion error ~4-5 m carried them past the patrol edge). Fixed on dev seed 9900: geofence with waypoints pulled in by 3 sigma + 1 m,
 go home at sigma 4 m, faster-growing own-motion uncertainty, pad search climbs to 12 m first, 8 m fence buffer.
@@ -31,7 +33,27 @@ Already decided by the 23 runs there: SAFE MISSED (no-GPS 4 of 8 failed: 2 emerg
 battery; GPS-lost 1 of 8 empty battery). GPS runs, 7 of 8 done: 0 failures, two charges each, 1.06-1.41 m median error, 0 false finds.
 Cause of the failures: a no-GPS drone whose home estimate is off by more than the camera's view from 12 m searches for the pad until the
 battery is flat (n9932 searched 146 s from 65% to 3%). Nothing caps the search by battery. Test 2 (brain vs scrambled) not run.
-    python -m autonomy.run_sim score --test 1      (or --test 2, --test 3)
+Completed 11-28: g9938 run, and n9932-n9938 rerun because their JSON had never been saved (each event log came out byte-identical
+to the 11-05 one, so the plain sim is deterministic and the reruns are the same flights). RESULT test 3: 4 of 6. SAFE MISSED (5 failures:
+no-GPS 2 emergency landings, 1 crash, 1 empty battery; GPS-lost 1 empty battery), CYCLE MISSED (no-GPS 4 of 8 charged twice), FINDS
+PASS (98%, 0 false), ACCURATE PASS (1.12 m), GPS_HELPS PASS (8 of 8), FENCE PASS (no run left it).
+Fixes 11-28 (dev seed 9900 only): a light on the dock (beacon.py, sim stand-in SimBeacon) that gives a position fix from up to 35 m,
+and a battery cap on the pad search (MissionConfig.give_up: no pad in view at 8% -> controlled landing where it is, still a failure).
+Test 4, seeds 9941-9948, 10 min, plain, into runs/autonomy/test4/, tags g, n, l as test 1, plus nb = --no-gps --no-beacon (reported
+only: the same flights without the light, to show whether the light does the work). Rules fixed 11-28 before any test seed ran:
+    SAFE       no failure (crash, empty battery, emergency landing, leaving the fence) in any of the 24 g, n, l runs
+    CYCLE      every g run docks and charges at least twice; at least 7 of 8 n runs too
+    FINDS      g finds at least 90% of all targets, pooled; at most 8 false finds over the 8 g runs
+    ACCURATE   g position error, median of the runs' medians, at most 1.5 m
+Reported, not gated: GPS_HELPS (the light is meant to shrink that gap), n and nb failures, finds, error and pad-search time.
+RESULT test 4 (11-28): 4 of 4 PASS. 24 of 24 g, n, l runs clean, every one charged twice, no pad search needed in any of them.
+g 100% found, 0 false, 1.2 m median error; n 89% found, 2.0 m; l 95%, 1.7 m. Reported: GPS_HELPS still true (n 1.6-2.2x g).
+nb (no GPS, no light): 1 of 8 failed (nb9947: home estimate 5 m off, searched 142 s, ran flat), the other 7 went home "lost" 4 times
+each and found 77%. With the light, no-GPS runs go home on battery, not because they're lost. Bug found by nb9947 and fixed after
+the test: the 8% give-up ignored height (12 m at 0.4 m/s is 12% of a battery); it now counts the climb down. Rechecked on nb9947
+(seen, so not a test): it gives up at 22% and lands under control, but in the trees, so it still crashes. The cap only softens the
+failure; the light is what brings it home.
+    python -m autonomy.run_sim score --test 1      (or --test 2, --test 3, --test 4)
 """
 from __future__ import annotations
 
@@ -78,7 +100,8 @@ MATCH = {"fire": 6.0, "person": 6.0, "animal": 12.0}    # m: a find this close t
 
 def run(a, on_tick=None) -> dict:
     """on_tick(mission, hw, world, vehicle, reporter, route) after every tick (film.py's camera); returning True ends the run."""
-    hw, world, v = sim_hardware(a.seed, a.flight_time, a.charge_time, gps=not a.no_gps, gps_lost_at=a.gps_lost_at, wind=a.wind, film=getattr(a, "film", False))
+    hw, world, v = sim_hardware(a.seed, a.flight_time, a.charge_time, gps=not a.no_gps, gps_lost_at=a.gps_lost_at, wind=a.wind, film=getattr(a, "film", False),
+                             beacon=not getattr(a, "no_beacon", False))
     cfg = MissionConfig(height=a.height, fence=(-a.fence, -a.fence, a.size + a.fence, a.size + a.fence))
     swath = 2 * _footprint(np.array([0, 0, a.height]), hw.down_camera) * 0.8
     route = Lawnmower(0.0, 0.0, a.size, a.size, swath)
@@ -132,7 +155,8 @@ def run(a, on_tick=None) -> dict:
             "returns": m.log.returns, "route_progress": round(route.progress, 2), "coverage": round(float(cells.mean()), 3),
             "pos_err_median": round(float(np.median(err)), 2) if err else None, "pos_err_max": round(float(np.max(err)), 2) if err else None,
             "found": {k: f"{x[0]}/{x[1]}" for k, x in found.items()}, "false_finds": int(false), "finds": len(finds), "find_err_median": round(float(np.median(errs)), 2) if errs else None,
-            "battery_min": round(min_battery, 3),
+            "battery_min": round(min_battery, 3), "beacon": hw.beacon is not None, "beacon_fixes": m.log.beacon_fixes,
+            "beacon_rejected": m.log.beacon_rejected, "pad_search_s": round(m.log.search_s, 1),
             "state_s": {k: round(x, 1) for k, x in m.log.state_time.items()}, "events": m.log.events}
 
 
@@ -145,6 +169,7 @@ def main() -> None:
     ap.add_argument("--no-gps", action="store_true")
     ap.add_argument("--gps-lost-at", type=float, default=None)
     ap.add_argument("--wind", action="store_true")
+    ap.add_argument("--no-beacon", action="store_true", help="no light on the dock (tests 1-3 had none)")
     ap.add_argument("--height", type=float, default=6.5)
     ap.add_argument("--speed", type=float, default=1.2)
     ap.add_argument("--size", type=float, default=28.0, help="m: side of the square patrolled, from home")
@@ -178,8 +203,8 @@ def score(test: int) -> None:
                 a_, b_ = map(int, x.split("/"))
                 got, tot = got + a_, tot + b_
         return got / max(tot, 1)
-    if test in (1, 3):
-        seeds = range(9911, 9919) if test == 1 else range(9931, 9939)
+    if test in (1, 3, 4):
+        seeds = {1: range(9911, 9919), 3: range(9931, 9939), 4: range(9941, 9949)}[test]
         g, n, l = ([load(t, s) for s in seeds] for t in "gnl")
         ge, ne = [r["pos_err_median"] for r in g], [r["pos_err_median"] for r in n]
         out = {"g_err": ge, "n_err": ne, "l_err": [r["pos_err_median"] for r in l], "g_found": round(pooled(g), 3), "n_found": round(pooled(n), 3), "l_found": round(pooled(l), 3),
@@ -188,6 +213,14 @@ def score(test: int) -> None:
         out["rules"] = {"SAFE": not out["failures"], "CYCLE": all(c >= 2 for c in out["charges"]["g"]) and sum(c >= 2 for c in out["charges"]["n"]) >= 7,
                         "FINDS": out["g_found"] >= 0.9 and out["g_false"] <= 8, "ACCURATE": float(np.median(ge)) <= 1.5,
                         "GPS_HELPS": sum(b >= 1.5 * a_ for a_, b in zip(ge, ne)) >= 7}
+        if test == 3:
+            out["rules"]["FENCE"] = "left fence" not in out["failures"]
+        if test == 4:
+            out["reported"] = {"GPS_HELPS": out["rules"].pop("GPS_HELPS"), "pad_search_s": {t: [r.get("pad_search_s") for r in rs] for t, rs in zip("gnl", (g, n, l))},
+                               "n_failures": [r["failed"] for r in n if r["failed"]]}
+            nb = [load("nb", s_) for s_ in seeds]
+            out["reported"]["nb"] = {"err": [r["pos_err_median"] for r in nb], "found": round(pooled(nb), 3), "charges": [r["charges"] for r in nb],
+                                     "failures": [r["failed"] for r in nb if r["failed"]], "pad_search_s": [r.get("pad_search_s") for r in nb]}
     else:
         seeds = range(9921, 9929)
         b, r, p = ([load(t, s) for s in seeds] for t in "brp")

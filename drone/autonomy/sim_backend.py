@@ -14,6 +14,8 @@ Noise models (what the real parts do, roughly):
 Stand-ins, labelled, sim only (they read the world's own lists, never pictures):
   SimTruthDetector   finds what lies in the down camera's footprint, with misses, position noise and false alarms
   SimPadFinder       the pad's offset when it is in the footprint, with 5 cm noise
+  SimBeacon          the dock light's bearing and depression from the true geometry (beacon.py), with noise, misses, a range limit
+                     and the forward camera's field of view; added 11-28 after test 3
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ import forest  # noqa: E402
 
 from .core import Battery, Camera, Command, Detection, Dock, GpsFix, GpsSensor, Hardware, Motion, MotionSensor, Pose, Vehicle, wrap  # noqa: E402
 from .detect import Detector  # noqa: E402
+from .beacon import Beacon, Sighting  # noqa: E402
 from .land import PadFinder  # noqa: E402
 
 CANOPY = 0.6        # m above a tree's top that its crown still reaches
@@ -298,11 +301,44 @@ class SimPadFinder(PadFinder):
         return np.array([c * off[0] + s * off[1], -s * off[0] + c * off[1]]) + self.rng.normal(0, 0.05, 2)
 
 
+class SimBeacon(Beacon):
+    """STAND-IN, sim only: the dock light (a strobe on a 1 m mast) as a forward camera tilted 30 degrees down would see it.
+    Seen when it's inside the camera's view (90 x 60 degrees), within `reach` m, and the drone is above the canopy (under it the
+    leaves hide it). 5 sightings a second, 20% lost (glare, a branch in the way), bearing +-1.5 degrees, depression +-1 degree.
+    Range limit 35 m: a 1 W strobe against daylight reads further than that to a small camera, so this is the cautious end."""
+
+    def __init__(self, world: PatrolWorld, v: SimVehicle, seed: int, reach: float = 35.0, rate: float = 5.0, lose: float = 0.2,
+                 bearing_sd: float = 1.5, depression_sd: float = 1.0, pitch: float = 30.0, hfov: float = 90.0, vfov: float = 60.0):
+        self.w, self.v = world, v
+        self.rng = np.random.default_rng(seed + 52000)
+        self.reach, self.rate, self.lose = reach, rate, lose
+        self.bearing_sd, self.depression_sd = np.radians(bearing_sd), np.radians(depression_sd)
+        self.pitch, self.hfov, self.vfov = np.radians(pitch), np.radians(hfov), np.radians(vfov)
+        self.next = 0.0
+
+    def read(self) -> Sighting | None:
+        t = self.v.t
+        if t < self.next or self.v.parked:
+            return None
+        self.next = t + 1 / self.rate
+        p = self.w.pos
+        off = self.w.home - p[:2]
+        d = float(np.hypot(*off))
+        dz = p[2] - self.mast
+        if d > self.reach or p[2] < 5.0 or dz <= 0 or self.rng.random() < self.lose:
+            return None
+        bearing = wrap(float(np.arctan2(off[1], off[0])) - self.w.heading)
+        dep = float(np.arctan2(dz, d))
+        if abs(bearing) > self.hfov / 2 or abs(dep - self.pitch) > self.vfov / 2:
+            return None
+        return Sighting(bearing + float(self.rng.normal(0, self.bearing_sd)), dep + float(self.rng.normal(0, self.depression_sd)), t)
+
+
 def sim_hardware(seed: int, flight_time: float, charge_time: float, gps: bool = True, gps_lost_at: float | None = None,
-                 camera_frames: bool = False, wind: bool = False, film: bool = False) -> tuple[Hardware, PatrolWorld, SimVehicle]:
+                 camera_frames: bool = False, wind: bool = False, film: bool = False, beacon: bool = True) -> tuple[Hardware, PatrolWorld, SimVehicle]:
     world = PatrolWorld(seed, wind=wind, film=film)
     v = SimVehicle(world)
     cam = SimDownCamera(v)
     hw = Hardware(vehicle=v, motion=SimMotion(v, seed), battery=SimBattery(v, flight_time, charge_time),
-                  dock=SimDock(v), gps=SimGps(v, seed, lost_at=gps_lost_at) if gps else None, down_camera=cam)
+                  dock=SimDock(v), gps=SimGps(v, seed, lost_at=gps_lost_at) if gps else None, down_camera=cam, beacon=SimBeacon(world, v, seed) if beacon else None)
     return hw, world, v

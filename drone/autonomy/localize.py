@@ -23,6 +23,10 @@ class Localizer(ABC):
     @abstractmethod
     def pose(self) -> Pose: ...
 
+    def correct_xy(self, xy: np.ndarray, R: np.ndarray) -> bool:
+        """A position fix with its own 2 x 2 covariance (the dock light, beacon.py). Ignored unless a localizer uses it."""
+        return False
+
     def reset(self, x: float = 0.0, y: float = 0.0, heading: float = 0.0) -> None:
         """Known position: sitting on the dock."""
 
@@ -64,6 +68,18 @@ class FusedLocalizer(Localizer):
         self.p = self.p + K @ r
         self.P = (np.eye(2) - K) @ self.P
         self.fixes += 1
+
+    def correct_xy(self, xy: np.ndarray, R: np.ndarray) -> bool:
+        """A position fix with its own covariance (the dock light, beacon.py). Same gate as GPS."""
+        r = np.asarray(xy, float) - self.p
+        S = self.P + R
+        if float(r @ np.linalg.solve(S, r)) > self.gate ** 2 and np.trace(self.P) < np.trace(R) * 4:
+            self.rejected += 1
+            return False
+        K = self.P @ np.linalg.inv(S)
+        self.p = self.p + K @ r
+        self.P = (np.eye(2) - K) @ self.P
+        return True
 
     def pose(self) -> Pose:
         return Pose(float(self.p[0]), float(self.p[1]), self.z, self.h, self.t, float(np.sqrt(np.trace(self.P) / 2)))

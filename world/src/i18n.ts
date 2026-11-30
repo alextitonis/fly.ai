@@ -38,7 +38,7 @@ export async function setupRadio(): Promise<void> {
   await setupPage({ ns: ["radio"], bundled: BUNDLED, base: BASE });
 }
 
-type Game = "colosseum" | "flinder" | "race" | "roulette" | "slots";
+type Game = "colosseum" | "flinder" | "flytest" | "race" | "roulette" | "slots";
 
 /**
  * The connectome workers' loading lines ("connectome 12 / 58 MB", "fly brain 40 / 210 MB", "wiring 25 M synapses"), in

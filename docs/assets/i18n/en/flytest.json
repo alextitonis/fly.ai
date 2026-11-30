@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "title": "Fly Test",
+    "description": "Show a picture to a real fruit fly brain. 166,700 neurons, running in your browser, watch your thumbnail scroll into view: does the fly flee, turn to look, back off or shrug? Your picture never leaves your device."
+  },
+  "head": {
+    "title": "Fly <span>Test</span>",
+    "sub": "Show your thumbnail to a real fly brain. 166,700 neurons from the fruit fly connectome watch it scroll into view, and their commands to the body say what the fly would do. Your picture never leaves your device."
+  },
+  "status": {
+    "loading": "loading the fly brain…",
+    "progress": "loading the fly brain: {text}",
+    "error": "couldn't load the brain: {text}",
+    "ready": "brain ready · {n} neurons",
+    "labels": "labels",
+    "brain": "fly brain",
+    "wiring": "wiring 25 M synapses",
+    "looking": "the fly is looking…",
+    "looked": "looked in {ms} ms"
+  },
+  "drop": {
+    "title": "Drop a picture here",
+    "or": "or",
+    "pick": "Choose a picture",
+    "paste": "You can also paste one (Ctrl+V).",
+    "samples": "No picture handy? Try one:",
+    "sampleText": "Big yellow text",
+    "sampleSpot": "A dark spot",
+    "sampleSky": "Calm sky",
+    "sampleFace": "Two big eyes",
+    "bad": "That file isn't a picture this browser can open."
+  },
+  "view": {
+    "yours": "Your picture",
+    "heat": "Where its eyes go",
+    "heatNote": "Brighter = more of what a fly's eyes pick up: light and dark edges, and what changes as the picture grows in.",
+    "fly": "What the fly sees",
+    "flyNote": "32 × 18 dots over both eyes, in fly colours: flies see green and blue far better than red."
+  },
+  "result": {
+    "title": "The fly's reaction",
+    "waiting": "Show it a picture.",
+    "score": "Stir score",
+    "beats": "stirs a fly more than {p}% of real YouTube thumbnails",
+    "spikes": "{n} spikes from its descending neurons, the brain's commands to the body",
+    "flee": "It jumped away!",
+    "fleeLine": "Its escape neurons fired hard. The giant fibre is how a fly dodges a swatter.",
+    "turn": "It turned to look.",
+    "turnLine": "Its steering neurons fired: it wanted a better view.",
+    "back": "It backed off.",
+    "backLine": "Its moonwalker neurons fired, the ones that make a fly walk backwards.",
+    "walk": "It walked up to it.",
+    "walkLine": "Its walking command neurons fired: it went for a closer look.",
+    "shrug": "It shrugged.",
+    "shrugLine": "No command stood out. To a fly, this is just another picture.",
+    "commands": "What its brain told its body",
+    "escape": "Escape",
+    "turnG": "Turn",
+    "backG": "Back up",
+    "walkG": "Walk",
+    "vsTypical": "compared with a typical thumbnail",
+    "card": "📸 Save card",
+    "again": "Try another picture",
+    "history": "Your pictures",
+    "historyNote": "Testing two thumbnails? The fly's pick is the higher stir score. Only in this tab, nothing is saved."
+  },
+  "honest": {
+    "title": "Does this predict views?",
+    "body": "No. We tested it on 13,784 real YouTube thumbnails: how much a fly reacts says nothing about which video got more views (50.2%, a coin flip). Ordinary AI image models do a little better. This is how a fly reacts to your picture, for fun.",
+    "how": "How it works",
+    "howBody": "Your picture scrolls into view as a short movie, seen at fly resolution in fly colours. Each eye's light, dark and change signals drive its ~320 kinds of visual projection neurons, and from there it's the real wiring of the MaleCNS connectome. We count the descending neurons: escape (the giant fibre and its partners), steering, the moonwalker and walking commands, and compare them with what 400 real thumbnails get."
+  },
+  "card": {
+    "made": "flyaiworld.com/flytest"
+  }
+}

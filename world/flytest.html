@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="flytest.meta.title">Fly Test</title>
+<meta name="description" data-i18n-attr="content:flytest.meta.description" content="Show a picture to a real fruit fly brain. 166,700 neurons, running in your browser, watch your thumbnail scroll into view: does the fly flee, turn to look, back off or shrug? Your picture never leaves your device.">
+<meta property="og:title" content="Fly Test">
+<meta property="og:description" content="Show your thumbnail to a real fly brain. Does it flee, look or shrug?">
+<meta property="og:image" content="https://flyaiworld.com/assets/dashboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@flydotai">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://flyaiworld.com/flytest/">
+<script src="/assets/i18n/boot.js"></script>
+<link rel="icon" href="/assets/logo.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* fly.ai brand (docs/assets/site.css): pure black, white, the logo fly's mint; red only for losses and danger */
+    --ground:#000000; --surface:#0a0b0b; --surface-2:#060707; --line:#1a1d1c;
+    --ink:#f4f7f6; --muted:#9ba5a1; --dim:#5f6865;
+    --glow:rgba(94,242,204,.28); --red:#ff5b4f;
+    --display:'Outfit','Inter',system-ui,sans-serif;
+    --accent:#5ef2cc; --accent-hi:#a4fbe6; --live:#3ddc84; --gold:#ffc83d;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--ground); color:var(--ink); font:15px/1.5 'Inter',system-ui,sans-serif; overflow-x:hidden;}
+  a{color:inherit;}
+  .mono{font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums;}
+</style>
+<link rel="stylesheet" href="/assets/nav.css">
+<style>
+  .btn{display:inline-flex; align-items:center; gap:8px; padding:11px 20px; border-radius:999px; font-weight:600;
+       font-size:15px; text-decoration:none; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer;
+       transition:border-color .15s, background .15s, box-shadow .15s; font-family:inherit;}
+  .btn.sm{padding:7px 14px; font-size:13px;}
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent); color:#000; border-color:var(--accent);}
+  .btn.primary:hover{box-shadow:0 0 24px var(--glow);}
+  .btn.on{border-color:var(--accent); color:var(--accent);}
+  .btn:disabled{opacity:.45; cursor:default;}
+
+  main{max-width:1120px; margin:0 auto; padding:16px 24px 40px;}
+  @media (max-width:640px){ main{padding:16px;} }
+  .head{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 20px; margin-bottom:16px;}
+  h1{font:700 clamp(30px,5vw,46px)/1 var(--display); letter-spacing:-.02em; margin:0;}
+  h1 span{color:var(--accent); text-shadow:0 0 36px var(--glow);}
+  .sub{color:var(--muted); margin:8px 0 0; max-width:640px;}
+  #status{color:var(--dim); font-size:12px;}
+  h2{font:600 17px var(--display); margin:0 0 10px;}
+  .note{color:var(--dim); font-size:12.5px; margin:8px 0 0;}
+
+  .grid{display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px;}
+  .grid > *{min-width:0;}
+  @media (max-width:900px){ .grid{grid-template-columns:1fr;} }
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px;}
+  .col{display:flex; flex-direction:column; gap:16px; min-width:0;}
+
+  #drop{border:1.5px dashed #2b302e; border-radius:16px; padding:40px 20px; text-align:center; background:var(--surface-2);
+        transition:border-color .15s, background .15s;}
+  #drop.over{border-color:var(--accent); background:#07110e;}
+  #drop.small{padding:16px;}
+  #drop.small .big{display:none;}
+  #drop .big{font:600 22px var(--display); margin:0 0 6px;}
+  #drop .or{color:var(--dim); margin:0 0 12px; font-size:13px;}
+  .samples{display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:12px;}
+  .samples-label{color:var(--muted); font-size:13px; margin:14px 0 0;}
+  #drop.small .samples-label{margin-top:10px;}
+  #bad{color:var(--red); font-size:13px; margin:10px 0 0;}
+
+  .picwrap{position:relative; border-radius:12px; overflow:hidden; border:1px solid var(--line); aspect-ratio:16/9; background:#111;}
+  .picwrap canvas{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  .toolbar{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;}
+  .eyes{display:grid; grid-template-columns:200px minmax(0,1fr); gap:16px; align-items:center; margin-top:14px;}
+  @media (max-width:520px){ .eyes{grid-template-columns:1fr;} }
+  #flyview{width:100%; aspect-ratio:16/9; image-rendering:pixelated; border-radius:10px; border:1px solid var(--line); background:#0a1410;}
+
+  #waiting{color:var(--muted);}
+  .score{display:flex; align-items:flex-end; gap:14px; margin:4px 0 2px;}
+  #score{font:700 76px/0.9 var(--display); color:var(--accent); text-shadow:0 0 40px var(--glow);}
+  .score small{color:var(--muted); font-size:13px; line-height:1.35; padding-bottom:6px;}
+  .score small b{display:block; color:var(--ink); font:600 13px var(--display); text-transform:uppercase; letter-spacing:.06em;}
+  #verdict{font:700 26px/1.15 var(--display); margin:16px 0 4px;}
+  #line{color:var(--muted); margin:0;}
+  #spikes{color:var(--dim); font-size:12px; margin:10px 0 0;}
+  .zhead{display:flex; justify-content:space-between; color:var(--dim); font-size:12px; margin:18px 0 6px;}
+  .zrow{display:grid; grid-template-columns:70px minmax(0,1fr) 40px; gap:10px; align-items:center; margin:7px 0; font-size:13px;}
+  .zbar{position:relative; height:8px; background:#141716; border-radius:99px;}
+  .zbar i{position:absolute; top:0; bottom:0; border-radius:99px;}
+  .zbar i.up{background:var(--accent);}
+  .zbar i.down{background:#3b4441;}
+  .zbar b{position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; background:#3b4441;}
+  .zn{color:var(--muted); text-align:right; font-size:12px;}
+  .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px;}
+
+  #history{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;}
+  #history li{display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:10px; align-items:center; padding:6px; border-radius:10px;
+              border:1px solid transparent; cursor:pointer;}
+  #history li:hover{border-color:var(--line);}
+  #history li.on{border-color:#2b302e; background:var(--surface-2);}
+  #history img{width:64px; height:36px; object-fit:cover; border-radius:6px; display:block;}
+  #history .nm{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:13px;}
+  #history b{font-size:13px;}
+
+  .honest h2{color:var(--gold);}
+  .honest p{color:var(--muted); margin:0 0 10px; font-size:14px;}
+  .honest p:last-child{margin:0;}
+  .honest h3{font:600 14px var(--display); margin:14px 0 6px; color:var(--ink);}
+</style>
+</head>
+<body>
+<nav aria-label="Main"></nav>
+
+<main>
+  <div class="head">
+    <div>
+      <h1 data-i18n-html="flytest.head.title">Fly <span>Test</span></h1>
+      <p class="sub" data-i18n="flytest.head.sub">Show your thumbnail to a real fly brain. 166,700 neurons from the fruit fly connectome watch it scroll into view, and their commands to the body say what the fly would do. Your picture never leaves your device.</p>
+    </div>
+    <span id="status" class="mono" data-i18n="flytest.status.loading">loading the fly brain…</span>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div id="drop">
+        <p class="big" data-i18n="flytest.drop.title">Drop a picture here</p>
+        <p class="or big" data-i18n="flytest.drop.or">or</p>
+        <button class="btn primary" id="pick" type="button" data-i18n="flytest.drop.pick">Choose a picture</button>
+        <input id="file" type="file" accept="image/*" hidden>
+        <p class="note big" data-i18n="flytest.drop.paste">You can also paste one (Ctrl+V).</p>
+        <p class="samples-label" data-i18n="flytest.drop.samples">No picture handy? Try one:</p>
+        <div class="samples">
+          <button class="btn sm" type="button" data-sample="text" data-i18n="flytest.drop.sampleText">Big yellow text</button>
+          <button class="btn sm" type="button" data-sample="spot" data-i18n="flytest.drop.sampleSpot">A dark spot</button>
+          <button class="btn sm" type="button" data-sample="sky" data-i18n="flytest.drop.sampleSky">Calm sky</button>
+          <button class="btn sm" type="button" data-sample="eyes" data-i18n="flytest.drop.sampleFace">Two big eyes</button>
+        </div>
+        <p id="bad" hidden data-i18n="flytest.drop.bad">That file isn't a picture this browser can open.</p>
+      </div>
+
+      <div class="card" id="stage" hidden>
+        <div class="toolbar">
+          <h2 style="margin:0" data-i18n="flytest.view.yours">Your picture</h2>
+          <button class="btn sm on" id="heat-toggle" type="button" data-i18n="flytest.view.heat">Where its eyes go</button>
+        </div>
+        <div class="picwrap"><canvas id="pic"></canvas><canvas id="heat"></canvas></div>
+        <p class="note" data-i18n="flytest.view.heatNote">Brighter = more of what a fly's eyes pick up: light and dark edges, and what changes as the picture grows in.</p>
+        <div class="eyes">
+          <canvas id="flyview"></canvas>
+          <div>
+            <h2 style="margin:0 0 4px" data-i18n="flytest.view.fly">What the fly sees</h2>
+            <p class="note" style="margin:0" data-i18n="flytest.view.flyNote">32 × 18 dots over both eyes, in fly colours: flies see green and blue far better than red.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h2 data-i18n="flytest.result.title">The fly's reaction</h2>
+        <p id="waiting" data-i18n="flytest.result.waiting">Show it a picture.</p>
+        <div id="result" hidden>
+          <div class="score">
+            <span id="score" class="mono">0</span>
+            <small><b data-i18n="flytest.result.score">Stir score</b><span id="beats"></span></small>
+          </div>
+          <div id="verdict"></div>
+          <p id="line"></p>
+          <div class="zhead"><span data-i18n="flytest.result.commands">What its brain told its body</span><span data-i18n="flytest.result.vsTypical">compared with a typical thumbnail</span></div>
+          <div id="bars"></div>
+          <p id="spikes" class="mono"></p>
+          <div class="actions">
+            <button class="btn sm" id="card" type="button" data-i18n="flytest.result.card">📸 Save card</button>
+            <button class="btn sm" id="again" type="button" data-i18n="flytest.result.again">Try another picture</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="history-box" hidden>
+        <h2 data-i18n="flytest.result.history">Your pictures</h2>
+        <ul id="history"></ul>
+        <p class="note" data-i18n="flytest.result.historyNote">Testing two thumbnails? The fly's pick is the higher stir score. Only in this tab, nothing is saved.</p>
+      </div>
+
+      <div class="card honest">
+        <h2 data-i18n="flytest.honest.title">Does this predict views?</h2>
+        <p data-i18n="flytest.honest.body">No. We tested it on 13,784 real YouTube thumbnails: how much a fly reacts says nothing about which video got more views (50.2%, a coin flip). Ordinary AI image models do a little better. This is how a fly reacts to your picture, for fun.</p>
+        <h3 data-i18n="flytest.honest.how">How it works</h3>
+        <p data-i18n="flytest.honest.howBody">Your picture scrolls into view as a short movie, seen at fly resolution in fly colours. Each eye's light, dark and change signals drive its ~320 kinds of visual projection neurons, and from there it's the real wiring of the MaleCNS connectome. We count the descending neurons: escape (the giant fibre and its partners), steering, the moonwalker and walking commands, and compare them with what 400 real thumbnails get.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script type="module" src="/src/flytest/main.ts"></script>
+<script src="/assets/nav.js?v=20261016b"></script>
+</body>
+</html>

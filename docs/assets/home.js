@@ -69,7 +69,14 @@ async function liveTrade() {
   // the wins (2026-11-28, the user: "we shouldn't be showing in the ui such losses ... focus on winnings"): a sale or
   // close in the red is never shown; the newest win of the last day first, else the newest buy or opened position
   const closes = (x) => x.side === "sell" || String(x.side).startsWith("close");
-  const won = ok.find((x) => closes(x) && x.pnl_pct != null && Number(x.pnl_pct) > 0 && Date.now() - x.at < 86_400_000);
+  // ... and a real win (2026-11-29, the user: "why for so little earn?" on a +0.1% close 13 h old): the newest win of
+  // at least WIN_MIN_PCT in the last 12 h, else the biggest win of the last 2 days, else the newest buy
+  const WIN_MIN_PCT = 3;
+  const age = (x) => Date.now() - x.at;
+  const wins = ok.filter((x) => closes(x) && x.pnl_pct != null && Number(x.pnl_pct) > 0);
+  const won = wins.find((x) => Number(x.pnl_pct) >= WIN_MIN_PCT && age(x) < 12 * 3_600_000)
+    || wins.filter((x) => Number(x.pnl_pct) >= WIN_MIN_PCT && age(x) < 48 * 3_600_000)
+      .sort((a, b) => Number(b.pnl_pct) - Number(a.pnl_pct))[0];
   const t = won || ok.find((x) => !closes(x));
   if (!t) return;
   // token symbols are chosen by whoever deploys the token: escaped before they reach innerHTML

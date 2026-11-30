@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .beacon import fix_from
 from .core import Command, Hardware, Pose
 from .detect import Detector
 from .energy import EnergyPolicy
@@ -37,6 +38,13 @@ class MissionConfig:
                                  # Only then search sideways. Sideways first at 6 m took a no-GPS drone out of the fence (dev seed 9900)
     search_step: float = 4.0     # m between legs of the expanding square
     emergency: float = 0.03      # battery level: put down wherever it is, a hard landing beats falling
+    give_up: float = 0.03        # battery left on touching down after giving up the pad search: it stops searching while it still has
+                                 # this plus the climb down from where it is (at `descend`, x 1.3). Test 3 (11-05): n9932 searched 146 s,
+                                 # from 65% to 3%. Added 11-28; a flat 8% ran flat from 12 m up (test 4's nb9947), so it counts height
+    descend: float = 0.4         # m/s: an emergency or give-up descent
+    beacon_bearing_sd: float = 2.0     # degrees: what the drone assumes about a dock-light sighting (beacon.py)
+    beacon_depression_sd: float = 1.5
+    beacon_heading_sd: float = 6.0     # degrees: its own heading error (the magnetometer has an offset it can't see)
 
 
 @dataclass
@@ -46,6 +54,9 @@ class MissionLog:
     returns: dict = field(default_factory=dict)     # why it went home: battery / lost / done
     landings_missed: int = 0
     events: list = field(default_factory=list)
+    beacon_fixes: int = 0
+    beacon_rejected: int = 0
+    search_s: float = 0.0                           # s spent looking for the pad with nothing in view
 
 
 class Mission:
@@ -95,6 +106,16 @@ class Mission:
             fix = hw.gps.read() if hw.gps is not None else None
             if fix is not None:
                 self.loc.correct(fix)
+            sight = hw.beacon.read() if hw.beacon is not None else None
+            if sight is not None:
+                pre = self.loc.pose()
+                got = fix_from(sight, pre.heading, m.z, self.home, hw.beacon.mast, np.radians(cfg.beacon_bearing_sd),
+                               np.radians(cfg.beacon_depression_sd), np.radians(cfg.beacon_heading_sd))
+                if got is not None:
+                    if self.loc.correct_xy(*got):
+                        self.log.beacon_fixes += 1
+                    else:
+                        self.log.beacon_rejected += 1
         self.pose = self.loc.pose()
         p = self.pose
         self.log.state_time[self.state] = self.log.state_time.get(self.state, 0.0) + dt
@@ -150,7 +171,7 @@ class Mission:
             self.log.returns["emergency"] = self.log.returns.get("emergency", 0) + 1
             self._go("EMERGENCY", "battery flat")
         if self.state == "EMERGENCY":
-            cmd = Command(0.0, -0.4, 0.0)
+            cmd = Command(0.0, -cfg.descend, 0.0)
             if p.z < 0.3:
                 v.land_on_dock()
                 self._go("DOWN", "emergency landing away from the dock")
@@ -169,6 +190,12 @@ class Mission:
                     legs = np.array([[0, 0], [1, 0], [1, 1], [-1, 1], [-1, -1], [2, -1], [2, 2], [-2, 2], [-2, -2], [3, -2], [3, 3], [-3, 3], [-3, -3]], float)
                     goal = self._inside(self.home + cfg.search_step * legs[min(k, len(legs) - 1)], p.sigma)
                     cmd = self.steer.command(p, goal, cfg.search_height)
+                    self.log.search_s += dt
+                    if hw.battery.level() <= cfg.give_up + cfg.emergency + 1.3 * p.z / cfg.descend / self.energy.flight_time:
+                        self.log.returns["gave_up"] = self.log.returns.get("gave_up", 0) + 1
+                        self._go("EMERGENCY", "pad not found")
+                        v.tick(Command(0.0, -cfg.descend, 0.0))
+                        return
                 touch = False
                 if v.t - self.since > cfg.land_timeout * 3:
                     self.since = v.t
