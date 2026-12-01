@@ -1,0 +1,78 @@
+import json
+import numpy as np
+from scipy import sparse
+
+from flybrain.web import export_web
+
+
+def _write_custom_brain(folder, W, superclass=None, side=None):
+    n = W.shape[0]
+    if superclass is None:
+        superclass = np.array(["cb_intrinsic"] * n, dtype="<U24")
+    if side is None:
+        side = np.array([""] * n, dtype="<U2")
+    sparse.save_npz(folder / "weights.npz", W.tocsr(), compressed=False)
+    np.savez(
+        folder / "brain.npz",
+        ids=np.arange(n, dtype=np.int64),
+        visual=np.array([0], dtype=np.int32),
+        azimuth=np.array([0.0], dtype=np.float32),
+        cell_type=np.array(["N"] * n, dtype="<U8"),
+        side=side,
+        superclass=superclass,
+        positions=np.zeros((n, 3), dtype=np.float32),
+        group_escape_L=np.array([], dtype=np.int32),
+        group_escape_R=np.array([], dtype=np.int32),
+    )
+
+
+def test_export_web_empty_weights(tmp_path):
+    src_dir = tmp_path / "brain"
+    src_dir.mkdir()
+    W = sparse.csr_matrix((5, 5), dtype=np.float32)
+    _write_custom_brain(src_dir, W)
+
+    out_dir = tmp_path / "web_empty"
+    info = export_web(out_dir, data=src_dir)
+
+    assert info["neurons"] == 5
+    assert info["connections"] == 0
+    assert info["weight_error_mean"] == 0.0
+    assert info["weight_error_max"] == 0.0
+    assert (out_dir / "meta.bin").is_file()
+    assert (out_dir / "brain.json").is_file()
+    loaded = json.loads((out_dir / "brain.json").read_text(encoding="utf-8"))
+    assert loaded["connections"] == 0
+
+
+def test_export_web_uniform_nonzero_weights(tmp_path):
+    src_dir = tmp_path / "brain_uniform"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 0.5, 0.0],
+                [-0.5, 0.0, 0.5],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+    _write_custom_brain(src_dir, W)
+
+    out_dir = tmp_path / "web_uniform"
+    info = export_web(out_dir, data=src_dir)
+
+    assert info["neurons"] == 3
+    assert info["connections"] == 3
+    assert np.isfinite(info["weight_error_mean"])
+    assert np.isfinite(info["weight_error_max"])
+    assert (out_dir / "weights.0.bin").is_file()
+
+
+def test_export_web_fixture_brain(brain_dir, tmp_path):
+    out_dir = tmp_path / "web_fixture"
+    info = export_web(out_dir, data=brain_dir)
+    assert info["neurons"] == 60
+    assert info["connections"] > 0
+    assert (out_dir / "meta.bin").is_file()
