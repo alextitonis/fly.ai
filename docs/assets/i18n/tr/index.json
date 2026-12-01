@@ -288,6 +288,9 @@
     "liveLong": "Sinek #{n}, {usd} ile {sym} long açtı",
     "liveShort": "Sinek #{n}, {usd} ile {sym} short açtı",
     "liveCloseLong": "Sinek #{n}, {sym} long pozisyonunu kapattı: {pct}",
-    "liveCloseShort": "Sinek #{n}, {sym} short pozisyonunu kapattı: {pct}"
+    "liveCloseShort": "Sinek #{n}, {sym} short pozisyonunu kapattı: {pct}",
+    "topFlies": "En iyi sinekleri gör",
+    "quests": "Bugünün görevleri",
+    "sinceLast": "Son ziyaretinden beri sineklerin: {delta}"
   }
 }

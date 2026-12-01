@@ -27,3 +27,8 @@
   .marketbar { border-radius: 14px; padding: 10px 12px; font-size: 11px; }
   .marketbar .mb-mood { flex-basis: 100%; }
 }
+
+/* the stand-in before the first numbers (marketbar.js mb-wait): same size, no fake numbers shown */
+.marketbar.mb-wait { color: transparent; }
+.marketbar.mb-wait * { color: transparent !important; box-shadow: none !important; }
+.marketbar.mb-wait .mb-cell, .marketbar.mb-wait .mb-mood { background: rgba(255, 255, 255, .06); border-radius: 6px; }

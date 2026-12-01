@@ -131,7 +131,11 @@
     var say = function (k) { var v = t && t(k); return v && v.indexOf("market." + k) < 0 ? v : EN[k] || k; };
     var last = null;
     try { last = JSON.parse(localStorage.getItem(KEEP) || "null"); } catch (e) { last = null; }
-    if (last && last.m) render(el, last.m, say); else el.hidden = true;
+    // first visit (nothing kept yet): a stand-in of the same shape holds the bar's space until the numbers arrive, so
+    // the page under it doesn't jump (2026-12-01, PostHog web vitals: CLS 0.27-0.48 on the Trader Flies tabs); if the
+    // first read fails the stand-in goes
+    var WAIT = { cap: 3.1e12, capPct: 0.5, btc: 95000, btcPct: 0.5, eth: 3500, ethPct: 0.5, fng: 50, fngClass: "neutral", flyai: 0.0123, flyaiPct: 0.5 };
+    if (last && last.m) render(el, last.m, say); else { render(el, WAIT, say); el.classList.add("mb-wait"); }
     var busy = false;
     var tick = function () {
       if (busy || document.visibilityState === "hidden") return;
@@ -142,7 +146,11 @@
         last = { at: Date.now(), m: m };
         try { localStorage.setItem(KEEP, JSON.stringify(last)); } catch (e) { /* private mode */ }
         render(el, m, say);
-      }).catch(function () { /* keep what is shown */ }).then(function () { busy = false; });
+        el.classList.remove("mb-wait");
+      }).catch(function () { /* keep what is shown */ }).then(function () {
+        busy = false;
+        if (el.classList.contains("mb-wait")) { el.classList.remove("mb-wait"); el.hidden = true; }   // never got numbers
+      });
     };
     tick();
     setInterval(tick, 15000);

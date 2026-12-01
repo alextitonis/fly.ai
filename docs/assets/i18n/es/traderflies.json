@@ -2079,7 +2079,10 @@
     "inProfit": "En ganancia",
     "inLoss": "En pérdida",
     "cta": "Ten 200k $FLYAI · consigue una mosca que opera por ti",
-    "refNote": "Tu código de referido {code} va en el enlace: quien se una desde esta tarjeta cuenta como tu referido."
+    "refNote": "Tu código de referido {code} va en el enlace: quien se una desde esta tarjeta cuenta como tu referido.",
+    "nudge7": "Tu mosca sube {pct} esta semana. ¿Compartes la tarjeta?",
+    "nudge24": "Tu mosca sube {pct} hoy. ¿Compartes la tarjeta?",
+    "nudgeHide": "Ahora no"
   },
   "follow": {
     "on": "Siguiendo",
@@ -2528,7 +2531,9 @@
     "nothingUnstaking": "No hay nada saliendo del stake.",
     "stillCooling": "Aún en espera: inténtalo cuando esté listo.",
     "cantRead": "No se pudo leer tu stake: {reason}",
-    "restartWarn": "Ya tienes {amount} $FLYAI saliendo del stake. Retirar más reinicia la espera de {days} días para todo. ¿Seguir?"
+    "restartWarn": "Ya tienes {amount} $FLYAI saliendo del stake. Retirar más reinicia la espera de {days} días para todo. ¿Seguir?",
+    "maxNone": "Esta wallet no tiene $FLYAI para stakear.",
+    "maxNoneStaked": "Esta wallet no tiene nada en stake."
   },
   "session": {
     "title": "Inicia sesión con tu billetera",
@@ -3024,7 +3029,8 @@
       "mAwayToken": "Moneda",
       "mAwayNote": "Paga desde Base, Arbitrum, Ethereum, BNB Chain o MegaETH: Relay lo convierte en el precio exacto en USDG en Robinhood Chain (más un poco de gas allí si no tienes), y luego se compra la caja. Tu wallet cambiará de cadena.",
       "mStepAway": "Paso 1 de 3: confirma el pago en {chain}",
-      "mStepAwayWait": "Moviéndolo a Robinhood Chain (normalmente menos de un minuto)..."
+      "mStepAwayWait": "Moviéndolo a Robinhood Chain (normalmente menos de un minuto)...",
+      "mMaxNow": "Es lo máximo que puedes comprar ahora ({n})."
     },
     "tier": {
       "Jackpot": "Premio mayor",

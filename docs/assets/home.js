@@ -19,6 +19,22 @@ if (s && s.expires_at > Date.now() && s.wallet) {
     sum.removeAttribute("data-i18n");   // live numbers, not the placeholder line
     const vars = { n: v.wallets.count, value: usd(v.wallets.value), profit: `${v.wallets.profit >= 0 ? "+" : "−"}${usd(Math.abs(v.wallets.profit))}` };
     sum.textContent = window.flyI18n?.t?.("index.home.desk.youSum", vars) || `${vars.n} fly wallets · ${vars.value} (${vars.profit})`;
+    sinceLast(Number(v.wallets.profit) || 0, usd);
+  };
+  // a reason to come back (2026-12-01, PostHog: 9% of the week-of-11-23 newcomers came back another day): what the
+  // flies made since this browser's last visit, with the way to them and to today's quests. The mark moves once the
+  // visit is 30 minutes old, so a reload doesn't zero it.
+  const sinceLast = (profit, usd) => {
+    const KEY_LAST = "flyai.home.last";
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(KEY_LAST) || "null"); } catch {}
+    if (last && Date.now() - last.at > 30 * 60_000) {
+      const d = profit - Number(last.profit || 0);
+      const delta = `${d >= 0 ? "+" : "−"}${usd(Math.abs(d))}`;
+      $("hh-back-text").textContent = window.flyI18n?.t?.("index.home.sinceLast", { delta }) || `Your flies since your last visit: ${delta}`;
+      $("hh-back").hidden = false;
+    } else if (last) $("hh-back").hidden = true;
+    if (!last || Date.now() - last.at > 30 * 60_000) try { localStorage.setItem(KEY_LAST, JSON.stringify({ profit, at: Date.now() })); } catch {}
   };
   if (window.flySummary) fill(window.flySummary); else window.addEventListener("fly:summary", (e) => fill(e.detail), { once: true });
   const w = $("welcome");
@@ -94,6 +110,5 @@ async function liveTrade() {
   $("hh-live-text").innerHTML = `${text}<small>${ago(t.at)}</small>`;
   $("hh-live").href = link;
   $("hh-live").hidden = false;
-  $("hh-watch").href = link;
 }
 liveTrade().catch(() => {});

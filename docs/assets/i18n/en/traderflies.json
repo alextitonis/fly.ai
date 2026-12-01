@@ -2079,7 +2079,10 @@
     "inProfit": "In profit",
     "inLoss": "In the red",
     "cta": "Hold 200k $FLYAI · get a fly that trades for you",
-    "refNote": "Your referral code {code} is in the link: anyone new who joins from this card counts as your referral."
+    "refNote": "Your referral code {code} is in the link: anyone new who joins from this card counts as your referral.",
+    "nudge7": "Your fly is up {pct} this week. Share the card?",
+    "nudge24": "Your fly is up {pct} today. Share the card?",
+    "nudgeHide": "Not now"
   },
   "follow": {
     "on": "Following",
@@ -2528,7 +2531,9 @@
     "nothingUnstaking": "Nothing is unstaking.",
     "stillCooling": "Still in the cooldown: try again once it's ready.",
     "cantRead": "Couldn't read your stake: {reason}",
-    "restartWarn": "{amount} $FLYAI is already unstaking. Unstaking more restarts the {days}-day wait for all of it. Go on?"
+    "restartWarn": "{amount} $FLYAI is already unstaking. Unstaking more restarts the {days}-day wait for all of it. Go on?",
+    "maxNone": "This wallet has no $FLYAI to stake.",
+    "maxNoneStaked": "Nothing is staked from this wallet."
   },
   "session": {
     "title": "Sign in with your wallet",
@@ -3046,7 +3051,8 @@
       "mAwayToken": "Coin",
       "mAwayNote": "Pay from Base, Arbitrum, Ethereum, BNB Chain or MegaETH: Relay turns it into the exact USDG price on Robinhood Chain (plus a little gas there if you have none), then the box is bought. Your wallet will switch chains.",
       "mStepAway": "Step 1 of 3: confirm the payment on {chain}",
-      "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)..."
+      "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)...",
+      "mMaxNow": "That's the most you can buy right now ({n})."
     },
     "tier": {
       "Jackpot": "Jackpot",

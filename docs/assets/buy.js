@@ -483,7 +483,9 @@
   }
 
   function usePct(pct) {
-    if (bal == null) return;
+    // nothing to take a share of yet: say why (PostHog 12-01: rage clicks on Max on /start)
+    if (bal == null) return msg(t(wallet ? "pctLoading" : "pctNoWallet"), wallet ? "" : "err");
+    if (bal === 0n) return msg(t("pctEmpty", { sym: sides($("buy-pay").value)[2] }), "err");
     const [tin, , symIn] = sides($("buy-pay").value);
     let amt = bal * BigInt(pct) / 100n;
     const keep = onSol() ? SOL_KEEP : GAS_KEEP;

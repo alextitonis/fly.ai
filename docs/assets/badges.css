@@ -5,6 +5,9 @@
 .badges-msg.ok { color: var(--mint); }
 .badges-msg.err { color: var(--red-hi); }
 .badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+/* 2026-12-01 (PostHog CLS 0.35): the grid fills after the reads and is taller than a screen; holding a screen of room
+   while it is empty keeps the "how it works" card from jumping away under the reader */
+.badges-grid:empty { min-height: 100vh; }
 @media (max-width: 520px) { .badges-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .badge-card { padding: 10px; } }
 .badge-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .badge-card img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; display: block; }

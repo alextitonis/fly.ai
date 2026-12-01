@@ -288,6 +288,9 @@
     "liveLong": "蒼蠅 #{n} 開多 {sym}，{usd}",
     "liveShort": "蒼蠅 #{n} 開空 {sym}，{usd}",
     "liveCloseLong": "蒼蠅 #{n} 平多 {sym}，{pct}",
-    "liveCloseShort": "蒼蠅 #{n} 平空 {sym}，{pct}"
+    "liveCloseShort": "蒼蠅 #{n} 平空 {sym}，{pct}",
+    "topFlies": "查看排名靠前的蒼蠅",
+    "quests": "今日任務",
+    "sinceLast": "你的蒼蠅自上次造訪以來：{delta}"
   }
 }

@@ -570,6 +570,10 @@
 .home .home-hero .ca .btn.ghost { background: transparent; }
 .home .home-hero .hh-links { justify-content: flex-start; margin-top: 18px; }
 .home .home-hero .welcome { margin-top: 14px; }
+/* "since your last visit" (2026-12-01) */
+.home .home-hero .hh-back { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 15px; }
+.home .home-hero .hh-back[hidden] { display: none; }
+.home .home-hero .hh-back a { color: var(--mint); font-weight: 600; }
 .home .home-hero .buybox { margin: 0; }
 .buybox .buy-why { margin: 10px 0 0; color: var(--dim); font-size: 12px; line-height: 1.5; }
 /* paying from Solana (buy.js): where the $FLYAI lands on Robinhood Chain */

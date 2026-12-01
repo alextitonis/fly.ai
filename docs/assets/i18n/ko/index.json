@@ -288,6 +288,9 @@
     "liveLong": "파리 #{n}가 {sym} 롱 포지션을 {usd}에 진입",
     "liveShort": "파리 #{n}가 {sym} 숏 포지션을 {usd}에 진입",
     "liveCloseLong": "파리 #{n}가 {sym} 롱 포지션을 {pct}에 청산",
-    "liveCloseShort": "파리 #{n}가 {sym} 숏 포지션을 {pct}에 청산"
+    "liveCloseShort": "파리 #{n}가 {sym} 숏 포지션을 {pct}에 청산",
+    "topFlies": "상위 파리 보기",
+    "quests": "오늘의 퀘스트",
+    "sinceLast": "지난 방문 이후 내 파리: {delta}"
   }
 }

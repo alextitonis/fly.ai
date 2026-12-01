@@ -2079,7 +2079,10 @@
     "inProfit": "Kârda",
     "inLoss": "Zararda",
     "cta": "200 bin $FLYAI tut · senin yerine işlem yapan bir sinek al",
-    "refNote": "Bağlantıda {code} referans kodun var: bu karttan katılan her yeni kişi senin referansın sayılır."
+    "refNote": "Bağlantıda {code} referans kodun var: bu karttan katılan her yeni kişi senin referansın sayılır.",
+    "nudge7": "Sineğin bu hafta {pct} yükseldi. Kartı paylaşmak ister misin?",
+    "nudge24": "Sineğin bugün {pct} yükseldi. Kartı paylaşmak ister misin?",
+    "nudgeHide": "Şimdi değil"
   },
   "follow": {
     "on": "Takip ediliyor",
@@ -2528,7 +2531,9 @@
     "nothingUnstaking": "Stake'ten çıkan bir şey yok.",
     "stillCooling": "Bekleme sürüyor: hazır olunca tekrar dene.",
     "cantRead": "Stake okunamadı: {reason}",
-    "restartWarn": "{amount} $FLYAI zaten stake'ten çıkıyor. Daha fazlasını çıkarmak tümü için {days} günlük beklemeyi yeniden başlatır. Devam?"
+    "restartWarn": "{amount} $FLYAI zaten stake'ten çıkıyor. Daha fazlasını çıkarmak tümü için {days} günlük beklemeyi yeniden başlatır. Devam?",
+    "maxNone": "Bu cüzdanda stake edilecek $FLYAI yok.",
+    "maxNoneStaked": "Bu cüzdandan stake edilmiş bir şey yok."
   },
   "session": {
     "title": "Cüzdanınla giriş yap",
@@ -3024,7 +3029,8 @@
       "mAwayToken": "Coin",
       "mAwayNote": "Base, Arbitrum, Ethereum, BNB Chain veya MegaETH'ten öde: Relay bunu Robinhood Chain'de tam USDG fiyatına çevirir (orada gazın yoksa biraz gaz da ekler), sonra kutu alınır. Cüzdanın ağ değiştirecek.",
       "mStepAway": "Adım 1/3: {chain} üzerinde ödemeyi onayla",
-      "mStepAwayWait": "Robinhood Chain'e aktarılıyor (genelde bir dakikadan az)..."
+      "mStepAwayWait": "Robinhood Chain'e aktarılıyor (genelde bir dakikadan az)...",
+      "mMaxNow": "Şu an alabileceğin en fazla bu ({n})."
     },
     "tier": {
       "Jackpot": "Büyük ikramiye",

@@ -79,9 +79,11 @@
         <span class="hh-live-tag"><i aria-hidden="true"></i><span data-i18n="index.home.liveTag">Latest real trade</span></span>
         <span class="hh-live-text" id="hh-live-text"></span>
       </a>
+      <!-- 2026-12-01 (PostHog 11-17..12-01): from here people went to the top traders and the leaderboard (157 sessions)
+           and almost never to the one fly the button opened (5) or /start (15): the main button is the leaderboard -->
       <div class="hh-cta">
-        <a class="btn red" id="hh-watch" href="/traderflies/leaderboard" data-i18n="index.home.watch">Watch a fly trade</a>
-        <a class="btn" href="/start" data-i18n="index.home.buyCta">Buy $FLYAI</a>
+        <a class="btn red" id="hh-watch" href="/traderflies/leaderboard" data-attr="home-cta-top" data-i18n="index.home.topFlies">See the top flies</a>
+        <a class="btn" href="/start" data-attr="home-cta-start" data-i18n="index.home.buyCta">Buy $FLYAI</a>
       </div>
       <dl class="tstat">
         <div><dt data-i18n="index.home.status">Status</dt><dd class="live"><i aria-hidden="true"></i><span data-i18n="common.words.live">live</span></dd></div>
@@ -101,6 +103,9 @@
         <a href="/token#funding" data-i18n="index.home.funds">Where the money goes</a>
       </p>
       <p class="welcome" id="welcome" hidden></p>
+      <p class="hh-back" id="hh-back" hidden><span id="hh-back-text"></span>
+        <a href="/traderflies/" data-attr="home-back-flies" data-i18n="common.nav.myFlies.label">My flies</a>
+        <a href="/xp" data-attr="home-back-quests" data-i18n="index.home.quests">Today's quests</a></p>
     </div>
     <!-- 2026-10-26 (the user: "the buy part can go lower to give space to right for nfts"): the hero's right side is
          the two ways in, the NFTs first; the swap moved down to #swap -->
@@ -328,8 +333,8 @@
 <script src="assets/nav.js?v=20261201l"></script>
 <script src="assets/route.js?v=20261101a"></script>
 <script src="assets/staked.js?v=20261027a"></script>
-<script src="assets/buy.js?v=20261118b"></script>
+<script src="assets/buy.js?v=20261201a"></script>
 <script type="module" src="assets/i18n/page.js"></script>
-<script type="module" src="assets/home.js?v=20261129a"></script>
+<script type="module" src="assets/home.js?v=20261201a"></script>
 </body>
 </html>

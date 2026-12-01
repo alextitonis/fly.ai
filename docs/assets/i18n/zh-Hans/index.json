@@ -288,6 +288,9 @@
     "liveLong": "苍蝇 #{n} 开多 {sym}，{usd}",
     "liveShort": "苍蝇 #{n} 开空 {sym}，{usd}",
     "liveCloseLong": "苍蝇 #{n} 平多 {sym}，{pct}",
-    "liveCloseShort": "苍蝇 #{n} 平空 {sym}，{pct}"
+    "liveCloseShort": "苍蝇 #{n} 平空 {sym}，{pct}",
+    "topFlies": "查看排名靠前的苍蝇",
+    "quests": "今日任务",
+    "sinceLast": "你的苍蝇自上次访问以来：{delta}"
   }
 }

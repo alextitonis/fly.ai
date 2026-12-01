@@ -2077,7 +2077,10 @@
     "inProfit": "수익 중",
     "inLoss": "손실 중",
     "cta": "$FLYAI 20만 개 보유 · 대신 거래하는 파리를 받으세요",
-    "refNote": "링크에 추천 코드 {code}가 들어 있습니다: 이 카드로 새로 가입한 사람은 모두 내 추천으로 집계됩니다."
+    "refNote": "링크에 추천 코드 {code}가 들어 있습니다: 이 카드로 새로 가입한 사람은 모두 내 추천으로 집계됩니다.",
+    "nudge7": "내 파리가 이번 주 {pct} 올랐어요. 카드를 공유할까요?",
+    "nudge24": "내 파리가 오늘 {pct} 올랐어요. 카드를 공유할까요?",
+    "nudgeHide": "나중에"
   },
   "follow": {
     "on": "팔로잉",
@@ -2526,7 +2529,9 @@
     "nothingUnstaking": "언스테이킹 중인 수량이 없습니다.",
     "stillCooling": "아직 대기 중입니다. 준비되면 다시 시도하세요.",
     "cantRead": "스테이킹 정보를 읽지 못했습니다: {reason}",
-    "restartWarn": "이미 {amount} $FLYAI가 언스테이킹 중입니다. 더 언스테이킹하면 전체 {days}일 대기가 다시 시작됩니다. 계속할까요?"
+    "restartWarn": "이미 {amount} $FLYAI가 언스테이킹 중입니다. 더 언스테이킹하면 전체 {days}일 대기가 다시 시작됩니다. 계속할까요?",
+    "maxNone": "이 지갑에는 스테이킹할 $FLYAI가 없습니다.",
+    "maxNoneStaked": "이 지갑에서 스테이킹된 것이 없습니다."
   },
   "session": {
     "title": "지갑으로 로그인",
@@ -3022,7 +3027,8 @@
       "mAwayToken": "코인",
       "mAwayNote": "Base, Arbitrum, Ethereum, BNB Chain 또는 MegaETH에서 결제하세요. Relay가 Robinhood Chain에서 정확한 USDG 가격으로 바꿔 주고 (가스가 없으면 약간의 가스도 함께), 그다음 박스를 구매합니다. 지갑이 체인을 전환합니다.",
       "mStepAway": "1/3단계: {chain}에서 결제를 확인하세요",
-      "mStepAwayWait": "Robinhood Chain으로 옮기는 중 (보통 1분 이내)..."
+      "mStepAwayWait": "Robinhood Chain으로 옮기는 중 (보통 1분 이내)...",
+      "mMaxNow": "지금 살 수 있는 최대 수량입니다 ({n}개)."
     },
     "tier": {
       "Jackpot": "잭팟",
