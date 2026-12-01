@@ -143,7 +143,7 @@ assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);             
 
 
 
-// ---- the watch-list cap follows the fly's value (issue #89) ----
+/ ---- the watch-list cap follows the fly's value (issue #89) ----
 
 // The desk's tiers, strictly over: exactly $100 is still 5, exactly $500 is still 10.
 assert.equal(watchMax(0), 5);
