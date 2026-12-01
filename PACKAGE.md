@@ -53,6 +53,22 @@ flybrain info                     # data folder and GPU status
 The first step on CPU is slow while numba compiles (about 1.5 s); later steps take about 10–15 ms
 on 24 threads. On an RTX 4060 laptop GPU a step takes about 2 ms.
 
+## Determinism
+
+The same `seed` gives the same spikes whatever `NUMBA_NUM_THREADS` is. `_propagate` splits the
+fired neurons into a fixed number of buckets that depends only on how many fired, and adds the
+partial sums back in bucket order, so float32 rounding does not follow the thread count. Threads
+still run buckets in parallel.
+
+To rerun a published result exactly, pin both the seed and the thread count:
+
+```bash
+NUMBA_NUM_THREADS=1 python your_experiment.py   # or any fixed value
+```
+
+`tests/test_determinism.py` runs the fixture brain in a separate process per thread count and
+checks the spike trains are identical.
+
 ## Benchmarks
 
 `python scripts/bench_flybrain.py` (in the repository) measures your machine and prints a row for

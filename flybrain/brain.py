@@ -25,24 +25,38 @@ from scipy import sparse
 from .data import DATA, ensure_data
 
 
+# The fired neurons are summed in this many fixed buckets. The count must not depend on
+# numba.get_num_threads(): float32 addition is not associative, so a thread-count-dependent
+# partition changes the rounding and can flip a neuron sitting at threshold.
+_REDUCE_BUCKETS = 32
+
+
 @numba.njit(nogil=True, parallel=True)
 def _propagate(indptr, indices, weights, fired, n):
     """Sum the outgoing weights (CSC columns) of every neuron that spiked.
-    Each thread scatters into its own buffer; buffers are summed at the end."""
-    threads = numba.get_num_threads()
-    partial = np.zeros((threads, n), np.float32)
-    chunk = (len(fired) + threads - 1) // threads
-    for t in numba.prange(threads):
-        acc = partial[t]
-        for k in range(t * chunk, min(len(fired), (t + 1) * chunk)):
+
+    The fired neurons are split into `min(_REDUCE_BUCKETS, len(fired))` buckets, a count that
+    depends only on how many fired, never on the thread count, and the partial sums are added
+    back in bucket order. Threads still run buckets in parallel, so the same seed gives the
+    same spikes on any machine."""
+    count = len(fired)
+    if count == 0:
+        return np.zeros(n, np.float32)
+    buckets = min(_REDUCE_BUCKETS, count)
+    partial = np.zeros((buckets, n), np.float32)
+    for b in numba.prange(buckets):
+        acc = partial[b]
+        lo = b * count // buckets
+        hi = (b + 1) * count // buckets
+        for k in range(lo, hi):
             j = fired[k]
             for e in range(indptr[j], indptr[j + 1]):
                 acc[indices[e]] += weights[e]
     current = np.zeros(n, np.float32)
     for i in numba.prange(n):
         s = np.float32(0.0)
-        for t in range(threads):
-            s += partial[t, i]
+        for b in range(buckets):
+            s += partial[b, i]
         current[i] = s
     return current
 
