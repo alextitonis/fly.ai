@@ -31,6 +31,7 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import minimize
 from scipy.special import expit
+from scipy.stats import rankdata
 
 __all__ = ["Trace", "run", "bases_for", "project", "fit_logistic", "fit_ridge", "auc", "folds", "Readout"]
 
@@ -167,13 +168,17 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
 
 
 def auc(y: np.ndarray, s: np.ndarray) -> float:
-    """Area under the ROC curve. nan if y has only one class."""
+
+    """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
+
     pos, neg = y == 1, y == 0
+
     if pos.sum() == 0 or neg.sum() == 0:
         return float("nan")
-    ranks = np.empty(len(s))
-    ranks[np.argsort(s, kind="stable")] = np.arange(1, len(s) + 1)
-    return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * neg.sum())
+
+        ranks = rankdata(s)
+
+            return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * neg.sum())
 
 
 def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
