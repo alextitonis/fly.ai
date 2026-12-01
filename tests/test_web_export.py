@@ -76,3 +76,34 @@ def test_export_web_fixture_brain(brain_dir, tmp_path):
     assert info["neurons"] == 60
     assert info["connections"] > 0
     assert (out_dir / "meta.bin").is_file()
+
+
+def test_export_web_preserves_normal_quantization(tmp_path):
+    import gzip
+    import struct
+
+    src_dir = tmp_path / "brain_normal"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 0.05, 0.0],
+                [-0.25, 0.0, 0.5],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+    _write_custom_brain(src_dir, W)
+
+    out_dir = tmp_path / "web_normal"
+    info = export_web(out_dir, data=src_dir)
+
+    raw = gzip.decompress((out_dir / "weights.0.bin").read_bytes())
+    magic, ver, n, nnz, ln_min = struct.unpack("<4sIIIf", raw[:20])
+    assert magic == b"FLYW"
+    assert ver == 1
+    assert n == 3
+    assert nnz == 3
+    assert np.isclose(ln_min, np.log(0.05))
+    assert np.isclose(info["ln_min"], np.log(0.05))
