@@ -73,17 +73,17 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     n, nnz = W.shape[0], int(W.nnz)
 
     mag = np.abs(W.data).astype(np.float64)
-    pos = mag[mag > 0]
-    if pos.size == 0:
+    mag = np.abs(W.data).astype(np.float64)
+    if mag.size == 0:
         ln_min = 0.0
-        q = np.zeros(nnz, dtype=np.uint8)
+        q = np.zeros(0, dtype=np.uint8)
     else:
-        min_pos = float(pos.min())
-        ln_min = float(np.log(min_pos))
+        ln_min = float(np.log(mag.min()))
         if ln_min >= 0.0:
             q = np.zeros(nnz, dtype=np.uint8)
         else:
-            q = np.clip(np.rint(127 * (np.log(np.maximum(mag, min_pos)) - ln_min) / -ln_min), 0, 127).astype(np.uint8)
+            q = np.clip(np.rint(127 * (np.log(mag) - ln_min) / -ln_min), 0, 127).astype(np.uint8)
+    q |= (W.data < 0).astype(np.uint8) << 7
     q |= (W.data < 0).astype(np.uint8) << 7
 
     degree = np.diff(W.indptr).astype(np.int64)
