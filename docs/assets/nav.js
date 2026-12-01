@@ -110,6 +110,17 @@
   const SESSION_KEY = "flyai.compute.session";            // mine/web/account.ts: one session for every app
   const PENDING_KEY = "flyai.signin.pending";             // mine/web/account.ts: a sign-in on its way (claimPending)
   const REF_KEY = "flyai.ref";                             // a referral link's code, kept until sign-in (keepRef)
+  // A wallet's in-app browser that keeps no localStorage (2026-12-01): the page's own copy (flyaiSessionMem) died with
+  // the page, so the menu's next link showed "Sign in" again. A first-party cookie copy carries it to the next page;
+  // only written when localStorage did not keep the session.
+  const COPY_COOKIE = "flyai_s";
+  if (window.flyaiSessionMem === undefined && !storedSession()) {
+    const c = cookieSession();
+    if (c && c.expires_at > Date.now()) {
+      window.flyaiSessionMem = c;
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(c)); } catch {}
+    }
+  }
   const ACCOUNT_JS = "/compute/mine/web/account.js";       // the shared sign-in (built from mine/web)
   const MINE_API = "https://flyai-mine.fly.dev";
   // 2026-11-18: up here, not beside visitQuest - wireAccount runs it while the page loads (a /desk or /xp visit),
@@ -396,6 +407,8 @@
     li.querySelector(".acct-out").addEventListener("click", async () => {
       try { (await import(ACCOUNT_JS)).signOut(); } catch { /* the page had no wallet code: clear it here */ }
       try { localStorage.removeItem(SESSION_KEY); } catch {}
+      window.flyaiSessionMem = null;
+      keepCookie(null);
       sessionChanged();
     });
   }
@@ -1128,11 +1141,24 @@
     let s = null;
     try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch {}
     // a wallet's in-app browser that keeps no storage (2026-12-01, OKX): this page's own copy (account.ts / claimPending)
-    s = s || window.flyaiSessionMem || null;
+    if (!s && window.flyaiSessionMem) { s = window.flyaiSessionMem; keepCookie(s); }
+    else if (!s && window.flyaiSessionMem === null) keepCookie(null);   // account.ts signed out on this page
     return s && s.expires_at > Date.now() && s.wallet && s.token ? s : null;
   }
   function storedSession() {
     try { return !!JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return false; }
+  }
+  function cookieSession() {
+    const m = document.cookie.match(new RegExp(`(?:^|; )${COPY_COOKIE}=([^;]*)`));
+    try { return m ? JSON.parse(decodeURIComponent(m[1])) : null; } catch { return null; }
+  }
+  /** The cookie copy of a session localStorage could not keep (null clears it). */
+  function keepCookie(s) {
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    const live = s && s.token && s.expires_at > Date.now();
+    if (!live) { if (cookieSession()) document.cookie = `${COPY_COOKIE}=; path=/; max-age=0; SameSite=Strict${secure}`; return; }
+    const age = Math.floor((s.expires_at - Date.now()) / 1000);
+    document.cookie = `${COPY_COOKIE}=${encodeURIComponent(JSON.stringify({ token: s.token, wallet: s.wallet, expires_at: s.expires_at }))}; path=/; max-age=${age}; SameSite=Strict${secure}`;
   }
   /** A sign-in whose answer the page never kept (2026-12-01: OKX's in-app browser reloaded the page while its wallet
    *  screen closed - the server had started 5 sessions, the menu still said "Sign in"): the nonce account.ts noted
