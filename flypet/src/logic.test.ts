@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setLang } from "./i18n.ts";
 import {
   FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
-  nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, type Win,
+  nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
 import { addWatch } from "./logic.ts";
 import type { Names6 } from "./store.ts";
@@ -140,5 +140,25 @@ assert.deepEqual(addWatch([A, B], F, 5), [A, B, F]);
 assert.deepEqual(addWatch([A], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 5), [A]);        // already watched: no duplicate
 assert.equal(addWatch([A, B, C, D, E], F, 5), null);                                          // full + a new token: refused, not dropped
 assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);                           // full but already watched: fine
+
+
+
+// ---- the watch-list cap follows the fly's value (issue #89) ----
+
+// The desk's tiers, strictly over: exactly $100 is still 5, exactly $500 is still 10.
+assert.equal(watchMax(0), 5);
+assert.equal(watchMax(99.99), 5);
+assert.equal(watchMax(100), 5);
+assert.equal(watchMax(100.01), 10);
+assert.equal(watchMax(300), 10);        // the issue's example: a $300 fly is offered a 6th token
+assert.equal(watchMax(499.99), 10);
+assert.equal(watchMax(500), 10);
+assert.equal(watchMax(500.01), 15);
+assert.equal(watchMax(null), 5);        // no feed yet: the smallest cap, never a bigger one
+assert.equal(watchMax(undefined), 5);
+
+// The cap the card paths actually pass in: a $300 fly's 6th token goes through, a $50 fly's is refused.
+assert.deepEqual(addWatch([A, B, C, D, E], F, watchMax(300)), [A, B, C, D, E, F]);
+assert.equal(addWatch([A, B, C, D, E], F, watchMax(50)), null);
 
 console.log("logic tests ok");
