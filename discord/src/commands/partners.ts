@@ -8,7 +8,7 @@ const money = (n: number) => n.toLocaleString("en-US");
 
 export const partners: Command = {
   name: "partners",
-  aliases: ["partner", "bullas", "enjoyoors", "waifus", "ruyui", "badbunnz", "bunnz", "t00ns", "toons"],
+  aliases: ["partner", "bullas", "enjoyoors", "waifus", "ruyui", "badbunnz", "bunnz", "t00ns", "toons", "lpcg", "lostpixel"],
   description: "NFT collections with their own Fly Wallets",
   async run(message) {
     const list = (await readPartners()).filter((p) => p.wallets.on);

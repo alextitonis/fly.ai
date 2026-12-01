@@ -91,6 +91,7 @@
       ["Waifus", "/traderflies/partner?p=waifus", undefined, false, false, "waifus"],                 // 2026-11-13, Robinhood Chain
       ["Bad Bunnz", "/traderflies/partner?p=badbunnz", undefined, false, false, "badbunnz"],         // 2026-11-21, Ethereum
       ["just t00ns", "/traderflies/partner?p=t00ns", undefined, false, false, "t00ns"],             // 2026-11-29, Ethereum
+      ["Lost Pixel City", "/traderflies/partner?p=lpcg", undefined, false, false, "lpcg"],          // 2026-12-01, Robinhood Chain
       ["RUYUI", "/traderflies/partner?p=ruyui", undefined, false, false, "ruyui"],                    // 2026-11-18, Ethereum
     ], true],
   ];
