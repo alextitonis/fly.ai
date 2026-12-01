@@ -107,6 +107,7 @@
     ["Telegram", "https://t.me/+Cs5zp1zmD5NjMmI1", '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.9-1.5c-1.1-.3-1.1-1.1.2-1.6L20.6 2.6c.9-.3 1.7.2 1.3 1.7Z"/></svg>'],
   ];
   const SESSION_KEY = "flyai.compute.session";            // mine/web/account.ts: one session for every app
+  const PENDING_KEY = "flyai.signin.pending";             // mine/web/account.ts: a sign-in on its way (claimPending)
   const REF_KEY = "flyai.ref";                             // a referral link's code, kept until sign-in (keepRef)
   const ACCOUNT_JS = "/compute/mine/web/account.js";       // the shared sign-in (built from mine/web)
   const MINE_API = "https://flyai-mine.fly.dev";
@@ -251,6 +252,7 @@
   wireAccount(nav);
   shortLangs(nav);
   pageSignIns(nav);
+  claimPending();
   // a page that follows the session itself (the Trader Flies app sets window.flyaiLiveSession) gets "flyai-session"
   // instead of a reload; either side may sign in, and the account menu is redrawn in place (2026-10-24)
   window.addEventListener("flyai-session", redrawAccount);
@@ -1000,9 +1002,12 @@
     setTimeout(() => box.remove(), 5000);
   }
 
-  /** After a sign-in or sign-out: the live page hears it, every other page reloads as before. */
+  /** After a sign-in or sign-out: the live page hears it, every other page reloads as before - unless the browser kept
+   *  no copy of a new session (a wallet's in-app browser without storage): a reload would lose it, so the menu is
+   *  redrawn in place from this page's copy (2026-12-01). */
   function sessionChanged() {
     if (window.flyaiLiveSession) window.dispatchEvent(new Event("flyai-session"));
+    else if (window.flyaiSessionMem && !storedSession()) { redrawAccount(); window.dispatchEvent(new Event("flyai-session")); }
     else location.reload();
   }
   function redrawAccount() {
@@ -1119,10 +1124,36 @@
   }
 
   function session() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch {}
+    // a wallet's in-app browser that keeps no storage (2026-12-01, OKX): this page's own copy (account.ts / claimPending)
+    s = s || window.flyaiSessionMem || null;
+    return s && s.expires_at > Date.now() && s.wallet && s.token ? s : null;
+  }
+  function storedSession() {
+    try { return !!JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return false; }
+  }
+  /** A sign-in whose answer the page never kept (2026-12-01: OKX's in-app browser reloaded the page while its wallet
+   *  screen closed - the server had started 5 sessions, the menu still said "Sign in"): the nonce account.ts noted
+   *  before sending the signature takes that session, once, within 5 minutes. */
+  async function claimPending() {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null"); } catch { return; }
+    if (!p || !p.nonce) return;
+    const drop = () => { try { localStorage.removeItem(PENDING_KEY); } catch {} };
+    if (session() || Date.now() - (p.at || 0) > 5 * 60_000) return drop();
+    let got = null;
     try {
-      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-      return s && s.expires_at > Date.now() && s.wallet && s.token ? s : null;
-    } catch { return null; }
+      const r = await fetch(`${MINE_API}/api/session/claim`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nonce: p.nonce }) });
+      got = r.ok ? await r.json() : null;
+      if (r.ok || r.status === 404) drop();
+    } catch { return; }
+    if (!got || !got.session) return;
+    const s = { token: got.session, wallet: got.wallet, expires_at: got.expires_at };
+    window.flyaiSessionMem = s;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {}
+    sessionChanged();
   }
   function short(w) { return `${w.slice(0, 6)}…${w.slice(-4)}`; }
   /** wallet (lowercase) -> nickname for a list of wallets, one /api/profiles call per uncached batch; never throws. */

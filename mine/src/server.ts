@@ -1148,6 +1148,11 @@ function verifySignIn(body: any) {
 // balance and stopping its orders. The per-action signatures above still work for API clients and old pages.
 const SESSION_TTL_MS = Number(env("SESSION_DAYS", "30")) * 86_400_000;
 const sessionNonces = new Map<string, { address: string; message: string; expires: number }>();
+// a session just started, by its nonce, for CLAIM_TTL_MS (2026-12-01, a holder in OKX's in-app browser: 5 sessions in
+// 9 minutes, the page showed "Sign in" after every one - the wallet's screen reloaded the page before it kept the
+// answer). The page notes the nonce before it sends the signature and, back after a reload, takes the session once
+const CLAIM_TTL_MS = 5 * 60_000;
+const sessionClaims = new Map<string, { session: string; wallet: string; expires_at: number; expires: number }>();
 
 // partners' sites that sign their users in here (RUYUI, src/ruyui.ts): the SIWE message names THEIR origin, so the
 // wallet doesn't warn that the site asks to sign in to another domain. Only exact origins listed in PARTNER_ORIGINS.
@@ -1211,10 +1216,22 @@ async function startSession(body: any) {
   const now = Date.now();
   await pg.run("delete from mine.sessions where expires_at < ?", now);
   await pg.run("insert into mine.sessions (token_hash, wallet, created_at, expires_at) values (?, ?, ?, ?)", sha256(token), signer, now, now + SESSION_TTL_MS);
+  prune(sessionClaims);
+  sessionClaims.set(body.nonce, { session: token, wallet: signer, expires_at: now + SESSION_TTL_MS, expires: now + CLAIM_TTL_MS });
   // the wallet's first sign-in: known from now on (src/referrals.ts: a wallet first met after referrals launched is new)
   await pg.run("insert into mine.wallets_seen (wallet) values (?) on conflict do nothing", signer.toLowerCase())
     .catch((err) => console.error("wallets_seen:", err instanceof Error ? err.message : err));
   return { session: token, wallet: signer, expires_at: now + SESSION_TTL_MS };
+}
+
+/** POST /api/session/claim {nonce}: the session a sign-in with this nonce just started, once, within CLAIM_TTL_MS - for a
+ *  page that was reloaded before it got the answer. 404 when there is none (never signed, expired or already taken). */
+function claimSession(body: any) {
+  prune(sessionClaims);
+  const c = typeof body.nonce === "string" ? sessionClaims.get(body.nonce) : undefined;
+  if (!c) throw new HttpError(404, "no sign-in to pick up");
+  sessionClaims.delete(body.nonce);
+  return { session: c.session, wallet: c.wallet, expires_at: c.expires_at };
 }
 
 /** The signed-in wallet, or null when the request carries no live session. */
@@ -4416,6 +4433,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     if (p === "/api/auth/nonce") return send(res, 200, nonceFor(req, await readJson(req)));
     if (p === "/api/session/nonce") return send(res, 200, sessionNonce(req, await readJson(req)));
     if (p === "/api/session") return send(res, 200, await startSession(await readJson(req)));
+    if (p === "/api/session/claim") return send(res, 200, claimSession(await readJson(req)));
     if (p === "/api/session/link") return send(res, 200, await linkBySession(req, await readJson(req)));
     if (p === "/api/session/end") {
       const token = /^[0-9a-f]{64}$/.exec(String(req.headers["x-flyai-session"] ?? ""))?.[0];

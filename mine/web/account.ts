@@ -18,21 +18,25 @@ type Kit = typeof KitModule;
 interface Session { token: string; wallet: string; expires_at: number }
 
 const KEY = "flyai.compute.session";
+// the sign-in on its way (2026-12-01, OKX's in-app browser reloaded the page before the answer was kept): the nonce,
+// noted before the signature goes out, so a reloaded page can take the session the server started (nav.js, CLAIM)
+const PENDING = "flyai.signin.pending";
 const listeners = new Set<(wallet: string | null) => void>();
 
 function load(): Session | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null;
-    return s && s.expires_at > Date.now() ? s : null;
-  } catch {
-    return null;
-  }
+  let s: Session | null = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null; } catch { /* none */ }
+  // (a session nav.js picked up on a browser that keeps no storage: this page's copy)
+  s = s ?? (window as unknown as { flyaiSessionMem?: Session | null }).flyaiSessionMem ?? null;
+  return s && s.expires_at > Date.now() ? s : null;
 }
 let session = load();
 
 function save(s: Session | null): void {
   session = s;
   try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* private window: this page only */ }
+  // the site menu (nav.js) reads storage; where a wallet's browser keeps none, it reads this one instead of reloading
+  (window as unknown as { flyaiSessionMem?: Session | null }).flyaiSessionMem = s;
   for (const fn of listeners) fn(signedIn());
 }
 
@@ -237,10 +241,12 @@ async function signInWith(uid: string): Promise<string> {
   const c = await connectWith(k, uid);
   say(t("compute.account.signMessage"));
   const { nonce, message } = await api(API, "/api/session/nonce", null, { address: c.address });
+  try { localStorage.setItem(PENDING, JSON.stringify({ nonce, at: Date.now() })); } catch { /* no storage: nothing to pick up */ }
   const signature = await k.sign(message);
   say(t("compute.account.checkingSignature"));
   const s = await api(API, "/api/session", null, { nonce, signature }) as { session: string; wallet: string; expires_at: number };
   save({ token: s.session, wallet: s.wallet, expires_at: s.expires_at });
+  try { localStorage.removeItem(PENDING); } catch { /* none */ }
   return s.wallet;
 }
 
