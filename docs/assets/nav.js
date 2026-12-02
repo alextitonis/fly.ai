@@ -111,9 +111,13 @@
   const PENDING_KEY = "flyai.signin.pending";             // mine/web/account.ts: a sign-in on its way (claimPending)
   const REF_KEY = "flyai.ref";                             // a referral link's code, kept until sign-in (keepRef)
   // A wallet's in-app browser that keeps no localStorage (2026-12-01): the page's own copy (flyaiSessionMem) died with
-  // the page, so the menu's next link showed "Sign in" again. A first-party cookie copy carries it to the next page;
-  // only written when localStorage did not keep the session.
+  // the page, so the menu's next link showed "Sign in" again. A first-party cookie copy carries it to the next page.
+  // 2026-12-02: every page's own code (Trader Flies Breed/Boxes/Buzz, home, hunt, compute ...) reads localStorage
+  // itself, so the session key is bridged right there (sessionBridge): a read with nothing stored gets this page's
+  // copy, and every sign-in or sign-out written there also lands in the cookie. nav.js runs before the page modules.
   const COPY_COOKIE = "flyai_s";
+  let rawGet = null;   // localStorage's own getItem, before the bridge
+  sessionBridge();
   if (window.flyaiSessionMem === undefined && !storedSession()) {
     const c = cookieSession();
     if (c && c.expires_at > Date.now()) {
@@ -1145,8 +1149,48 @@
     else if (!s && window.flyaiSessionMem === null) keepCookie(null);   // account.ts signed out on this page
     return s && s.expires_at > Date.now() && s.wallet && s.token ? s : null;
   }
+  /** True when localStorage itself holds a session (not the bridge's copy). */
   function storedSession() {
-    try { return !!JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return false; }
+    try { return !!JSON.parse((rawGet ? rawGet.call(localStorage, SESSION_KEY) : localStorage.getItem(SESSION_KEY)) || "null"); } catch { return false; }
+  }
+  function sessionBridge() {
+    const mem = () => (window.flyaiSessionMem ? JSON.stringify(window.flyaiSessionMem) : null);
+    const kept = (v) => { try { window.flyaiSessionMem = v ? JSON.parse(v) : null; } catch { window.flyaiSessionMem = null; } keepCookie(window.flyaiSessionMem); };
+    let ls = null;
+    try { ls = window.localStorage; } catch {}
+    if (ls) {
+      const proto = Object.getPrototypeOf(ls);
+      const get = proto.getItem, set = proto.setItem, rem = proto.removeItem;
+      if (proto.flyaiBridged) return;
+      proto.flyaiBridged = true;
+      rawGet = get;
+      proto.getItem = function (k) {
+        let v = null;
+        try { v = get.call(this, k); } catch {}
+        return v == null && this === ls && k === SESSION_KEY ? mem() : v;
+      };
+      proto.setItem = function (k, v) {
+        if (this === ls && k === SESSION_KEY) { kept(String(v)); try { set.call(this, k, v); } catch {} return; }
+        return set.call(this, k, v);
+      };
+      proto.removeItem = function (k) {
+        if (this === ls && k === SESSION_KEY) { kept(null); try { rem.call(this, k); } catch {} return; }
+        return rem.call(this, k);
+      };
+      // a sign-in or sign-out in another tab: the copy follows it (or a signed-out tab would read the old copy back)
+      window.addEventListener("storage", (e) => { if (e.key === SESSION_KEY || e.key === null) kept(e.key ? e.newValue : null); });
+      return;
+    }
+    // no localStorage at all (it throws): a page-only one, the session key backed by the page copy + cookie
+    const box = new Map();
+    const fake = {
+      getItem: (k) => (k === SESSION_KEY ? mem() : box.has(k) ? box.get(k) : null),
+      setItem: (k, v) => { if (k === SESSION_KEY) kept(String(v)); else box.set(k, String(v)); },
+      removeItem: (k) => { if (k === SESSION_KEY) kept(null); else box.delete(k); },
+      clear: () => box.clear(), key: (i) => [...box.keys()][i] ?? null,
+      get length() { return box.size; },
+    };
+    try { Object.defineProperty(window, "localStorage", { configurable: true, get: () => fake }); } catch {}
   }
   function cookieSession() {
     const m = document.cookie.match(new RegExp(`(?:^|; )${COPY_COOKIE}=([^;]*)`));
