@@ -234,6 +234,7 @@ function swatGame() {
   closeTalk();
   perched = null;
   game = { until: Date.now() + SWAT_MS, score: 0, timer: 0 };
+  native?.round?.(SWAT_MS);               // the window cannot take focus, so Escape is held for the round
   sayCoach(t("g.start"), 2500);
   game.timer = window.setTimeout(hop, 1200);
 }
@@ -260,6 +261,7 @@ function endGame() {
   const score = game.score;
   clearTimeout(game.timer);
   game = null;
+  native?.round?.(0);                     // the round is over: Escape belongs to the rest of the desktop again
   let best = 0;
   try { best = Number(localStorage.getItem(BEST)) || 0; } catch { /* private */ }
   const end = swatEnd(score, best);
@@ -558,6 +560,7 @@ async function start() {
   perchSync();
   window.addEventListener("storage", perchSync);
   native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });
+native?.onEscape?.(() => endGame());       // only arrives while a round runs; otherwise a no-op
 
   // in a dev browser: flypet.react("rugged", "...") acts anything out
   if (import.meta.env.DEV) Object.assign(window, { flypet: { react: (m: Mood, text: string) => react({ mood: m, text, notify: false }), feed } });

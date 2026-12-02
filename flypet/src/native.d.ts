@@ -20,6 +20,8 @@ interface Window {
     autostart(): Promise<boolean | null>;
     setAutostart(on: boolean): void;
     onCursor(fn: (c: { x: number; y: number; inside: boolean }) => void): void;
+    round?(ms: number): void;
+    onEscape?(fn: () => void): void;
     onQuiet(fn: (on: boolean) => void): void;
     onFeed(fn: () => void): void;
     onUpdate?(fn: (v: string) => void): void;
