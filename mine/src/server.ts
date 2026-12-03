@@ -56,6 +56,7 @@ import { createBounties } from "./bounties.ts";
 import { createTeam } from "./team.ts";
 import { blockscoutTransfers, createDeskChat, TEAM as CHAT_TEAM_WALLETS } from "./deskchat.ts";
 import { buyWeekConfig, createBuyWeek } from "./buyweek.ts";
+import { boxDropConfig, createBoxDrop } from "./boxdrop.ts";
 import { createFlyChat, openRouter } from "./flychat.ts";
 import { coachConfig, createCoachPass } from "./coachpass.ts";
 import { createPet, flyOwners, petWalletOf } from "./pet.ts";
@@ -4255,6 +4256,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && (p.startsWith("/api/bounties") || p.startsWith("/api/admin/bounties"))) {
     if (await bounties.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && (p.startsWith("/api/boxdrop") || p.startsWith("/api/admin/boxdrop"))) {
+    if (await boxDrop.route(req, res, url)) return;
+  }
   if (req.method !== "OPTIONS" && (p.startsWith("/api/buyweek/") || p === "/api/swaplog" || p === "/api/admin/swaplog")) {
     if (await buyWeek.route(req, res, url)) return;
   }
@@ -4807,6 +4811,12 @@ const buyWeek = createBuyWeek({
   HttpError, send, readJson, adminOnly, team: CHAT_TEAM_WALLETS,
 });
 if (USER) buyWeek.start();
+// Fly Box drop (src/boxdrop.ts, 2026-12-03): a website buy of 500k+ $FLYAI rolls for 0 / 1 / 2 free Fly Boxes, 48 h
+const boxDrop = createBoxDrop({
+  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), cfg: boxDropConfig(process.env),
+  HttpError, send, readJson, adminOnly, team: CHAT_TEAM_WALLETS,
+});
+if (USER) boxDrop.start().catch((e) => console.error("boxdrop table", e));
 // Fly Hunt (src/hunt.ts, flytrade/HUNT-PLAN.md): clues one at a time, answers kept as hashes; the first finishers win a fly
 const hunt = createHunt({ pg, HttpError, send, readJson, sessionWallet: sessionAddress, adminOnly });
 if (USER) hunt.start();
