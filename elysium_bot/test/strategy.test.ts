@@ -63,3 +63,13 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
 });
+
+test("discovery ignores fake pool-creation logs with truncated data", () => {
+  const pad = (a: string) => "0x" + a.slice(2).padStart(64, "0");
+  const whype = "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234" as const;
+  const token = pad("0x1111111111111111111111111111111111111111");
+  const base = { address: "0x0088bea218c283a939c93d7db8353cd87cdcf647", data: "0x" as `0x${string}`, blockNumber: 1n };
+  assert.equal(parseLog({ ...base, topics: [TOPICS.v2, pad(whype), token] as any }, whype), null);
+  assert.equal(parseLog({ ...base, topics: [TOPICS.v3, pad(whype), token, pad("0x01")] as any }, whype), null);
+  assert.equal(parseLog({ ...base, topics: [TOPICS.v4, pad("0x01"), pad("0x0000000000000000000000000000000000000000"), token] as any }), null);
+});
