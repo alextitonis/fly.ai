@@ -49,6 +49,7 @@ function fakePg(site: { wallet: string; at: number }[]) {
       if (sql.includes("sum(boxes)")) return { n: String(rolls.reduce((s, r) => s + r.boxes, 0)) };
       return undefined;
     },
+    async tx(fn: (q: any) => Promise<any>) { return fn(this); },
     async run(sql: string, ...a: any[]) {
       if (sql.startsWith("insert into mine.boxdrop_rolls")) {
         if (rolls.some((r) => r.tx === a[0])) return 0;
@@ -132,6 +133,31 @@ const tx = (n: number) => `0x${n.toString(16).padStart(64, "a")}`;
   const c = await capped.d.rollFor(ME);
   assert.equal(c.rolls[0].boxes, 0);
   assert.equal(c.rolls[0].note, "budget");
+}
+
+// the 80-box cap under two concurrent rolls: the budget read + insert run in one tx under the
+// boxdrop lock, so the second roll sees the first one's boxes (78 given, two 2-box rolls -> 80, not 82)
+{
+  const t = T0 + 600_000;
+  const A = ME, B = OTHER;
+  const shared: any[] = [];
+  for (let i = 0; i < 39; i++) shared.push({ tx: tx(100 + i), wallet: "0x3333333333333333333333333333333333333333", flyai: "0", boxes: 2, at: "", note: null, sent_tx: null });
+  let queue: Promise<unknown> = Promise.resolve();   // the advisory lock, serialised like pg.tx's
+  const pg = fakePg([{ wallet: A, at: t + 5000 }, { wallet: B, at: t + 5000 }]);
+  for (const r of shared) pg.rolls.push(r);   // the fake's queries close over this same array
+  (pg as any).tx = async (fn: (q: any) => Promise<any>) => {
+    const run = queue.then(() => fn(pg));
+    queue = run.catch(() => {});
+    return run;
+  };
+  const mk = (wallet: string) => createBoxDrop({ pg: pg as any,
+    chain: fakeChain([buy(tx(21), t, A, 500_000n), buy(tx(22), t, B, 500_000n)], { [A]: 10n ** 30n, [B]: 10n ** 30n }) as any,
+    cfg, HttpError: HttpError as any, send: () => {}, readJson: async () => ({}), adminOnly: () => {}, team: [TEAM],
+    relaySources: async () => [], now: () => T0 + 3600_000, roll: () => 10 });
+  const [ra, rb] = await Promise.all([mk(A).rollFor(A), mk(B).rollFor(B)]);
+  assert.equal(pg.rolls.reduce((s: number, r: any) => s + r.boxes, 0), 80, "concurrent rolls must not overshoot the 80 cap");
+  assert.equal(ra.rolls[0].boxes + rb.rolls[0].boxes, 2, "one 2-box roll, the other clamped to 0 by the budget");
+  assert.ok([ra, rb].some((r: any) => r.rolls[0].note === "budget"));
 }
 
 console.log("boxdrop: all checks pass");
