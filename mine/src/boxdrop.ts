@@ -142,7 +142,13 @@ export function createBoxDrop(d: {
 
     const done = await rowsOf(wallet);
     const seen = new Set(done.map((r) => r.tx));
-    let left = cfg.perWallet - done.length;
+    // Only rows where a draw actually happened count against the wallet's roll
+    // allowance and its held requirement: a "not held" look is recorded so the
+    // same buy is never rolled later, but it is not a roll — counting it would
+    // burn a roll slot and raise the held bar for the wallet's next real roll.
+    const drawn = done.filter((r) => r.note !== "not held").length;
+    let left = cfg.perWallet - drawn;
+    let rollsSoFar = drawn;
     const fresh: Row[] = [];
     if (left > 0) {
       const sources = [...POOLS, ...(await relaySources())];
@@ -158,7 +164,7 @@ export function createBoxDrop(d: {
         if (amount < cfg.min) continue;
         if (!siteAt.some((s) => Math.abs(s - at) <= WEBSITE_MS)) continue;              // not bought on the website
         // still holds what its rolls need (this one included): no farming by buy - sell - buy
-        if (held < cfg.min * BigInt(done.length + fresh.length + 1)) {
+        if (held < cfg.min * BigInt(rollsSoFar + 1)) {
           fresh.push({ tx, wallet, flyai: amount.toString(), boxes: 0, at: new Date(at).toISOString(), sent_tx: null, note: "not held" });
           continue;
         }
@@ -171,6 +177,7 @@ export function createBoxDrop(d: {
           tx, wallet, row.flyai, boxes, row.at, note);
         if (ins === 0) continue;                                       // another request rolled it first
         fresh.push(row);
+        rollsSoFar++;
         left--;
       }
       // a "not held" buy is recorded too (one look), so it isn't rolled later after a re-buy
