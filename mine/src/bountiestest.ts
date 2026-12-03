@@ -152,6 +152,15 @@ try {
   check("no entries after the deadline", (await api("/api/bounties/enter", c, { bounty: late.id, x_handle: "carol", link: "https://x.com/c/2" })).status === 409);
   await api("/api/admin/bounties", t, { ...late, status: "closed", deadline_ms: null });
   check("no entries once closed", (await api("/api/bounties/enter", c, { bounty: late.id, x_handle: "carol", link: "https://x.com/c/2" })).status === 409);
+  // the per-day cap holds when entries race across bounties (carol already has 1 today)
+  const race = [];
+  for (let i = 0; i < 11; i++) race.push((await api("/api/admin/bounties", t, { title: `Race ${i}`, kind: "contest",
+    category: "content", summary: "s", reward: "1", status: "open" })).json);
+  const raced = await Promise.all(race.map((x) => api("/api/bounties/enter", c,
+    { bounty: x.id, x_handle: "carol", link: "https://x.com/c/race" })));
+  check("10 entries a day, even racing across bounties",
+    raced.filter((x) => x.status === 200).length === 9 && raced.filter((x) => x.status === 429).length === 2,
+    JSON.stringify(raced.map((x) => x.status)));
 } catch (err) {
   console.error(err);
   failed++;
