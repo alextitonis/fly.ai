@@ -127,6 +127,8 @@ assert.deepEqual(tripState(trip, 1_000 + 30 * 60_000), { left: 30 * 60_000, done
 assert.deepEqual(tripState(trip, trip.ends_at), { left: 0, done: true, pct: 100 });
 assert.deepEqual(tripState(trip, trip.ends_at + 5_000), { left: -5_000, done: true, pct: 100 }); // never past 100
 assert.equal(tripState({ started_at: 5, ends_at: 5 }, 5).pct, 0);    // a zero-length trip doesn't divide by zero
+assert.equal(tripState(trip, 0).pct, 0);
+assert.deepEqual(tripState(trip, trip.started_at - 30 * 60_000), { left: 90 * 60_000, done: false, pct: 0 });
 
 // ---- the watch list (logic.ts addWatch) ----
 // Approving a "watch this token?" card must add the token, never silently drop it: the old inline merge

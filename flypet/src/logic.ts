@@ -81,7 +81,7 @@ export function span(ms: number): string {
 /** a trip's countdown: time left, whether it's back, and the bar's percent (0 to 100) */
 export function tripState(trip: { started_at: number; ends_at: number }, now: number): { left: number; done: boolean; pct: number } {
   const left = trip.ends_at - now;
-  return { left, done: left <= 0, pct: Math.min(100, Math.round(((now - trip.started_at) / Math.max(1, trip.ends_at - trip.started_at)) * 100)) };
+  return { left, done: left <= 0, pct: Math.max(0, Math.min(100, Math.round(((now - trip.started_at) / Math.max(1, trip.ends_at - trip.started_at)) * 100))) };
 }
 
 // ---- the watch list (panel.ts / talk.ts answer()) ------------------------------------------------------------------
