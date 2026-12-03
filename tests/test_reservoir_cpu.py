@@ -134,7 +134,7 @@ def test_auc():
     # tied scores share the average rank: a constant score is chance, not perfect
     assert auc(np.array([0, 1]), np.array([0.5, 0.5])) == 0.5
     assert auc(np.array([1, 0]), np.array([0.5, 0.5])) == 0.5
-       assert auc(y, np.array([0.1, 0.5, 0.5, 0.9])) == 0.875
+    assert auc(y, np.array([0.1, 0.5, 0.5, 0.9])) == 0.875
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
 
 
