@@ -28,6 +28,7 @@ export function parseLog(log: Pick<Log, "address" | "topics" | "data" | "blockNu
     if (!w) return null;
     const [t0, t1] = [topicAddr(t[1]), topicAddr(t[2])];
     if (t0 !== w && t1 !== w) return null;
+    if (log.data.length < 130) return null; // pair + index: two words; a fake PairCreated log can carry less
     const [pair] = decodeAbiParameters([{ type: "address" }, { type: "uint256" }], log.data as Hex);
     return {
       id: getAddress(pair), factory, block,
@@ -38,6 +39,7 @@ export function parseLog(log: Pick<Log, "address" | "topics" | "data" | "blockNu
     if (!w) return null;
     const [t0, t1] = [topicAddr(t[1]), topicAddr(t[2])];
     if (t0 !== w && t1 !== w) return null;
+    if (log.data.length < 130) return null; // tickSpacing + pool: two words, as above
     const [, pool] = decodeAbiParameters([{ type: "int24" }, { type: "address" }], log.data as Hex);
     return {
       id: getAddress(pool), factory, block,
@@ -51,6 +53,7 @@ export function parseLog(log: Pick<Log, "address" | "topics" | "data" | "blockNu
     else if (w && (c0 === w || c1 === w)) quote = w;
     if (quote === null) return null;
     const token = c0 === quote ? c1 : c0;
+    if (log.data.length < 322) return null; // fee, tickSpacing, hooks, sqrtPriceX96, tick: five words, as above
     const [fee, tickSpacing, hooks] = decodeAbiParameters(
       [{ type: "uint24" }, { type: "int24" }, { type: "address" }, { type: "uint160" }, { type: "int24" }],
       log.data as Hex,
