@@ -404,6 +404,10 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "Mühürlü hediye kutuları, 12 Aralık'ta açılır"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "Yukarı mı aşağı mı? Blitz, turlar, piyasalar"
     }
   },
   "footer": {

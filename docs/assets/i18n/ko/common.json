@@ -404,6 +404,10 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "봉인된 선물 박스, 12월 12일 오픈"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "오를까 내릴까? 블리츠, 라운드, 마켓"
     }
   },
   "footer": {

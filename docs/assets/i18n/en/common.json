@@ -404,6 +404,10 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "Sealed gift boxes, opened on Dec 12"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "Call it: up or down. Blitz, rounds, markets"
     }
   },
   "footer": {

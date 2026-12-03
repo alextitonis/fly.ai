@@ -404,6 +404,10 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "Cajas regalo selladas, se abren el 12 de dic"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "¿Sube o baja? Blitz, rondas y mercados"
     }
   },
   "footer": {

@@ -404,6 +404,10 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "密封的禮物盒，12 月 12 日開啟"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "漲還是跌？閃電、回合與市場"
     }
   },
   "footer": {
