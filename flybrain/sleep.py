@@ -227,13 +227,16 @@ class Sleeper:
     # -- use
     def predict(self, X, context=None):
         X = np.asarray(X, float)
-        if not self.experts or context is None:
+        if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
-        out = np.empty(len(X))
+        out = None
         for c in dict.fromkeys(ctx.tolist()):
             m = ctx == c
-            out[m] = self.learner.predict(self.chains.get(("expert", c), self.chains["all"]), X[m])
+            pred = np.asarray(self.learner.predict(self.chains.get(("expert", c), self.chains["all"]), X[m]))
+            if out is None:
+                out = np.empty((len(X), *pred.shape[1:]), dtype=pred.dtype)
+            out[m] = pred
         return out
 
     # -- sleep
