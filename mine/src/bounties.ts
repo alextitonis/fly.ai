@@ -123,6 +123,7 @@ export function createBounties(d: BountiesDeps) {
     const note = text(body?.note, "note", 2000, false);
     const blocked = await pg.one("select value from mine.bounty_blocked where value in (?, ?)", me, handle);
     if (blocked) throw new HttpError(403, "this wallet or X account can't enter bounties");
+    // the one-X-per-wallet and per-day rules span bounties, so lock the wallet and the handle too, not just this bounty
     return pg.tx(async (q) => {
       const b = await q.one<Bounty>("select * from mine.bounties where id = ? for update", id);
       if (!b || b.status === "draft") throw new HttpError(404, "no such bounty");
@@ -152,7 +153,7 @@ export function createBounties(d: BountiesDeps) {
           updated_at_ms = excluded.updated_at_ms
         returning *`, id, me, handle, stage, url, note, now, now);
       return entryOut(row!);
-    }, `bounty:${id}`);
+    }, `bounty:${id}`, `bounty-wallet:${me}`, `bounty-handle:${handle}`);
   }
 
   // ---- admin ---------------------------------------------------------------------------------------------------------
