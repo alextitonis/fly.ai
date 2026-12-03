@@ -84,6 +84,19 @@ try {
   check("not burned: refused", r.status === 400 && /burn/.test(r.body.error));
   r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(77), burn_tx: TX(78) });
   check("not mined yet: try again", r.status === 409);
+  // a full track list refuses before the payments are consumed: the same txs work after freeing a slot
+  const full = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", FLY_ME))!.doc;
+  full.options.find((o: any) => o.id === "track").wallets =
+    [0x3001, 0x3002, 0x3003, 0x3004, 0x3005].map((n) => ({ address: addr(n), chain: "robinhood" }));
+  await pg.run("update mine.vault_settings set doc = ?::text::jsonb where vault = ?", JSON.stringify(full), FLY_ME);
+  receipts.set(TX(21), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(22), xfer(ME, DEAD, BURN_FLYAI));
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(21), burn_tx: TX(22) });
+  check("a full track list: refused, payments not consumed", r.status === 400 && /tracks 5/.test(r.body.error)
+    && !(await pg.one("select 1 as x from mine.follow_passes where owner_tx = ?", TX(21))), JSON.stringify(r.body));
+  full.options.find((o: any) => o.id === "track").wallets.pop();
+  await pg.run("update mine.vault_settings set doc = ?::text::jsonb where vault = ?", JSON.stringify(full), FLY_ME);
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(21), burn_tx: TX(22) });
+  check("the same payments buy once a slot is free", r.status === 200, JSON.stringify(r.body));
   r = await call("POST", "/api/follow/fly/1", { follower_fly: 1, owner_tx: TX(1), burn_tx: TX(2) });
   check("a fly can't follow itself", r.status === 400);
   session = POOR;
