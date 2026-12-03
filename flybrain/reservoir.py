@@ -176,9 +176,9 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
     if pos.sum() == 0 or neg.sum() == 0:
         return float("nan")
 
-        ranks = rankdata(s)
+    ranks = rankdata(s)
 
-            return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * neg.sum())
+    return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * neg.sum())
 
 
 def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
