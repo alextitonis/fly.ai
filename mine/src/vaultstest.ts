@@ -217,6 +217,8 @@ try {
   await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ?", W3);
   const sold = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
   check("no withdrawal while a sold fly is paid out (it could take the new owner's money)", sold.status === 409, JSON.stringify(sold.json));
+  const soldMove = await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 });
+  check("no move while a sold fly is paid out (it could take the new owner's money)", soldMove.status === 409, JSON.stringify(soldMove.json));
   await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
   const w = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
   check("a withdrawal request for the desk", w.status === 200 && w.json.status === "new", JSON.stringify(w.json));

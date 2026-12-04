@@ -394,6 +394,7 @@ export function createVaults(d: VaultsDeps) {
     if (!Number.isFinite(usd) || usd < 5 || usd > 1_000_000) throw new HttpError(400, "usd is at least 5");
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can move its money");
+    if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
     const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'move', 'transfer')
       and status in ('new', 'doing')`, wallet, chain);
     if (open) throw new HttpError(409, "a withdrawal or move is already on its way");
