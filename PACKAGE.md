@@ -53,22 +53,6 @@ flybrain info                     # data folder and GPU status
 The first step on CPU is slow while numba compiles (about 1.5 s); later steps take about 10–15 ms
 on 24 threads. On an RTX 4060 laptop GPU a step takes about 2 ms.
 
-## Determinism
-
-The same `seed` gives the same spikes whatever `NUMBA_NUM_THREADS` is. `_propagate` splits the
-fired neurons into a fixed number of buckets that depends only on how many fired, and adds the
-partial sums back in bucket order, so float32 rounding does not follow the thread count. Threads
-still run buckets in parallel.
-
-To rerun a published result exactly, pin both the seed and the thread count:
-
-```bash
-NUMBA_NUM_THREADS=1 python your_experiment.py   # or any fixed value
-```
-
-`tests/test_determinism.py` runs the fixture brain in a separate process per thread count and
-checks the spike trains are identical.
-
 ## Benchmarks
 
 `python scripts/bench_flybrain.py` (in the repository) measures your machine and prints a row for
@@ -81,12 +65,34 @@ batches); load time is with the brain files already downloaded and in the OS fil
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AMD Ryzen AI 9 HX 370, Windows 11 | cpu | 24 | 0.4 | 1.43 | 10.4 | 13.1 | 9.3 | 112 | 344 | 774 MB RAM | numpy 2.2.6, numba 0.66.0 |
 | same laptop: RTX 4060 Laptop GPU | cuda | - | 1.0 | 0.21 | 1.97 | 1.91 | 1.70 | 14.4 | 87.0 | 361 MB GPU pool | cupy 14.2.0 |
+| GitHub Actions, AMD EPYC 9V74 | cpu | 4 | 0.4 | 1.78 | 5.96 | 12.33 | 5.76 | 23.89 | 73.08 | 697 MB RAM | numpy 2.5.5, numba 0.68.1 |
+| same, `deterministic=True` | cpu | 4 | 0.4 | 1.27 | 34.23 | 49.26 | 33.94 | 282.00 | 951.43 | 896 MB RAM | numpy 2.5.5, numba 0.68.1 |
 
 Batching runs flies side by side but does not make them cheaper here: per fly, a batch of 8 or 32
 costs 1.2–1.5× one fly on CPU and 1.1–1.6× one fly on this GPU. Measured with flybrain
 0.1.0 on Python 3.13. Rows from other machines are welcome.
 
 ### Is the real wiring a better reservoir than random networks?
+
+### `deterministic=True`
+
+The default CPU path splits the spikes across `numba.get_num_threads()` and scatters their weights
+into one accumulator, so the float32 sum order depends on the core count: the same seed gives
+different spikes on different machines. `FlyBrain(..., deterministic=True)` sums each neuron's input
+row by row on the canonical CSR instead. One accumulator per postsynaptic neuron, its incoming edges
+visited in the matrix's own ascending order, so the order is a property of the connectome and every
+thread count gives the same bits.
+
+It is also the order the default path already uses at one thread, so opting in reproduces an
+existing 1-thread trace exactly rather than drifting from it. On an order-sensitive graph
+(`float32` magnitudes of `1e8` and `1e-8`) the default kernel disagrees with its own 1-thread result
+in 41 of 400 entries at 2 threads and 34 at 4; the deterministic kernel agrees in all 400 at both.
+
+The cost is one pass over every edge per step rather than only the fired neurons' edges, which is
+what the GPU path already pays. It shows in the last row above: about 5x at batch 1 and up to 13x at
+batch 32, where the sparse scatter's advantage is largest. That is the price of bit-exact
+reproduction, and it is why the flag is off by default. A fixed-bucket reduction would be 1.5-3x
+instead, at the cost of no longer matching an existing 1-thread run.
 
 `python scripts/bench_reservoir.py` runs two tasks — the 8×8 digit classification with the
 encoding of `notebooks/reservoir.ipynb`, and blob-position classification through `flybrain.eyes`
