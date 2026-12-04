@@ -25,12 +25,12 @@
       "desc": "格斗、3D 世界、失败的尝试"
     },
     "research_flybook": {
-      "label": "会说话的果蝇",
+      "label": "会说话的苍蝇",
       "desc": "Flybook：两个大脑能互相传递信号吗？"
     },
     "research_radio": {
       "label": "直播中",
-      "desc": "一个由真实果蝇大脑运营的电台如何运作"
+      "desc": "一个由真实苍蝇大脑运营的电台如何运作"
     },
     "roadmap": {
       "label": "路线图",
@@ -42,27 +42,27 @@
     },
     "simulation": {
       "label": "模拟",
-      "desc": "拥有真实大脑的果蝇生活在 3D 世界中"
+      "desc": "拥有真实大脑的苍蝇生活在 3D 世界中"
     },
     "flybook": {
       "label": "Flybook",
-      "desc": "由果蝇大脑书写的实时动态"
+      "desc": "由苍蝇大脑书写的实时动态"
     },
     "radio": {
-      "label": "果蝇电台",
-      "desc": "由真实果蝇大脑播放的电台"
+      "label": "苍蝇电台",
+      "desc": "由真实苍蝇大脑播放的电台"
     },
     "roulette": {
-      "label": "果蝇轮盘",
-      "desc": "果蝇大脑 vs 玩具火药枪"
+      "label": "苍蝇轮盘",
+      "desc": "苍蝇大脑 vs 玩具火药枪"
     },
     "slots": {
-      "label": "果蝇老虎机",
-      "desc": "转动转轴，果蝇大脑来反应"
+      "label": "苍蝇老虎机",
+      "desc": "转动转轴，苍蝇大脑来反应"
     },
     "race": {
-      "label": "果蝇赛跑",
-      "desc": "六个果蝇大脑冲向水果"
+      "label": "苍蝇赛跑",
+      "desc": "六个苍蝇大脑冲向水果"
     },
     "colosseum": {
       "label": "Fly Colosseum",
@@ -70,7 +70,7 @@
     },
     "flinder": {
       "label": "Flinder",
-      "desc": "果蝇大脑在约会资料上左滑右滑"
+      "desc": "苍蝇大脑在约会资料上左滑右滑"
     },
     "desk": {
       "label": "Fly Desk",
@@ -98,7 +98,7 @@
     },
     "shop": {
       "label": "周边",
-      "desc": "果蝇 T 恤等"
+      "desc": "苍蝇 T 恤等"
     },
     "agents": {
       "label": "面向 AI 代理",
@@ -141,7 +141,7 @@
     },
     "desk-api": {
       "label": "API 与技能",
-      "desc": "通过 x402 获取 Fly Desk 分析结果"
+      "desc": "通过 x402 购买 Fly Desk 分析结果"
     },
     "traderflies_inventory": {
       "label": "库存",
@@ -175,8 +175,8 @@
       "colosseum": "竞技场",
       "place": "第 {n} 名",
       "finished": "已结束",
-      "payout": "分红",
-      "deskClaim": "Fly Desk 待领取分红",
+      "payout": "派发",
+      "deskClaim": "Fly Desk 待领取派发",
       "claimBy": "请在 {t} 前领取",
       "b_nickname": "已起名",
       "b_funded": "注资苍蝇",
@@ -222,12 +222,12 @@
       "todayGate": "持有 {n} $FLYAI 或一只 Trader Fly 即可签到和做任务。",
       "todayBuy": "购买 $FLYAI",
       "todayStreak": "天连续 · 最佳 {best}",
-      "todayFreezeTip": "断签保护卡：每连续签到 7 天获赠 1 张（最多持有 2 张）。漏签时自动消耗 1 张，保住连续记录。",
+      "todayFreezeTip": "连续冻结：每连续 7 天获得 1 次，最多 2 次。漏掉的一天会消耗一次冻结，连续记录不会中断。",
       "todayNext": "下一个奖励：第 {n} 天，+{xp} XP",
       "todayChecked": "已签到 ✓",
       "todayCheckin": "签到 · +{xp} XP",
       "todayMilestone": "连续 {n} 天！+{xp} XP",
-      "todayFreezeUsed": "断签保护卡已为你补签 {n} 天。",
+      "todayFreezeUsed": "连续冻结为你覆盖了 {n} 个漏签日。",
       "todayQuests": "今日任务",
       "todayReroll": "换一个任务（每天一次）",
       "todayAll": "3 个全部完成",
@@ -266,7 +266,7 @@
       "j_own": "拥有一只 Trader Fly 或合作 NFT",
       "j_fund": "给苍蝇钱包存入 $5 以上",
       "j_trade": "看到苍蝇的第一笔交易",
-      "j_claim": "领取并质押一次每周分红",
+      "j_claim": "领取并质押一次每周派发",
       "jAll": "5 项全部完成",
       "kTitle": "长期持有",
       "kHint": "苍蝇钱包保持 ${usd} 以上且期间不提现，提现后天数重新计算。",
@@ -320,7 +320,7 @@
     },
     "stake": {
       "label": "质押",
-      "desc": "质押 $FLYAI，获得更多每周分红"
+      "desc": "质押 $FLYAI，获得更多每周派发"
     },
     "referrals": {
       "label": "邀请",
@@ -335,7 +335,7 @@
     },
     "deskOverview": {
       "label": "概览",
-      "desc": "交易台是什么、如何交易和分红"
+      "desc": "交易台是什么、如何交易和派发"
     },
     "myFlies": {
       "label": "我的苍蝇",
@@ -366,7 +366,7 @@
     },
     "benchmarks": {
       "label": "基准测试",
-      "desc": "果蝇大脑对比交易机器人，全部结果"
+      "desc": "苍蝇大脑对比交易机器人，全部结果"
     },
     "scan": {
       "label": "Fly Scan",
@@ -404,6 +404,10 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "密封的礼物盒，12 月 12 日开启"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "涨还是跌？闪电、回合与市场"
     }
   },
   "footer": {
@@ -444,7 +448,7 @@
     "held": "已在钱包中",
     "claimable": "可领取",
     "progress": "{days} / {need} 天",
-    "progressPayouts": "{n} / {need} 次分红",
+    "progressPayouts": "{n} / {need} 次派发",
     "revoked": "已移除",
     "team": "不适用于团队钱包",
     "closed": "未获得",
@@ -563,11 +567,11 @@
     "b_queen": "Queen of the Hive",
     "bn_queen": "连续 30 天持有 50 只以上 Trader Fly。",
     "b_payday": "Payday",
-    "bn_payday": "领取 4 次 Fly Desk 分红。",
+    "bn_payday": "领取 4 次 Fly Desk 派发。",
     "b_payroll": "On Payroll",
-    "bn_payroll": "领取 8 次 Fly Desk 分红。",
+    "bn_payroll": "领取 8 次 Fly Desk 派发。",
     "b_recruiter": "Recruiter",
-    "bn_recruiter": "带来 1 位真实推荐：在 Fly Wallets 持有 $20 以上达 7 天，或获得一次 Fly Desk 分红。",
+    "bn_recruiter": "带来 1 位真实推荐：在 Fly Wallets 持有 $20 以上达 7 天，或获得一次 Fly Desk 派发。",
     "b_piedpiper": "Pied Piper",
     "bn_piedpiper": "带来 10 位真实推荐。",
     "b_ambassador": "大使",
@@ -627,8 +631,8 @@
       "withdraw": "在 {chain} 提取 {pct}%",
       "move": "从 {from} 转 ${usd} 到 {to}",
       "watch": "始终关注这个代币",
-      "watchNote": "你的苍蝇交易关注的代币时不经过防跑路筛选，风险由你承担。Fly Desk 也会检查，如果通过审核，可能会加入所有苍蝇的视野。",
-      "moneyNote": "此操作将划转资金，按常规提现规则处理（仅对利润收取手续费）。"
+      "watchNote": "你的苍蝇交易关注的代币时不经过防跑路筛选，风险由你承担。Fly Desk 也会检查，如果看起来不错，Fly Desk 可能会把它加入所有苍蝇可交易的代币。",
+      "moneyNote": "此操作将划转资金，按常规提现规则处理（仅对利润收取利润分成）。"
     },
     "chats": "聊天",
     "chatsAria": "你的苍蝇聊天",
