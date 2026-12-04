@@ -25,12 +25,12 @@
       "desc": "格斗、3D 世界、失败的尝试"
     },
     "research_flybook": {
-      "label": "会说话的苍蝇",
+      "label": "会说话的果蝇",
       "desc": "Flybook：两个大脑能互相传递信号吗？"
     },
     "research_radio": {
       "label": "直播中",
-      "desc": "一个由真实苍蝇大脑运营的电台如何运作"
+      "desc": "一个由真实果蝇大脑运营的电台如何运作"
     },
     "roadmap": {
       "label": "路线图",
@@ -42,27 +42,27 @@
     },
     "simulation": {
       "label": "模拟",
-      "desc": "拥有真实大脑的苍蝇生活在 3D 世界中"
+      "desc": "拥有真实大脑的果蝇生活在 3D 世界中"
     },
     "flybook": {
       "label": "Flybook",
-      "desc": "由苍蝇大脑书写的实时动态"
+      "desc": "由果蝇大脑书写的实时动态"
     },
     "radio": {
-      "label": "苍蝇电台",
-      "desc": "由真实苍蝇大脑播放的电台"
+      "label": "果蝇电台",
+      "desc": "由真实果蝇大脑播放的电台"
     },
     "roulette": {
-      "label": "苍蝇轮盘",
-      "desc": "苍蝇大脑 vs 玩具火药枪"
+      "label": "果蝇轮盘",
+      "desc": "果蝇大脑 vs 玩具火药枪"
     },
     "slots": {
-      "label": "苍蝇老虎机",
-      "desc": "转动转轴，苍蝇大脑来反应"
+      "label": "果蝇老虎机",
+      "desc": "转动转轴，果蝇大脑来反应"
     },
     "race": {
-      "label": "苍蝇赛跑",
-      "desc": "六个苍蝇大脑冲向水果"
+      "label": "果蝇赛跑",
+      "desc": "六个果蝇大脑冲向水果"
     },
     "colosseum": {
       "label": "Fly Colosseum",
@@ -70,7 +70,7 @@
     },
     "flinder": {
       "label": "Flinder",
-      "desc": "苍蝇大脑在约会资料上左滑右滑"
+      "desc": "果蝇大脑在约会资料上左滑右滑"
     },
     "desk": {
       "label": "Fly Desk",
@@ -98,7 +98,7 @@
     },
     "shop": {
       "label": "周边",
-      "desc": "苍蝇 T 恤等"
+      "desc": "果蝇 T 恤等"
     },
     "agents": {
       "label": "面向 AI 代理",
@@ -227,7 +227,7 @@
       "todayChecked": "已签到 ✓",
       "todayCheckin": "签到 · +{xp} XP",
       "todayMilestone": "连续 {n} 天！+{xp} XP",
-      "todayFreezeUsed": "连续冻结为你覆盖了 {n} 个漏签日。",
+      "todayFreezeUsed": "连续保护已帮你补上 {n} 天。",
       "todayQuests": "今日任务",
       "todayReroll": "换一个任务（每天一次）",
       "todayAll": "3 个全部完成",
@@ -366,7 +366,7 @@
     },
     "benchmarks": {
       "label": "基准测试",
-      "desc": "苍蝇大脑对比交易机器人，全部结果"
+      "desc": "果蝇大脑对比交易机器人，全部结果"
     },
     "scan": {
       "label": "Fly Scan",
