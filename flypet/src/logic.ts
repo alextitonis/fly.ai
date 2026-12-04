@@ -42,6 +42,13 @@ export function swatEnd(score: number, best: number): { best: number; record: bo
   };
 }
 
+/** Every event that ends a Swat round. The round borrows Escape from the desktop for its length, so
+ * each of these hands the key back; only a start takes it. */
+export type RoundEvent = "start" | "timer" | "escape" | "trip" | "chat" | "crash" | "reload" | "quit";
+export const ROUND_ENDS = ["timer", "escape", "trip", "chat", "crash", "reload", "quit"] as const;
+/** whether main should be holding Escape after this event: only a start holds it, every end lets go */
+export const holdsEscape = (e: RoundEvent): boolean => e === "start";
+
 // ---- focus time ------------------------------------------------------------------------------------------------
 export const FOCUS_MS = 25 * 60_000;
 /** the time left on the pill, m:ss, never below 0:00 */

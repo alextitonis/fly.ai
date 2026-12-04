@@ -407,6 +407,7 @@ const NOTIFIED = "expBack";
 function syncTrip(v: ExpView | null) {
   const tr = v?.me.trip ?? null, out = !!tr && tr.ends_at > Date.now();
   if (out && !away) {
+    endGame();                                         // it leaves: no round can run while it is away
     away = true;
     if (state === "walking" || state === "falling" || state === "held") { vx = vy = 0; y = groundY(); place(); state = "idle"; }
     document.body.classList.add("away");
@@ -474,6 +475,7 @@ const inside = (e: HTMLElement, cx: number, cy: number) => {
   return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
 };
 function openTalk(what?: string) {
+  endGame();                                           // the chat takes the keyboard: the round is over
   if (!signedIn() || prefs().fly == null) { native?.openPanel(); return; }
   if (!what && lootWaiting()) what = "exp";           // back from a trip: its finds first
   if (talking) { talk.open(what); return; }
@@ -560,7 +562,7 @@ async function start() {
   perchSync();
   window.addEventListener("storage", perchSync);
   native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });
-native?.onEscape?.(() => endGame());       // only arrives while a round runs; otherwise a no-op
+  native?.onEscape?.(() => endGame());     // only arrives while a round runs; otherwise a no-op
 
   // in a dev browser: flypet.react("rugged", "...") acts anything out
   if (import.meta.env.DEV) Object.assign(window, { flypet: { react: (m: Mood, text: string) => react({ mood: m, text, notify: false }), feed } });
