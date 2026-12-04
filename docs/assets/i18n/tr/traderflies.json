@@ -1932,7 +1932,8 @@
       "off": "Havuz dışında",
       "line": "Fly Pool'da: %{{pct}} payın, değeri {{usd}}. Aşağıdaki varlıklar ve işlemler senin payın.",
       "home": "{{usd}} geri dönüyor"
-    }
+    },
+    "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}"
   },
   "profile": {
     "title": "Profilin",
@@ -1978,7 +1979,8 @@
     "pace": "Hız:",
     "perDay": "/gün",
     "in30": "Bu hızla 30 gün sonra:",
-    "trendNote": "Gösterilen tüm cüzdanların başlangıçtan bu yana kârı, saat saat. Kesikli çizgi seçilen dönemin ortalama hızını ileri taşır. Bu bir tahmin, söz değil: piyasalar değişir."
+    "trendNote": "Gösterilen tüm cüzdanların başlangıçtan bu yana kârı, saat saat. Kesikli çizgi seçilen dönemin ortalama hızını ileri taşır. Bu bir tahmin, söz değil: piyasalar değişir.",
+    "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}"
   },
   "utility": {
     "title": "Bir Trader Fly ne yapar",

@@ -1932,7 +1932,8 @@
       "off": "Fuera del pool",
       "line": "En el Fly Pool: {{pct}}% de él, vale {{usd}}. Sus tenencias y operaciones de abajo son tu parte.",
       "home": "{{usd}} en camino de vuelta"
-    }
+    },
+    "split": "Trading {trading} · precio de $FLYAI {flyai}"
   },
   "profile": {
     "title": "Tu perfil",
@@ -1978,7 +1979,8 @@
     "pace": "Ritmo:",
     "perDay": "/día",
     "in30": "En 30 días a este ritmo:",
-    "trendNote": "La ganancia total de todas las wallets mostradas, hora a hora. La línea discontinua sigue el ritmo medio del periodo elegido. Es una proyección, no una promesa: los mercados cambian."
+    "trendNote": "La ganancia total de todas las wallets mostradas, hora a hora. La línea discontinua sigue el ritmo medio del periodo elegido. Es una proyección, no una promesa: los mercados cambian.",
+    "split": "Trading {trading} · precio de $FLYAI {flyai}"
   },
   "utility": {
     "title": "Qué hace una Trader Fly",

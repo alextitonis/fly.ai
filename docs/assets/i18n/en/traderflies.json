@@ -1932,7 +1932,8 @@
       "off": "Out of the pool",
       "line": "In the Fly Pool: {{pct}}% of it, worth {{usd}}. Its holdings and trades below are your share.",
       "home": "{{usd}} on its way home"
-    }
+    },
+    "split": "Trading {trading} · $FLYAI price {flyai}"
   },
   "profile": {
     "title": "Your profile",
@@ -1978,7 +1979,8 @@
     "pace": "Pace:",
     "perDay": "/day",
     "in30": "In 30 days at this pace:",
-    "trendNote": "All shown wallets' all-time profit, hour by hour. The dashed line carries the chosen period's average pace forward. A projection, not a promise: markets change."
+    "trendNote": "All shown wallets' all-time profit, hour by hour. The dashed line carries the chosen period's average pace forward. A projection, not a promise: markets change.",
+    "split": "Trading {trading} · $FLYAI price {flyai}"
   },
   "utility": {
     "title": "What a Trader Fly does",

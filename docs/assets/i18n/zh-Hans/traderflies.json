@@ -1930,7 +1930,8 @@
       "off": "不加入资金池",
       "line": "在 Fly Pool 中：占 {{pct}}%，价值 {{usd}}。下方的持仓和交易是你的份额。",
       "home": "{{usd}} 正在返回"
-    }
+    },
+    "split": "交易 {trading} · $FLYAI 价格 {flyai}"
   },
   "profile": {
     "title": "你的资料",
@@ -1976,7 +1977,8 @@
     "pace": "速度：",
     "perDay": "/天",
     "in30": "按此速度 30 天后：",
-    "trendNote": "所显示钱包的累计收益，逐小时显示。虚线按所选时段的平均速度延伸。这是预测，不是承诺：市场会变化。"
+    "trendNote": "所显示钱包的累计收益，逐小时显示。虚线按所选时段的平均速度延伸。这是预测，不是承诺：市场会变化。",
+    "split": "交易 {trading} · $FLYAI 价格 {flyai}"
   },
   "utility": {
     "title": "Trader Fly 能做什么",
