@@ -281,6 +281,7 @@
     "liveTag": "Última operación real",
     "watch": "Ver operar a una mosca",
     "buyCta": "Comprar $FLYAI",
+    "getCta": "Consigue tu propia mosca",
     "liveAgo": "hace {t}",
     "liveBought": "La mosca #{n} compró {sym} por {usd}",
     "liveSold": "La mosca #{n} vendió {sym} a {pct}",

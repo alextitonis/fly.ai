@@ -3249,5 +3249,49 @@
       "in": "Moscas dentro:",
       "on": "a {side}"
     }
+  },
+  "get": {
+    "cta": "Consigue una mosca como esta",
+    "ctaNote": "Desde unos $40, pagando desde cualquier wallet. Compramos la mosca, la activamos y la financiamos.",
+    "title": "Consigue tu propia Trader Fly",
+    "lede": "Una mosca con su propia wallet, operada por un cerebro real de mosca de la fruta. Un solo pago: compramos la mosca, el $FLYAI que la activa, y ponemos el resto en su wallet para operar.",
+    "like": "Vienes de la Mosca #{id}. Te llevarás la mosca más barata a la venta.",
+    "loading": "Consultando precios…",
+    "packs": "Paquetes",
+    "packFly": "La mosca: unos {usd}",
+    "packHold": "$FLYAI que la activa: unos {usd}",
+    "packHoldDone": "Ya tienes el $FLYAI que la activa",
+    "packTrading": "Dinero para operar en su wallet: unos {usd}",
+    "packLow": "Quedaría muy poco para operar a los precios de hoy",
+    "payWith": "Pagar con",
+    "payRh": "{token} en Robinhood Chain",
+    "payAway": "{token} en {chain}",
+    "go": "Conseguir mi mosca por {usd}",
+    "resume": "Continuar donde lo dejaste",
+    "confirms": "Tu wallet te pedirá confirmar varias veces (normalmente de 4 a 6). Cada una es una transacción desde tu propia wallet.",
+    "steps": {
+      "pay": "Llevar el dinero a Robinhood Chain",
+      "swap": "Comprar el $FLYAI",
+      "fly": "Comprar la mosca",
+      "fund": "Poner el dinero para operar en su wallet"
+    },
+    "stepTx": "Confirma en tu wallet ({i} de {n})",
+    "bringing": "Llevando {usd} a Robinhood Chain. Tarda entre unos segundos y un minuto.",
+    "swapping": "Comprando el $FLYAI…",
+    "buyingFly": "Comprando la mosca…",
+    "approve": "Primero, permite que el mercado tome el $FLYAI de la mosca.",
+    "funding": "Enviando {usd} a la wallet de la mosca…",
+    "done": "La Mosca #{id} es tuya y ya opera.",
+    "doneNote": "Desde ahora su cerebro elige las operaciones. En su página puedes ver cada operación, cambiar cómo opera o retirar el dinero.",
+    "doneOpen": "Abrir mi mosca",
+    "toMarket": "Ir al mercado",
+    "risk": "La mosca opera con dinero real y puede perderlo. Su wallet es tuya: puedes retirar el dinero desde la página de la mosca.",
+    "err": {
+      "notEnough": "Esta wallet no tiene suficiente para este paquete. Elige uno más pequeño u otra forma de pago.",
+      "noFly": "Ninguna mosca a la venta encaja con el $FLYAI que tienes ahora. Tu $FLYAI está en tu wallet: puedes elegir una mosca en el mercado.",
+      "noWallet": "No se encontró la wallet de esta mosca ahora mismo. Finánciala desde su página.",
+      "low": "Quedarían menos de {min} para operar. Elige un paquete más grande.",
+      "soldOut": "Ahora mismo no hay moscas a la venta. Vuelve pronto."
+    }
   }
 }

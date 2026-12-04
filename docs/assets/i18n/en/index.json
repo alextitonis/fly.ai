@@ -281,6 +281,7 @@
     "liveTag": "Latest real trade",
     "watch": "Watch a fly trade",
     "buyCta": "Buy $FLYAI",
+    "getCta": "Get your own fly",
     "liveAgo": "{t} ago",
     "liveBought": "Fly #{n} bought {sym} for {usd}",
     "liveSold": "Fly #{n} sold {sym} at {pct}",

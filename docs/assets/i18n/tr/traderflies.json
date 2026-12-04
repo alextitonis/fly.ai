@@ -3171,5 +3171,49 @@
       "in": "Sinekler:",
       "on": "{side} tarafında"
     }
+  },
+  "get": {
+    "cta": "Bunun gibi bir sinek al",
+    "ctaNote": "Yaklaşık $40'dan başlar, her cüzdandan ödenir. Sineği alır, açar ve fonlarız.",
+    "title": "Kendi Trader Fly'ını al",
+    "lede": "Kendi cüzdanı olan, gerçek bir meyve sineği beyniyle işlem yapan bir sinek. Tek ödeme: sineği ve onu açan $FLYAI'yi alırız, kalanını işlem için cüzdanına koyarız.",
+    "like": "Fly #{id} sayfasından geldin. Satıştaki en ucuz sineği alacaksın.",
+    "loading": "Fiyatlara bakılıyor…",
+    "packs": "Paketler",
+    "packFly": "Sinek: yaklaşık {usd}",
+    "packHold": "Onu açan $FLYAI: yaklaşık {usd}",
+    "packHoldDone": "Onu açan $FLYAI zaten sende",
+    "packTrading": "Cüzdanına işlem parası: yaklaşık {usd}",
+    "packLow": "Bugünkü fiyatlarla işlem için çok az kalır",
+    "payWith": "Ödeme",
+    "payRh": "Robinhood Chain'de {token}",
+    "payAway": "{chain} üzerinde {token}",
+    "go": "Sineğimi {usd} karşılığında al",
+    "resume": "Kaldığın yerden devam et",
+    "confirms": "Cüzdanın birkaç kez onay ister (genelde 4 ile 6). Her biri kendi cüzdanından bir işlemdir.",
+    "steps": {
+      "pay": "Parayı Robinhood Chain'e getir",
+      "swap": "$FLYAI'yi al",
+      "fly": "Sineği al",
+      "fund": "İşlem parasını cüzdanına koy"
+    },
+    "stepTx": "Cüzdanında onayla ({n} işlemden {i}.)",
+    "bringing": "{usd} Robinhood Chain'e getiriliyor. Birkaç saniye ile bir dakika sürer.",
+    "swapping": "$FLYAI alınıyor…",
+    "buyingFly": "Sinek alınıyor…",
+    "approve": "Önce pazarın sinek için $FLYAI almasına izin ver.",
+    "funding": "{usd} sineğin cüzdanına gönderiliyor…",
+    "done": "Fly #{id} artık senin ve işlem yapıyor.",
+    "doneNote": "Bundan sonra işlemleri beyni seçer. Sayfasında her işlemi görebilir, nasıl işlem yaptığını değiştirebilir ya da parayı çekebilirsin.",
+    "doneOpen": "Sineğimi aç",
+    "toMarket": "Pazara git",
+    "risk": "Sinek gerçek parayla işlem yapar ve kaybedebilir. Cüzdanı senindir: parayı sineğin sayfasından çekebilirsin.",
+    "err": {
+      "notEnough": "Bu cüzdanda bu paket için yeterli para yok. Daha küçük bir paket ya da başka bir ödeme yolu seç.",
+      "noFly": "Satıştaki hiçbir sinek şu anki $FLYAI'na uymuyor. $FLYAI'n cüzdanında: pazardan bir sinek seçebilirsin.",
+      "noWallet": "Bu sineğin cüzdanı şu an bulunamadı. Sayfasından fonla.",
+      "low": "İşlem için {min} altında kalır. Daha büyük bir paket seç.",
+      "soldOut": "Şu an satışta sinek yok. Yakında tekrar bak."
+    }
   }
 }

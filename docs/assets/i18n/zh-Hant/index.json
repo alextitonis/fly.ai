@@ -281,6 +281,7 @@
     "liveTag": "最新真實交易",
     "watch": "看一隻蒼蠅交易",
     "buyCta": "購買 $FLYAI",
+    "getCta": "擁有你自己的蒼蠅",
     "liveAgo": "{t}前",
     "liveBought": "蒼蠅 #{n} 買入 {sym}，{usd}",
     "liveSold": "蒼蠅 #{n} 賣出 {sym}，{pct}",

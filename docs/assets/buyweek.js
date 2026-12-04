@@ -22,7 +22,7 @@
     box.hidden = false;
     if (!s.on) {
       box.innerHTML = `<h3>${esc(t("nextTitle"))}</h3><p>${esc(t("nextText", { amount: n0(s.next.hold) }))}</p>
-        <p class="bw-links"><a class="btn sm" href="/traderflies/">${esc(t("nextFlies"))}</a> <a class="btn sm ghost" href="/desk">${esc(t("nextDesk"))}</a></p>`;
+        <p class="bw-links"><a class="btn sm" href="/traderflies/get">${esc(t("nextFlies"))}</a> <a class="btn sm ghost" href="/desk">${esc(t("nextDesk"))}</a></p>`;
       return;
     }
     if (s.excluded) { box.innerHTML = `<p class="fine">${esc(t("excluded"))}</p>`; return; }

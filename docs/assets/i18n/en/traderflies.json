@@ -3249,5 +3249,49 @@
       "in": "Flies in:",
       "on": "on {side}"
     }
+  },
+  "get": {
+    "cta": "Get a fly like this",
+    "ctaNote": "From about $40, paid from any wallet. We buy the fly, switch it on and fund it.",
+    "title": "Get your own Trader Fly",
+    "lede": "A fly with its own wallet, traded by a real fruit-fly brain. One checkout: we buy the fly, the $FLYAI that switches it on, and put the rest in its wallet to trade.",
+    "like": "You came from Fly #{id}. You'll get the cheapest fly for sale.",
+    "loading": "Checking prices…",
+    "packs": "Packs",
+    "packFly": "The fly: about {usd}",
+    "packHold": "$FLYAI that switches it on: about {usd}",
+    "packHoldDone": "You already hold the $FLYAI that switches it on",
+    "packTrading": "Trading money in its wallet: about {usd}",
+    "packLow": "Too little left to trade at today's prices",
+    "payWith": "Pay with",
+    "payRh": "{token} on Robinhood Chain",
+    "payAway": "{token} on {chain}",
+    "go": "Get my fly for {usd}",
+    "resume": "Continue where you left off",
+    "confirms": "Your wallet asks you to confirm a few times (usually 4 to 6). Each one is a transaction from your own wallet.",
+    "steps": {
+      "pay": "Bring the money to Robinhood Chain",
+      "swap": "Buy the $FLYAI",
+      "fly": "Buy the fly",
+      "fund": "Put the trading money in its wallet"
+    },
+    "stepTx": "Confirm in your wallet ({i} of {n})",
+    "bringing": "Bringing {usd} to Robinhood Chain. This takes a few seconds to a minute.",
+    "swapping": "Buying the $FLYAI…",
+    "buyingFly": "Buying the fly…",
+    "approve": "First, allow the market to take the $FLYAI for the fly.",
+    "funding": "Sending {usd} to the fly's wallet…",
+    "done": "Fly #{id} is yours and trading.",
+    "doneNote": "Its brain picks trades from now on. You can watch every trade, change how it trades, or take the money out on its page.",
+    "doneOpen": "Open my fly",
+    "toMarket": "Go to the market",
+    "risk": "The fly trades real money and can lose it. Its wallet is yours: you can take the money out from the fly's page.",
+    "err": {
+      "notEnough": "This wallet doesn't hold enough for this pack. Pick a smaller pack or another way to pay.",
+      "noFly": "No fly for sale fits the $FLYAI you have now. Your $FLYAI is in your wallet: you can pick a fly on the market.",
+      "noWallet": "Couldn't find this fly's wallet just now. Fund it from its page.",
+      "low": "Less than {min} would be left to trade. Pick a bigger pack.",
+      "soldOut": "No flies are for sale right now. Check back soon."
+    }
   }
 }

@@ -3247,5 +3247,49 @@
       "in": "參與的蒼蠅：",
       "on": "押 {side}"
     }
+  },
+  "get": {
+    "cta": "擁有一隻這樣的蒼蠅",
+    "ctaNote": "約 $40 起，可用任意錢包支付。我們幫你買下蒼蠅、啟動它並注資。",
+    "title": "擁有你自己的 Trader Fly",
+    "lede": "一隻擁有自己錢包的蒼蠅，由真實的果蠅大腦交易。一次結帳：我們買下蒼蠅和啟動它所需的 $FLYAI，其餘資金放進它的錢包用於交易。",
+    "like": "你來自 Fly #{id}。你將獲得在售最便宜的蒼蠅。",
+    "loading": "正在查詢價格…",
+    "packs": "方案",
+    "packFly": "蒼蠅：約 {usd}",
+    "packHold": "啟動它的 $FLYAI：約 {usd}",
+    "packHoldDone": "你已持有啟動它所需的 $FLYAI",
+    "packTrading": "放進它錢包的交易資金：約 {usd}",
+    "packLow": "按今天的價格，剩下用於交易的資金太少",
+    "payWith": "支付方式",
+    "payRh": "Robinhood Chain 上的 {token}",
+    "payAway": "{chain} 上的 {token}",
+    "go": "用 {usd} 取得我的蒼蠅",
+    "resume": "從上次中斷處繼續",
+    "confirms": "你的錢包會請你確認幾次（通常 4 到 6 次）。每一次都是從你自己錢包發出的交易。",
+    "steps": {
+      "pay": "把資金轉到 Robinhood Chain",
+      "swap": "購買 $FLYAI",
+      "fly": "購買蒼蠅",
+      "fund": "把交易資金放進它的錢包"
+    },
+    "stepTx": "請在錢包中確認（第 {i} 筆，共 {n} 筆）",
+    "bringing": "正在把 {usd} 轉到 Robinhood Chain，需要幾秒到一分鐘。",
+    "swapping": "正在購買 $FLYAI…",
+    "buyingFly": "正在購買蒼蠅…",
+    "approve": "首先，允許市場為這隻蒼蠅扣取 $FLYAI。",
+    "funding": "正在向蒼蠅的錢包發送 {usd}…",
+    "done": "Fly #{id} 已歸你所有，並開始交易。",
+    "doneNote": "從現在起由它的大腦挑選交易。你可以在它的頁面查看每一筆交易、更改交易方式或取出資金。",
+    "doneOpen": "打開我的蒼蠅",
+    "toMarket": "前往市場",
+    "risk": "蒼蠅用真實資金交易，可能虧損。它的錢包屬於你：你可以在蒼蠅頁面取出資金。",
+    "err": {
+      "notEnough": "這個錢包的餘額不夠這個方案。請選擇更小的方案或其他支付方式。",
+      "noFly": "目前沒有在售的蒼蠅適合你現有的 $FLYAI。你的 $FLYAI 在錢包裡：可以去市場挑一隻蒼蠅。",
+      "noWallet": "暫時找不到這隻蒼蠅的錢包。請在它的頁面注資。",
+      "low": "剩下用於交易的資金將少於 {min}。請選擇更大的方案。",
+      "soldOut": "目前沒有在售的蒼蠅，請稍後再來。"
+    }
   }
 }
