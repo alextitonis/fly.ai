@@ -32,14 +32,23 @@ def has_data(data: Path | str = DATA) -> bool:
     return all((Path(data) / name).exists() for name in FILES)
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = False) -> Path:
-    """Fetch the prebuilt brain files into `data`, checking their sha256. Files already
-    there are kept unless force=True."""
+    """Fetch the prebuilt brain files into `data`, checking their sha256. A file already
+    there is kept only if its sha256 still matches (or force=True refetches it anyway),
+    so a truncated or corrupt copy is replaced instead of kept forever."""
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
-        if target.exists() and not force:
+        if target.exists() and not force and _sha256(target) == expected:
             continue
         partial = target.with_suffix(target.suffix + ".part")
         digest = hashlib.sha256()
@@ -68,11 +77,11 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
 def ensure_data(data: Path | str | None = None) -> Path:
     """The data folder, downloading the prebuilt brain first if it isn't there yet."""
     data = DATA if data is None else Path(data)
-    if has_data(data):
+    if has_data(data) and all(_sha256(data / name) == expected for name, expected in FILES.items()):
         return data
     print(f"flybrain: no brain files in {data}; downloading the prebuilt brain (~260 MB, once)", file=sys.stderr)
     try:
-        download(data)
+        download(data, url=RELEASE_URL)
     except RuntimeError as e:
         raise FileNotFoundError(
             f"no brain files in {data} and the download failed ({e}). Build them from the MaleCNS "
