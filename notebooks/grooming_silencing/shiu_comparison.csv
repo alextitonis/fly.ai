@@ -1,0 +1,12 @@
+Shiu name,FlyWire ID,FlyWire 783 type,FlyWire side,Shiu aDN1 norm,Shiu aDN2 norm,here: aDN1 R,here: aDN2 R
+aBN1,720575940630907434,SAD093,left,0.0,0.0,"norm 0.504 (-1.84 Hz, q 0.0016); needed: True","norm 0.747 (-1.88 Hz, q 0.016); needed: True"
+aDN2_l,720575940629806974,DNge078,right,0.632,0.953,"norm 0.567 (-1.62 Hz, q 3.2e-05); needed: True","norm 0.000 (-7.31 Hz, q 1.5e-06) (self-readout); needed: False"
+aDN1_l,720575940616185531,DNg62,right,0.988,1.004,"norm 0.000 (-4.56 Hz, q 1.4e-06) (self-readout); needed: False","norm 0.939 (-0.50 Hz, q 0.058); needed: False"
+Descending BN2_3,720575940611163610,(not in FlyWire 783),-,0.746,0.981,not mappable,not mappable
+JO_FDP_5,720575940609530653,JO-FD2,left,0.52,0.525,not stimulated here (JO-F),not stimulated here (JO-F)
+JO_EDM_7,720575940609541917,JO-ED2_b,left,0.568,0.578,best of 11 cells: norm 0.937 (-0.25 Hz); needed: 0,best of 11 cells: norm 0.965 (-0.28 Hz); needed: 0
+JO_EVL_1,720575940633153375,JO-EV1,left,0.644,0.644,best of 31 cells: norm 0.951 (-0.19 Hz); needed: 0,best of 31 cells: norm 0.946 (-0.41 Hz); needed: 0
+JO_EDM_14,720575940638664437,JO-CM,left,0.648,0.661,best of 16 cells: norm 0.921 (-0.28 Hz); needed: 0,best of 16 cells: norm 0.953 (-0.31 Hz); needed: 0
+JO_FDP_6,720575940635968745,JO-FD2,left,0.722,0.733,not stimulated here (JO-F),not stimulated here (JO-F)
+JO_FDP_1,720575940618888368,JO-FD2,left,0.762,0.784,not stimulated here (JO-F),not stimulated here (JO-F)
+JO_EDC_3,720575940627941431,JO-ED2_b,left,0.784,0.792,best of 11 cells: norm 0.937 (-0.25 Hz); needed: 0,best of 11 cells: norm 0.965 (-0.28 Hz); needed: 0
