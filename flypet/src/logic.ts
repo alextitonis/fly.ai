@@ -54,6 +54,12 @@ export function crumbSpot(rx: number): { x: number; y: number } {
 }
 /** how far down it has fallen after dt ms */
 export const crumbY = (y0: number, dtMs: number) => y0 + (CRUMB_SPEED * dtMs) / 1000;
+/** the longest one fall tick may count (issue #59): a tab throttled for seconds must not teleport crumbs past the
+ * ground in a single tick — 250 ms still covers a busy machine's 65-70 ms ticks in full */
+export const CRUMB_DT_MAX = 250;
+/** one fall tick from real elapsed time, not the nominal 50 ms: a laggy tick moves the crumb by the time that
+ * actually passed, so the fall stays 140 px/s on any machine (now/lastTick are Date.now() ms) */
+export const crumbStep = (y0: number, now: number, lastTick: number) => crumbY(y0, Math.min(Math.max(now - lastTick, 0), CRUMB_DT_MAX));
 /** it is gone once it reaches the ground (the fly stands on the bottom edge) */
 export const crumbLanded = (y: number) => y >= H - CRUMB_SIZE;
 /** the game is over once its 30 seconds are up */

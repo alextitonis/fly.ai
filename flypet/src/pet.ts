@@ -6,7 +6,7 @@ import { addNote, applyLang, flyFeed, prefs, priceSamples, publicFeed, seenOf, s
 import { setupTalk } from "./talk.ts";
 import { setupCoach } from "./coach.ts";
 import { itemArt, setupExpeditions } from "./expeditions.ts";
-import { CRUMB_MS, CRUMB_SIZE, FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, crumbDelay, crumbEnd, crumbLanded, crumbOver, crumbSpot, crumbY, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
+import { CRUMB_MS, CRUMB_SIZE, FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, crumbDelay, crumbEnd, crumbLanded, crumbOver, crumbSpot, crumbStep, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
 import type { ExpView } from "./store.ts";
 
 const native = window.flyNative;                    // vite in a plain browser has no window to move
@@ -264,6 +264,7 @@ function endGame() {
 const CRUMB_BEST = "crumbBest";
 let crumbs: { el: HTMLButtonElement; y: number }[] = [];
 let crumbFall = 0;
+let crumbLastTick = 0;   // when dropCrumbs last ran (issue #59: the fall is timed from this, not from the tick count)
 let crumbHardEnd = 0;   // the round ends at CRUMB_MS even if spawnCrumb hasn't checked yet (it only checks every 500–900 ms)
 function crumbGame() {
   if (game || away) return;
@@ -272,6 +273,7 @@ function crumbGame() {
   game = { kind: "crumb", until: Date.now() + CRUMB_MS, score: 0, timer: 0 };
   sayCoach(t("g.crumbStart"), 2500);
   game.timer = window.setTimeout(spawnCrumb, 600);
+  crumbLastTick = Date.now();   // the fall is timed from this round's start, never from a previous round's last tick
   crumbFall = window.setInterval(dropCrumbs, 50);
   native?.gameEscape?.(true);   // the window can't take the keyboard, so Escape reaches the game as a shortcut
   window.clearTimeout(crumbHardEnd);
@@ -295,11 +297,13 @@ function spawnCrumb() {
 }
 function dropCrumbs() {
   if (!game) return;
+  const now = Date.now();   // one clock read per tick: every crumb steps by the time that actually passed (issue #59)
   for (const c of [...crumbs]) {
-    c.y = crumbY(c.y, 50);
+    c.y = crumbStep(c.y, now, crumbLastTick);
     if (crumbLanded(c.y)) { c.el.remove(); crumbs = crumbs.filter((x) => x !== c); continue; }   // missed: it just goes
     c.el.style.top = `${c.y}px`;
   }
+  crumbLastTick = now;
 }
 function crumbHit(b: HTMLButtonElement) {
   if (!game) return;
@@ -315,6 +319,7 @@ function crumbHit(b: HTMLButtonElement) {
 function clearCrumb() {
   window.clearInterval(crumbFall);
   crumbFall = 0;
+  crumbLastTick = 0;   // no stale timestamp survives into the next round (crumbGame sets it again at the start)
   for (const c of crumbs) c.el.remove();
   crumbs = [];
 }
@@ -594,8 +599,9 @@ async function start() {
 
   native?.onCursor((c) => {
     if (grab) return pass(false);
-    // while crumbs fall, the whole window catches clicks: a crumb moves 7 px between cursor polls, so the hit list
-    // can lag it and a click on a crumb that just moved would reach the app behind (issue #59: never send input out)
+    // while crumbs fall, the whole window catches clicks: a crumb moves ~7 px between cursor polls (up to 35 px
+    // when a tick is late), so the hit list can lag it and a click on a crumb that just moved would reach the app
+    // behind (issue #59: never send input out)
     if (game?.kind === "crumb") return pass(false);
     pass(!(c.inside && (overFly(c.x, c.y) || inside(talkBox, c.x, c.y) || (bubble.classList.contains("on") && inside(bubble, c.x, c.y))
       || inside(awayTag, c.x, c.y) || inside(gift, c.x, c.y) || inside(focusTag, c.x, c.y)
