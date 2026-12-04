@@ -1,0 +1,4 @@
+control,strength,n_cells,n_called
+random sensory (size-matched),0.25,46,197
+shuffled JO-A L,0.25,18,14
+shuffled JO-C L,0.25,46,21
