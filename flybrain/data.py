@@ -32,14 +32,25 @@ def has_data(data: Path | str = DATA) -> bool:
     return all((Path(data) / name).exists() for name in FILES)
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = False) -> Path:
-    """Fetch the prebuilt brain files into `data`, checking their sha256. Files already
-    there are kept unless force=True."""
+    """Fetch the prebuilt brain files into `data`, checking their sha256.
+    Files already there are kept unless force=True: a locally built file never
+    matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
         if target.exists() and not force:
+            if _sha256(target) != expected:
+                print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
             continue
         partial = target.with_suffix(target.suffix + ".part")
         digest = hashlib.sha256()
