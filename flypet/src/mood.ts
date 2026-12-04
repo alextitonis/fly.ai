@@ -80,7 +80,9 @@ export interface PriceSample { at: number; usd: number }
 /** $FLYAI against about an hour ago, at most once per window (the samples restart after a reaction). */
 export function readPrice(samples: PriceSample[], usd: number, now: number): { samples: PriceSample[]; reaction: Reaction | null } {
   const kept = [...samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS), { at: now, usd }];
-  const old = kept.find((s) => now - s.at >= PRICE_WINDOW_MS);
+  // the newest sample at least a window old is the one closest to an hour ago; the oldest kept
+  // sample can be nearly two windows old and would report a two-hour move as "this hour"
+  const old = kept.filter((s) => now - s.at >= PRICE_WINDOW_MS).sort((a, b) => b.at - a.at)[0];
   if (!old || old.usd <= 0) return { samples: kept, reaction: null };
   const pct = ((usd - old.usd) / old.usd) * 100;
   if (Math.abs(pct) < PRICE_MOVE_PCT) return { samples: kept, reaction: null };
