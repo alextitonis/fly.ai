@@ -192,7 +192,7 @@ def main() -> None:
 
     results = []
     for d in devices:                                                   # one device at a time, CPU first
-        results.append(bench(d, args.steps, args.warmup, batches))
+        results.append(bench(d, args.steps, args.warmup, batches, deterministic=args.deterministic))
 
     vers = ", ".join(f"{k} {info[k]}" for k in ("flybrain", "numpy", "numba", "cupy") if k in info)
     header = ("| hardware | device | threads | load (s) | first step (s) | ms/step low | ms/step high | "
@@ -205,7 +205,7 @@ def main() -> None:
         if r["device"] == "cuda":
             mem = f"{r['gpu_pool_mb']:,.0f} MB GPU pool"
         threads = info["threads"] if r["device"] == "cpu" else "-"
-        print(f"| {hw}, {info['os']} | {r['label']} | {threads} | {r['load_s']:.1f} | {r['first_step_s']:.2f} | "
+        print(f"| {hw}, {info['os']} | {r['device']} | {threads} | {r['load_s']:.1f} | {r['first_step_s']:.2f} | "
               f"{r['low_ms']:.2f} ({r['low_spikes']:,.0f} spk) | {r['high_ms']:.2f} ({r['high_spikes']:,.0f} spk) | "
               + " | ".join(f"{r['batch_ms'][b]:.2f}" for b in batches) + f" | {mem} | {vers} |")
 
