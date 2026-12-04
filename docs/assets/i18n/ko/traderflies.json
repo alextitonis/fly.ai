@@ -1313,7 +1313,8 @@
       "paused": "직접 일시정지함",
       "closeOnly": "정리만 함",
       "hold": "소유자가 {need} $FLYAI를 보유해야 합니다: 포지션 정리만 합니다",
-      "solOnly": "Solana에 자금 있음"
+      "solOnly": "Solana에 자금 있음",
+      "noMoney": "자금 없음: 거래하려면 입금하세요"
     },
     "holder": "홀더",
     "value": "가치",

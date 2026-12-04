@@ -1313,7 +1313,8 @@
       "paused": "已被你暂停",
       "closeOnly": "仅平仓",
       "hold": "所有者需持有 {need} $FLYAI：目前只平仓",
-      "solOnly": "资金在 Solana"
+      "solOnly": "资金在 Solana",
+      "noMoney": "没有资金：充值后开始交易"
     },
     "holder": "持有者",
     "value": "价值",

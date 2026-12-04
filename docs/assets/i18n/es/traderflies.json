@@ -1315,7 +1315,8 @@
       "paused": "Pausada por ti",
       "closeOnly": "Solo cierra",
       "hold": "Su dueño necesita tener {need} $FLYAI: solo cierra operaciones",
-      "solOnly": "Dinero en Solana"
+      "solOnly": "Dinero en Solana",
+      "noMoney": "Sin dinero: añade fondos para operar"
     },
     "holder": "Holder",
     "value": "Valor",
