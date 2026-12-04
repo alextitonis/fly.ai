@@ -5,7 +5,7 @@ import {
   FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, type Win,
 } from "./logic.ts";
-import { addWatch } from "./logic.ts";
+import { addWatch, toggleFly } from "./logic.ts";
 import type { Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
@@ -142,5 +142,15 @@ assert.deepEqual(addWatch([A, B], F, 5), [A, B, F]);
 assert.deepEqual(addWatch([A], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 5), [A]);        // already watched: no duplicate
 assert.equal(addWatch([A, B, C, D, E], F, 5), null);                                          // full + a new token: refused, not dropped
 assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);                           // full but already watched: fine
+
+// ---- which flies to follow (settings.ts toggleFly) ----
+// null = all of the wallet's flies; a saved choice naming a fly the wallet no longer has
+// must not count towards "all", or ticking one fly silently follows every fly.
+assert.deepEqual(toggleFly(null, [1, 2], 1, false), [2]);       // untick one of all
+assert.equal(toggleFly([2], [1, 2], 1, true), null);            // tick the last one: all again
+assert.deepEqual(toggleFly([99], [1, 2], 1, true), [1]);        // 99 is gone from the wallet: only #1
+assert.equal(toggleFly([99, 2], [1, 2], 1, true), null);        // stale id aside, that really is all
+assert.equal(toggleFly([1, 1], [1, 2], 2, true), null);         // a doubled saved id counts once
+assert.deepEqual(toggleFly([], [1, 2], 1, true), [1]);
 
 console.log("logic tests ok");
