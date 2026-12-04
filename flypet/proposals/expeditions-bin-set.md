@@ -74,6 +74,10 @@ A clear bubble with a rainbow sheen — a pink, a yellow and a blue
 speck catching the light inside it.
 Glyph: 🫧
 
+`colors: { bg: "#dceef7", ink: "#1b3a4a" }` — every bubble skin
+needs them (`expeditionstest.ts` checks it); pale soap-blue fill,
+dark slate-blue ink, like the peach bubble's `#ffb38a` / `#2a1306`.
+
 | lang | name |
 |---|---|
 | English | Soap Bubble |
@@ -141,6 +145,7 @@ like `Kese kâğıdından şapka` for the paper bag hat).
 ## Checklist (issue #55)
 
 - [x] A themed set of 4 items for an existing place (3-piece set + 1 extra), each with id, slot, rarity, drop place, and names in 6 languages
+- [x] `bubble_soap` carries `colors {bg, ink}` like every other bubble skin
 - [x] No new place — Kitchen Bin only
 - [x] Art: a 32x32 PNG per item in `flypet/public/items/`, named by id
 - [x] No overlap with the open Flower Pot proposal (#75): different items, different ids, no new place
