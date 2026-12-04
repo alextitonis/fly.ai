@@ -3215,6 +3215,26 @@
       "noWallet": "Bu sineğin cüzdanı şu an bulunamadı. Sayfasından fonla.",
       "low": "İşlem için {min} altında kalır. Daha büyük bir paket seç.",
       "soldOut": "Şu an satışta sinek yok. Yakında tekrar bak."
+    },
+    "gift": {
+      "mode": "Kimin için",
+      "forMe": "Kendim için",
+      "asGift": "Hediye olarak",
+      "to": "Arkadaşının cüzdan adresi (Robinhood Chain, her EVM cüzdanı olur)",
+      "toNote": "Sinek, onu açan $FLYAI ve işlem parası bu adrese gider. Orada parası olması gerekmez.",
+      "badAddress": "Bu bir cüzdan adresi değil (0x ve ardından 40 karakter) ya da senin kendi adresin.",
+      "go": "{usd} karşılığında sinek hediye et",
+      "sending": "Sinek ve $FLYAI'si {to} adresine gönderiliyor…",
+      "stepSend": "Sineği ve $FLYAI'sini arkadaşına gönder",
+      "stepFund": "İşlem parasını sineğin cüzdanına koy (onundur)",
+      "done": "Fly #{id} artık {to} adresinin ve işlem yapıyor.",
+      "doneNote": "Onu açan $FLYAI ile birlikte arkadaşının cüzdanında, işlem parası da onun adına kayıtlı. Bilmesi için aşağıdaki mesajı gönder.",
+      "message": "Sana bir Trader Fly aldım! Fly #{id}, kendi cüzdanıyla işlem yapan gerçek bir meyve sineği beyni ve şu an senin cüzdanında. İşlem yapışını izlemek için o cüzdanı buradan bağla: {link}",
+      "copy": "Mesajı kopyala",
+      "copied": "Kopyalandı",
+      "risk": "Sinek gerçek parayla işlem yapar ve kaybedebilir. Gönderildikten sonra sinek ve parası arkadaşınındır: parayı yalnızca o çekebilir.",
+      "cta": "Bir arkadaşına sinek hediye et",
+      "ctaNote": "Yaklaşık $40'dan arkadaşına çalışan bir sinek al: açılmış ve fonlanmış olarak cüzdanına gelir."
     }
   }
 }

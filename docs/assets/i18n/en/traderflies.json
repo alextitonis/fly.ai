@@ -3293,6 +3293,26 @@
       "noWallet": "Couldn't find this fly's wallet just now. Fund it from its page.",
       "low": "Less than {min} would be left to trade. Pick a bigger pack.",
       "soldOut": "No flies are for sale right now. Check back soon."
+    },
+    "gift": {
+      "mode": "Who it's for",
+      "forMe": "For me",
+      "asGift": "As a gift",
+      "to": "Your friend's wallet address (Robinhood Chain, any EVM wallet works)",
+      "toNote": "The fly, the $FLYAI that switches it on and its trading money all go to this address. They don't need any money there.",
+      "badAddress": "That isn't a wallet address (0x followed by 40 characters), or it's your own.",
+      "go": "Gift a fly for {usd}",
+      "sending": "Sending the fly and its $FLYAI to {to}…",
+      "stepSend": "Send the fly and its $FLYAI to your friend",
+      "stepFund": "Put the trading money in the fly's wallet (it's theirs)",
+      "done": "Fly #{id} is now {to}'s, and trading.",
+      "doneNote": "It's in their wallet with the $FLYAI that switches it on, and its trading money is booked to them. Send them the message below so they know.",
+      "message": "I got you a Trader Fly! Fly #{id} is a real fruit-fly brain that trades its own wallet, and it's in your wallet now. Connect that wallet here to watch it trade: {link}",
+      "copy": "Copy the message",
+      "copied": "Copied",
+      "risk": "The fly trades real money and can lose it. Once sent, the fly and its money are your friend's: only they can take the money out.",
+      "cta": "Gift a fly to a friend",
+      "ctaNote": "Buy a friend a working fly from about $40: it lands in their wallet, switched on and funded."
     }
   }
 }

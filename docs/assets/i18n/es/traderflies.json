@@ -3293,6 +3293,26 @@
       "noWallet": "No se encontró la wallet de esta mosca ahora mismo. Finánciala desde su página.",
       "low": "Quedarían menos de {min} para operar. Elige un paquete más grande.",
       "soldOut": "Ahora mismo no hay moscas a la venta. Vuelve pronto."
+    },
+    "gift": {
+      "mode": "Para quién es",
+      "forMe": "Para mí",
+      "asGift": "Como regalo",
+      "to": "La dirección de la wallet de tu amigo (Robinhood Chain, sirve cualquier wallet EVM)",
+      "toNote": "La mosca, el $FLYAI que la activa y su dinero para operar van a esta dirección. No necesita tener dinero ahí.",
+      "badAddress": "Eso no es una dirección de wallet (0x seguido de 40 caracteres), o es la tuya.",
+      "go": "Regalar una mosca por {usd}",
+      "sending": "Enviando la mosca y su $FLYAI a {to}…",
+      "stepSend": "Enviar la mosca y su $FLYAI a tu amigo",
+      "stepFund": "Poner el dinero para operar en la wallet de la mosca (es suyo)",
+      "done": "La Mosca #{id} ya es de {to} y está operando.",
+      "doneNote": "Está en su wallet con el $FLYAI que la activa, y su dinero para operar queda a su nombre. Mándale el mensaje de abajo para que lo sepa.",
+      "message": "¡Te regalé una Trader Fly! La Mosca #{id} es un cerebro real de mosca de la fruta que opera con su propia wallet, y ya está en tu wallet. Conecta esa wallet aquí para verla operar: {link}",
+      "copy": "Copiar el mensaje",
+      "copied": "Copiado",
+      "risk": "La mosca opera con dinero real y puede perderlo. Una vez enviada, la mosca y su dinero son de tu amigo: solo él puede retirar el dinero.",
+      "cta": "Regala una mosca a un amigo",
+      "ctaNote": "Regala a un amigo una mosca lista desde unos $40: llega a su wallet, activada y con fondos."
     }
   }
 }
