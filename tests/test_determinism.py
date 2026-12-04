@@ -96,9 +96,9 @@ def test_deterministic_reproduces_the_default_at_one_thread():
     fired = np.sort(np.random.default_rng(7).choice(n, size=150, replace=False)).astype(np.int64)
 
     default, deterministic = _at_threads(
-        (1, 1),
+        (1,),
         lambda: (_propagate(*csc, fired, n).copy(), _propagate_csr(*csr, fired, n).copy()),
-    )
+    )[0]
 
     assert np.array_equal(default.view(np.uint32), deterministic.view(np.uint32)), (
         "the deterministic path must reproduce the old one-thread sum exactly"
