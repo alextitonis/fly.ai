@@ -21,6 +21,12 @@ assert.deepEqual(r.reactions.map((x) => [x.mood, x.text, x.notify]), [["buy", "#
 r = readFlies(r.seen, [fly([trade(20, "buy")], 1)], opts);
 assert.equal(r.reactions.length, 0);
 
+// a trade arriving later with the same timestamp as the newest seen one is still told, once
+r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
+assert.deepEqual(r.reactions.map((x) => x.mood), ["happy"]);
+r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
+assert.equal(r.reactions.length, 0);
+
 // sells react to their result
 assert.equal(tradeReaction(1, trade(1, "sell", 4), true).mood, "happy");
 assert.equal(tradeReaction(1, trade(1, "sell", 25), true).mood, "moon");
