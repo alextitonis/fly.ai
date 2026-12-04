@@ -25,38 +25,50 @@ from scipy import sparse
 from .data import DATA, ensure_data
 
 
-# The fired neurons are summed in this many fixed buckets. The count must not depend on
-# numba.get_num_threads(): float32 addition is not associative, so a thread-count-dependent
-# partition changes the rounding and can flip a neuron sitting at threshold.
-_REDUCE_BUCKETS = 32
+@numba.njit(nogil=True, parallel=True)
+def _propagate_csr(indptr, indices, weights, fired, n):
+    """Sum, for every postsynaptic neuron, the weights of the neurons that fired.
+
+    Row-wise on the canonical CSR: one accumulator per row, its incoming edges visited in the
+    matrix's own ascending order. The sum order is therefore a property of the connectome and not
+    of NUMBA_NUM_THREADS, so every thread count gives the same bits. That order is also the one the
+    scatter below produces at one thread, so a deterministic brain reproduces the old 1-thread
+    result exactly instead of drifting away from it.
+
+    Cost: one pass over every edge, where the scatter touches only the fired neurons' edges. The
+    GPU path below already pays exactly this, since a sparse matrix-vector product is row-wise.
+    """
+    fired_flag = np.zeros(n, np.bool_)
+    for k in range(len(fired)):
+        fired_flag[fired[k]] = True
+    current = np.zeros(n, np.float32)
+    for i in numba.prange(n):
+        s = np.float32(0.0)
+        for e in range(indptr[i], indptr[i + 1]):
+            if fired_flag[indices[e]]:
+                s += weights[e]
+        current[i] = s
+    return current
 
 
 @numba.njit(nogil=True, parallel=True)
 def _propagate(indptr, indices, weights, fired, n):
     """Sum the outgoing weights (CSC columns) of every neuron that spiked.
-
-    The fired neurons are split into `min(_REDUCE_BUCKETS, len(fired))` buckets, a count that
-    depends only on how many fired, never on the thread count, and the partial sums are added
-    back in bucket order. Threads still run buckets in parallel, so the same seed gives the
-    same spikes on any machine."""
-    count = len(fired)
-    if count == 0:
-        return np.zeros(n, np.float32)
-    buckets = min(_REDUCE_BUCKETS, count)
-    partial = np.zeros((buckets, n), np.float32)
-    for b in numba.prange(buckets):
-        acc = partial[b]
-        lo = b * count // buckets
-        hi = (b + 1) * count // buckets
-        for k in range(lo, hi):
+    Each thread scatters into its own buffer; buffers are summed at the end."""
+    threads = numba.get_num_threads()
+    partial = np.zeros((threads, n), np.float32)
+    chunk = (len(fired) + threads - 1) // threads
+    for t in numba.prange(threads):
+        acc = partial[t]
+        for k in range(t * chunk, min(len(fired), (t + 1) * chunk)):
             j = fired[k]
             for e in range(indptr[j], indptr[j + 1]):
                 acc[indices[e]] += weights[e]
     current = np.zeros(n, np.float32)
     for i in numba.prange(n):
         s = np.float32(0.0)
-        for b in range(buckets):
-            s += partial[b, i]
+        for t in range(threads):
+            s += partial[t, i]
         current[i] = s
     return current
 
@@ -87,7 +99,8 @@ class FlyBrain:
     eye_gain = 0.62
 
     def __init__(self, data: Path | str | None = None, seed: int = 64, device: str | None = None, batch: int = 1,
-                 dt: float | None = None, sensory_input: bool = True, refractory: float = 0.0):
+                 dt: float | None = None, sensory_input: bool = True, refractory: float = 0.0,
+                 deterministic: bool = False):
         """data: folder with brain.npz and weights.npz (default $FLY_DATA, else ~/fly-data).
         If they aren't there, the prebuilt brain is downloaded into it first (~260 MB, once).
 
@@ -100,13 +113,21 @@ class FlyBrain:
         runaway loop and sit near maximum rate at rest, so odours add nothing.
 
         refractory: seconds a neuron is held at 0 after it spikes (0 = none; at 20 ms
-        steps the step itself already caps rates at 50 Hz)."""
+        steps the step itself already caps rates at 50 Hz).
+
+        deterministic: sum each neuron's input row by row instead of scattering from the neurons
+        that fired, so the result no longer depends on NUMBA_NUM_THREADS. It also reproduces the
+        old one-thread result bit for bit, so an existing 1-thread trace can be replayed at any
+        thread count. Costs one pass over every edge per step rather than only the fired neurons'
+        edges; on the CPU path that is the slower choice, and the GPU path already computes this
+        way. Off by default, so existing runs are unchanged."""
         device = device or os.environ.get("FLY_DEVICE", "cpu")
         if device == "auto":
             device = "cuda" if cuda_available() else "cpu"
         if device not in ("cpu", "cuda"):
             raise ValueError(f"device must be cpu, cuda or auto, not {device!r}")
         self.device = device
+        self.deterministic = bool(deterministic)
         self.batch = int(batch)
         if dt is not None:
             self.dt = float(dt)
@@ -129,6 +150,12 @@ class FlyBrain:
         W = W.tocsr()
         W.sum_duplicates()
         W.sort_indices()
+        # The canonical CSR itself, kept only for the deterministic path: rows = postsynaptic, every
+        # row's column indices ascending, which is the order that path sums in.
+        if self.deterministic:
+            self.csr_indptr = np.ascontiguousarray(W.indptr, np.int64)
+            self.csr_indices = np.ascontiguousarray(W.indices, np.int64)
+            self.csr_weights = np.ascontiguousarray(W.data, np.float32)
         if device == "cuda":
             import cupy
             from cupyx.scipy import sparse as cusparse
@@ -189,6 +216,9 @@ class FlyBrain:
                 return (self._W @ spikes[:, 0])[:, None]
             return self._W @ spikes
         rows, cols = np.divmod(fired, B)
+        if self.deterministic:
+            return np.column_stack([_propagate_csr(self.csr_indptr, self.csr_indices, self.csr_weights,
+                                                   rows[cols == b], self.n) for b in range(B)])
         return np.column_stack([_propagate(self.indptr, self.indices, self.weights, rows[cols == b], self.n)
                                 for b in range(B)])
 
