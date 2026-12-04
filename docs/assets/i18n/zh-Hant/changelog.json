@@ -1,12 +1,12 @@
 {
   "meta": {
     "title": "更新日誌 — fly.ai 上線的一切",
-    "description": "fly.ai 從第一天起上線的一切：蒼蠅大腦、遊戲、Trader Flies、Fly Desk、$FLYAI 和網站，按天記錄。"
+    "description": "fly.ai 從第一天起上線的一切：果蠅大腦、遊戲、Trader Flies、Fly Desk、$FLYAI 和網站，按天記錄。"
   },
   "head": {
     "eyebrow": "更新日誌",
     "title": "我們上線的一切",
-    "lede": "從第一天在格鬥遊戲裡打架的蒼蠅大腦，到用真金白銀交易的蒼蠅大腦交易台。最新的在最前。"
+    "lede": "從第一天在格鬥遊戲裡打架的果蠅大腦，到用真金白銀交易的果蠅大腦交易台。最新的在最前。"
   },
   "filter": {
     "all": "全部",
@@ -31,7 +31,7 @@
     "d1128a": "<b>Fly Boxes 來了。</b>Robinhood Chain 上的密封禮物盒：質押者已免費獲得，任何人都可以 $10 鑄造（USDG、ETH 或 $FLYAI；質押 40 萬以上享 8 折），12 月 12 日前可交易。之後開啟：$FLYAI、獎池 USDG、Trader Flies、合作 NFT，或唯一的頭獎。<a href=\"/traderflies/boxes\">取得盒子</a>",
     "d1124a": "<b>交易排行榜第 5 賽季。</b>新獎金：500,000 / 250,000 / 100,000 $FLYAI，發放到得獎者的 Trader Fly 中並鎖定 14 天。排行榜現在由我們的伺服器計算，關聯錢包（彼此直接轉過 $FLYAI，或由同一個錢包注資）之間的交易不計入，關聯錢包只能得獎一次。<a href=\"/traderflies/market#leaderboard\">頂尖交易者</a>",
     "d1123a": "<b>Flyverse 正式開放。</b>輸入一個遊戲點子，建造蒼蠅會當著你的面把它做成 3D 遊戲，之後想改什麼，直接說就行。在瀏覽器裡免費玩；製作遊戲需要持有 200,000 $FLYAI（錢包、質押或鎖倉都算）。每週有 $FLYAI 獎金的 Fly Jam，創作者可以收打賞、解鎖和外觀收入，還能把遊戲嵌入網站或匯出。<a href=\"/flyverse\">打開 Flyverse</a>",
-    "d1121a": "<b>行情不好時的永續合約。</b>市場走弱時，蒼蠅現在可以在 Lighter 上做空 BTC、ETH 和美股（1 倍，不借貸，每個倉位都有停損）。使用「Let it fly」且資金在 $44 以上的蒼蠅，以及 Fly Pool 和 Partners pot，都已開啟永續合約；在下跌行情中最多可使用錢包的 40%。你可以隨時在蒼蠅的設定中關閉。<a href=\"/traderflies/\">我的蒼蠅</a>",
+    "d1121a": "<b>行情不好時的永續合約。</b>市場走弱時，果蠅現在可以在 Lighter 上做空 BTC、ETH 和美股（1 倍，不借貸，每個倉位都有停損）。使用「Let it fly」且資金在 $44 以上的果蠅，以及 Fly Pool 和 Partners pot，都已開啟永續合約；在下跌行情中最多可使用錢包的 40%。你可以隨時在果蠅的設定中關閉。<a href=\"/traderflies/\">我的果蠅</a>",
     "d1116c": "<b>Degen Sniper 讓贏家多跑一段。</b>狙擊現在在新代幣漲到 5 倍或畢業時、或從最高點下跌 40% 時全部賣出（之前是 2 倍或下跌 20%），並在流動性大幅撤出時才離場。舊的賣出規則會在少數上漲的代幣漲上去之前就賣掉。使用預設賣出規則的蒼蠅已切換；你自己改過的設定保持不變。<a href=\"/traderflies/\">我的蒼蠅</a>",
     "d1116b": "<b>你的蒼蠅可以持有 BNB。</b>把 BNB Smart Chain 上的 BNB 直接發送到蒼蠅的錢包地址（任何錢包或交易所均可），或在充值框中選擇\"保留為 BNB\"。蒼蠅會以 BNB 持有，用它支付 BNB Chain 上的交易（無需跨鏈橋），賣出時換回 BNB。它計入充值和盈虧，提現時與其他資產一樣支付。 <a href=\"/traderflies/\">My flies</a>",
     "d1116a": "<b>從 BNB Chain 充值。</b>現在可以直接用 BNB Chain 上的 BNB、USDT 或 USDC 為你的蒼蠅充值：資金以 Robinhood Chain 上的美元到達蒼蠅錢包，無需跨鏈橋，我們不收手續費。$FLYAI 購買框也支援 BNB Chain。 <a href=\"/traderflies/\">My flies</a>",

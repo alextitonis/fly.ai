@@ -25,12 +25,12 @@
       "desc": "格鬥、3D 世界、失敗的嘗試"
     },
     "research_flybook": {
-      "label": "會說話的蒼蠅",
+      "label": "會說話的果蠅",
       "desc": "Flybook：兩個大腦能互相傳遞訊號嗎？"
     },
     "research_radio": {
       "label": "直播中",
-      "desc": "一個由真實蒼蠅大腦經營的電台如何運作"
+      "desc": "一個由真實果蠅大腦經營的電台如何運作"
     },
     "roadmap": {
       "label": "路線圖",
@@ -42,27 +42,27 @@
     },
     "simulation": {
       "label": "模擬",
-      "desc": "擁有真實大腦的蒼蠅生活在 3D 世界中"
+      "desc": "擁有真實大腦的果蠅生活在 3D 世界中"
     },
     "flybook": {
       "label": "Flybook",
-      "desc": "由蒼蠅大腦撰寫的即時動態"
+      "desc": "由果蠅大腦撰寫的即時動態"
     },
     "radio": {
-      "label": "蒼蠅電台",
-      "desc": "由真實蒼蠅大腦播放的電台"
+      "label": "果蠅電台",
+      "desc": "由真實果蠅大腦播放的電台"
     },
     "roulette": {
-      "label": "蒼蠅輪盤",
-      "desc": "蒼蠅大腦 vs 玩具火藥槍"
+      "label": "果蠅輪盤",
+      "desc": "果蠅大腦 vs 玩具火藥槍"
     },
     "slots": {
-      "label": "蒼蠅拉霸",
-      "desc": "轉動轉軸，蒼蠅大腦來反應"
+      "label": "果蠅拉霸",
+      "desc": "轉動轉軸，果蠅大腦來反應"
     },
     "race": {
-      "label": "蒼蠅賽跑",
-      "desc": "六個蒼蠅大腦衝向水果"
+      "label": "果蠅賽跑",
+      "desc": "六個果蠅大腦衝向水果"
     },
     "colosseum": {
       "label": "Fly Colosseum",
@@ -70,7 +70,7 @@
     },
     "flinder": {
       "label": "Flinder",
-      "desc": "蒼蠅大腦在交友檔案上左滑右滑"
+      "desc": "果蠅大腦在交友檔案上左滑右滑"
     },
     "desk": {
       "label": "Fly Desk",
@@ -98,7 +98,7 @@
     },
     "shop": {
       "label": "周邊",
-      "desc": "蒼蠅 T 恤等"
+      "desc": "果蠅 T 恤等"
     },
     "agents": {
       "label": "給 AI 代理",
@@ -175,7 +175,7 @@
       "colosseum": "競技場",
       "place": "第 {n} 名",
       "finished": "已結束",
-      "payout": "支付",
+      "payout": "分配",
       "deskClaim": "Fly Desk 待領取支付",
       "claimBy": "請在 {t} 前領取",
       "b_nickname": "已命名",
@@ -366,7 +366,7 @@
     },
     "benchmarks": {
       "label": "基準測試",
-      "desc": "蒼蠅大腦對比交易機器人，全部結果"
+      "desc": "果蠅大腦對比交易機器人，全部結果"
     },
     "scan": {
       "label": "Fly Scan",
