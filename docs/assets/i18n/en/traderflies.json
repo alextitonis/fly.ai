@@ -3055,7 +3055,8 @@
       "mAwayNote": "Pay from Base, Arbitrum, Ethereum, BNB Chain or MegaETH: Relay turns it into the exact USDG price on Robinhood Chain (plus a little gas there if you have none), then the box is bought. Your wallet will switch chains.",
       "mStepAway": "Step 1 of 3: confirm the payment on {chain}",
       "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)...",
-      "mMaxNow": "That's the most you can buy right now ({n})."
+      "mMaxNow": "That's the most you can buy right now ({n}).",
+      "newTag": "New"
     },
     "tier": {
       "Jackpot": "Jackpot",

@@ -3031,7 +3031,8 @@
       "mAwayNote": "Base, Arbitrum, Ethereum, BNB Chain 또는 MegaETH에서 결제하세요. Relay가 Robinhood Chain에서 정확한 USDG 가격으로 바꿔 주고 (가스가 없으면 약간의 가스도 함께), 그다음 박스를 구매합니다. 지갑이 체인을 전환합니다.",
       "mStepAway": "1/3단계: {chain}에서 결제를 확인하세요",
       "mStepAwayWait": "Robinhood Chain으로 옮기는 중 (보통 1분 이내)...",
-      "mMaxNow": "지금 살 수 있는 최대 수량입니다 ({n}개)."
+      "mMaxNow": "지금 살 수 있는 최대 수량입니다 ({n}개).",
+      "newTag": "NEW"
     },
     "tier": {
       "Jackpot": "잭팟",

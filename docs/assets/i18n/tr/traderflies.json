@@ -3033,7 +3033,8 @@
       "mAwayNote": "Base, Arbitrum, Ethereum, BNB Chain veya MegaETH'ten öde: Relay bunu Robinhood Chain'de tam USDG fiyatına çevirir (orada gazın yoksa biraz gaz da ekler), sonra kutu alınır. Cüzdanın ağ değiştirecek.",
       "mStepAway": "Adım 1/3: {chain} üzerinde ödemeyi onayla",
       "mStepAwayWait": "Robinhood Chain'e aktarılıyor (genelde bir dakikadan az)...",
-      "mMaxNow": "Şu an alabileceğin en fazla bu ({n})."
+      "mMaxNow": "Şu an alabileceğin en fazla bu ({n}).",
+      "newTag": "Yeni"
     },
     "tier": {
       "Jackpot": "Büyük ikramiye",

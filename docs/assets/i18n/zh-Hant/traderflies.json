@@ -3031,7 +3031,8 @@
       "mAwayNote": "可從 Base、Arbitrum、Ethereum、BNB Chain 或 MegaETH 支付：Relay 會在 Robinhood Chain 上換成準確的 USDG 價格（如果你那裡沒有 gas，也會附帶一點），然後買下盒子。你的錢包會切換鏈。",
       "mStepAway": "第 1/3 步：在 {chain} 上確認付款",
       "mStepAwayWait": "正在轉到 Robinhood Chain（通常不到一分鐘）...",
-      "mMaxNow": "這是你現在最多能買的數量（{n}）。"
+      "mMaxNow": "這是你現在最多能買的數量（{n}）。",
+      "newTag": "新"
     },
     "tier": {
       "Jackpot": "頭獎",
