@@ -96,3 +96,13 @@ export function addWatch(watch: string[] | undefined, token: string, max: number
   if (have.length >= max) return null;
   return [...(watch ?? []), lower];
 }
+
+// ---- which flies to follow (settings.ts) --------------------------------------------------------
+/** the saved choice after ticking or unticking one fly: null = all of the wallet's flies.
+ * A saved choice can name a fly the wallet no longer has (sold, moved): that stale id must not
+ * count towards "all of them", or ticking one fly silently follows every fly. */
+export function toggleFly(chosen: number[] | null, ids: number[], id: number, on: boolean): number[] | null {
+  const now = [...new Set((chosen ?? ids).filter((x) => ids.includes(x)))];
+  const next = on ? [...new Set([...now, id])] : now.filter((x) => x !== id);
+  return next.length === ids.length ? null : next;
+}
