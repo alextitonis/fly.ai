@@ -223,7 +223,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       if (m.card.kind === "settings") await saveSettings(fresh.wallet, m.card.after, fresh.who);
       else if (m.card.kind === "watch") {
         const base = fresh.settings ?? {};
-                const max = watchMax(fresh.fly?.value);   // the desk's tiers for this fly: 5 / 10 over $100 / 15 over $500
+        const max = watchMax(fresh.fly?.value);   // the desk's tiers for this fly: 5 / 10 over $100 / 15 over $500
         const watch = addWatch(base.watch, m.card.token, max);
         if (!watch) {   // the list is already full: say so instead of approving a watch that never happens
           await tell("failed");
@@ -249,7 +249,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   function watchCard(token: string) {
     const w: string[] = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase());
     if (w.includes(token.toLowerCase())) { note.textContent = t("p.already"); return; }
-        const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
+    const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
     if (w.length >= max) { note.textContent = t("p.full", { n: max }); return; }
     msgs.push({ id: localId--, at: Date.now(), role: "fly", text: t("p.watchAsk"), card: { kind: "watch", token: token.toLowerCase() },
       status: "pending", desk: null, local: true });
