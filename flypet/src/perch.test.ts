@@ -1,7 +1,7 @@
 // npm test: the perch watcher's pixel/DIP geometry (electron/perch-geometry.ts) —
 // the gGondalL review on PR #80: on a scaled X11 display a 1000x600 px window was wrongly called maximized.
 import assert from "node:assert/strict";
-import { isMaximized, owningDisplay, toDipRect } from "../electron/perch-geometry.ts";
+import { expandFrame, isMaximized, owningDisplay, parseFrameExtents, toDipRect } from "../electron/perch-geometry.ts";
 
 // one scaled display: 1920x1080 physical, 960x540 DIP (scaleFactor 2)
 const scaled = { bounds: { x: 0, y: 0, width: 960, height: 540 }, workArea: { x: 0, y: 0, width: 960, height: 540 }, scaleFactor: 2 };
@@ -21,3 +21,16 @@ const second = { bounds: { x: 1920, y: 0, width: 960, height: 540 }, workArea: {
 assert.equal(owningDisplay({ x: 4000, y: 100, width: 100, height: 100 }, [plain, second]), second);
 assert.deepEqual(toDipRect({ x: 4000, y: 100, width: 1000, height: 600 }, [plain, second]), { x: 2000, y: 50, width: 500, height: 300 });
 assert.equal(owningDisplay({ x: 100, y: 100, width: 100, height: 100 }, [plain, second]), plain);
+
+// the nalaa-tralalaa review on PR #80: xwininfo reports the client box only, so the frame (a 28 px
+// title bar here) is added back before the maximized / DIP checks, like GetWindowRect on Windows
+const ext = parseFrameExtents("_NET_FRAME_EXTENTS(CARDINAL) = 1, 1, 28, 1");
+assert.deepEqual(ext, { left: 1, right: 1, top: 28, bottom: 1 });
+assert.deepEqual(expandFrame({ x: 100, y: 100, width: 1000, height: 600 }, ext), { x: 99, y: 72, width: 1002, height: 629 });
+// a WM that doesn't set the property: the box is unchanged
+assert.equal(parseFrameExtents(""), null);
+assert.deepEqual(expandFrame({ x: 100, y: 100, width: 1000, height: 600 }, null), { x: 100, y: 100, width: 1000, height: 600 });
+// a maximized window's client box is smaller than the work area by its frame, so it only counts
+// as maximized once expanded
+assert.equal(isMaximized({ x: 1, y: 28, width: 1918, height: 1011 }, [plain]), false);
+assert.equal(isMaximized(expandFrame({ x: 1, y: 28, width: 1918, height: 1011 }, ext), [plain]), true);

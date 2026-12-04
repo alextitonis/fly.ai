@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setLang, t, type Lang } from "../src/i18n.ts";
-import { isMaximized, toDipRect } from "./perch-geometry";
+import { expandFrame, isMaximized, parseFrameExtents, toDipRect, type FrameExtents } from "./perch-geometry";
 import { BrowserWindow, Menu, Notification, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net, powerMonitor, protocol, screen, shell } from "electron";
 
 const PET_SIZE = 300, CURSOR_MS = 50, ON_TOP_MS = 2_000;
@@ -399,10 +399,12 @@ function x11Pid(out: string): number | null {
 let perchSpy: ChildProcess | null = null, perchTimer: NodeJS.Timeout | null = null, perchBusy = false;
 let perchLastId: string | null = null, perchPolls = 0;
 const perchPidCache = new Map<string, number | null>();
+const perchFrameCache = new Map<string, FrameExtents | null>();
 /** read the front window on X11 and tell the pet. full = re-ask who is in front (focus may have changed); otherwise
  * just re-read the last window's box — a drag moves it without changing focus, and that is one xwininfo call. The
- * pid is asked once per window and cached (it never changes for a window id; a new id always re-asks, so a reused
- * id can't serve a stale pid). Skips our own windows, unmapped ones, tiny ones, and ones that fill a whole work
+ * pid and the frame extents are asked once per window and cached (neither changes for a window id; a new id
+ * always re-asks, so a reused id can't serve a stale pid or stale extents). Skips our own windows, unmapped
+ * ones, tiny ones, and ones that fill a whole work
  * area (maximized-like: the fly has no top edge to sit on). */
 async function perchReadX11(full: boolean) {
   if (perchBusy) return;
@@ -416,9 +418,14 @@ async function perchReadX11(full: boolean) {
         perchLastId = id;
         perchPidCache.set(id, x11Pid(await execFileP("xprop", ["-id", id, "_NET_WM_PID"])));
         if (perchPidCache.size > 32) perchPidCache.clear();
+        perchFrameCache.set(id, parseFrameExtents(await execFileP("xprop", ["-id", id, "_NET_FRAME_EXTENTS"])));
+        if (perchFrameCache.size > 32) perchFrameCache.clear();
       }
     }
-    const box = x11Box(await execFileP("xwininfo", ["-id", id]));
+    const client = x11Box(await execFileP("xwininfo", ["-id", id]));
+    // xwininfo reports the client box only: grow it by the frame first, so the maximized / minimum-size
+    // checks and the DIP conversion all see the frame box, like GetWindowRect on Windows
+    const box = client ? { ...expandFrame(client, perchFrameCache.get(id) ?? null), mapped: client.mapped } : null;
     const pid = perchPidCache.get(id) ?? null;
     const maximized = !!box && isMaximized(box, screen.getAllDisplays());
     const skip = !box || !box.mapped || pid === process.pid || !(box.width >= 240 && box.height >= 120) || maximized;
