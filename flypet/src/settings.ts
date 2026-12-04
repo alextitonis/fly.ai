@@ -3,6 +3,7 @@ import { drawCard } from "./card.ts";
 import { LANGS, t, type Key, type Lang } from "./i18n.ts";
 import { daysTogether, type Fly } from "./mood.ts";
 import { applyLang, minerLinkUrl, minerWallet, prefs, setPrefs, walletFeed } from "./store.ts";
+import { toggleFly } from "./logic.ts";
 
 const native = window.flyNative;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -73,9 +74,7 @@ async function fillWallet() {
       pick.checked = !chosen || chosen.includes(f.id);
       pick.disabled = !f.funded;
       pick.addEventListener("change", () => {
-        const now = prefs().flies ?? flies.map((x) => x.id);
-        const next = pick.checked ? [...new Set([...now, f.id])] : now.filter((id) => id !== f.id);
-        setPrefs({ flies: next.length === flies.length ? null : next });
+        setPrefs({ flies: toggleFly(prefs().flies, flies.map((x) => x.id), f.id, pick.checked) });
         void fillCard();
       });
       left.append(pick, ` #${f.id}`);
