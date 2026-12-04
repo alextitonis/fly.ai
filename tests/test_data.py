@@ -5,6 +5,8 @@ the build time), so a mismatch must warn, not overwrite.
 """
 import hashlib
 
+import pytest
+
 from flybrain import data as data_mod
 
 
@@ -35,6 +37,15 @@ def test_download_force_replaces_a_differing_existing_file(tmp_path, monkeypatch
     data_mod.download(target, url=source.as_uri(), force=True)
 
     assert (target / "brain.npz").read_bytes() == good
+
+
+def test_download_fails_cleanly_when_an_existing_file_is_a_directory(tmp_path, monkeypatch):
+    _, _, target = _setup(tmp_path, monkeypatch, b"a local build")
+    (target / "brain.npz").unlink()
+    (target / "brain.npz").mkdir()
+
+    with pytest.raises(RuntimeError, match="not a readable file"):
+        data_mod.download(target)
 
 
 def test_ensure_data_keeps_existing_files_without_downloading(tmp_path, monkeypatch):

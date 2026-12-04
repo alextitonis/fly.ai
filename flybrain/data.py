@@ -49,7 +49,14 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     for name, expected in FILES.items():
         target = data / name
         if target.exists() and not force:
-            if _sha256(target) != expected:
+            try:
+                differs = _sha256(target) != expected
+            except OSError as e:
+                raise RuntimeError(
+                    f"{target} is not a readable file ({e}); remove it and run "
+                    "`flybrain download` again"
+                ) from e
+            if differs:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
             continue
         partial = target.with_suffix(target.suffix + ".part")
