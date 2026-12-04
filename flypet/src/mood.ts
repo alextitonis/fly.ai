@@ -11,9 +11,9 @@ export interface Fly { id: number; funded: boolean; value: number; profit: numbe
 /** kind (2026-11-13): what it's about - the chat on the fly shows trades from the log, and keeps the others as the fly's messages */
 export interface Reaction { mood: Mood; text: string; notify: boolean; kind?: "trade" | "money" | "price" }
 
-/** where a watcher got to: each fly's newest trade seen, and the profit last reacted to */
-export interface Seen { lastAt: Record<string, number>; profit: number | null }
-export const NO_SEEN: Seen = { lastAt: {}, profit: null };
+/** where a watcher got to: each fly's newest trade seen, which trades at that time were seen, and the profit last reacted to */
+export interface Seen { lastAt: Record<string, number>; lastKeys?: Record<string, string[]>; profit: number | null }
+export const NO_SEEN: Seen = { lastAt: {}, lastKeys: {}, profit: null };
 
 export const MIN_MOVE_USD = 0.25, MIN_MOVE_SHARE = 0.01, BIG_MOVE_SHARE = 0.05;
 export const BIG_WIN_PCT = 20, BIG_LOSS_PCT = -15;
@@ -37,6 +37,8 @@ export function tradeReaction(fly: number, tr: Trade, notify: boolean, who = `#$
   return { mood: sellMood(tr.pnl_pct), text: t(tr.usd == null ? "sold" : "soldFor", vars) + pnl, notify, kind: "trade" };
 }
 
+const tradeKey = (t: Trade) => JSON.stringify([t.symbol, t.side, t.usd, t.tx, t.pnl_pct]);
+
 /**
  * New trades and the profit move since the last look. The first look only takes the baseline: installing the pet
  * shouldn't replay a day of trades. More than MAX_ONE_BY_ONE trades at once say one line, not a wall of bubbles.
@@ -44,16 +46,28 @@ export function tradeReaction(fly: number, tr: Trade, notify: boolean, who = `#$
 export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; minUsd: number; who?: (id: number) => string }): { seen: Seen; reactions: Reaction[] } {
   const first = seen.profit == null;
   const lastAt = { ...seen.lastAt };
+  const lastKeys = { ...seen.lastKeys };
   const fresh: { fly: number; t: Trade }[] = [];
   for (const f of flies) {
     const since = lastAt[f.id];
-    for (const t of f.trades) if (since != null && t.at > since && (t.usd ?? 0) >= opts.minUsd) fresh.push({ fly: f.id, t });
+    if (since != null) {
+      // a trade can arrive after the last look with the same timestamp as the newest one already seen;
+      // the keys of the trades at that timestamp tell the new ones from the ones already told
+      const told = [...(lastKeys[f.id] ?? f.trades.filter((t) => t.at === since).map(tradeKey))];
+      for (const t of f.trades.filter((t) => t.at === since)) {
+        const i = told.indexOf(tradeKey(t));
+        if (i >= 0) told.splice(i, 1);
+        else if ((t.usd ?? 0) >= opts.minUsd) fresh.push({ fly: f.id, t });
+      }
+      for (const t of f.trades) if (t.at > since && (t.usd ?? 0) >= opts.minUsd) fresh.push({ fly: f.id, t });
+    }
     lastAt[f.id] = Math.max(since ?? 0, ...f.trades.map((t) => t.at));
+    if (f.trades.length) lastKeys[f.id] = f.trades.filter((t) => t.at === lastAt[f.id]).map(tradeKey);
   }
   fresh.sort((a, b) => a.t.at - b.t.at);
 
   const profit = flies.reduce((s, f) => s + f.profit, 0), value = flies.reduce((s, f) => s + f.value, 0);
-  if (first) return { seen: { lastAt, profit }, reactions: [] };
+  if (first) return { seen: { lastAt, lastKeys, profit }, reactions: [] };
 
   const reactions: Reaction[] = [];
   if (fresh.length > MAX_ONE_BY_ONE) {
@@ -67,12 +81,12 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
   // the money itself: a move big enough to feel, from the last one it reacted to
   const move = profit - (seen.profit as number);
   const enough = Math.max(MIN_MOVE_USD, value * MIN_MOVE_SHARE);
-  if (Math.abs(move) < enough) return { seen: { lastAt, profit: seen.profit }, reactions };
+  if (Math.abs(move) < enough) return { seen: { lastAt, lastKeys, profit: seen.profit }, reactions };
   const big = Math.abs(move) >= Math.max(MIN_MOVE_USD, value * BIG_MOVE_SHARE);
   reactions.push(move > 0
     ? { mood: big ? "moon" : "happy", text: t("up", { usd: money(move) }), notify: false, kind: "money" as const }
     : { mood: big ? "rugged" : "sad", text: t("down", { usd: money(move) }), notify: false, kind: "money" as const });
-  return { seen: { lastAt, profit }, reactions };
+  return { seen: { lastAt, lastKeys, profit }, reactions };
 }
 
 export interface PriceSample { at: number; usd: number }
