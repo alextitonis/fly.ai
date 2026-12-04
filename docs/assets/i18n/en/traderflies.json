@@ -3313,6 +3313,19 @@
       "risk": "The fly trades real money and can lose it. Once sent, the fly and its money are your friend's: only they can take the money out.",
       "cta": "Gift a fly to a friend",
       "ctaNote": "Buy a friend a working fly from about $40: it lands in their wallet, switched on and funded."
+    },
+    "proof": {
+      "title": "What flies have actually earned",
+      "paid": "paid to fly holders by the Fly Desk, {n} weekly payouts since {since}",
+      "week": "this week so far, to {flies} switched-on flies. Pays out {when}. A fly's share counts the hours it's switched on.",
+      "inDays": "in {d} d {h} h",
+      "inHours": "in {h} h {m} min",
+      "now": "now",
+      "trade": "fly wallets up on their own trading (median {pct})",
+      "total": "up overall, counting the $FLYAI they hold at today's price",
+      "withdrawn": "{usd} of profit taken out so far.",
+      "note": "Past results, not a promise: flies lose too.",
+      "board": "Every wallet, live"
     }
   }
 }

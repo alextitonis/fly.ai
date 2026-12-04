@@ -3313,6 +3313,19 @@
       "risk": "La mosca opera con dinero real y puede perderlo. Una vez enviada, la mosca y su dinero son de tu amigo: solo él puede retirar el dinero.",
       "cta": "Regala una mosca a un amigo",
       "ctaNote": "Regala a un amigo una mosca lista desde unos $40: llega a su wallet, activada y con fondos."
+    },
+    "proof": {
+      "title": "Lo que las moscas han ganado de verdad",
+      "paid": "pagados a los dueños de moscas por el Fly Desk, {n} pagos semanales desde {since}",
+      "week": "esta semana hasta ahora, a {flies} moscas activadas. Se paga {when}. La parte de una mosca cuenta las horas que está activada.",
+      "inDays": "en {d} d {h} h",
+      "inHours": "en {h} h {m} min",
+      "now": "ahora",
+      "trade": "wallets de moscas en positivo con su propio trading (mediana {pct})",
+      "total": "en positivo en total, contando el $FLYAI que tienen al precio de hoy",
+      "withdrawn": "{usd} de beneficio retirados hasta ahora.",
+      "note": "Resultados pasados, no una promesa: las moscas también pierden.",
+      "board": "Todas las wallets, en vivo"
     }
   }
 }

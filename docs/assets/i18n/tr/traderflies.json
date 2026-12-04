@@ -3235,6 +3235,19 @@
       "risk": "Sinek gerçek parayla işlem yapar ve kaybedebilir. Gönderildikten sonra sinek ve parası arkadaşınındır: parayı yalnızca o çekebilir.",
       "cta": "Bir arkadaşına sinek hediye et",
       "ctaNote": "Yaklaşık $40'dan arkadaşına çalışan bir sinek al: açılmış ve fonlanmış olarak cüzdanına gelir."
+    },
+    "proof": {
+      "title": "Sineklerin gerçekte kazandığı",
+      "paid": "Fly Desk tarafından sinek sahiplerine ödendi, {since} tarihinden beri {n} haftalık ödeme",
+      "week": "bu hafta şu ana kadar, açık {flies} sineğe. Ödeme {when}. Bir sineğin payı açık kaldığı saatleri sayar.",
+      "inDays": "{d} g {h} sa içinde",
+      "inHours": "{h} sa {m} dk içinde",
+      "now": "şimdi",
+      "trade": "kendi işlemleriyle kârda olan sinek cüzdanları (medyan {pct})",
+      "total": "tuttukları $FLYAI bugünkü fiyattan sayılınca toplamda kârda",
+      "withdrawn": "Şu ana kadar {usd} kâr çekildi.",
+      "note": "Geçmiş sonuçlar, söz değil: sinekler de kaybeder.",
+      "board": "Tüm cüzdanlar, canlı"
     }
   }
 }
