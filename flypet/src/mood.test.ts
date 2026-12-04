@@ -66,6 +66,9 @@ assert.equal(p.samples.length, 1);
 assert.equal(readPrice([{ at: 0, usd: 1 }], 0.8, H).reaction?.mood, "rugged");
 assert.equal(readPrice([{ at: 0, usd: 1 }], 0.8, H).reaction?.notify, true);
 assert.equal(readPrice([{ at: 0, usd: 1 }], 1.01, H).reaction, null);
+// the comparison is against about an hour ago, not the oldest kept sample: the price rose
+// before the hour-ago sample and has been flat since, so there is no move this hour
+assert.equal(readPrice([{ at: 0, usd: 1 }, { at: 55 * 60_000, usd: 1.04 }], 1.04, 115 * 60_000).reaction, null);
 
 // pacing stays near home, whatever the dice say, and inside the screen
 for (const r of [0, 0.2, 0.5, 0.8, 1]) {
