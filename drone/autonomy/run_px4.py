@@ -96,8 +96,9 @@ def run(a) -> dict:
     while v.t < a.minutes * 60:
         m.tick()
         p = io.local()
-        if not v.parked:                                    # on the dock PX4's first reading after disarm dips (3% once, 40% 0.5 s later)
-            min_battery = min(min_battery, hw.battery.level())
+        lvl = hw.battery.level()
+        if lvl is not None and not v.parked:             # on the dock PX4's first reading after disarm dips (3% once, 40% 0.5 s later)
+            min_battery = min(min_battery, lvl)
         max_z = max(max_z, p[2])
         outside = not (fence[0] <= p[0] <= fence[2] and fence[1] <= p[1] <= fence[3])
         if outside or v.lost_offboard or m.state == "DOWN" or v.stalls > 25:
@@ -108,13 +109,13 @@ def run(a) -> dict:
         if v.t - sample_t >= 0.5:
             sample_t = v.t
             track.append([round(v.t, 1), m.state, round(float(p[0]), 2), round(float(p[1]), 2), round(float(p[2]), 2),
-                          round(m.pose.x, 2), round(m.pose.y, 2), round(hw.battery.level(), 3),
+                          round(m.pose.x, 2), round(m.pose.y, 2), round(lvl, 3) if lvl is not None else None,
                           round(io.heading(), 3), round(m.pose.heading, 3)])
             if m.state in ("PATROL", "RETURN"):
                 err.append(float(np.hypot(*(m.pose.xy - p[:2]))))
         if v.t >= next_print:
             next_print += 30
-            print(f"  t {v.t:5.0f} s  {m.state:7s} battery {hw.battery.level():.2f}  route {route.progress:.2f}  "
+            print(f"  t {v.t:5.0f} s  {m.state:7s} battery {f'{lvl:.2f}' if lvl is not None else '?'}  route {route.progress:.2f}  "
                   f"at ({p[0]:5.1f}, {p[1]:5.1f}, {p[2]:4.1f})  wall {time.time() - wall0:.0f} s", flush=True)
 
     wall = time.time() - wall0

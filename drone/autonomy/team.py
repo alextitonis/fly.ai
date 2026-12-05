@@ -250,8 +250,9 @@ class TeamAgent:
             self.route.leave()
         if self.link is not None and t >= self.next:
             self.next = t + self.every
+            lvl = self.m.hw.battery.level()
             msg = {"id": self.me, "t": round(t, 2), "xy": [round(float(me_xy[0]), 2), round(float(me_xy[1]), 2)], "z": round(p.z, 2),
-                   "state": self.m.state, "battery": round(self.m.hw.battery.level(), 3)}
+                   "state": self.m.state, "battery": round(lvl, 3) if lvl is not None else None}
             if self.route is not None:
                 msg["row"] = self.route.row if self.m.state == "PATROL" else None
                 msg["done"] = [[r, round(w, 1)] for r, w in self.route.just_done[-6:]]
