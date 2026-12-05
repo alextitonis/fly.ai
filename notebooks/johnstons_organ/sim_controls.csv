@@ -1,4 +1,4 @@
-control,strength,n_cells,n_called
-random sensory (size-matched),0.25,46,197
-shuffled JO-A L,0.25,18,14
-shuffled JO-C L,0.25,46,21
+control,strength,n_cells,n_called,n_called_sd,jaccard_jo_c,jaccard_jo_c_sd
+"random sensory (5 draws, size-matched)",0.25,46,166.8,81.6,0.001,0.002
+shuffled JO-A L,0.25,18,7,,,
+shuffled JO-C L,0.25,46,5,,,
