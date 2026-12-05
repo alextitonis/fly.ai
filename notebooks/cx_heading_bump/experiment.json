@@ -1,0 +1,33 @@
+{
+  "source": "real MaleCNS flybrain download",
+  "neurons": 166700,
+  "edges": 25582938,
+  "device": "cpu",
+  "dt_s": 0.02,
+  "tau_s": 0.1,
+  "gain": 3.0,
+  "tonic": 0.14,
+  "noise_hz": 1.2,
+  "noise_amp": 0.22,
+  "seeds": [
+    64,
+    217,
+    991,
+    1729,
+    4093,
+    8191
+  ],
+  "n_seeds": 6,
+  "n_wedges": 16,
+  "start_wedge": 12,
+  "start_cells": 8,
+  "scramble": {
+    "edges": 25582938,
+    "out_degree_preserved": true,
+    "in_degree_preserved": true,
+    "edge_signs_preserved": true,
+    "self_loops_after_shuffle": 370,
+    "elapsed_s": 0.8714693000001716
+  },
+  "operational_verdict": "not demonstrated as stable and rotatable"
+}
