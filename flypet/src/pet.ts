@@ -7,6 +7,7 @@ import { setupTalk } from "./talk.ts";
 import { setupCoach } from "./coach.ts";
 import { itemArt, setupExpeditions } from "./expeditions.ts";
 import { FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
+import { alphaMask, hitMaskIsStale, nextTickDelay, type PetTickState } from "./idle.ts";
 import type { ExpView } from "./store.ts";
 
 const native = window.flyNative;                    // vite in a plain browser has no window to move
@@ -23,12 +24,13 @@ type Anchors = Record<"head" | "wingL" | "wingR" | "hand" | "feet", [number, num
 let avatar = { base: "avatars/default/", moods: {} as Partial<Record<Mood, string>>,
   anchors: { head: [74, 12], wingL: [34, 66], wingR: [124, 66], hand: [46, 118], feet: [80, 150] } as Anchors };
 let mood: Mood = "idle", plays = 0;
+let drawHit: Uint8Array | null = null, drawHitAt = 0;
 function play(next: Mood) {
   const file = avatar.moods[next] ?? avatar.moods.idle;
   if (!file) return;
   mood = next;
   fly.src = `${avatar.base}${file}?play=${++plays}`;    // a new URL restarts a GIF from its first frame
-  drawHit = null;
+  drawHit = null; drawHitAt = 0;
 }
 
 // ---- saying things ---------------------------------------------------------------------------------------------
@@ -60,6 +62,7 @@ function react(r: Reaction) {
   // in the chat on the fly too (2026-11-13): its money and price alerts as its messages (trades come from its log there)
   if (r.kind && r.kind !== "trade") addNote({ at: Date.now(), text: r.text, mood: r.mood, fly: prefs().fly });
   talk.refresh();
+  wakeTick();
 }
 function nextReaction(now: number) {
   if (now < busyUntil || !queue.length || state === "held" || state === "falling") return;
@@ -116,6 +119,27 @@ type State = "idle" | "walking" | "acting" | "sleeping" | "held" | "falling";
 let state: State = "idle";
 let x = 0, y = 0, vx = 0, vy = 0, targetX = 0, restUntil = 0;
 let floor = { left: 0, right: 1920, top: 0, bottom: 1080 };
+let tickTimer: number | null = null;
+function scheduleTick(delay?: number) {
+  syncTrail();
+  if (tickTimer !== null) clearTimeout(tickTimer);
+  const now = Date.now();
+  const nextWake = new Date(now);
+  nextWake.setHours(7, 0, 0, 0);
+  if (nextWake.getTime() <= now) nextWake.setDate(nextWake.getDate() + 1);
+  const next = delay ?? nextTickDelay(state as PetTickState, now, {
+    restUntil, busyUntil, perchedUntil: perched?.until ?? null,
+    reactionAt: queue.length && state !== "held" && state !== "falling" ? Math.max(now, busyUntil) : null,
+    sleepUntil: state === "sleeping" ? nextWake.getTime() : null,
+    blocked: talking || away || !!game,
+  });
+  tickTimer = window.setTimeout(() => {
+    tickTimer = null;
+    tick();
+    scheduleTick();
+  }, next);
+}
+function wakeTick() { scheduleTick(0); }
 
 async function measure() {
   if (!native) return;
@@ -197,7 +221,7 @@ fly.addEventListener("pointerdown", (e) => {
 fly.addEventListener("pointermove", (e) => {
   if (!grab) return;
   if (!grab.moved && Math.hypot(e.screenX - grab.startX, e.screenY - grab.startY) < 4) return;
-  if (!grab.moved) { if (talking) closeTalk(); perched = null; grab.moved = true; state = "held"; play("held"); }
+  if (!grab.moved) { if (talking) closeTalk(); perched = null; grab.moved = true; state = "held"; play("held"); wakeTick(); }
   const at = Date.now(), dt = Math.max(1, at - grab.lastAt);
   vx = ((e.screenX - grab.lastX) / dt) * FRAME_MS;
   vy = ((e.screenY - grab.lastY) / dt) * FRAME_MS;
@@ -212,6 +236,7 @@ fly.addEventListener("pointerup", () => {
   if (was.moved) {
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
     else { state = "falling"; play("fall"); }
+    wakeTick();
     void measure();
     return;
   }
@@ -224,6 +249,7 @@ function feed() {
   play("eat");
   say(t(FEED_LINES[Math.floor(Math.random() * FEED_LINES.length)]), 3000);
   if (signedIn() && prefs().fly != null) void expeditions.feed();   // once a UTC day it's worth a little pet XP
+  wakeTick();
 }
 
 // ---- the swat game (2026-11-18): 20 seconds, the fly darts around the screen, every click on it counts ---------------
@@ -236,6 +262,7 @@ function swatGame() {
   game = { until: Date.now() + SWAT_MS, score: 0, timer: 0 };
   sayCoach(t("g.start"), 2500);
   game.timer = window.setTimeout(hop, 1200);
+  wakeTick();
 }
 function hop() {
   if (!game) return;
@@ -267,19 +294,29 @@ function endGame() {
   x = home; y = groundY(); place();
   state = "acting"; busyUntil = Date.now() + 3000; play(end.mood);
   sayCoach(t(end.line, end.vars), 5000);
+  wakeTick();
 }
 
 // ---- focus time (2026-11-18): 25 minutes where it sits still beside you; it cheers when the time is up ---------------
 let focusUntil = 0;
 const focusTag = document.getElementById("focus") as HTMLDivElement;
+let focusTimer: number | null = null;
+function syncFocusTimer() {
+  if (focusUntil && focusTimer === null) focusTimer = window.setInterval(() => {
+    if (Date.now() >= focusUntil) focusStop(true); else focusShow();
+  }, 1000);
+  else if (!focusUntil && focusTimer !== null) { clearInterval(focusTimer); focusTimer = null; }
+}
 function focusStart() {
   if (away || game) return;
   closeTalk();
   perched = null;
   focusUntil = Date.now() + FOCUS_MS;
+  syncFocusTimer();
   if (state === "walking") { state = "idle"; play("idle"); }
   sayCoach(t("f.on"), 4000);
   focusShow();
+  wakeTick();
 }
 function focusShow() {
   focusTag.hidden = !focusUntil || talking;
@@ -290,16 +327,17 @@ function focusShow() {
 function focusStop(done: boolean) {
   if (!focusUntil) return;
   focusUntil = 0;
+  syncFocusTimer();
   focusShow();
-  if (!done) { say(t("f.stop"), 2500); return; }
+  if (!done) { say(t("f.stop"), 2500); wakeTick(); return; }
   const key = focusDay(Date.now());
   let n = 1;
   try { n = (Number(localStorage.getItem(key)) || 0) + 1; localStorage.setItem(key, String(n)); } catch { /* private */ }
   state = "acting"; busyUntil = Date.now() + 4000; play("moon");
   sayCoach(t("f.done", { n }), 8000);
   notify(t("f.done", { n }));
+  wakeTick();
 }
-setInterval(() => { if (focusUntil) { if (Date.now() >= focusUntil) focusStop(true); else focusShow(); } }, 1000);
 focusTag.addEventListener("click", () => focusStop(false));
 
 // ---- sitting on your windows (2026-11-18, Windows): now and then it flies up onto the title bar of the window in front;
@@ -314,6 +352,7 @@ function tryPerch(now: number): boolean {
   perched = { ...w, until: perchUntil(now, Math.random()) };
   place();
   state = "acting"; busyUntil = now + 1500; play("wave");
+  wakeTick();
   return true;
 }
 function onFront(w: Win | null) {
@@ -325,12 +364,12 @@ function onFront(w: Win | null) {
     perched = null;
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
     else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); }
+    wakeTick();
   }
 }
 
 // A transparent window still catches clicks, so it lets them through except over the fly's own pixels. The native side
 // sends the cursor (electron/main.ts).
-let drawHit: ImageData | null = null;
 const probe = document.createElement("canvas");
 probe.width = probe.height = SPRITE;
 function overFly(cx: number, cy: number): boolean {
@@ -338,17 +377,18 @@ function overFly(cx: number, cy: number): boolean {
   const r = fly.getBoundingClientRect();
   const px = Math.floor(cx - r.left), py = Math.floor(cy - r.top);
   if (px < 0 || py < 0 || px >= SPRITE || py >= SPRITE) return false;
-  if (!drawHit) {
+  const now = performance.now();
+  if (!drawHit || hitMaskIsStale(drawHitAt, now, 500)) {
     const c = probe.getContext("2d", { willReadFrequently: true })!;
     c.clearRect(0, 0, SPRITE, SPRITE);
     c.imageSmoothingEnabled = false;
-    try { c.drawImage(fly, 0, 0, SPRITE, SPRITE); drawHit = c.getImageData(0, 0, SPRITE, SPRITE); } catch { return true; }
+    try { c.drawImage(fly, 0, 0, SPRITE, SPRITE); drawHit = alphaMask(c.getImageData(0, 0, SPRITE, SPRITE).data); drawHitAt = now; } catch { return true; }
   }
   const sx = look.classList.contains("left") ? SPRITE - 1 - px : px;
   // a few pixels of slack, so thin legs and antennae can be grabbed
   for (let dy = -3; dy <= 3; dy += 3) for (let dx = -3; dx <= 3; dx += 3) {
     const qx = sx + dx, qy = py + dy;
-    if (qx >= 0 && qy >= 0 && qx < SPRITE && qy < SPRITE && drawHit.data[(qy * SPRITE + qx) * 4 + 3] > 40) return true;
+    if (qx >= 0 && qy >= 0 && qx < SPRITE && qy < SPRITE && drawHit[qy * SPRITE + qx] > 40) return true;
   }
   return false;
 }
@@ -368,6 +408,7 @@ let talking = false;
 const wingsBox = document.getElementById("wings") as HTMLDivElement, wearBox = document.getElementById("wear") as HTMLDivElement;
 const awayTag = document.getElementById("away") as HTMLDivElement, gift = document.getElementById("gift") as HTMLDivElement;
 let away = false, trailItem: { id: string; glyph: string } | null = null;
+let trailTimer: number | null = null;
 const lootWaiting = () => { const tr = expeditions.view()?.me.trip; return !!tr && tr.ends_at <= Date.now(); };
 /** an item's pixel art pinned at an anchor of the sprite */
 const artAt = (it: { id: string; glyph: string }, [ax, ay]: [number, number], px: number, flip = false) => {
@@ -384,26 +425,34 @@ function dress(v: ExpView | null) {
   wingsBox.replaceChildren(...(wings ? [artAt(wings, a.wingL, 44, true), artAt(wings, a.wingR, 44)] : []));
   wearBox.replaceChildren(...[hat && artAt(hat, a.head, 44), acc && artAt(acc, a.hand, 30)].filter((n): n is HTMLElement => !!n));
   trailItem = item(eq.trail) ?? null;
+  syncTrail();
   bubble.classList.toggle("skin", !!bub?.colors);
   if (bub?.colors) { bubble.style.setProperty("--bub-bg", bub.colors.bg); bubble.style.setProperty("--bub-ink", bub.colors.ink); }
   look.classList.toggle("set", (v?.me.sets.length ?? 0) > 0);
 }
 /** its trail: a few glyphs left behind it while it walks (CSS only, gone in a second) */
-setInterval(() => {
-  if (!trailItem || away || talking || state !== "walking") return;
+function emitTrail() {
+  if (!trailItem) return;
   const e = itemArt(trailItem, 20), toLeft = look.classList.contains("left");
   e.classList.add("trail");
   e.style.left = `${W / 2 + (toLeft ? 40 : -56)}px`;
   e.style.setProperty("--dx", `${toLeft ? 24 : -24}px`);
   document.getElementById("stage")!.append(e);
   setTimeout(() => e.remove(), 1300);
-}, 380);
+}
+function syncTrail() {
+  const needed = !!trailItem && !away && !talking && state === "walking";
+  if (needed && trailTimer === null) trailTimer = window.setInterval(emitTrail, 380);
+  else if (!needed && trailTimer !== null) { clearInterval(trailTimer); trailTimer = null; }
+}
 
 const placeName = (v: ExpView | null, id: string) => { const p = v?.places.find((x) => x.id === id); return p ? nameOf(p.names) : id; };
 const NOTIFIED = "expBack";
 /** away while a trip runs; back (a gift over its head, one notification) once it ends */
 function syncTrip(v: ExpView | null) {
+  const wasAway = away, wasState = state;
   const tr = v?.me.trip ?? null, out = !!tr && tr.ends_at > Date.now();
+  syncExpeditionTimer(out);
   if (out && !away) {
     away = true;
     if (state === "walking" || state === "falling" || state === "held") { vx = vy = 0; y = groundY(); place(); state = "idle"; }
@@ -430,6 +479,7 @@ function syncTrip(v: ExpView | null) {
       addNote({ at: Date.now(), text: t("x.backNote", { place: where }), mood: "happy", fly: prefs().fly });
     }
   }
+  if (wasAway !== away || wasState !== state) wakeTick();
 }
 const expeditions = setupExpeditions({
   changed: (v) => { dress(v); syncTrip(v); },
@@ -439,6 +489,7 @@ const expeditions = setupExpeditions({
     say(t("x.leftBubble", { place: placeName(expeditions.view(), where), time: span(ms) }), 5000);
     play("wave");
     away = true;                                       // still for the take-off; the pill shows once it's gone
+    wakeTick();
     look.classList.add("leaving");
     // less motion: it snaps away at once, so no 1200 ms wait before the trip pill shows
     setTimeout(() => { away = false; look.classList.remove("leaving"); syncTrip(expeditions.view()); }, lessMotion() ? 0 : 1200);
@@ -447,20 +498,27 @@ const expeditions = setupExpeditions({
   fed: (xp) => {
     state = "acting"; busyUntil = Date.now() + 3000; play("eat");
     say(xp > 0 ? t("x.fedSay", { n: xp }) : t(FEED_LINES[Math.floor(Math.random() * FEED_LINES.length)]), 3000);
+    wakeTick();
   },
   swat: () => swatGame(),
   focus: () => focusStart(),
   onSignedOut: () => { closeTalk(); native?.openPanel(); },
 });
-// the countdown on the pill, and the moment it's back
-setInterval(() => { if (expeditions.view()?.me.trip && !look.classList.contains("leaving")) syncTrip(expeditions.view()); }, 1000);
+// the countdown on the pill, and the moment it's back; only while a trip is active
+let expeditionTimer: number | null = null;
+function syncExpeditionTimer(active: boolean) {
+  if (active && expeditionTimer === null) expeditionTimer = window.setInterval(() => {
+    if (!look.classList.contains("leaving")) syncTrip(expeditions.view());
+  }, 1000);
+  else if (!active && expeditionTimer !== null) { clearInterval(expeditionTimer); expeditionTimer = null; }
+}
 const talk = setupTalk(talkBox, { onClose: () => closeTalk(), onSignedOut: () => { closeTalk(); native?.openPanel(); },
   coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), exp: expeditions });
 // the game coach (src/coach.ts): looks at the picked game window, suggests in the bubble and in the chat
 const coach = setupCoach({
   say: (text) => {
     sayCoach(text);
-    if (!talking && (state === "idle" || state === "walking")) { state = "acting"; busyUntil = Date.now() + 2500; play("wave"); }
+    if (!talking && (state === "idle" || state === "walking")) { state = "acting"; busyUntil = Date.now() + 2500; play("wave"); wakeTick(); }
   },
   note: (text) => { addNote({ at: Date.now(), text, mood: "wave", fly: null }); talk.refresh(); },
   think: (on) => { if (on) sayCoach(t("c.thinking"), 20_000); },
@@ -484,6 +542,7 @@ function openTalk(what?: string) {
   native?.frame(x + W / 2 - TALK_W / 2, y + H - TALK_H, TALK_W, TALK_H);
   native?.petFocus(true);
   talk.open(what);
+  wakeTick();
 }
 function closeTalk() {
   if (!talking) return;
@@ -494,6 +553,7 @@ function closeTalk() {
   place();                                             // back to its own small window
   state = "idle"; restUntil = Date.now() + 3000;
   play("idle");
+  wakeTick();
 }
 
 // ---- start -----------------------------------------------------------------------------------------------------
@@ -508,9 +568,11 @@ async function start() {
   const res = await fetch("avatars/default/avatar.json");
   const a = await res.json();
   avatar = { base: "avatars/default/", moods: a.moods, anchors: { ...avatar.anchors, ...(a.anchors ?? {}) } };
-  dress(expeditions.view());                         // the last look kept, before the server answers
+  const cachedExp = expeditions.view();
+  dress(cachedExp);                                  // the last look kept, before the server answers
+  syncTrip(cachedExp);                               // restore cached trip countdown/gift before server read
   play("wave");
-  fly.addEventListener("load", () => { drawHit = null; });
+  fly.addEventListener("load", () => { drawHit = null; drawHitAt = 0; });
 
   await measure();
   x = clampX(prefs().homeX ?? floor.right - W - 40);
@@ -522,8 +584,7 @@ async function start() {
   const p = prefs(), day = daysTogether(p.born, Date.now());
   say(day === 0 ? t("hello") : t("missed", { name: p.name, day: day + 1 }), 6000);
 
-  setInterval(tick, FRAME_MS);
-  setInterval(() => { drawHit = null; }, 500);        // GIFs move on; the mask follows
+  scheduleTick();
   setTimeout(() => { void pollFlies(); void pollPrice(); }, 2000);
   // always asks to sign in, then for the fly (2026-11-13): the pet's window opens until both are done
   if (!signedIn() || prefs().fly == null) setTimeout(() => native?.openPanel(), 1500);
@@ -549,12 +610,12 @@ async function start() {
   });
   native?.onOpen((what) => openTalk(what === "exp" ? "exp" : undefined));
   bubble.addEventListener("click", () => openTalk());
-  native?.onQuiet((on) => { setPrefs({ quiet: on }); });
+  native?.onQuiet((on) => { setPrefs({ quiet: on }); wakeTick(); });
   native?.onFeed(feed);
   // sitting on your windows: the native watcher runs only while the setting is on (Windows)
   native?.onPerch?.((w) => onFront(w));
   let perchOn: boolean | null = null;
-  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; perched = null; } } };
+  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; perched = null; } wakeTick(); } };
   perchSync();
   window.addEventListener("storage", perchSync);
   native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });

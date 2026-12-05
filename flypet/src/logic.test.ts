@@ -6,6 +6,7 @@ import {
   nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, type Win,
 } from "./logic.ts";
 import { addWatch } from "./logic.ts";
+import { alphaMask, hitMaskIsStale, nextTickDelay, runtimePaused, shouldRunComputeTimer, shouldSendCursor, type CursorSample } from "./idle.ts";
 import type { Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
@@ -143,4 +144,35 @@ assert.deepEqual(addWatch([A], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 5),
 assert.equal(addWatch([A, B, C, D, E], F, 5), null);                                          // full + a new token: refused, not dropped
 assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);                           // full but already watched: fine
 
+// ---- idle CPU and hit-mask memory (issue #60) ----
+const cursor = (x: number, y: number, inside: boolean, at: number): CursorSample => ({ x, y, inside, at });
+assert.equal(shouldSendCursor(null, cursor(1, 2, false, 0), 500), true);        // first sample
+assert.equal(shouldSendCursor(cursor(1, 2, false, 0), cursor(1, 2, false, 50), 500), false); // stationary outside
+assert.equal(shouldSendCursor(cursor(1, 2, true, 0), cursor(1, 2, true, 499), 500), false);
+assert.equal(shouldSendCursor(cursor(1, 2, true, 0), cursor(1, 2, true, 500), 500), true); // GIF hit mask refresh
+assert.equal(shouldSendCursor(cursor(1, 2, false, 0), cursor(2, 2, false, 50), 500), true); // movement stays immediate
+assert.equal(shouldSendCursor(cursor(1, 2, false, 0), cursor(1, 2, true, 50), 500), true); // entering the pet
+assert.deepEqual([...alphaMask(new Uint8ClampedArray([1, 2, 3, 4, 5, 6, 7, 8]))], [4, 8]);
+assert.equal(hitMaskIsStale(100, 599, 500), false);
+assert.equal(hitMaskIsStale(100, 600, 500), true);
+assert.equal(nextTickDelay("walking", 10_000, { restUntil: 10_100 }), 33); // moving keeps frame timing
+assert.equal(nextTickDelay("falling", 10_000), 33);
+assert.equal(nextTickDelay("walking", 10_000, { blocked: true, idleMs: 5_000 }), 5_000);
+assert.equal(nextTickDelay("idle", 10_000, { restUntil: 10_250, idleMs: 5_000 }), 250);
+assert.equal(nextTickDelay("acting", 10_000, { busyUntil: 10_750, idleMs: 5_000 }), 750);
+assert.equal(nextTickDelay("idle", 10_000, { perchedUntil: 13_000, idleMs: 5_000 }), 3_000);
+assert.equal(nextTickDelay("idle", 10_000, { reactionAt: 10_400, idleMs: 5_000 }), 400);
+assert.equal(nextTickDelay("idle", 10_000, { reactionAt: 9_999, idleMs: 5_000 }), 0);
+assert.equal(nextTickDelay("sleeping", 10_000, { idleMs: 5_000 }), 5_000);
+assert.equal(nextTickDelay("sleeping", 10_000, { sleepUntil: 12_000, idleMs: 5_000 }), 2_000);
+assert.equal(nextTickDelay("idle", 10_000, { restUntil: 10_250, blocked: true, idleMs: 5_000 }), 5_000);
+assert.equal(runtimePaused({ hidden: true, locked: false, suspended: false }), true);
+assert.equal(runtimePaused({ hidden: false, locked: true, suspended: false }), true);
+assert.equal(runtimePaused({ hidden: false, locked: false, suspended: true }), true);
+assert.equal(runtimePaused({ hidden: false, locked: false, suspended: false }), false);
+assert.equal(shouldRunComputeTimer(false, false), false);
+assert.equal(shouldRunComputeTimer(true, false), true);
+assert.equal(shouldRunComputeTimer(false, true), true); // keep polling until a closing miner is gone
+
+assert.equal(nextTickDelay("falling", 100, { reactionAt: 100, blocked: true }), 5_000); // blocked falling must not spin on queued reaction
 console.log("logic tests ok");

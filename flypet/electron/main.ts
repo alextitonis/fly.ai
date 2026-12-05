@@ -5,15 +5,17 @@ import { writeFile } from "node:fs/promises";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setLang, t, type Lang } from "../src/i18n.ts";
+import { runtimePaused, shouldRunComputeTimer, shouldSendCursor, type CursorSample } from "../src/idle.ts";
 import { BrowserWindow, Menu, Notification, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net, powerMonitor, protocol, screen, shell } from "electron";
 
-const PET_SIZE = 300, CURSOR_MS = 50, ON_TOP_MS = 2_000;
+const PET_SIZE = 300, CURSOR_MS = 50, CURSOR_REFRESH_MS = 500, ON_TOP_MS = 2_000;
 const DIST = join(app.getAppPath(), "dist");
 const LINKS = /^https:\/\/(www\.flyaiworld\.com|flyai-mine\.fly\.dev)\/|^https:\/\/x\.com\/intent\/|^https:\/\/dexscreener\.com\//;
 const IDLE_S = 120, COMPUTE_MS = 5000;
 
 let pet: BrowserWindow, settings: BrowserWindow | null = null, panel: BrowserWindow | null = null, tray: Tray;   // kept here so they aren't garbage collected
-let hidden = false, quiet = false, coachOn = false;
+let hidden = false, quiet = false, coachOn = false, screenLocked = false, systemSuspended = false;
+let cursorTimer: ReturnType<typeof setInterval> | null = null, onTopTimer: ReturnType<typeof setInterval> | null = null;
 // updates (2026-11-16, the user: "a function to update the app or show there is an update"): the newest GitHub release
 // (tag flypet-v<x.y.z>) against this app's version, at start and every UPDATE_MS. A newer one: a notice from the fly, one
 // system notification per version, and "Update to v..." at the top of its menu, which opens the download (the Microsoft
@@ -74,12 +76,12 @@ function createPet() {
   pet.on("hide", () => setTimeout(keepOnTop, 50));
   pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   lockDown(pet);
-  pet.once("ready-to-show", () => pet.showInactive());
+  pet.once("ready-to-show", () => { pet.showInactive(); syncRuntimeTimers(); });
   void pet.loadURL("app://fly/index.html");
 }
 
 function keepOnTop() {
-  if (!pet || pet.isDestroyed() || !pet.isVisible()) return;
+  if (!pet || pet.isDestroyed() || !pet.isVisible() || runtimePaused({ hidden, locked: screenLocked, suspended: systemSuspended })) return;
   pet.setAlwaysOnTop(true, "screen-saver");
   pet.moveTop();
 }
@@ -140,6 +142,7 @@ function menu() {
 function setHidden(on: boolean) {
   hidden = on;
   if (on) pet.hide(); else pet.showInactive();
+  syncRuntimeTimers();
   tray.setContextMenu(menu());
 }
 function setQuiet(on: boolean) {
@@ -159,13 +162,29 @@ function createTray() {
  * the cursor is read here on every system, and the page answers with set-ignore for what's under it.
  */
 function watchCursor() {
-  setInterval(() => {
+  let last: CursorSample | null = null;
+  cursorTimer = setInterval(() => {
     if (pet.isDestroyed() || !pet.isVisible()) return;
     const c = screen.getCursorScreenPoint(), b = pet.getBounds();
     const x = c.x - b.x, y = c.y - b.y;
-    pet.webContents.send("cursor", { x, y, inside: x >= 0 && y >= 0 && x < b.width && y < b.height });
+    const sample = { x, y, inside: x >= 0 && y >= 0 && x < b.width && y < b.height, at: Date.now() };
+    if (!shouldSendCursor(last, sample, CURSOR_REFRESH_MS)) return;
+    last = sample;
+    pet.webContents.send("cursor", { x, y, inside: sample.inside });
   }, CURSOR_MS);
-  setInterval(keepOnTop, ON_TOP_MS);                 // Windows can drop it
+}
+function syncRuntimeTimers() {
+  const paused = runtimePaused({ hidden, locked: screenLocked, suspended: systemSuspended });
+  if (paused) {
+    if (cursorTimer !== null) { clearInterval(cursorTimer); cursorTimer = null; }
+    if (onTopTimer !== null) { clearInterval(onTopTimer); onTopTimer = null; }
+    syncPerchWatch();
+    return;
+  }
+  if (!pet || pet.isDestroyed() || !pet.isVisible()) return;
+  if (cursorTimer === null) watchCursor();
+  if (onTopTimer === null) { keepOnTop(); onTopTimer = setInterval(keepOnTop, ON_TOP_MS); }
+  perchWatch(perchEnabled);
 }
 
 /**
@@ -173,6 +192,11 @@ function watchCursor() {
  * nothing runs or holds memory otherwise. Never on battery; without "any time", only after IDLE_S with no mouse or keyboard.
  */
 let mineOn = false, mineAnyTime = false, miner: BrowserWindow | null = null;
+let computeTimer: ReturnType<typeof setInterval> | null = null;
+function syncComputeTimer() {
+  if (shouldRunComputeTimer(mineOn, !!miner) && computeTimer === null) computeTimer = setInterval(computeTick, COMPUTE_MS);
+  else if (!shouldRunComputeTimer(mineOn, !!miner) && computeTimer !== null) { clearInterval(computeTimer); computeTimer = null; }
+}
 let computeState: ComputeState = { phase: "off", jobs: 0, perMinute: 0, engine: "" };
 function setComputeState(s: ComputeState) {
   computeState = s;
@@ -186,6 +210,7 @@ function computeTick() {
     miner.on("closed", () => {
       miner = null;
       setComputeState({ phase: mineOn ? "waiting" : "off", jobs: 0, perMinute: 0, engine: "" });
+      syncComputeTimer();
     });
     setComputeState({ phase: "loading", jobs: 0, perMinute: 0, engine: "" });
     void miner.loadURL("app://fly/miner.html");
@@ -202,6 +227,7 @@ function handleCalls() {
     mineOn = !!on;
     mineAnyTime = !!anyTime;
     computeTick();
+    syncComputeTimer();
   });
   ipcMain.handle("compute-state", () => computeState);
   ipcMain.on("compute-report", (e, s: Omit<ComputeState, "phase"> & { phase: "loading" | "running" | "error" }) => {
@@ -319,10 +345,13 @@ else {
     handleCalls();
     createPet();
     createTray();
+    powerMonitor.on("lock-screen", () => { screenLocked = true; syncRuntimeTimers(); });
+    powerMonitor.on("unlock-screen", () => { screenLocked = false; syncRuntimeTimers(); });
+    powerMonitor.on("suspend", () => { systemSuspended = true; syncRuntimeTimers(); });
+    powerMonitor.on("resume", () => { systemSuspended = false; syncRuntimeTimers(); });
     setTimeout(() => void checkUpdate(), 30_000);
     setInterval(() => void checkUpdate(), UPDATE_MS);
-    watchCursor();
-    setInterval(computeTick, COMPUTE_MS);
+    syncRuntimeTimers();
     globalShortcut.register(COACH_KEY, () => pet.webContents.send("coach", "hint"));   // false if another app holds it
   });
   app.on("will-quit", () => { globalShortcut.unregisterAll(); perchWatch(false); });
@@ -345,19 +374,32 @@ public class FlyW {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
 }
 "@
+$c = New-Object System.Text.StringBuilder 64
+$last = $null
 while ($true) {
   $h = [FlyW]::GetForegroundWindow(); $b = New-Object FlyW+Box; [void][FlyW]::GetWindowRect($h, [ref]$b)
-  $p = 0; [void][FlyW]::GetWindowThreadProcessId($h, [ref]$p); $c = New-Object System.Text.StringBuilder 64; [void][FlyW]::GetClassName($h, $c, 64)
-  [Console]::Out.WriteLine("$h|$p|$($b.L)|$($b.T)|$($b.R)|$($b.B)|$([int][FlyW]::IsZoomed($h))|$([int][FlyW]::IsIconic($h))|$c")
+  $p = 0; [void][FlyW]::GetWindowThreadProcessId($h, [ref]$p)
+  [void]$c.Clear(); [void][FlyW]::GetClassName($h, $c, 64)
+  $line = "$h|$p|$($b.L)|$($b.T)|$($b.R)|$($b.B)|$([int][FlyW]::IsZoomed($h))|$([int][FlyW]::IsIconic($h))|$c"
+  if ($line -ne $last) { [Console]::Out.WriteLine($line); $last = $line }
   Start-Sleep -Milliseconds 700
 }`;
 const PERCH_SKIP = new Set(["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "Windows.UI.Core.CoreWindow"]);
-let perchProc: ChildProcess | null = null, perchLast = "";
-function perchWatch(on: boolean) {
-  if (!on || process.platform !== "win32") {
+let perchProc: ChildProcess | null = null, perchLast = "", perchEnabled = false;
+function syncPerchWatch() {
+  const on = perchEnabled && process.platform === "win32" && !runtimePaused({ hidden, locked: screenLocked, suspended: systemSuspended });
+  if (!on) {
     perchProc?.kill(); perchProc = null; perchLast = "";
     return;
   }
+  if (perchProc) return;
+  startPerchWatch();
+}
+function perchWatch(on: boolean) {
+  perchEnabled = on;
+  syncPerchWatch();
+}
+function startPerchWatch() {
   if (perchProc) return;
   const ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PERCH_PS], { windowsHide: true });
   perchProc = ps;
