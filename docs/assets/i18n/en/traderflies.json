@@ -1934,7 +1934,18 @@
       "line": "In the Fly Pool: {{pct}}% of it, worth {{usd}}. Its holdings and trades below are your share.",
       "home": "{{usd}} on its way home"
     },
-    "split": "Trading {trading} · $FLYAI price {flyai}"
+    "split": "Trading {trading} · $FLYAI price {flyai}",
+    "quantum": {
+      "badge": "Quantum-signed",
+      "hint": "This fly signs its trade log every day with a post-quantum key (ML-DSA, NIST FIPS 204). Click to check it yourself.",
+      "lede": "Checking its log for {day} ({trades} trades) in your browser:",
+      "sig": "Signed with the fly's own ML-DSA-65 key",
+      "lines": "Every trade line matches what was signed",
+      "tree": "Part of that day's tree of all flies",
+      "chain": "That day's root is on chain (FlyLogRoots)",
+      "tx": "See the anchor transaction",
+      "scope": "This proves the record is genuine and unchanged since that day. The fly's wallet itself is a normal ECDSA wallet."
+    }
   },
   "profile": {
     "title": "Your profile",
@@ -3327,6 +3338,161 @@
       "withdrawn": "{usd} of profit taken out so far.",
       "note": "Past results, not a promise: flies lose too.",
       "board": "Every wallet, live"
+    }
+  },
+  "quantum": {
+    "title": "Quantum Vault",
+    "lede": "Secure your wallet against quantum computers. Lock $FLYAI, ETH, USDG, stock tokens or any token behind a post-quantum key: getting anything out needs your wallet and a signature that quantum computers aren't known to break.",
+    "stats": "{flyai} $FLYAI locked by {wallets} wallets",
+    "how": {
+      "1t": "1. Make your quantum phrase",
+      "1": "24 words, made in your browser. They never leave it: not even we see them.",
+      "2t": "2. Lock your tokens",
+      "2": "$FLYAI first (it counts toward your holding at once, and as staked after 7 days), then anything else once you have 200k $FLYAI in the vault.",
+      "3t": "3. Take out with both keys",
+      "3": "Your wallet plus your phrase. Someone who breaks your wallet's key still can't move anything."
+    },
+    "honest": {
+      "title": "What this protects, and what it doesn't",
+      "does": "Protected: everything inside the vault. To take it out, the contract checks your wallet AND a hash-based one-time signature from your quantum phrase, and each key signs only once.",
+      "doesnt": "Not protected: anything outside the vault. Your wallet's normal balance is exactly as safe as it is today. No vault makes a whole wallet quantum-proof.",
+      "tech": "How: Winternitz one-time signatures over keccak256 (the scheme inside XMSS/LMS, NIST SP 800-208). If you lose your phrase, your wallet can install a new one after 30 days; your phrase cancels that at any time.",
+      "upgrade": "Upgrades: like all our contracts the vault can be upgraded, but only through a public 30-day timelock. Any change shows on chain 30 days before it can take effect, so you can take everything out first."
+    },
+    "soon": "Coming very soon.",
+    "connect": "Connect the wallet you want to secure.",
+    "loading": "Reading your vault…",
+    "busy": "Working…",
+    "approving": "Approving the token first…",
+    "amount": "Amount",
+    "phrase": {
+      "lede": "Your quantum phrase. Write these 24 words on paper, in order, and keep them safe. You'll type them each time you take tokens out.",
+      "warn": "Lose it and your tokens wait 30 days for recovery. Show it to someone and they hold half of your vault's lock. We can't see it or reset it.",
+      "wrote": "I wrote all 24 words down, in order",
+      "next": "Next",
+      "check": "Type these words from your phrase, to make sure you have it:",
+      "word": "Word #{n}",
+      "back": "Show the words again"
+    },
+    "sign": {
+      "label": "Your quantum phrase",
+      "placeholder": "24 words, separated by spaces",
+      "hint": "Used here only to sign, then forgotten. It never leaves this page.",
+      "passcode": "Your passcode",
+      "savedHint": "Your quantum key is saved on this device, locked with your passcode.",
+      "useWords": "Type the 24 words instead",
+      "useSaved": "Use the key saved on this device",
+      "confirm": "Sign with post-quantum key #{n}: {what}\n\nEach key signs once. After this, only this exact transaction can be sent with this key, from any of your devices. Continue?",
+      "stopped": "Stopped: nothing was signed.",
+      "keptHere": "Not sent. The signature is kept on this device: send it again from here."
+    },
+    "setup": {
+      "title": "Set up your vault",
+      "cta": "Create my vault"
+    },
+    "vault": {
+      "title": "Your vault",
+      "keyNo": "Post-quantum key #{n} is active. Each one signs once, then the next takes over.",
+      "savedHere": "Your key is saved on this device.",
+      "notSaved": "Your key isn't saved on this device: you'll type the 24 words."
+    },
+    "deposit": {
+      "title": "Lock tokens",
+      "allOpen": "You can lock any token.",
+      "gate": "Lock {min} $FLYAI first to protect other tokens (you have {have} in the vault).",
+      "other": "Other token (paste its address)",
+      "cta": "Lock",
+      "stake": "$FLYAI in the vault counts toward your flies' 200k at once, and as staked (fee cuts, payout boost) after 7 days in the vault."
+    },
+    "withdraw": {
+      "title": "Take out",
+      "all": "Everything",
+      "to": "Send to (blank = this wallet)",
+      "cta": "Sign and take out"
+    },
+    "recovery": {
+      "title": "Lost your phrase?",
+      "lede": "Your wallet can set a new phrase. It takes 30 days, and your old phrase can cancel it any time, so nobody holding only your wallet can take over.",
+      "confirm": "Start a 30-day recovery with a new phrase? Your tokens stay locked until it finishes.",
+      "start": "Start recovery",
+      "cta": "Start the 30-day recovery",
+      "pendingTitle": "A recovery is waiting on your vault",
+      "pending": "A new phrase takes over on {date}. If you didn't start this, cancel it now with your phrase.",
+      "cancel": "Cancel it with my phrase",
+      "finish": "Finish recovery",
+      "resendCancels": "A signed transaction is waiting for this key. Sending it also cancels the recovery.",
+      "anyway": "Cancel anyway",
+      "anywayConfirm": "A transaction signed with this key is already waiting. Cancelling now signs a SECOND message with the same one-time key, which weakens it. Do this only if the waiting one can't go through. Continue?"
+    },
+    "done": {
+      "setup": "Your vault is ready. Lock $FLYAI to start.",
+      "deposit": "Locked.",
+      "withdraw": "Done: your tokens are on their way.",
+      "cancel": "Recovery cancelled. Your phrase is still the only key.",
+      "recovery": "Recovery started: the new phrase takes over in 30 days.",
+      "finish": "Your new phrase is now the vault's key."
+    },
+    "err": {
+      "needFlyai": "Lock 200k $FLYAI in the vault first to protect other tokens.",
+      "badSignature": "The vault refused the signature: check your phrase.",
+      "expired": "The signature expired. Try again.",
+      "blocked": "This token can't be locked here.",
+      "overCap": "The vault is full for this token right now.",
+      "insufficient": "That's more than you have in the vault.",
+      "notSetUp": "Set up your vault first.",
+      "notReady": "The 30 days aren't over yet.",
+      "read": "Couldn't read your vault: {reason}",
+      "phraseInvalid": "That isn't a valid 24-word phrase. Check each word.",
+      "phraseWrong": "That phrase doesn't match your vault's key.",
+      "badToken": "That isn't a token address.",
+      "amount": "Enter an amount.",
+      "badTo": "That isn't a wallet address.",
+      "empty": "Your vault is empty.",
+      "passWrong": "Wrong passcode.",
+      "cantCheck": "Couldn't check your other devices for a waiting signature. Try again in a moment: nothing was signed.",
+      "cantCheckGo": "Couldn't reach fly.ai to check your other devices for a waiting signature.\n\nSign on this device anyway? Only do this if no other device of yours has a withdrawal or cancel waiting: signing twice with one key weakens it.",
+      "cantSaveGo": "Couldn't save this signature to fly.ai for your other devices (it is kept on this device).\n\nSend it anyway? Then don't sign anything on another device until this one is on chain."
+    },
+    "pending": {
+      "title": "A signed transaction is waiting",
+      "body": "Key #{n} has already signed a transaction that isn't on chain yet (on this or another of your devices). Each key may sign only once, so only that exact transaction can be sent: send it again below.",
+      "resend": "Send it again",
+      "stuck": "This waiting transaction can't go through ({reason}). Key #{n} has already signed it, so the page won't sign anything else with that key. The way out is a 30-day recovery with a new phrase (below); if a recovery is already running, use 'Cancel anyway'."
+    },
+    "save": {
+      "title": "Keep your key on this device?",
+      "lede": "Save your quantum phrase here, locked with a passcode, so you don't type 24 words each time. It's only as safe as this browser and this site, so keep the paper copy too: clearing the browser deletes this one.",
+      "pass": "New passcode (12+ characters)",
+      "pass2": "Same passcode again",
+      "cta": "Save on this device",
+      "skip": "Not now",
+      "done": "Saved on this device, locked with your passcode.",
+      "short": "Use at least {n} characters.",
+      "mismatch": "The two passcodes don't match.",
+      "forget": "Remove from this device",
+      "forgetConfirm": "Remove the saved key from this device? You'll need your 24 words or an export link to use the vault here again.",
+      "suggest": "Suggest one",
+      "suggested": "Your passcode (write it down; you'll type it on the other device):"
+    },
+    "export": {
+      "title": "Move your key to another device",
+      "lede": "Make a QR code for your phone or new computer. It holds your phrase encrypted with a passcode; the passcode is never in the QR.",
+      "passLede": "Pick the passcode for the other device:",
+      "cta": "Make QR code",
+      "made": "Scan it with the other device's camera.",
+      "qrLede": "Scan with your phone's camera, or open the link on the other computer, then enter the passcode there.",
+      "warn": "Anyone with this QR AND the passcode holds your vault's quantum key. Don't screenshot it or share it.",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "hide": "Hide"
+    },
+    "import": {
+      "title": "Add your quantum key to this device",
+      "lede": "You opened an export link. Enter its passcode to keep the key on this device.",
+      "cta": "Unlock and save",
+      "done": "Your quantum key is on this device now.",
+      "wrongVault": "That key isn't this wallet's vault key. Connect the wallet you exported it from.",
+      "needConnect": "Connect the same wallet to add your quantum key to this device."
     }
   }
 }

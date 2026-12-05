@@ -408,6 +408,10 @@
     "buzz": {
       "label": "Buzz",
       "desc": "Call it: up or down. Blitz, rounds, markets"
+    },
+    "quantumVault": {
+      "label": "Quantum Vault",
+      "desc": "Lock tokens behind a post-quantum key"
     }
   },
   "footer": {

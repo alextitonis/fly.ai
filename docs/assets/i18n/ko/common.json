@@ -408,6 +408,10 @@
     "buzz": {
       "label": "Buzz",
       "desc": "오를까 내릴까? 블리츠, 라운드, 마켓"
+    },
+    "quantumVault": {
+      "label": "퀀텀 볼트",
+      "desc": "양자 내성 키로 토큰 잠그기"
     }
   },
   "footer": {

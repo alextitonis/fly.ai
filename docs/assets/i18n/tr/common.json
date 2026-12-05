@@ -408,6 +408,10 @@
     "buzz": {
       "label": "Buzz",
       "desc": "Yukarı mı aşağı mı? Blitz, turlar, piyasalar"
+    },
+    "quantumVault": {
+      "label": "Kuantum Kasası",
+      "desc": "Tokenları kuantum sonrası bir anahtarla kilitle"
     }
   },
   "footer": {

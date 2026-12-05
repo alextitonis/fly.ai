@@ -408,6 +408,10 @@
     "buzz": {
       "label": "Buzz",
       "desc": "漲還是跌？閃電、回合與市場"
+    },
+    "quantumVault": {
+      "label": "量子金庫",
+      "desc": "用後量子金鑰鎖定代幣"
     }
   },
   "footer": {

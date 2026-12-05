@@ -408,6 +408,10 @@
     "buzz": {
       "label": "Buzz",
       "desc": "涨还是跌？闪电、回合与市场"
+    },
+    "quantumVault": {
+      "label": "量子金库",
+      "desc": "用后量子密钥锁定代币"
     }
   },
   "footer": {

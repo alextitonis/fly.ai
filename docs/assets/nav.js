@@ -27,12 +27,17 @@
   // flytrade/SITE-RESTRUCTURE-PLAN.md): three products, then More. The games (roulette, slots, race, flinder, radio,
   // robot fights, colosseum), Hardware NFTs, Terminal and Bounties are off the menus; their pages stay.
   // 2026-10-30: Compute back under More, miners couldn't find where to start.
+  // the Quantum Vault nav link (2026-12-05): flip to true in the same site push that ships the deployed vault
+  const QUANTUM_LIVE = true;   // live since 2026-12-05
   const NAV = [
     ["token", "$FLYAI", [
       // 2026-10-27 (the buy-flow plan step 3): one page to buy from, linked from every post
       ["Buy $FLYAI", "/start", "Swap from your wallet, from any chain", false, false, "buyMenu"],
       ["Token", "/token", "Status, contract, fees and burns"],
       ["Stake", "/stake", "Stake $FLYAI for a bigger weekly payout"],   // 2026-11-02: its own page (deskstake.js), easy to find
+      // 2026-12-05: the Quantum Vault (flytrade/QUANTUM-PLAN.md): shown once QUANTUM_LIVE is flipped at deploy (or ?quantum-preview)
+      ...(QUANTUM_LIVE || /[?&]quantum-preview/.test(location.search)
+        ? [["Quantum Vault", "/traderflies/quantum", "Lock tokens behind a post-quantum key", false, true, "quantumVault"]] : []),
       ["Earn", "/earn", "Lend USDG from your wallet"],   // 2026-10-06: flytrade/EARN-PAGE-PLAN.md
       ["Referrals", "/referrals", "Invite friends, earn from their fees"],   // 2026-10-15 (referrals.js)
       ["Ambassadors", "/ambassadors", "Represent fly.ai in your language", false, true],   // 2026-11-09 (ambassadors.js)

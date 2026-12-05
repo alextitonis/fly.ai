@@ -26,6 +26,7 @@
     "how": "运作方式"
   },
   "e": {
+    "d1205a": "<b>量子金库：用后量子密钥锁定你的代币。</b>$FLYAI、ETH、USDG、股票代币或任何代币：取出任何东西都需要你的钱包和一个目前不知可被量子计算机破解的一次性签名。金库中的 $FLYAI 立即计入你苍蝇的 20 万持有量，满 7 天后算作质押（其他代币需要金库中有 20 万 $FLYAI）。此外，每只苍蝇每天用 ML-DSA（NIST FIPS 204）为交易记录签名并锚定上链：点苍蝇上的“量子签名”即可亲自验证。<a href=\"/traderflies/quantum\">量子金库</a>",
     "d1204a": "<b>Fly Boxes 新增 2 个 Lost Pixel City NFT。</b>它们和 USDG、$FLYAI、Trader Flies 以及合作伙伴的 NFT 和白名单名额一起作为奖品。在周六 08:46 UTC 之前，在网站上买入 50 万+ $FLYAI 还能抽 1 或 2 个免费盒子（65% 概率）。盒子 12 月 12 日开启。<a href=\"/traderflies/boxes\">Fly Boxes</a>",
     "d1128c": "<b>没有空的 Fly Box。</b>最小的奖品现在是 10,000 $FLYAI。盒子里有：5 个 Bullas、4 个 Waifus、4 个 Enjoyoors、2 个 Ruyui、1 个 Bad Bunnz、Trader Flies、白名单名额，以及每售出一个盒子就获得 40% 的头奖。<a href=\"/traderflies/boxes\">买一个盒子</a>",
     "d1128b": "<b>又销毁了 5M $FLYAI。</b>累计销毁 56.6M（5.66%）；总供应量现在是 943,395,364。",

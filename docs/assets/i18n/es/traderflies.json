@@ -1934,7 +1934,18 @@
       "line": "En el Fly Pool: {{pct}}% de él, vale {{usd}}. Sus tenencias y operaciones de abajo son tu parte.",
       "home": "{{usd}} en camino de vuelta"
     },
-    "split": "Trading {trading} · precio de $FLYAI {flyai}"
+    "split": "Trading {trading} · precio de $FLYAI {flyai}",
+    "quantum": {
+      "badge": "Firma cuántica",
+      "hint": "Esta mosca firma cada día su registro de operaciones con una clave poscuántica (ML-DSA, NIST FIPS 204). Haz clic para comprobarlo tú mismo.",
+      "lede": "Comprobando su registro del {day} ({trades} operaciones) en tu navegador:",
+      "sig": "Firmado con la propia clave ML-DSA-65 de la mosca",
+      "lines": "Cada línea de operación coincide con lo firmado",
+      "tree": "Forma parte del árbol de todas las moscas de ese día",
+      "chain": "La raíz de ese día está en la cadena (FlyLogRoots)",
+      "tx": "Ver la transacción de anclaje",
+      "scope": "Esto demuestra que el registro es auténtico y no ha cambiado desde ese día. La wallet de la mosca es una wallet ECDSA normal."
+    }
   },
   "profile": {
     "title": "Tu perfil",
@@ -3327,6 +3338,161 @@
       "withdrawn": "{usd} de beneficio retirados hasta ahora.",
       "note": "Resultados pasados, no una promesa: las moscas también pierden.",
       "board": "Todas las wallets, en vivo"
+    }
+  },
+  "quantum": {
+    "title": "Bóveda Cuántica",
+    "lede": "Protege tu wallet frente a los ordenadores cuánticos. Bloquea $FLYAI, ETH, USDG, tokens de acciones o cualquier token tras una clave poscuántica: para sacar algo hace falta tu wallet y una firma que los ordenadores cuánticos no saben romper.",
+    "stats": "{flyai} $FLYAI bloqueados por {wallets} wallets",
+    "how": {
+      "1t": "1. Crea tu frase cuántica",
+      "1": "24 palabras, creadas en tu navegador. Nunca salen de él: ni siquiera nosotros las vemos.",
+      "2t": "2. Bloquea tus tokens",
+      "2": "Primero $FLYAI (cuenta para tu tenencia al momento y como stake tras 7 días), y después cualquier otro token cuando tengas 200k $FLYAI en la bóveda.",
+      "3t": "3. Saca con las dos llaves",
+      "3": "Tu wallet más tu frase. Quien rompa la clave de tu wallet sigue sin poder mover nada."
+    },
+    "honest": {
+      "title": "Qué protege y qué no",
+      "does": "Protegido: todo lo que está dentro de la bóveda. Para sacarlo, el contrato comprueba tu wallet Y una firma de un solo uso basada en hashes de tu frase cuántica, y cada clave firma una sola vez.",
+      "doesnt": "No protegido: lo que está fuera de la bóveda. El saldo normal de tu wallet está igual de seguro que hoy. Ninguna bóveda hace que una wallet entera sea a prueba de ordenadores cuánticos.",
+      "tech": "Cómo: firmas de un solo uso de Winternitz sobre keccak256 (el esquema de XMSS/LMS, NIST SP 800-208). Si pierdes la frase, tu wallet puede instalar una nueva tras 30 días; tu frase puede cancelarlo en cualquier momento.",
+      "upgrade": "Actualizaciones: como todos nuestros contratos, la bóveda se puede actualizar, pero solo mediante un timelock público de 30 días. Cualquier cambio aparece en la cadena 30 días antes de aplicarse, así que puedes sacarlo todo antes."
+    },
+    "soon": "Muy pronto.",
+    "connect": "Conecta la wallet que quieres proteger.",
+    "loading": "Leyendo tu bóveda…",
+    "busy": "Procesando…",
+    "approving": "Primero aprobando el token…",
+    "amount": "Cantidad",
+    "phrase": {
+      "lede": "Tu frase cuántica. Escribe estas 24 palabras en papel, en orden, y guárdalas bien. Las escribirás cada vez que saques tokens.",
+      "warn": "Si la pierdes, tus tokens esperan 30 días a la recuperación. Si se la enseñas a alguien, tendrá la mitad del cierre de tu bóveda. Nosotros no podemos verla ni restablecerla.",
+      "wrote": "He apuntado las 24 palabras, en orden",
+      "next": "Siguiente",
+      "check": "Escribe estas palabras de tu frase para comprobar que la tienes:",
+      "word": "Palabra n.º {n}",
+      "back": "Ver las palabras otra vez"
+    },
+    "sign": {
+      "label": "Tu frase cuántica",
+      "placeholder": "24 palabras separadas por espacios",
+      "hint": "Solo se usa aquí para firmar y luego se olvida. Nunca sale de esta página.",
+      "passcode": "Tu código",
+      "savedHint": "Tu clave cuántica está guardada en este dispositivo, protegida con tu código.",
+      "useWords": "Escribir las 24 palabras",
+      "useSaved": "Usar la clave guardada en este dispositivo",
+      "confirm": "Firmar con la clave poscuántica n.º {n}: {what}\n\nCada clave firma una vez. Después, con esta clave solo se podrá enviar esta misma transacción, desde cualquiera de tus dispositivos. ¿Continuar?",
+      "stopped": "Detenido: no se firmó nada.",
+      "keptHere": "No enviada. La firma queda guardada en este dispositivo: vuelve a enviarla desde aquí."
+    },
+    "setup": {
+      "title": "Configura tu bóveda",
+      "cta": "Crear mi bóveda"
+    },
+    "vault": {
+      "title": "Tu bóveda",
+      "keyNo": "La clave poscuántica n.º {n} está activa. Cada una firma una vez y luego la siguiente toma el relevo.",
+      "savedHere": "Tu clave está guardada en este dispositivo.",
+      "notSaved": "Tu clave no está guardada en este dispositivo: escribirás las 24 palabras."
+    },
+    "deposit": {
+      "title": "Bloquear tokens",
+      "allOpen": "Puedes bloquear cualquier token.",
+      "gate": "Bloquea primero {min} $FLYAI para proteger otros tokens (tienes {have} en la bóveda).",
+      "other": "Otro token (pega su dirección)",
+      "cta": "Bloquear",
+      "stake": "Los $FLYAI de la bóveda cuentan al momento para los 200k de tus moscas, y como stake (descuentos de comisión, aumento de pagos) tras 7 días en la bóveda."
+    },
+    "withdraw": {
+      "title": "Sacar",
+      "all": "Todo",
+      "to": "Enviar a (vacío = esta wallet)",
+      "cta": "Firmar y sacar"
+    },
+    "recovery": {
+      "title": "¿Perdiste tu frase?",
+      "lede": "Tu wallet puede poner una frase nueva. Tarda 30 días y tu frase anterior puede cancelarlo en cualquier momento, así que nadie que solo tenga tu wallet puede quedarse con la bóveda.",
+      "confirm": "¿Empezar una recuperación de 30 días con una frase nueva? Tus tokens siguen bloqueados hasta que termine.",
+      "start": "Empezar recuperación",
+      "cta": "Empezar la recuperación de 30 días",
+      "pendingTitle": "Hay una recuperación pendiente en tu bóveda",
+      "pending": "Una frase nueva toma el control el {date}. Si no la empezaste tú, cancélala ahora con tu frase.",
+      "cancel": "Cancelarla con mi frase",
+      "finish": "Terminar la recuperación",
+      "resendCancels": "Hay una transacción firmada pendiente para esta clave. Enviarla también cancela la recuperación.",
+      "anyway": "Cancelar de todos modos",
+      "anywayConfirm": "Ya hay una transacción pendiente firmada con esta clave. Cancelar ahora firma un SEGUNDO mensaje con la misma clave de un solo uso, lo que la debilita. Hazlo solo si la pendiente no puede salir. ¿Continuar?"
+    },
+    "done": {
+      "setup": "Tu bóveda está lista. Bloquea $FLYAI para empezar.",
+      "deposit": "Bloqueado.",
+      "withdraw": "Hecho: tus tokens van de camino.",
+      "cancel": "Recuperación cancelada. Tu frase sigue siendo la única llave.",
+      "recovery": "Recuperación iniciada: la frase nueva toma el control en 30 días.",
+      "finish": "Tu frase nueva ya es la llave de la bóveda."
+    },
+    "err": {
+      "needFlyai": "Bloquea primero 200k $FLYAI en la bóveda para proteger otros tokens.",
+      "badSignature": "La bóveda rechazó la firma: revisa tu frase.",
+      "expired": "La firma caducó. Inténtalo de nuevo.",
+      "blocked": "Este token no se puede bloquear aquí.",
+      "overCap": "La bóveda está llena para este token ahora mismo.",
+      "insufficient": "Es más de lo que tienes en la bóveda.",
+      "notSetUp": "Configura tu bóveda primero.",
+      "notReady": "Aún no han pasado los 30 días.",
+      "read": "No se pudo leer tu bóveda: {reason}",
+      "phraseInvalid": "No es una frase válida de 24 palabras. Revisa cada palabra.",
+      "phraseWrong": "Esa frase no coincide con la clave de tu bóveda.",
+      "badToken": "Eso no es una dirección de token.",
+      "amount": "Introduce una cantidad.",
+      "badTo": "Eso no es una dirección de wallet.",
+      "empty": "Tu bóveda está vacía.",
+      "passWrong": "Código incorrecto.",
+      "cantCheck": "No se pudo comprobar si tus otros dispositivos tienen una firma pendiente. Inténtalo en un momento: no se firmó nada.",
+      "cantCheckGo": "No se pudo conectar con fly.ai para comprobar si tus otros dispositivos tienen una firma pendiente.\n\n¿Firmar en este dispositivo de todos modos? Hazlo solo si ningún otro dispositivo tuyo tiene un retiro o una cancelación pendiente: firmar dos veces con una clave la debilita.",
+      "cantSaveGo": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos (queda guardada en este).\n\n¿Enviarla de todos modos? Entonces no firmes nada en otro dispositivo hasta que esta esté en la cadena."
+    },
+    "pending": {
+      "title": "Hay una transacción firmada pendiente",
+      "body": "La clave n.º {n} ya firmó una transacción que aún no está en la cadena (en este u otro de tus dispositivos). Cada clave solo puede firmar una vez, así que solo se puede enviar esa misma transacción: vuelve a enviarla abajo.",
+      "resend": "Enviarla de nuevo",
+      "stuck": "Esta transacción pendiente no puede salir ({reason}). La clave n.º {n} ya la firmó, así que la página no firmará nada más con esa clave. La salida es una recuperación de 30 días con una frase nueva (abajo); si ya hay una recuperación en curso, usa 'Cancelar de todos modos'."
+    },
+    "save": {
+      "title": "¿Guardar tu clave en este dispositivo?",
+      "lede": "Guarda aquí tu frase cuántica, protegida con un código, para no escribir 24 palabras cada vez. Solo es tan segura como este navegador y este sitio, así que conserva también la copia en papel: borrar el navegador elimina esta.",
+      "pass": "Nuevo código (12+ caracteres)",
+      "pass2": "Repite el código",
+      "cta": "Guardar en este dispositivo",
+      "skip": "Ahora no",
+      "done": "Guardada en este dispositivo, protegida con tu código.",
+      "short": "Usa al menos {n} caracteres.",
+      "mismatch": "Los dos códigos no coinciden.",
+      "forget": "Quitar de este dispositivo",
+      "forgetConfirm": "¿Quitar la clave guardada de este dispositivo? Necesitarás tus 24 palabras o un enlace de exportación para volver a usar la bóveda aquí.",
+      "suggest": "Sugerir uno",
+      "suggested": "Tu código (apúntalo; lo escribirás en el otro dispositivo):"
+    },
+    "export": {
+      "title": "Pasar tu clave a otro dispositivo",
+      "lede": "Crea un código QR para tu móvil u otro ordenador. Contiene tu frase cifrada con un código; el código nunca va en el QR.",
+      "passLede": "Elige el código para el otro dispositivo:",
+      "cta": "Crear código QR",
+      "made": "Escanéalo con la cámara del otro dispositivo.",
+      "qrLede": "Escanéalo con la cámara de tu móvil o abre el enlace en el otro ordenador, y escribe allí el código.",
+      "warn": "Quien tenga este QR Y el código tiene la clave cuántica de tu bóveda. No le hagas captura ni lo compartas.",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado.",
+      "hide": "Ocultar"
+    },
+    "import": {
+      "title": "Añadir tu clave cuántica a este dispositivo",
+      "lede": "Abriste un enlace de exportación. Escribe su código para guardar la clave en este dispositivo.",
+      "cta": "Desbloquear y guardar",
+      "done": "Tu clave cuántica ya está en este dispositivo.",
+      "wrongVault": "Esa clave no es la de la bóveda de esta wallet. Conecta la wallet desde la que la exportaste.",
+      "needConnect": "Conecta la misma wallet para añadir tu clave cuántica a este dispositivo."
     }
   }
 }

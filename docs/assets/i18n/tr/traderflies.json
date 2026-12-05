@@ -1934,7 +1934,18 @@
       "line": "Fly Pool'da: %{{pct}} payın, değeri {{usd}}. Aşağıdaki varlıklar ve işlemler senin payın.",
       "home": "{{usd}} geri dönüyor"
     },
-    "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}"
+    "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}",
+    "quantum": {
+      "badge": "Kuantum imzalı",
+      "hint": "Bu sinek işlem kaydını her gün kuantum sonrası bir anahtarla imzalar (ML-DSA, NIST FIPS 204). Kendin kontrol etmek için tıkla.",
+      "lede": "{day} kaydı ({trades} işlem) tarayıcında kontrol ediliyor:",
+      "sig": "Sineğin kendi ML-DSA-65 anahtarıyla imzalandı",
+      "lines": "Her işlem satırı imzalananla eşleşiyor",
+      "tree": "O günün tüm sineklerinin ağacında yer alıyor",
+      "chain": "O günün kökü zincirde (FlyLogRoots)",
+      "tx": "Sabitleme işlemini gör",
+      "scope": "Bu, kaydın gerçek olduğunu ve o günden beri değişmediğini kanıtlar. Sineğin cüzdanı normal bir ECDSA cüzdanıdır."
+    }
   },
   "profile": {
     "title": "Profilin",
@@ -3249,6 +3260,161 @@
       "withdrawn": "Şu ana kadar {usd} kâr çekildi.",
       "note": "Geçmiş sonuçlar, söz değil: sinekler de kaybeder.",
       "board": "Tüm cüzdanlar, canlı"
+    }
+  },
+  "quantum": {
+    "title": "Kuantum Kasası",
+    "lede": "Cüzdanını kuantum bilgisayarlara karşı koru. $FLYAI, ETH, USDG, hisse tokenları ya da herhangi bir tokenı kuantum sonrası bir anahtarın arkasına kilitle: bir şeyi çıkarmak için cüzdanın ve kuantum bilgisayarların kıramadığı bilinen bir imza gerekir.",
+    "stats": "{wallets} cüzdan tarafından {flyai} $FLYAI kilitlendi",
+    "how": {
+      "1t": "1. Kuantum ifadeni oluştur",
+      "1": "Tarayıcında oluşturulan 24 kelime. Tarayıcıdan hiç çıkmaz: biz bile göremeyiz.",
+      "2t": "2. Tokenlarını kilitle",
+      "2": "Önce $FLYAI (varlığına hemen, 7 gün sonra da stake olarak sayılır), kasada 200k $FLYAI olunca da diğer her şey.",
+      "3t": "3. İki anahtarla çıkar",
+      "3": "Cüzdanın artı ifaden. Cüzdanının anahtarını kıran biri bile hiçbir şeyi taşıyamaz."
+    },
+    "honest": {
+      "title": "Neyi korur, neyi korumaz",
+      "does": "Korunan: kasanın içindeki her şey. Çıkarmak için sözleşme cüzdanını VE kuantum ifadenden gelen hash tabanlı tek kullanımlık bir imzayı kontrol eder; her anahtar yalnızca bir kez imzalar.",
+      "doesnt": "Korunmayan: kasanın dışındaki her şey. Cüzdanının normal bakiyesi bugün ne kadar güvendeyse o kadar güvende. Hiçbir kasa bütün bir cüzdanı kuantuma dayanıklı yapmaz.",
+      "tech": "Nasıl: keccak256 üzerinde Winternitz tek kullanımlık imzalar (XMSS/LMS içindeki şema, NIST SP 800-208). İfadeni kaybedersen cüzdanın 30 gün sonra yenisini kurabilir; ifaden bunu her an iptal edebilir.",
+      "upgrade": "Güncellemeler: tüm sözleşmelerimiz gibi kasa da güncellenebilir, ama yalnızca herkese açık 30 günlük bir zaman kilidiyle. Her değişiklik geçerli olmadan 30 gün önce zincirde görünür; böylece önce her şeyi çıkarabilirsin."
+    },
+    "soon": "Çok yakında.",
+    "connect": "Korumak istediğin cüzdanı bağla.",
+    "loading": "Kasan okunuyor…",
+    "busy": "İşleniyor…",
+    "approving": "Önce token onaylanıyor…",
+    "amount": "Miktar",
+    "phrase": {
+      "lede": "Kuantum ifaden. Bu 24 kelimeyi sırayla kağıda yaz ve güvenle sakla. Her token çıkarışında bunları yazacaksın.",
+      "warn": "Kaybedersen tokenların kurtarma için 30 gün bekler. Birine gösterirsen kasanın kilidinin yarısı onda olur. Biz göremeyiz ve sıfırlayamayız.",
+      "wrote": "24 kelimenin hepsini sırayla yazdım",
+      "next": "İleri",
+      "check": "İfadende olduğundan emin olmak için bu kelimeleri yaz:",
+      "word": "{n}. kelime",
+      "back": "Kelimeleri tekrar göster"
+    },
+    "sign": {
+      "label": "Kuantum ifaden",
+      "placeholder": "Boşlukla ayrılmış 24 kelime",
+      "hint": "Burada yalnızca imzalamak için kullanılır, sonra unutulur. Bu sayfadan hiç çıkmaz.",
+      "passcode": "Şifren",
+      "savedHint": "Kuantum anahtarın bu cihazda, şifrenle kilitli olarak kayıtlı.",
+      "useWords": "Bunun yerine 24 kelimeyi yaz",
+      "useSaved": "Bu cihazdaki kayıtlı anahtarı kullan",
+      "confirm": "{n}. kuantum sonrası anahtarla imzala: {what}\n\nHer anahtar bir kez imzalar. Bundan sonra bu anahtarla, cihazlarının herhangi birinden yalnızca bu aynı işlem gönderilebilir. Devam edilsin mi?",
+      "stopped": "Durduruldu: hiçbir şey imzalanmadı.",
+      "keptHere": "Gönderilmedi. İmza bu cihazda saklanıyor: buradan tekrar gönder."
+    },
+    "setup": {
+      "title": "Kasanı kur",
+      "cta": "Kasamı oluştur"
+    },
+    "vault": {
+      "title": "Kasan",
+      "keyNo": "{n}. kuantum sonrası anahtar etkin. Her biri bir kez imzalar, sonra sıradaki devralır.",
+      "savedHere": "Anahtarın bu cihazda kayıtlı.",
+      "notSaved": "Anahtarın bu cihazda kayıtlı değil: 24 kelimeyi yazacaksın."
+    },
+    "deposit": {
+      "title": "Token kilitle",
+      "allOpen": "Herhangi bir tokenı kilitleyebilirsin.",
+      "gate": "Diğer tokenları korumak için önce {min} $FLYAI kilitle (kasada {have} var).",
+      "other": "Başka token (adresini yapıştır)",
+      "cta": "Kilitle",
+      "stake": "Kasadaki $FLYAI, sineklerinin 200k'sına hemen sayılır; kasada 7 gün kaldıktan sonra da stake (ücret indirimi, ödeme artışı) olarak sayılır."
+    },
+    "withdraw": {
+      "title": "Çıkar",
+      "all": "Hepsi",
+      "to": "Gönderilecek adres (boş = bu cüzdan)",
+      "cta": "İmzala ve çıkar"
+    },
+    "recovery": {
+      "title": "İfadeni mi kaybettin?",
+      "lede": "Cüzdanın yeni bir ifade belirleyebilir. 30 gün sürer ve eski ifaden bunu her an iptal edebilir; yani yalnızca cüzdanını ele geçiren biri kasayı alamaz.",
+      "confirm": "Yeni bir ifadeyle 30 günlük kurtarma başlatılsın mı? Bitene kadar tokenların kilitli kalır.",
+      "start": "Kurtarmayı başlat",
+      "cta": "30 günlük kurtarmayı başlat",
+      "pendingTitle": "Kasanda bekleyen bir kurtarma var",
+      "pending": "{date} tarihinde yeni bir ifade devralacak. Bunu sen başlatmadıysan şimdi ifadenle iptal et.",
+      "cancel": "İfademle iptal et",
+      "finish": "Kurtarmayı bitir",
+      "resendCancels": "Bu anahtar için imzalanmış bir işlem bekliyor. Onu göndermek kurtarmayı da iptal eder.",
+      "anyway": "Yine de iptal et",
+      "anywayConfirm": "Bu anahtarla imzalanmış bir işlem zaten bekliyor. Şimdi iptal etmek aynı tek kullanımlık anahtarla İKİNCİ bir mesaj imzalar ve onu zayıflatır. Bunu yalnızca bekleyen işlem gerçekleşemiyorsa yap. Devam edilsin mi?"
+    },
+    "done": {
+      "setup": "Kasan hazır. Başlamak için $FLYAI kilitle.",
+      "deposit": "Kilitlendi.",
+      "withdraw": "Tamam: tokenların yolda.",
+      "cancel": "Kurtarma iptal edildi. Tek anahtar hâlâ senin ifaden.",
+      "recovery": "Kurtarma başladı: yeni ifade 30 gün sonra devralacak.",
+      "finish": "Yeni ifaden artık kasanın anahtarı."
+    },
+    "err": {
+      "needFlyai": "Diğer tokenları korumak için önce kasaya 200k $FLYAI kilitle.",
+      "badSignature": "Kasa imzayı reddetti: ifadeni kontrol et.",
+      "expired": "İmzanın süresi doldu. Tekrar dene.",
+      "blocked": "Bu token burada kilitlenemez.",
+      "overCap": "Kasa şu anda bu token için dolu.",
+      "insufficient": "Bu, kasandakinden fazla.",
+      "notSetUp": "Önce kasanı kur.",
+      "notReady": "30 gün henüz dolmadı.",
+      "read": "Kasan okunamadı: {reason}",
+      "phraseInvalid": "Bu geçerli bir 24 kelimelik ifade değil. Her kelimeyi kontrol et.",
+      "phraseWrong": "Bu ifade kasanın anahtarıyla eşleşmiyor.",
+      "badToken": "Bu bir token adresi değil.",
+      "amount": "Bir miktar gir.",
+      "badTo": "Bu bir cüzdan adresi değil.",
+      "empty": "Kasan boş.",
+      "passWrong": "Yanlış şifre.",
+      "cantCheck": "Diğer cihazlarında bekleyen bir imza olup olmadığı kontrol edilemedi. Birazdan tekrar dene: hiçbir şey imzalanmadı.",
+      "cantCheckGo": "Diğer cihazlarında bekleyen bir imza olup olmadığını kontrol etmek için fly.ai'ye ulaşılamadı.\n\nYine de bu cihazda imzalansın mı? Bunu yalnızca başka hiçbir cihazında bekleyen bir çekim ya da iptal yoksa yap: bir anahtarla iki kez imzalamak onu zayıflatır.",
+      "cantSaveGo": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi (bu cihazda saklanıyor).\n\nYine de gönderilsin mi? O zaman bu zincire girene kadar başka bir cihazda hiçbir şey imzalama."
+    },
+    "pending": {
+      "title": "İmzalanmış bir işlem bekliyor",
+      "body": "{n}. anahtar, henüz zincire girmemiş bir işlemi zaten imzaladı (bu ya da başka bir cihazında). Her anahtar yalnızca bir kez imzalayabilir; bu yüzden yalnızca o aynı işlem gönderilebilir: aşağıdan tekrar gönder.",
+      "resend": "Tekrar gönder",
+      "stuck": "Bu bekleyen işlem gerçekleşemiyor ({reason}). {n}. anahtar onu zaten imzaladı; bu yüzden sayfa o anahtarla başka bir şey imzalamayacak. Çıkış yolu yeni bir ifadeyle 30 günlük kurtarmadır (aşağıda); bir kurtarma zaten sürüyorsa 'Yine de iptal et'i kullan."
+    },
+    "save": {
+      "title": "Anahtarın bu cihazda saklansın mı?",
+      "lede": "Her seferinde 24 kelime yazmamak için kuantum ifadeni burada bir şifreyle kilitli sakla. Yalnızca bu tarayıcı ve bu site kadar güvenlidir; kağıt kopyayı da sakla: tarayıcıyı temizlemek bunu siler.",
+      "pass": "Yeni şifre (12+ karakter)",
+      "pass2": "Aynı şifre tekrar",
+      "cta": "Bu cihaza kaydet",
+      "skip": "Şimdi değil",
+      "done": "Bu cihaza şifrenle kilitli kaydedildi.",
+      "short": "En az {n} karakter kullan.",
+      "mismatch": "İki şifre eşleşmiyor.",
+      "forget": "Bu cihazdan kaldır",
+      "forgetConfirm": "Kayıtlı anahtar bu cihazdan kaldırılsın mı? Kasayı burada tekrar kullanmak için 24 kelimene ya da bir dışa aktarma bağlantısına ihtiyacın olacak.",
+      "suggest": "Öner",
+      "suggested": "Şifren (not al; diğer cihazda yazacaksın):"
+    },
+    "export": {
+      "title": "Anahtarını başka bir cihaza taşı",
+      "lede": "Telefonun ya da yeni bilgisayarın için bir QR kod oluştur. İçinde ifaden bir şifreyle şifrelenmiş olarak bulunur; şifre asla QR'da değildir.",
+      "passLede": "Diğer cihaz için şifreyi seç:",
+      "cta": "QR kod oluştur",
+      "made": "Diğer cihazın kamerasıyla tara.",
+      "qrLede": "Telefonunun kamerasıyla tara ya da bağlantıyı diğer bilgisayarda aç, sonra şifreyi orada gir.",
+      "warn": "Bu QR'a VE şifreye sahip olan, kasanın kuantum anahtarına sahiptir. Ekran görüntüsü alma, paylaşma.",
+      "copy": "Bağlantıyı kopyala",
+      "copied": "Bağlantı kopyalandı.",
+      "hide": "Gizle"
+    },
+    "import": {
+      "title": "Kuantum anahtarını bu cihaza ekle",
+      "lede": "Bir dışa aktarma bağlantısı açtın. Anahtarı bu cihazda saklamak için şifresini gir.",
+      "cta": "Aç ve kaydet",
+      "done": "Kuantum anahtarın artık bu cihazda.",
+      "wrongVault": "Bu anahtar bu cüzdanın kasa anahtarı değil. Dışa aktardığın cüzdanı bağla.",
+      "needConnect": "Kuantum anahtarını bu cihaza eklemek için aynı cüzdanı bağla."
     }
   }
 }
