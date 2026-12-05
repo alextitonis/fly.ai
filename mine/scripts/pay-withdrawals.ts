@@ -84,7 +84,7 @@ if (!plan.length || !sending) {
 const key = process.env.PAY_TO_KEY ?? (await ask("PAY_TO private key (hidden): ", true));
 const payer = new Relayer(key, RPC, "PAY_TO key");
 if (payer.address.toLowerCase() !== PAY_TO.toLowerCase()) throw new Error(`that key is ${payer.address}, not PAY_TO ${PAY_TO}`);
-const flyai = BigInt(await rpc(RPC, "eth_call", [{ to: FLYAI, data: `0x${selector("balanceOf(address)")}${word(BigInt(PAY_TO))}` }, "latest"]));
+const flyai = BigInt(await rpc(RPC, "eth_call", [{ to: FLYAI, data: `${selector("balanceOf(address)")}${word(BigInt(PAY_TO))}` }, "latest"]));
 const gas = await payer.balance();
 console.log(`PAY_TO holds ${fromWei(flyai)} FLYAI and ${fromWei(gas)} ETH`);
 if (flyai < total) throw new Error(`not enough FLYAI: needs ${fromWei(total)}`);
@@ -98,7 +98,7 @@ if ((await ask(`send ${fromWei(total)} FLYAI in ${plan.length} transfers? type y
 for (const r of plan) {
   let tx: string;
   try {
-    tx = await payer.send(FLYAI, `0x${selector("transfer(address,uint256)")}${word(BigInt(r.wallet))}${word(r.wei)}`);
+    tx = await payer.send(FLYAI, `${selector("transfer(address,uint256)")}${word(BigInt(r.wallet))}${word(r.wei)}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if ((err as { unsent?: boolean }).unsent) {

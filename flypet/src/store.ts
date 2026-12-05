@@ -41,7 +41,9 @@ function load<T>(key: string, fallback: T): T {
 const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
 
 export function prefs(): Prefs {
-  const had = localStorage.getItem("prefs") != null, p = load("prefs", DEFAULTS());
+  let had = true;
+  try { had = localStorage.getItem("prefs") != null; } catch { /* private window */ }
+  const p = load("prefs", DEFAULTS());
   if (!had) save("prefs", p);    // born once
   return p;
 }

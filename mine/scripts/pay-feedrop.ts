@@ -94,7 +94,7 @@ const key = process.env.PAY_TO_KEY ?? (await ask("dev wallet private key (hidden
 const payer = new Relayer(key, RPC, "dev wallet key");
 if (payer.address.toLowerCase() !== PAY_FROM.toLowerCase()) throw new Error(`that key is ${payer.address}, not the dev wallet ${PAY_FROM}`);
 const call = async (to: string, sig: string, ...a: bigint[]) =>
-  BigInt(await rpc(RPC, "eth_call", [{ to, data: `0x${selector(sig)}${a.map(word).join("")}` }, "latest"]));
+  BigInt(await rpc(RPC, "eth_call", [{ to, data: `${selector(sig)}${a.map(word).join("")}` }, "latest"]));
 const flyai = await call(FLYAI, "balanceOf(address)", BigInt(PAY_FROM));
 const gas = await payer.balance();
 console.log(`the dev wallet holds ${fromWei(flyai)} FLYAI and ${fromWei(gas)} ETH`);
@@ -109,14 +109,14 @@ if ((await ask(`lock ${fromWei(total)} FLYAI for ${plan.length} holders? type ye
 // one approval for the whole drop (FlyLock pulls each share from the dev wallet)
 const allowance = await call(FLYAI, "allowance(address,address)", BigInt(PAY_FROM), BigInt(FLYLOCK));
 if (allowance < total) {
-  const tx = await payer.send(FLYAI, `0x${selector("approve(address,uint256)")}${word(BigInt(FLYLOCK))}${word(total)}`);
+  const tx = await payer.send(FLYAI, `${selector("approve(address,uint256)")}${word(BigInt(FLYLOCK))}${word(total)}`);
   console.log(`approved FlyLock for ${fromWei(total)} FLYAI: https://robinhoodchain.blockscout.com/tx/${tx}`);
 }
 
 for (const r of plan) {
   let tx: string;
   try {
-    tx = await payer.send(FLYLOCK, `0x${selector("lockFor(address,uint256)")}${word(BigInt(r.address))}${word(r.wei)}`);
+    tx = await payer.send(FLYLOCK, `${selector("lockFor(address,uint256)")}${word(BigInt(r.address))}${word(r.wei)}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if ((err as { unsent?: boolean }).unsent) console.error(`${r.address} not sent (${msg}); stopping`);

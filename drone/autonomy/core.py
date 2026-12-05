@@ -149,6 +149,17 @@ class Radio(ABC):
     def send(self, message: dict) -> None: ...
 
 
+class Link(ABC):
+    """Drone-to-drone messages (team.py, 12-02): a broadcast that may be late, lost or out of range. A mesh radio on a real
+    drone. Separate from Radio, which is the base station's."""
+
+    @abstractmethod
+    def send(self, message: dict) -> None: ...
+
+    @abstractmethod
+    def receive(self) -> list[dict]: ...
+
+
 @dataclass
 class Hardware:
     """One drone's parts, handed to the mission as a bundle."""
@@ -160,3 +171,4 @@ class Hardware:
     down_camera: Camera | None = None
     radio: Radio | None = None
     beacon: object | None = None   # beacon.Beacon: the dock's light, seen from far off (optional)
+    link: Link | None = None       # other drones (team.py, optional)

@@ -58,6 +58,7 @@ from sim.world import EYE_FOVY, MODEL, PILLAR_RADIUS  # noqa: E402
 OUT = HERE / "runs" / "forest"
 HALF = 8.0                # m: half width of the forest
 START = np.array([-7.0, -7.0])
+CLEAR = 2.0               # m: no tree trunk this close to the start (autonomy/team.py widens it for a dock station of several pads)
 TREES, TREE_GAP = 45, 2.2
 FIRE_R, FIRE_H = 0.5, 1.5
 N_FLAMES, N_SMOKE = 26, 16
@@ -99,7 +100,7 @@ def layout(seed: int, decoys: bool, fire: bool, film: bool = False) -> dict:
         if len(trees) == TREES:
             break
         p = rng.uniform(-HALF + 0.3, HALF - 0.3, 2)
-        if np.hypot(*(p - START)) > 2.0 and (spot is None or np.hypot(*(p - spot)) > 1.6) and all(np.hypot(*(p - np.array(q))) > TREE_GAP for q in trees):
+        if np.hypot(*(p - START)) > CLEAR and (spot is None or np.hypot(*(p - spot)) > 1.6) and all(np.hypot(*(p - np.array(q))) > TREE_GAP for q in trees):
             trees.append((float(p[0]), float(p[1])))
     outer = []                                         # beyond the patrol, for looks: the forest shouldn't end at the edge of the picture
     while len(outer) < 90:

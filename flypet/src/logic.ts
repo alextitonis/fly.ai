@@ -70,7 +70,7 @@ export function fallsOff(perched: Win, was: Win | null, w: Win | null): boolean 
 
 // ---- the expeditions card --------------------------------------------------------------------------------------
 /** a name in a language (the data keeps them in LANGS order); the English one when that language has none */
-export const nameIn = (names: Names6, lang: string) => names[Object.keys(LANGS).indexOf(lang)] ?? names[0];
+export const nameIn = (names: Names6, lang: string) => names[Object.keys(LANGS).indexOf(lang)] || names[0];
 /** a name in the app's language */
 export const nameOf = (names: Names6) => nameIn(names, currentLang());
 /** 15m, 1h, 1h 20m (rounded up to the minute, at least 1m) */
@@ -95,4 +95,14 @@ export function addWatch(watch: string[] | undefined, token: string, max: number
   if (have.includes(lower)) return watch ?? [];
   if (have.length >= max) return null;
   return [...(watch ?? []), lower];
+}
+
+// ---- which flies to follow (settings.ts) --------------------------------------------------------
+/** the saved choice after ticking or unticking one fly: null = all of the wallet's flies.
+ * A saved choice can name a fly the wallet no longer has (sold, moved): that stale id must not
+ * count towards "all of them", or ticking one fly silently follows every fly. */
+export function toggleFly(chosen: number[] | null, ids: number[], id: number, on: boolean): number[] | null {
+  const now = [...new Set((chosen ?? ids).filter((x) => ids.includes(x)))];
+  const next = on ? [...new Set([...now, id])] : now.filter((x) => x !== id);
+  return next.length === ids.length ? null : next;
 }

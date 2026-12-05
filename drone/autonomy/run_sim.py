@@ -22,6 +22,12 @@ Test 2, seeds 9921-9928, 6 min, GPS, into runs/autonomy/test2/: brain (b), brain
     FINDS      b finds at least 90% of all targets, pooled
     Decided 11-28 (user), before any test 2 seed ran: the dock light is ON (the default since test 4). Rules unchanged. With GPS on
     the light only sharpens the position, and the route's goals don't depend on it, so STEERS still measures the steering.
+RESULT test 2 (11-28 to 12-01, light on): 2 of 3. SAFE PASS (8 of 8 brain runs clean, each charged once). STEERS PASS: brain route
+progress 1.00 on all 8 vs scrambled 0.28-0.40 (mean +0.67, 8 of 8). FINDS MISSED by one target: brain 50 of 56 (89.3%, bar 90%;
+fire 8/8, people 16/16, animals 26/32, the moving ones), 0 false. Reported: plain steering 1.23-1.30 laps, 54 of 56 (96%), no failures, so
+the brain flies the route a bit slower than our plain controller and the drone covers less. Scrambled: all 8 failed (4 empty battery,
+2 emergency landings, 2 crashes), found 43%. The brain-steered runs were 6 saved on 11-28 and
+2 on 12-01 with no code change between (the session that ran them ended mid-test).
 Result test 1 (11-05): 2 of 5. GPS runs all clean (8/8 two charges, 96% found, 0 false, 1.27 m); no-GPS and GPS-lost left the world on 14 of 16
 (own-motion error ~4-5 m carried them past the patrol edge). Fixed on dev seed 9900: geofence with waypoints pulled in by 3 sigma + 1 m,
 go home at sigma 4 m, faster-growing own-motion uncertainty, pad search climbs to 12 m first, 8 m fence buffer.
@@ -53,7 +59,46 @@ each and found 77%. With the light, no-GPS runs go home on battery, not because 
 the test: the 8% give-up ignored height (12 m at 0.4 m/s is 12% of a battery); it now counts the climb down. Rechecked on nb9947
 (seen, so not a test): it gives up at 22% and lands under control, but in the trees, so it still crashes. The cap only softens the
 failure; the light is what brings it home.
-    python -m autonomy.run_sim score --test 1      (or --test 2, --test 3, --test 4)
+Landing on real pixels (12-01, `--pad aruco`): the pad is a white board with two printed ArUco markers (0.8 m, read from 12-14 m, and
+0.12 m on the touchdown spot for the last metre), rendered by the down camera at 640 x 480, 10 frames a second, and read by
+land.ArucoPadFinder with the drone's roll and pitch (without them a 5 degree lean at 6 m read 0.5 m off), wrapped in TrackedPad
+(keeps a sighting for 0.5 s, 4 s below 1.2 m). The board's big marker faces away from the nearest tree (a crown hid it on 9901). Dev
+seeds 9900-9903 only. The give-up cap was eased on dev (see mission.py), which tests 1-4 didn't depend on (no n/g/l run searched).
+Test 5, seeds 9951-9958, 10 min, plain, --pad aruco, light on, into runs/autonomy/test5/: tags g, n, l as test 1, plus tg = GPS with the
+stand-in pad finder (reported only, to compare). Rules fixed 12-01 before any test seed ran:
+    SAFE       no failure (crash, empty battery, emergency landing, leaving the fence) in any of the 24 g, n, l runs
+    CYCLE      every g run docks and charges at least twice; at least 7 of 8 n runs too
+    DOCKS      at most 2 missed touchdowns (landed off the contacts and took off again) over the 24 runs
+    FINDS      g finds at least 90% of all targets, pooled; at most 8 false finds over the 8 g runs
+    ACCURATE   g position error, median of the runs' medians, at most 1.5 m
+Reported, not gated: time in LAND, touchdown error, pad-search time, GPS_HELPS, the tg runs.
+RESULT test 5 (12-01): 4 of 5. Landing by camera worked every time: 47 dockings over the 24 runs, 0 missed touchdowns, touchdown
+4-7 cm from the spot (stand-in tg 4-5 cm), LAND 31-34 s like the stand-in's 33-34 s, no pad search. CYCLE, DOCKS, FINDS (93%, 0 false),
+ACCURATE (1.24 m) PASS. SAFE MISSED: n9954 left the fence 43 s into its second patrol. Not the landing: re-flown with the stand-in
+pad finder it leaves the fence the same way (13.3 m off). Its own-motion speed read ~25% low (41 m flown, 32 m counted, a rare draw
+of the 8% scale + 0.1 m/s bias model) while it flew away from the dock, so the forward camera never saw the light (0 fixes), and its
+uncertainty said 3.4 m when it was 12.6 m off, under max_sigma 4, so nothing sent it home. Open: look back at the light now and then
+when uncertain, and an uncertainty that grows with the speed it can't check. Reported: GPS_HELPS false this time (n 1.45-2.13 m).
+No-GPS drift fix (12-01, dev seeds 9900-9903 plus n9954 from test 5, which is no longer fresh): the localizer adds an along-path error
+(scale_drift, 12% of the distance flown since the last fix) so its uncertainty is honest when speed can't be checked, and the patrol stops
+to turn toward home and read the dock light when unsure (MissionConfig.look_*). Both ours. --old-drift turns both off and reproduces
+test 5's n9954 byte for byte. Dev: n9954 now 12 looks, all seen, max error 5.2 m (was 12.6, out of the fence); 9900-9903 clean.
+Test 6, 10 min, plain, --pad aruco, light on, into runs/autonomy/test6/: g and l on seeds 9961-9968, n on seeds 9961-9984 (24, since
+the failure it fixes was 1 in 8), plus o = n with --old-drift on the same 24 (reported only). Rules fixed 12-01 before any test seed ran:
+    SAFE       no failure (crash, empty battery, emergency landing, leaving the fence) in any of the 40 g, l, n runs
+    CYCLE      every g run docks and charges at least twice; at least 22 of the 24 n runs too
+    DOCKS      at most 3 missed touchdowns over the 40 runs
+    FINDS      g finds at least 90% of all targets, pooled; at most 8 false finds over the 8 g runs
+    ACCURATE   g position error, median of the runs' medians, at most 1.5 m
+    HONEST     n: true error over 3 x the claimed uncertainty in at most 2% of the pooled 0.5 s samples
+Reported, not gated: n finds and errors, looks, the o runs (failures, HONEST's number, finds).
+RESULT test 6 (12-01): PASSED 6 of 6. 40 of 40 runs clean (no crash, flat battery or fence exit), 81 dockings by camera, 0 missed
+touchdowns; every n run charged at least twice (24/24). FINDS g 98.2%, 0 false; ACCURATE g 1.09 m; HONEST 0.03% of n samples over
+3 sigma. Reported: n 12-15 looks a run, 314 of 317 saw the light; n max error 3.7-7.3 m (median ~5.1); n finds 91.7%. The o runs
+(old filter, no looks) were also clean on these 24 seeds (0.01% over 3 sigma, finds 93.5%) but strayed further (max error 4.3-8.4 m,
+median ~6.5): n9954's 1-in-8 failure did not recur here, so this test shows the fix holds, not that the old filter fails often.
+The looks cost ~2 points of finds (patrol time spent turning).
+    python -m autonomy.run_sim score --test 1      (or --test 2, --test 3, --test 4, --test 5, --test 6)
 """
 from __future__ import annotations
 
@@ -69,11 +114,12 @@ os.environ.setdefault("OMP_NUM_THREADS", "2")
 import numpy as np  # noqa: E402
 
 from .energy import EnergyPolicy  # noqa: E402
+from .land import ArucoPadFinder, TrackedPad  # noqa: E402
 from .localize import FusedLocalizer  # noqa: E402
 from .mission import Mission, MissionConfig  # noqa: E402
 from .patrol import Lawnmower  # noqa: E402
 from .report import Reporter  # noqa: E402
-from .sim_backend import HERE, SimPadFinder, SimTruthDetector, _footprint, sim_hardware  # noqa: E402
+from .sim_backend import GAP, HERE, SimPadFinder, SimTruthDetector, _footprint, sim_hardware  # noqa: E402
 from .steer import BrainSteer, PlainSteer  # noqa: E402
 
 OUT = HERE / "runs" / "autonomy"
@@ -101,7 +147,7 @@ MATCH = {"fire": 6.0, "person": 6.0, "animal": 12.0}    # m: a find this close t
 def run(a, on_tick=None) -> dict:
     """on_tick(mission, hw, world, vehicle, reporter, route) after every tick (film.py's camera); returning True ends the run."""
     hw, world, v = sim_hardware(a.seed, a.flight_time, a.charge_time, gps=not a.no_gps, gps_lost_at=a.gps_lost_at, wind=a.wind, film=getattr(a, "film", False),
-                             beacon=not getattr(a, "no_beacon", False))
+                             beacon=not getattr(a, "no_beacon", False), camera=(640, 480, 10.0) if getattr(a, "pad", "truth") == "aruco" else None)
     cfg = MissionConfig(height=a.height, fence=(-a.fence, -a.fence, a.size + a.fence, a.size + a.fence))
     swath = 2 * _footprint(np.array([0, 0, a.height]), hw.down_camera) * 0.8
     route = Lawnmower(0.0, 0.0, a.size, a.size, swath)
@@ -110,10 +156,13 @@ def run(a, on_tick=None) -> dict:
     name = a.name or f"{a.steer}{'_nogps' if a.no_gps else ''}{a.seed}"
     rep = ScoredReporter(OUT / f"{name}.jsonl", world)
     det = SimTruthDetector(world, v, hw.down_camera, a.seed)
-    m = Mission(hw, FusedLocalizer(), route, steer, energy, [det], SimPadFinder(world, hw.down_camera, a.seed), rep, cfg)
+    pad = TrackedPad(ArucoPadFinder({0: (-GAP, 0.0), 1: (0.0, 0.0)})) if getattr(a, "pad", "truth") == "aruco" else SimPadFinder(world, hw.down_camera, a.seed)
+    if getattr(a, "old_drift", False):                       # before 12-01: no along-path error, no looking back at the light
+        cfg.look_sigma = 1e9
+    m = Mission(hw, FusedLocalizer(scale_drift=0.0 if getattr(a, "old_drift", False) else None), route, steer, energy, [det], pad, rep, cfg)
 
     cells = np.zeros((int(a.size) + 1, int(a.size) + 1), bool)
-    err, err_t, wall0, next_print = [], 0.0, time.time(), 60.0
+    err, err_t, wall0, next_print, over = [], 0.0, time.time(), 60.0, 0
     min_battery, failed = 1.0, None
     while v.t < a.minutes * 60:
         m.tick()
@@ -129,6 +178,7 @@ def run(a, on_tick=None) -> dict:
             err_t = v.t
             true = world.pos[:2] - world.home
             err.append(float(np.hypot(*(m.pose.xy - true))))
+            over += err[-1] > 3 * m.pose.sigma
             if world.pos[2] > 3:
                 r = _footprint(world.pos, hw.down_camera)
                 gx, gy = np.meshgrid(np.arange(cells.shape[0]), np.arange(cells.shape[1]), indexing="ij")
@@ -156,7 +206,8 @@ def run(a, on_tick=None) -> dict:
             "pos_err_median": round(float(np.median(err)), 2) if err else None, "pos_err_max": round(float(np.max(err)), 2) if err else None,
             "found": {k: f"{x[0]}/{x[1]}" for k, x in found.items()}, "false_finds": int(false), "finds": len(finds), "find_err_median": round(float(np.median(errs)), 2) if errs else None,
             "battery_min": round(min_battery, 3), "beacon": hw.beacon is not None, "beacon_fixes": m.log.beacon_fixes,
-            "beacon_rejected": m.log.beacon_rejected, "pad_search_s": round(m.log.search_s, 1),
+            "beacon_rejected": m.log.beacon_rejected, "pad_search_s": round(m.log.search_s, 1), "looks": m.log.looks, "looks_seen": m.log.looks_seen,
+            "err_samples": len(err), "err_over_3sigma": int(over),
             "state_s": {k: round(x, 1) for k, x in m.log.state_time.items()}, "events": m.log.events}
 
 
@@ -170,6 +221,8 @@ def main() -> None:
     ap.add_argument("--gps-lost-at", type=float, default=None)
     ap.add_argument("--wind", action="store_true")
     ap.add_argument("--no-beacon", action="store_true", help="no light on the dock (tests 1-3 had none)")
+    ap.add_argument("--old-drift", action="store_true", help="the localizer and patrol before 12-01 (no along-path error, no look-back)")
+    ap.add_argument("--pad", choices=("truth", "aruco"), default="truth", help="aruco: land on the real down-camera picture (640 x 480, 10 fps)")
     ap.add_argument("--height", type=float, default=6.5)
     ap.add_argument("--speed", type=float, default=1.2)
     ap.add_argument("--size", type=float, default=28.0, help="m: side of the square patrolled, from home")
@@ -203,8 +256,27 @@ def score(test: int) -> None:
                 a_, b_ = map(int, x.split("/"))
                 got, tot = got + a_, tot + b_
         return got / max(tot, 1)
-    if test in (1, 3, 4):
-        seeds = {1: range(9911, 9919), 3: range(9931, 9939), 4: range(9941, 9949)}[test]
+    if test == 6:
+        g8, n24 = range(9961, 9969), range(9961, 9985)
+        g, l = ([load(t, s_) for s_ in g8] for t in "gl")
+        n, o = ([load(t, s_) for s_ in n24] for t in "no")
+        frac = lambda rs: round(sum(r["err_over_3sigma"] for r in rs) / max(1, sum(r["err_samples"] for r in rs)), 4)   # noqa: E731
+        out = {"g_err": [r["pos_err_median"] for r in g], "n_err": [r["pos_err_median"] for r in n], "g_found": round(pooled(g), 3),
+               "n_found": round(pooled(n), 3), "l_found": round(pooled(l), 3), "g_false": sum(r["false_finds"] for r in g),
+               "charges": {t: [r["charges"] for r in rs] for t, rs in zip("gln", (g, l, n))},
+               "failures": [(r["seed"], r["failed"]) for r in g + l + n if r["failed"]], "n_over_3sigma": frac(n),
+               "missed": sum(r["landings_missed"] for r in g + l + n)}
+        out["rules"] = {"SAFE": not out["failures"], "CYCLE": all(c >= 2 for c in out["charges"]["g"]) and sum(c >= 2 for c in out["charges"]["n"]) >= 22,
+                        "DOCKS": out["missed"] <= 3, "FINDS": out["g_found"] >= 0.9 and out["g_false"] <= 8,
+                        "ACCURATE": float(np.median(out["g_err"])) <= 1.5, "HONEST": out["n_over_3sigma"] <= 0.02}
+        out["reported"] = {"n_looks": [(r["looks"], r["looks_seen"]) for r in n], "n_err_max": [r["pos_err_max"] for r in n],
+                           "old": {"failures": [(r["seed"], r["failed"]) for r in o if r["failed"]], "over_3sigma": frac(o), "found": round(pooled(o), 3),
+                                   "err_max": [r["pos_err_max"] for r in o]}}
+        (d / "score.json").write_text(json.dumps(out, indent=1))
+        print(json.dumps(out))
+        return
+    if test in (1, 3, 4, 5):
+        seeds = {1: range(9911, 9919), 3: range(9931, 9939), 4: range(9941, 9949), 5: range(9951, 9959)}[test]
         g, n, l = ([load(t, s) for s in seeds] for t in "gnl")
         ge, ne = [r["pos_err_median"] for r in g], [r["pos_err_median"] for r in n]
         out = {"g_err": ge, "n_err": ne, "l_err": [r["pos_err_median"] for r in l], "g_found": round(pooled(g), 3), "n_found": round(pooled(n), 3), "l_found": round(pooled(l), 3),
@@ -213,6 +285,15 @@ def score(test: int) -> None:
         out["rules"] = {"SAFE": not out["failures"], "CYCLE": all(c >= 2 for c in out["charges"]["g"]) and sum(c >= 2 for c in out["charges"]["n"]) >= 7,
                         "FINDS": out["g_found"] >= 0.9 and out["g_false"] <= 8, "ACCURATE": float(np.median(ge)) <= 1.5,
                         "GPS_HELPS": sum(b >= 1.5 * a_ for a_, b in zip(ge, ne)) >= 7}
+        if test == 5:
+            allr = g + n + l
+            out["rules"]["DOCKS"] = sum(r["landings_missed"] for r in allr) <= 2
+            tg = [load("tg", s_) for s_ in seeds]
+            out["reported"] = {"GPS_HELPS": out["rules"].pop("GPS_HELPS"), "landings_missed": [r["landings_missed"] for r in allr],
+                               "land_s": {t: [r["state_s"].get("LAND") for r in rs] for t, rs in zip(("g", "n", "l", "tg"), (g, n, l, tg))},
+                               "pad_error_m": {t: [r["pad_error_m"] for r in rs] for t, rs in zip(("g", "n", "l", "tg"), (g, n, l, tg))},
+                               "pad_search_s": {t: [r.get("pad_search_s") for r in rs] for t, rs in zip("gnl", (g, n, l))},
+                               "tg": {"failures": [r["failed"] for r in tg if r["failed"]], "charges": [r["charges"] for r in tg]}}
         if test == 3:
             out["rules"]["FENCE"] = "left fence" not in out["failures"]
         if test == 4:
