@@ -96,3 +96,26 @@ export function addWatch(watch: string[] | undefined, token: string, max: number
   if (have.length >= max) return null;
   return [...(watch ?? []), lower];
 }
+
+// ---- approving a settings card (talk.ts / panel.ts answer()) --------------------------------------------------
+/** a settings card's change, laid over the latest settings instead of the card's own copy of them. A card is built
+ * from `before`, and the owner (or another card) may have changed the settings since — saving `after` verbatim
+ * would silently undo those changes while the card still shows "Done" (the server replaces the whole document).
+ * Only the keys that differ between `before` and `after` move; everything else stays as it is now. Objects merge
+ * key by key, arrays and values are replaced whole (as the chat's mergeSettings does), and a key the card removed
+ * stays removed. A key the card changed wins over a change made meanwhile — the owner approved this card last. */
+export function applySettingsCard(fresh: any, before: any, after: any): any {
+  const isObj = (x: any): x is Record<string, any> => x != null && typeof x === "object" && !Array.isArray(x);
+  if (!isObj(fresh)) return after;
+  if (!isObj(after)) return after;
+  if (!isObj(before)) return { ...fresh, ...after };
+  const out: Record<string, any> = { ...fresh };
+  const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (same(before[k], after[k])) continue;                 // the card didn't touch this key: keep the latest
+    if (!(k in after)) { delete out[k]; continue; }          // the card removed it
+    if (isObj(before[k]) && isObj(after[k]) && isObj(out[k])) out[k] = applySettingsCard(out[k], before[k], after[k]);
+    else out[k] = after[k];
+  }
+  return out;
+}

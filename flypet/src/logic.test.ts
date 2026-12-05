@@ -5,7 +5,7 @@ import {
   FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, type Win,
 } from "./logic.ts";
-import { addWatch } from "./logic.ts";
+import { addWatch, applySettingsCard } from "./logic.ts";
 import type { Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
@@ -142,5 +142,43 @@ assert.deepEqual(addWatch([A, B], F, 5), [A, B, F]);
 assert.deepEqual(addWatch([A], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 5), [A]);        // already watched: no duplicate
 assert.equal(addWatch([A, B, C, D, E], F, 5), null);                                          // full + a new token: refused, not dropped
 assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);                           // full but already watched: fine
+
+// ---- approving a settings card (talk.ts / panel.ts answer()) ----
+// A card is built from `before`; saving its `after` verbatim would undo anything the owner (or another card)
+// changed since — the latest settings are fetched for a reason, so only the card's own change moves.
+const BEFORE = { trading: true, risk: 3, chains: ["robinhood"], markets: { memes: true, stocks: false },
+  exits: { stop_pct: 10, take_profit_pct: 20 }, watch: ["0xaaa"], starter: "steady" };
+const AFTER = { ...BEFORE, risk: 2, markets: { memes: false, stocks: false }, starter: "custom", from: "steady" };
+// no change since the card was built: the card's copy, as before
+assert.deepEqual(applySettingsCard(BEFORE, BEFORE, AFTER), AFTER);
+// the owner paused on the site meanwhile: the pause survives, the card's risk change still lands
+assert.deepEqual(applySettingsCard({ ...BEFORE, trading: false }, BEFORE, AFTER), { ...AFTER, trading: false });
+// the owner flipped another market meanwhile: both changes stand
+assert.deepEqual(
+  applySettingsCard({ ...BEFORE, markets: { memes: true, stocks: true } }, BEFORE, AFTER),
+  { ...AFTER, markets: { memes: false, stocks: true } });
+// the owner changed the same key meanwhile: the approved card wins for the keys it touched
+assert.deepEqual(applySettingsCard({ ...BEFORE, risk: 4 }, BEFORE, AFTER), { ...AFTER, risk: 2 });
+// the owner watched a token meanwhile: the card never touched watch, so it stays
+assert.deepEqual(
+  applySettingsCard({ ...BEFORE, watch: ["0xaaa", "0xbbb"] }, BEFORE, AFTER),
+  { ...AFTER, watch: ["0xaaa", "0xbbb"] });
+// a key the card removed stays removed, a key it added is added
+assert.deepEqual(
+  applySettingsCard({ ...BEFORE, gone: 1 }, { ...BEFORE, gone: 1 }, { ...AFTER, extra: 2 }),
+  { ...AFTER, extra: 2 });
+// two cards, approved in the other order: the pause lands and the earlier risk change stands
+assert.deepEqual(
+  applySettingsCard({ ...BEFORE, risk: 2 }, BEFORE, { ...BEFORE, trading: false }),
+  { ...BEFORE, risk: 2, trading: false });
+// arrays are replaced whole, like the chat's own mergeSettings
+assert.deepEqual(
+  applySettingsCard(BEFORE, BEFORE, { ...AFTER, chains: ["robinhood", "base"] }),
+  { ...AFTER, chains: ["robinhood", "base"] });
+// a setting the card never saw is kept
+assert.deepEqual(applySettingsCard({ ...BEFORE, newKey: 7 }, BEFORE, AFTER), { ...AFTER, newKey: 7 });
+// no settings kept yet, or a card built before there were any: fall back to the card's copy
+assert.deepEqual(applySettingsCard(null, BEFORE, AFTER), AFTER);
+assert.deepEqual(applySettingsCard({ ...BEFORE, risk: 5 }, null, AFTER), AFTER);
 
 console.log("logic tests ok");

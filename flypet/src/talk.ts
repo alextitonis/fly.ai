@@ -6,7 +6,7 @@
 //   - the alpha calls (the Discord bot's, discord/src/alpha.ts), each with Watch, Chart and Copy
 // with quick buttons (What are you doing? / Need anything? / Watch a token / Pause-Resume) and the box to type in.
 import { t, type Key } from "./i18n.ts";
-import { addWatch } from "./logic.ts";
+import { addWatch, applySettingsCard } from "./logic.ts";
 import {
   alphaCalls, chatAnswer, chatRead, chatSend, chatWatch, flyFeed, notes, prefs, saveSettings, SignedOut,
   type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type LogRow,
@@ -220,7 +220,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       if (!ok) { await tell("declined"); mark("declined"); return; }
       const fresh = await flyFeed(id);                 // the latest settings: change those, not an old copy
       if (!fresh.wallet) throw new Error(t("p.noWallet"));
-      if (m.card.kind === "settings") await saveSettings(fresh.wallet, m.card.after, fresh.who);
+      if (m.card.kind === "settings") await saveSettings(fresh.wallet, applySettingsCard(fresh.settings, m.card.before, m.card.after), fresh.who);
       else if (m.card.kind === "watch") {
         const base = fresh.settings ?? {};
         const watch = addWatch(base.watch, m.card.token, WATCH_MAX);
