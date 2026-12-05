@@ -6,6 +6,11 @@ import numpy as np
 R_EARTH = 6_378_137.0   # m, WGS-84 equatorial radius
 
 
+def _wrap_lon(lon: float) -> float:
+    """A longitude in [-180, 180): the short way across the antimeridian."""
+    return (lon + 180.0) % 360.0 - 180.0
+
+
 class HomeFrame:
     """Flat-earth (equirectangular) projection around home: under 1 cm of error per km for a patrol a few km across."""
 
@@ -14,11 +19,11 @@ class HomeFrame:
         self.k = np.cos(np.radians(self.lat0))
 
     def to_local(self, lat: float, lon: float, alt: float | None = None) -> tuple[float, float, float]:
-        x = np.radians(lon - self.lon0) * R_EARTH * self.k
+        x = np.radians(_wrap_lon(lon - self.lon0)) * R_EARTH * self.k
         y = np.radians(lat - self.lat0) * R_EARTH
         return float(x), float(y), float((alt if alt is not None else self.alt0) - self.alt0)
 
     def to_latlon(self, x: float, y: float, z: float = 0.0) -> tuple[float, float, float]:
         lat = self.lat0 + np.degrees(y / R_EARTH)
-        lon = self.lon0 + np.degrees(x / (R_EARTH * self.k))
+        lon = _wrap_lon(self.lon0 + np.degrees(x / (R_EARTH * self.k)))
         return float(lat), float(lon), float(self.alt0 + z)
