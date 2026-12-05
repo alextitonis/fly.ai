@@ -72,9 +72,7 @@ Batching runs flies side by side but does not make them cheaper here: per fly, a
 costs 1.2–1.5× one fly on CPU and 1.1–1.6× one fly on this GPU. Measured with flybrain
 0.1.0 on Python 3.13. Rows from other machines are welcome.
 
-### Is the real wiring a better reservoir than random networks?
-
-### `deterministic=True`
+### Same spikes at any thread count
 
 The default CPU path splits the spikes across `numba.get_num_threads()` and scatters their weights
 into one accumulator, so the float32 sum order depends on the core count: the same seed gives
@@ -87,12 +85,19 @@ It is also the order the default path already uses at one thread, so opting in r
 existing 1-thread trace exactly rather than drifting from it. On an order-sensitive graph
 (`float32` magnitudes of `1e8` and `1e-8`) the default kernel disagrees with its own 1-thread result
 in 41 of 400 entries at 2 threads and 34 at 4; the deterministic kernel agrees in all 400 at both.
+On the real brain, 100 steps at seed 64, the deterministic path's spikes at one thread are identical
+to the default path's.
 
 The cost is one pass over every edge per step rather than only the fired neurons' edges, which is
-what the GPU path already pays. It shows in the last row above: about 5x at batch 1 and up to 13x at
-batch 32, where the sparse scatter's advantage is largest. That is the price of bit-exact
-reproduction, and it is why the flag is off by default. A fixed-bucket reduction would be 1.5-3x
-instead, at the cost of no longer matching an existing 1-thread run.
+what the GPU path already pays. It shows in the last row of the table: about 5x at batch 1 and up to
+13x at batch 32, where the sparse scatter's advantage is largest. That is the price of bit-exact
+reproduction, and it is why the flag is off by default. A fixed-bucket reduction would cost 1.5-3x
+instead, at the price of no longer matching an existing 1-thread run.
+
+The flag applies to the CPU path. A CUDA device already computes the same row-wise product, so the
+flag changes nothing there and is accepted so the same code runs on either device.
+
+### Is the real wiring a better reservoir than random networks?
 
 `python scripts/bench_reservoir.py` runs two tasks — the 8×8 digit classification with the
 encoding of `notebooks/reservoir.ipynb`, and blob-position classification through `flybrain.eyes`

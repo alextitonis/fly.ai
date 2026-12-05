@@ -17,9 +17,12 @@ import os
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
 import numpy as np
 import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _order_sensitive_graph(n=400, per_neuron=40, seed=11):
@@ -131,13 +134,14 @@ SUBPROCESS = textwrap.dedent(
 )
 
 
-@pytest.mark.parametrize("threads", [1, 2, 4])
+@pytest.mark.parametrize("threads", [2, 4])
 def test_same_seed_same_spikes_across_processes(brain_dir, threads):
     """Run the fixture brain in its own process per thread count, as a real machine would."""
     pytest.importorskip("numba")
     runs = []
     for t in (1, threads):
-        env = dict(os.environ, NUMBA_NUM_THREADS=str(t), PYTHONPATH=os.getcwd())
+        env = dict(os.environ, NUMBA_NUM_THREADS=str(t),
+                   PYTHONPATH=str(REPO_ROOT))     # the repo root, never wherever pytest was started
         out = subprocess.run(
             [sys.executable, "-c", SUBPROCESS, str(brain_dir), str(t), "64"],
             capture_output=True, text=True, env=env, check=True,

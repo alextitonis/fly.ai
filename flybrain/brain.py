@@ -120,7 +120,8 @@ class FlyBrain:
         old one-thread result bit for bit, so an existing 1-thread trace can be replayed at any
         thread count. Costs one pass over every edge per step rather than only the fired neurons'
         edges; on the CPU path that is the slower choice, and the GPU path already computes this
-        way. Off by default, so existing runs are unchanged."""
+        way. Off by default, so existing runs are unchanged. It applies to the CPU path: a CUDA
+        device already multiplies row by row, so the flag changes nothing there."""
         device = device or os.environ.get("FLY_DEVICE", "cpu")
         if device == "auto":
             device = "cuda" if cuda_available() else "cpu"
