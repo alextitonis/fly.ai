@@ -42,8 +42,9 @@ const STRATEGY: Record<string, string> = { stock_swing: "stock swing", let_it_fl
 export type FlyFacts = { fly: number; wallet: string; agentId: number | null; strategy: string | null; active: boolean;
   trades: number | null; image: string | null };
 
-/** The ERC-8004 registration file for one fly. */
-export function registration(f: FlyFacts) {
+/** The ERC-8004 registration file for one fly. `quantum`: its ML-DSA public key (src/quantum.ts, 2026-12-05) - every
+ *  day's trade log is signed with it and anchored on chain. */
+export function registration(f: FlyFacts, quantum: string | null = null) {
   const how = f.strategy ? ` Strategy: ${STRATEGY[f.strategy] ?? f.strategy.replace(/_/g, " ")}.` : "";
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
@@ -59,6 +60,10 @@ export function registration(f: FlyFacts) {
     x402Support: false,
     active: f.active,
     registrations: f.agentId === null ? [] : [{ agentId: f.agentId, agentRegistry: `eip155:${CHAIN_ID}:${REGISTRY}` }],
+    ...(quantum ? { quantum: { alg: "ML-DSA-65", standard: "NIST FIPS 204", publicKey: quantum,
+      signs: "each UTC day's trade log, anchored on chain in FlyLogRoots",
+      attest: `https://flyai-mine.fly.dev/api/agents/fly/${f.fly}/attest?day=YYYY-MM-DD`,
+      days: `https://flyai-mine.fly.dev/api/agents/fly/${f.fly}/quantum` } } : {}),
   };
 }
 
@@ -123,6 +128,8 @@ export function createAgents(d: {
   /** the team's wallets: never a verified rater, except `personal` ones for flies they own */
   exclude?: string[];
   personal?: string[];
+  /** the fly's ML-DSA public key for its registration file (src/quantum.ts); null/absent = not shown */
+  quantumKey?: (fly: number) => string | null;
   /** tests: the registry's feedback logs and block times */
   chain?: { head(): Promise<number>; logs(from: number, to: number): Promise<FeedbackLog[]>; blockTime(n: number): Promise<number> };
 }) {
@@ -323,7 +330,7 @@ export function createAgents(d: {
     if (m) {
       const f = await facts(Number(m[1]));
       if (!f) { d.send(res, 404, { error: "no wallet for this fly" }); return true; }
-      d.send(res, 200, registration(f));
+      d.send(res, 200, registration(f, d.quantumKey?.(f.fly) ?? null));
       return true;
     }
     if (url.pathname === "/api/agents") {

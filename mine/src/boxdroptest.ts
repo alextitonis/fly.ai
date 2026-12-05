@@ -49,6 +49,7 @@ function fakePg(site: { wallet: string; at: number }[]) {
       if (sql.includes("sum(boxes)")) return { n: String(rolls.reduce((s, r) => s + r.boxes, 0)) };
       return undefined;
     },
+    async tx(fn: (q: any) => Promise<any>) { return fn(this); },
     async run(sql: string, ...a: any[]) {
       if (sql.startsWith("insert into mine.boxdrop_rolls")) {
         if (rolls.some((r) => r.tx === a[0])) return 0;
@@ -120,6 +121,27 @@ const tx = (n: number) => `0x${n.toString(16).padStart(64, "a")}`;
   assert.ok(p.rolls.some((x: any) => x.note === "not held"));
 }
 
+// a "not held" look is not a roll: it doesn't burn the second roll or raise the held bar for a later buy
+{
+  const t = T0 + 600_000;
+  const buys = [buy(tx(6), t, ME, 500_000n), buy(tx(7), t + 60_000, ME, 500_000n), buy(tx(8), t + 120_000, ME, 500_000n)];
+  const site = buys.map((b) => ({ wallet: ME, at: T0 / 1 + (b.block - 1000) * 1000 }));
+  const held: Record<string, bigint> = { [ME]: 700_000n * E18 };
+  const first = drop(buys, held, site, [20, 20, 20]);
+  const p = await first.d.rollFor(ME);
+  assert.equal(p.rolls.filter((x: any) => x.boxes > 0).length, 1, "holds 700k: one roll");
+  assert.ok(p.rolls.some((x: any) => x.note === "not held"));
+  // top up to 1.5M and make a fresh 500k buy: the second roll is still owed (500k x 2 rolls)
+  held[ME] = 1_500_000n * E18;
+  buys.push(buy(tx(12), t + 180_000, ME, 500_000n));
+  site.push({ wallet: ME, at: t + 180_000 });
+  const second = drop(buys, held, site, [20]);
+  second.pg.rolls.push(...first.pg.rolls);
+  const r2 = await second.d.rollFor(ME);
+  assert.equal(r2.rolls.filter((x: any) => !x.note).length, 1, "a 'not held' look doesn't burn the second roll");
+  assert.equal(r2.rolls[0].boxes, 1);
+}
+
 // team wallets and outside the 48 h don't roll; the budget caps the boxes
 {
   const t = T0 + 600_000;
@@ -132,6 +154,31 @@ const tx = (n: number) => `0x${n.toString(16).padStart(64, "a")}`;
   const c = await capped.d.rollFor(ME);
   assert.equal(c.rolls[0].boxes, 0);
   assert.equal(c.rolls[0].note, "budget");
+}
+
+// the 80-box cap under two concurrent rolls: the budget read + insert run in one tx under the
+// boxdrop lock, so the second roll sees the first one's boxes (78 given, two 2-box rolls -> 80, not 82)
+{
+  const t = T0 + 600_000;
+  const A = ME, B = OTHER;
+  const shared: any[] = [];
+  for (let i = 0; i < 39; i++) shared.push({ tx: tx(100 + i), wallet: "0x3333333333333333333333333333333333333333", flyai: "0", boxes: 2, at: "", note: null, sent_tx: null });
+  let queue: Promise<unknown> = Promise.resolve();   // the advisory lock, serialised like pg.tx's
+  const pg = fakePg([{ wallet: A, at: t + 5000 }, { wallet: B, at: t + 5000 }]);
+  for (const r of shared) pg.rolls.push(r);   // the fake's queries close over this same array
+  (pg as any).tx = async (fn: (q: any) => Promise<any>) => {
+    const run = queue.then(() => fn(pg));
+    queue = run.catch(() => {});
+    return run;
+  };
+  const mk = () => createBoxDrop({ pg: pg as any,
+    chain: fakeChain([buy(tx(21), t, A, 500_000n), buy(tx(22), t, B, 500_000n)], { [A]: 10n ** 30n, [B]: 10n ** 30n }) as any,
+    cfg, HttpError: HttpError as any, send: () => {}, readJson: async () => ({}), adminOnly: () => {}, team: [TEAM],
+    relaySources: async () => [], now: () => T0 + 3600_000, roll: () => 10 });
+  const [ra, rb] = await Promise.all([mk().rollFor(A), mk().rollFor(B)]);
+  assert.equal(pg.rolls.reduce((s: number, r: any) => s + r.boxes, 0), 80, "concurrent rolls must not overshoot the 80 cap");
+  assert.equal(ra.rolls[0].boxes + rb.rolls[0].boxes, 2, "one 2-box roll, the other clamped to 0 by the budget");
+  assert.ok([ra, rb].some((r: any) => r.rolls[0].note === "budget"));
 }
 
 console.log("boxdrop: all checks pass");

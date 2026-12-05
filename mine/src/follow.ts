@@ -13,7 +13,7 @@
  * (flybook/supabase/migrations/20261105150000_mine_follow_passes.sql).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg } from "./pg.ts";
+import type { Pg, Q } from "./pg.ts";
 import { burnedBy } from "./burns.ts";
 
 export const PRICE_FLYAI = 100_000;
@@ -104,9 +104,10 @@ export function createFollow(d: {
       price: { flyai: PRICE_FLYAI, owner_flyai: OWNER_FLYAI, burn_flyai: BURN_FLYAI, days: 7, token: FLYAI, burn_to: DEAD, burn_fn: "burn", tier_flyai: TIER_FLYAI } };
   }
 
-  /** The followed fly's wallet into the follower's "track" option (on; added to its list), its settings otherwise kept. */
-  async function track(followerWallet: string, targetWallet: string, by: string, vaultKey?: string) {
-    const row = await pg.one<{ vault: string; doc: any }>("select vault, doc from mine.vault_settings where lower(vault) = ? or lower(vault) like ? limit 1", followerWallet, `%:${followerWallet}`);
+  /** The followed fly's wallet into the follower's "track" option (on; added to its list), its settings otherwise kept.
+   *  q: run inside the caller's transaction, so a full list (400) also rolls back the pass that paid for it. */
+  async function track(followerWallet: string, targetWallet: string, by: string, vaultKey?: string, q: Q = pg) {
+    const row = await q.one<{ vault: string; doc: any }>("select vault, doc from mine.vault_settings where lower(vault) = ? or lower(vault) like ? limit 1", followerWallet, `%:${followerWallet}`);
     const doc = structuredClone(row?.doc ?? (await d.starterSettings()) ?? {});
     doc.options = Array.isArray(doc.options) ? doc.options : [];
     let o = doc.options.find((x: any) => x?.id === "track");
@@ -120,7 +121,7 @@ export function createFollow(d: {
     }
     const text = JSON.stringify(doc);
     const version = (await import("node:crypto")).createHash("sha1").update(text).digest("hex").slice(0, 12);
-    await pg.run(`insert into mine.vault_settings (vault, doc, version, updated_by, updated_at_ms) values (?, ?::text::jsonb, ?, ?, ?)
+    await q.run(`insert into mine.vault_settings (vault, doc, version, updated_by, updated_at_ms) values (?, ?::text::jsonb, ?, ?, ?)
       on conflict (vault) do update set doc = excluded.doc, version = excluded.version, updated_by = excluded.updated_by,
       updated_at_ms = excluded.updated_at_ms`, row?.vault ?? vaultKey ?? followerWallet, text, version, by, now());
   }
@@ -166,12 +167,14 @@ export function createFollow(d: {
       if (used?.n) throw new HttpError(409, "these payments already bought a pass");
       const last = await q.one<{ ends_at: Date }>("select max(ends_at) as ends_at from mine.follow_passes where follower_wallet = ? and target_wallet = ?", follower, target);
       const from = Math.max(now(), last?.ends_at ? new Date(last.ends_at).getTime() : 0);
-      return q.one<{ id: number; starts_at: Date; ends_at: Date }>(`insert into mine.follow_passes (follower_fly, follower_partner, follower_token, follower_wallet, target_fly, target_wallet,
+      const row = await q.one<{ id: number; starts_at: Date; ends_at: Date }>(`insert into mine.follow_passes (follower_fly, follower_partner, follower_token, follower_wallet, target_fly, target_wallet,
         payer, owner, paid_flyai, burned_flyai, owner_tx, burn_tx, starts_at, ends_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         returning id, starts_at, ends_at`, followerFly, followerPartner, followerToken, follower, fly, target, me, owner, (paid / E18).toString(), (burned / E18).toString(),
         ownerTx, burnTx, new Date(from).toISOString(), new Date(from + WEEK_MS).toISOString());
+      // in the same transaction: a full track list refuses the pass too, so the payments stay unused and can be retried
+      await track(follower, target, me, followerInfo?.vault, q);
+      return row;
     }, `follow:${follower}`);
-    await track(follower, target, me, followerInfo?.vault);
     return { id: pass!.id, follower_fly: followerFly, ...(followerPartner ? { follower_partner: followerPartner, follower_token: followerToken } : {}), target_fly: fly, starts_at: new Date(pass!.starts_at).toISOString(),
       ends_at: new Date(pass!.ends_at).toISOString() };
   }

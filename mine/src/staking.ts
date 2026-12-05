@@ -29,8 +29,16 @@ export const selector = (signature: string): string =>
   `0x${Buffer.from(keccak_256(new TextEncoder().encode(signature)).subarray(0, 4)).toString("hex")}`;
 const addressWord = (a: string) => checksumAddress(a).slice(2).toLowerCase().padStart(64, "0");
 
-/** FlyLock.lockedOf(address): FLYAI still waiting out its 7-day lock. */
+/** FlyLock.lockedOf(address): FLYAI still waiting out its 7-day lock. QuantumVault.lockedOf: its $FLYAI in the vault. */
 export const LOCKED_OF = selector("lockedOf(address)");
+/** The lock contracts in a `lock` argument: one address or a comma list (FlyLock + the Quantum Vault, server.ts). An
+ *  entry may name its read after a "#": "0xVault#maturedOf" reads maturedOf(address) instead of lockedOf(address). */
+export const lockList = (lock: string | null | undefined): string[] =>
+  (lock ? lock.split(",").map((s) => s.trim().split("#")[0]).filter(Boolean) : []);
+/** lockList with each entry's read: [{ to, sel }]. */
+export const lockReads = (lock: string | null | undefined): { to: string; sel: string }[] =>
+  (lock ? lock.split(",").map((s) => s.trim()).filter(Boolean)
+    .map((s) => { const [to, fn] = s.split("#"); return { to, sel: fn ? selector(`${fn}(address)`) : LOCKED_OF }; }) : []);
 
 /** Selectors the /stake page calls through the wallet. */
 export const STAKE_SELECTORS = {
@@ -71,7 +79,7 @@ export async function readStake(rpc: string, contract: string, wallet: string, l
     if (body.error || typeof body.result !== "string") throw new Error(`${what}: ${JSON.stringify(body.error ?? body)}`);
     return BigInt(body.result);
   };
-  const [staked, locked] = await Promise.all([one(contract, STAKE_SELECTORS.stakedOf, "stakedOf"),
-    lock ? one(lock, LOCKED_OF, "lockedOf") : Promise.resolve(0n)]);
-  return staked + locked;
+  const [staked, ...locked] = await Promise.all([one(contract, STAKE_SELECTORS.stakedOf, "stakedOf"),
+    ...lockReads(lock).map((l) => one(l.to, l.sel, "lockedOf"))]);
+  return locked.reduce((s, v) => s + v, staked);
 }
