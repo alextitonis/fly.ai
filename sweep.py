@@ -52,6 +52,25 @@ def run(brain, scene, groups, seed=64):
     return rates, total / brain.n / window
 
 
+def parse_count(raw: str | None, total: int) -> int:
+    """Return how many entries to run.
+
+    The optional count argument must be a positive integer; anything else
+    (negative, zero, non-integer) is a usage error (exit 2). A count larger
+    than the total just runs everything.
+    """
+    if raw is None:
+        return total
+    try:
+        count = int(raw)
+    except ValueError:
+        count = 0
+    if count < 1:
+        print(f"usage: {sys.argv[0]} [count>0]", file=sys.stderr)
+        raise SystemExit(2)
+    return min(count, total)
+
+
 def main():
     brain = FlyBrain()
     side = sides(brain)
@@ -67,8 +86,7 @@ def main():
         "loomR": lambda t: [blob_for(110 - 45 * t, 30, 0.9)],
     }
     grid = [(0.18, 1.5, 0.62)] + list(itertools.product([0.10, 0.05], [1.5, 4.0, 8.0], [0.62, 2.0]))
-    if len(sys.argv) > 1:
-        grid = grid[: int(sys.argv[1])]
+    grid = grid[:parse_count(sys.argv[1] if len(sys.argv) > 1 else None, len(grid))]
     print(f"{'tonic gain eye':15s} {'Hz/cell':>7s} | " + " ".join(f"{st:>13s}" for st in STATIONS))
     print(f"{'':15s} {'':7s} | " + " ".join(f"{'Lloom - blank':>13s}" for _ in STATIONS))
     for tonic, gain, eye_gain in grid:

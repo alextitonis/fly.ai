@@ -47,6 +47,25 @@ def run(brain, target, strength, readout, seed):
     return {k: counts[k] / len(readout[k]) / window for k in readout}
 
 
+def parse_count(raw: str | None, total: int) -> int:
+    """Return how many entries to run.
+
+    The optional count argument must be a positive integer; anything else
+    (negative, zero, non-integer) is a usage error (exit 2). A count larger
+    than the total just runs everything.
+    """
+    if raw is None:
+        return total
+    try:
+        count = int(raw)
+    except ValueError:
+        count = 0
+    if count < 1:
+        print(f"usage: {sys.argv[0]} [count>0]", file=sys.stderr)
+        raise SystemExit(2)
+    return min(count, total)
+
+
 def main():
     brain = FlyBrain()
     side = side_array(brain)
@@ -56,8 +75,7 @@ def main():
     targets = {f"{name}_L": np.flatnonzero(np.isin(ct, types) & (side == "L")) for name, types in STIMULI.items()}
     print({k: len(v) for k, v in targets.items()})
     regimes = [(0.18, 1.5), (0.16, 1.5), (0.14, 3.0), (0.12, 4.0)]
-    if len(sys.argv) > 1:
-        regimes = regimes[: int(sys.argv[1])]
+    regimes = regimes[:parse_count(sys.argv[1] if len(sys.argv) > 1 else None, len(regimes))]
     for tonic, gain in regimes:
         brain.tonic, brain.gain = tonic, gain
         base = [run(brain, None, 0, readout, seed) for seed in range(SEEDS)]
