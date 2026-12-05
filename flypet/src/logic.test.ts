@@ -142,5 +142,8 @@ assert.deepEqual(addWatch([A, B], F, 5), [A, B, F]);
 assert.deepEqual(addWatch([A], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 5), [A]);        // already watched: no duplicate
 assert.equal(addWatch([A, B, C, D, E], F, 5), null);                                          // full + a new token: refused, not dropped
 assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);                           // full but already watched: fine
+// a stored list can carry a token twice (written by another client): the duplicate must not count against the cap
+assert.deepEqual(addWatch([A, A, B, C, D], F, 5), [A, B, C, D, F]);                            // 4 unique watched, room for one more
+assert.deepEqual(addWatch([A, "0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", B, C, D], F, 5), [A, B, C, D, F]); // a case variant is the same token
 
 console.log("logic tests ok");

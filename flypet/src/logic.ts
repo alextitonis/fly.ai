@@ -91,8 +91,11 @@ export function tripState(trip: { started_at: number; ends_at: number }, now: nu
  * "now watches" it — and the fly's model can still propose a 6th card, since its own cap is 15, not 5. */
 export function addWatch(watch: string[] | undefined, token: string, max: number): string[] | null {
   const lower = token.toLowerCase();
-  const have = (watch ?? []).map((x) => x.toLowerCase());
-  if (have.includes(lower)) return watch ?? [];
+  // the stored list can carry a token twice (written by another client, or in two cases): dedupe first, so a
+  // duplicate never counts against the cap. Tokens are stored lowercased everywhere (panel.ts / talk.ts compare
+  // lowercased too), so the deduped list keeps the first entry's lowercased form.
+  const have = [...new Set((watch ?? []).map((x) => x.toLowerCase()))];
+  if (have.includes(lower)) return have;
   if (have.length >= max) return null;
-  return [...(watch ?? []), lower];
+  return [...have, lower];
 }
