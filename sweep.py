@@ -24,6 +24,31 @@ from flybrain.eyes import Eyes, blob_for
 SECONDS = 2.0
 STATIONS = ["R1-6", "L1", "LC4", "LPLC2", "DNp01", "DNa02", "MDN", "DNg100"]
 
+GRID = [(0.18, 1.5, 0.62)] + list(itertools.product([0.10, 0.05], [1.5, 4.0, 8.0], [0.62, 2.0]))
+
+
+def parse_count(argv):
+    """Return the grid limit from ``argv`` (``None`` = run the whole grid).
+
+    The first argument, when present, must be a positive integer. A
+    non-positive or non-integer count is a usage error (exit 2): without
+    this, ``grid[: -1]`` silently runs all but the last setting and
+    ``grid[: 0]`` exits successfully having run nothing.
+    """
+    if len(argv) <= 1:
+        return None
+    try:
+        count = int(argv[1])
+    except ValueError:
+        print(f"usage: {argv[0]} [count]: count must be a positive integer",
+              file=sys.stderr)
+        raise SystemExit(2)
+    if count < 1:
+        print(f"usage: {argv[0]} [count]: count must be a positive integer",
+              file=sys.stderr)
+        raise SystemExit(2)
+    return count
+
 
 def sides(brain: FlyBrain) -> np.ndarray:
     ann = feather.read_table(DATA / "raw" / "body-annotations-male-cns-v1.0-minconf-0.5.feather",
@@ -53,6 +78,7 @@ def run(brain, scene, groups, seed=64):
 
 
 def main():
+    count = parse_count(sys.argv)
     brain = FlyBrain()
     side = sides(brain)
     groups = {}
@@ -66,9 +92,7 @@ def main():
         "loomL": lambda t: [blob_for(-110 + 45 * t, 30, 0.9)],
         "loomR": lambda t: [blob_for(110 - 45 * t, 30, 0.9)],
     }
-    grid = [(0.18, 1.5, 0.62)] + list(itertools.product([0.10, 0.05], [1.5, 4.0, 8.0], [0.62, 2.0]))
-    if len(sys.argv) > 1:
-        grid = grid[: int(sys.argv[1])]
+    grid = GRID if count is None else GRID[:count]
     print(f"{'tonic gain eye':15s} {'Hz/cell':>7s} | " + " ".join(f"{st:>13s}" for st in STATIONS))
     print(f"{'':15s} {'':7s} | " + " ".join(f"{'Lloom - blank':>13s}" for _ in STATIONS))
     for tonic, gain, eye_gain in grid:
