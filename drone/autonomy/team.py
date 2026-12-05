@@ -234,7 +234,10 @@ class TeamAgent:
                 if self.route is not None:
                     self.route.heard(msg, t)
                 if self.rep is not None:
-                    self.rep.known += [tuple(f) for f in msg.get("finds", [])]
+                    for f in msg.get("finds", []):
+                        f = tuple(f)
+                        if f not in self.rep.known:      # teammates re-carry their last 10 finds twice a second:
+                            self.rep.known.append(f)     # a find already told is recorded once, not once per broadcast
         p = self.m.pose
         me_xy = p.xy + self.offset
         hold = False
