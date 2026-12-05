@@ -77,6 +77,15 @@ class FusedLocalizer(Localizer):
 
     def correct_xy(self, xy: np.ndarray, R: np.ndarray, gps: bool = False) -> bool:
         """A position fix with its own covariance (GPS, or the dock light, beacon.py). One gate for both."""
+        if not (np.all(np.isfinite(xy)) and np.all(np.isfinite(R))):
+            # A NaN/inf fix slips past the gate below: every comparison with NaN is
+            # False, so it would be accepted and poison p/P (and every later pose)
+            # with NaN for the rest of the flight. Checked before _fold(): the
+            # along-path error is correlated along the path, so a rejected fix
+            # must leave the error bound (P and run) untouched. Reject it like
+            # a gated fix.
+            self.rejected += 1
+            return False
         self._fold()
         r = np.asarray(xy, float) - self.p
         S = self.P + R
