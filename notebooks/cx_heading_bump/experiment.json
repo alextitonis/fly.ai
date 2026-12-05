@@ -1,14 +1,10 @@
 {
-  "source": "real MaleCNS flybrain download",
   "neurons": 166700,
   "edges": 25582938,
-  "device": "cpu",
   "dt_s": 0.02,
   "tau_s": 0.1,
   "gain": 3.0,
-  "tonic": 0.14,
-  "noise_hz": 1.2,
-  "noise_amp": 0.22,
+  "decay": 0.8187307715415955,
   "seeds": [
     64,
     217,
@@ -17,17 +13,26 @@
     4093,
     8191
   ],
-  "n_seeds": 6,
-  "n_wedges": 16,
-  "start_wedge": 12,
-  "start_cells": 8,
+  "random_draws_per_seed": 3,
+  "start_wedge": 7,
   "scramble": {
     "edges": 25582938,
     "out_degree_preserved": true,
-    "in_degree_preserved": true,
+    "in_degree_preserved_per_sign": true,
     "edge_signs_preserved": true,
-    "self_loops_after_shuffle": 370,
-    "elapsed_s": 0.8714693000001716
+    "postsynaptic_l1_preserved": true,
+    "self_loops_after_shuffle": 0,
+    "duplicate_edges_after_shuffle": 0
   },
-  "operational_verdict": "not demonstrated as stable and rotatable"
+  "stable_rotatable_bump": "not demonstrated",
+  "evaluated_turn_pairs": 0,
+  "signed_loop_gain": 0.5260326904447014,
+  "post_pulse_pen_spikes": {
+    "64": 2910,
+    "217": 2428,
+    "991": 2563,
+    "1729": 2854,
+    "4093": 2514,
+    "8191": 2611
+  }
 }

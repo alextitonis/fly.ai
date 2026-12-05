@@ -1,2 +1,2 @@
-edges,out_degree_preserved,in_degree_preserved,edge_signs_preserved,self_loops_after_shuffle,elapsed_s
-25582938,True,True,True,370,0.8714693000001716
+edges,out_degree_preserved,in_degree_preserved_per_sign,edge_signs_preserved,postsynaptic_l1_preserved,self_loops_after_shuffle,duplicate_edges_after_shuffle
+25582938,True,True,True,True,0,0

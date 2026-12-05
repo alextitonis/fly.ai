@@ -1,0 +1,3 @@
+comparison,paired_mean_delta_s,paired_sd_delta_s,evaluated_seed_pairs,random_draws_per_seed
+bump - random_draw_mean,0.2888888888888889,0.1344398529978149,6,3
+bump - scrambled,0.45,0.10488088481701519,6,0
