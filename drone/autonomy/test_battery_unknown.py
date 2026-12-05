@@ -157,6 +157,17 @@ def test_level_none_when_remaining_negative():
     assert bat.level() is None
 
 
+def test_level_none_when_remaining_above_100():
+    # Review follow-up on #164: a malformed or mis-scaled reading above 100 (e.g. 127)
+    # is no reading either -- before this fix it read as 1.27, passing the CHARGE
+    # takeoff gate and never tripping the return or emergency thresholds.
+    bat, io, _ = make_battery()
+    io.last["SYS_STATUS"] = SysStatus(127, 0)
+    assert bat.level() is None
+    io.last["SYS_STATUS"] = SysStatus(101, 0)
+    assert bat.level() is None
+
+
 def test_level_known_percentage():
     bat, io, _ = make_battery()
     io.last["SYS_STATUS"] = SysStatus(2, 0)

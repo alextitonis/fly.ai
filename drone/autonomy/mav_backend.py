@@ -327,12 +327,15 @@ class MavBattery(Battery):
         self.v = v
 
     def level(self) -> float | None:
-        """None when the charge is unknown: no SYS_STATUS yet, battery_remaining < 0 (MAVLink's unknown
-        sentinel), or the last SYS_STATUS is older than STALE_MS on the controller's clock -- the same
-        freshness rule height() uses for the rangefinder, scaled to SYS_STATUS's 2 Hz stream. Unknown
-        must never read as full: the mission gates takeoff on this and heads home on it."""
+        """None when the charge is unknown: no SYS_STATUS yet, battery_remaining outside 0-100
+        (MAVLink's unknown sentinel is -1; a malformed or mis-scaled value above 100 is no
+        reading either), or the last SYS_STATUS is older than STALE_MS on the controller's clock
+        -- the same freshness rule height() uses for the rangefinder, scaled to SYS_STATUS's 2 Hz
+        stream. Unknown must never read as full: the mission gates takeoff on this and heads home
+        on it."""
         s = self.v.io.last.get("SYS_STATUS")
-        if s is None or s.battery_remaining < 0 or self.v.io.boot_ms - s.time_boot_ms > self.STALE_MS:
+        if (s is None or s.battery_remaining < 0 or s.battery_remaining > 100
+                or self.v.io.boot_ms - s.time_boot_ms > self.STALE_MS):
             return None
         return s.battery_remaining / 100.0
 
