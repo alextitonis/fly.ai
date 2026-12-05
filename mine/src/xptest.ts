@@ -180,9 +180,9 @@ try {
   check("Quantum Vault: sent out to someone else, it holds for them from then", qo.sources.hold > 0 && qo.sources.hold < qh.sources.hold * 1.5, String(qo.sources.hold));
 
   // the rest comes from tables
-  await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, usd) values ('0xw', 'robinhood', 'deposit', ?, 50), ('0xw', 'robinhood', 'deposit', ?, 5)", B, B);
+  await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, usd, at) values ('0xw', 'robinhood', 'deposit', ?, 50, ?), ('0xw', 'robinhood', 'deposit', ?, 5, ?)", B, new Date(timeAt(blockAt(19))).toISOString(), B, new Date(timeAt(blockAt(19))).toISOString());
   await pg.run("insert into mine.vault_ledger (wallet, chain, holder, principal_usd) values ('0xw', 'robinhood', ?, 30)", B);
-  await pg.run("insert into mine.referrals (wallet, referrer, via, qualified_at) values (?, ?, 'link', now())", B, A);
+  await pg.run("insert into mine.referrals (wallet, referrer, via, qualified_at) values (?, ?, 'link', ?)", B, A, new Date(timeAt(blockAt(19))).toISOString());
   await pg.run("insert into mine.x_links (wallet, x_id, username, linked_at_ms) values (?, '1', 'alice', ?)", A, timeAt(blockAt(19)));
   await pg.run("insert into mine.badge_claims (wallet, badge, at) values (?, 1, now()), (?, 1, now()), (?, 2, now())", A, C, A);
   clock += 1;
