@@ -171,6 +171,21 @@ try {
   check("a withdrawal for the partner desk", w.status === 200 && w.json.status === "new", JSON.stringify(w.json));
   check("one at a time", (await api(`/api/partners/testers/wallet/${W7}/withdraw`, a, { bps: 5000 })).status === 409);
 
+  // ---- a move-in while the NFT is being paid out (issue #134): the desk is paying the sold NFT out, so no new money in
+  await PG.pg.run("insert into mine.vault_public (key, value) values (?, ?::text::jsonb), (?, ?::text::jsonb)",
+    `vault:elysium:${W7}`, JSON.stringify({ live: true, holder: alice.address }),
+    `vault:zero:${W7}`, JSON.stringify({ live: true, holder: alice.address }));
+  await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ?", W7);
+  const zc = await api(`/api/partners/testers/wallet/${W7}/zero`, a, { action: "in", usd: 50 });
+  check("no Zero move-in while the NFT is being paid out", zc.status === 409, JSON.stringify(zc.json));
+  check("no Zero move-in row queued while closing",
+    (await PG.pg.one<{ n: number }>("select count(*)::int as n from mine.vault_requests where wallet = ? and chain = 'p_testers' and kind = 'zero_in'", W7))?.n === 0);
+  await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W7);
+  const ei = await api(`/api/partners/testers/wallet/${W7}/elysium`, a, { action: "in", usd: 50 });
+  check("an Elysium move-in while open", ei.status === 200 && ei.json.status === "new", JSON.stringify(ei.json));
+  const zi = await api(`/api/partners/testers/wallet/${W7}/zero`, a, { action: "in", usd: 50 });
+  check("a Zero move-in once the payout is done", zi.status === 200 && zi.json.status === "new", JSON.stringify(zi.json));
+
   // ---- my NFTs, the leaderboard, the pot
   await PG.pg.run(`insert into mine.vault_public (key, value) values ('leaderboard:p_testers', ?::text::jsonb), ('p_testers:pool', ?::text::jsonb),
     ('p_testers:pool:holders', ?::text::jsonb), ('p_testers:pool:epoch:1', ?::text::jsonb)`,
