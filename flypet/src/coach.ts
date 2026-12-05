@@ -238,6 +238,11 @@ export function setupCoach(hooks: CoachHooks): Coach {
     clearTimeout(timer); clearInterval(loadTimer);
     close();
     worker?.terminate(); worker = null;
+    // a frame still being encoded when the coach stops: its waiter would otherwise
+    // never settle, leaving inFlight true forever and every later hint and watch
+    // silently ignored until the app restarts. Reject them so send() finishes.
+    for (const [, f] of waiting) f({ error: "stopped" });
+    waiting.clear();
     native?.coachState(false);
     hooks.state?.(false);
     if (was && !quiet) hooks.say(t("c.off"));
