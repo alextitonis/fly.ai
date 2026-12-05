@@ -67,6 +67,14 @@ assert.equal(readPrice([{ at: 0, usd: 1 }], 0.8, H).reaction?.mood, "rugged");
 assert.equal(readPrice([{ at: 0, usd: 1 }], 0.8, H).reaction?.notify, true);
 assert.equal(readPrice([{ at: 0, usd: 1 }], 1.01, H).reaction, null);
 
+// after a polling gap the baseline is the newest sample at least an hour old, not the oldest one:
+// at 120min the 55min sample ($1.10) is the hour-ago price, not the 0min sample ($1.00)
+{
+  const gap = readPrice([{ at: 0, usd: 1.00 }, { at: 55 * 60_000, usd: 1.10 }], 1.04, 120 * 60_000);
+  assert.equal(gap.reaction?.mood, "sad");
+  assert.equal(gap.reaction?.text, "$FLYAI -5.5% this hour");
+}
+
 // pacing stays near home, whatever the dice say, and inside the screen
 for (const r of [0, 0.2, 0.5, 0.8, 1]) {
   const to = paceTarget(1000, 950, r, 0, 1800);
