@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the site’s translations (docs/assets/i18n/): node scripts/i18n-check.mjs
+ * Checks the site's translations (docs/assets/i18n/): node scripts/i18n-check.mjs
  *   - every language in LANGUAGES has a folder, and every English file exists in it
  *   - no key is missing or extra against English, and each string keeps English's {placeholders} and HTML tags
  *   - every key the pages and apps use (data-i18n*, t("...")) exists in English
