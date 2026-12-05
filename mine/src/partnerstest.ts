@@ -186,6 +186,29 @@ try {
   const zi = await api(`/api/partners/testers/wallet/${W7}/zero`, a, { action: "in", usd: 50 });
   check("a Zero move-in once the payout is done", zi.status === 200 && zi.json.status === "new", JSON.stringify(zi.json));
 
+  // ---- the closing check can't be raced: a sale that lands after the first read must still refuse the move-in,
+  // and queue no row (review: nalaa-tralalaa, PR #143). The only await between the closing check and the
+  // insert is the open-request check, so the test pads vault_requests with open rows to stretch that await,
+  // then flips closing once pg_stat_activity shows the server inside the check: without the insert-time
+  // recheck this test 200s and queues a row. (A fixed sleep can't time this: the request's time to the
+  // check varies run to run.)
+  await PG.pg.run("update mine.vault_requests set status = 'done' where wallet = ? and chain = 'p_testers' and kind in ('ely_in', 'zero_in')", W7);
+  await PG.pg.run("insert into mine.vault_requests (wallet, chain, kind, requester, params) select 'pad:' || g, 'p_testers', 'move', 'pad', '{}'::jsonb from generate_series(1, 100000) g");
+  const raced = api(`/api/partners/testers/wallet/${W7}/elysium`, a, { action: "in", usd: 50 });
+  let seen = false;
+  for (let i = 0; i < 2500 && !seen; i++) {
+    const row = await PG.pg.one<{ n: number }>("select count(*)::int as n from pg_stat_activity where state = 'active' and pid <> pg_backend_pid() and query like '%mine.vault_requests%' and query like '%kind like%'");
+    seen = (row?.n ?? 0) > 0;
+    if (!seen) await sleep(2);
+  }
+  check("the server reached the open-request check while the sale landed", seen);
+  await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ? and chain = 'p_testers'", W7);
+  const racedRes = await raced;
+  check("a move-in that started before the sale still 409s once closing lands", racedRes.status === 409, JSON.stringify(racedRes.json));
+  const racedRow = await PG.pg.one<{ n: number }>("select count(*)::int as n from mine.vault_requests where wallet = ? and chain = 'p_testers' and kind = 'ely_in' and status in ('new', 'doing')", W7);
+  check("...and queues no request row", racedRow?.n === 0, JSON.stringify(racedRow));
+  await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ? and chain = 'p_testers'", W7);
+
   // ---- my NFTs, the leaderboard, the pot
   await PG.pg.run(`insert into mine.vault_public (key, value) values ('leaderboard:p_testers', ?::text::jsonb), ('p_testers:pool', ?::text::jsonb),
     ('p_testers:pool:holders', ?::text::jsonb), ('p_testers:pool:epoch:1', ?::text::jsonb)`,

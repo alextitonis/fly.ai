@@ -582,9 +582,17 @@ export function createPartners(d: PartnersDeps) {
     const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind like ?
       and status in ('new', 'doing')`, wallet, p.book, like);
     if (open) throw new HttpError(409, "a request is already on its way");
-    const r = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, ?, ?, ?::text::jsonb) returning id`, wallet, p.book, kind, me, JSON.stringify(params));
-    return { token: n, wallet, id: r!.id, status: "new" };
+    // a move-in that read closing=false must not queue after the NFT is sold: the ledger is rechecked in the
+    // insert itself, so no await between the check and the row can race it (review: nalaa-tralalaa, PR #143)
+    const r = kind.endsWith("_in")
+      ? await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+          select ?, ?, ?, ?, ?::text::jsonb where not exists
+          (select 1 from mine.vault_ledger where wallet = ? and chain = ? and closing) returning id`,
+          wallet, p.book, kind, me, JSON.stringify(params), wallet, p.book)
+      : await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+          values (?, ?, ?, ?, ?::text::jsonb) returning id`, wallet, p.book, kind, me, JSON.stringify(params));
+    if (!r) throw new HttpError(409, `this ${p.name} was sold: its money is on its way to you`);
+    return { token: n, wallet, id: r.id, status: "new" };
   }
 
   // ---- admin: add or change a partner (no deploy: both processes re-read the table) ------------------------------
