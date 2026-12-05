@@ -1,0 +1,485 @@
+group,cell_type,instance,soma_side,pb_glomerulus,pb_side,eb_wedge,assigned_by
+EPG,EPG,EPG(PB08)_R2,R,R2,R,1,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L4,L,L4,L,4,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R8,R,R8,R,7,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L7,L,L7,L,1,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R5,R,R5,R,4,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L5,L,L5,L,3,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L5,L,L5,L,3,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L8,L,L8,L,0,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R7,R,R7,R,6,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L7,L,L7,L,1,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R3,R,R3,R,2,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L6,L,L6,L,2,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L6,L,L6,L,2,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R5,R,R5,R,4,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R6,R,R6,R,5,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L7,L,L7,L,1,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L3,L,L3,L,5,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R7,R,R7,R,6,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L5,L,L5,L,3,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R6,R,R6,R,5,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R8,R,R8,R,7,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R1,R,R1,R,0,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L1,L,L1,L,7,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R3,R,R3,R,2,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L8,L,L8,L,0,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R3,R,R3,R,2,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R2,R,R2,R,1,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R8,R,R8,R,7,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L4,L,L4,L,4,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R6,R,R6,R,5,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R5,R,R5,R,4,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R1,R,R1,R,0,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L1,L,L1,L,7,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L8,L,L8,L,0,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L3,L,L3,L,5,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L3,L,L3,L,5,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R4,R,R4,R,3,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R8,R,R8,R,7,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L4,L,L4,L,4,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L8,L,L8,L,0,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R7,R,R7,R,6,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L2,L,L2,L,6,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R4,R,R4,R,3,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L2,L,L2,L,6,E-PG tile pairing
+EPG,EPG,EPG(PB08)_L6,L,L6,L,2,E-PG tile pairing
+EPG,EPG,EPG(PB08)_R4,R,R4,R,3,E-PG tile pairing
+EPGt,EPGt,EPGt(PB09)_R9,R,R9,R,7,argmax output onto E-PG wedges
+EPGt,EPGt,EPGt(PB09)_R9,R,R9,R,7,argmax output onto E-PG wedges
+EPGt,EPGt,EPGt(PB09)_L9,L,L9,L,0,argmax output onto E-PG wedges
+EPGt,EPGt,EPGt(PB09)_L9,L,L9,L,0,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L3,L,L3,L,7,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L4,L,L4,L,5,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L7,L,L7,L,3,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R7,R,R7,R,4,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L5,L,L5,L,5,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R8,R,R8,R,5,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L2,L,L2,L,7,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L9,L,L9,L,0,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R4,R,R4,R,1,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R6,R,R6,R,3,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L4,L,L4,L,5,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R4,R,R4,R,2,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L6,L,L6,L,4,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L6,L,L6,L,3,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R5,R,R5,R,3,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R2,R,R2,R,0,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_L8,L,L8,L,1,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R3,R,R3,R,0,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R6,R,R6,R,4,argmax output onto E-PG wedges
+PEN_a,PEN_a(PEN1),PEN_a(PB06a)_R9,R,R9,R,7,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R8,R,R8,R,6,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R2,R,R2,R,0,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L8,L,L8,L,1,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L2,L,L2,L,7,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R5,R,R5,R,3,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L3,L,L3,L,7,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R9,R,R9,R,7,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R3,R,R3,R,0,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L4,L,L4,L,6,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L9,L,L9,L,0,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R4,R,R4,R,2,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R6,R,R6,R,4,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R4,R,R4,R,2,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L4,L,L4,L,5,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L9,L,L9,L,0,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L5,L,L5,L,4,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R7,R,R7,R,5,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R6,R,R6,R,4,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L6,L,L6,L,3,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_R9,R,R9,R,7,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L6,L,L6,L,3,argmax output onto E-PG wedges
+PEN_b,PEN_b(PEN2),PEN_b(PB06b)_L7,L,L7,L,3,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R1,R,R1,R,0,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R8,R,R8,R,7,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R5,R,R5,R,4,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L2,L,L2,L,6,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L8,L,L8,L,0,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L9,L,L9,L,1,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R9,R,R9,R,0,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L5,L,L5,L,3,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L7,L,L7,L,1,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L1,L,L1,L,7,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L6,L,L6,L,2,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R7,R,R7,R,6,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L3,L,L3,L,5,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R2,R,R2,R,1,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R6,R,R6,R,5,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_L4,L,L4,L,4,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R3,R,R3,R,2,argmax output onto E-PG wedges
+PEG,PEG,PEG(PB07)_R4,R,R4,R,3,argmax output onto E-PG wedges
+PFL1,PFL1,PFL1(PB12a)_L1_C8_irreg,R,L1,L,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_L6_C7,L,L6,L,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R7_C1,R,R7,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R3_C6,R,R3,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R5_C4,R,R5,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R2_C7,R,R2,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_L5_C6,L,L5,L,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R4_C5,R,R4,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_L3_C4,L,L3,L,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R1_C2_irreg,L,R1,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_L4_C5,L,L4,L,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_R6_C3,R,R6,R,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_L7_C9,L,L7,L,-1,PB only (no EB arbor)
+PFL1,PFL1,PFL1(PB12a)_L2_C3,L,L2,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_L3_C7,L,L3,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_R4_C2,R,R4,R,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_R3_C3,R,R3,R,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_L1_C5,L,L1,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_R1_C5,R,R1,R,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_L4_C8,L,L4,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_L3_C7,L,L3,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_L2_C6,L,L2,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_L5_C9,L,L5,L,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_R3_C3,R,R3,R,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_R5_C1,R,R5,R,-1,PB only (no EB arbor)
+PFL2,PFL2,PFL2(PB12b)_R2_C4,R,R2,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R2_C1_irreg,L,R2,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L1_C3,L,L1,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R1_C2_irreg,L,R1,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L6_C8,L,L6,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R2_C6,R,R2,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R1_C7,R,R1,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L1_C8_irreg,R,L1,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L2_C9_irreg,R,L2,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R4_C4,R,R4,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L5_C7,L,L5,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R5_C3,R,R5,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L4_C6,L,L4,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R1_C7,R,R1,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R7_C1,R,R7,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L1_C3,L,L1,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L5_C7,L,L5,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R3_C5,R,R3,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R5_C3,R,R5,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L7_C9,L,L7,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L4_C5,L,L4,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R6_C2,R,R6,R,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L2_C4,L,L2,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_L3_C5,L,L3,L,-1,PB only (no EB arbor)
+PFL3,PFL3,PFL3(PB12c)_R3_C5,R,R3,R,-1,PB only (no EB arbor)
+Delta7,Delta7,Delta7(PB15)_L3R6_R,R,L3R6,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L1L9R8_R,R,L1L9R8,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L4R6_R,R,L4R6,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L8R1R9_L,L,L8R1R9,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L6R4_L,L,L6R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L4R5_R,R,L4R5,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L1L9R8_R,R,L1L9R8,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L8R1R9_L,L,L8R1R9,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L3R6_R,R,L3R6,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L8R1R9_L,L,L8R1R9,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L1L9R8_R,R,L1L9R8,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L1L9R8_R,R,L1L9R8,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L6R4_L,L,L6R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L4R5_R,R,L4R5,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L3R6_R,R,L3R6,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L3R6_R,R,L3R6,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L1L9R8_R,R,L1L9R8,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L7R2_L,L,L7R2,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L7R2_L,L,L7R2,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L2R7_R,R,L2R7,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L5R4_L,L,L5R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L7R3_L,L,L7R3,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L5R4_L,L,L5R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L2R7_R,R,L2R7,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L4R5_R,R,L4R5,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L7R3_L,L,L7R3,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L7R2_L,L,L7R2,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L7R2_L,L,L7R2,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L4R5_R,R,L4R5,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L5R4_L,L,L5R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L3R7_R,R,L3R7,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L2R7_R,R,L2R7,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L5R4_L,L,L5R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L6R3_L,L,L6R3,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L6R3_L,L,L6R3,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L3R7_R,R,L3R7,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L2R7_R,R,L2R7,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L6R3_L,L,L6R3,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L5R4_L,L,L5R4,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L4R5_R,R,L4R5,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L8R1R9_L,L,L8R1R9,,-1,spans several PB glomeruli
+Delta7,Delta7,Delta7(PB15)_L8R1R9_L,L,L8R1R9,,-1,spans several PB glomeruli
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER6,ER6_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER6,ER6_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_a_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_a_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER6,ER6_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER6,ER6_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_d_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4m,ER4m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_c_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_L,L,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3w_a,ER3w_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER1,ER1_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER2,ER2_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3w,ER3w_b_R,R,,,-1,"ring neuron, no wedge"
+ER,"ER3d_a,ER3d_c",ER3d_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d,ER3d_e_L,L,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"
+ER,ER4d,ER4d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3p,ER3p_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3d_b,ER3d_b_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3d_d,ER3d_d_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3m,ER3m_R,R,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_a_L,L,,,-1,"ring neuron, no wedge"
+ER,ER3a,ER3a_c_R,R,,,-1,"ring neuron, no wedge"
+ER,ER5,ER5_R,R,,,-1,"ring neuron, no wedge"

@@ -1,0 +1,41 @@
+control,test,holds,note
+real,bump forms @0.5,True,
+real,bump holds @0.5,False,
+real,bump forms @1.0,True,
+real,bump holds @1.0,False,
+real,bump forms @2.0,True,
+real,bump holds @2.0,False,
+real,bump turns @0.25,False,
+real,bump turns @0.5,False,
+real,bump turns @1.0,False,
+real,landmark eye pins (no start),False,"consistency 0.96 / 0.95, separation 6 deg"
+real,landmark eye pins (start w0),False,"consistency 0.93 / 0.97, separation 8 deg"
+real,landmark eye pins (start w4),False,"consistency 0.95 / 0.96, separation 2 deg"
+real,landmark ER pins (no start),True,"consistency 0.99 / 0.99, separation 141 deg"
+real,landmark ER pins (start w0),True,"consistency 0.99 / 0.99, separation 140 deg"
+real,landmark ER pins (start w4),True,"consistency 0.99 / 0.99, separation 136 deg"
+scrambled,bump forms @0.5,True,
+scrambled,bump holds @0.5,False,
+scrambled,bump forms @1.0,True,
+scrambled,bump holds @1.0,False,
+scrambled,bump forms @2.0,True,
+scrambled,bump holds @2.0,False,
+scrambled,bump turns @0.25,False,
+scrambled,bump turns @0.5,False,
+scrambled,bump turns @1.0,False,
+scrambled,landmark eye pins (no start),False,"consistency 0.68 / 0.91, separation 6 deg"
+scrambled,landmark eye pins (start w0),False,"consistency 0.82 / 0.90, separation 0 deg"
+scrambled,landmark eye pins (start w4),False,"consistency 0.88 / 0.85, separation 8 deg"
+scrambled,landmark ER pins (no start),False,"consistency 0.93 / 0.62, separation 38 deg"
+scrambled,landmark ER pins (start w0),False,"consistency 0.84 / 0.35, separation 65 deg"
+scrambled,landmark ER pins (start w4),False,"consistency 0.87 / 0.69, separation 56 deg"
+random set,bump forms @0.5,False,
+random set,bump holds @0.5,False,
+random set,bump forms @1.0,False,
+random set,bump holds @1.0,False,
+random set,bump forms @2.0,False,
+random set,bump holds @2.0,False,
+random set,bump turns @1.0,False,
+random set,landmark ER pins (no start),False,"consistency 0.95 / 0.94, separation 3 deg"
+random set,landmark ER pins (start w0),False,"consistency 0.96 / 0.94, separation 9 deg"
+random set,landmark ER pins (start w4),False,"consistency 0.97 / 0.94, separation 4 deg"
