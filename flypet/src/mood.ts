@@ -132,15 +132,30 @@ export const asleepAt = (hour: number) => hour >= 23 || hour < 7;
  * move already told, null before the first look.
  */
 export const MONEY_KINDS = ["deposit", "withdraw", "refund", "grant", "release"] as const;
-export function moneyMoves(last: number | null, log: { at: number; type: string; kind?: string; usd?: number | null }[], notify: boolean):
-    { last: number; reactions: Reaction[] } {
+const moveKey = (r: { kind?: string; usd?: number | null; at: number; tx?: string | null }) =>
+  JSON.stringify([r.kind, r.usd ?? null, r.at, r.tx ?? null]);
+export function moneyMoves(last: number | null, lastKeys: string[] | undefined,
+    log: { at: number; type: string; kind?: string; usd?: number | null; tx?: string | null }[], notify: boolean):
+    { last: number; lastKeys: string[]; reactions: Reaction[] } {
   const moves = log.filter((r) => r.type === "move" && (MONEY_KINDS as readonly string[]).includes(String(r.kind)));
   const newest = Math.max(last ?? 0, ...moves.map((r) => r.at));
-  if (last == null) return { last: newest, reactions: [] };
+  const keysAt = (at: number) => moves.filter((r) => r.at === at).map(moveKey);
+  if (last == null) return { last: newest, lastKeys: keysAt(newest), reactions: [] };
   const key: Record<string, Key> = { deposit: "moneyIn", withdraw: "moneyOut", release: "moneyOut", refund: "refundIn", grant: "bonusIn" };
-  const reactions = moves.filter((r) => r.at > last).sort((a, b) => a.at - b.at).map((r) => {
+  // a move can arrive after the last look with the same timestamp as the newest one already told (the log is
+  // re-read every poll, and moves from one batch share a timestamp): the keys of the moves at that timestamp
+  // tell the new ones from the ones already told, as readFlies does for trades
+  const told = [...(lastKeys ?? keysAt(last))];
+  const fresh: typeof moves = [];
+  for (const r of moves.filter((r) => r.at === last)) {
+    const i = told.indexOf(moveKey(r));
+    if (i >= 0) told.splice(i, 1);
+    else fresh.push(r);
+  }
+  for (const r of moves) if (r.at > last) fresh.push(r);
+  const reactions = fresh.sort((a, b) => a.at - b.at).map((r) => {
     const out = r.kind === "withdraw" || r.kind === "release";
     return { mood: (out ? "sad" : "happy") as Mood, text: t(key[String(r.kind)]!, { usd: money(Math.abs(Number(r.usd) || 0)) }), notify, kind: "money" as const };
   });
-  return { last: newest, reactions };
+  return { last: newest, lastKeys: keysAt(newest), reactions };
 }

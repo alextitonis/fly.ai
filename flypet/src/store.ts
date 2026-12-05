@@ -128,7 +128,7 @@ async function authed<T>(path: string, body?: unknown): Promise<T> {
 }
 export interface Who { partner: string; name: string; token: number; n: number; chat: number; image: string | null; page: string }
 export interface InboxRow { fly: number; funded: boolean; who?: Who; last: { at: number; role: string; text: string } | null }
-export interface LogRow { at: number; type: string; side?: string; symbol?: string; usd?: number | null; status?: string; why?: string | null; kind?: string; pnl_pct?: number | null }
+export interface LogRow { at: number; type: string; side?: string; symbol?: string; usd?: number | null; status?: string; why?: string | null; kind?: string; pnl_pct?: number | null; tx?: string | null }
 export interface FlyFeed { fly: Fly | null; who: Who | null; wallet: string | null; settings: any; log: LogRow[] }
 export type Card = { kind: "settings"; summary: string; before: any; after: any } | { kind: "withdraw"; pct: number; chain: string }
   | { kind: "move"; usd: number; chain: string; to_chain: string } | { kind: "watch"; token: string };

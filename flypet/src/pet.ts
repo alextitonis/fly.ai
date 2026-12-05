@@ -80,8 +80,8 @@ async function pollFlies() {
       if (f.fly) {
         const name = f.who ? `${f.who.name} #${f.who.token}` : null;
         // its money in and out (deposits, withdrawals, refunds, bonuses), told and notified like its trades
-        const mkey = `money:${p.fly}`, m = moneyMoves(seenOf(mkey).profit ?? null, f.log ?? [], true);
-        setSeen(mkey, { lastAt: {}, profit: m.last });
+        const mkey = `money:${p.fly}`, seen = seenOf(mkey), m = moneyMoves(seen.profit ?? null, seen.lastKeys?.money, f.log ?? [], true);
+        setSeen(mkey, { lastAt: {}, lastKeys: { money: m.lastKeys }, profit: m.last });
         m.reactions.forEach(react);
         return follow(`fly:${p.fly}`, [f.fly], true, name ? () => name : undefined);
       }
