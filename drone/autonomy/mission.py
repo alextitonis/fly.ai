@@ -59,6 +59,7 @@ class MissionLog:
     charges: int = 0
     returns: dict = field(default_factory=dict)     # why it went home: battery / lost / done
     landings_missed: int = 0
+    land_timeouts: int = 0       # LAND attempts abandoned after land_timeout with no touchdown
     events: list = field(default_factory=list)
     beacon_fixes: int = 0
     beacon_rejected: int = 0
@@ -213,6 +214,19 @@ class Mission:
         elif self.state == "DOWN":
             pass
         elif self.state == "LAND":
+            if v.t - self.since > cfg.land_timeout:
+                # Documented behaviour (MissionConfig.land_timeout): no touchdown by then -> climb and try again.
+                # The old code only reset `self.since` at 3x the timeout, in the pad-not-in-view branch, which changed
+                # nothing; with the pad in view there was no check at all, so a persistent offset that never centred
+                # (marker bias, wind, a vehicle that cannot close in) held height until the battery hit `emergency`.
+                # Now the timeout fires at 1x in both cases: count it, climb back toward search height, reset the
+                # search, and restart the attempt (and its timer) via _go.
+                self.log.land_timeouts += 1
+                self.reporter.log("land_timeout", t=v.t, attempt=self.log.land_timeouts)
+                self.searching_from = None
+                self._go("LAND", "timeout")
+                v.tick(Command(0.0, 1.0, 0.0))
+                return
             offset = self.pad.find(frame, p, cam)
             if offset is None:
                 # not in view: climb to search height and fly an expanding square around where home should be
@@ -232,8 +246,6 @@ class Mission:
                         v.tick(Command(0.0, -cfg.descend, 0.0))
                         return
                 touch = False
-                if v.t - self.since > cfg.land_timeout * 3:
-                    self.since = v.t
             else:
                 self.searching_from = None
                 cmd, touch = self.lander.command(offset, p, self._home_offset())
