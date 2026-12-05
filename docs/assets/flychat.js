@@ -257,6 +257,22 @@
     if (S.open && S.fly && S.msgs.some((m) => m.desk && m.desk.pending)) deskTimer = setInterval(() => void loadChat(S.fly), 20_000);
   }
 
+  /** a settings card's change over the latest settings (as flypet/src/logic.ts applySettingsCard): only the keys that
+   * differ between the card's before and after move, objects merge key by key, a key the card removed stays removed */
+  function applyCard(fresh, before, after) {
+    const isObj = (x) => x != null && typeof x === "object" && !Array.isArray(x);
+    if (!isObj(fresh) || !isObj(after)) return after;
+    if (!isObj(before)) return { ...fresh, ...after };
+    const out = { ...fresh };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (same(before[k], after[k])) continue;
+      if (!(k in after)) { delete out[k]; continue; }
+      out[k] = isObj(before[k]) && isObj(after[k]) && isObj(out[k]) ? applyCard(out[k], before[k], after[k]) : after[k];
+    }
+    return out;
+  }
+
   function settingsNow() {
     const v = S.view;
     const s = v && v.settings;
@@ -327,7 +343,12 @@
     try {
       if (!ok) { await tell("declined"); mark("declined"); return; }
       const c = m.card, w = view.wallet;
-      if (c.kind === "settings") await api(walletPath(fly, w, "settings"), { settings: c.after, chain: "robinhood" });
+      if (c.kind === "settings") {
+        // the latest settings with only the card's own change laid over them: saving `after` verbatim would undo
+        // anything changed since the card was made (the server replaces the whole document)
+        const now = (await readView(fly).catch(() => null)) || view;
+        await api(walletPath(fly, w, "settings"), { settings: applyCard(now.settings, c.before, c.after), chain: "robinhood" });
+      }
       else if (c.kind === "withdraw") await api(walletPath(fly, w, "withdraw"), { bps: Math.round(c.pct * 100), chain: c.chain });
       else if (c.kind === "move") {
         if (isPartner(fly)) throw new Error("Robinhood Chain only");
