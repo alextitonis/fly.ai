@@ -43,3 +43,12 @@ def test_ensure_data_keeps_existing_files_without_downloading(tmp_path, monkeypa
 
     assert data_mod.ensure_data(target) == target
     assert (target / "brain.npz").read_bytes() == b"a local build"
+
+
+def test_ensure_data_warns_on_a_differing_existing_file_without_downloading(tmp_path, monkeypatch, capsys):
+    _, _, target = _setup(tmp_path, monkeypatch, b"a local build")
+    monkeypatch.setattr(data_mod, "RELEASE_URL", (tmp_path / "missing").as_uri())
+
+    assert data_mod.ensure_data(target) == target
+    assert (target / "brain.npz").read_bytes() == b"a local build"
+    assert "differs from the prebuilt release; keeping it" in capsys.readouterr().err
