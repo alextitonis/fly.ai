@@ -117,11 +117,15 @@ def run_screen(brain,W,ranks,OUT):
     for k in [('LC16','L'),('LC16','R'),('DNpe023','L'),('DNpe023','R'),('DNp09','L'),('DNp09','R'),('MAN','L'),('MAN','R')]:
         if len(group(brain,*k)): selected.add(k)
     seeds=np.arange(N_SEEDS)
-    # Same-seed blank for each condition via seed-keyed baseline cache.
+    # Pair each condition with a blank having the same seed and duration.
+    # Include the simulation settings/readouts in the key so a future protocol
+    # change cannot silently reuse an incompatible baseline.
     base={}
-    def base_for(seed):
-        if seed not in base: base[seed]=trial(brain,None,0.0,[seed])
-        return base[seed]
+    def base_for(seed, n_steps):
+        cache_key=(int(seed),int(n_steps),WARM,('MDN','DNp09','MAN'))
+        if cache_key not in base:
+            base[cache_key]=trial(brain,None,0.0,[int(seed)],steps=int(n_steps))
+        return base[cache_key]
     rows=[]; rng=np.random.default_rng(86)
     for typ,side in sorted(selected):
         idx=group(brain,typ,side)
@@ -134,7 +138,7 @@ def run_screen(brain,W,ranks,OUT):
             for strength in STRENGTHS:
                 rates=trial(brain,stim_idx,strength,seeds)
                 for key,series in rates.items():
-                    blanks=np.array([base_for(int(s))[key][0] for s in seeds])
+                    blanks=np.array([base_for(int(s),STEPS)[key][0] for s in seeds])
                     # each value is a paired per-seed mean cell rate difference
                     diffs=series-blanks
                     mean,sdv,sem=summarize(diffs)
@@ -149,7 +153,7 @@ def run_screen(brain,W,ranks,OUT):
         for strength,steps in [(1.0,50),(2.0,50),(1.0,200),(2.0,200)]:
             rates=trial(brain,idx,strength,seeds,steps)
             for key,series in rates.items():
-                diffs=series-np.array([base_for(int(s))[key][0] for s in seeds])
+                diffs=series-np.array([base_for(int(s),steps)[key][0] for s in seeds])
                 mean,sdv,sem=summarize(diffs)
                 rows.append(dict(cell_type='LC16_deep_dive',side=side,n=len(idx),set='candidate',strength=f'{strength}_steps{steps}',readout=key,mean_delta_hz=mean,sd_hz=sdv,sem_hz=sem,seed_deltas=';'.join(f'{x:.4f}' for x in diffs),direct_weight=float(W[group(brain,'MDN',side)][:,idx].sum())))
     with open(OUT/'responses.csv','w',newline='',encoding='utf8') as f:
