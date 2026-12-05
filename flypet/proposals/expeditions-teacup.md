@@ -103,8 +103,8 @@ tea-brown ink, like the peach bubble's `#ffb38a` / `#2a1306`.
 | lang | name |
 |---|---|
 | English | Bubble tea |
-| 简体中文 | 气泡茶 |
-| 繁體中文 | 氣泡茶 |
+| 简体中文 | 珍珠奶茶 |
+| 繁體中文 | 珍珠奶茶 |
 | 한국어 | 버블티 |
 | Türkçe | Çay balonu |
 | Español | Burbuja de té |
@@ -193,7 +193,7 @@ Copy-paste, in the same shape as the existing places and items:
   names: ["Steam trail", "蒸汽轨迹", "蒸汽軌跡", "김 자취", "Buhar izi", "Estela de vapor"] },
 { id: "bubble_tea", slot: "bubble", rarity: "rare", places: ["teacup"], set: "tea", glyph: "🧋",
   colors: { bg: "#e8cfa8", ink: "#4a2c14" },
-  names: ["Bubble tea", "气泡茶", "氣泡茶", "버블티", "Çay balonu", "Burbuja de té"] },
+  names: ["Bubble tea", "珍珠奶茶", "珍珠奶茶", "버블티", "Çay balonu", "Burbuja de té"] },
 { id: "acc_sugar", slot: "acc", rarity: "common", places: ["teacup"], glyph: "🍬",
   names: ["Sugar cube", "方糖", "方糖", "각설탕", "Küp şeker", "Terrón de azúcar"] },
 { id: "wings_sugar", slot: "wings", rarity: "legendary", places: ["teacup"], glyph: "❄️",
