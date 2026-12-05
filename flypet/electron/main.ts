@@ -159,11 +159,20 @@ function createTray() {
  * the cursor is read here on every system, and the page answers with set-ignore for what's under it.
  */
 function watchCursor() {
+  let wasInside = false, sent = false;
   setInterval(() => {
     if (pet.isDestroyed() || !pet.isVisible()) return;
     const c = screen.getCursorScreenPoint(), b = pet.getBounds();
     const x = c.x - b.x, y = c.y - b.y;
-    pet.webContents.send("cursor", { x, y, inside: x >= 0 && y >= 0 && x < b.width && y < b.height });
+    const inside = x >= 0 && y >= 0 && x < b.width && y < b.height;
+    // The page hit-tests the sprite and the bubbles, so it needs the pointer only while that pointer is
+    // over the window. The first message always goes, because it is what makes the window click-through;
+    // after that, one message on the way out hands the clicks back to the desktop, and a pointer that
+    // stays elsewhere then costs nothing instead of twenty messages a second.
+    if (!inside && !wasInside && sent) return;
+    sent = true;
+    wasInside = inside;
+    pet.webContents.send("cursor", { x, y, inside });
   }, CURSOR_MS);
   setInterval(keepOnTop, ON_TOP_MS);                 // Windows can drop it
 }

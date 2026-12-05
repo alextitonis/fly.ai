@@ -14,7 +14,7 @@ const fly = document.getElementById("fly") as HTMLImageElement;
 const look = document.getElementById("look") as HTMLDivElement;      // the fly + what it wears (mirrored together)
 const bubble = document.getElementById("bubble") as HTMLDivElement;
 
-const POLL_MS = 60_000, PRICE_MS = 5 * 60_000, FRAME_MS = 33;
+const POLL_MS = 60_000, PRICE_MS = 5 * 60_000, FRAME_MS = 33, IDLE_TICK_MS = 250;
 const WALK_PX = 1.6, GRAVITY = 1.1;
 const REACTION_MS = 5_000, QUEUE_MAX = 6;
 
@@ -133,6 +133,13 @@ function setHome(at: number) {
   setPrefs({ homeX: at });
 }
 
+let tickTimer = 0;
+function wake(): void {
+  clearTimeout(tickTimer);
+  const busy = state === "falling" || state === "walking" || state === "held" || game !== null;
+  tickTimer = window.setTimeout(() => { tick(); wake(); }, busy ? FRAME_MS : IDLE_TICK_MS);
+}
+
 function tick() {
   const now = Date.now();
   nextReaction(now);
@@ -211,7 +218,7 @@ fly.addEventListener("pointerup", () => {
   if (!was) return;
   if (was.moved) {
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
-    else { state = "falling"; play("fall"); }
+    else { state = "falling"; play("fall"); wake(); }
     void measure();
     return;
   }
@@ -522,7 +529,11 @@ async function start() {
   const p = prefs(), day = daysTogether(p.born, Date.now());
   say(day === 0 ? t("hello") : t("missed", { name: p.name, day: day + 1 }), 6000);
 
-  setInterval(tick, FRAME_MS);
+  // Full rate only while something is actually moving: a fall needs its physics step, a walk its step,
+  // and a held fly follows the pointer. Idle, asleep, perched or away, tick only compares timestamps with
+  // the clock, so waking it four times a second instead of thirty looks identical and costs a fraction.
+  // wake() is there so a release can start a fall at once instead of waiting for the next idle tick.
+  wake();
   setInterval(() => { drawHit = null; }, 500);        // GIFs move on; the mask follows
   setTimeout(() => { void pollFlies(); void pollPrice(); }, 2000);
   // always asks to sign in, then for the fly (2026-11-13): the pet's window opens until both are done
