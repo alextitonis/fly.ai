@@ -137,8 +137,9 @@ def run(a) -> dict:
             ages.append(float((t - last_seen).mean()))
         if t >= next_print:
             next_print += 60
-            print(f"  t {t:5.0f} s  " + "  ".join(f"{d['m'].state[:6]:6s} {d['hw'].battery.level():.2f}" for d in fleet) +
-                  f"  age {ages[-1] if ages else 0:5.1f} s  wall {time.time() - wall0:.0f} s", flush=True)
+            states = "  ".join(f"{d['m'].state[:6]:6s} {f'{lvl:.2f}' if (lvl := d['hw'].battery.level()) is not None else '?'}"
+                               for d in fleet)
+            print(f"  t {t:5.0f} s  {states}  age {ages[-1] if ages else 0:5.1f} s  wall {time.time() - wall0:.0f} s", flush=True)
 
     first: dict[int, float] = {}
     reports = 0

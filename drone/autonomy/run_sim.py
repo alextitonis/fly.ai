@@ -187,7 +187,8 @@ def run(a, on_tick=None) -> dict:
             break
         if v.t >= next_print:
             next_print += 60
-            print(f"  t {v.t:5.0f} s  {m.state:7s} battery {hw.battery.level():.2f}  route {route.progress:.2f}  finds {len(rep.confirmed())}  "
+            lvl = hw.battery.level()
+            print(f"  t {v.t:5.0f} s  {m.state:7s} battery {f'{lvl:.2f}' if lvl is not None else '?'}  route {route.progress:.2f}  finds {len(rep.confirmed())}  "
                   f"err {err[-1] if err else 0:.1f} m  wall {time.time() - wall0:.0f} s", flush=True)
 
     finds = rep.confirmed()

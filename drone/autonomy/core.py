@@ -127,8 +127,9 @@ class Camera(ABC):
 
 class Battery(ABC):
     @abstractmethod
-    def level(self) -> float:
-        """0..1 of usable charge."""
+    def level(self) -> float | None:
+        """0..1 of usable charge, or None if the charge is unknown (no reading yet, or the reading is stale
+        or invalid). Callers must not read None as full: unknown never means charged."""
 
     @abstractmethod
     def charging(self) -> bool: ...

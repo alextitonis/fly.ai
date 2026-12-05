@@ -321,12 +321,23 @@ class MavGps(GpsSensor):
 
 
 class MavBattery(Battery):
+    STALE_MS = 2000             # SYS_STATUS streams at 2 Hz: four missed messages and the reading is stale
+
     def __init__(self, v: MavVehicle):
         self.v = v
 
-    def level(self) -> float:
+    def level(self) -> float | None:
+        """None when the charge is unknown: no SYS_STATUS yet, battery_remaining outside 0-100
+        (MAVLink's unknown sentinel is -1; a malformed or mis-scaled value above 100 is no
+        reading either), or the last SYS_STATUS is older than STALE_MS on the controller's clock
+        -- the same freshness rule height() uses for the rangefinder, scaled to SYS_STATUS's 2 Hz
+        stream. Unknown must never read as full: the mission gates takeoff on this and heads home
+        on it."""
         s = self.v.io.last.get("SYS_STATUS")
-        return 1.0 if s is None or s.battery_remaining < 0 else s.battery_remaining / 100.0
+        if (s is None or s.battery_remaining < 0 or s.battery_remaining > 100
+                or self.v.io.boot_ms - s.time_boot_ms > self.STALE_MS):
+            return None
+        return s.battery_remaining / 100.0
 
     def charging(self) -> bool:
         return self.v.parked

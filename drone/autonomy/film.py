@@ -383,11 +383,11 @@ class Director:
         by = H - pad - int(118 * k)
         d.rounded_rectangle([pad, by, pad + int(470 * k), H - pad], radius=int(16 * k), fill=(0, 0, 0, 165))
         bx0, bx1, bt = pad + int(24 * k), pad + int(330 * k), by + int(22 * k)
-        col = MINT if level > 0.3 else AMBER if level > 0.15 else RED
+        col = MINT if level is not None and level > 0.3 else AMBER if level is not None and level > 0.15 else RED
         d.rounded_rectangle([bx0, bt, bx1, bt + int(30 * k)], radius=int(6 * k), outline=(255, 255, 255, 200), width=max(1, int(2 * k)))
-        fill = bx0 + int(3 * k) + int((bx1 - bx0 - 6 * k) * max(0.0, level))
+        fill = bx0 + int(3 * k) + int((bx1 - bx0 - 6 * k) * max(0.0, level or 0.0))
         d.rounded_rectangle([bx0 + int(3 * k), bt + int(3 * k), max(bx0 + int(4 * k), fill), bt + int(27 * k)], radius=int(4 * k), fill=(*col, 255))
-        d.text((bx1 + int(14 * k), bt - int(4 * k)), f"{level * 100:3.0f}%", font=self.f_mid, fill=(255, 255, 255, 255))
+        d.text((bx1 + int(14 * k), bt - int(4 * k)), f"{level * 100:3.0f}%" if level is not None else "?", font=self.f_mid, fill=(255, 255, 255, 255))
         mm, ss = divmod(int(v.t), 60)
         d.text((bx0, bt + int(44 * k)), f"mission time {mm:02d}:{ss:02d}", font=self.f_small, fill=(215, 220, 218, 255))
         d.text((bx0 + int(250 * k), bt + int(44 * k)), f"» {speed:g}x", font=self.f_small, fill=(*MINT, 255))
