@@ -99,10 +99,15 @@ class TeamRoute(Route):
 
     # teammates' news
     def heard(self, msg: dict, t: float) -> None:
-        if msg.get("row") is not None:
-            self.claims[int(msg["row"])] = (int(msg["id"]), t)
+        row = msg.get("row")
+        if row is not None:
+            row = int(row)
+            if 0 <= row < len(self.rows):      # a teammate may fly different rows: ignore a foreign claim
+                self.claims[row] = (int(msg["id"]), t)
         for r, when in msg.get("done", []):
-            self.last_done[int(r)] = max(self.last_done[int(r)], float(when))
+            r = int(r)
+            if 0 <= r < len(self.rows):        # same: a done row outside our rows is not ours to mark
+                self.last_done[r] = max(self.last_done[r], float(when))
 
     def _claimed_by_other(self, r: int) -> bool:
         c = self.claims.get(r)
