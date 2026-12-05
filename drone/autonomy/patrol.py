@@ -28,6 +28,10 @@ class Lawnmower(Route):
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
         pts = []
         ys = np.arange(min(y0, y1) + swath / 2, max(y0, y1), swath)
+        if len(ys) == 0 and max(y0, y1) > min(y0, y1):
+            # Too narrow for even one row offset by half a swath: fly a single
+            # row down the middle instead of a route with no waypoints.
+            ys = np.array([(y0 + y1) / 2])
         for i, y in enumerate(ys):
             xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
             xs = np.append(xs, x1) if abs(xs[-1] - x1) > 1e-6 else xs
@@ -51,7 +55,9 @@ class Lawnmower(Route):
 
     @property
     def progress(self) -> float:
-        return self.laps + self.i / len(self.points)
+        # A degenerate (zero-height) rectangle has no waypoints at all;
+        # report 0 rather than dividing by zero.
+        return self.laps + (self.i / len(self.points) if self.points else 0.0)
 
     def remaining_length(self, here: np.ndarray) -> float:
         g = self.goal()
