@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the site's translations (docs/assets/i18n/): node scripts/i18n-check.mjs
+ * Checks the site’s translations (docs/assets/i18n/): node scripts/i18n-check.mjs
  *   - every language in LANGUAGES has a folder, and every English file exists in it
  *   - no key is missing or extra against English, and each string keeps English's {placeholders} and HTML tags
  *   - every key the pages and apps use (data-i18n*, t("...")) exists in English
@@ -44,6 +44,15 @@ for (const { code } of LANGUAGES) {
     let cur;
     try { cur = flatten(read(file)); } catch (e) { errors.push(`${code}/${ns}.json: ${e.message}`); continue; }
     const missing = Object.keys(en[ns]).filter((k) => !(k in cur) && !k.includes("#"));
+    // a plural/variant object whose forms are ALL missing is a missing key, not an
+    // optional form: e.g. tr lacks traderflies buzz.cat entirely, so no buzz.cat#*
+    // form exists there. A single missing form stays silent on purpose (ko/zh omit
+    // #one, which their plural rules never select; the runtime falls back to #other).
+    for (const k of Object.keys(en[ns])) {
+      if (!k.includes("#") || k in cur) continue;
+      const base = k.split("#")[0];
+      if (!Object.keys(cur).some((c) => c.split("#")[0] === base) && !missing.includes(base)) missing.push(base);
+    }
     if (missing.length) warnings.push(`${code}/${ns}.json: ${missing.length} missing: ${missing.slice(0, 8).join(", ")}${missing.length > 8 ? ", ..." : ""}`);
     for (const [k, v] of Object.entries(cur)) {
       const base = k.split("#")[0];
