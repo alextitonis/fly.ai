@@ -21,6 +21,31 @@ SEEDS = 6
 READOUT = ["DNp01", "DNp10", "DNa02", "DNg13", "MDN", "DNg100", "DNg11", "pIP10"]
 STIMULI = {"loom": ["LC4", "LPLC2"], "chase": ["LC10a"]}
 
+REGIMES = [(0.18, 1.5), (0.16, 1.5), (0.14, 3.0), (0.12, 4.0)]
+
+
+def parse_count(argv):
+    """Return the grid limit from ``argv`` (``None`` = run the whole grid).
+
+    The first argument, when present, must be a positive integer. A
+    non-positive or non-integer count is a usage error (exit 2): without
+    this, ``grid[: -1]`` silently runs all but the last setting and
+    ``grid[: 0]`` exits successfully having run nothing.
+    """
+    if len(argv) <= 1:
+        return None
+    try:
+        count = int(argv[1])
+    except ValueError:
+        print(f"usage: {argv[0]} [count]: count must be a positive integer",
+              file=sys.stderr)
+        raise SystemExit(2)
+    if count < 1:
+        print(f"usage: {argv[0]} [count]: count must be a positive integer",
+              file=sys.stderr)
+        raise SystemExit(2)
+    return count
+
 
 def side_array(brain):
     ann = feather.read_table(DATA / "raw" / "body-annotations-male-cns-v1.0-minconf-0.5.feather",
@@ -48,6 +73,7 @@ def run(brain, target, strength, readout, seed):
 
 
 def main():
+    count = parse_count(sys.argv)
     brain = FlyBrain()
     side = side_array(brain)
     ct = brain.cell_type
@@ -55,9 +81,7 @@ def main():
     readout = {k: v for k, v in readout.items() if len(v)}
     targets = {f"{name}_L": np.flatnonzero(np.isin(ct, types) & (side == "L")) for name, types in STIMULI.items()}
     print({k: len(v) for k, v in targets.items()})
-    regimes = [(0.18, 1.5), (0.16, 1.5), (0.14, 3.0), (0.12, 4.0)]
-    if len(sys.argv) > 1:
-        regimes = regimes[: int(sys.argv[1])]
+    regimes = REGIMES if count is None else REGIMES[:count]
     for tonic, gain in regimes:
         brain.tonic, brain.gain = tonic, gain
         base = [run(brain, None, 0, readout, seed) for seed in range(SEEDS)]
