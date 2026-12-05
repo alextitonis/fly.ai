@@ -136,7 +136,7 @@ function setHome(at: number) {
 let tickTimer = 0;
 function wake(): void {
   clearTimeout(tickTimer);
-  const busy = state === "falling" || state === "walking" || state === "held" || game !== null;
+  const busy = state === "falling" || state === "walking" || state === "held";
   tickTimer = window.setTimeout(() => { tick(); wake(); }, busy ? FRAME_MS : IDLE_TICK_MS);
 }
 
@@ -331,7 +331,7 @@ function onFront(w: Win | null) {
     // its window moved or went away: it buzzes off and falls to the ground
     perched = null;
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
-    else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); }
+    else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); wake(); }
   }
 }
 
