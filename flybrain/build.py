@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -41,16 +42,28 @@ def download_all(raw: Path) -> None:
         target = raw / name
         if target.exists():
             continue
-        partial = target.with_suffix(target.suffix + ".part")
+        # A unique temp file per download: two builds fetching the same
+        # table used to share one fixed `<name>.part` path, so the second
+        # build publishing first left the first with nothing to move.
         print(f"downloading {name}")
+        partial = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=raw, prefix=f"{name}.", suffix=".part",
+                                             delete=False) as tmp:
+                partial = Path(tmp.name)
 
-        def progress(blocks, block_size, total):
-            if total > 0:
-                print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
+            def progress(blocks, block_size, total):
+                if total > 0:
+                    print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
 
-        urllib.request.urlretrieve(url, partial, progress)
-        print()
-        partial.replace(target)
+            urllib.request.urlretrieve(url, partial, progress)
+            print()
+            partial.replace(target)
+        except OSError as e:
+            raise RuntimeError(f"could not download {name} from {url}: {e}") from e
+        finally:
+            if partial is not None:
+                partial.unlink(missing_ok=True)
 INHIBITORY = "gaba|glutamate|histamine"
 
 # Descending neurons (brain -> body commands) used as motor read-outs.
