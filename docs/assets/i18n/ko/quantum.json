@@ -14,7 +14,8 @@
     "validators": "Fly Validators",
     "agents": "모든 ERC-8004 에이전트",
     "erc": "ERC-8547",
-    "honest": "하지 않는 것"
+    "honest": "하지 않는 것",
+    "check": "기록 확인"
   },
   "vault": {
     "h": "Quantum Vault: 양자 컴퓨터가 깬다고 알려지지 않은 두 번째 키",
@@ -63,5 +64,84 @@
     "v1": "FlyLogRoots (플라이 일일 루트)",
     "v2": "FlyLogRootsV2 (검증자 고정)",
     "timelock": "30일 타임락 (업그레이드 관리)"
+  },
+  "check": {
+    "h": "직접 기록 확인하기",
+    "p1": "아무 Trader Fly(또는 에이전트)의 서명된 하루를 fly.ai에서 가져와 브라우저에서 직접 확인하세요. 아무것도 믿고 넘기지 않습니다. 그다음 잘못된 사본으로 어떤 단계가 잡아내는지 확인해 보세요.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 에이전트 ID",
+    "day": "날짜",
+    "cta": "확인",
+    "loading": "기록을 가져와 확인하는 중…",
+    "error": "확인할 수 없습니다: {why}",
+    "genuine": "진본: 모든 확인을 통과했습니다.",
+    "notGenuine": "진본 아님: {n}개 확인 실패.",
+    "wrongCopy": "잘못된 사본",
+    "tryLede": "잘못된 사본으로 시험해 보기:",
+    "t_trade": "거래 하나 바꾸기",
+    "t_signature": "서명 깨뜨리기",
+    "t_root": "루트 바꾸기",
+    "back": "실제 기록으로 돌아가기",
+    "raw": "확인한 내용 (거래 {n}건)",
+    "signedText": "서명된 텍스트",
+    "lines": "거래 줄",
+    "sig": "서명 (ML-DSA-65, 앞부분)",
+    "json": "원본 JSON 열기",
+    "ots": ".ots 증명",
+    "record": "기록",
+    "contract": "컨트랙트",
+    "sdk": "코드로 같은 확인: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (<code>--tamper trade</code> 추가), 또는 <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>의 <code>checkLog(await fetchLog(…))</code>.",
+    "c": {
+      "signature": "양자내성 서명",
+      "message": "서명된 텍스트",
+      "lines": "거래 줄",
+      "proof": "머클 증명",
+      "validators": "검증자",
+      "chain_flies": "체인 (FlyLogRoots)",
+      "chain_validated": "체인 (FlyLogRootsV2)",
+      "bitcoin": "비트코인 타임스탬프"
+    },
+    "d": {
+      "signature": {
+        "ok": "ML-DSA-65 서명이 플라이의 공개 키로 검증됩니다.",
+        "fail": "서명이 이 텍스트와 키에 맞지 않습니다.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "{who}, {day}, 거래 {n}건과 루트를 명시합니다.",
+        "fail": "서명된 텍스트가 이 기록의 id, 날짜, 건수, 루트와 맞지 않습니다.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "거래 줄의 해시가 서명된 루트와 같습니다.",
+        "fail": "거래 줄의 해시는 {got}이며 서명된 루트가 아닙니다.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "증명이 이 기록에서 그날의 루트로 이어집니다.",
+        "fail": "증명이 그날의 루트로 이어지지 않습니다.",
+        "wait": "그날의 루트가 아직 만들어지지 않았습니다."
+      },
+      "validators": {
+        "ok": "검증자 {n}명 중 {ok}명과 서버가 유효하다고 판단했습니다.",
+        "fail": "유효하지 않음: {why}",
+        "wait": "아직 확인 중입니다."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain에 이날의 루트가 있습니다.",
+        "fail": "체인에 다른 루트가 있습니다.",
+        "wait": "아직 고정되지 않았습니다."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain에 이날의 루트가 있습니다.",
+        "fail": "체인에 다른 루트가 있습니다.",
+        "wait": "아직 고정되지 않았습니다 (등록된 검증자 3명이 필요합니다)."
+      },
+      "bitcoin": {
+        "ok": "비트코인 블록 {height}에 있습니다.",
+        "fail": "",
+        "wait": "대기 중: 비트코인 타임스탬프는 하루가 끝난 몇 시간 뒤에 찍힙니다."
+      }
+    }
   }
 }

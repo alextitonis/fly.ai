@@ -14,7 +14,8 @@
     "validators": "Fly Validators",
     "agents": "Her ERC-8004 ajanı",
     "erc": "ERC-8547",
-    "honest": "Ne yapmaz"
+    "honest": "Ne yapmaz",
+    "check": "Kaydı kontrol et"
   },
   "vault": {
     "h": "Quantum Vault: kuantum bilgisayarların kırdığı bilinmeyen ikinci bir anahtar",
@@ -63,5 +64,84 @@
     "v1": "FlyLogRoots (sineklerin günlük kökleri)",
     "v2": "FlyLogRootsV2 (doğrulayıcı sabitlemeleri)",
     "timelock": "30 günlük timelock (güncellemeleri yönetir)"
+  },
+  "check": {
+    "h": "Bir kaydı kendin kontrol et",
+    "p1": "Herhangi bir Trader Fly'ın (ya da ajanın) imzalı gününü fly.ai'den çek ve burada, tarayıcında kontrol et: hiçbir şey güvene dayanmıyor. Sonra hangi adımın yakaladığını görmek için hatalı bir kopya dene.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 ajan kimliği",
+    "day": "Gün",
+    "cta": "Kontrol et",
+    "loading": "Kayıt çekiliyor ve kontrol ediliyor…",
+    "error": "Kontrol edilemedi: {why}",
+    "genuine": "Gerçek: tüm kontroller geçti.",
+    "notGenuine": "Gerçek değil: {n} kontrol başarısız.",
+    "wrongCopy": "Hatalı kopya",
+    "tryLede": "Hatalı bir kopya dene:",
+    "t_trade": "Bir işlemi değiştir",
+    "t_signature": "İmzayı boz",
+    "t_root": "Kökü değiştir",
+    "back": "Gerçek kayda dön",
+    "raw": "Neler kontrol edildi ({n} işlem)",
+    "signedText": "İmzalı metin",
+    "lines": "İşlem satırları",
+    "sig": "İmza (ML-DSA-65, ilk baytlar)",
+    "json": "Ham JSON'u aç",
+    "ots": ".ots kanıtı",
+    "record": "kayıt",
+    "contract": "kontrat",
+    "sdk": "Aynı kontroller koddan: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (<code>--tamper trade</code> ekle) ya da <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>'da <code>checkLog(await fetchLog(…))</code>.",
+    "c": {
+      "signature": "Kuantum sonrası imza",
+      "message": "İmzalı metin",
+      "lines": "İşlem satırları",
+      "proof": "Merkle kanıtı",
+      "validators": "Doğrulayıcılar",
+      "chain_flies": "Zincirde (FlyLogRoots)",
+      "chain_validated": "Zincirde (FlyLogRootsV2)",
+      "bitcoin": "Bitcoin zaman damgası"
+    },
+    "d": {
+      "signature": {
+        "ok": "ML-DSA-65 imzası sineğin yayımlanan anahtarıyla doğrulanıyor.",
+        "fail": "İmza bu metin ve anahtarla eşleşmiyor.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "{who}, {day}, {n} işlem ve kökü belirtiyor.",
+        "fail": "İmzalı metin bu kaydın kimliği, günü, sayısı ya da köküyle eşleşmiyor.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "İşlem satırlarının hash'i imzalı köke eşit.",
+        "fail": "Satırların hash'i {got}, imzalı kök değil.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "Kanıt bu kayıttan günün köküne gidiyor.",
+        "fail": "Kanıt günün köküne gitmiyor.",
+        "wait": "Günün kökü henüz oluşmadı."
+      },
+      "validators": {
+        "ok": "{n} doğrulayıcıdan {ok} tanesi ve sunucu geçerli buldu.",
+        "fail": "Geçersiz bulundu: {why}",
+        "wait": "Hâlâ kontrol ediliyor."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain bu günün kökünü tutuyor.",
+        "fail": "Zincir farklı bir kök tutuyor.",
+        "wait": "Henüz orada sabitlenmedi."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain bu günün kökünü tutuyor.",
+        "fail": "Zincir farklı bir kök tutuyor.",
+        "wait": "Henüz orada sabitlenmedi (3 kayıtlı doğrulayıcı gerekiyor)."
+      },
+      "bitcoin": {
+        "ok": "Bitcoin bloğu {height} içinde.",
+        "fail": "",
+        "wait": "Bekliyor: Bitcoin zaman damgası gün kapandıktan birkaç saat sonra gelir."
+      }
+    }
   }
 }

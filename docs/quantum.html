@@ -49,6 +49,22 @@
   .pq-addr { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 8px 16px; font-size: 14px; }
   .pq-addr a { font-family: "JetBrains Mono", monospace; word-break: break-all; }
   @media (max-width: 640px) { .pq-addr { grid-template-columns: 1fr; } }
+  .pq-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
+  .pq-form input, .pq-form select { background: var(--panel, #111); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; }
+  .pq-form #pq-id { width: 110px; }
+  .pq-result { margin-top: 8px; }
+  .pq-verdict { font-weight: 600; padding: 10px 14px; border-radius: 12px; margin: 8px 0; display: flex; gap: 10px; align-items: center; }
+  .pq-verdict.good { background: rgba(80, 220, 160, .12); border: 1px solid rgba(80, 220, 160, .5); }
+  .pq-verdict.bad { background: rgba(255, 80, 80, .12); border: 1px solid rgba(255, 80, 80, .55); }
+  .pq-tag { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: rgba(255, 80, 80, .25); }
+  .pq-checks { list-style: none; padding: 0 !important; margin: 6px 0 !important; }
+  .pq-checks li { display: grid; grid-template-columns: minmax(190px, 240px) 1fr; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); margin: 0 !important; }
+  .pq-checks li.ok b { color: #50dca0; } .pq-checks li.fail b { color: #ff6b6b; } .pq-checks li.wait b { color: #c9a24a; }
+  .pq-checks li.fail { background: rgba(255, 80, 80, .06); }
+  .pq-raw pre { white-space: pre-wrap; word-break: break-all; font-family: "JetBrains Mono", monospace; font-size: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .pq-raw .hl, .pq-raw pre.hl { background: rgba(255, 80, 80, .22); }
+  .pq-tamper { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  @media (max-width: 640px) { .pq-checks li { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -62,6 +78,7 @@
     <div class="pq-toc">
       <a href="#vault" data-i18n="quantum.toc.vault">Quantum Vault</a>
       <a href="#logs" data-i18n="quantum.toc.logs">Signed trade logs</a>
+      <a href="#check" data-i18n="quantum.toc.check">Check a log</a>
       <a href="#validators" data-i18n="quantum.toc.validators">Fly Validators</a>
       <a href="#agents" data-i18n="quantum.toc.agents">Any ERC-8004 agent</a>
       <a href="#erc" data-i18n="quantum.toc.erc">ERC-8547</a>
@@ -88,6 +105,28 @@
       <h2 data-i18n-html="quantum.logs.h">Every Trader Fly signs its trades</h2>
       <p data-i18n-html="quantum.logs.p1">Each day, every fly that traded signs its log with its own <b>ML-DSA-65</b> key (NIST FIPS 204): every trade, with its transaction. The lines go into a Merkle tree, and the day's root is anchored on Robinhood Chain.</p>
       <p data-i18n-html="quantum.logs.p2">Nobody can change a fly's record afterwards, not even us, without it showing. Tap <b>Quantum-signed</b> on any fly's page to check its log yourself, in your browser.</p>
+    </div>
+    <div class="card pad" id="check">
+      <h2 data-i18n="quantum.check.h">Check a log yourself</h2>
+      <p data-i18n="quantum.check.p1">Pull any Trader Fly's (or agent's) signed day from fly.ai and check it here, in your browser: nothing is taken on trust. Then try a wrong copy to see exactly which check catches it.</p>
+      <form id="pq-form" class="pq-form">
+        <select id="pq-kind" class="tf-input" aria-label="Kind">
+          <option value="fly" data-i18n="quantum.check.kind_fly">Trader Fly #</option>
+          <option value="agent" data-i18n="quantum.check.kind_agent">ERC-8004 agent id</option>
+        </select>
+        <input id="pq-id" type="number" min="0" value="615" required aria-label="Number">
+        <label><span data-i18n="quantum.check.day">Day</span> <input id="pq-day" type="date" required></label>
+        <button class="btn red" type="submit" data-i18n="quantum.check.cta">Check</button>
+      </form>
+      <div id="pq-result" class="pq-result" aria-live="polite"></div>
+      <div id="pq-tamper" class="pq-tamper" hidden>
+        <span data-i18n="quantum.check.tryLede">Try a wrong copy:</span>
+        <button class="btn" type="button" id="pq-t-trade" data-i18n="quantum.check.t_trade">Change one trade</button>
+        <button class="btn" type="button" id="pq-t-signature" data-i18n="quantum.check.t_signature">Break the signature</button>
+        <button class="btn" type="button" id="pq-t-root" data-i18n="quantum.check.t_root">Swap the root</button>
+        <button class="btn red" type="button" id="pq-back" hidden data-i18n="quantum.check.back">Back to the real log</button>
+      </div>
+      <p class="fine" data-i18n-html="quantum.check.sdk">Same checks from code: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (add <code>--tamper trade</code>), or <code>checkLog(await fetchLog(…))</code> in the <a href="https://github.com/alextitonis/flyai-sdk" target="_blank" rel="noopener">SDK</a>.</p>
     </div>
     <div class="card pad" id="validators">
       <h2 data-i18n-html="quantum.validators.h">Fly Validators: miners check every log</h2>
@@ -147,5 +186,6 @@
 <script src="assets/site.js"></script>
 <script src="assets/nav.js?v=20261206a"></script>
 <script type="module" src="assets/i18n/page.js"></script>
+<script type="module" src="assets/logcheck.js"></script>
 </body>
 </html>

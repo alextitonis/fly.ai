@@ -14,7 +14,8 @@
     "validators": "Fly Validators",
     "agents": "Any ERC-8004 agent",
     "erc": "ERC-8547",
-    "honest": "What it doesn't do"
+    "honest": "What it doesn't do",
+    "check": "Check a log"
   },
   "vault": {
     "h": "Quantum Vault: a second key that quantum computers aren't known to break",
@@ -63,5 +64,84 @@
     "v1": "FlyLogRoots (daily fly roots)",
     "v2": "FlyLogRootsV2 (validator anchors)",
     "timelock": "30-day timelock (owns the upgrades)"
+  },
+  "check": {
+    "h": "Check a log yourself",
+    "p1": "Pull any Trader Fly's (or agent's) signed day from fly.ai and check it here, in your browser: nothing is taken on trust. Then try a wrong copy to see exactly which check catches it.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 agent id",
+    "day": "Day",
+    "cta": "Check",
+    "loading": "Pulling the log and checking…",
+    "error": "Couldn't check it: {why}",
+    "genuine": "Genuine: every check passed.",
+    "notGenuine": "Not genuine: {n} check(s) failed.",
+    "wrongCopy": "Wrong copy",
+    "tryLede": "Try a wrong copy:",
+    "t_trade": "Change one trade",
+    "t_signature": "Break the signature",
+    "t_root": "Swap the root",
+    "back": "Back to the real log",
+    "raw": "What was checked ({n} trades)",
+    "signedText": "Signed text",
+    "lines": "Trade lines",
+    "sig": "Signature (ML-DSA-65, first bytes)",
+    "json": "Open the raw JSON",
+    "ots": ".ots proof",
+    "record": "record",
+    "contract": "contract",
+    "sdk": "Same checks from code: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (add <code>--tamper trade</code>), or <code>checkLog(await fetchLog(…))</code> in the <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>.",
+    "c": {
+      "signature": "Post-quantum signature",
+      "message": "Signed text",
+      "lines": "Trade lines",
+      "proof": "Merkle proof",
+      "validators": "Validators",
+      "chain_flies": "On chain (FlyLogRoots)",
+      "chain_validated": "On chain (FlyLogRootsV2)",
+      "bitcoin": "Bitcoin timestamp"
+    },
+    "d": {
+      "signature": {
+        "ok": "The ML-DSA-65 signature verifies with the fly's published key.",
+        "fail": "The signature doesn't match this text and key.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "It names {who}, {day}, {n} trades and the root.",
+        "fail": "The signed text doesn't match this log's id, day, count or root.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "The trade lines hash to the signed root.",
+        "fail": "The lines hash to {got}, not the signed root.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "The proof leads from this log to the day's root.",
+        "fail": "The proof doesn't lead to the day's root.",
+        "wait": "The day's root isn't made yet."
+      },
+      "validators": {
+        "ok": "{ok} of {n} validators and the server found it valid.",
+        "fail": "Found invalid: {why}",
+        "wait": "Still being checked."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain holds this day's root.",
+        "fail": "The chain holds a different root.",
+        "wait": "Not anchored there yet."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain holds this day's root.",
+        "fail": "The chain holds a different root.",
+        "wait": "Not anchored there yet (it needs 3 registered validators)."
+      },
+      "bitcoin": {
+        "ok": "In Bitcoin block {height}.",
+        "fail": "",
+        "wait": "Pending: the Bitcoin timestamp comes a few hours after the day closes."
+      }
+    }
   }
 }

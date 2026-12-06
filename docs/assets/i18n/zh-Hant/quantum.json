@@ -14,7 +14,8 @@
     "validators": "Fly Validators",
     "agents": "任何 ERC-8004 代理",
     "erc": "ERC-8547",
-    "honest": "它不做什麼"
+    "honest": "它不做什麼",
+    "check": "檢查記錄"
   },
   "vault": {
     "h": "量子金庫：第二把目前未知會被量子電腦破解的鑰匙",
@@ -63,5 +64,84 @@
     "v1": "FlyLogRoots（蒼蠅每日根）",
     "v2": "FlyLogRootsV2（驗證者錨定）",
     "timelock": "30 天時間鎖（管理升級）"
+  },
+  "check": {
+    "h": "自己檢查一份記錄",
+    "p1": "從 fly.ai 拉取任意 Trader Fly（或代理）某天的簽名記錄，在你的瀏覽器裡檢查：不需要信任任何人。然後試試一份被竄改的副本，看看是哪一步發現了問題。",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 代理 ID",
+    "day": "日期",
+    "cta": "檢查",
+    "loading": "正在拉取記錄並檢查…",
+    "error": "無法檢查：{why}",
+    "genuine": "真實：所有檢查都通過。",
+    "notGenuine": "不真實：{n} 項檢查失敗。",
+    "wrongCopy": "竄改副本",
+    "tryLede": "試試竄改副本：",
+    "t_trade": "改一筆交易",
+    "t_signature": "破壞簽名",
+    "t_root": "替換根",
+    "back": "回到真實記錄",
+    "raw": "檢查了什麼（{n} 筆交易）",
+    "signedText": "簽名文字",
+    "lines": "交易行",
+    "sig": "簽名（ML-DSA-65，前幾個位元組）",
+    "json": "開啟原始 JSON",
+    "ots": ".ots 證明",
+    "record": "記錄",
+    "contract": "合約",
+    "sdk": "用程式碼做同樣的檢查：<code>flyai-agent-log check --fly 615 --day 2026-12-04</code>（加 <code>--tamper trade</code>），或在 <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a> 中使用 <code>checkLog(await fetchLog(…))</code>。",
+    "c": {
+      "signature": "抗量子簽名",
+      "message": "簽名文字",
+      "lines": "交易行",
+      "proof": "默克爾證明",
+      "validators": "驗證者",
+      "chain_flies": "鏈上（FlyLogRoots）",
+      "chain_validated": "鏈上（FlyLogRootsV2）",
+      "bitcoin": "比特幣時間戳"
+    },
+    "d": {
+      "signature": {
+        "ok": "ML-DSA-65 簽名可用蒼蠅公布的公鑰驗證。",
+        "fail": "簽名與這段文字和金鑰不符。",
+        "wait": ""
+      },
+      "message": {
+        "ok": "它寫明了 {who}、{day}、{n} 筆交易和根。",
+        "fail": "簽名文字與這份記錄的 id、日期、數量或根不符。",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "交易行的雜湊等於簽名的根。",
+        "fail": "交易行的雜湊是 {got}，不是簽名的根。",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "證明從這份記錄通向當天的根。",
+        "fail": "證明沒有通向當天的根。",
+        "wait": "當天的根還沒產生。"
+      },
+      "validators": {
+        "ok": "{n} 位驗證者中有 {ok} 位和伺服器認為有效。",
+        "fail": "判定無效：{why}",
+        "wait": "仍在檢查中。"
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain 上保存著這一天的根。",
+        "fail": "鏈上保存的是另一個根。",
+        "wait": "那裡還沒有錨定。"
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain 上保存著這一天的根。",
+        "fail": "鏈上保存的是另一個根。",
+        "wait": "那裡還沒有錨定（需要 3 位已註冊的驗證者）。"
+      },
+      "bitcoin": {
+        "ok": "在比特幣區塊 {height} 中。",
+        "fail": "",
+        "wait": "等待中：比特幣時間戳會在一天結束後幾小時內完成。"
+      }
+    }
   }
 }

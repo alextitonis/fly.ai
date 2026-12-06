@@ -14,7 +14,8 @@
     "validators": "Fly Validators",
     "agents": "Cualquier agente ERC-8004",
     "erc": "ERC-8547",
-    "honest": "Lo que no hace"
+    "honest": "Lo que no hace",
+    "check": "Revisar un registro"
   },
   "vault": {
     "h": "Quantum Vault: una segunda clave que no se sabe que las computadoras cuánticas puedan romper",
@@ -63,5 +64,84 @@
     "v1": "FlyLogRoots (raíces diarias de las moscas)",
     "v2": "FlyLogRootsV2 (anclajes de validadores)",
     "timelock": "Timelock de 30 días (controla las actualizaciones)"
+  },
+  "check": {
+    "h": "Revisa un registro tú mismo",
+    "p1": "Trae el día firmado de cualquier Trader Fly (o agente) desde fly.ai y revísalo aquí, en tu navegador: no se da nada por hecho. Luego prueba una copia alterada para ver qué paso la detecta.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ID de agente ERC-8004",
+    "day": "Día",
+    "cta": "Revisar",
+    "loading": "Trayendo el registro y revisando…",
+    "error": "No se pudo revisar: {why}",
+    "genuine": "Auténtico: todas las comprobaciones pasaron.",
+    "notGenuine": "No auténtico: {n} comprobación(es) fallaron.",
+    "wrongCopy": "Copia alterada",
+    "tryLede": "Prueba una copia alterada:",
+    "t_trade": "Cambiar una operación",
+    "t_signature": "Romper la firma",
+    "t_root": "Cambiar la raíz",
+    "back": "Volver al registro real",
+    "raw": "Qué se revisó ({n} operaciones)",
+    "signedText": "Texto firmado",
+    "lines": "Líneas de operaciones",
+    "sig": "Firma (ML-DSA-65, primeros bytes)",
+    "json": "Abrir el JSON original",
+    "ots": "prueba .ots",
+    "record": "registro",
+    "contract": "contrato",
+    "sdk": "Las mismas comprobaciones desde código: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (añade <code>--tamper trade</code>), o <code>checkLog(await fetchLog(…))</code> en el <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>.",
+    "c": {
+      "signature": "Firma poscuántica",
+      "message": "Texto firmado",
+      "lines": "Líneas de operaciones",
+      "proof": "Prueba de Merkle",
+      "validators": "Validadores",
+      "chain_flies": "En la cadena (FlyLogRoots)",
+      "chain_validated": "En la cadena (FlyLogRootsV2)",
+      "bitcoin": "Sello de tiempo en Bitcoin"
+    },
+    "d": {
+      "signature": {
+        "ok": "La firma ML-DSA-65 se verifica con la clave publicada de la mosca.",
+        "fail": "La firma no coincide con este texto y clave.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "Nombra a {who}, {day}, {n} operaciones y la raíz.",
+        "fail": "El texto firmado no coincide con el id, día, cantidad o raíz de este registro.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "Las líneas dan como hash la raíz firmada.",
+        "fail": "Las líneas dan {got}, no la raíz firmada.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "La prueba lleva de este registro a la raíz del día.",
+        "fail": "La prueba no lleva a la raíz del día.",
+        "wait": "La raíz del día aún no está hecha."
+      },
+      "validators": {
+        "ok": "{ok} de {n} validadores y el servidor lo encontraron válido.",
+        "fail": "Encontrado inválido: {why}",
+        "wait": "Aún se está revisando."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain guarda la raíz de este día.",
+        "fail": "La cadena guarda otra raíz.",
+        "wait": "Aún no anclado ahí."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain guarda la raíz de este día.",
+        "fail": "La cadena guarda otra raíz.",
+        "wait": "Aún no anclado ahí (necesita 3 validadores registrados)."
+      },
+      "bitcoin": {
+        "ok": "En el bloque de Bitcoin {height}.",
+        "fail": "",
+        "wait": "Pendiente: el sello en Bitcoin llega unas horas después de cerrar el día."
+      }
+    }
   }
 }

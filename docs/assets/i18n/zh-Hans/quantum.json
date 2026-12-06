@@ -14,7 +14,8 @@
     "validators": "Fly Validators",
     "agents": "任何 ERC-8004 代理",
     "erc": "ERC-8547",
-    "honest": "它不做什么"
+    "honest": "它不做什么",
+    "check": "检查记录"
   },
   "vault": {
     "h": "量子金库：第二把目前未知会被量子计算机破解的钥匙",
@@ -63,5 +64,84 @@
     "v1": "FlyLogRoots（苍蝇每日根）",
     "v2": "FlyLogRootsV2（验证者锚定）",
     "timelock": "30 天时间锁（管理升级）"
+  },
+  "check": {
+    "h": "自己检查一份记录",
+    "p1": "从 fly.ai 拉取任意 Trader Fly（或代理）某天的签名记录，在你的浏览器里检查：不需要信任任何人。然后试试一份被篡改的副本，看看是哪一步发现了问题。",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 代理 ID",
+    "day": "日期",
+    "cta": "检查",
+    "loading": "正在拉取记录并检查…",
+    "error": "无法检查：{why}",
+    "genuine": "真实：所有检查都通过。",
+    "notGenuine": "不真实：{n} 项检查失败。",
+    "wrongCopy": "篡改副本",
+    "tryLede": "试试篡改副本：",
+    "t_trade": "改一笔交易",
+    "t_signature": "破坏签名",
+    "t_root": "替换根",
+    "back": "回到真实记录",
+    "raw": "检查了什么（{n} 笔交易）",
+    "signedText": "签名文本",
+    "lines": "交易行",
+    "sig": "签名（ML-DSA-65，前几个字节）",
+    "json": "打开原始 JSON",
+    "ots": ".ots 证明",
+    "record": "记录",
+    "contract": "合约",
+    "sdk": "用代码做同样的检查：<code>flyai-agent-log check --fly 615 --day 2026-12-04</code>（加 <code>--tamper trade</code>），或在 <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a> 中使用 <code>checkLog(await fetchLog(…))</code>。",
+    "c": {
+      "signature": "抗量子签名",
+      "message": "签名文本",
+      "lines": "交易行",
+      "proof": "默克尔证明",
+      "validators": "验证者",
+      "chain_flies": "链上（FlyLogRoots）",
+      "chain_validated": "链上（FlyLogRootsV2）",
+      "bitcoin": "比特币时间戳"
+    },
+    "d": {
+      "signature": {
+        "ok": "ML-DSA-65 签名可用苍蝇公布的公钥验证。",
+        "fail": "签名与这段文本和密钥不匹配。",
+        "wait": ""
+      },
+      "message": {
+        "ok": "它写明了 {who}、{day}、{n} 笔交易和根。",
+        "fail": "签名文本与这份记录的 id、日期、数量或根不匹配。",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "交易行的哈希等于签名的根。",
+        "fail": "交易行的哈希是 {got}，不是签名的根。",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "证明从这份记录通向当天的根。",
+        "fail": "证明没有通向当天的根。",
+        "wait": "当天的根还没生成。"
+      },
+      "validators": {
+        "ok": "{n} 位验证者中有 {ok} 位和服务器认为有效。",
+        "fail": "判定无效：{why}",
+        "wait": "仍在检查中。"
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain 上保存着这一天的根。",
+        "fail": "链上保存的是另一个根。",
+        "wait": "那里还没有锚定。"
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain 上保存着这一天的根。",
+        "fail": "链上保存的是另一个根。",
+        "wait": "那里还没有锚定（需要 3 位已注册的验证者）。"
+      },
+      "bitcoin": {
+        "ok": "在比特币区块 {height} 中。",
+        "fail": "",
+        "wait": "等待中：比特币时间戳会在一天结束后几小时内完成。"
+      }
+    }
   }
 }
