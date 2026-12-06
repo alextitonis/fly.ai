@@ -3047,7 +3047,9 @@
       "mStepAway": "Paso 1 de 3: confirma el pago en {chain}",
       "mStepAwayWait": "Moviéndolo a Robinhood Chain (normalmente menos de un minuto)...",
       "mMaxNow": "Es lo máximo que puedes comprar ahora ({n}).",
-      "newTag": "Nuevo"
+      "newTag": "Nuevo",
+      "errNotYet": "Esta caja se compró después del sorteo: su premio se está sorteando, lista para abrir en ~30 minutos.",
+      "errUnderfunded": "El premio de esta caja se está recargando. Inténtalo de nuevo en un rato."
     },
     "tier": {
       "Jackpot": "Premio mayor",

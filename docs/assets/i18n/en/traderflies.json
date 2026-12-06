@@ -3069,7 +3069,9 @@
       "mStepAway": "Step 1 of 3: confirm the payment on {chain}",
       "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)...",
       "mMaxNow": "That's the most you can buy right now ({n}).",
-      "newTag": "New"
+      "newTag": "New",
+      "errNotYet": "This box was bought after the draw: its prize is being drawn, ready to open within ~30 minutes.",
+      "errUnderfunded": "The prize for this box is being topped up. Try again in a little while."
     },
     "tier": {
       "Jackpot": "Jackpot",

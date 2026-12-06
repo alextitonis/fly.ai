@@ -3045,7 +3045,9 @@
       "mStepAway": "1/3단계: {chain}에서 결제를 확인하세요",
       "mStepAwayWait": "Robinhood Chain으로 옮기는 중 (보통 1분 이내)...",
       "mMaxNow": "지금 살 수 있는 최대 수량입니다 ({n}개).",
-      "newTag": "NEW"
+      "newTag": "NEW",
+      "errNotYet": "이 박스는 추첨 이후에 구매되었습니다. 상품을 추첨 중이며 약 30분 안에 열 수 있습니다.",
+      "errUnderfunded": "이 박스의 상품을 채우는 중입니다. 잠시 후 다시 시도하세요."
     },
     "tier": {
       "Jackpot": "잭팟",

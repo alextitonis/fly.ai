@@ -3045,7 +3045,9 @@
       "mStepAway": "第 1/3 步：在 {chain} 上确认付款",
       "mStepAwayWait": "正在转到 Robinhood Chain（通常不到一分钟）...",
       "mMaxNow": "这是你现在最多能买的数量（{n}）。",
-      "newTag": "新"
+      "newTag": "新",
+      "errNotYet": "这个盒子是在抽奖之后买的：它的奖品正在抽取，约 30 分钟内可以打开。",
+      "errUnderfunded": "这个盒子的奖品正在补充。请稍后再试。"
     },
     "tier": {
       "Jackpot": "头奖",

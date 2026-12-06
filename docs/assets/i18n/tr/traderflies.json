@@ -3047,7 +3047,9 @@
       "mStepAway": "Adım 1/3: {chain} üzerinde ödemeyi onayla",
       "mStepAwayWait": "Robinhood Chain'e aktarılıyor (genelde bir dakikadan az)...",
       "mMaxNow": "Şu an alabileceğin en fazla bu ({n}).",
-      "newTag": "Yeni"
+      "newTag": "Yeni",
+      "errNotYet": "Bu kutu çekilişten sonra alındı: ödülü çekiliyor, ~30 dakika içinde açılabilir.",
+      "errUnderfunded": "Bu kutunun ödülü dolduruluyor. Biraz sonra tekrar dene."
     },
     "tier": {
       "Jackpot": "Büyük ikramiye",
