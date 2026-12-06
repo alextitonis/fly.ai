@@ -1,5 +1,6 @@
 """pytest tests/test_sleep.py -q -- flybrain.sleep: no forgetting across contexts, the gate, memory, heads."""
 import numpy as np
+import pytest
 
 from flybrain.reservoir import fit_ridge
 from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
@@ -89,3 +90,39 @@ def test_experts_predict_multi_output_and_empty_batches():
 
     pred_empty = s.predict(Xs[:0], [])
     assert pred_empty.shape == (0, 2)
+
+
+@pytest.mark.parametrize(
+    "held_out",
+    [np.zeros(5), np.r_[np.full(6, 0.5), np.full(5, 10.0)]],
+    ids=["one-block", "two-uneven-blocks"],
+)
+def test_gate_refuses_a_recent_regression_on_a_small_holdout(held_out):
+    # The second case has a positive mean block delta but worse MSE over all 11 rows.
+    learner = RidgeHeads()
+    n_val = len(held_out)
+    X = np.zeros((4 * n_val, 1))
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(len(X))))
+    s.wake(X, np.r_[np.full(3 * n_val, 10.0), held_out])
+
+    gate = s.sleep()["chains"]["all"]
+
+    assert gate["recent"]["blocks"] == n_val // 5
+    assert gate["recent"]["p_worse"] is None
+    assert gate["accepted"] is False
+    assert gate["why"] == ["worse on tonight's held-out rows"]
+    np.testing.assert_allclose(s.predict(X[-n_val:]), 0)
+
+
+def test_gate_accepts_a_recent_improvement_on_a_small_holdout():
+    learner = RidgeHeads()
+    X = np.zeros((20, 1))
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(len(X))))
+    s.wake(X, np.full(len(X), 10.0))
+
+    gate = s.sleep()["chains"]["all"]
+
+    assert gate["recent"]["blocks"] == 1
+    assert gate["recent"]["p_worse"] is None
+    assert gate["accepted"] is True
+    np.testing.assert_allclose(s.predict(X[-5:]), 10)

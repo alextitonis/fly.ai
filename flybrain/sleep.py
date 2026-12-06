@@ -281,10 +281,14 @@ class Sleeper:
         out = {"mode": "prune" if prune else "consolidate", "rehearsal": int(0 if rX is None else len(rX))}
         why = []
         if n_val:
-            d = dream(_blocks(self.metric, yv, self.learner.predict(cand, Xv), self.learner.predict(cur, Xv), self.blocks),
-                      seed=self.seed + self.nights)
+            candidate_pred = self.learner.predict(cand, Xv)
+            current_pred = self.learner.predict(cur, Xv)
+            d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
             out["recent"] = d
-            if d["p_worse"] is not None and d["p_worse"] >= self.p_worse:
+            if d["p_worse"] is None:
+                if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
+                    why.append("worse on tonight's held-out rows")
+            elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
         # forgetting is checked per context: a gain on one never pays for a loss on another
         out["old"] = {}
