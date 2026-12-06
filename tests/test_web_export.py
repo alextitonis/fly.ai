@@ -169,3 +169,21 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_cleanup_removes_only_numbered_weight_parts(brain_dir, tmp_path):
+    out_dir = tmp_path / "web"
+    out_dir.mkdir()
+    calibration = out_dir / "weights.calibration.bin"
+    backup = out_dir / "weights-backup.bin"
+    stale_part = out_dir / "weights.99.bin"
+    calibration.write_bytes(b"calibration data")
+    backup.write_bytes(b"previous release backup")
+    stale_part.write_bytes(b"stale generated part")
+
+    info = export_web(out_dir, data=brain_dir)
+
+    assert info["parts"] == ["weights.0.bin"]
+    assert not stale_part.exists()
+    assert calibration.read_bytes() == b"calibration data"
+    assert backup.read_bytes() == b"previous release backup"
