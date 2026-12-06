@@ -56,7 +56,7 @@ from .run_sim import MATCH, ScoredReporter  # noqa: E402
 from .sim_backend import (HERE, PatrolWorld, SimBattery, SimBeacon, SimDock, SimDownCamera, SimGps, SimMotion, SimPadFinder,  # noqa: E402
                           SimTruthDetector, SimVehicle, _footprint)
 from .steer import PlainSteer  # noqa: E402
-from .team import LAYER, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets  # noqa: E402
+from .team import LAYER, PAD_GAP, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets  # noqa: E402
 
 OUT = HERE / "runs" / "autonomy" / "team"
 CLEAR_STATION = 4.0
@@ -66,7 +66,8 @@ TOO_CLOSE = 1.0
 
 def build(i: int, a, offsets, bus: SimBus | None):
     forest = sim_backend.forest
-    forest.CLEAR = CLEAR_STATION
+    far = max(float(np.hypot(*o)) for o in offsets)
+    forest.CLEAR = CLEAR_STATION if len(offsets) <= 6 else far + PAD_GAP     # 7+ pads reach past the 4 m clearing
     world = PatrolWorld(a.seed)
     world.home = forest.START + offsets[i]
     v = SimVehicle(world)
@@ -137,8 +138,9 @@ def run(a) -> dict:
             ages.append(float((t - last_seen).mean()))
         if t >= next_print:
             next_print += 60
-            print(f"  t {t:5.0f} s  " + "  ".join(f"{d['m'].state[:6]:6s} {d['hw'].battery.level():.2f}" for d in fleet) +
-                  f"  age {ages[-1] if ages else 0:5.1f} s  wall {time.time() - wall0:.0f} s", flush=True)
+            states = "  ".join(f"{d['m'].state[:6]:6s} {f'{lvl:.2f}' if (lvl := d['hw'].battery.level()) is not None else '?'}"
+                               for d in fleet)
+            print(f"  t {t:5.0f} s  {states}  age {ages[-1] if ages else 0:5.1f} s  wall {time.time() - wall0:.0f} s", flush=True)
 
     first: dict[int, float] = {}
     reports = 0
@@ -186,6 +188,8 @@ def main() -> None:
     ap.add_argument("--name", default=None)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    if a.drones < 1:
+        ap.error(f"--drones must be at least 1, not {a.drones}")
     a.name = a.name or f"{a.mode}{'_down' if a.down else ''}{a.drones}_{a.seed}"
     res = run(a)
     out = OUT / (a.out or "") / f"{a.name}.json"

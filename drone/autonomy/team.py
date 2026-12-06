@@ -32,8 +32,15 @@ LAYER = 1.5         # m between drones' patrol heights
 
 
 def pad_offsets(n: int) -> list[np.ndarray]:
-    """Pads on the station, from the station's origin (the first pad)."""
-    grid = [(0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2)]
+    """Pads on the station, from the station's origin (the first pad). Square shells: shell m adds (m, 0), (0, m),
+    (m, 1), (1, m), ... (m, m), so the first six are the old (0,0) (1,0) (0,1) (1,1) (2,0) (0,2) in that order and a
+    bigger fleet keeps going instead of running off a fixed list (#199)."""
+    if n < 1:
+        raise ValueError(f"a fleet needs at least one drone, not {n}")
+    grid, m = [(0, 0)], 1
+    while len(grid) < n:
+        grid += [(m, 0), (0, m)] + [p for i in range(1, m) for p in ((m, i), (i, m))] + [(m, m)]
+        m += 1
     return [PAD_GAP * np.array(grid[i], float) for i in range(n)]
 
 
@@ -234,7 +241,10 @@ class TeamAgent:
                 if self.route is not None:
                     self.route.heard(msg, t)
                 if self.rep is not None:
-                    self.rep.known += [tuple(f) for f in msg.get("finds", [])]
+                    for f in msg.get("finds", []):
+                        f = tuple(f)
+                        if f not in self.rep.known:      # teammates re-carry their last 10 finds twice a second:
+                            self.rep.known.append(f)     # a find already told is recorded once, not once per broadcast
         p = self.m.pose
         me_xy = p.xy + self.offset
         hold = False
@@ -250,8 +260,9 @@ class TeamAgent:
             self.route.leave()
         if self.link is not None and t >= self.next:
             self.next = t + self.every
+            lvl = self.m.hw.battery.level()
             msg = {"id": self.me, "t": round(t, 2), "xy": [round(float(me_xy[0]), 2), round(float(me_xy[1]), 2)], "z": round(p.z, 2),
-                   "state": self.m.state, "battery": round(self.m.hw.battery.level(), 3)}
+                   "state": self.m.state, "battery": round(lvl, 3) if lvl is not None else None}
             if self.route is not None:
                 msg["row"] = self.route.row if self.m.state == "PATROL" else None
                 msg["done"] = [[r, round(w, 1)] for r, w in self.route.just_done[-6:]]

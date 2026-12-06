@@ -47,6 +47,7 @@ class MavLinkIO:
         self.c = mavutil.mavlink_connection(address, source_system=245, source_component=190)
         self.last: dict[str, object] = {}
         self.boot_ms = 0
+        self.seen_ms: dict[str, int] = {}              # flight-controller clock when each message type last arrived
         self.wall = time.time()
         self.statustext: list[tuple[int, str]] = []
         self.texts_seen = 0
@@ -84,6 +85,7 @@ class MavLinkIO:
             if hasattr(m, "time_boot_ms"):
                 self.boot_ms = max(self.boot_ms, int(m.time_boot_ms))
                 self.wall = time.time()
+            self.seen_ms[name] = self.boot_ms
             if name == "STATUSTEXT":
                 self.statustext.append((self.boot_ms, m.text))
             if name == "HEARTBEAT" and time.time() - getattr(self, "_hb", 0) > 0.5:
@@ -103,6 +105,7 @@ class MavLinkIO:
                     self.last[name] = m
                     if hasattr(m, "time_boot_ms"):
                         self.boot_ms = max(self.boot_ms, int(m.time_boot_ms))
+                    self.seen_ms[name] = self.boot_ms
                     if name == "STATUSTEXT":
                         self.statustext.append((self.boot_ms, m.text))
         return True
@@ -324,9 +327,15 @@ class MavBattery(Battery):
     def __init__(self, v: MavVehicle):
         self.v = v
 
-    def level(self) -> float:
-        s = self.v.io.last.get("SYS_STATUS")
-        return 1.0 if s is None or s.battery_remaining < 0 else s.battery_remaining / 100.0
+    STALE_MS = 2000                                    # SYS_STATUS streams at 2 Hz: 4 missed and it's stale
+
+    def level(self) -> float | None:
+        """None = unknown (no SYS_STATUS, PX4's -1 'unknown', or stale): never read an unknown pack as full."""
+        io = self.v.io
+        s = io.last.get("SYS_STATUS")
+        if s is None or not 0 <= s.battery_remaining <= 100 or io.boot_ms - io.seen_ms.get("SYS_STATUS", 0) > self.STALE_MS:
+            return None
+        return s.battery_remaining / 100.0
 
     def charging(self) -> bool:
         return self.v.parked

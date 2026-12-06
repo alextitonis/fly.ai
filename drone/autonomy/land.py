@@ -18,7 +18,7 @@ class ArucoPadFinder(PadFinder):
     """Printed ArUco markers on the pad, seen by a camera looking straight down. For real hardware; OpenCV only.
 
     markers: {id: (dx, dy)}, the touchdown spot from that marker's centre in metres, along the marker's own x (its top edge,
-    left to right) and y. A big marker reads from high up, a small one on the spot itself reads in the last metre, where the
+    left to right) and y (toward its top edge, as in OpenCV's marker frame). A big marker reads from high up, a small one on the spot itself reads in the last metre, where the
     big one no longer fits the picture (a common precision-landing layout). The small one wins when it's at least
     `min_px` across. Each corner is projected to the ground with the camera's tilt (the IMU's roll and pitch) when the
     camera gives it; without it a 5 degree lean at 6 m reads 0.5 m off."""
