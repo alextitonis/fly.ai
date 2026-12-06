@@ -137,7 +137,8 @@ let tickTimer = 0;
 function wake(): void {
   clearTimeout(tickTimer);
   const busy = state === "falling" || state === "walking" || state === "held";
-  tickTimer = window.setTimeout(() => { tick(); wake(); }, busy ? FRAME_MS : IDLE_TICK_MS);
+  // finally, so one throw in tick cannot end the loop and leave the pet frozen
+  tickTimer = window.setTimeout(() => { try { tick(); } finally { wake(); } }, busy ? FRAME_MS : IDLE_TICK_MS);
 }
 
 function tick() {
