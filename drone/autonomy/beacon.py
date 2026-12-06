@@ -40,9 +40,16 @@ class Beacon(ABC):
 
 def fix_from(s: Sighting, x_heading: float, z: float, home: np.ndarray, mast: float, bearing_sd: float, depression_sd: float,
              heading_sd: float) -> tuple[np.ndarray, np.ndarray] | None:
-    """Position (home frame) and its 2 x 2 covariance from one sighting, or None if the geometry is useless."""
+    """Position (home frame) and its 2 x 2 covariance from one sighting, or None if the geometry is useless.
+
+    The depression must be finite and in [2 deg, 90 deg]: past straight down the tangent
+    is negative, so the range would be negative and the fix mirrored to the opposite side
+    of home. Non-finite bearing, heading or height (via dz) are rejected the same way.
+    """
     dz = z - mast
-    if dz < 1.0 or s.depression < np.radians(2):
+    if (not np.isfinite(dz) or not np.isfinite(s.bearing) or not np.isfinite(s.depression)
+            or not np.isfinite(x_heading) or dz < 1.0 or s.depression < np.radians(2)
+            or s.depression > np.pi / 2):
         return None
     rng = dz / np.tan(s.depression)
     a = x_heading + s.bearing                                 # direction from the drone to the light
