@@ -69,6 +69,7 @@ import { createExpeditions } from "./expeditions.ts";
 import { createLeague } from "./league.ts";
 import { createTgLink } from "./tglink.ts";
 import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
+import { createBtcStamps } from "./btcstamps.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
 import { createValidate, type AgentRegistry } from "./validators.ts";
 import { lookup as dnsLookup } from "node:dns/promises";
@@ -4291,6 +4292,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     if (await follow.route(req, res, url)) return;
   }
   if (req.method !== "OPTIONS" && p.startsWith("/api/validate/") && MINING) {
+    if (p.startsWith("/api/validate/btc") && await btcStamps.route(req, res, url)) return;
     if (await validate.route(req, res, url)) return;
   }
   if (req.method !== "OPTIONS" && (p === "/api/agents" || p.startsWith("/api/agents/") || p.startsWith("/api/qvault/"))) {
@@ -5077,6 +5079,12 @@ const validate = createValidate({
   }) : null,
 });
 if (MINING && process.env.QUANTUM_AGENT_SECRET) validate.start();
+// every day's two roots (flies' logs, validated logs) also timestamped on Bitcoin through OpenTimestamps (btcstamps.ts)
+const btcStamps = createBtcStamps({ pg, send, HttpError, contracts: { logs: LOGROOTS, validated: LOGROOTS2 } });
+if (MINING && process.env.BTC_STAMPS !== "0") {
+  setTimeout(() => void btcStamps.tick(), 90_000);
+  setInterval(() => void btcStamps.tick(), 10 * 60_000).unref();
+}
 const agents = createAgents({ pg, send, rpc: CLAIMS.rpc, exclude: xpConfig(process.env).exclude, quantumKey: quantum.publicKey });
 if (USER) agents.start();      // ratings from the ERC-8004 Reputation Registry, every 3 minutes
 // Fly Launchpad (src/launchpad.ts): indexes the FlyLaunchpad contract once LAUNCHPAD_ADDRESS is set

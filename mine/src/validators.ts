@@ -647,6 +647,8 @@ export function createValidate(d: {
     const verdicts = t ? (await d.pg.one<{ n: number; ok: number }>("select count(*)::int as n, count(*) filter (where ok)::int as ok from mine.validation_verdicts where task_id = ?", t.id)) : null;
     const v = await d.pg.one<{ root: string; agents: number; leaves: { kind: Kind; subject: number; leaf: string }[]; tx: string | null; posted_at: Date | null; note: string | null }>(
       "select root, agents, leaves, tx, posted_at, note from mine.validated_days where day = ?", day);
+    const btc = await d.pg.one<{ status: string; height: number | null; block_time: Date | null }>(
+      "select status, height, block_time from mine.btc_stamps where kind = 'validated' and day = ?", day).catch(() => undefined);
     let proof = null;
     if (v) {
       const i = v.leaves.findIndex((l) => l.kind === kind && l.subject === id);
@@ -657,6 +659,7 @@ export function createValidate(d: {
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
         incomplete: t?.incomplete?.missing ? t.incomplete : null },
       day_root: v?.root ?? null, proof, in_day: proof !== null,
+      bitcoin: btc ? { ...btc, ots: `/api/validate/btc/validated/${dayText(day)}.txt.ots`, file: `/api/validate/btc/validated/${dayText(day)}.txt` } : null,
       anchor: v?.tx || v?.note === "anchored by another submitter"
         ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx, posted_at: v.posted_at, note: v.note } : null,
     };
