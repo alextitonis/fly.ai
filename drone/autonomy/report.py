@@ -23,9 +23,17 @@ class Reporter:
             self.path.write_text("")
 
     def add(self, d: Detection) -> None:
-        near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)]
+        # Stationary kinds are compared against the find's own position (the running
+        # mean x, y); only a moving animal is compared against the last-seen point
+        # (lx, ly). Comparing everything against lx, ly lets a chain of sightings,
+        # each within `merge` of the previous one, walk one find across the map
+        # (issue #234): fires 7 m apart merged into a single find spanning 28 m.
+        def _dist(f):
+            ax, ay = (f["lx"], f["ly"]) if d.kind == "animal" else (f["x"], f["y"])
+            return np.hypot(ax - d.x, ay - d.y)
+        near = [f for f in self.finds if f["kind"] == d.kind and _dist(f) < self.merge.get(d.kind, 4.0)]
         if near:
-            f = min(near, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
+            f = min(near, key=_dist)
             n = f["sightings"]
             f["x"], f["y"] = (f["x"] * n + d.x) / (n + 1), (f["y"] * n + d.y) / (n + 1)   # running mean of where it is
             f["sightings"], f["last_t"], f["lx"], f["ly"] = n + 1, d.t, d.x, d.y   # lx, ly: last seen, which a moving animal is compared against
