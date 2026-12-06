@@ -18,6 +18,7 @@ const TINY_W = 64, TINY_H = 36, SEND_MAX = 1280;
 const PERIODS = [1000, 2000, 5000];                 // the look rate, slowed while the app works too hard
 const CPU_HIGH = 12, CPU_LOW = 5;                   // percent of one core, the whole app
 const LOAD_MS = 10_000, IDLE_S = 120;
+const ENCODE_CANCELLED = Symbol("coach encoding cancelled");
 const WATCH_GAP_MS = 20_000;                        // the server's own gap too
 const CHANGED = 14, SETTLED = 2.5, BLACK = 4;       // mean difference / brightness on 0-255
 
@@ -64,7 +65,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
   let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined;
   const tiny = new OffscreenCanvas(TINY_W, TINY_H).getContext("2d", { willReadFrequently: true })!;
   let worker: Worker | null = null, jobs = 0, sentToPass = false;
-  const waiting = new Map<number, (r: { jpeg?: string; error?: string }) => void>();
+  const waiting = new Map<number, (r?: { jpeg?: string; error?: string }) => void>();
 
   /** the game window, found by itself (and saved, like a pick): true when there is one to look at */
   async function ensureSource(tell: boolean): Promise<boolean> {
@@ -170,9 +171,19 @@ export function setupCoach(hooks: CoachHooks): Coach {
     worker.onmessage = (e) => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); f?.(e.data); };
     const id = ++jobs;
     return new Promise((resolve, reject) => {
-      waiting.set(id, (r) => (r.jpeg ? resolve(r.jpeg) : reject(new Error(r.error ?? "encode failed"))));
+      waiting.set(id, (r) => {
+        if (!r) reject(ENCODE_CANCELLED);
+        else if (r.jpeg) resolve(r.jpeg);
+        else reject(new Error(r.error ?? "encode failed"));
+      });
       worker!.postMessage({ id, bitmap }, [bitmap]);
     });
+  }
+  function stopEncoding() {
+    worker?.terminate();
+    worker = null;
+    for (const finish of waiting.values()) finish();
+    waiting.clear();
   }
   async function send(mode: "hint" | "watch", question?: string): Promise<CoachAnswer | null> {
     if (!frameReady()) return null;
@@ -189,6 +200,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
       if (mode === "hint" && r.free_left != null) hooks.note(`🎮 ${t("c.freeLeft", { n: r.free_left })}`);
       return r;
     } catch (e) {
+      if (e === ENCODE_CANCELLED) return null;
       if (e instanceof SignedOut) { stop(); native?.openPanel(); }
       else if (e instanceof CoachRefused) {
         // no pass for Coach mode, testing only, the day's free hints used: say why, once; watching stops
@@ -237,7 +249,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
     on = false;
     clearTimeout(timer); clearInterval(loadTimer);
     close();
-    worker?.terminate(); worker = null;
+    stopEncoding();
     native?.coachState(false);
     hooks.state?.(false);
     if (was && !quiet) hooks.say(t("c.off"));
@@ -248,7 +260,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
     const had = !!stream;
     if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; native?.openPanel("coach"); return; }
     await send("hint", question);
-    if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
+    if (!had && !on) { close(); stopEncoding(); }      // a one-off look: nothing stays open
   }
 
   // picked in the pet's window (panel.ts): carry on with what was asked
