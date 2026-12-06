@@ -202,7 +202,7 @@ class Mission:
             if float(np.hypot(*(p.xy - self.home))) < cfg.approach:
                 self.searching_from = None
                 self._go("LAND")
-        if self.state in ("PATROL", "RETURN", "LAND") and hw.battery.level() <= cfg.emergency:
+        if self.state in ("TAKEOFF", "PATROL", "RETURN", "LAND") and hw.battery.level() <= cfg.emergency:
             self.log.returns["emergency"] = self.log.returns.get("emergency", 0) + 1
             self._go("EMERGENCY", "battery flat")
         if self.state == "EMERGENCY":
