@@ -186,6 +186,8 @@ def main() -> None:
     ap.add_argument("--name", default=None)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    if a.drones < 1:
+        ap.error(f"--drones must be at least 1, not {a.drones}")
     a.name = a.name or f"{a.mode}{'_down' if a.down else ''}{a.drones}_{a.seed}"
     res = run(a)
     out = OUT / (a.out or "") / f"{a.name}.json"

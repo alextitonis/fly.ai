@@ -32,8 +32,24 @@ LAYER = 1.5         # m between drones' patrol heights
 
 
 def pad_offsets(n: int) -> list[np.ndarray]:
-    """Pads on the station, from the station's origin (the first pad)."""
-    grid = [(0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2)]
+    """Pads on the station, from the station's origin (the first pad).
+
+    Pads fill square shells, each shell's two arms and then its inside, so the six the station had
+    come out first and a larger fleet keeps going on the same station instead of running off the end
+    of a fixed list. Shell m adds (m, 0), (0, m), (m, 1), (1, m), ... (m, m); for the six that fit a
+    3x3 station that is exactly (0,0), (1,0), (0,1), (1,1), (2,0), (0,2)."""
+    if n < 1:
+        raise ValueError(f"a fleet needs at least one drone, not {n}")
+    grid = [(0, 0)]
+    shell = 1
+    while len(grid) < n:
+        grid.append((shell, 0))
+        grid.append((0, shell))
+        for i in range(1, shell):
+            grid.append((shell, i))
+            grid.append((i, shell))
+        grid.append((shell, shell))
+        shell += 1
     return [PAD_GAP * np.array(grid[i], float) for i in range(n)]
 
 
