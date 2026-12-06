@@ -71,8 +71,8 @@ Glyph: 📖
 | English | Dust-jacket hat |
 | 简体中文 | 护封帽 |
 | 繁體中文 | 護封帽 |
-| 한국어 | 먼지 재킷 모자 |
-| Türkçe | Toz ceketi şapkası |
+| 한국어 | 책 커버 모자 |
+| Türkçe | Kitap kabı şapkası |
 | Español | Sombrero de sobrecubierta |
 
 ### trail_bookmark — Bookmark trail (uncommon, trail)
@@ -86,9 +86,9 @@ Glyph: 🔖
 | English | Bookmark trail |
 | 简体中文 | 书签轨迹 |
 | 繁體中文 | 書籤軌跡 |
-| 한국어 | 책갈피 자국 |
-| Türkçe | Yer imi izi |
-| Español | Estela de marcador |
+| 한국어 | 책갈피 자취 |
+| Türkçe | Kitap ayracı izi |
+| Español | Estela de marcapáginas |
 
 ### bubble_ink — Ink bubble (rare, bubble)
 
@@ -103,9 +103,9 @@ pale ink, like the peach bubble's `#ffb38a` / `#2a1306`.
 | lang | name |
 |---|---|
 | English | Ink bubble |
-| 简体中文 | 墨水泡泡 |
-| 繁體中文 | 墨水泡泡 |
-| 한국어 | 잉크 방울 |
+| 简体中文 | 墨水气泡 |
+| 繁體中文 | 墨水氣泡 |
+| 한국어 | 잉크 말풍선 |
 | Türkçe | Mürekkep balonu |
 | Español | Burbuja de tinta |
 
@@ -190,12 +190,12 @@ Copy-paste, in the same shape as the existing places and items:
 
 // ITEMS — add after the Teacup items:
 { id: "hat_dust", slot: "hat", rarity: "uncommon", places: ["bookshelf"], set: "book", glyph: "📖",
-  names: ["Dust-jacket hat", "护封帽", "護封帽", "먼지 재킷 모자", "Toz ceketi şapkası", "Sombrero de sobrecubierta"] },
+  names: ["Dust-jacket hat", "护封帽", "護封帽", "책 커버 모자", "Kitap kabı şapkası", "Sombrero de sobrecubierta"] },
 { id: "trail_bookmark", slot: "trail", rarity: "uncommon", places: ["bookshelf"], set: "book", glyph: "🔖",
-  names: ["Bookmark trail", "书签轨迹", "書籤軌跡", "책갈피 자국", "Yer imi izi", "Estela de marcador"] },
+  names: ["Bookmark trail", "书签轨迹", "書籤軌跡", "책갈피 자취", "Kitap ayracı izi", "Estela de marcapáginas"] },
 { id: "bubble_ink", slot: "bubble", rarity: "rare", places: ["bookshelf"], set: "book", glyph: "🫧",
   colors: { bg: "#22304f", ink: "#dfe6f2" },
-  names: ["Ink bubble", "墨水泡泡", "墨水泡泡", "잉크 방울", "Mürekkep balonu", "Burbuja de tinta"] },
+  names: ["Ink bubble", "墨水气泡", "墨水氣泡", "잉크 말풍선", "Mürekkep balonu", "Burbuja de tinta"] },
 { id: "acc_spectacles", slot: "acc", rarity: "common", places: ["bookshelf"], glyph: "👓",
   names: ["Spectacles", "眼镜", "眼鏡", "안경", "Gözlük", "Gafas"] },
 { id: "wings_paper", slot: "wings", rarity: "legendary", places: ["bookshelf"], glyph: "✈️",
@@ -212,8 +212,8 @@ items ("Leaf hat", "Cherry hat", "Dust-jacket hat" — not "Dust-Jacket
 Hat"). The other five languages are best effort and **need a native
 review** before wiring in — flagged here rather than claimed as
 native-quality. Turkish follows the possessive-suffix rule from
-`proposals/names-tr.md` (`Toz ceketi şapkası`,
-`Kâğıt uçak kanatları`, `Yer imi izi`, `Mürekkep balonu`).
+`proposals/names-tr.md` (`Kitap kabı şapkası`,
+`Kâğıt uçak kanatları`, `Kitap ayracı izi`, `Mürekkep balonu`).
 
 ## Checklist (issue #55)
 
