@@ -42,6 +42,25 @@ async function checkUpdate() {
 }
 function getUpdate() { void shell.openExternal(process.windowsStore ? STORE_PAGE : UPDATE_PAGE); }
 const COACH_KEY = "Alt+Shift+C";   // the coach's hotkey (one hint); not Ctrl+Alt, which is AltGr on Turkish and Spanish keyboards
+const ROUND_KEY = "Escape";        // ends a running mini-game; held only while one runs, see ipcMain.on("round")
+const ROUND_MAX_MS = 20_000;       // the longest a round may hold the key; matches SWAT_MS in src/logic.ts
+// The pet window is focusable:false, so a mini-game never sees a key press. A round asks us to hold
+// Escape for its own length and we forward the key to the window; the round asks again to let go.
+// A fallback of that length plus a second covers a page that froze before it could ask, and the
+// window's own crash, reload and quit paths let go too. If another app already owns Escape,
+// register() returns false and we stay quiet: the round still ends on its timer.
+let roundFallback: NodeJS.Timeout | undefined;
+function releaseRound() {
+  if (roundFallback) { clearTimeout(roundFallback); roundFallback = undefined; }
+  globalShortcut.unregister(ROUND_KEY);
+}
+function holdRound(ms: number) {
+  releaseRound();
+  const held = Math.min(ms, ROUND_MAX_MS);
+  if (held <= 0) return;
+  if (!globalShortcut.register(ROUND_KEY, () => pet.webContents.send("escape"))) return;
+  roundFallback = setTimeout(releaseRound, held + 1_000);
+}
 interface ComputeState { phase: "off" | "waiting" | "loading" | "running" | "error"; jobs: number; perMinute: number; engine: string }
 
 // the pages load from app:// rather than file://, which can't fetch avatar.json or read a GIF's pixels
@@ -74,6 +93,9 @@ function createPet() {
   pet.on("hide", () => setTimeout(keepOnTop, 50));
   pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   lockDown(pet);
+  pet.webContents.on("render-process-gone", releaseRound);      // a round cannot ask for the key back
+  // a reload starts a fresh page with no round; in-page moves and subframes keep the key
+  pet.webContents.on("did-start-navigation", (d) => { if (d.isMainFrame && !d.isSameDocument) releaseRound(); });
   pet.once("ready-to-show", () => pet.showInactive());
   void pet.loadURL("app://fly/index.html");
 }
@@ -230,6 +252,10 @@ function handleCalls() {
   ipcMain.on("panel-close", () => { panel?.close(); pet.webContents.send("open", ""); });   // picked: the chat opens on the fly
   ipcMain.on("quit", () => app.quit());
   ipcMain.on("perch", (_e, on: boolean) => perchWatch(!!on));
+  ipcMain.on("round", (e, ms: number) => {
+    if (e.sender !== pet.webContents) return;            // only the pet page may borrow Escape
+    holdRound(typeof ms === "number" ? ms : 0);
+  });
   // ---- the game coach (flytrade/COACH-PLAN.md): the pet only looks; it never sends input to a game ----------------
   // the open windows to pick the game from, with small thumbnails: only while the picker is open, never in a loop
   ipcMain.handle("coach-sources", async () => {
