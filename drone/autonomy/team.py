@@ -7,7 +7,9 @@ What they do with it:
             other drone has claimed (a claim lapses CLAIM_S after it was last heard). One going home stops claiming, so
             the rest spread over its rows by themselves; with the link down each falls back to its own ledger.
   apart     Each flies its own height layer, and TeamVehicle holds position (no forward speed) when another drone it has
-            heard is within APART m across and LAYER_GAP m up or down, the higher id giving way.
+            heard is within APART m across and LAYER_GAP m up or down, the higher id giving way. A patrol/return drone
+            also holds for a taking-off or landing peer of any id: a hold cannot pause a climb or descent, so the
+            crossing peer cannot be the one to give way.
   finds     a find a teammate already reported (same kind, within report.Reporter.MERGE) is not reported again.
   launches  a fleet takes off staggered by (flight + charge) / n so someone is usually out.
 Each drone has its own pad on a dock station (pads PAD_GAP m apart). One pad shared in turns would keep three drones
@@ -240,8 +242,11 @@ class TeamAgent:
         hold = False
         if self.m.state in ("PATROL", "RETURN"):
             for pid, q in self.peers.items():
-                if pid < self.me and t - q["heard"] < 2.0 and q["state"] in ("PATROL", "RETURN", "TAKEOFF", "LAND"):
-                    if np.hypot(*(me_xy - np.array(q["xy"]))) < APART and abs(p.z - q["z"]) < LAYER_GAP:
+                if t - q["heard"] < 2.0 and q["state"] in ("PATROL", "RETURN", "TAKEOFF", "LAND"):
+                    # A taking-off or landing peer crosses my layer whether its id is higher or lower, and a hold
+                    # cannot pause its climb/descent — so the patrol/return drone holds for it regardless of id.
+                    if (pid < self.me or q["state"] in ("TAKEOFF", "LAND")) and \
+                            np.hypot(*(me_xy - np.array(q["xy"]))) < APART and abs(p.z - q["z"]) < LAYER_GAP:
                         hold = True
         if hold and not self.v.hold:
             self.v.holds += 1
