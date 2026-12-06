@@ -24,12 +24,12 @@ different place, different items, different ids.
 |---|---|
 | id | `desk-lamp` |
 | level | 30 (the next step after the parallel Bookshelf proposal at level 26) |
-| trip lengths | `[1440, 2880]` minutes (24 h / 48 h) |
+| trip lengths | `[2880, 4320]` minutes (48 h / 72 h) |
 | risk | 0.30 — the chance of being swatted, before Guard (fruit 0, bin 0.08, picnic 0.12, compost 0.15, flower-pot 0.18, honey-jar 0.22, teacup 0.25; the bulb is hot, the human flicks the lamp on and off, and the shade traps the heat) |
 | drop weights | `{ common: 22, uncommon: 33, rare: 30, legendary: 15 }` (sums to 100; a step richer than Teacup's `{25, 35, 28, 12}`) |
 
-On the lengths: `baseRolls` caps at 6 rolls above 240 min, so a 48 h
-trip gives the same 6 rolls as a 24 h one — the longer trip is for
+On the lengths: `baseRolls` caps at 6 rolls above 240 min, so a 72 h
+trip gives the same 6 rolls as a 48 h one — the longer trip is for
 the trip XP (`tripXp` scales with minutes), not for more drops.
 
 On the level: 30 follows the place ladder (fruit 1, bin 3, picnic 6,
@@ -76,7 +76,7 @@ Glyph: 🪔
 | 繁體中文 | 燈罩帽 |
 | 한국어 | 전등갓 모자 |
 | Türkçe | Abajur şapkası |
-| Español | Sombrero de pantalla de lámpara |
+| Español | Sombrero de pantalla |
 
 ### trail_glow — Glow trail (uncommon, trail)
 
@@ -108,7 +108,7 @@ dark amber ink, like the peach bubble's `#ffb38a` / `#2a1306`.
 | English | Lightbulb bubble |
 | 简体中文 | 灯泡气泡 |
 | 繁體中文 | 燈泡氣泡 |
-| 한국어 | 전구 거품 |
+| 한국어 | 전구 말풍선 |
 | Türkçe | Ampul balonu |
 | Español | Burbuja de bombilla |
 
@@ -188,23 +188,23 @@ Copy-paste, in the same shape as the existing places and items:
 
 ```ts
 // PLACES — add after bookshelf:
-{ id: "desk-lamp", level: 30, lengths: [1440, 2880], risk: 0.30, weights: { common: 22, uncommon: 33, rare: 30, legendary: 15 },
+{ id: "desk-lamp", level: 30, lengths: [2880, 4320], risk: 0.30, weights: { common: 22, uncommon: 33, rare: 30, legendary: 15 },
   names: ["Desk Lamp", "台灯", "檯燈", "책상 스탠드", "Masa lambası", "Lámpara de escritorio"] },
 
 // ITEMS — add after the Bookshelf items:
 { id: "hat_lampshade", slot: "hat", rarity: "uncommon", places: ["desk-lamp"], set: "light", glyph: "🪔",
-  names: ["Lampshade hat", "灯罩帽", "燈罩帽", "전등갓 모자", "Abajur şapkası", "Sombrero de pantalla de lámpara"] },
+  names: ["Lampshade hat", "灯罩帽", "燈罩帽", "전등갓 모자", "Abajur şapkası", "Sombrero de pantalla"] },
 { id: "trail_glow", slot: "trail", rarity: "uncommon", places: ["desk-lamp"], set: "light", glyph: "✨",
   names: ["Glow trail", "光辉轨迹", "光輝軌跡", "빛 자취", "Parıltı izi", "Estela luminosa"] },
 { id: "bubble_lightbulb", slot: "bubble", rarity: "rare", places: ["desk-lamp"], set: "light", glyph: "💡",
   colors: { bg: "#ffe9a3", ink: "#6b4a00" },
-  names: ["Lightbulb bubble", "灯泡气泡", "燈泡氣泡", "전구 거품", "Ampul balonu", "Burbuja de bombilla"] },
+  names: ["Lightbulb bubble", "灯泡气泡", "燈泡氣泡", "전구 말풍선", "Ampul balonu", "Burbuja de bombilla"] },
 { id: "acc_switch", slot: "acc", rarity: "common", places: ["desk-lamp"], glyph: "🔘",
   names: ["Lamp switch", "灯开关", "燈開關", "램프 스위치", "Lamba düğmesi", "Interruptor de lámpara"] },
 { id: "wings_light", slot: "wings", rarity: "legendary", places: ["desk-lamp"], glyph: "🌟",
   names: ["Light wings", "光之翼", "光之翼", "빛 날개", "Işık kanatları", "Alas de luz"] },
 
-// SETS — add after bookshelf:
+// SETS — add after book:
 { id: "light", names: ["Light set", "灯光套装", "燈光套裝", "조명 세트", "Işık seti", "Conjunto de luz"] },
 ```
 
