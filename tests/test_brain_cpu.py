@@ -131,3 +131,10 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_bad_batch_and_dt_are_rejected(brain_dir):
+    from flybrain import FlyBrain
+    for kwargs in ({"batch": 0}, {"batch": -3}, {"dt": 0}, {"dt": -0.01}, {"dt": float("nan")}):
+        with pytest.raises(ValueError):
+            FlyBrain(data=brain_dir, **kwargs)
