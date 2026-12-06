@@ -215,7 +215,14 @@ class Mission:
         elif self.state == "LAND":
             offset = self.pad.find(frame, p, cam)
             if offset is None:
-                # not in view: climb to search height and fly an expanding square around where home should be
+                # not in view: climb to search height and fly an expanding square around where home should be.
+                # The give-up check runs before the climb too: below search height the battery can already be
+                # too low to climb and still come back down (issue #171).
+                if hw.battery.level() <= cfg.give_up + cfg.emergency + 1.1 * p.z / cfg.descend / self.energy.flight_time:
+                    self.log.returns["gave_up"] = self.log.returns.get("gave_up", 0) + 1
+                    self._go("EMERGENCY", "pad not found")
+                    v.tick(Command(0.0, -cfg.descend, 0.0))
+                    return
                 if p.z < cfg.search_height - 0.5 and self.searching_from is None:
                     cmd = Command(0.0, 1.0, 0.0)                     # straight up first
                 else:
@@ -226,11 +233,6 @@ class Mission:
                     goal = self._inside(self.home + cfg.search_step * legs[min(k, len(legs) - 1)], p.sigma)
                     cmd = self.steer.command(p, goal, cfg.search_height)
                     self.log.search_s += dt
-                    if hw.battery.level() <= cfg.give_up + cfg.emergency + 1.1 * p.z / cfg.descend / self.energy.flight_time:
-                        self.log.returns["gave_up"] = self.log.returns.get("gave_up", 0) + 1
-                        self._go("EMERGENCY", "pad not found")
-                        v.tick(Command(0.0, -cfg.descend, 0.0))
-                        return
                 touch = False
                 if v.t - self.since > cfg.land_timeout * 3:
                     self.since = v.t
