@@ -12,10 +12,12 @@ from .core import Detection
 class Reporter:
     MERGE = {"fire": 8.0, "smoke": 8.0, "person": 2.5, "animal": 4.0}   # m: same thing if this close; a fire is big, two people can stand near each other
 
-    def __init__(self, path: str | Path | None = None, merge: float | dict | None = None, confirm: int = 3):
+    def __init__(self, path: str | Path | None = None, merge: float | dict | None = None, confirm: int = 3,
+                 reopen_after: float = 600.0):
         self.path = Path(path) if path else None
         self.merge = dict(self.MERGE) if merge is None else (merge if isinstance(merge, dict) else {k: merge for k in self.MERGE})
         self.confirm = confirm          # sightings before a find is reported: one frame can be a false alarm
+        self.reopen_after = reopen_after  # s without a sighting before the same spot counts as a new incident
         self.finds: list[dict] = []
         self.new: list[dict] = []       # confirmed since the last take_new(), for a radio or the dock to pass on
         if self.path:
@@ -24,8 +26,9 @@ class Reporter:
 
     def add(self, d: Detection) -> None:
         near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)]
-        if near:
-            f = min(near, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
+        live = [f for f in near if d.t - f["last_t"] <= self.reopen_after]  # a sighting after a long gap is a new incident, not the old one
+        if live:
+            f = min(live, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
             n = f["sightings"]
             f["x"], f["y"] = (f["x"] * n + d.x) / (n + 1), (f["y"] * n + d.y) / (n + 1)   # running mean of where it is
             f["sightings"], f["last_t"], f["lx"], f["ly"] = n + 1, d.t, d.x, d.y   # lx, ly: last seen, which a moving animal is compared against
