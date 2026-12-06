@@ -12,10 +12,12 @@ from .core import Detection
 class Reporter:
     MERGE = {"fire": 8.0, "smoke": 8.0, "person": 2.5, "animal": 4.0}   # m: same thing if this close; a fire is big, two people can stand near each other
 
-    def __init__(self, path: str | Path | None = None, merge: float | dict | None = None, confirm: int = 3):
+    def __init__(self, path: str | Path | None = None, merge: float | dict | None = None, confirm: int = 3, stale: float | None = 600.0):
         self.path = Path(path) if path else None
         self.merge = dict(self.MERGE) if merge is None else (merge if isinstance(merge, dict) else {k: merge for k in self.MERGE})
         self.confirm = confirm          # sightings before a find is reported: one frame can be a false alarm
+        self.stale = stale              # s: a find not seen for this long is over; a later sighting at the same spot
+                                        # is a new incident that can confirm and report again (None: never expires)
         self.finds: list[dict] = []
         self.new: list[dict] = []       # confirmed since the last take_new(), for a radio or the dock to pass on
         if self.path:
@@ -23,7 +25,8 @@ class Reporter:
             self.path.write_text("")
 
     def add(self, d: Detection) -> None:
-        near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)]
+        near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)
+                and (self.stale is None or d.t - f["last_t"] <= self.stale)]   # a sighting after a long silence is a new incident, not the old one
         if near:
             f = min(near, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
             n = f["sightings"]
