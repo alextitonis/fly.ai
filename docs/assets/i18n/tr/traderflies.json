@@ -3441,6 +3441,29 @@
       "lede": "Doğrudan sineğin cüzdanına gider ve sinek bununla her yatırımda olduğu gibi işlem yapar.",
       "open": "Sinek #{n} sayfasını aç",
       "pick": "Sineklerinden birini seç."
+    },
+    "quick": {
+      "title": "$FLYAI'ını koru",
+      "lede": "$FLYAI'ı cüzdanının ve ikinci, kuantum sonrası bir anahtarın arkasına kilitle. Sineklerin için hemen, 7 gün sonra da stake olarak sayılmaya devam eder. Cüzdan anahtarını çalan biri bile çıkaramaz.",
+      "max": "Tümü",
+      "have": "Cüzdanında: {n} $FLYAI",
+      "pass": "Bir şifre seç. Kuantum anahtarın bu cihazda oluşturulur ve bu şifreyle kilitli saklanır. Token çekerken bu şifreyi kullanırsın.",
+      "passAgain": "Geçen sefer seçtiğin şifreyi gir: o denemedeki anahtarın hâlâ bu cihazda.",
+      "recover": "Cihazı mı kaybettin? Hiçbir şey kaybolmaz: cüzdanın 30 gün sonra yeni bir anahtar kurabilir. Kurulumdan sonra 24 kelimeyi de yedekleyebilirsin.",
+      "cta": "Koru",
+      "advanced": "Gelişmiş: 24 kelimelik ifadeyi kendin oluştur veya kullan",
+      "simple": "Basit kuruluma dön",
+      "batch": "Cüzdanında bir kez onayla: kurulum ve yatırma birlikte gider.",
+      "step": "Cüzdanında onayla ({i} / {n})",
+      "done": "Korunuyor. $FLYAI'ın kasada.",
+      "oldPass": "Bu, bu cihazda kayıtlı anahtarın şifresi değil. O şifreyi gir ya da Gelişmiş'i kullan."
+    },
+    "backup": {
+      "title": "Kuantum ifadeni yedekle",
+      "lede": "Anahtarın yalnızca bu cihazda. Kasayı başka bir cihazdan kullanabilmek için 24 kelimesini yaz. Onlar olmadan da cüzdanın 30 gün sonra yeni bir anahtar kurabilir.",
+      "show": "24 kelimemi göster",
+      "wrote": "Yazdım",
+      "shown": "Kelimeleri sırayla yaz, sonra onayla."
     }
   }
 }

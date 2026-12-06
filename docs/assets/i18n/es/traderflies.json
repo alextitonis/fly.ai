@@ -3519,6 +3519,29 @@
       "lede": "Va directo a la billetera de la mosca, y la mosca opera con ello como con cualquier depósito.",
       "open": "Abrir la mosca #{n}",
       "pick": "Elige una de tus moscas."
+    },
+    "quick": {
+      "title": "Protege tu $FLYAI",
+      "lede": "Bloquea $FLYAI detrás de tu billetera y una segunda clave poscuántica. Sigue contando para tus moscas desde ya, y como staking tras 7 días. Quien robe la clave de tu billetera aún no puede sacarlo.",
+      "max": "Máx.",
+      "have": "En tu billetera: {n} $FLYAI",
+      "pass": "Elige un código. Tu clave cuántica se crea y se guarda en este dispositivo, protegida con él. Usarás el código para sacar tokens.",
+      "passAgain": "Escribe el código que elegiste la última vez: la clave de ese intento sigue en este dispositivo.",
+      "recover": "¿Pierdes este dispositivo? No se pierde nada: tu billetera puede poner una clave nueva tras 30 días. También puedes respaldar las 24 palabras después.",
+      "cta": "Proteger",
+      "advanced": "Avanzado: crea o usa tú mismo una frase de 24 palabras",
+      "simple": "Volver a la configuración simple",
+      "batch": "Confirma una vez en tu billetera: la configuración y el depósito van juntos.",
+      "step": "Confirma en tu billetera ({i} de {n})",
+      "done": "Protegido. Tu $FLYAI está en la bóveda.",
+      "oldPass": "Ese no es el código de la clave guardada en este dispositivo. Escribe ese, o usa Avanzado."
+    },
+    "backup": {
+      "title": "Respalda tu frase cuántica",
+      "lede": "Tu clave está solo en este dispositivo. Anota sus 24 palabras para usar la bóveda desde otro dispositivo. Sin ellas, tu billetera aún puede poner una clave nueva tras 30 días.",
+      "show": "Mostrar mis 24 palabras",
+      "wrote": "Ya las anoté",
+      "shown": "Anota las palabras en orden y luego confirma."
     }
   }
 }

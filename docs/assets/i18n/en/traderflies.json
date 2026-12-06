@@ -3519,6 +3519,29 @@
       "lede": "Goes straight into the fly's wallet, and the fly trades with it like any deposit.",
       "open": "Open fly #{n}",
       "pick": "Pick one of your flies."
+    },
+    "quick": {
+      "title": "Protect your $FLYAI",
+      "lede": "Lock $FLYAI behind your wallet and a second, post-quantum key. It keeps counting for your flies right away, and as staked after 7 days. Someone who steals your wallet's key still can't take it out.",
+      "max": "Max",
+      "have": "In your wallet: {n} $FLYAI",
+      "pass": "Pick a passcode. Your quantum key is made and kept on this device, locked with it. You'll use the passcode to take tokens out.",
+      "passAgain": "Enter the passcode you picked last time: your key from that attempt is still on this device.",
+      "recover": "Lose this device? Nothing is lost: your wallet can set a new key after 30 days. You can also back up the 24 words after setup.",
+      "cta": "Protect",
+      "advanced": "Advanced: make or use a 24-word phrase yourself",
+      "simple": "Back to the simple setup",
+      "batch": "Confirm once in your wallet: setup and deposit go together.",
+      "step": "Confirm in your wallet ({i} of {n})",
+      "done": "Protected. Your $FLYAI is in the vault.",
+      "oldPass": "That isn't the passcode of the key saved on this device. Enter that one, or use Advanced."
+    },
+    "backup": {
+      "title": "Back up your quantum phrase",
+      "lede": "Your key is on this device only. Write down its 24 words so you can use the vault from another device. Without them, your wallet can still set a new key after 30 days.",
+      "show": "Show my 24 words",
+      "wrote": "I wrote them down",
+      "shown": "Write the words down in order, then confirm."
     }
   }
 }
