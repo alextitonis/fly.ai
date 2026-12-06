@@ -42,7 +42,16 @@ def fix_from(s: Sighting, x_heading: float, z: float, home: np.ndarray, mast: fl
              heading_sd: float) -> tuple[np.ndarray, np.ndarray] | None:
     """Position (home frame) and its 2 x 2 covariance from one sighting, or None if the geometry is useless."""
     dz = z - mast
-    if dz < 1.0 or s.depression < np.radians(2):
+    # A sighting past the vertical (or a NaN reading) is useless geometry:
+    # past pi/2 the tangent is negative, so the range comes out negative and
+    # the fix is mirrored to the opposite side of home with plausible
+    # covariance -- and when the estimate is already lost, correct_xy's gate
+    # is bypassed, so the mirrored fix can be accepted. A NaN depression,
+    # bearing or height likewise slips past the old checks and returns a NaN
+    # fix. The caller (mission.py) already handles None.
+    if (not np.isfinite(dz) or dz < 1.0 or not np.isfinite(s.depression)
+            or s.depression < np.radians(2) or s.depression >= np.pi / 2
+            or not np.isfinite(s.bearing)):
         return None
     rng = dz / np.tan(s.depression)
     a = x_heading + s.bearing                                 # direction from the drone to the light
