@@ -1,4 +1,11 @@
+from pathlib import Path
+import sys
+
 import numpy as np
+
+NOTEBOOKS_DIR = Path(__file__).resolve().parents[1] / "notebooks"
+if str(NOTEBOOKS_DIR) not in sys.path:
+    sys.path.insert(0, str(NOTEBOOKS_DIR))
 
 from looming_escape.scramble import scramble_csc
 
