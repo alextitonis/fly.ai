@@ -215,7 +215,17 @@ class Mission:
         elif self.state == "LAND":
             offset = self.pad.find(frame, p, cam)
             if offset is None:
-                # not in view: climb to search height and fly an expanding square around where home should be
+                # not in view: climb to search height and fly an expanding square around where home should be.
+                # The climb is part of the pad search, so the give-up check runs on
+                # every pad-not-in-view tick, before the climb — not only once the
+                # drone is searching sideways. Without this a drone low on battery
+                # climbs away from the ground spending the reserve the give-up rule
+                # exists to protect, and runs flat on the descent from 12 m (#171).
+                if hw.battery.level() <= cfg.give_up + cfg.emergency + 1.1 * p.z / cfg.descend / self.energy.flight_time:
+                    self.log.returns["gave_up"] = self.log.returns.get("gave_up", 0) + 1
+                    self._go("EMERGENCY", "pad not found")
+                    v.tick(Command(0.0, -cfg.descend, 0.0))
+                    return
                 if p.z < cfg.search_height - 0.5 and self.searching_from is None:
                     cmd = Command(0.0, 1.0, 0.0)                     # straight up first
                 else:
