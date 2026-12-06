@@ -94,6 +94,8 @@ def build(i: int, a, offsets, bus: SimBus | None):
 
 
 def run(a) -> dict:
+    if a.drones < 1:
+        raise ValueError("--drones must be at least 1")
     offsets = pad_offsets(a.drones)
     bus = SimBus(a.seed, down=tuple(a.down) if a.down else None) if a.mode == "team" else None
     fleet = [build(i, a, offsets, bus) for i in range(a.drones)]
@@ -186,6 +188,8 @@ def main() -> None:
     ap.add_argument("--name", default=None)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    if a.drones < 1:
+        ap.error("--drones must be at least 1")
     a.name = a.name or f"{a.mode}{'_down' if a.down else ''}{a.drones}_{a.seed}"
     res = run(a)
     out = OUT / (a.out or "") / f"{a.name}.json"
