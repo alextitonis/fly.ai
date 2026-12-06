@@ -412,6 +412,10 @@
     "quantumVault": {
       "label": "Kuantum Kasası",
       "desc": "Tokenları kuantum sonrası bir anahtarla kilitle"
+    },
+    "postQuantum": {
+      "label": "Kuantum sonrası",
+      "desc": "Kasa, imzalı kayıtlar, doğrulayıcılar, ERC-8547"
     }
   },
   "footer": {

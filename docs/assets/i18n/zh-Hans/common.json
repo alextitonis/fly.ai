@@ -412,6 +412,10 @@
     "quantumVault": {
       "label": "量子金库",
       "desc": "用后量子密钥锁定代币"
+    },
+    "postQuantum": {
+      "label": "抗量子",
+      "desc": "金库、签名记录、验证者、ERC-8547"
     }
   },
   "footer": {

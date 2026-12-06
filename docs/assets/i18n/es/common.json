@@ -412,6 +412,10 @@
     "quantumVault": {
       "label": "Bóveda Cuántica",
       "desc": "Bloquea tokens tras una clave poscuántica"
+    },
+    "postQuantum": {
+      "label": "Poscuántico",
+      "desc": "Bóveda, registros firmados, validadores, ERC-8547"
     }
   },
   "footer": {

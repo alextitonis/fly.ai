@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" data-i18n-ns="quantum">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="quantum.meta.title">Post-quantum on fly.ai: Quantum Vault, signed logs, validators</title>
+<meta name="description" content="What fly.ai built for the quantum era: a vault that needs a post-quantum signature, trade logs signed with ML-DSA, a validator network that checks them, an SDK for any ERC-8004 agent, and ERC-8547." data-i18n-attr="content:quantum.meta.description">
+<meta property="og:title" content="Post-quantum on fly.ai: Quantum Vault, signed logs, validators">
+<meta property="og:description" content="What fly.ai built for the quantum era: a vault that needs a post-quantum signature, trade logs signed with ML-DSA, a validator network that checks them, an SDK for any ERC-8004 agent, and ERC-8547.">
+<meta property="og:image" content="https://flyaiworld.com/assets/og/how.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@flydotai">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://flyaiworld.com/quantum">
+<meta property="og:url" content="https://flyaiworld.com/quantum">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="fly.ai">
+<meta name="twitter:image" content="https://flyaiworld.com/assets/og/how.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Post-quantum on fly.ai: Quantum Vault, signed logs, validators",
+  "url": "https://flyaiworld.com/quantum",
+  "inLanguage": "en",
+  "isPartOf": { "@type": "WebSite", "name": "fly.ai", "url": "https://flyaiworld.com/" },
+  "publisher": { "@type": "Organization", "name": "fly.ai", "url": "https://flyaiworld.com/", "logo": "https://flyaiworld.com/assets/logo.webp" },
+  "description": "What fly.ai built for the quantum era: a vault that needs a post-quantum signature, trade logs signed with ML-DSA, a validator network that checks them, an SDK for any ERC-8004 agent, and ERC-8547."
+}
+</script>
+<script src="assets/i18n/boot.js"></script>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+  .pq-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .pq-toc a { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; text-decoration: none; color: var(--text); }
+  .pq-toc a:hover { border-color: var(--mint); }
+  .pq .card { margin-top: 18px; }
+  .pq h2 { margin: 0 0 12px; }
+  .pq p { margin: 0 0 12px; }
+  .pq ul { padding-left: 20px; margin: 8px 0 14px; }
+  .pq li { margin: 8px 0; }
+  .pq section, .pq .card { scroll-margin-top: 80px; }
+  .pq-addr { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 8px 16px; font-size: 14px; }
+  .pq-addr a { font-family: "JetBrains Mono", monospace; word-break: break-all; }
+  @media (max-width: 640px) { .pq-addr { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav aria-label="Main"></nav>
+<header class="pagehead">
+  <div class="wrap">
+    <p class="eyebrow" data-i18n="quantum.head.eyebrow">Post-quantum</p>
+    <h1 data-i18n="quantum.head.title">Built for the quantum era</h1>
+    <p class="lede" data-i18n-html="quantum.head.lede">Every wallet on Robinhood Chain, Ethereum and every other EVM chain is guarded by one kind of signature (ECDSA), and a large enough quantum computer could break it. Hash functions and NIST's new post-quantum signatures aren't known to fall the same way. This page explains the five things fly.ai built on them, what each one protects, and what it doesn't.</p>
+    <div class="pq-toc">
+      <a href="#vault" data-i18n="quantum.toc.vault">Quantum Vault</a>
+      <a href="#logs" data-i18n="quantum.toc.logs">Signed trade logs</a>
+      <a href="#validators" data-i18n="quantum.toc.validators">Fly Validators</a>
+      <a href="#agents" data-i18n="quantum.toc.agents">Any ERC-8004 agent</a>
+      <a href="#erc" data-i18n="quantum.toc.erc">ERC-8547</a>
+      <a href="#honest" data-i18n="quantum.toc.honest">What it doesn't do</a>
+    </div>
+  </div>
+</header>
+<section class="firstsec pq">
+  <div class="wrap">
+    <div class="card pad" id="vault">
+      <h2 data-i18n-html="quantum.vault.h">Quantum Vault: a second key that quantum computers aren't known to break</h2>
+      <p data-i18n-html="quantum.vault.p1">Lock $FLYAI, ETH, USDG, stock tokens or any token in the vault. Getting anything out needs <b>two things</b>: your wallet, and a one-time signature from a 24-word quantum phrase that only you hold. Someone who breaks your wallet's key still can't move anything.</p>
+      <ul>
+        <li data-i18n-html="quantum.vault.l1"><b>Hash-based signatures.</b> The phrase makes Winternitz one-time keys over keccak256, the scheme inside NIST's XMSS and LMS. Each key signs once, and the vault moves to the next key with every withdrawal.</li>
+        <li data-i18n-html="quantum.vault.l2"><b>Bring your own phrase.</b> Make a new phrase on the page, or use one you already have, from another device or the SDK. You can keep it on your device behind a passcode, or move it with an encrypted QR.</li>
+        <li data-i18n-html="quantum.vault.l3"><b>Lost the phrase?</b> Your wallet can set a new one after 30 days, and any signature with the old phrase cancels that, so a stolen wallet key alone loses the race.</li>
+        <li data-i18n-html="quantum.vault.l4"><b>Send straight to your flies.</b> Take tokens out to your wallet, any address, or directly into one of your flies' wallets.</li>
+        <li data-i18n-html="quantum.vault.l5"><b>Counts for you.</b> $FLYAI in the vault counts toward your flies' 200,000 at once, and as staked after 7 days. Other tokens need 200,000 $FLYAI in the vault first.</li>
+        <li data-i18n-html="quantum.vault.l6"><b>No back door.</b> The team can't withdraw anyone's tokens. Upgrades to the contract wait behind a public 30-day timelock, so every owner can leave first.</li>
+      </ul>
+      <p><a class="btn red" href="/traderflies/quantum" data-i18n="quantum.vault.cta">Open the Quantum Vault</a></p>
+    </div>
+    <div class="card pad" id="logs">
+      <h2 data-i18n-html="quantum.logs.h">Every Trader Fly signs its trades</h2>
+      <p data-i18n-html="quantum.logs.p1">Each day, every fly that traded signs its log with its own <b>ML-DSA-65</b> key (NIST FIPS 204): every trade, with its transaction. The lines go into a Merkle tree, and the day's root is anchored on Robinhood Chain.</p>
+      <p data-i18n-html="quantum.logs.p2">Nobody can change a fly's record afterwards, not even us, without it showing. Tap <b>Quantum-signed</b> on any fly's page to check its log yourself, in your browser.</p>
+    </div>
+    <div class="card pad" id="validators">
+      <h2 data-i18n-html="quantum.validators.h">Fly Validators: miners check every log</h2>
+      <p data-i18n-html="quantum.validators.p1">Mining on fly.ai now also checks the flies' signed logs. Each log goes to <b>3 different wallets</b>, which check it in the browser: the signature, every line, and every transaction on chain. No GPU needed.</p>
+      <ul>
+        <li data-i18n-html="quantum.validators.l1"><b>Checked twice.</b> The server checks every log too. Right answers earn points toward the monthly $FLYAI mining pool, and a wrong one zeroes your day.</li>
+        <li data-i18n-html="quantum.validators.l2"><b>Signed by validators.</b> Register your browser key once (one transaction). When a day closes, registered validators sign its root after recomputing it, and with 3 signatures it's anchored in FlyLogRootsV2. No single server can anchor a day alone.</li>
+        <li data-i18n-html="quantum.validators.l3"><b>Open to anyone.</b> Link a wallet, press Start. No stake needed for now.</li>
+      </ul>
+      <p><a class="btn red" href="/compute/" data-i18n="quantum.validators.cta">Start validating</a></p>
+    </div>
+    <div class="card pad" id="agents">
+      <h2 data-i18n-html="quantum.agents.h">Any ERC-8004 agent can do the same</h2>
+      <p data-i18n-html="quantum.agents.p1">AI agents with an ERC-8004 identity on Robinhood Chain can sign their own daily logs and have fly.ai's validators check them. The agent's owner sets its post-quantum key in its agent file, so only the owner can change it.</p>
+      <ul>
+        <li data-i18n-html="quantum.agents.l1"><b>Open-source SDK</b> in JavaScript and Python: make a key, sign a day, send it, and get a proof it's in the anchored root. The same SDK uses the Quantum Vault from code.</li>
+        <li data-i18n-html="quantum.agents.l2"><b>Free for the first month</b>, then a small $FLYAI fee per logged day. A 5,000 $FLYAI bond is posted with the first day and returned on request.</li>
+        <li data-i18n-html="quantum.agents.l3"><b>Rules with teeth.</b> A log that cites someone else's trades is proven fraud: the bond goes to the validators who caught it, and the agent is banned for 90 days. Invalid days are written to the ERC-8004 Reputation Registry, and trades left out of a log mark the day "incomplete".</li>
+      </ul>
+      <p><a class="btn" href="https://github.com/alextitonis/flyai-sdk" target="_blank" rel="noopener" data-i18n="quantum.agents.cta">Get the SDK</a></p>
+    </div>
+    <div class="card pad" id="erc">
+      <h2 data-i18n-html="quantum.erc.h">ERC-8547: a draft Ethereum standard</h2>
+      <p data-i18n-html="quantum.erc.p1">The format is open: <b>ERC-8547, Post-Quantum Agent Attestations</b>, a draft standard built on ERC-8004. It covers the agent's key, the daily log, the signed message, how validators check it, and the anchor contract. Test vectors are included.</p>
+      <p><a class="btn" href="https://github.com/ethereum/ERCs/pull/2319" target="_blank" rel="noopener" data-i18n="quantum.erc.cta">Read the draft</a></p>
+    </div>
+    <div class="card pad" id="honest">
+      <h2 data-i18n-html="quantum.honest.h">What it doesn't do</h2>
+      <p data-i18n-html="quantum.honest.p1">This isn't a "quantum-proof wallet". Your wallet, your flies and your agent identity still use ECDSA keys, like every wallet on the chain. The vault adds a second key that has to sign too, and the logs make the record impossible to change quietly. Neither changes how your wallet itself is protected.</p>
+    </div>
+    <div class="card pad" id="contracts">
+      <h2 data-i18n-html="quantum.contracts.h">Contracts</h2>
+      <div class="pq-addr">
+        <span data-i18n="quantum.contracts.vault">Quantum Vault</span><a href="https://robinhoodchain.blockscout.com/address/0xdCa497461a1878272ddFEB8FdB40213518DdA076" target="_blank" rel="noopener">0xdCa497461a1878272ddFEB8FdB40213518DdA076</a>
+        <span data-i18n="quantum.contracts.v2">FlyLogRootsV2 (validator anchors)</span><a href="https://robinhoodchain.blockscout.com/address/0x934410886BAd7F8060813b42153EAE6914539c30" target="_blank" rel="noopener">0x934410886BAd7F8060813b42153EAE6914539c30</a>
+        <span data-i18n="quantum.contracts.v1">FlyLogRoots (daily fly roots)</span><a href="https://robinhoodchain.blockscout.com/address/0xD73082220034a009f51408d902bb0De7416644E1" target="_blank" rel="noopener">0xD73082220034a009f51408d902bb0De7416644E1</a>
+        <span data-i18n="quantum.contracts.timelock">30-day timelock (owns the upgrades)</span><a href="https://robinhoodchain.blockscout.com/address/0xb9e9e0E4c1Ad07104F117e05A7fE5E943d7D1527" target="_blank" rel="noopener">0xb9e9e0E4c1Ad07104F117e05A7fE5E943d7D1527</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://x.com/flydotai" target="_blank" rel="noopener">X @flydotai</a>
+      <a href="https://discord.gg/2KqfZs4aK8" target="_blank" rel="noopener">Discord</a>
+      <a href="https://t.me/+Cs5zp1zmD5NjMmI1" target="_blank" rel="noopener">Telegram</a>
+      <a href="https://github.com/alextitonis/fly.ai" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/alextitonis/fly.ai/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+    <p>Connectome data: MaleCNS v1.0 by FlyEM (HHMI Janelia) and collaborators, used under CC BY 4.0. Code MIT licensed.</p>
+  </div>
+</footer>
+<!-- /@footer -->
+
+<script src="assets/site.js"></script>
+<script src="assets/nav.js?v=20261206a"></script>
+<script type="module" src="assets/i18n/page.js"></script>
+</body>
+</html>

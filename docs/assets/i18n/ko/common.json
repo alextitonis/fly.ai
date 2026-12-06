@@ -412,6 +412,10 @@
     "quantumVault": {
       "label": "퀀텀 볼트",
       "desc": "양자 내성 키로 토큰 잠그기"
+    },
+    "postQuantum": {
+      "label": "양자내성",
+      "desc": "금고, 서명된 기록, 검증자, ERC-8547"
     }
   },
   "footer": {

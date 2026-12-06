@@ -412,6 +412,10 @@
     "quantumVault": {
       "label": "Quantum Vault",
       "desc": "Lock tokens behind a post-quantum key"
+    },
+    "postQuantum": {
+      "label": "Post-quantum",
+      "desc": "Vault, signed logs, validators, ERC-8547"
     }
   },
   "footer": {

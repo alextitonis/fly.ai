@@ -38,6 +38,9 @@
       // 2026-12-05: the Quantum Vault (flytrade/QUANTUM-PLAN.md): shown once QUANTUM_LIVE is flipped at deploy (or ?quantum-preview)
       ...(QUANTUM_LIVE || /[?&]quantum-preview/.test(location.search)
         ? [["Quantum Vault", "/traderflies/quantum", "Lock tokens behind a post-quantum key", false, true, "quantumVault"]] : []),
+      // 2026-12-06: one page for everything post-quantum (vault, signed logs, validators, agents, ERC-8547), the user:
+      // "some page for info for the things we made not just vaults"
+      ["Post-quantum", "/quantum", "Vault, signed logs, validators, ERC-8547", false, true, "postQuantum"],
       ["Earn", "/earn", "Lend USDG from your wallet"],   // 2026-10-06: flytrade/EARN-PAGE-PLAN.md
       ["Referrals", "/referrals", "Invite friends, earn from their fees"],   // 2026-10-15 (referrals.js)
       ["Ambassadors", "/ambassadors", "Represent fly.ai in your language", false, true],   // 2026-11-09 (ambassadors.js)
