@@ -38,6 +38,31 @@ for step in range(50):                   # one second at 20 ms per step
   the day's examples; `sleep()` adds new parameters on top of the old ones, rehearses a small memory that keeps every
   context (season, task) in the mix, and refuses a night that would forget. `experts=True` keeps one model per
   context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
+* `flybrain.stats`: the statistics the notebooks share (see below).
+
+## Statistics
+
+`flybrain.stats` uses NumPy only.
+
+| helper | use it for |
+|---|---|
+| `paired_runs(brain, stim, blank, seeds, steps, settle_s=3.0)` | running a stimulus and its matched blank: per-seed rates for both, plus whether each seed settled |
+| `sign_flip(deltas)` | testing a paired difference (stimulus − blank, one value per seed): mean, SD, two-sided p, smallest reachable p |
+| `holm(p)`, `bh(p)` | correcting every test in a notebook's family; NaN entries are not tests and are skipped |
+| `wilson(k, n)` | a 95% interval for a proportion such as "fired in k of n flies" |
+| `settled(first, last, mean)` | the settled rule: \|last third − first third\| ≤ max(0.25 Hz, 20% of the mean) |
+
+* **Pairing.** Every condition has a matched blank: same brain, same seed, same settle, same length, no stimulus.
+  `paired_runs` does `reset(seed)`, settles for 3 s, copies that state, then runs the stimulus and (from the copy)
+  the blank. They share every noise draw, so an empty stimulus gives exactly the blank's rates. The unit of
+  replication is the seed: the `batch=` flies of a seed are averaged first. The brain is left as it was found.
+* **Corrections.** Holm across the whole family of tests a notebook reports is the primary correction; BH is the
+  secondary one, reported next to it. Declare the family before looking at results.
+* **Smallest reachable p.** Exact sign-flip enumerates 2^n sign patterns, so with n seeds p can't go below
+  2/2^n: 0.25 at n = 3, 0.0078 at 8, 3.1e-5 at 16. Zero differences don't count towards n. Report this
+  minimum with the result. If it can't clear Holm for your family size, use more seeds. Above 16 nonzero
+  differences the test draws random sign patterns (99,999 by default, seeded). Then p = (k + 1)/(n_perm + 1),
+  and the smallest p is 1e-5.
 
 ## Notebooks
 
