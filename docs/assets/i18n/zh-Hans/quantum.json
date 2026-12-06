@@ -99,7 +99,9 @@
       "validators": "验证者",
       "chain_flies": "链上（FlyLogRoots）",
       "chain_validated": "链上（FlyLogRootsV2）",
-      "bitcoin": "比特币时间戳"
+      "bitcoin": "比特币时间戳",
+      "completeness": "完整性",
+      "key": "当前密钥"
     },
     "d": {
       "signature": {
@@ -141,7 +143,18 @@
         "ok": "在比特币区块 {height} 中。",
         "fail": "",
         "wait": "等待中：比特币时间戳会在一天结束后几小时内完成。"
+      },
+      "completeness": {
+        "ok": "代理钱包当天的每笔代币转账都在记录中（已检查 {of} 笔）。",
+        "fail": "代理当天有 {n} 笔代币转账不在记录中。",
+        "wait": "此记录不检查（Trader Fly 的记录就是它自己的交易记录）。"
+      },
+      "key": {
+        "ok": "签名密钥仍是这个代理的密钥。",
+        "fail": "代理现在使用另一把密钥：这份记录由之前的密钥签名。",
+        "wait": "当前密钥未知。"
       }
-    }
+    },
+    "apart": "单独报告：不影响结论"
   }
 }

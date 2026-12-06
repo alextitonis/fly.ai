@@ -72,9 +72,13 @@ async function check(log) {
       } catch { add(`chain_${name}`, null, { contract }); }
     }
   }
+  // reported apart (ERC-8547 "Verification results"): they don't make a log fake, so they don't decide the verdict
+  const cm = log.completeness;
+  out.push({ id: "completeness", separate: true, ok: cm ? cm.missing === 0 : null, vars: { n: String(cm?.missing ?? 0), of: String(cm?.checked_transfers ?? 0) } });
+  out.push({ id: "key", separate: true, ok: log.key_now ? String(log.key_now).toLowerCase() === String(log.public_key).toLowerCase() : null, vars: {} });
   const b = log.bitcoin;
   add("bitcoin", b && b.status === "bitcoin" ? true : null, { height: String(b?.height ?? ""), ots: b ? API + b.ots : "", file: b ? API + b.file : "" });
-  return { ok: !out.some((c) => c.ok === false), checks: out };
+  return { ok: !out.some((c) => c.ok === false && !c.separate), checks: out };
 }
 
 /** A wrong copy (what changed is returned too, to highlight it). */
@@ -103,13 +107,14 @@ function render(log, result, changed) {
   const icon = (ok) => (ok === true ? "✓" : ok === false ? "✗" : "…");
   box.append(el("div", { class: `pq-verdict ${result.ok ? "good" : "bad"}` },
     changed ? el("span", { class: "pq-tag" }, tr("wrongCopy")) : null,
-    result.ok ? tr("genuine") : tr("notGenuine", { n: String(result.checks.filter((c) => c.ok === false).length) })));
+    result.ok ? tr("genuine") : tr("notGenuine", { n: String(result.checks.filter((c) => c.ok === false && !c.separate).length) })));
   box.append(el("ul", { class: "pq-checks" }, result.checks.map((c) => {
     const state = c.ok === true ? "ok" : c.ok === false ? "fail" : "wait";
     const detail = tr(`d.${c.id}.${state}`, c.vars);
     const extra = c.id === "bitcoin" && c.ok ? [" ", el("a", { href: c.vars.ots }, tr("ots")), " · ", el("a", { href: c.vars.file }, tr("record"))]
       : c.id.startsWith("chain_") ? [" ", el("a", { href: EXPLORER + c.vars.contract, target: "_blank", rel: "noopener" }, tr("contract"))] : [];
-    return el("li", { class: state }, el("b", {}, `${icon(c.ok)} ${tr(`c.${c.id}`)}`), el("span", {}, detail, ...extra));
+    return el("li", { class: `${state}${c.separate ? " separate" : ""}` }, el("b", {}, `${icon(c.ok)} ${tr(`c.${c.id}`)}`),
+      el("span", {}, detail, ...extra, c.separate ? el("em", { class: "fine" }, ` (${tr("apart")})`) : null));
   })));
   const lines = log.trades.slice(0, 12);
   box.append(el("details", { class: "pq-raw", open: changed ? true : null },

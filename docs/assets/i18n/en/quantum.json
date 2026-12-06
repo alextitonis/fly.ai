@@ -99,7 +99,9 @@
       "validators": "Validators",
       "chain_flies": "On chain (FlyLogRoots)",
       "chain_validated": "On chain (FlyLogRootsV2)",
-      "bitcoin": "Bitcoin timestamp"
+      "bitcoin": "Bitcoin timestamp",
+      "completeness": "Completeness",
+      "key": "Current key"
     },
     "d": {
       "signature": {
@@ -141,7 +143,18 @@
         "ok": "In Bitcoin block {height}.",
         "fail": "",
         "wait": "Pending: the Bitcoin timestamp comes a few hours after the day closes."
+      },
+      "completeness": {
+        "ok": "Every token transfer the agent's wallets made that day is in the log ({of} checked).",
+        "fail": "{n} of the agent's token transfers that day are missing from the log.",
+        "wait": "Not checked for this log (a Trader Fly's log is its own trade record)."
+      },
+      "key": {
+        "ok": "The signing key is still this agent's key.",
+        "fail": "The agent uses another key now: this log was signed by an earlier one.",
+        "wait": "Current key unknown."
       }
-    }
+    },
+    "apart": "reported apart: doesn't decide the verdict"
   }
 }

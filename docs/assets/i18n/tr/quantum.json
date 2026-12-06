@@ -99,7 +99,9 @@
       "validators": "Doğrulayıcılar",
       "chain_flies": "Zincirde (FlyLogRoots)",
       "chain_validated": "Zincirde (FlyLogRootsV2)",
-      "bitcoin": "Bitcoin zaman damgası"
+      "bitcoin": "Bitcoin zaman damgası",
+      "completeness": "Eksiksizlik",
+      "key": "Güncel anahtar"
     },
     "d": {
       "signature": {
@@ -141,7 +143,18 @@
         "ok": "Bitcoin bloğu {height} içinde.",
         "fail": "",
         "wait": "Bekliyor: Bitcoin zaman damgası gün kapandıktan birkaç saat sonra gelir."
+      },
+      "completeness": {
+        "ok": "Ajanın cüzdanlarının o günkü tüm token transferleri kayıtta ({of} kontrol edildi).",
+        "fail": "Ajanın o günkü token transferlerinden {n} tanesi kayıtta yok.",
+        "wait": "Bu kayıt için kontrol edilmiyor (bir Trader Fly'ın kaydı kendi işlem kaydıdır)."
+      },
+      "key": {
+        "ok": "İmzalayan anahtar hâlâ bu ajanın anahtarı.",
+        "fail": "Ajan artık başka bir anahtar kullanıyor: bu kayıt önceki bir anahtarla imzalandı.",
+        "wait": "Güncel anahtar bilinmiyor."
       }
-    }
+    },
+    "apart": "ayrı raporlanır: kararı belirlemez"
   }
 }

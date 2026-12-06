@@ -99,7 +99,9 @@
       "validators": "Validadores",
       "chain_flies": "En la cadena (FlyLogRoots)",
       "chain_validated": "En la cadena (FlyLogRootsV2)",
-      "bitcoin": "Sello de tiempo en Bitcoin"
+      "bitcoin": "Sello de tiempo en Bitcoin",
+      "completeness": "Completitud",
+      "key": "Clave actual"
     },
     "d": {
       "signature": {
@@ -141,7 +143,18 @@
         "ok": "En el bloque de Bitcoin {height}.",
         "fail": "",
         "wait": "Pendiente: el sello en Bitcoin llega unas horas después de cerrar el día."
+      },
+      "completeness": {
+        "ok": "Todas las transferencias de tokens de las billeteras del agente ese día están en el registro ({of} revisadas).",
+        "fail": "Faltan {n} transferencias de tokens del agente de ese día en el registro.",
+        "wait": "No se revisa en este registro (el registro de una Trader Fly es su propio historial de operaciones)."
+      },
+      "key": {
+        "ok": "La clave que firmó sigue siendo la clave de este agente.",
+        "fail": "El agente usa otra clave ahora: este registro lo firmó una anterior.",
+        "wait": "Clave actual desconocida."
       }
-    }
+    },
+    "apart": "se informa aparte: no decide el veredicto"
   }
 }
