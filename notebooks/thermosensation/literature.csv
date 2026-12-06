@@ -1,0 +1,13 @@
+row,wiring,simulation,detail
+L1,reproduces,reproduces,"['VP2+_adPN', 'VP2_l2PN']"
+L2,reproduces,reproduces,"['VP3+_vPN', 'VP3+_l2PN', 'VP3+VP1l_ivPN', 'VP1l+VP3_ilPN']"
+L3,reproduces,reproduces,"{'hot': ['LHPV4h1', 'LHAV3q1'], 'cold': ['LHPV2f2,CB1982', 'LHPV10c1']}"
+L4,can't test,can't test,no LHAV3r1 in the atlas
+L5,reproduces,doesn't,
+L6,reproduces,doesn't,[]
+L7,reproduces,reproduces,DN1a blank 0.65 Hz
+L8,reproduces,reproduces,"['CB1048', 'VP3+_l2PN']"
+L9,reproduces,doesn't,"L drive +0.08, R drive +0.25 Hz; path weight onto DNa02 L/R: hot L 4.90e-06/2.61e-05, hot R 7.70e-05/5.78e-06"
+L10,can't test,can't test,no adaptation in the model
+L11,can't test,can't test,no plasticity in the model
+L12,can't test,can't test,atlas labels only
