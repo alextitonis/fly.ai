@@ -308,9 +308,10 @@ try {
       "https://agents.example/601.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A6.publicKey), wallets: [MULTI, "nope"] } },
       "https://agents.example/602.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A7.publicKey) } },
       "https://agents.example/603.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A8.publicKey) } },
+      "https://agents.example/604.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A6.publicKey) } },
     };
     const registry2: AgentRegistry = {
-      owner: async (id) => ({ 601: O6, 602: O7, 603: O8 } as Record<number, string>)[id] ?? null,
+      owner: async (id) => ({ 601: O6, 602: O7, 603: O8, 604: O6 } as Record<number, string>)[id] ?? null,
       agentWallet: async (id) => (id === 601 ? W6 : null),
       uri: async (id) => `https://agents.example/${id}.json`,
       file: async (uri) => files2[uri],
@@ -359,6 +360,12 @@ try {
       JSON.stringify(r6.body.wallets) === JSON.stringify([O6, W6, MULTI].map((w) => w.toLowerCase())), JSON.stringify(r6.body.wallets));
     await call2("/api/validate/agents", "", { agent_id: 602 });
     await call2("/api/validate/agents", "", { agent_id: 603 });
+    await call2("/api/validate/agents", "", { agent_id: 604 });
+    // the free month asks for no bond (the user, 12-06): 604 stays in it, 601-603 are past it
+    const free = await call2("/api/validate/agents/604/days", "", agentDay(604, dayText(day), [`${at(day, 4)}|NVDA|buy|1|10|10|order:9|x`], A6.secretKey));
+    const b604 = await pg.one<{ bond_wei: string }>("select bond_wei from mine.outside_agents where agent_id = 604");
+    check("in the free month a day is taken with no bond, even with no balance", free.status === 200 && b604?.bond_wei === "0", JSON.stringify({ free, b604 }));
+    await pg.run("update mine.outside_agents set free_until = ? where agent_id in (601, 602, 603)", new Date(now - DAY).toISOString());
 
     const D = dayText(day);
     const l6 = [`${at(day, 4)}|NVDA|buy|1|10|10|${OWN_TX}|x`, `${at(day, 5)}|NVDA|sell|1|11|11|${SMART_TX}|x`];

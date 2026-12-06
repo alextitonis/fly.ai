@@ -37,7 +37,8 @@
  *                 someone else's trades as its own
  *   2 marks       every invalid day is a public mark (agentView) and a 0 score in the ERC-8004 Reputation Registry,
  *                 sent by the validators' keeper, where every other app looks
- *   3 bond        the first logged day posts a $FLYAI bond from the owner's mine balance. PROVEN fraud only (a cited
+ *   3 bond        the first logged day after the free month posts a $FLYAI bond from the owner's mine balance (none
+ *                 during the free month). PROVEN fraud only (a cited
  *                 transaction that doesn't involve the agent, or a second signed log for a day it already sent) slashes
  *                 all of it to whoever caught it (the validators who said invalid, or the wallet that sent the evidence)
  *                 and bans the agent for 90 days. The owner can take the bond back once nothing is pending
@@ -569,8 +570,10 @@ export function createValidate(d: {
     const v = await checkBundle(b, null);   // signature, canonical message and root here; the chain is the validators' part
     if (!v.ok) throw new d.HttpError(400, `rejected: ${v.reason}`);
     if (await d.pg.one("select 1 from mine.agent_days where agent_id = ? and day = ?", id, day)) throw new d.HttpError(409, "this day was already sent (a day is sent once)");
-    // the bond, with the agent's first day (and again after it was returned or slashed): from the owner's mine balance
-    if (d.bond && d.bond.wei > 0n && BigInt(a.bond_wei || "0") < d.bond.wei) {
+    // the bond, from the owner's mine balance with the first day AFTER the free month (the user, 12-06: "drop the bond"
+    // during the free month so trying it costs nothing), and again after it was returned or slashed
+    const freeMonth = now() <= new Date(a.free_until).getTime();
+    if (d.bond && d.bond.wei > 0n && !freeMonth && BigInt(a.bond_wei || "0") < d.bond.wei) {
       const need = d.bond.wei - BigInt(a.bond_wei || "0"), n = a.bonds_posted + 1;
       if (!(await d.bond.charge(a.owner, need, `agentbond:${id}:${n}`, dayText(day).slice(0, 7))))
         throw new d.HttpError(402, `post the bond first: the owner's mine balance needs ${Number(need / 10n ** 15n) / 1000} $FLYAI (returned on request, lost only on proven fraud)`);

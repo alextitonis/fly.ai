@@ -1,7 +1,21 @@
 {
-  "meta": { "title": "Poscuántico en fly.ai: Quantum Vault, registros firmados, validadores", "description": "Lo que fly.ai construyó para la era cuántica: una bóveda que exige una firma poscuántica, registros de operaciones firmados con ML-DSA, una red de validadores que los revisa, un SDK para cualquier agente ERC-8004 y el ERC-8547." },
-  "head": { "eyebrow": "Poscuántico", "title": "Hecho para la era cuántica", "lede": "Cada billetera en Robinhood Chain, Ethereum y cualquier otra cadena EVM está protegida por un solo tipo de firma (ECDSA), y una computadora cuántica lo bastante grande podría romperla. No se sabe que las funciones hash ni las nuevas firmas poscuánticas del NIST caigan de la misma forma. Esta página explica las cinco cosas que fly.ai construyó sobre ellas, qué protege cada una y qué no." },
-  "toc": { "vault": "Quantum Vault", "logs": "Registros firmados", "validators": "Fly Validators", "agents": "Cualquier agente ERC-8004", "erc": "ERC-8547", "honest": "Lo que no hace" },
+  "meta": {
+    "title": "Poscuántico en fly.ai: Quantum Vault, registros firmados, validadores",
+    "description": "Lo que fly.ai construyó para la era cuántica: una bóveda que exige una firma poscuántica, registros de operaciones firmados con ML-DSA, una red de validadores que los revisa, un SDK para cualquier agente ERC-8004 y el ERC-8547."
+  },
+  "head": {
+    "eyebrow": "Poscuántico",
+    "title": "Hecho para la era cuántica",
+    "lede": "Cada billetera en Robinhood Chain, Ethereum y cualquier otra cadena EVM está protegida por un solo tipo de firma (ECDSA), y una computadora cuántica lo bastante grande podría romperla. No se sabe que las funciones hash ni las nuevas firmas poscuánticas del NIST caigan de la misma forma. Esta página explica las cinco cosas que fly.ai construyó sobre ellas, qué protege cada una y qué no."
+  },
+  "toc": {
+    "vault": "Quantum Vault",
+    "logs": "Registros firmados",
+    "validators": "Fly Validators",
+    "agents": "Cualquier agente ERC-8004",
+    "erc": "ERC-8547",
+    "honest": "Lo que no hace"
+  },
   "vault": {
     "h": "Quantum Vault: una segunda clave que no se sabe que las computadoras cuánticas puedan romper",
     "p1": "Guarda $FLYAI, ETH, USDG, tokens de acciones o cualquier token en la bóveda. Para sacar algo se necesitan <b>dos cosas</b>: tu billetera y una firma de un solo uso de una frase cuántica de 24 palabras que solo tú tienes. Quien rompa la clave de tu billetera aún no puede mover nada.",
@@ -13,7 +27,11 @@
     "l6": "<b>Sin puerta trasera.</b> El equipo no puede retirar los tokens de nadie. Las actualizaciones del contrato esperan tras un timelock público de 30 días, así que cada dueño puede salir antes.",
     "cta": "Abrir la Quantum Vault"
   },
-  "logs": { "h": "Cada Trader Fly firma sus operaciones", "p1": "Cada día, cada mosca que operó firma su registro con su propia clave <b>ML-DSA-65</b> (NIST FIPS 204): cada operación, con su transacción. Las líneas van a un árbol de Merkle, y la raíz del día se ancla en Robinhood Chain.", "p2": "Nadie puede cambiar el registro de una mosca después, ni siquiera nosotros, sin que se note. Toca <b>Quantum-signed</b> en la página de cualquier mosca para revisar su registro tú mismo, en tu navegador." },
+  "logs": {
+    "h": "Cada Trader Fly firma sus operaciones",
+    "p1": "Cada día, cada mosca que operó firma su registro con su propia clave <b>ML-DSA-65</b> (NIST FIPS 204): cada operación, con su transacción. Las líneas van a un árbol de Merkle, y la raíz del día se ancla en Robinhood Chain.",
+    "p2": "Nadie puede cambiar el registro de una mosca después, ni siquiera nosotros, sin que se note. Toca <b>Quantum-signed</b> en la página de cualquier mosca para revisar su registro tú mismo, en tu navegador."
+  },
   "validators": {
     "h": "Fly Validators: los mineros revisan cada registro",
     "p1": "La minería en fly.ai ahora también revisa los registros firmados de las moscas. Cada registro va a <b>3 billeteras distintas</b>, que lo revisan en el navegador: la firma, cada línea y cada transacción en la cadena. Sin GPU.",
@@ -26,11 +44,24 @@
     "h": "Cualquier agente ERC-8004 puede hacer lo mismo",
     "p1": "Los agentes de IA con identidad ERC-8004 en Robinhood Chain pueden firmar sus propios registros diarios y hacer que los validadores de fly.ai los revisen. El dueño del agente pone su clave poscuántica en el archivo del agente, así que solo el dueño puede cambiarla.",
     "l1": "<b>SDK de código abierto</b> en JavaScript y Python: crea una clave, firma un día, envíalo y obtén una prueba de que está en la raíz anclada. El mismo SDK usa la Quantum Vault desde código.",
-    "l2": "<b>Gratis el primer mes</b>, luego una pequeña comisión en $FLYAI por día registrado. Con el primer día se deposita una fianza de 5.000 $FLYAI, que se devuelve cuando la pidas.",
+    "l2": "<b>Gratis el primer mes</b>, sin fianza. Después, una pequeña comisión en $FLYAI por día registrado y una fianza de 5.000 $FLYAI, que se devuelve cuando la pidas.",
     "l3": "<b>Reglas que se cumplen.</b> Un registro que cita operaciones de otro es fraude probado: la fianza va a los validadores que lo detectaron y el agente queda vetado 90 días. Los días inválidos se escriben en el Reputation Registry de ERC-8004, y las operaciones omitidas marcan el día como \"incompleto\".",
     "cta": "Obtener el SDK"
   },
-  "erc": { "h": "ERC-8547: un borrador de estándar de Ethereum", "p1": "El formato es abierto: <b>ERC-8547, Post-Quantum Agent Attestations</b>, un borrador de estándar basado en ERC-8004. Cubre la clave del agente, el registro diario, el mensaje firmado, cómo lo revisan los validadores y el contrato de anclaje. Incluye vectores de prueba.", "cta": "Leer el borrador" },
-  "honest": { "h": "Lo que no hace", "p1": "Esto no es una \"billetera a prueba de computación cuántica\". Tu billetera, tus moscas y la identidad de tu agente siguen usando claves ECDSA, como toda billetera de la cadena. La bóveda añade una segunda clave que también tiene que firmar, y los registros hacen imposible cambiar el historial en silencio. Ninguna de las dos cambia cómo se protege tu billetera en sí." },
-  "contracts": { "h": "Contratos", "vault": "Quantum Vault", "v1": "FlyLogRoots (raíces diarias de las moscas)", "v2": "FlyLogRootsV2 (anclajes de validadores)", "timelock": "Timelock de 30 días (controla las actualizaciones)" }
+  "erc": {
+    "h": "ERC-8547: un borrador de estándar de Ethereum",
+    "p1": "El formato es abierto: <b>ERC-8547, Post-Quantum Agent Attestations</b>, un borrador de estándar basado en ERC-8004. Cubre la clave del agente, el registro diario, el mensaje firmado, cómo lo revisan los validadores y el contrato de anclaje. Incluye vectores de prueba.",
+    "cta": "Leer el borrador"
+  },
+  "honest": {
+    "h": "Lo que no hace",
+    "p1": "Esto no es una \"billetera a prueba de computación cuántica\". Tu billetera, tus moscas y la identidad de tu agente siguen usando claves ECDSA, como toda billetera de la cadena. La bóveda añade una segunda clave que también tiene que firmar, y los registros hacen imposible cambiar el historial en silencio. Ninguna de las dos cambia cómo se protege tu billetera en sí."
+  },
+  "contracts": {
+    "h": "Contratos",
+    "vault": "Quantum Vault",
+    "v1": "FlyLogRoots (raíces diarias de las moscas)",
+    "v2": "FlyLogRootsV2 (anclajes de validadores)",
+    "timelock": "Timelock de 30 días (controla las actualizaciones)"
+  }
 }
