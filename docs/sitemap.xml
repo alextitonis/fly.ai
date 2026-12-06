@@ -81,11 +81,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://flyaiworld.com/desk-api</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://flyaiworld.com/token</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>

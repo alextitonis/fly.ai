@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "让你的苍蝇自动驾驶"
     },
-    "desk-api": {
-      "label": "API 与技能",
-      "desc": "通过 x402 购买 Fly Desk 分析结果"
-    },
     "traderflies_inventory": {
       "label": "库存",
       "desc": "你的苍蝇和它们的钱包"

@@ -75,7 +75,6 @@
       ["Fly Maker", "/maker", "Market making for your token"],
       // 2026-10-27: token / site safety scans (scan.js, mine/src/scan.ts, flytrade/SCAN-PLAN.md)
       ["Fly Scan", "/scan", "Check a token or a site before you sign", false, true],
-      ["API & skills", "/desk-api"],
       ["For Agents", "/agents"],
     ]],
     // 2026-11-14 (the user: "where can i see in nav fly pet and coach (which should be inside)"): the desktop app and
