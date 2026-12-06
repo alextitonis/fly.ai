@@ -74,7 +74,8 @@ def build(i: int, a, offsets, bus: SimBus | None):
     s = a.seed + 7919 * i
     cam = SimDownCamera(v)
     link = SimLink(bus, i, lambda: v.t, lambda: world.pos[:2] - forest.START) if bus is not None else None
-    hw = Hardware(vehicle=tv, motion=SimMotion(v, s), battery=SimBattery(v, a.flight_time, a.charge_time), dock=SimDock(v),
+    dock = SimDock(v)
+    hw = Hardware(vehicle=tv, motion=SimMotion(v, s), battery=SimBattery(v, a.flight_time, a.charge_time, dock), dock=dock,
                   gps=SimGps(v, s), down_camera=cam, beacon=SimBeacon(world, v, s), link=link)
     o = offsets[i]
     f = a.fence

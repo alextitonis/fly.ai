@@ -245,16 +245,20 @@ class SimGps(GpsSensor):
 
 
 class SimBattery(Battery):
-    def __init__(self, v: SimVehicle, flight_time: float, charge_time: float, start: float = 1.0):
+    """Charge only while sitting on the dock contacts: land_on_dock() parks the vehicle below 0.6 m anywhere,
+    so a drone stranded off the pad would otherwise read as recharging and climb back to full."""
+
+    def __init__(self, v: SimVehicle, flight_time: float, charge_time: float, dock: Dock, start: float = 1.0):
         self.v, self.flight_time, self.charge_time = v, flight_time, charge_time
+        self.dock = dock
         self.charge = start
         self.last = v.t
 
     def _update(self) -> None:
         dt, self.last = self.v.t - self.last, self.v.t
-        if self.v.parked:
+        if self.dock.docked():
             self.charge = min(1.0, self.charge + dt / self.charge_time)
-        else:
+        elif not self.v.parked:
             self.charge -= dt / self.flight_time * (1 + 0.3 * max(0.0, self.v.last_cmd.climb))
 
     def level(self) -> float:
@@ -262,7 +266,7 @@ class SimBattery(Battery):
         return self.charge
 
     def charging(self) -> bool:
-        return self.v.parked
+        return self.dock.docked()
 
 
 class SimDock(Dock):
@@ -392,6 +396,7 @@ def sim_hardware(seed: int, flight_time: float, charge_time: float, gps: bool = 
     world = PatrolWorld(seed, wind=wind, film=film)
     v = SimVehicle(world)
     cam = SimDownCamera(v) if camera is None else SimDownCamera(v, *camera)
-    hw = Hardware(vehicle=v, motion=SimMotion(v, seed), battery=SimBattery(v, flight_time, charge_time),
-                  dock=SimDock(v), gps=SimGps(v, seed, lost_at=gps_lost_at) if gps else None, down_camera=cam, beacon=SimBeacon(world, v, seed) if beacon else None)
+    dock = SimDock(v)
+    hw = Hardware(vehicle=v, motion=SimMotion(v, seed), battery=SimBattery(v, flight_time, charge_time, dock),
+                  dock=dock, gps=SimGps(v, seed, lost_at=gps_lost_at) if gps else None, down_camera=cam, beacon=SimBeacon(world, v, seed) if beacon else None)
     return hw, world, v
