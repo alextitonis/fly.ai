@@ -313,7 +313,13 @@ class MavGps(GpsSensor):
         self.seen = g.time_usec
         lat, lon, alt = g.lat / 1e7, g.lon / 1e7, g.alt / 1000.0
         if self.frame is None:
-            self.frame = getattr(self.v.io, "gps_home", None) or HomeFrame(lat, lon, alt)
+            home = getattr(self.v.io, "gps_home", None)
+            if home is not None:
+                self.frame = home
+            elif self.v.parked:   # on the ground: the first fix is home, as the docstring promises
+                self.frame = HomeFrame(lat, lon, alt)
+            else:                 # airborne with no home yet: no fix rather than a wrong home
+                return None
         x, y, z = self.frame.to_local(lat, lon, alt)
         h_acc = getattr(g, "h_acc", 0) or 0
         acc = h_acc / 1000.0 if h_acc > 0 else max(g.eph, 1) / 100.0 * 1.5
