@@ -121,6 +121,9 @@ try {
     JSON.stringify(list.days));
   check("no trades that day: 404", (await get(`/api/agents/fly/1/attest?day=${dayText(day + 1)}`))!.status === 404);
   check("a bad day: 400", (await get("/api/agents/fly/1/attest?day=yesterday"))!.status === 400);
+  check("an impossible day is 400, not another day's attestation (Date.parse rolls Feb 30 to Mar 2, Feb 29 in 2026 to Mar 1)",
+    (await get("/api/agents/fly/1/attest?day=2026-02-30"))!.status === 400
+    && (await get("/api/agents/fly/1/attest?day=2026-02-29"))!.status === 400);
   check("other paths aren't taken", (await get("/api/agents/fly/1/ratings")) === null);
 
   check("an unknown fly: 404, no key made", (await get("/api/agents/fly/777777/quantum"))!.status === 404);

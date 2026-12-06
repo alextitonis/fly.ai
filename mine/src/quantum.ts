@@ -42,7 +42,9 @@ export const dayText = (day: number) => new Date(day * DAY_MS).toISOString().sli
 export const dayOf = (text: string): number | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
   const ms = Date.parse(`${text}T00:00:00Z`);
-  return Number.isFinite(ms) ? ms / DAY_MS : null;
+  if (!Number.isFinite(ms)) return null;
+  const day = ms / DAY_MS;
+  return Number.isInteger(day) && dayText(day) === text ? day : null;   // Date.parse rolls Feb 30 over to Mar 2
 };
 
 /** One fly's ML-DSA-65 keys, from the server secret. */
