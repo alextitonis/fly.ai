@@ -54,16 +54,17 @@ class BrainSteer(Steerer):
         here = Path(__file__).resolve().parents[1]
         sys.path[:0] = [str(here), str(here.parent)]
         from flybrain import FlyBrain
-        import pilot as pilot_module
         from follow import TURN_GAIN, FollowPilot, FollowSenses
         from sim import Thing
         self.Thing = Thing
-        pilot_module.TURN_GAIN = TURN_GAIN if turn_gain is None else turn_gain
         self.brain = FlyBrain(seed=seed, sensory_input=sensory_input)
         if rewire:
             from flytalk import rewire as scramble
             scramble(self.brain, seed=seed + 1000)
-        self.senses, self.pilot = FollowSenses(self.brain), FollowPilot(self.brain)
+        # per-instance gain on our own pilot: writing pilot.TURN_GAIN retuned
+        # every other Pilot in the process (issue #216)
+        self.senses, self.pilot = FollowSenses(self.brain), FollowPilot(
+            self.brain, turn_gain=TURN_GAIN if turn_gain is None else turn_gain)
         for _ in range(100):
             self.pilot.observe(self.brain.step())
         self.dt = self.brain.dt
