@@ -42,6 +42,10 @@ class SmokeDetector(Detector):
     kind = "fire"
 
     def __init__(self, looks: int = 6, cutoff: float | None = None, every: int = 25):
+        if looks < 1:
+            raise ValueError(f"looks must be >= 1, got {looks}")
+        if every < 1:
+            raise ValueError(f"every must be >= 1, got {every}")
         import sys
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

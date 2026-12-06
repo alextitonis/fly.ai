@@ -1,7 +1,0 @@
-node_modules/
-.env
-data/
-contracts/out/
-contracts/cache/
-contracts/broadcast/
-!.env.example
