@@ -130,8 +130,12 @@ class FlyBrain:
         self.device = device
         self.deterministic = bool(deterministic)
         self.batch = int(batch)
+        if self.batch < 1:
+            raise ValueError(f"batch must be at least 1, not {batch!r}")
         if dt is not None:
             self.dt = float(dt)
+        if not 0 < self.dt < float("inf"):
+            raise ValueError(f"dt must be a finite positive number, not {self.dt!r}")
         self.tonic = type(self).tonic * (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
         self.refractory_steps = int(round(refractory / self.dt))
         self.sensory_input = sensory_input
