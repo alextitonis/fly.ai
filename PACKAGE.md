@@ -39,6 +39,14 @@ for step in range(50):                   # one second at 20 ms per step
   context (season, task) in the mix, and refuses a night that would forget. `experts=True` keeps one model per
   context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
 
+## Notebooks
+
+The `notebooks/` folder holds one notebook per question the model was asked,
+from the quickstart demo to the heading-bump and reservoir experiments. [`notebooks/README.md`](notebooks/README.md) indexes every notebook: the question
+it asks, the verdict in one line, the paper it compares with, its runtime, and
+what it needs to run. `tests/test_notebook_index.py` fails if a notebook is
+missing from that index, or if the index names a notebook that does not exist.
+
 ## Data
 
 The brain files live in `$FLY_DATA` (default `~/fly-data`). The first `FlyBrain()` downloads them;
