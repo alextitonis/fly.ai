@@ -313,7 +313,11 @@ class MavGps(GpsSensor):
         self.seen = g.time_usec
         lat, lon, alt = g.lat / 1e7, g.lon / 1e7, g.alt / 1000.0
         if self.frame is None:
-            self.frame = getattr(self.v.io, "gps_home", None) or HomeFrame(lat, lon, alt)
+            home = getattr(self.v.io, "gps_home", None)
+            if home is None and not getattr(self.v, "parked", True):
+                return None           # first fix arrived after takeoff: never make it home (wait_ready found
+                                      # no fix on the ground, so home is unknown, not wherever the drone is now)
+            self.frame = home or HomeFrame(lat, lon, alt)
         x, y, z = self.frame.to_local(lat, lon, alt)
         h_acc = getattr(g, "h_acc", 0) or 0
         acc = h_acc / 1000.0 if h_acc > 0 else max(g.eph, 1) / 100.0 * 1.5
