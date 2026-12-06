@@ -5,6 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setLang, t, type Lang } from "../src/i18n.ts";
+import { clampFrame } from "./frame.ts";
 import { BrowserWindow, Menu, Notification, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net, powerMonitor, protocol, screen, shell } from "electron";
 
 const PET_SIZE = 300, CURSOR_MS = 50, ON_TOP_MS = 2_000;
@@ -249,7 +250,9 @@ function handleCalls() {
   // the fly's own chat (2026-11-13, the user: "the chat etc to be on itself not a separate thing/tab"): the window grows
   // around the fly for the chat panel, and takes the keyboard while it's open
   ipcMain.on("frame", (_e, x: number, y: number, w: number, h: number) => {
-    pet.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(Math.max(PET_SIZE, Math.min(w, 600))), height: Math.round(Math.max(PET_SIZE, Math.min(h, 1000))) });
+    // the chat grows around the fly, so a fly perched high opens it above the screen: keep it in the work area
+    const width = Math.round(Math.max(PET_SIZE, Math.min(w, 600))), height = Math.round(Math.max(PET_SIZE, Math.min(h, 1000)));
+    pet.setBounds(clampFrame(Math.round(x), Math.round(y), width, height, screen.getDisplayMatching(pet.getBounds()).workArea));
   });
   ipcMain.on("pet-focus", (_e, on: boolean) => {
     pet.setFocusable(!!on);

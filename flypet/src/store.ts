@@ -122,13 +122,16 @@ async function authed<T>(path: string, body?: unknown): Promise<T> {
     signal: AbortSignal.timeout(body === undefined ? 40_000 : 60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401) { setPrefs({ petToken: null, petTokenUntil: 0 }); throw new SignedOut(json.error ?? "signed out"); }
+  if (res.status === 401) {   // a newer sign-in saved while this call was out stays: only clear the token this call used
+    if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
+    throw new SignedOut(json.error ?? "signed out");
+  }
   if (!res.ok) throw new Error(json.error ?? `the server said ${res.status}`);
   return json as T;
 }
 export interface Who { partner: string; name: string; token: number; n: number; chat: number; image: string | null; page: string }
 export interface InboxRow { fly: number; funded: boolean; who?: Who; last: { at: number; role: string; text: string } | null }
-export interface LogRow { at: number; type: string; side?: string; symbol?: string; usd?: number | null; status?: string; why?: string | null; kind?: string; pnl_pct?: number | null }
+export interface LogRow { at: number; type: string; side?: string; symbol?: string; usd?: number | null; status?: string; why?: string | null; kind?: string; pnl_pct?: number | null; tx?: string | null }
 export interface FlyFeed { fly: Fly | null; who: Who | null; wallet: string | null; settings: any; log: LogRow[] }
 export type Card = { kind: "settings"; summary: string; before: any; after: any } | { kind: "withdraw"; pct: number; chain: string }
   | { kind: "move"; usd: number; chain: string; to_chain: string } | { kind: "watch"; token: string };
@@ -172,7 +175,10 @@ async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Pr
     signal: AbortSignal.timeout(60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401) { setPrefs({ petToken: null, petTokenUntil: 0 }); throw new SignedOut(json.detail ?? "signed out"); }
+  if (res.status === 401) {
+    if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
+    throw new SignedOut(json.detail ?? "signed out");
+  }
   if (!res.ok) throw new CoachRefused(json.detail ?? `the coach said ${res.status}`, res.status);
   return json as T;
 }

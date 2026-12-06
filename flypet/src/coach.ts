@@ -189,6 +189,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
       if (mode === "hint" && r.free_left != null) hooks.note(`🎮 ${t("c.freeLeft", { n: r.free_left })}`);
       return r;
     } catch (e) {
+      if ((e as Error)?.message === "stopped") return null;      // the coach was stopped mid-encode: nothing to say
       if (e instanceof SignedOut) { stop(); native?.openPanel(); }
       else if (e instanceof CoachRefused) {
         // no pass for Coach mode, testing only, the day's free hints used: say why, once; watching stops
@@ -238,6 +239,11 @@ export function setupCoach(hooks: CoachHooks): Coach {
     clearTimeout(timer); clearInterval(loadTimer);
     close();
     worker?.terminate(); worker = null;
+    // a frame still being encoded when the coach stops: its waiter would otherwise
+    // never settle, leaving inFlight true forever and every later hint and watch
+    // silently ignored until the app restarts. Reject them so send() finishes.
+    for (const [, f] of waiting) f({ error: "stopped" });
+    waiting.clear();
     native?.coachState(false);
     hooks.state?.(false);
     if (was && !quiet) hooks.say(t("c.off"));
