@@ -29,13 +29,15 @@ export const PLACES: Place[] = [
     names: ["Picnic Blanket", "野餐毯", "野餐毯", "피크닉 담요", "Piknik Örtüsü", "Mantel de pícnic"] },
   { id: "compost", level: 10, lengths: [480], risk: 0.15, weights: { common: 40, uncommon: 35, rare: 20, legendary: 5 },
     names: ["Compost Heap", "堆肥堆", "堆肥堆", "퇴비 더미", "Kompost Yığını", "Montón de compost"] },
-  // 12-06, from the merged community proposals (flypet/proposals/, #75 #137 #225). Level 18 is left for Honey Jar (#81).
+  // 12-06, from the merged community proposals (flypet/proposals/, #75 #137 #225). Level 18 is left for Honey Jar (#81). Desk Lamp (#226) at 30.
   { id: "flower-pot", level: 14, lengths: [480, 720], risk: 0.18, weights: { common: 35, uncommon: 35, rare: 22, legendary: 8 },
     names: ["Flower Pot", "花盆", "花盆", "화분", "Saksı", "Maceta"] },
   { id: "teacup", level: 22, lengths: [1440, 2880], risk: 0.25, weights: { common: 25, uncommon: 35, rare: 28, legendary: 12 },
     names: ["Teacup", "茶杯", "茶杯", "찻잔", "Çay fincanı", "Taza de té"] },
   { id: "bookshelf", level: 26, lengths: [2880, 4320], risk: 0.28, weights: { common: 22, uncommon: 35, rare: 30, legendary: 13 },
     names: ["Bookshelf", "书架", "書架", "책장", "Kitaplık", "Estantería"] },
+  { id: "desk-lamp", level: 30, lengths: [2880, 4320], risk: 0.30, weights: { common: 22, uncommon: 33, rare: 30, legendary: 15 },
+    names: ["Desk Lamp", "台灯", "檯燈", "책상 스탠드", "Masa lambası", "Lámpara de escritorio"] },
 ];
 
 export interface Item {
@@ -121,6 +123,13 @@ export const ITEMS: Item[] = [
   { id: "bubble_ink", slot: "bubble", rarity: "rare", places: ["bookshelf"], set: "book", glyph: "🖋️", colors: { bg: "#22304f", ink: "#dfe6f2" },
     names: ["Ink bubble", "墨水气泡", "墨水氣泡", "잉크 말풍선", "Mürekkep balon", "Burbuja de tinta"] },
   { id: "wings_paper", slot: "wings", rarity: "legendary", places: ["bookshelf"], glyph: "✈️", names: ["Paper-plane wings", "纸飞机翅膀", "紙飛機翅膀", "종이비행기 날개", "Kâğıt uçak kanatları", "Alas de avión de papel"] },
+  // Desk Lamp (#226)
+  { id: "acc_switch", slot: "acc", rarity: "common", places: ["desk-lamp"], glyph: "🎚️", names: ["Lamp switch", "灯开关", "燈開關", "램프 스위치", "Lamba düğmesi", "Interruptor de lámpara"] },
+  { id: "hat_lampshade", slot: "hat", rarity: "uncommon", places: ["desk-lamp"], set: "light", glyph: "🏮", names: ["Lampshade hat", "灯罩帽", "燈罩帽", "전등갓 모자", "Abajur şapkası", "Sombrero de pantalla"] },
+  { id: "trail_glow", slot: "trail", rarity: "uncommon", places: ["desk-lamp"], set: "light", glyph: "✨", names: ["Glow trail", "光辉轨迹", "光輝軌跡", "빛 자취", "Parıltı izi", "Estela luminosa"] },
+  { id: "bubble_lightbulb", slot: "bubble", rarity: "rare", places: ["desk-lamp"], set: "light", glyph: "💡", colors: { bg: "#ffe9a3", ink: "#6b4a00" },
+    names: ["Lightbulb bubble", "灯泡气泡", "燈泡氣泡", "전구 말풍선", "Ampul balon", "Burbuja de bombilla"] },
+  { id: "wings_light", slot: "wings", rarity: "legendary", places: ["desk-lamp"], glyph: "🌟", names: ["Light wings", "光之翼", "光之翼", "빛 날개", "Işık kanatları", "Alas de luz"] },
   // the weekly swarm's rewards (never from a roll): for wallets that took part when the week's swarm reaches a tier
   { id: "acc_swarm1", slot: "acc", rarity: "uncommon", places: [], glyph: "🥉", names: ["Swarm medal", "蜂群奖章", "蜂群獎章", "떼 메달", "Sürü madalyası", "Medalla del enjambre"] },
   { id: "wings_swarm2", slot: "wings", rarity: "rare", places: [], glyph: "🪽", names: ["Swarm wings", "蜂群翅膀", "蜂群翅膀", "떼 날개", "Sürü kanatları", "Alas del enjambre"] },
@@ -135,6 +144,7 @@ export const SETS: { id: string; names: Names }[] = [
   { id: "pollen", names: ["Pollen set", "花粉套装", "花粉套裝", "꽃가루 세트", "Polen seti", "Conjunto polen"] },
   { id: "tea", names: ["Tea set", "茶具套装", "茶具套裝", "차 세트", "Çay seti", "Conjunto té"] },
   { id: "book", names: ["Book set", "书籍套装", "書籍套裝", "책 세트", "Kitap seti", "Conjunto libros"] },
+  { id: "light", names: ["Light set", "灯光套装", "燈光套裝", "조명 세트", "Işık seti", "Conjunto luz"] },
 ];
 
 /** pet XP for recycling one item, by rarity */
