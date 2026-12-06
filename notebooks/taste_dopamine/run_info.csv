@@ -1,0 +1,7 @@
+runtime_min,48.5
+threads,2
+seeds,16
+flies_per_seed,2
+runs,768
+dt_ms,20.0
+machine,macOS-27.2.1-arm64-arm-64bit arm64
