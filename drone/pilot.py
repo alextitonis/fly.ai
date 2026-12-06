@@ -94,8 +94,11 @@ class Senses:
 class Pilot:
     """Descending-neuron spikes -> drone commands. With several flies (same wiring, own noise) the counts are averaged."""
 
-    def __init__(self, brain):
+    def __init__(self, brain, turn_gain: float | None = None):
         self.brain = brain
+        # per-instance gain: the module constant is only the default. A second
+        # pilot must not retune the first by writing pilot.TURN_GAIN (issue #216)
+        self.turn_gain = TURN_GAIN if turn_gain is None else turn_gain
         self.idx = {g: brain.groups[g] for g in GROUPS if g in brain.groups}
         self.idx.update({f"wind_{s}": brain.cells(WIND_DN, s) for s in "LR"})
         self.hist: deque = deque(maxlen=WINDOW)
@@ -116,7 +119,7 @@ class Pilot:
         return float(sum(recent[GROUPS.index(g)] for g in groups))
 
     def command(self, t: float, z: float) -> dict:
-        yaw = (TURN_GAIN * (self.count("steer_L") - self.count("steer_R")) +
+        yaw = (self.turn_gain * (self.count("steer_L") - self.count("steer_R")) +
                WIND_TURN * (self.count("wind_L") - self.count("wind_R")))
         forward = max(0.0, CRUISE_SPEED - BRAKE_GAIN * self.count("backward_L", "backward_R"))
         if self.count("escape_L", "escape_R", window=ESCAPE_WINDOW) >= ESCAPE_SPIKES and t >= self.jump_until:
