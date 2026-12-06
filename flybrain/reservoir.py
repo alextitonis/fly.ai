@@ -103,10 +103,16 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
     over every neuron; pass your own to watch a specific population.
 
     Returns activity stacked over time: `(steps, n_features)`, or
-    `(steps, n_features, batch)` if `trace.aggregate == "batch"`.
+    `(steps, n_features, batch)` if `trace.aggregate == "batch"`. Zero steps
+    returns an empty array with that shape, so `run(brain, len(inputs))` also
+    works when `inputs` is empty.
     """
+    if steps < 0:
+        raise ValueError("steps must be >= 0")
     if trace is None:
         trace = Trace(brain, idx=np.arange(brain.n))
+    if steps == 0:
+        return np.empty((0,) + trace.features().shape, dtype=np.float32)
     out = []
     for t in range(steps):
         inject = encode(t) if encode is not None else ()

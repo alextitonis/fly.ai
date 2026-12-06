@@ -46,6 +46,18 @@ def test_run_records_the_stimulus_and_its_downstream_effect(make_brain):
     assert act[3, 0] < act[1, 0] < act[0, 0]      # and the trace decays
 
 
+def test_run_with_zero_steps_returns_empty_activity(make_brain):
+    brain = make_brain()
+    act = run(brain, 0, trace=Trace(brain, idx=np.array([A, B])))
+    assert act.shape == (0, 2)
+    assert act.dtype == np.float32
+    # per-fly traces keep their (features, batch) shape, only the time axis is empty
+    act_batch = run(brain, 0, trace=Trace(brain, idx=np.array([A, B]), aggregate="batch"))
+    assert act_batch.shape == (0, 2, 1)
+    with pytest.raises(ValueError):
+        run(brain, -1)
+
+
 def test_brain_as_reservoir_recovers_which_side_was_stimulated(make_brain):
     """End to end: stimulate left or right LC4 for a few steps, read the DNp01 trace,
     and a logistic readout learns the side on held-out trials."""
