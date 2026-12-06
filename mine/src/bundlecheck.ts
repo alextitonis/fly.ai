@@ -4,10 +4,14 @@
  * verdict from the same data.
  *
  * A bundle is what /api/agents/fly/<id>/attest returns: the fly's trade lines, the message its ML-DSA-65 key signed,
- * the signature and the public key. The verdict:
+ * the signature and the public key, plus `wallets` (the server's list of the agent's own addresses: a fly's wallet, an
+ * outside agent's ERC-8004 owner, agentWallet and the wallets its agent file lists). The verdict:
  *   valid    the signature verifies with that key, the message is the canonical one for this fly/day/count/root, the
- *            lines hash to the root (0x00/0x01 Merkle tree), and no referenced transaction FAILED on chain
- *   invalid  any of those is wrong (the reason says which)
+ *            lines hash to the root (0x00/0x01 Merkle tree), no referenced transaction FAILED on chain, and every
+ *            transaction found involves one of `wallets` (sent by it, sent to it, or in one of its logs' addresses or
+ *            indexed topics, so smart accounts and relayed transfers count) (2026-12-06)
+ *   invalid  any of those is wrong (the reason says which). `fraud` marks the one that can't be an honest mistake: a
+ *            transaction that has nothing to do with the agent (someone else's trade passed off as its own)
  * Trade lines end in the venue's id. A 0x + 64-hex hash is looked up on the EVM chains flies trade on (Robinhood,
  * Base, BNB, Arbitrum): found and successful = checked; found and reverted = invalid; not found or the RPC failed =
  * unverified (never a failure: a flaky RPC must not split validators). Perps order ids and Solana signatures are
@@ -17,10 +21,17 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 
 /** A fly's day (fly set) or an outside ERC-8004 agent's (agent set: its id in the Identity Registry on Robinhood Chain). */
-export type Bundle = { fly?: number; agent?: number; day: string; public_key: string; trades: string[]; root: string; message: string; signature: string };
-export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number };
-/** The receipt status of a tx hash, or null if not found / unknown (the caller tries every chain). */
-export type ReceiptLookup = (hash: string) => Promise<"success" | "reverted" | null>;
+export type Bundle = { fly?: number; agent?: number; day: string; public_key: string; trades: string[]; root: string; message: string; signature: string;
+  /** lowercase addresses the logged transactions must involve (not signed: the server's record of the agent) */
+  wallets?: string[] };
+export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number; fraud?: boolean };
+/** A receipt: its status and every address it involves (from, to, log addresses and address-shaped indexed topics). */
+export type Receipt = { status: "success" | "reverted"; parties: string[] };
+/** A tx hash's receipt, or null if not found / unknown (the caller tries every chain). A bare status (an older
+ *  lookup) is taken as a receipt with no parties: the wallet check is then skipped for it. */
+export type ReceiptLookup = (hash: string) => Promise<Receipt | "success" | "reverted" | null>;
+/** The checker's version, sent with each verdict (2: checks who a transaction involves). */
+export const CHECKER_VERSION = 2;
 
 const bytes = (h: string) => { const s = h.replace(/^0x/, ""); const out = new Uint8Array(s.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16); return out; };
 const hex = (b: Uint8Array) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -75,14 +86,34 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
   if (b.message !== canonical || m.root !== b.root) return bad("message isn't the canonical one for this agent, day and log");
   if (merkleRoot(b.trades.map((l) => leaf(utf8(l)))) !== b.root) return bad("trade lines don't hash to the signed root");
   let checked = 0, unverified = 0;
+  const wallets = new Set((b.wallets ?? []).map((w) => String(w).toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w)));
   for (const line of b.trades) {
     const id = line.split("|")[6] ?? "";
     if (!lookup || !EVM_HASH.test(id)) { unverified++; continue; }
-    const st = await lookup(id.toLowerCase()).catch(() => null);
-    if (st === "reverted") return { ok: false, reason: `transaction ${id} failed on chain`, checked, unverified };
-    if (st === "success") checked++; else unverified++;
+    const got = await lookup(id.toLowerCase()).catch(() => null);
+    const r: Receipt | null = typeof got === "string" ? { status: got, parties: [] } : got;
+    if (r?.status === "reverted") return { ok: false, reason: `transaction ${id} failed on chain`, checked, unverified };
+    if (r?.status !== "success") { unverified++; continue; }
+    if (wallets.size && r.parties.length && !r.parties.some((p) => wallets.has(p)))
+      return { ok: false, reason: `transaction ${id} doesn't involve this agent's wallets`, checked, unverified, fraud: true };
+    checked++;
   }
   return { ok: true, reason: "ok", checked, unverified };
+}
+
+/** Every address a receipt involves: from, to, contract created, log addresses, and indexed topics that hold an address
+ *  (12 zero bytes then 20), e.g. a token Transfer's from and to. */
+export function receiptOf(r: any): Receipt {
+  const parties = new Set<string>();
+  const add = (a: unknown) => { if (typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a)) parties.add(a.toLowerCase()); };
+  add(r?.from); add(r?.to); add(r?.contractAddress);
+  for (const l of Array.isArray(r?.logs) ? r.logs : []) {
+    add(l?.address);
+    for (const t of Array.isArray(l?.topics) ? l.topics.slice(1) : []) {
+      if (typeof t === "string" && /^0x0{24}[0-9a-fA-F]{40}$/.test(t)) add(`0x${t.slice(26)}`);
+    }
+  }
+  return { status: r?.status === "0x1" ? "success" : "reverted", parties: [...parties] };
 }
 
 /** A lookup over JSON-RPC endpoints (first one that knows the hash wins). Works in the browser and in Node. */
@@ -93,7 +124,7 @@ export function rpcLookup(rpcs: string[], timeoutMs = 8000): ReceiptLookup {
         const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
           body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [hash] }) });
         const j = await r.json();
-        if (j?.result) return j.result.status === "0x1" ? "success" : "reverted";
+        if (j?.result) return receiptOf(j.result);
       } catch { /* next chain */ }
     }
     return null;

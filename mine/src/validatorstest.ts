@@ -15,6 +15,7 @@ import { createQuantum, rootFromProof } from "./quantum.ts";
 import { createValidate, anchorDayData, recoverKey, dayText, type AgentRegistry } from "./validators.ts";
 import { anchorDigest, canonicalMessage, checkBundle, dayRoot, merkleRoot, type ReceiptLookup } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
+import { selector } from "./staking.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -290,6 +291,157 @@ try {
     const m1 = await pg.one<{ correct: boolean | null }>("select correct from mine.validation_verdicts where task_id = ? and wallet = ?", t, wallets[0]);
     check("server and two wallets saw nothing: valid; the wallet that saw the revert is excused (no penalty, no pay)",
       st2?.status === "valid" && m1?.correct === null && !got.some((g) => g.miner === "m1") && got.filter((g) => g.ok).length === 2, JSON.stringify({ st2, m1, got }));
+  }
+
+  // ---- consequences (2026-12-06): wallets, marks, the bond, fraud proof, unbond, completeness, Reputation feedback ----
+  {
+    const savedNow = now;
+    now = (day + 1) * DAY + 3 * 3_600_000;           // the next morning again: day D may be sent
+    await pg.run("delete from mine.validation_tasks where kind = 'fly' and subject = 1 and day = ?", day);
+    await pg.run("insert into mine.validation_tasks (kind, subject, day) values ('fly', 1, ?)", day);
+    const O6 = "0x00000000000000000000000000000000000000D6", W6 = "0x00000000000000000000000000000000000000E6";
+    const O7 = "0x00000000000000000000000000000000000000D7", O8 = "0x00000000000000000000000000000000000000D8";
+    const A6 = ml_dsa65.keygen(new Uint8Array(32).fill(6)), A7 = ml_dsa65.keygen(new Uint8Array(32).fill(7)), A8 = ml_dsa65.keygen(new Uint8Array(32).fill(8));
+    const OWN_TX = `0x${"6".repeat(64)}`, SMART_TX = `0x${"5".repeat(64)}`, FOREIGN_TX = `0x${"4".repeat(64)}`, LEFT_OUT = `0x${"3".repeat(64)}`;
+    const MULTI = "0x00000000000000000000000000000000000000F6";
+    const files2: Record<string, any> = {
+      "https://agents.example/601.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A6.publicKey), wallets: [MULTI, "nope"] } },
+      "https://agents.example/602.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A7.publicKey) } },
+      "https://agents.example/603.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A8.publicKey) } },
+    };
+    const registry2: AgentRegistry = {
+      owner: async (id) => ({ 601: O6, 602: O7, 603: O8 } as Record<number, string>)[id] ?? null,
+      agentWallet: async (id) => (id === 601 ? W6 : null),
+      uri: async (id) => `https://agents.example/${id}.json`,
+      file: async (uri) => files2[uri],
+    };
+    // receipts: who each tx involves (a smart account's tx is sent by a bundler, but its Transfer names the account)
+    const lookup2: ReceiptLookup = async (h) => h === OWN_TX ? { status: "success", parties: [W6.toLowerCase(), "0x00000000000000000000000000000000000000aa"] }
+      : h === SMART_TX ? { status: "success", parties: ["0x00000000000000000000000000000000000000bb", MULTI.toLowerCase()] }
+      : h === FOREIGN_TX ? { status: "success", parties: ["0x00000000000000000000000000000000000000cc"] }
+      : h === OK_TX ? { status: "success", parties: [F1.toLowerCase()] } : h === BAD_TX ? "reverted" : null;
+    const balances = new Map<string, bigint>([[O6.toLowerCase(), 0n], [O7.toLowerCase(), 10_000n * 10n ** 18n], [O8.toLowerCase(), 10_000n * 10n ** 18n]]);
+    const BOND = 5_000n * 10n ** 18n;
+    const feedback: { to: string; data: string }[] = [];
+    let signedIn: string | null = null;
+    let out2: { status: number; body: any } = { status: 0, body: null };
+    const got: { miner: string; ok: boolean; units: number }[] = [];
+    const v2 = createValidate({
+      pg, HttpError, lookup: lookup2, registry: registry2, now: () => now,
+      send: (_res: ServerResponse, status: number, body: unknown) => { out2 = { status, body }; },
+      readJson: async (req: any) => req.body, miner: (req: any) => req.miner, ip: (req: any) => req.ip ?? "2.2.2.2",
+      walletOf: (m) => minerWallet[m] ?? null, credit: (miner, _d, units, ok) => { got.push({ miner, ok, units }); },
+      flyBundle: (fly, dd) => quantum.attest(fly, dd), flyWallet: async (f) => (f === 1 ? F1 : f === 2 ? F2 : null),
+      caps: { wallet: 1000, ip: 1000 },
+      bond: { wei: BOND, charge: async (owner, wei, ref) => {
+        const b = balances.get(owner.toLowerCase()) ?? 0n;
+        if (b < wei) return false;
+        balances.set(owner.toLowerCase(), b - wei);
+        await pg.run("insert into mine.ledger (wallet, order_id, kind, amount_wei, month, at, ref) values (?, null, 'fee', ?, '2026-12', 0, ?)", owner, wei.toString(), ref);
+        return true;
+      } },
+      session: async () => signedIn,
+      activity: async (ws, _dd) => (ws.includes(W6.toLowerCase()) ? [OWN_TX, LEFT_OUT] : []),
+      reputation: "0x8004baa17c55a88189ae136b182e5fda19de9b63", publicUrl: "https://mine.example",
+      anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async () => `0x${"0".repeat(64)}`, walletOfValidator: async () => null,
+        send: async (to, data) => { feedback.push({ to, data }); return `0x${"8".repeat(64)}`; } },
+    });
+    const call2 = async (path: string, miner: string, body: any = {}, method = "POST") => {
+      out2 = { status: 0, body: null };
+      try { await v2.route({ method, miner, body } as any, {} as any, new URL("https://x" + path)); }
+      catch (e: any) { out2 = { status: e.status ?? 500, body: e.message }; }
+      return out2;
+    };
+    const err = async (p: Promise<unknown>) => { try { await p; return 0; } catch (e: any) { return e.status; } };
+
+    const r6 = await call2("/api/validate/agents", "", { agent_id: 601 });
+    check("its wallets: owner, agentWallet and the file's list (junk dropped)",
+      JSON.stringify(r6.body.wallets) === JSON.stringify([O6, W6, MULTI].map((w) => w.toLowerCase())), JSON.stringify(r6.body.wallets));
+    await call2("/api/validate/agents", "", { agent_id: 602 });
+    await call2("/api/validate/agents", "", { agent_id: 603 });
+
+    const D = dayText(day);
+    const l6 = [`${at(day, 4)}|NVDA|buy|1|10|10|${OWN_TX}|x`, `${at(day, 5)}|NVDA|sell|1|11|11|${SMART_TX}|x`];
+    const day6 = agentDay(601, D, l6, A6.secretKey);
+    const nb = await call2("/api/validate/agents/601/days", "", day6);
+    check("no balance for the bond: 402, nothing taken", nb.status === 402 && /bond/.test(nb.body) && !(await pg.one("select 1 from mine.agent_days where agent_id = 601")), JSON.stringify(nb));
+    balances.set(O6.toLowerCase(), 6_000n * 10n ** 18n);
+    const ok6 = await call2("/api/validate/agents/601/days", "", day6);
+    const b6 = await pg.one<{ bond_wei: string; bonds_posted: number }>("select bond_wei, bonds_posted from mine.outside_agents where agent_id = 601");
+    check("the first day posts the bond from the owner's balance", ok6.status === 200 && b6?.bond_wei === BOND.toString() && b6.bonds_posted === 1
+      && balances.get(O6.toLowerCase()) === 1_000n * 10n ** 18n, JSON.stringify({ ok6, b6 }));
+
+    const l7 = [`${at(day, 4)}|NVDA|buy|1|10|10|${FOREIGN_TX}|x`];
+    check("an agent citing someone else's trade still gets in (validators judge the chain)", (await call2("/api/validate/agents/602/days", "", agentDay(602, D, l7, A7.secretKey))).status === 200);
+    const l8 = [`${at(day, 4)}|NVDA|buy|1|10|10|order:1|x`];
+    await call2("/api/validate/agents/603/days", "", agentDay(603, D, l8, A8.secretKey));
+
+    const task = async (id: number) => (await pg.one<{ id: number }>("select id from mine.validation_tasks where kind = 'agent' and subject = ? and day = ?", id, day))!.id;
+    const t6 = await task(601), t7 = await task(602);
+    const b7 = (await v2.claim({ miner: "m1" } as any, { max: 8 })).jobs.find((j: any) => j.task === t7)?.bundle;
+    const said7 = await checkBundle(b7, lookup2);
+    check("the bundle carries the agent's wallets and the check flags fraud", JSON.stringify(b7.wallets) === JSON.stringify([O7.toLowerCase()]) && !said7.ok && said7.fraud === true, JSON.stringify(said7));
+    const bf = await v2.claim({ miner: "m2" } as any, { max: 8 });
+    const f1 = bf.jobs.find((j: any) => j.bundle?.fly === 1)?.bundle;
+    check("a fly's bundle carries its wallet, and its own trades pass", !!f1 && JSON.stringify(f1.wallets) === JSON.stringify([F1.toLowerCase()]) && (await checkBundle(f1, lookup2)).ok, JSON.stringify(f1?.wallets));
+    // m1 and m2 (checker v2) say fraud, m3's old page says valid: m3 is excused, not counted wrong
+    await v2.submit({ miner: "m1" } as any, { task: t7, ...said7, v: 2 });
+    await v2.claim({ miner: "m3" } as any, { max: 8 });
+    await v2.submit({ miner: "m2" } as any, { task: t7, ...said7, v: 2 });
+    await v2.submit({ miner: "m3" } as any, { task: t7, ok: true, reason: "ok" });
+    const s7 = await pg.one<{ status: string }>("select status from mine.validation_tasks where id = ?", t7);
+    const m3 = await pg.one<{ correct: boolean | null }>("select correct from mine.validation_verdicts where task_id = ? and wallet = ?", t7, wallets[2]);
+    check("someone else's trade: invalid; an older page that couldn't see it is excused", s7?.status === "invalid" && m3?.correct === null, JSON.stringify({ s7, m3 }));
+    const a7 = await pg.one<{ bond_wei: string; banned_until: Date | null }>("select bond_wei, banned_until from mine.outside_agents where agent_id = 602");
+    const pays = await pg.all<{ wallet: string; amount_wei: string; kind: string }>("select wallet, amount_wei, kind from mine.ledger where ref like 'agentbond-reward:602:%' order by wallet");
+    check("proven fraud: the bond is slashed to the two validators who caught it, and the agent is banned 90 days",
+      a7?.bond_wei === "0" && !!a7.banned_until && new Date(a7.banned_until).getTime() > now + 89 * DAY && pays.length === 2 && pays.every((p) => p.kind === "payout")
+      && pays.reduce((s, p) => s + BigInt(p.amount_wei), 0n) === BOND, JSON.stringify({ a7, pays }));
+    check("a banned agent can't send days", (await call2("/api/validate/agents/602/days", "", agentDay(602, dayText(day + 0), l7.map((l) => l.replace("|x", "|y")), A7.secretKey))).status === 403);
+
+    // 601: valid, but one token transfer of its wallet that day is left out of its log -> incomplete (public, not invalid)
+    const dv6 = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
+    const said6 = await checkBundle(dv6, lookup2);
+    for (const m of ["m1", "m2", "m3"]) await v2.submit({ miner: m } as any, { task: t6, ...said6, v: 2 });
+    const view6 = await v2.agentView(601);
+    check("a smart-account trade counts as the agent's (its Transfer names a listed wallet)", view6.days[0].status === "valid", JSON.stringify(view6.days[0]));
+    check("a left-out transfer marks the day incomplete, not invalid", view6.days[0].incomplete?.missing === 1 && view6.days[0].incomplete.examples[0] === LEFT_OUT && view6.record.incomplete_days === 1,
+      JSON.stringify(view6.days[0]));
+
+    // 603: a second signed log for the same day is proof: the bond goes to the wallet that sent it
+    const other = agentDay(603, D, [`${at(day, 6)}|NVDA|buy|9|90|10|order:2|x`], A8.secretKey);
+    check("evidence needs a signed-in wallet", (await call2("/api/validate/agents/603/evidence", "", other)).status === 401);
+    signedIn = "0x00000000000000000000000000000000000000ab";
+    check("the same log isn't evidence", (await call2("/api/validate/agents/603/evidence", "", agentDay(603, D, l8, A8.secretKey))).status === 400);
+    check("a log signed by another key isn't evidence", (await call2("/api/validate/agents/603/evidence", "", agentDay(603, D, other.trades, A7.secretKey))).status === 400);
+    const ev = await call2("/api/validate/agents/603/evidence", "", other);
+    const paid8 = await pg.one<{ wallet: string; amount_wei: string }>("select wallet, amount_wei from mine.ledger where ref like 'agentbond-reward:603:%'");
+    check("a second signed log proves fraud: bond to the reporter, agent banned", ev.status === 200 && paid8?.wallet === "0x00000000000000000000000000000000000000AB"
+      && paid8.amount_wei === BOND.toString() && !!(await pg.one("select 1 from mine.outside_agents where agent_id = 603 and banned_until is not null")), JSON.stringify({ ev, paid8 }));
+    check("proving it twice: 409", (await call2("/api/validate/agents/603/evidence", "", other)).status === 409);
+
+    // marks go to the ERC-8004 Reputation Registry from the keeper
+    await v2.postMarks();
+    const marks = await pg.all<{ agent_id: number; kind: string; tx: string | null }>("select agent_id, kind, tx from mine.agent_marks order by agent_id");
+    check("fraud marks for 602 and 603, each sent as feedback", marks.length === 2 && marks.every((m) => m.kind === "fraud" && m.tx) && feedback.length === 2
+      && feedback.every((f) => f.to === "0x8004baa17c55a88189ae136b182e5fda19de9b63" && f.data.startsWith(selector("giveFeedback(uint256,int128,uint8,string,string,string,string,bytes32)"))),
+      JSON.stringify(marks));
+    check("the feedback names the agent and the tag", feedback[0].data.slice(10, 74) === (602).toString(16).padStart(64, "0") && Buffer.from(feedback[0].data.slice(10), "hex").toString("latin1").includes("pq-log-v1"));
+    await v2.postMarks();
+    check("a mark is sent once", feedback.length === 2);
+    const st = await v2.stats();
+    check("stats count the marks", st.agent_marks.fraud === 2 && st.bond_flyai === 5000, JSON.stringify(st.agent_marks));
+
+    // the owner takes the bond back a week after the last day, nothing open
+    signedIn = O8;
+    check("another wallet can't take the bond", (await err(v2.unbond({} as any, 601))) === 403);
+    signedIn = O6;
+    check("not within a week of the last day", (await err(v2.unbond({} as any, 601))) === 409);
+    now += 8 * DAY;
+    const back = await v2.unbond({} as any, 601);
+    const ret = await pg.one<{ wallet: string; kind: string; amount_wei: string }>("select wallet, kind, amount_wei from mine.ledger where ref like 'agentbond-return:601:%'");
+    check("the owner gets the bond back once", back.wei === BOND.toString() && ret?.wallet === O6 && ret.kind === "payout" && (await err(v2.unbond({} as any, 601))) === 409, JSON.stringify(ret));
+    now = savedNow;
   }
 } finally {
   await PG.stop();

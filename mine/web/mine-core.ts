@@ -649,6 +649,7 @@ export class Miner {
       return;
     }
     const { anchorDigest, checkBundle, dayRoot, secp256k1 } = v;
+    const version = (v as { CHECKER_VERSION?: number }).CHECKER_VERSION ?? 1;   // the server excuses older checkers on sender checks
     const lookup = v.rpcLookup(v.FLY_CHAIN_RPCS);
     const key = await validatorKey();
     while (gen === this.generation) {
@@ -669,7 +670,7 @@ export class Miner {
               : say("checkingLog", "checking fly #{fly}'s log for {day}", { fly: job.bundle.fly ?? "?", day: job.bundle.day }));
             const v = await checkBundle(job.bundle, lookup);
             if (gen !== this.generation) return;
-            await api(h.server, "/api/validate/submit", h.getToken(), { task: job.task, ...v });
+            await api(h.server, "/api/validate/submit", h.getToken(), { task: job.task, ...v, v: version });
             this.session.jobs++;
             this.session.units += 1;
           } else if (job.kind === "sign" && key) {

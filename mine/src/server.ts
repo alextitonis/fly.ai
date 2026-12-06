@@ -68,7 +68,7 @@ import { createQuests } from "./quests.ts";
 import { createExpeditions } from "./expeditions.ts";
 import { createLeague } from "./league.ts";
 import { createTgLink } from "./tglink.ts";
-import { createAgents } from "./agents.ts";
+import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
 import { createValidate, type AgentRegistry } from "./validators.ts";
 import { lookup as dnsLookup } from "node:dns/promises";
@@ -4943,6 +4943,11 @@ const idCall = async (data: string) => {
   return typeof r.result === "string" && r.result.length >= 66 ? r.result as string : null;
 };
 const agentRegistry: AgentRegistry = {
+  agentWallet: async (id) => {
+    const r = await idCall(`${selector("getAgentWallet(uint256)")}${id.toString(16).padStart(64, "0")}`);
+    const a = r ? `0x${r.slice(-40)}` : null;
+    return a && !/^0x0{40}$/.test(a) ? checksumAddress(a) : null;
+  },
   owner: async (id) => {
     const r = await idCall(`${selector("ownerOf(uint256)")}${id.toString(16).padStart(64, "0")}`);
     const a = r ? `0x${r.slice(-40)}` : null;
@@ -4973,6 +4978,47 @@ const agentRegistry: AgentRegistry = {
     try { return JSON.parse(text); } catch { throw new Error("the agent file isn't JSON"); }   // never echo its content
   },
 };
+// an outside agent's bond (2026-12-06): posted with its first day, slashed only on proven fraud. AGENT_BOND_FLYAI, 0 = off
+const agentBond = Number(process.env.AGENT_BOND_FLYAI ?? "5000");
+const AGENT_BOND_WEI = BigInt(Math.round((Number.isFinite(agentBond) && agentBond >= 0 ? agentBond : 5000) * 1000)) * 10n ** 15n;
+/** Takes `wei` off a wallet's mine balance as a 'fee' ledger row (once per ref), or false if the balance is short. */
+const chargeMine = (owner: string, wei: bigint, ref: string, month: string) => pg.tx(async (q) => {
+  if (await q.one("select 1 from mine.ledger where ref = ? and kind = 'fee'", ref)) return true;
+  if (await balanceOf(q, owner) < wei) return false;
+  await q.run("insert into mine.ledger (wallet, order_id, kind, amount_wei, month, at, ref) values (?, null, 'fee', ?, ?, ?, ?)",
+    owner, wei.toString(), month, Date.now(), ref);
+  return true;
+}, lockWallet(owner));
+// an agent's day is "incomplete" when its wallets sent token transfers on Robinhood Chain that its log leaves out
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const dayBlocks = new Map<number, number>();     // a UTC midnight (unix s) -> the first block at or after it
+async function blockAt(ts: number): Promise<number> {
+  const hit = dayBlocks.get(ts);
+  if (hit !== undefined) return hit;
+  let lo = 0, hi = await qChain.head();
+  if ((await qChain.blockTime(hi)) < ts) return hi + 1;            // not reached yet
+  while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if ((await qChain.blockTime(mid)) < ts) lo = mid + 1; else hi = mid; }
+  if (dayBlocks.size > 400) dayBlocks.clear();
+  dayBlocks.set(ts, lo);
+  return lo;
+}
+async function walletActivity(wallets: string[], day: number): Promise<string[] | null> {
+  const from = await blockAt(day * 86_400), to = (await blockAt((day + 1) * 86_400)) - 1;
+  if (to < from) return [];
+  const topics = [TRANSFER_TOPIC, wallets.map((w) => `0x${"0".repeat(24)}${w.slice(2).toLowerCase()}`)];
+  const out = new Set<string>();
+  let a = from, span = 500_000;
+  while (a <= to) {
+    const b = Math.min(to, a + span - 1);
+    const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getLogs",
+      params: [{ topics, fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }] }).catch(() => null);
+    if (!r || r.error || !Array.isArray(r.result)) { if (span <= 5_000) return null; span = Math.floor(span / 4); continue; }
+    for (const l of r.result) if (typeof l?.transactionHash === "string") out.add(l.transactionHash.toLowerCase());
+    if (out.size > 5_000) break;
+    a = b + 1;
+  }
+  return [...out];
+}
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");
 if (!(Number.isFinite(agentFee) && agentFee >= 0)) console.error(`AGENT_FEE_FLYAI=${process.env.AGENT_FEE_FLYAI} isn't a number: using 100`);
@@ -5000,8 +5046,13 @@ const validate = createValidate({
         rejected = rejected + excluded.rejected`).run(day, miner, ok ? units : 0, ok ? 1 : 0, ok ? 0 : 1);
   },
   flyBundle: (fly, day) => quantum.attest(fly, day),
+  flyWallet: async (fly) => (await pg.one<{ address: string }>("select address from mine.vault_wallets where fly_id = ?", fly))?.address ?? null,
   lookup: rpcLookup(FLY_CHAIN_RPCS),
   registry: agentRegistry,
+  bond: AGENT_BOND_WEI > 0n ? { wei: AGENT_BOND_WEI, charge: chargeMine } : null,
+  session: async (req) => (await sessionWallet(req))?.wallet ?? null,
+  activity: walletActivity,
+  reputation: AGENT_REPUTATION, publicUrl: "https://flyai-mine.fly.dev",
   // the fee comes off the owner's mine balance (the compute-orders balance) as a 'fee' row, once per agent-day (ref)
   fee: { wei: AGENT_FEE_WEI, freeDays: 30, charge: (owner, wei, ref, month) => pg.tx(async (q) => {
     if (await balanceOf(q, owner) < wei) return false;
