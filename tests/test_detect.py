@@ -6,11 +6,12 @@ fixture and needs scipy.
 """
 import sys
 import types
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, "/home/hatch/workspace/slopcash/repos/flyai")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 @pytest.fixture
