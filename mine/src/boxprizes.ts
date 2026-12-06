@@ -28,6 +28,12 @@ import { postRpc } from "./rpcpool.ts";
 
 export const OPENED_SIG = "Opened(uint256,address,address,uint256,uint256,uint256,uint256,address,uint256,string)";
 export const OPENED = `0x${Buffer.from(keccak_256(new TextEncoder().encode(OPENED_SIG))).toString("hex")}`;
+/** Round 2 (FlyBoxes upgrade 2026-12-06): boxes bought after the first draw, $FLYAI prizes. Stored in mine.box_opens
+ *  with tier = ROUND2_TIER + its round-2 tier, so they count for the open badges and show in the feed, but never take a
+ *  first-batch prize item or the jackpot badge. */
+export const OPENED2_SIG = "Opened2(uint256,address,address,uint256,uint256)";
+export const OPENED2 = `0x${Buffer.from(keccak_256(new TextEncoder().encode(OPENED2_SIG))).toString("hex")}`;
+export const ROUND2_TIER = 100;
 const sel = (sig: string) => Buffer.from(keccak_256(new TextEncoder().encode(sig))).toString("hex").slice(0, 8);
 const word = (v: string | bigint) => (typeof v === "bigint" ? v.toString(16) : v.toLowerCase().replace(/^0x/, "")).padStart(64, "0");
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
@@ -44,6 +50,12 @@ export type Opened = { box_id: number; tier: number; holder: string; sent_to: st
 /** One Opened log -> its fields (topics: id, holder, to; data: tier, flyai, usd, eth, nftCollection, nftId, offchain). */
 export function decodeOpened(l: { topics: string[]; data: string; transactionHash: string; blockNumber: string }): Opened {
   const d = l.data.replace(/^0x/, "");
+  if (l.topics[0]?.toLowerCase() === OPENED2) {
+    // Opened2(id, holder, to; tier, flyai)
+    const a = (t: string) => `0x${t.slice(-40)}`.toLowerCase();
+    return { box_id: Number(BigInt(l.topics[1])), holder: a(l.topics[2]), sent_to: a(l.topics[3]),
+      tier: ROUND2_TIER + Number(BigInt(`0x${d.slice(0, 64)}`)), offchain: "", tx: l.transactionHash, block: Number(BigInt(l.blockNumber)) };
+  }
   const w = (i: number) => d.slice(i * 64, i * 64 + 64);
   const off = Number(BigInt(`0x${w(6)}`)) / 32;
   const len = Number(BigInt(`0x${w(off)}`));
@@ -88,7 +100,7 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
       const to = Math.min(head, from + step - 1);
       let logs: any[];
       try {
-        logs = await d.rh("eth_getLogs", [{ address: boxes, topics: [OPENED], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]);
+        logs = await d.rh("eth_getLogs", [{ address: boxes, topics: [[OPENED, OPENED2]], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]);
       } catch (err) {
         if (step > 100) { step = Math.floor(step / 2); continue; }
         throw err;
@@ -242,7 +254,7 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
     }
     // the latest openings, for the page's live feed (?skip=0,13 leaves out tiers by index, e.g. the near-empty Common)
     if (req.method === "GET" && p === "/api/boxes/recent") {
-      const skip = (url.searchParams.get("skip") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 16);
+      const skip = (url.searchParams.get("skip") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < ROUND2_TIER + 16);
       const rows = await d.pg.all<{ box_id: string; tier: number; holder: string; at: Date }>(`select box_id::text, tier, holder, at
         from mine.box_opens where not (tier = any(?::int[])) order by block desc, box_id desc limit 30`, `{${skip.join(",")}}`);
       return d.send(res, 200, { opens: rows.map((r) => ({ box_id: Number(r.box_id), tier: r.tier, holder: r.holder, at: new Date(r.at).getTime() })) }), true;
