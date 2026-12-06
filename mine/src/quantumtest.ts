@@ -6,7 +6,7 @@
  */
 import type { ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
-import { ALG, RECOVERY_STARTED, createQuantum, dayText, flyKeys, leafHash, merkle, message, postData, rootFromProof, tradeLine, verifyMessage } from "./quantum.ts";
+import { ALG, RECOVERY_STARTED, createQuantum, dayOf, dayText, flyKeys, leafHash, merkle, message, postData, rootFromProof, tradeLine, verifyMessage } from "./quantum.ts";
 import { registration } from "./agents.ts";
 import { cancelDigest, digits, keyContext, withdrawDigest } from "./wots.ts";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -36,6 +36,8 @@ const SECRET = "test secret, not the real one: 32+ chars of anything";
   check("an inner node can't pass for a leaf (0x00/0x01 prefixes)", hex(merkle([two.root]).root) === hex(two.root)
     && hex(leafHash(new Uint8Array([...leaves[0], ...leaves[1]]))) !== hex(two.root));
   check("post calldata: selector + 3 words", postData(20427, `0x${"ab".repeat(32)}`, 96).length === 10 + 3 * 64);
+  check("dayOf rejects days that do not exist instead of rolling over", dayOf("2026-02-30") === null && dayOf("2026-04-31") === null && dayOf("2026-02-29") === null);
+  check("dayOf still takes real days", dayOf("2026-03-02") === 20514 && dayOf("2026-12-06") === 20793);
   const r = registration({ fly: 7, wallet: "0x00000000000000000000000000000000000000a7", agentId: 1, strategy: null, active: true, trades: 1, image: null },
     hex(a.publicKey));
   check("the agent file carries the quantum key", (r as any).quantum?.alg === "ML-DSA-65" && (r as any).quantum.publicKey === hex(a.publicKey));

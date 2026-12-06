@@ -50,6 +50,15 @@ try {
   check("the .txt download is the stamped file", body!.toString("utf8") === row!.file);
   let err = 0; try { await s.route({ method: "GET" } as any, res, new URL("https://x/api/validate/btc/logs/2026-12-01")); } catch (e: any) { err = e.status; }
   check("an unstamped day: 404", err === 404);
+  // a day that does not exist must 400, not silently serve the day Date.parse rolls it over to (2026-02-30 -> Mar 2)
+  await pg.run("insert into mine.quantum_anchors (day, root, flies) values (?, ?, 3)", 20514, root);
+  check("a second root gets stamped", (await s.stampNew()) === 1);
+  let err400 = 0; try { await s.route({ method: "GET" } as any, res, new URL("https://x/api/validate/btc/logs/2026-02-30")); } catch (e: any) { err400 = e.status; }
+  check("Feb 30: 400, not Mar 2's stamp", err400 === 400);
+  err400 = 0; try { await s.route({ method: "GET" } as any, res, new URL("https://x/api/validate/btc/logs/2026-02-30.txt.ots")); } catch (e: any) { err400 = e.status; }
+  check("Feb 30 as a file: 400", err400 === 400);
+  await s.route({ method: "GET" } as any, res, new URL("https://x/api/validate/btc/logs/2026-03-02"));
+  check("Mar 2 itself still answers", out.status === 200 && out.body.day === "2026-03-02", JSON.stringify(out.body));
 } finally {
   await PG.stop();
 }
