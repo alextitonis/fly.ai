@@ -3415,6 +3415,18 @@
       "done": "Kuantum anahtarın artık bu cihazda.",
       "wrongVault": "Bu anahtar bu cüzdanın kasa anahtarı değil. Dışa aktardığın cüzdanı bağla.",
       "needConnect": "Kuantum anahtarını bu cihaza eklemek için aynı cüzdanı bağla."
+    },
+    "have": {
+      "new": "Yeni bir ifade oluştur",
+      "own": "Elimdeki bir ifadeyi kullan",
+      "lede": "Başka bir cihazdan, fly.ai SDK'sından veya komut satırından bir kuantum ifaden var mı? 24 kelimesini yaz. Kelimeler bu sayfadan çıkmaz.",
+      "valid": "24 kelime, sağlama toplamı doğru.",
+      "invalid": "Henüz geçerli bir 24 kelimelik ifade değil. Her kelimeyi kontrol et.",
+      "warn": "Yalnızca senin oluşturduğun ve kimsenin görmediği kelimeleri kullan: kasanın anahtarı olurlar.",
+      "linkLede": "Bir dışa aktarma bağlantısı açtın. Kasanı bu anahtarla kurmak ve bu cihazda saklamak için şifresini gir.",
+      "linkCta": "Kilidi aç ve kur",
+      "importTitle": "Kuantum ifadeni içe aktar",
+      "importLede": "Başka bir cihazda ya da SDK ile mi kurdun? 24 kelimeni yaz ve anahtarı bu cihazda saklamak için bir şifre seç. İstersen her seferinde kelimeleri de yazabilirsin."
     }
   }
 }

@@ -3493,6 +3493,18 @@
       "done": "Tu clave cuántica ya está en este dispositivo.",
       "wrongVault": "Esa clave no es la de la bóveda de esta wallet. Conecta la wallet desde la que la exportaste.",
       "needConnect": "Conecta la misma wallet para añadir tu clave cuántica a este dispositivo."
+    },
+    "have": {
+      "new": "Crear una frase nueva",
+      "own": "Usar una frase que ya tengo",
+      "lede": "¿Ya tienes una frase cuántica, de otro dispositivo, del SDK de fly.ai o de su línea de comandos? Escribe sus 24 palabras. Se quedan en esta página.",
+      "valid": "24 palabras, suma de control correcta.",
+      "invalid": "Todavía no es una frase válida de 24 palabras. Revisa cada palabra.",
+      "warn": "Usa solo palabras que hayas creado tú y que nadie más haya visto: serán la clave de tu bóveda.",
+      "linkLede": "Abriste un enlace de exportación. Escribe su código para configurar tu bóveda con esa clave y guardarla en este dispositivo.",
+      "linkCta": "Desbloquear y configurar",
+      "importTitle": "Importa tu frase cuántica",
+      "importLede": "¿La configuraste en otro dispositivo o con el SDK? Escribe tus 24 palabras y elige un código para guardar la clave en este dispositivo. También puedes escribir las palabras cada vez."
     }
   }
 }

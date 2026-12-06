@@ -3493,6 +3493,18 @@
       "done": "Your quantum key is on this device now.",
       "wrongVault": "That key isn't this wallet's vault key. Connect the wallet you exported it from.",
       "needConnect": "Connect the same wallet to add your quantum key to this device."
+    },
+    "have": {
+      "new": "Make a new phrase",
+      "own": "Use a phrase I have",
+      "lede": "Already have a quantum phrase, from another device, the fly.ai SDK or its command line? Type its 24 words. They stay on this page.",
+      "valid": "24 words, checksum OK.",
+      "invalid": "Not a valid 24-word phrase yet. Check each word.",
+      "warn": "Only use words that you made and that nobody else has seen: they become your vault's key.",
+      "linkLede": "You opened an export link. Enter its passcode to set up your vault with that key and keep it on this device.",
+      "linkCta": "Unlock and set up",
+      "importTitle": "Import your quantum phrase",
+      "importLede": "Set up on another device, or with the SDK? Type your 24 words and pick a passcode to keep the key on this device. You can also just type the words each time."
     }
   }
 }
