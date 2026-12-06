@@ -32,8 +32,19 @@ LAYER = 1.5         # m between drones' patrol heights
 
 
 def pad_offsets(n: int) -> list[np.ndarray]:
-    """Pads on the station, from the station's origin (the first pad)."""
+    """Pads on the station, from the station's origin (the first pad).
+
+    The first six pads keep their historical positions; beyond that the grid
+    continues as a diagonal sweep (sums 3, 4, ...), so any fleet size works
+    instead of crashing on the fixed six-entry grid (issue #199).
+    """
+    if n < 0:
+        raise ValueError(f"pad_offsets needs n >= 0, got {n}")
     grid = [(0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2)]
+    s = 3
+    while len(grid) < n:
+        grid.extend((x, s - x) for x in range(s, -1, -1))
+        s += 1
     return [PAD_GAP * np.array(grid[i], float) for i in range(n)]
 
 
