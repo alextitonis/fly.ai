@@ -56,11 +56,13 @@ class Events:
             self.last[(name, key)] = t
         self.counts[name] += 1
         event = Event(name, t, data)
-        for wanted in (name, "*"):
+        for wanted in dict.fromkeys((name, "*")):
             for hook in list(self.hooks[wanted]):
                 try:
                     hook(event)
                 except Exception as err:                # a broken hook must not stop the flight
                     print(f"hook {getattr(hook, '__name__', hook)} on {name} failed and is off: {err!r}", file=sys.stderr)
-                    self.off(wanted, hook)
+                    for registered in list(self.hooks):  # off everywhere: it must not fire again in this emit
+                        while hook in self.hooks[registered]:
+                            self.hooks[registered].remove(hook)
         return True
