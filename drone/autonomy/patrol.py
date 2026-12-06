@@ -27,7 +27,10 @@ class Lawnmower(Route):
 
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
         pts = []
-        ys = np.arange(min(y0, y1) + swath / 2, max(y0, y1), swath)
+        y_min, y_max = sorted((y0, y1))
+        ys = np.arange(y_min + swath / 2, y_max, swath)
+        if y_max > y_min and not ys.size:
+            ys = np.array([y_min + (y_max - y_min) / 2])
         for i, y in enumerate(ys):
             xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
             xs = np.append(xs, x1) if abs(xs[-1] - x1) > 1e-6 else xs
