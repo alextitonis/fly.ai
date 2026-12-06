@@ -29,6 +29,13 @@ export const PLACES: Place[] = [
     names: ["Picnic Blanket", "野餐毯", "野餐毯", "피크닉 담요", "Piknik Örtüsü", "Mantel de pícnic"] },
   { id: "compost", level: 10, lengths: [480], risk: 0.15, weights: { common: 40, uncommon: 35, rare: 20, legendary: 5 },
     names: ["Compost Heap", "堆肥堆", "堆肥堆", "퇴비 더미", "Kompost Yığını", "Montón de compost"] },
+  // 12-06, from the merged community proposals (flypet/proposals/, #75 #137 #225). Level 18 is left for Honey Jar (#81).
+  { id: "flower-pot", level: 14, lengths: [480, 720], risk: 0.18, weights: { common: 35, uncommon: 35, rare: 22, legendary: 8 },
+    names: ["Flower Pot", "花盆", "花盆", "화분", "Saksı", "Maceta"] },
+  { id: "teacup", level: 22, lengths: [1440, 2880], risk: 0.25, weights: { common: 25, uncommon: 35, rare: 28, legendary: 12 },
+    names: ["Teacup", "茶杯", "茶杯", "찻잔", "Çay fincanı", "Taza de té"] },
+  { id: "bookshelf", level: 26, lengths: [2880, 4320], risk: 0.28, weights: { common: 22, uncommon: 35, rare: 30, legendary: 13 },
+    names: ["Bookshelf", "书架", "書架", "책장", "Kitaplık", "Estantería"] },
 ];
 
 export interface Item {
@@ -87,6 +94,33 @@ export const ITEMS: Item[] = [
   { id: "wings_leaf", slot: "wings", rarity: "rare", places: ["compost"], set: "compost", glyph: "🍂", names: ["Autumn wings", "秋叶翅膀", "秋葉翅膀", "가을 날개", "Sonbahar kanatlar", "Alas de otoño"] },
   { id: "trail_spores", slot: "trail", rarity: "rare", places: ["compost"], set: "compost", glyph: "🌀", names: ["Spore swirl", "孢子漩涡", "孢子漩渦", "포자 소용돌이", "Spor girdabı", "Remolino de esporas"] },
   { id: "trail_firefly", slot: "trail", rarity: "legendary", places: ["compost"], glyph: "💫", names: ["Firefly trail", "萤火虫轨迹", "螢火蟲軌跡", "반딧불 자취", "Ateşböceği izi", "Estela de luciérnagas"] },
+  // Kitchen Bin: the Bin set (#76)
+  { id: "acc_magnet", slot: "acc", rarity: "common", places: ["bin"], glyph: "🧲", names: ["Fridge magnet", "冰箱磁铁", "冰箱磁鐵", "냉장고 자석", "Buzdolabı mıknatısı", "Imán de nevera"] },
+  { id: "hat_carton", slot: "hat", rarity: "uncommon", places: ["bin"], set: "bin", glyph: "🥛", names: ["Milk carton hat", "牛奶盒帽", "牛奶盒帽", "우유팩 모자", "Süt kutusundan şapka", "Sombrero de cartón de leche"] },
+  { id: "trail_suds", slot: "trail", rarity: "uncommon", places: ["bin"], set: "bin", glyph: "🧼", names: ["Soap suds", "肥皂沫", "肥皂沫", "비누 거품", "Sabun köpüğü", "Espuma de jabón"] },
+  { id: "bubble_soap", slot: "bubble", rarity: "rare", places: ["bin"], set: "bin", glyph: "🫧", colors: { bg: "#dceef7", ink: "#1b3a4a" },
+    names: ["Soap bubble", "肥皂气泡", "肥皂氣泡", "비누 말풍선", "Sabun balon", "Burbuja de jabón"] },
+  // Flower Pot (#75)
+  { id: "acc_sprout", slot: "acc", rarity: "common", places: ["flower-pot"], glyph: "🪴", names: ["Sprout", "幼苗", "幼苗", "새싹", "Fide", "Brote"] },
+  { id: "hat_pollen", slot: "hat", rarity: "uncommon", places: ["flower-pot"], set: "pollen", glyph: "🌼", names: ["Pollen hat", "花粉帽", "花粉帽", "꽃가루 모자", "Polenli şapka", "Sombrero de polen"] },
+  { id: "trail_pollen", slot: "trail", rarity: "rare", places: ["flower-pot"], set: "pollen", glyph: "✨", names: ["Pollen trail", "花粉轨迹", "花粉軌跡", "꽃가루 자취", "Polen izi", "Estela de polen"] },
+  { id: "bubble_pollen", slot: "bubble", rarity: "rare", places: ["flower-pot"], set: "pollen", glyph: "🌼", colors: { bg: "#f6dd7d", ink: "#4a3200" },
+    names: ["Pollen bubble", "花粉气泡", "花粉氣泡", "꽃가루 말풍선", "Polen balon", "Burbuja de polen"] },
+  { id: "wings_pollen", slot: "wings", rarity: "legendary", places: ["flower-pot"], glyph: "🌻", names: ["Pollen wings", "花粉翅膀", "花粉翅膀", "꽃가루 날개", "Polen kanatları", "Alas de polen"] },
+  // Teacup (#137)
+  { id: "acc_sugar", slot: "acc", rarity: "common", places: ["teacup"], glyph: "🍬", names: ["Sugar cube", "方糖", "方糖", "각설탕", "Küp şeker", "Terrón de azúcar"] },
+  { id: "hat_teacup", slot: "hat", rarity: "uncommon", places: ["teacup"], set: "tea", glyph: "🍵", names: ["Teacup hat", "茶杯帽", "茶杯帽", "찻잔 모자", "Çay fincanı şapkası", "Sombrero de taza de té"] },
+  { id: "trail_steam", slot: "trail", rarity: "uncommon", places: ["teacup"], set: "tea", glyph: "♨️", names: ["Steam trail", "蒸汽轨迹", "蒸汽軌跡", "김 자취", "Buhar izi", "Estela de vapor"] },
+  { id: "bubble_tea", slot: "bubble", rarity: "rare", places: ["teacup"], set: "tea", glyph: "🧋", colors: { bg: "#e8cfa8", ink: "#4a2c14" },
+    names: ["Bubble tea", "珍珠奶茶", "珍珠奶茶", "버블티", "Bubble tea", "Té de burbujas"] },
+  { id: "wings_sugar", slot: "wings", rarity: "legendary", places: ["teacup"], glyph: "🍬", names: ["Sugar wings", "糖翅膀", "糖翅膀", "설탕 날개", "Şeker kanatları", "Alas de azúcar"] },
+  // Bookshelf (#225)
+  { id: "acc_spectacles", slot: "acc", rarity: "common", places: ["bookshelf"], glyph: "👓", names: ["Spectacles", "眼镜", "眼鏡", "안경", "Gözlük", "Gafas"] },
+  { id: "hat_dust", slot: "hat", rarity: "uncommon", places: ["bookshelf"], set: "book", glyph: "📖", names: ["Dust-jacket hat", "护封帽", "護封帽", "책 커버 모자", "Kitap kabı şapkası", "Sombrero de sobrecubierta"] },
+  { id: "trail_bookmark", slot: "trail", rarity: "uncommon", places: ["bookshelf"], set: "book", glyph: "🔖", names: ["Bookmark trail", "书签轨迹", "書籤軌跡", "책갈피 자취", "Kitap ayracı izi", "Estela de marcapáginas"] },
+  { id: "bubble_ink", slot: "bubble", rarity: "rare", places: ["bookshelf"], set: "book", glyph: "🖋️", colors: { bg: "#22304f", ink: "#dfe6f2" },
+    names: ["Ink bubble", "墨水气泡", "墨水氣泡", "잉크 말풍선", "Mürekkep balon", "Burbuja de tinta"] },
+  { id: "wings_paper", slot: "wings", rarity: "legendary", places: ["bookshelf"], glyph: "✈️", names: ["Paper-plane wings", "纸飞机翅膀", "紙飛機翅膀", "종이비행기 날개", "Kâğıt uçak kanatları", "Alas de avión de papel"] },
   // the weekly swarm's rewards (never from a roll): for wallets that took part when the week's swarm reaches a tier
   { id: "acc_swarm1", slot: "acc", rarity: "uncommon", places: [], glyph: "🥉", names: ["Swarm medal", "蜂群奖章", "蜂群獎章", "떼 메달", "Sürü madalyası", "Medalla del enjambre"] },
   { id: "wings_swarm2", slot: "wings", rarity: "rare", places: [], glyph: "🪽", names: ["Swarm wings", "蜂群翅膀", "蜂群翅膀", "떼 날개", "Sürü kanatları", "Alas del enjambre"] },
@@ -97,6 +131,10 @@ export const SETS: { id: string; names: Names }[] = [
   { id: "fruit", names: ["Fruit set", "水果套装", "水果套裝", "과일 세트", "Meyve seti", "Conjunto fruta"] },
   { id: "picnic", names: ["Picnic set", "野餐套装", "野餐套裝", "피크닉 세트", "Piknik seti", "Conjunto pícnic"] },
   { id: "compost", names: ["Compost set", "堆肥套装", "堆肥套裝", "퇴비 세트", "Kompost seti", "Conjunto compost"] },
+  { id: "bin", names: ["Bin set", "垃圾桶套装", "垃圾桶套裝", "쓰레기통 세트", "Çöp kutusu seti", "Conjunto cubo"] },
+  { id: "pollen", names: ["Pollen set", "花粉套装", "花粉套裝", "꽃가루 세트", "Polen seti", "Conjunto polen"] },
+  { id: "tea", names: ["Tea set", "茶具套装", "茶具套裝", "차 세트", "Çay seti", "Conjunto té"] },
+  { id: "book", names: ["Book set", "书籍套装", "書籍套裝", "책 세트", "Kitap seti", "Conjunto libros"] },
 ];
 
 /** pet XP for recycling one item, by rarity */
