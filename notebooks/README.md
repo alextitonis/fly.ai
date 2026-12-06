@@ -9,7 +9,7 @@ quoted, not summarised from the description. Where a notebook prints no total
 runtime, the runtime column says so instead of inventing one.
 
 Note: this index lists the 13 notebooks on `main` at the time of writing
-(issue #201 says 14; the directory holds 13 `.ipynb` files).
+(issue #201 says 14; the directory holds 13 `.ipynb` files), plus `t4t5_direction.ipynb` (#202).
 
 | Notebook | Question | Verdict | Paper | Runtime | Needs |
 |---|---|---|---|---|---|
@@ -24,6 +24,7 @@ Note: this index lists the 13 notebooks on `main` at the time of writing
 | `smell.ipynb` | Does the smell pathway (ORNs → Kenyon cells → MBONs) produce a sparse Kenyon-cell code? | fails — Kenyon cells sit at 99.06% ± 2.44 active per step at rest (blank mean ± sd); across odors and strengths the range is 99.06–99.25%; odor–odor overlap is Jaccard 1.0000 at every strength | Honegger et al. 2011, *Cell*; Turner et al. 2008, *J. Neurophysiol.* | no total printed (360 odor runs 1.5 min; CPU) | brain data only |
 | `sugar_bitter.ipynb` | Does bitter suppress the sugar → MN9 response (Shiu et al. 2024, Fig. 3a)? | partly — with `sensory_input=False`, bitter suppresses the sugar-evoked MN9 response in a graded way (83% at 200 Hz bitter, 5 ms steps); with flybrain's defaults it fails, because sugar does not raise MN9 there in the first place | Shiu et al. 2024, Fig. 3a | 11.9 min total (CPU, macOS arm, 8 numba threads) | brain data + raw annotations (downloaded automatically) |
 | `sugar_feeding.ipynb` | Does the sugar → MN9 response of Shiu et al. reproduce on MaleCNS? | partly — with flybrain's defaults sugar leaves MN9 at ~2 Hz (50 Hz: −0.05 ± 0.20); with `sensory_input=False` it rises in a graded way (+1.00 at 20 Hz to +2.00 at 50 Hz) | Shiu et al. 2024 | 14.6 min total (CPU, macOS arm64, 10 numba threads) | brain data + raw annotations (downloaded automatically) |
+| `t4t5_direction.ipynb` | Are T4/T5 direction selective when gratings and edges move through `flybrain.eyes`? | fails — no T4/T5 subtype on either side prefers a horizontal direction (pooled pref − null −0.0029 to +0.0032 Hz, DSI ≤ 0.0033, Holm p = 1 for all 16); same on a scrambled pathway; no ON/OFF split | Maisak et al. 2013, *Nature* 500:212 | 76.7 min total (CPU, macOS arm64, 2 numba threads) | brain data only |
 | `vision.ipynb` | Does the eye route carry visual signals through the optic lobe to the descending neurons? | partly — the `Eyes` route stops in the optic lobe (no descending neuron responds beyond ±0.2 spikes); the `FeatureDetectors` route reaches them side-specifically (loom drives DNp01 L +9.8 spikes; targets drive DNa02 on their side) | — (no single paper; `flybrain/eyes.py` model) | not printed; saved CPU run, 5 seeds | brain data only |
 | `walking_inputs.ipynb` | What drives the walking descending neurons (MDN, DNa01, DNa02, DNg13)? | not demonstrated — characterisation, no paper claim tested; 51 of 352 candidate→DN pairs gave a called response vs 0 of 352 controls; direct excitatory inputs drive their target by +1 to +5 Hz | Bidaye et al. 2014 (MDN); Rayshubskiy et al. 2025 (DNa01/DNa02); Yang et al. 2024 (DNg13) | 89 conditions in 441 s (CPU) | brain data only |
 
