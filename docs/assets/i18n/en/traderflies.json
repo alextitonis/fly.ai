@@ -1945,7 +1945,9 @@
       "chain": "That day's root is on chain (FlyLogRoots)",
       "tx": "See the anchor transaction",
       "scope": "This proves the record is genuine and unchanged since that day. The fly's wallet itself is a normal ECDSA wallet."
-    }
+    },
+    "fromVault": "Tokens in your Quantum Vault?",
+    "fromVaultCta": "Send them to this fly from the vault"
   },
   "profile": {
     "title": "Your profile",
@@ -3505,6 +3507,16 @@
       "linkCta": "Unlock and set up",
       "importTitle": "Import your quantum phrase",
       "importLede": "Set up on another device, or with the SDK? Type your 24 words and pick a passcode to keep the key on this device. You can also just type the words each time."
+    },
+    "toFly": {
+      "label": "Send to",
+      "me": "My wallet",
+      "aFly": "One of my flies",
+      "other": "Another address",
+      "fly": "Fly #{n}",
+      "lede": "Goes straight into the fly's wallet, and the fly trades with it like any deposit.",
+      "open": "Open fly #{n}",
+      "pick": "Pick one of your flies."
     }
   }
 }

@@ -1945,7 +1945,9 @@
       "chain": "La raíz de ese día está en la cadena (FlyLogRoots)",
       "tx": "Ver la transacción de anclaje",
       "scope": "Esto demuestra que el registro es auténtico y no ha cambiado desde ese día. La wallet de la mosca es una wallet ECDSA normal."
-    }
+    },
+    "fromVault": "¿Tienes tokens en tu Quantum Vault?",
+    "fromVaultCta": "Envíalos a esta mosca desde la bóveda"
   },
   "profile": {
     "title": "Tu perfil",
@@ -3505,6 +3507,16 @@
       "linkCta": "Desbloquear y configurar",
       "importTitle": "Importa tu frase cuántica",
       "importLede": "¿La configuraste en otro dispositivo o con el SDK? Escribe tus 24 palabras y elige un código para guardar la clave en este dispositivo. También puedes escribir las palabras cada vez."
+    },
+    "toFly": {
+      "label": "Enviar a",
+      "me": "Mi billetera",
+      "aFly": "Una de mis moscas",
+      "other": "Otra dirección",
+      "fly": "Mosca #{n}",
+      "lede": "Va directo a la billetera de la mosca, y la mosca opera con ello como con cualquier depósito.",
+      "open": "Abrir la mosca #{n}",
+      "pick": "Elige una de tus moscas."
     }
   }
 }

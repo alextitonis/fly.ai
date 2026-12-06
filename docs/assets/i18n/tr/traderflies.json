@@ -1945,7 +1945,9 @@
       "chain": "O günün kökü zincirde (FlyLogRoots)",
       "tx": "Sabitleme işlemini gör",
       "scope": "Bu, kaydın gerçek olduğunu ve o günden beri değişmediğini kanıtlar. Sineğin cüzdanı normal bir ECDSA cüzdanıdır."
-    }
+    },
+    "fromVault": "Quantum Vault'unda token mı var?",
+    "fromVaultCta": "Kasadan bu sineğe gönder"
   },
   "profile": {
     "title": "Profilin",
@@ -3427,6 +3429,16 @@
       "linkCta": "Kilidi aç ve kur",
       "importTitle": "Kuantum ifadeni içe aktar",
       "importLede": "Başka bir cihazda ya da SDK ile mi kurdun? 24 kelimeni yaz ve anahtarı bu cihazda saklamak için bir şifre seç. İstersen her seferinde kelimeleri de yazabilirsin."
+    },
+    "toFly": {
+      "label": "Gönderilecek yer",
+      "me": "Cüzdanım",
+      "aFly": "Sineklerimden biri",
+      "other": "Başka bir adres",
+      "fly": "Sinek #{n}",
+      "lede": "Doğrudan sineğin cüzdanına gider ve sinek bununla her yatırımda olduğu gibi işlem yapar.",
+      "open": "Sinek #{n} sayfasını aç",
+      "pick": "Sineklerinden birini seç."
     }
   }
 }
