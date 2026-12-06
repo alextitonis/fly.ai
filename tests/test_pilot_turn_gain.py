@@ -54,3 +54,20 @@ def test_default_gain_is_the_module_constant():
     assert p.turn_gain == 0.5
     _steer_left(p)
     assert p.command(1.0, 1.0)["yaw_rate"] == 12.5
+
+
+def test_follow_pilot_forwards_a_non_default_gain():
+    # Review follow-up on #218: BrainSteer builds FollowPilot(self.brain,
+    # turn_gain=...) — FollowPilot defines no __init__ of its own, so it
+    # inherits Pilot.__init__(brain, turn_gain=None); this proves the
+    # keyword actually lands on the instance instead of raising TypeError.
+    from drone.follow import FollowPilot
+
+    a = FollowPilot(_StubBrain(), turn_gain=1.5)
+    b = FollowPilot(_StubBrain(), turn_gain=0.5)
+    _steer_left(a)
+    _steer_left(b)
+    assert a.turn_gain == 1.5
+    assert a.command(1.0, 1.0)["yaw_rate"] == 37.5
+    assert b.turn_gain == 0.5
+    assert b.command(1.0, 1.0)["yaw_rate"] == 12.5
