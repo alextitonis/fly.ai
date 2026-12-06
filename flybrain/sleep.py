@@ -246,6 +246,11 @@ class Sleeper:
         X = np.concatenate([b[0] for b in self._buf])
         y = np.concatenate([b[1] for b in self._buf])
         ctx = np.concatenate([b[2] for b in self._buf])
+        if len(X) == 0:
+            # a day with no examples is nothing learned, like no day at all:
+            # fitting on zero rows used to die in fit_ridge (singular matrix)
+            self._buf = []
+            return {"night": self.nights, "skipped": "nothing learned today"}
         self.nights += 1
         report = {"night": self.nights, "rows": int(len(X)), "chains": {}}
         report["chains"]["all"] = self._sleep_chain("all", X, y, None)
