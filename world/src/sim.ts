@@ -995,7 +995,7 @@ export class World {
       // ---- the label above its head, read straight off the populations -----
       const upwind = -(Math.sin(fly.yaw) * windX + Math.cos(fly.yaw) * windZ) /
         Math.max(0.05, this.wind.strength);
-      if (fly.dn.escape > 0.12) { fly.state = "PANIC"; if (wasLanded || fly.state !== "PANIC") fly.stats.panics++; }
+      if (fly.dn.escape > 0.12) { if (fly.state !== "PANIC") fly.stats.panics++; fly.state = "PANIC"; }
       else if (fly.feeding) fly.state = "FEEDING";
       else if (jump > 0.2 && !fly.landed) fly.state = "TAKE-OFF";
       else if (fly.landed) fly.state = "LANDED";
