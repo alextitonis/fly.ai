@@ -122,7 +122,10 @@ async function authed<T>(path: string, body?: unknown): Promise<T> {
     signal: AbortSignal.timeout(body === undefined ? 40_000 : 60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401) { setPrefs({ petToken: null, petTokenUntil: 0 }); throw new SignedOut(json.error ?? "signed out"); }
+  if (res.status === 401) {
+    if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
+    throw new SignedOut(json.error ?? "signed out");
+  }
   if (!res.ok) throw new Error(json.error ?? `the server said ${res.status}`);
   return json as T;
 }
@@ -172,7 +175,10 @@ async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Pr
     signal: AbortSignal.timeout(60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401) { setPrefs({ petToken: null, petTokenUntil: 0 }); throw new SignedOut(json.detail ?? "signed out"); }
+  if (res.status === 401) {
+    if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
+    throw new SignedOut(json.detail ?? "signed out");
+  }
   if (!res.ok) throw new CoachRefused(json.detail ?? `the coach said ${res.status}`, res.status);
   return json as T;
 }
