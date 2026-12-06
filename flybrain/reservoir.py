@@ -68,6 +68,8 @@ class Trace:
         self.batch = brain.batch
         width = len(self.idx)
         self.trace = np.zeros(width if aggregate == "mean" else (width, self.batch), np.float32)
+        if not 0 < tau < float("inf"):
+            raise ValueError(f"tau must be a finite positive number, not {tau!r}")
         self.decay = np.float32(np.exp(-brain.dt / tau))
 
     def observe(self, fired) -> np.ndarray:
