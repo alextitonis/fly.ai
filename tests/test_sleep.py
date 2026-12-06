@@ -126,3 +126,20 @@ def test_gate_accepts_a_recent_improvement_on_a_small_holdout():
     assert gate["recent"]["p_worse"] is None
     assert gate["accepted"] is True
     np.testing.assert_allclose(s.predict(X[-5:]), 10)
+
+
+def test_a_day_with_no_examples_is_nothing_learned_not_a_crash():
+    # zero rows used to die in fit_ridge (LinAlgError: Singular matrix),
+    # on the first night and on a later night alike.
+    s = Sleeper(RidgeHeads(1e-2))
+    s.wake(np.zeros((0, D)), np.zeros(0))
+    assert s.sleep() == {"night": 0, "skipped": "nothing learned today"}
+    assert s.nights == 0 and s.model is None
+    day = _world()
+    X, y = day("summer")
+    s.wake(X, y, "summer")
+    s.sleep()
+    model_before = s.model
+    s.wake(np.zeros((0, D)), np.zeros(0))
+    assert s.sleep() == {"night": 1, "skipped": "nothing learned today"}
+    assert s.nights == 1 and s.model is model_before
