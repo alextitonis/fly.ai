@@ -70,6 +70,10 @@ import { createLeague } from "./league.ts";
 import { createTgLink } from "./tglink.ts";
 import { createAgents } from "./agents.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
+import { createValidate, type AgentRegistry } from "./validators.ts";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { AGENT_REGISTRY, FLY_CHAIN_RPCS, rpcLookup } from "./bundlecheck.ts";
 import { createFollow } from "./follow.ts";
 import { multicall } from "./multicall.ts";
 import { createSupply } from "./supply.ts";
@@ -4286,6 +4290,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && p.startsWith("/api/follow/")) {
     if (await follow.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && p.startsWith("/api/validate/") && MINING) {
+    if (await validate.route(req, res, url)) return;
+  }
   if (req.method !== "OPTIONS" && (p === "/api/agents" || p.startsWith("/api/agents/") || p.startsWith("/api/qvault/"))) {
     if (await quantum.route(req, res, url)) return;
     if (await agents.route(req, res, url)) return;
@@ -4348,6 +4355,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     // the training page's cart-pole template (Vercel copies it to /compute/examples/)
     if (p === "/compute/examples/es_cartpole.wasm") return serveBlobFile(res, join(ROOT, "examples", "es-cartpole", "es_cartpole.wasm"));
     if (p === "/compute/mine/web/compute.css") return serveFile(res, join(ROOT, "web", "compute.css"));
+    if (p === "/compute/mine/web/vendor/validator.js") return serveFile(res, join(ROOT, "web", "vendor", "validator.js"), 3600);   // Fly Validators' checker
     if (p === "/compute/compute-api.md") return serveFile(res, join(ROOT, "web", "compute-api.md"));
     if ((m = /^\/compute\/mine\/web\/([\w-]+(?:\.worker)?)\.js$/.exec(p))) return serveFile(res, join(ROOT, "web", `${m[1]}.ts`));
     // the wagmi bundle, when built locally (cd wallet && npm ci && npm run build); Vercel builds its own
@@ -4469,6 +4477,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     }
     if (p === "/api/claim") {
       const miner = minerOf(req);
+      if (VALIDATE_ONLY) return send(res, 204, null);   // mining is validating now: jobs come from /api/validate/claim
       loaded();
       const body = await readJson(req);
       const want = body.count === undefined ? 1 : Number(body.count);
@@ -4915,6 +4924,108 @@ const quantum = createQuantum({
   fromDay: process.env.QUANTUM_FROM_DAY ? Number(process.env.QUANTUM_FROM_DAY) : undefined,
 });
 if (USER) quantum.start();
+// Fly Validators (src/validators.ts, flytrade/VALIDATORS-PLAN.md): miners check every fly's signed day, 3 wallets each,
+// re-checked here; registered validators sign the day root for FlyLogRootsV2 (k of n). The mining process runs it
+// (miners and day_credit live there). VALIDATE_ONLY=1 makes validating the only mining job (/api/claim hands out none).
+const LOGROOTS2 = /^0x[0-9a-fA-F]{40}$/.test(process.env.LOGROOTS2_CONTRACT ?? "") ? process.env.LOGROOTS2_CONTRACT!.toLowerCase() : null;
+const VALIDATE_ONLY = process.env.VALIDATE_ONLY === "1";
+const call2 = async (data: string) => {
+  const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: LOGROOTS2, data }, "latest"] });
+  if (typeof r.result !== "string" || r.result.length < 66) throw new Error("FlyLogRootsV2 read failed");
+  return r.result as string;
+};
+const validators = new Map<string, { wallet: string | null; at: number }>();   // key -> wallet, 2 minutes
+// outside agents: ERC-8004 Identity Registry (ERC-721) on Robinhood Chain, and their agent file. The file's address is
+// the agent owner's to set, so the fetch is fenced: https (or ipfs:// through a public gateway, or a data: URI), no IP
+// literals or local names, no redirects, 64 KB, 8 s.
+const idCall = async (data: string) => {
+  const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: AGENT_REGISTRY, data }, "latest"] });
+  return typeof r.result === "string" && r.result.length >= 66 ? r.result as string : null;
+};
+const agentRegistry: AgentRegistry = {
+  owner: async (id) => {
+    const r = await idCall(`${selector("ownerOf(uint256)")}${id.toString(16).padStart(64, "0")}`);
+    const a = r ? `0x${r.slice(-40)}` : null;
+    return a && !/^0x0{40}$/.test(a) ? checksumAddress(a) : null;
+  },
+  uri: async (id) => {
+    const r = await idCall(`${selector("tokenURI(uint256)")}${id.toString(16).padStart(64, "0")}`);
+    if (!r || r.length < 2 + 128) return null;
+    const len = Number(BigInt(`0x${r.slice(66, 130)}`));
+    if (len > 100_000) return null;
+    return Buffer.from(r.slice(130, 130 + len * 2), "hex").toString("utf8") || null;
+  },
+  file: async (uri) => {
+    const data = /^data:application\/json(;base64)?,(.*)$/s.exec(uri);
+    if (data) return JSON.parse(data[1] ? Buffer.from(data[2], "base64").toString("utf8") : decodeURIComponent(data[2]));
+    const url = new URL(uri.startsWith("ipfs://") ? `https://ipfs.io/ipfs/${uri.slice(7).replace(/^ipfs\//, "")}` : uri);
+    if (url.protocol !== "https:") throw new Error("the agent file must be https, ipfs:// or a data: URI");
+    const host = url.hostname.toLowerCase();
+    if (/^[\d.]+$/.test(host) || host.includes(":") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || !host.includes("."))
+      throw new Error("the agent file's host must be a public name");
+    // the name must not lead to this machine or a private network (a public name can point anywhere)
+    const addrs = await dnsLookup(host, { all: true }).catch(() => []);
+    if (!addrs.length || addrs.some((a) => !publicIp(a.address))) throw new Error("the agent file's host must resolve to public addresses");
+    const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(8_000), headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    if (text.length > 65_536) throw new Error("the agent file is over 64 KB");
+    try { return JSON.parse(text); } catch { throw new Error("the agent file isn't JSON"); }   // never echo its content
+  },
+};
+// per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
+const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");
+if (!(Number.isFinite(agentFee) && agentFee >= 0)) console.error(`AGENT_FEE_FLYAI=${process.env.AGENT_FEE_FLYAI} isn't a number: using 100`);
+const AGENT_FEE_WEI = BigInt(Math.round((Number.isFinite(agentFee) && agentFee >= 0 ? agentFee : 100) * 1000)) * 10n ** 15n;
+/** Not loopback, private, link-local, CGNAT, multicast or reserved (v4), nor loopback/ULA/link-local/mapped-private (v6). */
+function publicIp(ip: string): boolean {
+  if (isIP(ip) === 4) {
+    const [a, b] = ip.split(".").map(Number);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)));
+  }
+  const v6 = ip.toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
+  if (mapped) return publicIp(mapped[1]);
+  return !(v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6) || v6.startsWith("64:ff9b:") || v6.startsWith("2001:db8"));
+}
+const validate = createValidate({
+  // an outside agent's day is up to 5000 lines plus a 3.3 KB signature (6.6 KB hex): a bigger body for that one route
+  pg, send, readJson: (req) => readJson(req, /\/days$/.test(req.url ?? "") ? 2_600_000 : 64_000), HttpError,
+  miner: (req) => minerOf(req), ip: (req) => clientIp(req), only: VALIDATE_ONLY,
+  walletOf: (miner) => one<{ wallet: string | null } | undefined>("select wallet from miners where id = ?", miner)?.wallet ?? null,
+  credit: (miner, day, units, ok) => {
+    db.prepare(`insert into day_credit (day, miner, units, accepted, rejected) values (?, ?, ?, ?, ?)
+      on conflict (day, miner) do update set units = units + excluded.units, accepted = accepted + excluded.accepted,
+        rejected = rejected + excluded.rejected`).run(day, miner, ok ? units : 0, ok ? 1 : 0, ok ? 0 : 1);
+  },
+  flyBundle: (fly, day) => quantum.attest(fly, day),
+  lookup: rpcLookup(FLY_CHAIN_RPCS),
+  registry: agentRegistry,
+  // the fee comes off the owner's mine balance (the compute-orders balance) as a 'fee' row, once per agent-day (ref)
+  fee: { wei: AGENT_FEE_WEI, freeDays: 30, charge: (owner, wei, ref, month) => pg.tx(async (q) => {
+    if (await balanceOf(q, owner) < wei) return false;
+    await q.run("insert into mine.ledger (wallet, order_id, kind, amount_wei, month, at, ref) values (?, null, 'fee', ?, ?, ?, ?) on conflict do nothing",
+      owner, wei.toString(), month, Date.now(), ref);
+    return true;
+  }, lockWallet(owner)) },
+  // its own sender key: the V1 keeper (LOGROOTS_KEY) posts from the user process, and one key in two processes clashes on nonces
+  anchor: LOGROOTS2 && process.env.LOGROOTS2_KEY ? Object.assign(new Relayer(process.env.LOGROOTS2_KEY, CLAIMS.rpc, "LOGROOTS2_KEY"), {
+    contract: LOGROOTS2, chainId: 4663,
+    quorum: async () => Number(BigInt(await call2(selector("quorum()")))),
+    rootOf: async (day: number) => `0x${(await call2(`${selector("rootOf(uint32)")}${day.toString(16).padStart(64, "0")}`)).slice(2, 66)}`,
+    walletOfValidator: async (key: string) => {
+      const hit = validators.get(key);
+      if (hit && hit.at > Date.now() - 120_000) return hit.wallet;
+      const word = key.slice(2).toLowerCase().padStart(64, "0");
+      const ok = BigInt(await call2(`${selector("isValidator(address)")}${word}`)) === 1n;
+      const wallet = ok ? `0x${(await call2(`${selector("walletOf(address)")}${word}`)).slice(-40)}` : null;
+      validators.set(key, { wallet, at: Date.now() });
+      return wallet;
+    },
+  }) : null,
+});
+if (MINING && process.env.QUANTUM_AGENT_SECRET) validate.start();
 const agents = createAgents({ pg, send, rpc: CLAIMS.rpc, exclude: xpConfig(process.env).exclude, quantumKey: quantum.publicKey });
 if (USER) agents.start();      // ratings from the ERC-8004 Reputation Registry, every 3 minutes
 // Fly Launchpad (src/launchpad.ts): indexes the FlyLaunchpad contract once LAUNCHPAD_ADDRESS is set

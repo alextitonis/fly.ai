@@ -67,6 +67,9 @@ write(join(OUT, "version.json"), JSON.stringify({ build: BUILD }));
 execFileSync(process.execPath, [join(REPO, "mine/wallet/build.mjs"), join(OUT, "mine/web/wallet")], { stdio: "inherit" });
 for (const page of PAGES) copyFileSync(join(REPO, "mine/web", `${page}.html`), join(OUT, `${page}.html`));
 copyFileSync(join(REPO, "mine/web/compute.css"), join(OUT, "mine/web/compute.css"));
+// Fly Validators' checker: prebuilt from mine/web/vendor/validator.entry.ts (no bare imports), loaded by mine-core
+mkdirSync(join(OUT, "mine/web/vendor"), { recursive: true });
+copyFileSync(join(REPO, "mine/web/vendor/validator.js"), join(OUT, "mine/web/vendor/validator.js"));
 copyFileSync(join(REPO, "mine/web/compute-api.md"), join(OUT, "compute-api.md")); // the API guide, downloadable from /compute/jobs
 // the training page's cart-pole template, fetched by the page and uploaded as the run's fitness
 mkdirSync(join(OUT, "examples"), { recursive: true });

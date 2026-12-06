@@ -77,6 +77,7 @@ export async function readStake(rpc: string, contract: string, wallet: string, l
   const one = async (to: string, sel: string, what: string) => {
     const body = await postRpc(rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data: sel + addressWord(wallet) }, "latest"] });
     if (body.error || typeof body.result !== "string") throw new Error(`${what}: ${JSON.stringify(body.error ?? body)}`);
+    if (body.result === "0x") return 0n;                // no code at that address (a local chain): nothing staked or locked
     return BigInt(body.result);
   };
   const [staked, ...locked] = await Promise.all([one(contract, STAKE_SELECTORS.stakedOf, "stakedOf"),

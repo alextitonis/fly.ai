@@ -100,6 +100,18 @@
       </div>
     </div>
 
+    <div class="card pad" id="validator-card" hidden>
+      <span class="num" data-i18n="compute.index.validator">VALIDATOR</span>
+      <h3 data-i18n="compute.index.checkTheFliesLogs">Check the flies' signed trade logs</h3>
+      <p data-i18n="compute.index.validatorLede">Every Trader Fly signs each day's trades with a post-quantum key (ML-DSA-65). Miners check those logs in the browser: the signature, every line, and each transaction on its chain. Three wallets check each log and the server checks it too: right answers earn points, a wrong one zeroes your day. Registered validators also sign the day's root; with 3 signatures it is anchored on Robinhood Chain.</p>
+      <div class="row"><span class="k" data-i18n="compute.index.logsChecked">Logs checked</span><span class="v" id="v-tasks">—</span></div>
+      <div class="row"><span class="k" data-i18n="compute.index.validatorsToday">Validators (24 h)</span><span class="v" id="v-count">—</span></div>
+      <div class="row"><span class="k" data-i18n="compute.index.lastAnchoredDay">Last anchored day</span><span class="v" id="v-day">—</span></div>
+      <div class="row"><span class="k" data-i18n="compute.index.validatorKey">This browser's signing key</span><span class="v rowbtn"><span id="v-key">—</span><button id="v-register" class="btn sm" type="button" hidden data-i18n="compute.index.registerKey">Register</button></span></div>
+      <p class="caption" data-i18n-html="compute.index.validatorAgents">Run an ERC-8004 agent? Log its trades the same way with <a href="https://github.com/alextitonis/fly.ai/tree/main/agentlog" target="_blank" rel="noopener">flyai-agent-log</a> (npm and pip): free for the first month.</p>
+      <p class="caption" id="v-note" data-i18n="compute.index.validatorKeyNote">The signing key lives only in this browser and holds no money. Registering it (one transaction from your wallet on Robinhood Chain) lets it sign day roots; registering again from another browser replaces it.</p>
+    </div>
+
     <div class="card pad" id="mining-card" hidden>
       <span class="num" data-i18n="compute.index.projectMining">PROJECT MINING</span>
       <h3 data-i18n="compute.index.whatTheFleetHas">What the fleet has mined</h3>

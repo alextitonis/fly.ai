@@ -101,7 +101,7 @@ try {
   failed++;
 } finally {
   const s = server as ReturnType<typeof spawn> | null;
-  if (s) { const gone = new Promise((r) => s.once("exit", r)); s.kill("SIGKILL"); await gone; }
+  if (s) { const gone = (s.exitCode !== null || s.signalCode !== null ? Promise.resolve() : new Promise((r) => s.once("exit", r))); s.kill("SIGKILL"); await gone; }
   await PG.stop();
   for (const suffix of ["", "-wal", "-shm"]) rmSync(DB + suffix, { force: true });
   console.log(failed ? `\n${failed} FAILED` : "\nall passed");

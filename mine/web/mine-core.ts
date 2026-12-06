@@ -12,6 +12,7 @@ import type { Fixed } from "../src/fixed.ts";
 import type { TaskParams, TaskResult } from "../src/runner.ts";
 import { fetchModelInfo } from "./download.ts";
 import { NO_ADAPTER } from "./gpu.ts";
+import type { Bundle } from "../src/bundlecheck.ts";
 
 export interface MineSettings {
   engine: "gpu" | "cpu";
@@ -311,6 +312,35 @@ interface Lane {
   probe?(kind: "probe" | "fight" | "replay" | "replayb" | "replayp" | "esb", params: Record<string, unknown>): Promise<{ output: string } | { error: string }>;
 }
 
+// ---- Fly Validators (src/validators.ts, flytrade/VALIDATORS-PLAN.md) ----
+// the checker, secp256k1 and keccak in one prebuilt file (web/vendor/validator.entry.ts), loaded only when validating
+// a plain relative import: the site and the extension load it as is, the desktop pet's Vite bundles it as a chunk
+type ValidatorKit = typeof import("./vendor/validator.js");
+let kit: Promise<ValidatorKit> | null = null;
+const loadKit = () => (kit ??= import("./vendor/validator.js"));
+const KEY_STORE = "fly.validator.key";
+const hx = (b: Uint8Array) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+const unhx = (h: string) => Uint8Array.from((h.replace(/^0x/, "").match(/../g) ?? []).map((x) => parseInt(x, 16)));
+/**
+ * This browser's validator key: a plain secp256k1 key kept in localStorage, made on first use. It only signs day roots;
+ * it holds no money. The wallet registers its address once (FlyLogRootsV2.register, on the compute page) and may
+ * replace it any time (a new browser, a lost key).
+ */
+export async function validatorKey(): Promise<{ priv: Uint8Array; address: string } | null> {
+  try {
+    const { secp256k1, keccak_256 } = await loadKit();
+    let k = globalThis.localStorage?.getItem(KEY_STORE);
+    if (!k || !/^0x[0-9a-f]{64}$/.test(k)) {
+      k = hx(secp256k1.utils.randomSecretKey());
+      globalThis.localStorage?.setItem(KEY_STORE, k);
+    }
+    const priv = unhx(k);
+    return { priv, address: hx(keccak_256(secp256k1.getPublicKey(priv, false).subarray(1)).subarray(12)) };
+  } catch { return null; }
+}
+interface BundleJob { kind: "bundle"; task: number; bundle: Bundle }
+interface SignJob { kind: "sign"; day: number; date: string; root: string; agents: number; messages: string[]; contract: string; chainId: number }
+
 export class Miner {
   private hooks: MinerHooks;
   private lanes: Lane[] = [];
@@ -357,6 +387,18 @@ export class Miner {
     try {
       h.status(say("registering", "registering"));
       await this.ensureMiner();
+      const vstats = await api(h.server, "/api/validate/stats", null).catch(() => null);
+      if (gen !== this.generation) return;
+      if (vstats?.only) {
+        // mining is validating now: no connectome to load, one lane that checks the flies' signed logs
+        h.lanes([say("validatorLane", "validator")]);
+        this.lanes = [{ size: 1, index: 0, kinds: [], openMax: 0, run: async () => [] }];
+        this.starting = false;
+        h.status(say("validating", "validating the flies' signed trade logs"));
+        this.session = { jobs: 0, units: 0, since: performance.now() };
+        await this.validateLoop(0, gen);
+        return;
+      }
       h.status(say("fetchingConstants", "fetching the engine constants"));
       const { fixed } = await fetchModelInfo(h.server);
       if (gen !== this.generation) return;
@@ -389,7 +431,7 @@ export class Miner {
       this.starting = false;
       h.status(say("mining", "mining"));
       this.session = { jobs: 0, units: 0, since: performance.now() };
-      await Promise.all(this.lanes.map((lane) => this.loop(lane, gen)));
+      await Promise.all([...this.lanes.map((lane) => this.loop(lane, gen)), ...(vstats ? [this.validateLoop(null, gen)] : [])]);
     } catch (err) {
       if (gen === this.generation) this.stop(say("stoppedBecause", "stopped: {error}", { error: err instanceof Error ? err.message : String(err) }));
     } finally {
@@ -589,6 +631,71 @@ export class Miner {
         }
         h.lane(lane.index, err instanceof Error ? err.message : String(err));
         await sleep(err instanceof ApiError && err.status === 429 ? 15_000 : 10_000);
+      }
+    }
+  }
+
+  /**
+   * Claim fly-day bundles, check each one here (ML-DSA signature, canonical message, lines -> root, every referenced
+   * EVM transaction on its chain), report the verdict; sign a finished day's root with this browser's validator key
+   * when the wallet registered it. `index` is the lane to report on (null: beside the mining lanes, on the job line).
+   */
+  private async validateLoop(index: number | null, gen: number): Promise<void> {
+    const h = this.hooks;
+    const show = (text: string) => (index === null ? h.job(text) : h.lane(index, text));
+    let v: ValidatorKit;
+    try { v = await loadKit(); } catch {                 // the checker didn't load (an old build): mining only
+      if (index !== null) show(say("noValidator", "this app can't validate yet: use the website"));
+      return;
+    }
+    const { anchorDigest, checkBundle, dayRoot, secp256k1 } = v;
+    const lookup = v.rpcLookup(v.FLY_CHAIN_RPCS);
+    const key = await validatorKey();
+    while (gen === this.generation) {
+      try {
+        const r = await api(h.server, "/api/validate/claim", h.getToken(), { max: 4, key: key?.address });
+        if (gen !== this.generation) return;
+        const jobs: (BundleJob | SignJob)[] = r?.jobs ?? [];
+        if (!jobs.length) {
+          if (index !== null) show(say("noLogs", "no logs to check right now"));
+          await sleep(60_000);
+          continue;
+        }
+        for (const job of jobs) {
+          if (gen !== this.generation) return;
+          if (job.kind === "bundle") {
+            show(job.bundle.agent != null
+              ? say("checkingAgentLog", "checking agent #{agent}'s log for {day}", { agent: job.bundle.agent, day: job.bundle.day })
+              : say("checkingLog", "checking fly #{fly}'s log for {day}", { fly: job.bundle.fly ?? "?", day: job.bundle.day }));
+            const v = await checkBundle(job.bundle, lookup);
+            if (gen !== this.generation) return;
+            await api(h.server, "/api/validate/submit", h.getToken(), { task: job.task, ...v });
+            this.session.jobs++;
+            this.session.units += 1;
+          } else if (job.kind === "sign" && key) {
+            // never sign a root this browser didn't recompute itself from the day's signed messages
+            if (job.messages.length !== job.agents || dayRoot(job.messages) !== job.root) continue;
+            show(say("signingDay", "signing the root of {day}", { day: job.date }));
+            const digest = anchorDigest(job.chainId, job.contract, job.day, job.root, job.agents);
+            const sig = secp256k1.sign(unhx(digest), key.priv, { prehash: false, format: "recovered" }) as Uint8Array;
+            const rsv = new Uint8Array(65); rsv.set(sig.subarray(1), 0); rsv[64] = 27 + sig[0];
+            await api(h.server, "/api/validate/sign", h.getToken(), { day: job.day, key: key.address, signature: hx(rsv) });
+          }
+        }
+        const minutes = (performance.now() - this.session.since) / 60_000;
+        h.session({ jobs: this.session.jobs, units: this.session.units, perMinute: this.session.jobs / Math.max(minutes, 1e-9), unitsPerMinute: this.session.units / Math.max(minutes, 1e-9) });
+        if (index !== null) show("");
+      } catch (err) {
+        if (gen !== this.generation) return;
+        if (err instanceof ApiError && err.status === 401) { h.setToken(null); await this.ensureMiner().catch(() => {}); continue; }
+        if (err instanceof ApiError && err.status === 403) {
+          show(say("linkWallet", "link this miner to a wallet to validate (validators are counted per wallet)"));
+          await sleep(5 * 60_000);
+          continue;
+        }
+        // a server without validators (404) or a busy moment: try again later, quietly beside mining
+        if (index !== null || !(err instanceof ApiError && err.status === 404)) show(err instanceof Error ? err.message : String(err));
+        await sleep(err instanceof ApiError && err.status === 404 ? 30 * 60_000 : 20_000);
       }
     }
   }
