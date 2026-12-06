@@ -60,7 +60,8 @@ class ArucoPadFinder(PadFinder):
                 continue
             ex = g[2] - g[1]                                   # top-left -> top-right corner: the marker's x on the ground
             ex /= max(np.linalg.norm(ex), 1e-9)
-            ey = np.array([-ex[1], ex[0]])
+            ey = np.array([ex[1], -ex[0]])                     # marker y runs top edge -> bottom edge:
+                                                            # the -90 deg rotation of ex, not +90
             dx, dy = self.markers[int(mid)]
             seen.append((float(np.linalg.norm(c[1] - c[0])), dx == 0 and dy == 0, g[0] + dx * ex + dy * ey))
         if not seen:
