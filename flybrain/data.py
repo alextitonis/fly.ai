@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import os
 import sys
-import urllib.error
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -52,11 +52,15 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
             if _sha256(target) != expected:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
             continue
-        partial = target.with_suffix(target.suffix + ".part")
+        partial = None
         digest = hashlib.sha256()
         print(f"downloading {name}", file=sys.stderr)
         try:
-            with urllib.request.urlopen(f"{url.rstrip('/')}/{name}") as response, open(partial, "wb") as out:
+            with (
+                urllib.request.urlopen(f"{url.rstrip('/')}/{name}") as response,
+                tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
+            ):
+                partial = Path(out.name)
                 total = int(response.headers.get("Content-Length") or 0)
                 done = 0
                 while chunk := response.read(1 << 20):
@@ -66,13 +70,14 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
                     if total:
                         print(f"\r  {done / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="", file=sys.stderr)
             print(file=sys.stderr)
-        except (urllib.error.URLError, OSError) as e:
-            partial.unlink(missing_ok=True)
+            if digest.hexdigest() != expected:
+                raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
+            partial.replace(target)
+        except OSError as e:
             raise RuntimeError(f"could not download {name} from {url}: {e}") from e
-        if digest.hexdigest() != expected:
-            partial.unlink(missing_ok=True)
-            raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
-        partial.replace(target)
+        finally:
+            if partial is not None:
+                partial.unlink(missing_ok=True)
     return data
 
 

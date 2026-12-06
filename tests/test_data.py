@@ -43,3 +43,24 @@ def test_ensure_data_keeps_existing_files_without_downloading(tmp_path, monkeypa
 
     assert data_mod.ensure_data(target) == target
     assert (target / "brain.npz").read_bytes() == b"a local build"
+
+
+def test_download_survives_another_download_publishing_first(tmp_path, monkeypatch):
+    good, source, target = _setup(tmp_path, monkeypatch, b"a local build")
+    original_replace = type(target).replace
+    first_publish = True
+
+    def replace_after_other_download(partial, destination):
+        nonlocal first_publish
+        if first_publish:
+            first_publish = False
+            # Finish a second download after the first verified its checksum,
+            # but before it has moved the verified file into place.
+            data_mod.download(target, url=source.as_uri(), force=True)
+        return original_replace(partial, destination)
+
+    monkeypatch.setattr(type(target), "replace", replace_after_other_download)
+    data_mod.download(target, url=source.as_uri(), force=True)
+
+    assert (target / "brain.npz").read_bytes() == good
+    assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
