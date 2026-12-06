@@ -208,8 +208,8 @@ class Mission:
         if self.state == "EMERGENCY":
             cmd = Command(0.0, -cfg.descend, 0.0)
             if p.z < 0.3:
-                v.land_on_dock()
-                self._go("DOWN", "emergency landing away from the dock")
+                if v.land_on_dock():
+                    self._go("DOWN", "emergency landing away from the dock")
         elif self.state == "DOWN":
             pass
         elif self.state == "LAND":

@@ -176,12 +176,16 @@ class SimVehicle(Vehicle):
     def crashed(self) -> bool:
         return bool(self.w.crashed)
 
-    def land_on_dock(self) -> None:
+    def land_on_dock(self) -> bool:
+        if self.parked:
+            return True
         p = self.w.pos
         if p[2] < 0.6:                                     # motors off this low: it drops onto whatever is below
             self.parked = True
             self.pad_error = float(np.hypot(*(p[:2] - self.w.home)))
             self.heading = self.w.heading
+            return True
+        return False
 
     def take_off(self, height: float) -> None:
         if self.parked:

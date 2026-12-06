@@ -92,8 +92,8 @@ class Vehicle(ABC):
         """Send `cmd` and return after one period (sim: steps physics; hardware: sends and waits)."""
 
     @abstractmethod
-    def land_on_dock(self) -> None:
-        """Motors off: the drone is sitting on the dock."""
+    def land_on_dock(self) -> bool:
+        """Motors off: the drone is sitting on the dock. Returns True when it actually parked."""
 
     @abstractmethod
     def take_off(self, height: float) -> None:

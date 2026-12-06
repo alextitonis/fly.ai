@@ -255,9 +255,11 @@ class MavVehicle(Vehicle):
         self.target_ms = self.io.boot_ms
         return until is None
 
-    def land_on_dock(self) -> None:
-        if self.parked or self.io.local()[2] > 0.6:              # same rule as the sim: motors off only this low
-            return
+    def land_on_dock(self) -> bool:
+        if self.parked:
+            return True
+        if self.io.local()[2] > 0.6:              # same rule as the sim: motors off only this low
+            return False
         # straight down where it is, then motors off (AUTO.LAND from here drifted up to 1.4 m in test 8 while its detector decided)
         self._hold(3.0, Command(0.0, -0.8, 0.0), until=lambda: self.io.height() < 0.08)
         self.io.arm(False)
@@ -268,6 +270,7 @@ class MavVehicle(Vehicle):
         self.parked = not self.io.armed
         self.pad_error = float(np.hypot(*(self.io.local()[:2] - self.home)))
         self.pad_errors.append(round(self.pad_error, 3))
+        return self.parked
 
     def take_off(self, height: float) -> None:
         if not self.parked:

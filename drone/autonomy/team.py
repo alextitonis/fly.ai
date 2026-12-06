@@ -179,8 +179,8 @@ class TeamVehicle(Vehicle):
             self.hold_s += self.inner.period
         self.inner.tick(cmd)
 
-    def land_on_dock(self) -> None:
-        self.inner.land_on_dock()
+    def land_on_dock(self) -> bool:
+        return self.inner.land_on_dock()
 
     def take_off(self, height: float) -> None:
         self.inner.take_off(height)
