@@ -108,7 +108,7 @@ export function createBtcStamps(d: {
     const m = /^\/api\/validate\/btc\/(logs|validated)\/(\d{4}-\d{2}-\d{2})(\.txt|\.txt\.ots)?$/.exec(p);
     if (!m) return false;
     const day = Date.parse(`${m[2]}T00:00:00Z`) / DAY_MS;
-    if (!Number.isInteger(day)) throw new d.HttpError(400, "day is YYYY-MM-DD");
+    if (!Number.isInteger(day) || dayText(day) !== m[2]) throw new d.HttpError(400, "day is YYYY-MM-DD");   // Date.parse rolls Feb 30 over to Mar 2
     const r = await d.pg.one<any>("select kind, day, root, file, ots, status, height, block, block_time from mine.btc_stamps where kind = ? and day = ?", m[1], day);
     if (!r) throw new d.HttpError(404, "no Bitcoin timestamp for that day yet");
     if (!m[3]) { d.send(res, 200, view(r)); return true; }

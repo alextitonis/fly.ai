@@ -309,9 +309,11 @@ try {
       "https://agents.example/602.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A7.publicKey) } },
       "https://agents.example/603.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A8.publicKey) } },
       "https://agents.example/604.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A6.publicKey) } },
+      "https://agents.example/605.json": { postQuantum: { alg: "ML-DSA-65", publicKey: hex(A8.publicKey) } },   // the ERC-8547 name
     };
+    const owners2: Record<number, string> = { 601: O6, 602: O7, 603: O8, 604: O6, 605: O8 };
     const registry2: AgentRegistry = {
-      owner: async (id) => ({ 601: O6, 602: O7, 603: O8, 604: O6 } as Record<number, string>)[id] ?? null,
+      owner: async (id) => owners2[id] ?? null,
       agentWallet: async (id) => (id === 601 ? W6 : null),
       uri: async (id) => `https://agents.example/${id}.json`,
       file: async (uri) => files2[uri],
@@ -448,6 +450,34 @@ try {
     const back = await v2.unbond({} as any, 601);
     const ret = await pg.one<{ wallet: string; kind: string; amount_wei: string }>("select wallet, kind, amount_wei from mine.ledger where ref like 'agentbond-return:601:%'");
     check("the owner gets the bond back once", back.wei === BOND.toString() && ret?.wallet === O6 && ret.kind === "payout" && (await err(v2.unbond({} as any, 601))) === 409, JSON.stringify(ret));
+    // ERC-8547 fields in the day view: completeness and the key in force now
+    const dv6b = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
+    check("the day view reports completeness and the current key", dv6b.completeness?.missing === 1 && dv6b.key_now === dv6b.public_key, JSON.stringify({ c: dv6b.completeness, k: !!dv6b.key_now }));
+
+    // an agent file using "postQuantum" (the ERC's name) registers too
+    const r5 = await call2("/api/validate/agents", "", { agent_id: 605 });
+    check("a postQuantum entry in the agent file is read", r5.status === 200 && r5.body.public_key === hex(A8.publicKey), JSON.stringify(r5).slice(0, 160));
+    await pg.run("update mine.outside_agents set free_until = ? where agent_id = 605", new Date(0).toISOString());
+
+    // the agent changes owner: the old owner's bond goes back to them, the new owner registers again
+    now = (day + 1) * DAY + 3 * 3_600_000;
+    const l5 = [`${at(day, 4)}|NVDA|buy|1|10|10|order:55|x`];
+    const before8 = balances.get(O8.toLowerCase())!;
+    const p5 = await call2("/api/validate/agents/605/days", "", agentDay(605, dayText(day), l5, A8.secretKey));
+    const b5 = await pg.one<{ bond_owner: string; bond_wei: string }>("select bond_owner, bond_wei from mine.outside_agents where agent_id = 605");
+    check("the bond is posted by, and recorded as, the owner", p5.status === 200 && b5?.bond_owner === O8 && b5.bond_wei === BOND.toString() && balances.get(O8.toLowerCase()) === before8 - BOND, JSON.stringify({ p5, b5 }));
+    owners2[605] = O7;
+    now = (day + 2) * DAY + 3 * 3_600_000;
+    const moved = await call2("/api/validate/agents/605/days", "", agentDay(605, dayText(day + 1), l5.map((l) => l.replace(at(day, 4), at(day + 1, 4))), A8.secretKey));
+    const back5 = await pg.one<{ wallet: string; amount_wei: string; kind: string }>("select wallet, amount_wei, kind from mine.ledger where ref like 'agentbond-return:605:%'");
+    const a5 = await pg.one<{ owner: string; bond_wei: string }>("select owner, bond_wei from mine.outside_agents where agent_id = 605");
+    check("after a transfer: the day is refused, the bond goes back to the old owner", moved.status === 409 && /changed owner/.test(moved.body)
+      && back5?.wallet.toLowerCase() === O8.toLowerCase() && back5.kind === "payout" && back5.amount_wei === BOND.toString() && a5?.owner === O7 && a5.bond_wei === "0", JSON.stringify({ moved, back5, a5 }));
+    check("the new owner can register again right away", (await call2("/api/validate/agents", "", { agent_id: 605 })).status === 200);
+    signedIn = O7;
+    check("the new owner can't take a bond it didn't post", (await err(v2.unbond({} as any, 605))) === 403);
+    signedIn = O8;
+    check("and the old owner's bond isn't paid twice", (await err(v2.unbond({} as any, 605))) === 409);
     now = savedNow;
   }
 } finally {

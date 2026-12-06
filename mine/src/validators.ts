@@ -336,6 +336,18 @@ export function createValidate(d: {
       agent, day, kind, reason.slice(0, 300));
   }
 
+  /** The bond back to the wallet that posted it (the agent changed owner), in one locked step. */
+  async function returnBond(agent: number, why: string) {
+    await d.pg.tx(async (q) => {
+      const r = await q.one<{ bond_wei: string; bond_owner: string | null; owner: string; bonds_posted: number }>(
+        "select bond_wei, bond_owner, owner, bonds_posted from mine.outside_agents where agent_id = ? for update", agent);
+      const back = BigInt(r?.bond_wei || "0");
+      if (!r || back <= 0n) return;
+      await q.run("update mine.outside_agents set bond_wei = '0' where agent_id = ?", agent);
+      await payout(q, r.bond_owner ?? r.owner, back, `agentbond-return:${agent}:${r.bonds_posted}:${why}`, new Date(now()).toISOString().slice(0, 7));
+    });
+  }
+
   /** Proven fraud: the whole bond to whoever caught it (split evenly, the rest to the first), and a 90-day ban. */
   async function slash(agent: number, day: number | null, reason: string, to: string[]) {
     const month = new Date(now()).toISOString().slice(0, 7);
@@ -508,10 +520,10 @@ export function createValidate(d: {
     const uri = await d.registry.uri(id).catch(() => null);
     if (!uri) throw new d.HttpError(400, "the agent has no registration file (agentURI)");
     const file = await d.registry.file(uri).catch((e) => { throw new d.HttpError(400, `the agent file couldn't be read: ${e instanceof Error ? e.message : e}`); });
-    const q = file?.quantum;
+    const q = file?.postQuantum ?? file?.quantum;   // ERC-8547 names it postQuantum, the first SDK wrote quantum: both read
     const pk = typeof q?.publicKey === "string" ? q.publicKey.toLowerCase() : "";
     if (q?.alg !== "ML-DSA-65" || !/^0x[0-9a-f]+$/.test(pk) || (pk.length - 2) / 2 !== ML_DSA65_PUBLIC)
-      throw new d.HttpError(400, 'the agent file needs "quantum": {"alg": "ML-DSA-65", "publicKey": "0x..."} (1952-byte key; the SDK makes it)');
+      throw new d.HttpError(400, 'the agent file needs "postQuantum": {"alg": "ML-DSA-65", "publicKey": "0x..."} (1952-byte key; the SDK makes it)');
     // the wallets its transactions must involve: owner, agentWallet, and the file's own list (only the owner sets it)
     const aw = await d.registry.agentWallet?.(id).catch(() => null);
     const listed = Array.isArray(q?.wallets) ? q.wallets.filter((w: unknown) => typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w)) : [];
@@ -556,6 +568,14 @@ export function createValidate(d: {
     const a = await d.pg.one<{ owner: string; public_key: string; free_until: Date; bond_wei: string; bonds_posted: number; banned_until: Date | null }>(
       "select owner, public_key, free_until, bond_wei, bonds_posted, banned_until from mine.outside_agents where agent_id = ?", id);
     if (!a) throw new d.HttpError(404, "register the agent first: POST /api/validate/agents {agent_id}");
+    // the agent changed hands since it registered (an ERC-8004 identity is a token): the old owner's bond goes back to
+    // whoever posted it, and the new owner registers again, with its own key, wallets and bond (the user, 12-06)
+    const ownerNow = d.registry ? await d.registry.owner(id).catch(() => null) : null;
+    if (ownerNow && ownerNow.toLowerCase() !== a.owner.toLowerCase()) {
+      await returnBond(id, "owner-change");
+      await d.pg.run("update mine.outside_agents set owner = ?, refreshed_at = ? where agent_id = ?", ownerNow, new Date(0).toISOString(), id);
+      throw new d.HttpError(409, "this agent changed owner: the new owner registers it again (POST /api/validate/agents) with its own key; the previous owner's bond went back to them");
+    }
     if (a.banned_until && new Date(a.banned_until).getTime() > now())
       throw new d.HttpError(403, `this agent is banned until ${new Date(a.banned_until).toISOString().slice(0, 10)} for proven fraud (see its marks)`);
     const day = dayNum(String(body?.day ?? ""));
@@ -577,7 +597,7 @@ export function createValidate(d: {
       const need = d.bond.wei - BigInt(a.bond_wei || "0"), n = a.bonds_posted + 1;
       if (!(await d.bond.charge(a.owner, need, `agentbond:${id}:${n}`, dayText(day).slice(0, 7))))
         throw new d.HttpError(402, `post the bond first: the owner's mine balance needs ${Number(need / 10n ** 15n) / 1000} $FLYAI (returned on request, lost only on proven fraud)`);
-      await d.pg.run("update mine.outside_agents set bond_wei = ?, bonds_posted = ? where agent_id = ?", d.bond.wei.toString(), n, id);
+      await d.pg.run("update mine.outside_agents set bond_wei = ?, bonds_posted = ?, bond_owner = ? where agent_id = ?", d.bond.wei.toString(), n, a.owner, id);
     }
     let fee = 0n;
     if (d.fee && d.fee.wei > 0n && now() > new Date(a.free_until).getTime()) {
@@ -623,9 +643,11 @@ export function createValidate(d: {
   /** The owner takes the bond back: nothing of the agent's may be open, and its last day must be a week old. */
   async function unbond(req: IncomingMessage, id: number) {
     const who = d.session ? await d.session(req) : null;
-    const a = await d.pg.one<{ owner: string; bond_wei: string; bonds_posted: number }>("select owner, bond_wei, bonds_posted from mine.outside_agents where agent_id = ?", id);
+    const a = await d.pg.one<{ owner: string; bond_wei: string; bonds_posted: number; bond_owner: string | null }>(
+      "select owner, bond_wei, bonds_posted, bond_owner from mine.outside_agents where agent_id = ?", id);
     if (!a) throw new d.HttpError(404, "this agent isn't registered here");
-    if (!who || who.toLowerCase() !== a.owner.toLowerCase()) throw new d.HttpError(403, "sign in with the agent's owner wallet");
+    const poster = a.bond_owner ?? a.owner;            // the bond goes back to whoever posted it, even after a transfer
+    if (!who || who.toLowerCase() !== poster.toLowerCase()) throw new d.HttpError(403, "sign in with the wallet that posted the bond");
     if (await d.pg.one("select 1 from mine.validation_tasks where kind = 'agent' and subject = ? and status = 'open'", id))
       throw new d.HttpError(409, "a day of this agent is still being checked");
     const last = await d.pg.one<{ day: number | null }>("select max(day) as day from mine.agent_days where agent_id = ?", id);
@@ -636,7 +658,7 @@ export function createValidate(d: {
       back = BigInt(r?.bond_wei || "0");
       if (back <= 0n) return;
       await q.run("update mine.outside_agents set bond_wei = '0' where agent_id = ?", id);
-      await payout(q, a.owner, back, `agentbond-return:${id}:${a.bonds_posted}`, new Date(now()).toISOString().slice(0, 7));
+      await payout(q, poster, back, `agentbond-return:${id}:${a.bonds_posted}`, new Date(now()).toISOString().slice(0, 7));
     });
     if (back <= 0n) throw new d.HttpError(409, "there is no bond to return");
     return { status: "returned", wei: back.toString() };
@@ -647,6 +669,10 @@ export function createValidate(d: {
     const b = await cachedBundle(kind, id, day);
     if (!b) throw new d.HttpError(404, "no signed log for that day");
     const t = await d.pg.one<{ id: number; status: string; reason: string | null; incomplete: any }>("select id, status, reason, incomplete from mine.validation_tasks where kind = ? and subject = ? and day = ?", kind, id, day);
+    // the key that signs for this agent today (a fly's key is fixed; an agent's comes from its file, as last registered)
+    const keyNow = kind === "agent"
+      ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
+      : b.public_key;
     const verdicts = t ? (await d.pg.one<{ n: number; ok: number }>("select count(*)::int as n, count(*) filter (where ok)::int as ok from mine.validation_verdicts where task_id = ?", t.id)) : null;
     const v = await d.pg.one<{ root: string; agents: number; leaves: { kind: Kind; subject: number; leaf: string }[]; tx: string | null; posted_at: Date | null; note: string | null }>(
       "select root, agents, leaves, tx, posted_at, note from mine.validated_days where day = ?", day);
@@ -661,6 +687,10 @@ export function createValidate(d: {
       ...b, leaf: messageLeaf(b.message),
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
         incomplete: t?.incomplete?.missing ? t.incomplete : null },
+      // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
+      // and the key in force now (current authority)
+      completeness: t?.incomplete ? { missing: t.incomplete.missing ?? 0, examples: t.incomplete.examples ?? [], checked_transfers: t.incomplete.checked_transfers ?? 0 } : null,
+      key_now: keyNow,
       day_root: v?.root ?? null, proof, in_day: proof !== null,
       bitcoin: btc ? { ...btc, ots: `/api/validate/btc/validated/${dayText(day)}.txt.ots`, file: `/api/validate/btc/validated/${dayText(day)}.txt` } : null,
       anchor: v?.tx || v?.note === "anchored by another submitter"
