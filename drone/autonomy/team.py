@@ -101,6 +101,12 @@ class TeamRoute(Route):
     def heard(self, msg: dict, t: float) -> None:
         if msg.get("row") is not None:
             self.claims[int(msg["row"])] = (int(msg["id"]), t)
+        elif "row" in msg:
+            # going home (or otherwise not patrolling): stop claiming, so the
+            # rest spread over its rows at once instead of waiting CLAIM_S
+            for r, (d, _when) in list(self.claims.items()):
+                if d == int(msg["id"]):
+                    del self.claims[r]
         for r, when in msg.get("done", []):
             self.last_done[int(r)] = max(self.last_done[int(r)], float(when))
 
