@@ -29,6 +29,8 @@
  *   GET  /api/validate/agents/<id>                                -> its key, fee state and days
  *   POST /api/validate/agents/<id>/days     {day, trades, root, message, signature}
  *   GET  /api/validate/(fly|agents)/<id>/days/<YYYY-MM-DD>        -> the bundle, its validation, proof to the anchored root
+ *   GET  /api/validate/(fly|agents)/<id>/days/<YYYY-MM-DD>/report -> ERC-8547 report: six results apart, completeness
+ *                                                                    check; header x-report-keccak256 = hash of the bytes
  *   POST /api/validate/agents/<id>/evidence {day, trades, root, message, signature}   (signed in) -> proof of a 2nd log
  *   POST /api/validate/agents/<id>/unbond                         (the owner, signed in) -> the bond back
  *
@@ -51,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, messageLeaf, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, messageLeaf, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -68,6 +70,44 @@ export const dayNum = (text: string): number | null => {
   return Number.isFinite(t) && dayText(t / DAY_MS) === text ? t / DAY_MS : null;
 };
 type Kind = "fly" | "agent";
+const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
+const COMPLETENESS_RULES = "every token Transfer event (any contract) whose sender is one of the wallets, between from and to, is an action; each must match an entry's tx hash";
+/** completeness as stored: checked with the evidence available (older rows have no evidence field and were all available) */
+const completenessChecked = (c: any) => !!c && c.evidence !== "unavailable" && typeof c.missing === "number";
+
+type Tri = "true" | "false" | "unknown";
+/**
+ * RFC 8785 (JCS) for the values a report holds: object keys sorted by UTF-16 code units, no whitespace, strings and
+ * finite numbers as ECMAScript JSON.stringify writes them (which is what JCS specifies).
+ */
+export function jcs(v: unknown): string {
+  if (v === null || typeof v !== "object") {
+    if (typeof v === "number" && !Number.isFinite(v)) throw new Error("JCS has no form for a non-finite number");
+    return JSON.stringify(v);
+  }
+  if (Array.isArray(v)) return `[${v.map(jcs).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${jcs(o[k])}`).join(",")}}`;
+}
+const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))].sort();
+/** ERC-8547 validator report: all six results apart, as RFC 8785 bytes so its keccak256 is the same for any validator. */
+export function reportJson(r: {
+  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; requestHash: string;
+  results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
+  completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[] };
+  validation: { status: string; reason: string | null };
+}): string {
+  const c = r.completeness;
+  return jcs({
+    v: 1, standard: "pq-agent-log-report", agentRegistry: r.agentRegistry, agentId: r.agentId,
+    ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, requestHash: r.requestHash,
+    results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
+      actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },
+    completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
+      evidence: c.evidence, missing: sortedUnique(c.missing) } : null,
+    validation: { status: r.validation.status, reason: r.validation.reason },
+  });
+}
 const KIND_ORDER = "case t.kind when 'fly' then 0 else 1 end, t.subject";
 
 const HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;   // secp256k1 n / 2
@@ -374,15 +414,23 @@ export function createValidate(d: {
     });
   }
 
-  /** Token transfers the agent's wallets sent on Robinhood Chain that day, left out of its log: "incomplete" (public). */
+  /**
+   * Token transfers the agent's wallets sent on Robinhood Chain that day, left out of its log: "incomplete" (public).
+   * What was checked is kept with the result (ERC-8547 completeness report: source, interval, wallets, rules,
+   * exclusions, evidence, missing); a source that couldn't be read is kept as evidence "unavailable" (completeness unknown).
+   */
   async function completeness(agent: number, day: number, b: Bundle) {
     if (!d.activity || !b.wallets?.length) return;
     const sent = await d.activity(b.wallets, day);
-    if (!sent) return;
     const logged = new Set(b.trades.map((l) => (l.split("|")[6] ?? "").toLowerCase()));
-    const missing = [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h));
+    const missing = sent ? [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
+    const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
+      wallets: b.wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[] };
+    const row = sent
+      ? { ...scope, evidence: "available", missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
+      : { ...scope, evidence: "unavailable" };
     await d.pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = 'agent' and subject = ? and day = ?",
-      JSON.stringify({ missing: missing.length, examples: missing.slice(0, 10), checked_transfers: sent.length }), agent, day);
+      JSON.stringify(row), agent, day);
   }
 
   /** Marks not yet on chain: giveFeedback(agentId, 0, 0, "pq-log-v1", kind, endpoint, uri, hash) from the keeper. */
@@ -689,13 +737,49 @@ export function createValidate(d: {
         incomplete: t?.incomplete?.missing ? t.incomplete : null },
       // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
       // and the key in force now (current authority)
-      completeness: t?.incomplete ? { missing: t.incomplete.missing ?? 0, examples: t.incomplete.examples ?? [], checked_transfers: t.incomplete.checked_transfers ?? 0 } : null,
+      completeness: completenessChecked(t?.incomplete)
+        ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0 } : null,
       key_now: keyNow,
+      report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
       day_root: v?.root ?? null, proof, in_day: proof !== null,
       bitcoin: btc ? { ...btc, ots: `/api/validate/btc/validated/${dayText(day)}.txt.ots`, file: `/api/validate/btc/validated/${dayText(day)}.txt` } : null,
       anchor: v?.tx || v?.note === "anchored by another submitter"
         ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx, posted_at: v.posted_at, note: v.note } : null,
     };
+  }
+
+  /**
+   * ERC-8547 report for one log: the six results apart (never one "verified"), the completeness check as it was run,
+   * and the validation status the registry response would reflect. Integrity is recomputed here (signature, canonical
+   * message, lines -> root). Attribution and action-/anchor-time authority stay "unknown": no ownership epochs yet, and
+   * the key comes from a registration file its owner can rewrite (no ERC-8373 binding yet).
+   */
+  async function report(kind: Kind, id: number, day: number): Promise<{ body: string; hash: string }> {
+    const b = await cachedBundle(kind, id, day);
+    if (!b) throw new d.HttpError(404, "no signed log for that day");
+    const t = await d.pg.one<{ status: string; reason: string | null; incomplete: any }>(
+      "select status, reason, incomplete from mine.validation_tasks where kind = ? and subject = ? and day = ?", kind, id, day);
+    const integrity = (await checkBundle(b, null)).ok;
+    const keyNow = kind === "agent"
+      ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
+      : b.public_key;
+    const c = t?.incomplete ?? null;
+    const checked = completenessChecked(c);
+    const body = reportJson({
+      agentRegistry: kind === "agent" ? `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}` : null, agentId: kind === "agent" ? id : null,
+      fly: kind === "fly" ? id : null, day: dayText(day), requestHash: hex(keccak_256(new TextEncoder().encode(b.message))),
+      results: {
+        integrity: integrity ? "true" : "false",
+        completeness: checked ? (c.missing === 0 ? "true" : "false") : "unknown",
+        historicalAttribution: "unknown", actionTimeAuthority: "unknown", anchorTimeAuthority: "unknown",
+        currentAuthority: keyNow ? (keyNow.toLowerCase() === b.public_key.toLowerCase() ? "true" : "false") : "unknown",
+      },
+      // every check this server runs is the one kind (rows from before 12-07 named it in words)
+      completeness: c && c.source ? { source: COMPLETENESS_SOURCE, from: c.from, to: c.to, wallets: c.wallets ?? [], rules: c.rules, exclusions: c.exclusions ?? [],
+        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [] } : null,
+      validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
+    });
+    return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
   }
 
   async function stats() {
@@ -732,6 +816,17 @@ export function createValidate(d: {
         d.send(res, 200, await dayView(m[1] === "fly" ? "fly" : "agent", agentId(m[2]), day));
         return true;
       }
+      if ((m = /^\/api\/validate\/(fly|agents)\/(\d{1,10})\/days\/([\d-]{10})\/report$/.exec(p))) {
+        limit(`view:${d.ip(req)}`, 600);
+        const day = dayNum(m[3]);
+        if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD");
+        // the exact bytes are the report: keccak256 of them is what a registry response's hash commits to
+        const r = await report(m[1] === "fly" ? "fly" : "agent", agentId(m[2]), day);
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "x-report-keccak256": r.hash,
+          "access-control-allow-origin": "*", "access-control-expose-headers": "x-report-keccak256", "cache-control": "no-store" });
+        res.end(r.body);
+        return true;
+      }
       return false;
     }
     if (req.method !== "POST") return false;
@@ -756,7 +851,7 @@ export function createValidate(d: {
 
   let timer: NodeJS.Timeout | null = null;
   return {
-    route, tick, makeTasks, settle, closeDays, stats, claim, submit, sign, registerAgent, submitDay, dayView, evidence, unbond, postMarks, agentView,
+    route, tick, makeTasks, settle, closeDays, stats, claim, submit, sign, registerAgent, submitDay, dayView, report, evidence, unbond, postMarks, agentView,
     start() {
       if (timer) return;
       const run = () => tick().catch((e) => console.error("validate:", e instanceof Error ? e.message : e));

@@ -12,7 +12,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
-import { createValidate, anchorDayData, recoverKey, dayText, type AgentRegistry } from "./validators.ts";
+import { createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
 import { anchorDigest, canonicalMessage, checkBundle, dayRoot, merkleRoot, type ReceiptLookup } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
@@ -453,6 +453,35 @@ try {
     // ERC-8547 fields in the day view: completeness and the key in force now
     const dv6b = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
     check("the day view reports completeness and the current key", dv6b.completeness?.missing === 1 && dv6b.key_now === dv6b.public_key, JSON.stringify({ c: dv6b.completeness, k: !!dv6b.key_now }));
+
+    // ERC-8547 report: six results apart, the completeness check as run, a stable hash over the exact bytes
+    const rep = await v2.report("agent", 601, day), rj = JSON.parse(rep.body);
+    check("report: integrity true, completeness false with the left-out tx, attribution and past authority unknown, current key true",
+      rj.standard === "pq-agent-log-report" && rj.agentId === 601 && rj.agentRegistry === "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
+      && rj.results.integrity === "true" && rj.results.completeness === "false" && rj.results.historicalAttribution === "unknown"
+      && rj.results.actionTimeAuthority === "unknown" && rj.results.anchorTimeAuthority === "unknown" && rj.results.currentAuthority === "true"
+      && rj.validation.status === "valid", rep.body.slice(0, 400));
+    check("report: completeness names source, interval, wallets, rules, exclusions, evidence and every missing tx",
+      rj.completeness?.source === "eip155:4663/transfer-from" && rj.completeness.from === `${D}T00:00:00Z` && rj.completeness.to === `${dayText(day + 1)}T00:00:00Z`
+      && JSON.stringify(rj.completeness.wallets) === JSON.stringify([O6, W6, MULTI].map((w) => w.toLowerCase())) && typeof rj.completeness.rules === "string"
+      && Array.isArray(rj.completeness.exclusions) && rj.completeness.evidence === "available" && JSON.stringify(rj.completeness.missing) === JSON.stringify([LEFT_OUT]),
+      JSON.stringify(rj.completeness));
+    check("report: requestHash is keccak256 of the message, the hash is keccak256 of the bytes, and it's stable",
+      rj.requestHash === hex(keccak_256(new TextEncoder().encode(dv6b.message))) && rep.hash === hex(keccak_256(new TextEncoder().encode(rep.body)))
+      && (await v2.report("agent", 601, day)).body === rep.body);
+    check("report bytes are RFC 8785: keys sorted at every level, no whitespace",
+      rep.body.startsWith('{"agentId":601,"agentRegistry":') && rep.body === jcs(JSON.parse(rep.body)) && !/\s"|":\s/.test(rep.body)
+      && Object.keys(rj.results).join() === [...Object.keys(rj.results)].sort().join(), rep.body.slice(0, 80));
+    check("jcs sorts nested keys and keeps arrays in order", jcs({ b: [2, { d: 1, c: "x" }], a: null }) === '{"a":null,"b":[2,{"c":"x","d":1}]}');
+    const rf = JSON.parse((await v2.report("fly", 1, day)).body);
+    check("a fly's report: no completeness source checked -> unknown, never true", rf.fly === 1 && rf.agentId === null && rf.results.completeness === "unknown"
+      && rf.completeness === null && rf.results.integrity === "true", JSON.stringify(rf.results));
+    await pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = 'agent' and subject = 601 and day = ?",
+      JSON.stringify({ source: "s", from: "a", to: "b", wallets: [], rules: "r", exclusions: [], evidence: "unavailable" }), day);
+    const ru = JSON.parse((await v2.report("agent", 601, day)).body);
+    const dvu = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
+    check("an unavailable source: completeness unknown in the report, none in the day view",
+      ru.results.completeness === "unknown" && ru.completeness.evidence === "unavailable" && dvu.completeness === null && /\/report$/.test(dvu.report), JSON.stringify({ r: ru.results, c: dvu.completeness }));
 
     // an agent file using "postQuantum" (the ERC's name) registers too
     const r5 = await call2("/api/validate/agents", "", { agent_id: 605 });
