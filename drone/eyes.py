@@ -48,17 +48,16 @@ class PixelEyes:
         self.rad_per_px = (np.pi / 2) / width
 
     def things(self, pictures: dict[str, np.ndarray]) -> list[Thing]:
-        best, pillars = None, []
+        pieces, pillars = [], []
         for name, centre in CAMERAS.items():
             img = pictures[name].astype(np.float32)
             img += self.rng.normal(0, NOISE, img.shape)
             img = np.clip(img / 255, 0, 1)
             near = np.linalg.norm(img - self.colour, axis=2) < COLOUR_NEAR
             n = int(near.sum())
-            if n and (best is None or n > best[0]):
+            if n:
                 ys, xs = np.nonzero(near)
-                bearing = centre + float(self.column[xs].mean())
-                best = (n, bearing)
+                pieces.append((n, centre + float(self.column[xs].mean())))
             bright, chroma = img.mean(2), img.max(2) - img.min(2)
             pale = (bright > PALE) & (chroma < GREY)
             filled = pale.mean(0) >= MIN_PILLAR_ROWS
@@ -66,9 +65,14 @@ class PixelEyes:
                 pillars.append((_wrap(centre + float(self.column[a:b].mean())), (b - a) * self.rad_per_px))
         # how far is a guess from its width, knowing how wide pillars are: the same prior a fly has about its world
         out = [Thing("pillar", b, PILLAR_RADIUS * 2 / max(w_, 1e-3), w_) for b, w_ in merged(pillars)]
-        if best is not None:
-            n, bearing = best
-            size = 2 * np.sqrt(n / np.pi) * self.rad_per_px        # the beacon's angular diameter
+        if pieces:
+            # a beacon on a camera seam comes as two pieces, one per camera:
+            # one beacon, as many pixels as both, its bearing the count-weighted
+            # mean with unwrap (pillars already merge their pieces this way)
+            total = sum(n for n, _ in pieces)
+            ref = pieces[0][1]
+            bearing = sum(n * (ref + _wrap(b - ref)) for n, b in pieces) / total
+            size = 2 * np.sqrt(total / np.pi) * self.rad_per_px        # the beacon's angular diameter
             # the beacon is smaller than the drone it sits on: the drone's apparent size is what the brain is told
             out.append(Thing("leader", _wrap(bearing), BEACON_RADIUS * 2 / max(size, 1e-3), size * SIZE_SCALE * LEADER_RADIUS / BEACON_RADIUS))
         return out
