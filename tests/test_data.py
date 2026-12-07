@@ -64,3 +64,38 @@ def test_download_survives_another_download_publishing_first(tmp_path, monkeypat
 
     assert (target / "brain.npz").read_bytes() == good
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_download_tolerates_a_malformed_content_length(tmp_path, monkeypatch):
+    good = b"the real brain bytes"
+    monkeypatch.setattr(data_mod, "FILES", {"brain.npz": hashlib.sha256(good).hexdigest()})
+    target = tmp_path / "data"
+    target.mkdir()
+
+    class _Response:
+        headers = {"Content-Length": "12x"}
+
+        def __init__(self):
+            self._body = good
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, size=-1):
+            chunk, self._body = self._body[:size], self._body[size:]
+            return chunk
+
+    monkeypatch.setattr(data_mod.urllib.request, "urlopen", lambda url: _Response())
+    data_mod.download(target, url="https://example.invalid/brain")
+
+    assert (target / "brain.npz").read_bytes() == good
+
+    # ensure_data() only converts RuntimeError, so a ValueError from the
+    # header parse used to escape it as a bare traceback.
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    assert data_mod.ensure_data(fresh) == fresh
+    assert (fresh / "brain.npz").read_bytes() == good

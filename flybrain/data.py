@@ -61,7 +61,12 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
                 tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
             ):
                 partial = Path(out.name)
-                total = int(response.headers.get("Content-Length") or 0)
+                try:
+                    total = int(response.headers.get("Content-Length") or 0)
+                except ValueError:
+                    # A proxy/mirror may send a non-integer size; it only
+                    # drives the progress line, so treat it as unknown.
+                    total = 0
                 done = 0
                 while chunk := response.read(1 << 20):
                     out.write(chunk)
