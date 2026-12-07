@@ -139,7 +139,7 @@ export function applySettingsCard(fresh: any, before: any, after: any): any {
 
 /** the watch-list cap for a fly worth this much (issue #89): the desk's tiers, strictly over
  * $100 / $500 — exactly $100 is still 5, exactly $500 is still 10. Unknown (null/undefined,
-  * before the feed loads) falls back to the smallest cap, never a bigger one. */
+ * before the feed loads) falls back to the smallest cap, never a bigger one. */
 export function watchMax(value: number | null | undefined): number {
     if (value == null) return 5;
     if (value > 500) return 15;
