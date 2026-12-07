@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .beacon import fix_from
-from .core import Command, Hardware, Pose
+from .core import Command, Hardware, Pose, wrap
 from .detect import Detector
 from .energy import EnergyPolicy
 from .land import Lander, PadFinder
@@ -38,13 +38,22 @@ class MissionConfig:
                                  # Only then search sideways. Sideways first at 6 m took a no-GPS drone out of the fence (dev seed 9900)
     search_step: float = 4.0     # m between legs of the expanding square
     emergency: float = 0.03      # battery level: put down wherever it is, a hard landing beats falling
-    give_up: float = 0.03        # battery left on touching down after giving up the pad search: it stops searching while it still has
-                                 # this plus the climb down from where it is (at `descend`, x 1.3). Test 3 (11-05): n9932 searched 146 s,
-                                 # from 65% to 3%. Added 11-28; a flat 8% ran flat from 12 m up (test 4's nb9947), so it counts height
+    battery_unknown_grace: float = 5.0   # s: battery unknown this long while flying -> head home. SYS_STATUS streams
+                                 # at 2 Hz, so a brief dropout rides out; longer than this the pack's state is
+                                 # unknowable and there is no basis to stay out.
+    give_up: float = 0.0         # battery to keep on top of `emergency` after the climb down when it gives up the pad search: it stops
+                                 # searching at emergency + give_up + 1.1 x (the descent from where it is, at `descend`). Test 3 (11-05):
+                                 # n9932 searched 146 s, from 65% to 3%. 11-28: a flat 8% ran flat from 12 m (test 4's nb9947), so it
+                                 # counts height; 12-01: 3% extra and x 1.3 gave up seconds after reaching 12 m with the pad in view (dev 9901)
     descend: float = 0.4         # m/s: an emergency or give-up descent
     beacon_bearing_sd: float = 2.0     # degrees: what the drone assumes about a dock-light sighting (beacon.py)
     beacon_depression_sd: float = 1.5
     beacon_heading_sd: float = 6.0     # degrees: its own heading error (the magnetometer has an offset it can't see)
+    look_sigma: float = 1.5      # m: this unsure, and no dock-light fix for look_every s -> stop and turn toward home to see the light (12-01,
+    look_every: float = 15.0     # ours). Flying away from the dock the forward camera never sees it (test 5's n9954: 0 fixes in 43 s)
+    look_max: float = 6.0        # s: give up a look after this; the next one waits look_every again
+    look_reach: float = 32.0     # m from home by the estimate: further than this the light may not read, so don't stop to look
+    first_takeoff: float = 0.0   # s: stay on the dock until then (team.py staggers a fleet's launches)
 
 
 @dataclass
@@ -57,6 +66,8 @@ class MissionLog:
     beacon_fixes: int = 0
     beacon_rejected: int = 0
     search_s: float = 0.0                           # s spent looking for the pad with nothing in view
+    looks: int = 0                                  # stops to look back at the dock light
+    looks_seen: int = 0                             # ... that got a fix
 
 
 class Mission:
@@ -73,6 +84,10 @@ class Mission:
         self.loc.reset(*self.home, 0.0)
         self.pose: Pose = self.loc.pose()
         self.searching_from: float | None = None
+        self.battery_unknown_since: float | None = None   # vehicle time the battery first read unknown (None = known)
+        self.last_beacon_t = -1e9                           # last dock-light fix
+        self.look_from: float | None = None                 # turning to look at the light since then
+        self.look_next = 0.0                                # earliest time for the next look
         self.passed_on: list[dict] = []                    # finds handed to the base on docking (or sent by radio when there is one)
 
     def _go(self, state: str, why: str | None = None) -> None:
@@ -97,6 +112,27 @@ class Mission:
         c, s = np.cos(self.pose.heading), np.sin(self.pose.heading)
         return np.array([c * d[0] + s * d[1], -s * d[0] + c * d[1]])
 
+    def _look(self, p: Pose, dist_home: float) -> Command | None:
+        """Look back at the dock light when unsure (ours): hover and turn toward home until a fix or look_max. None = carry on."""
+        cfg, t = self.cfg, self.hw.vehicle.t
+        if self.hw.beacon is None:
+            return None
+        if self.look_from is not None:
+            if self.last_beacon_t >= self.look_from or t - self.look_from > cfg.look_max:
+                self.log.looks_seen += self.last_beacon_t >= self.look_from
+                self.reporter.log("look", t=t, seen=bool(self.last_beacon_t >= self.look_from), sigma=round(p.sigma, 2))
+                self.look_from, self.look_next = None, t + cfg.look_every
+                return None
+        elif (p.sigma > cfg.look_sigma and t - self.last_beacon_t > cfg.look_every and t >= self.look_next
+              and dist_home < cfg.look_reach):
+            self.look_from = t
+            self.log.looks += 1
+        else:
+            return None
+        d = self.home - p.xy
+        bearing = wrap(float(np.arctan2(d[1], d[0])) - p.heading)
+        return Command(0.0, self.steer.climb(p, cfg.height), float(np.clip(2.0 * bearing, -1.5, 1.5)))
+
     def tick(self) -> None:
         hw, v, cfg = self.hw, self.hw.vehicle, self.cfg
         dt = v.period
@@ -114,10 +150,19 @@ class Mission:
                 if got is not None:
                     if self.loc.correct_xy(*got):
                         self.log.beacon_fixes += 1
+                        self.last_beacon_t = v.t
                     else:
                         self.log.beacon_rejected += 1
         self.pose = self.loc.pose()
         p = self.pose
+        lvl = hw.battery.level()
+        if lvl is None:
+            if self.battery_unknown_since is None:
+                self.battery_unknown_since = v.t
+        else:
+            self.battery_unknown_since = None
+        unknown_over_grace = (self.battery_unknown_since is not None
+                              and v.t - self.battery_unknown_since > cfg.battery_unknown_grace)
         self.log.state_time[self.state] = self.log.state_time.get(self.state, 0.0) + dt
         frame = None
         cam = hw.down_camera
@@ -135,7 +180,7 @@ class Mission:
 
         cmd = Command()
         if self.state == "CHARGE":
-            if hw.battery.level() >= self.energy.resume_at:
+            if lvl is not None and lvl >= self.energy.resume_at and v.t >= cfg.first_takeoff:
                 self.loc.reset(*self.home, p.heading)
                 if hasattr(self.steer, "wake"):
                     self.steer.wake()
@@ -152,22 +197,25 @@ class Mission:
             self.route.advance(p.xy, cfg.reach)
             goal = self.route.goal()
             dist_home = float(np.hypot(*(p.xy - self.home)))
-            why = ("done" if goal is None else "battery" if self.energy.must_return(hw.battery.level(), dist_home, p.z, p.sigma)
+            why = ("done" if goal is None else "battery" if unknown_over_grace or
+                   (lvl is not None and self.energy.must_return(lvl, dist_home, p.z, p.sigma))
                    else "lost" if p.sigma > cfg.max_sigma else None)
             if why:
                 self.log.returns[why] = self.log.returns.get(why, 0) + 1
                 self._go("RETURN", why)
             else:
-                goal = self._inside(goal, p.sigma)
-                if float(np.hypot(*(goal - p.xy))) < cfg.reach:      # pulled in so far it's already there: count it reached
-                    self.route.advance(self.route.goal(), cfg.reach)
-                cmd = self.steer.command(p, goal, cfg.height)
+                cmd = self._look(p, dist_home)
+                if cmd is None:
+                    goal = self._inside(goal, p.sigma)
+                    if float(np.hypot(*(goal - p.xy))) < cfg.reach:      # pulled in so far it's already there: count it reached
+                        self.route.advance(self.route.goal(), cfg.reach)
+                    cmd = self.steer.command(p, goal, cfg.height)
         if self.state == "RETURN":
             cmd = self.steer.command(p, self.home, cfg.height)
             if float(np.hypot(*(p.xy - self.home))) < cfg.approach:
                 self.searching_from = None
                 self._go("LAND")
-        if self.state in ("PATROL", "RETURN", "LAND") and hw.battery.level() <= cfg.emergency:
+        if self.state in ("TAKEOFF", "PATROL", "RETURN", "LAND") and lvl is not None and lvl <= cfg.emergency:   # a stalled climb too
             self.log.returns["emergency"] = self.log.returns.get("emergency", 0) + 1
             self._go("EMERGENCY", "battery flat")
         if self.state == "EMERGENCY":
@@ -180,7 +228,15 @@ class Mission:
         elif self.state == "LAND":
             offset = self.pad.find(frame, p, cam)
             if offset is None:
-                # not in view: climb to search height and fly an expanding square around where home should be
+                # not in view: climb to search height and fly an expanding square around where home should be.
+                # The climb is part of the search: give up first if the charge left only covers the way down from here
+                # (a missed pad re-takes off at 1.5 m with no pad in view and climbed to 12 m on its last reserve)
+                if unknown_over_grace or (lvl is not None and
+                        lvl <= cfg.give_up + cfg.emergency + 1.1 * p.z / cfg.descend / self.energy.flight_time):
+                    self.log.returns["gave_up"] = self.log.returns.get("gave_up", 0) + 1
+                    self._go("EMERGENCY", "pad not found")
+                    v.tick(Command(0.0, -cfg.descend, 0.0))
+                    return
                 if p.z < cfg.search_height - 0.5 and self.searching_from is None:
                     cmd = Command(0.0, 1.0, 0.0)                     # straight up first
                 else:
@@ -191,11 +247,6 @@ class Mission:
                     goal = self._inside(self.home + cfg.search_step * legs[min(k, len(legs) - 1)], p.sigma)
                     cmd = self.steer.command(p, goal, cfg.search_height)
                     self.log.search_s += dt
-                    if hw.battery.level() <= cfg.give_up + cfg.emergency + 1.3 * p.z / cfg.descend / self.energy.flight_time:
-                        self.log.returns["gave_up"] = self.log.returns.get("gave_up", 0) + 1
-                        self._go("EMERGENCY", "pad not found")
-                        v.tick(Command(0.0, -cfg.descend, 0.0))
-                        return
                 touch = False
                 if v.t - self.since > cfg.land_timeout * 3:
                     self.since = v.t

@@ -52,6 +52,8 @@ const DAY_MS = 86_400_000;
 const ZERO = "0x0000000000000000000000000000000000000000";
 const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const LOCKED_TOPIC = "0x904a8aa9ab681d45182d3583ae57e3cbc0ba1fcb72f9811ec8feee917bdbffe5";
+/** QuantumVault Withdrawn(owner, token, to, amount) (2026-12-05): vault $FLYAI counts as held, like a stake */
+const QV_WITHDRAWN = "0xa4195c37c2947bbe89165f03e320b6903116f0b10d8cfdb522330f7ce6f9fa24";
 /** FlyaiDistributor's RootActivated(epoch, root, totalOwed) and Claimed(account, fly, amount, cumulative) */
 const ROOT_TOPIC = "0x631b8d39efa88052cbdac92d3915589101e2d2cd6a11f55b012d07795f723420";
 const CLAIMED_TOPIC = "0x9cdcf2f7714cca3508c7f0110b04a90a80a3a8dd0e35de99689db74d28c5383e";
@@ -93,7 +95,7 @@ export type BadgeConfig = {
   contract: string | null; signerKey: Uint8Array | null; chainId: number;
   low: bigint; high: bigint; larvaDays: number; lordDays: number; diamondDays: number; flyDays: number;
   ogEnd: number; ogMin: bigint;                    // ogEnd in ms
-  staking: string; lock: string; distributor: string; fromBlock: number; exclude: string[];
+  staking: string; lock: string; qvault: string; distributor: string; fromBlock: number; exclude: string[];
 };
 export function badgeConfig(env: NodeJS.ProcessEnv): BadgeConfig {
   const key = (env.BADGE_SIGNER_KEY ?? "").trim().replace(/^0x/, "");
@@ -105,6 +107,7 @@ export function badgeConfig(env: NodeJS.ProcessEnv): BadgeConfig {
     low: 100_000n * E18, high: 10_000_000n * E18, larvaDays: 7, lordDays: 30, diamondDays: 90, flyDays: 30,
     ogEnd: Date.parse("2026-09-26T14:48:06Z"), ogMin: 10_000n * E18,   // 14 days after the first transfer
     staking: (env.STAKING_CONTRACT || STAKING).toLowerCase(), lock: (env.FLYLOCK_CONTRACT || FLYLOCK).toLowerCase(),
+    qvault: (env.QVAULT_CONTRACT ?? "").trim().toLowerCase(),   // "" = the Quantum Vault isn't read
     distributor: (env.DISTRIBUTOR_ADDRESS || DISTRIBUTOR).toLowerCase(),
     fromBlock: Number(env.BADGES_FROM_BLOCK ?? FROM_BLOCK),
     // the dev and pool wallets; they hold for the project, not as holders
@@ -218,8 +221,13 @@ export function createBadges(d: {
       const t = timeOf(parseInt(l.blockNumber, 16));
       const v = BigInt(l.data.slice(0, 66));
       if (l.topics[0] === LOCKED_TOPIC) return [[addressOf(l.topics[2]), v, t]];
+      if (l.topics[0] === QV_WITHDRAWN) {                 // out of the Quantum Vault: only a send to someone else moves it
+        const owner = addressOf(l.topics[1]), token = addressOf(l.topics[2]), to = addressOf(l.topics[3]);
+        return token !== FLYAI || owner === to ? [] : [[owner, -v, t], [to, v, t]];
+      }
       const a = addressOf(l.topics[1]), b = addressOf(l.topics[2]);
       if (b === cfg.staking || a === cfg.staking || a === cfg.lock) return [];
+      if (cfg.qvault && (b === cfg.qvault || a === cfg.qvault)) return [];   // in: still the owner's; out: Withdrawn above
       return [...(a !== ZERO ? [[a, -v, t] as [string, bigint, number]] : []), ...(b !== cfg.lock && b !== ZERO ? [[b, v, t] as [string, bigint, number]] : [])];
     });
     const earned: { wallet: string; badge: string; at: number }[] = [];
@@ -280,7 +288,10 @@ export function createBadges(d: {
     while (a <= end) {
       const b = Math.min(end, a + span - 1);
       const [money, locks, flies, desk, minted] = await Promise.all([
-        logs(FLYAI, [TRANSFER_TOPIC], a, b), logs(cfg.lock, [LOCKED_TOPIC], a, b), logs(TRADER_FLY, [TRANSFER_TOPIC], a, b),
+        logs(FLYAI, [TRANSFER_TOPIC], a, b),
+        Promise.all([logs(cfg.lock, [LOCKED_TOPIC], a, b), cfg.qvault ? logs(cfg.qvault, [QV_WITHDRAWN], a, b) : Promise.resolve([] as Log[])])
+          .then(([l, q]) => (l && q ? [...l, ...q] : null)),
+        logs(TRADER_FLY, [TRANSFER_TOPIC], a, b),
         logs(cfg.distributor, [], a, b),           // by address only: the RPC takes far less for an OR of topics
         logs(cfg.contract!, [SINGLE_TOPIC], a, b),
       ]);

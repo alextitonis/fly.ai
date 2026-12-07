@@ -1,0 +1,3 @@
+APL,output sign,targets,KC targets,KCs reached (%),APL->KC summed w,share of output to KCs,APL->KC mean w per KC target,KC inputs,KC->APL summed w,share of APL's input from KCs
+R (index 502),inhibitory,2913,2259,55.6,-183.6,0.99,-0.0813,2270,0.903,0.926
+L (index 904),inhibitory,2932,2374,58.4,-194.75,0.99,-0.082,2423,0.894,0.918

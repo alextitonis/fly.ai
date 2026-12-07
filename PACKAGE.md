@@ -26,6 +26,19 @@ for step in range(50):                   # one second at 20 ms per step
         print(f"left giant fiber fired at {step * brain.dt:.2f} s")
 ```
 
+## What's new in 0.2.0
+
+* `FlyBrain(..., deterministic=True)`: the same spikes on any machine and at any thread count (below).
+* Brain downloads: a corrupt file is replaced instead of kept, existing files are kept with a warning when they
+  come from another release, and two processes downloading at once no longer clash.
+* `flybrain.sleep`: a day with no examples is skipped instead of crashing, small holdouts can't hide a recent
+  regression, and `experts=True` handles multi-output predictions and empty batches.
+* Fixes in the reservoir AUC (tied scores get their average rank), the eyes' threat channel (respects the encoder
+  cap) and the web export (empty and uniform weight matrices).
+* A reservoir benchmark against shuffled, rewired and random networks (results below).
+
+Most of these fixes came from outside contributors. Thank you.
+
 ## What's in it
 
 * `FlyBrain`: leaky integrate-and-fire over the whole connectome. `device="cpu" | "cuda" | "auto"`,
@@ -38,6 +51,14 @@ for step in range(50):                   # one second at 20 ms per step
   the day's examples; `sleep()` adds new parameters on top of the old ones, rehearses a small memory that keeps every
   context (season, task) in the mix, and refuses a night that would forget. `experts=True` keeps one model per
   context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
+
+## Notebooks
+
+The `notebooks/` folder holds one notebook per question the model was asked,
+from the quickstart demo to the heading-bump and reservoir experiments. [`notebooks/README.md`](https://github.com/alextitonis/fly.ai/blob/main/notebooks/README.md) indexes every notebook: the question
+it asks, the verdict in one line, the paper it compares with, its runtime, and
+what it needs to run. `tests/test_notebook_index.py` fails if a notebook is
+missing from that index, or if the index names a notebook that does not exist.
 
 ## Data
 
@@ -65,10 +86,37 @@ batches); load time is with the brain files already downloaded and in the OS fil
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AMD Ryzen AI 9 HX 370, Windows 11 | cpu | 24 | 0.4 | 1.43 | 10.4 | 13.1 | 9.3 | 112 | 344 | 774 MB RAM | numpy 2.2.6, numba 0.66.0 |
 | same laptop: RTX 4060 Laptop GPU | cuda | - | 1.0 | 0.21 | 1.97 | 1.91 | 1.70 | 14.4 | 87.0 | 361 MB GPU pool | cupy 14.2.0 |
+| GitHub Actions, AMD EPYC 9V74 | cpu | 4 | 0.4 | 1.78 | 5.96 | 12.33 | 5.76 | 23.89 | 73.08 | 697 MB RAM | numpy 2.5.5, numba 0.68.1 |
+| same, `deterministic=True` | cpu | 4 | 0.4 | 1.27 | 34.23 | 49.26 | 33.94 | 282.00 | 951.43 | 896 MB RAM | numpy 2.5.5, numba 0.68.1 |
 
 Batching runs flies side by side but does not make them cheaper here: per fly, a batch of 8 or 32
 costs 1.2–1.5× one fly on CPU and 1.1–1.6× one fly on this GPU. Measured with flybrain
 0.1.0 on Python 3.13. Rows from other machines are welcome.
+
+### Same spikes at any thread count
+
+The default CPU path splits the spikes across `numba.get_num_threads()` and scatters their weights
+into one accumulator, so the float32 sum order depends on the core count: the same seed gives
+different spikes on different machines. `FlyBrain(..., deterministic=True)` sums each neuron's input
+row by row on the canonical CSR instead. One accumulator per postsynaptic neuron, its incoming edges
+visited in the matrix's own ascending order, so the order is a property of the connectome and every
+thread count gives the same bits.
+
+It is also the order the default path already uses at one thread, so opting in reproduces an
+existing 1-thread trace exactly rather than drifting from it. On an order-sensitive graph
+(`float32` magnitudes of `1e8` and `1e-8`) the default kernel disagrees with its own 1-thread result
+in 41 of 400 entries at 2 threads and 34 at 4; the deterministic kernel agrees in all 400 at both.
+On the real brain, 100 steps at seed 64, the deterministic path's spikes at one thread are identical
+to the default path's.
+
+The cost is one pass over every edge per step rather than only the fired neurons' edges, which is
+what the GPU path already pays. It shows in the last row of the table: about 5x at batch 1 and up to
+13x at batch 32, where the sparse scatter's advantage is largest. That is the price of bit-exact
+reproduction, and it is why the flag is off by default. A fixed-bucket reduction would cost 1.5-3x
+instead, at the price of no longer matching an existing 1-thread run.
+
+The flag applies to the CPU path. A CUDA device already computes the same row-wise product, so the
+flag changes nothing there and is accepted so the same code runs on either device.
 
 ### Is the real wiring a better reservoir than random networks?
 
@@ -119,6 +167,18 @@ p=0.003).
 Measured with flybrain 0.1.1, Python 3.12.4, scikit-learn 1.9.1, numpy 2.5.5, scipy 1.18.1 and
 numba 0.68.1 on a 12-thread Apple-Silicon CPU. One run of this revision took 33 min 47 s
 (real 2026.62 s).
+
+## Built with flybrain
+
+* [flyplays](https://pypi.org/project/flyplays/): the same brain plays Flappy Bird, Doom and any web game, with
+  nothing trained.
+* [Poke a fly brain](https://huggingface.co/spaces/alextoti1/poke-a-fly-brain): the full connectome in your browser.
+  Stimulate neurons and watch the spikes spread.
+* [Connectome screen](https://huggingface.co/datasets/alextoti1/connectome-screen): a dataset of what each part of
+  the brain does when driven.
+* [fly.ai](https://flyaiworld.com): trading agents whose decisions come from this brain.
+
+Built something with it? Open an issue on GitHub and we'll add it here.
 
 ## Credits and license
 

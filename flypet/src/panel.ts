@@ -5,7 +5,7 @@
 //   2. pick: one of the wallet's flies or partner NFTs (the fly chat's inbox), the one that lives on the desktop
 //   3. the fly: its log, a chat (cards approved here: settings and watch lists only; money moves open the site), the alpha calls
 import { t, type Key } from "./i18n.ts";
-import { addWatch, watchMax } from "./logic.ts";
+import { addWatch, applySettingsCard, watchMax } from "./logic.ts";
 import {
   alphaCalls, applyLang, chatAnswer, coachForget, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
   setPrefs, signedIn, SignedOut, type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type InboxRow, type Who,
@@ -306,7 +306,7 @@ async function answer(m: ChatMsg, ok: boolean) {
     if (!ok) { await tell("declined"); mark("declined"); return; }
     const fresh = await flyFeed(id);                   // the latest settings: change those, not an old copy
     if (!fresh.wallet) throw new Error(t("p.noWallet"));
-    if (m.card.kind === "settings") await saveSettings(fresh.wallet, m.card.after, fresh.who);
+    if (m.card.kind === "settings") await saveSettings(fresh.wallet, applySettingsCard(fresh.settings, m.card.before, m.card.after), fresh.who);
     else if (m.card.kind === "watch") {
       const base = fresh.settings ?? {};
       const max = watchMax(fresh.fly?.value);   // the desk's tiers for this fly: 5 / 10 over $100 / 15 over $500

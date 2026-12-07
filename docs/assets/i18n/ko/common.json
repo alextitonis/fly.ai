@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "파리를 자동 조종으로"
     },
-    "desk-api": {
-      "label": "API 및 스킬",
-      "desc": "x402로 데스크의 답변 구매"
-    },
     "traderflies_inventory": {
       "label": "인벤토리",
       "desc": "내 파리와 지갑"
@@ -404,6 +400,18 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "봉인된 선물 박스, 12월 12일 오픈"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "오를까 내릴까? 블리츠, 라운드, 마켓"
+    },
+    "quantumVault": {
+      "label": "퀀텀 볼트",
+      "desc": "양자 내성 키로 토큰 잠그기"
+    },
+    "postQuantum": {
+      "label": "양자내성",
+      "desc": "금고, 서명된 기록, 검증자, ERC-8547"
     }
   },
   "footer": {

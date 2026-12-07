@@ -174,6 +174,25 @@ How it is built, measured and deployed: [flybook/README.md](flybook/README.md).
 
 How it works, how answers are checked, the contracts and operations: [mine/README.md](mine/README.md).
 
+## Post-quantum
+
+Wallets on every EVM chain are guarded by ECDSA, which a large enough quantum computer could break. fly.ai builds the parts
+that don't have to wait for that: [flyaiworld.com/quantum](https://flyaiworld.com/quantum) explains all of them.
+
+* **[Quantum Vault](https://flyaiworld.com/traderflies/quantum):** lock $FLYAI, ETH or any token behind your wallet AND a
+  hash-based one-time signature (Winternitz over keccak256) from a 24-word phrase. A broken wallet key alone can't move
+  anything. Contract: `flytrade/contracts/src/QuantumVault.sol` (upgrades behind a 30-day timelock).
+* **Signed trade logs:** every Trader Fly signs its day's trades with ML-DSA-65 (NIST FIPS 204), and the day's root is
+  anchored on Robinhood Chain.
+* **Fly Validators:** miners on [compute](https://flyaiworld.com/compute/) check every signed log in the browser (the
+  signature, every line, every transaction on chain). When 3 registered validators sign a day's root it is anchored in
+  `FlyLogRootsV2`. Code: [mine/src/validators.ts](mine/src/validators.ts), [mine/src/bundlecheck.ts](mine/src/bundlecheck.ts).
+* **SDK for any ERC-8004 agent:** [alextitonis/flyai-sdk](https://github.com/alextitonis/flyai-sdk) (JavaScript and Python,
+  MIT): sign your agent's daily log, send it to the validators, get a proof it's anchored, and use the Quantum Vault from
+  code. `npm i github:alextitonis/flyai-sdk` or
+  `pip install "git+https://github.com/alextitonis/flyai-sdk#subdirectory=python"`.
+* **A draft standard:** [ERC-8547, Post-Quantum Agent Attestations](https://github.com/ethereum/ERCs/pull/2319).
+
 ## Drone
 
 The full connectome pilots a simulated [Crazyflie 2](drone/sim/crazyflie/) in MuJoCo. It has not flown on real hardware; the

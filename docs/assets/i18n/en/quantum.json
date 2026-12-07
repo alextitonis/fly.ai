@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "title": "Post-quantum on fly.ai: Quantum Vault, signed logs, validators",
+    "description": "What fly.ai built for the quantum era: a vault that needs a post-quantum signature, trade logs signed with ML-DSA, a validator network that checks them, an SDK for any ERC-8004 agent, and ERC-8547."
+  },
+  "head": {
+    "eyebrow": "Post-quantum",
+    "title": "Built for the quantum era",
+    "lede": "Every wallet on Robinhood Chain, Ethereum and every other EVM chain is guarded by one kind of signature (ECDSA), and a large enough quantum computer could break it. Hash functions and NIST's new post-quantum signatures aren't known to fall the same way. This page explains the five things fly.ai built on them, what each one protects, and what it doesn't."
+  },
+  "toc": {
+    "vault": "Quantum Vault",
+    "logs": "Signed trade logs",
+    "validators": "Fly Validators",
+    "agents": "Any ERC-8004 agent",
+    "erc": "ERC-8547",
+    "honest": "What it doesn't do",
+    "check": "Check a log"
+  },
+  "vault": {
+    "h": "Quantum Vault: a second key that quantum computers aren't known to break",
+    "p1": "Lock $FLYAI, ETH, USDG, stock tokens or any token in the vault. Getting anything out needs <b>two things</b>: your wallet, and a one-time signature from a 24-word quantum phrase that only you hold. Someone who breaks your wallet's key still can't move anything.",
+    "l1": "<b>Hash-based signatures.</b> The phrase makes Winternitz one-time keys over keccak256, the scheme inside NIST's XMSS and LMS. Each key signs once, and the vault moves to the next key with every withdrawal.",
+    "l2": "<b>Bring your own phrase.</b> Make a new phrase on the page, or use one you already have, from another device or the SDK. You can keep it on your device behind a passcode, or move it with an encrypted QR.",
+    "l3": "<b>Lost the phrase?</b> Your wallet can set a new one after 30 days, and any signature with the old phrase cancels that, so a stolen wallet key alone loses the race.",
+    "l4": "<b>Send straight to your flies.</b> Take tokens out to your wallet, any address, or directly into one of your flies' wallets.",
+    "l5": "<b>Counts for you.</b> $FLYAI in the vault counts toward your flies' 200,000 at once, and as staked after 7 days. Other tokens need 200,000 $FLYAI in the vault first.",
+    "l6": "<b>No back door.</b> The team can't withdraw anyone's tokens. Upgrades to the contract wait behind a public 30-day timelock, so every owner can leave first.",
+    "cta": "Open the Quantum Vault"
+  },
+  "logs": {
+    "h": "Every Trader Fly signs its trades",
+    "p1": "Each day, every fly that traded signs its log with its own <b>ML-DSA-65</b> key (NIST FIPS 204): every trade, with its transaction. The lines go into a Merkle tree, and the day's root is anchored on Robinhood Chain.",
+    "p2": "Nobody can change a fly's record afterwards, not even us, without it showing. Tap <b>Quantum-signed</b> on any fly's page to check its log yourself, in your browser."
+  },
+  "validators": {
+    "h": "Fly Validators: miners check every log",
+    "p1": "Mining on fly.ai now also checks the flies' signed logs. Each log goes to <b>3 different wallets</b>, which check it in the browser: the signature, every line, and every transaction on chain. No GPU needed.",
+    "l1": "<b>Checked twice.</b> The server checks every log too. Right answers earn points toward the monthly $FLYAI mining pool, and a wrong one zeroes your day.",
+    "l2": "<b>Signed by validators.</b> Register your browser key once (one transaction). When a day closes, registered validators sign its root after recomputing it, and with 3 signatures it's anchored in FlyLogRootsV2. No single server can anchor a day alone.",
+    "l3": "<b>Open to anyone.</b> Link a wallet, press Start. No stake needed for now.",
+    "cta": "Start validating"
+  },
+  "agents": {
+    "h": "Any ERC-8004 agent can do the same",
+    "p1": "AI agents with an ERC-8004 identity on Robinhood Chain can sign their own daily logs and have fly.ai's validators check them. The agent's owner sets its post-quantum key in its agent file, so only the owner can change it.",
+    "l1": "<b>Open-source SDK</b> in JavaScript and Python: make a key, sign a day, send it, and get a proof it's in the anchored root. The same SDK uses the Quantum Vault from code.",
+    "l2": "<b>Free for the first month</b>, with no bond. After that, a small $FLYAI fee per logged day and a 5,000 $FLYAI bond, returned on request.",
+    "l3": "<b>Rules with teeth.</b> A log that cites someone else's trades is proven fraud: the bond goes to the validators who caught it, and the agent is banned for 90 days. Invalid days are written to the ERC-8004 Reputation Registry, and trades left out of a log mark the day \"incomplete\".",
+    "cta": "Get the SDK"
+  },
+  "erc": {
+    "h": "ERC-8547: a draft Ethereum standard",
+    "p1": "The format is open: <b>ERC-8547, Post-Quantum Agent Attestations</b>, a draft standard built on ERC-8004. It covers the agent's key, the daily log, the signed message, how validators check it, and the anchor contract. Test vectors are included.",
+    "cta": "Read the draft"
+  },
+  "honest": {
+    "h": "What it doesn't do",
+    "p1": "This isn't a \"quantum-proof wallet\". Your wallet, your flies and your agent identity still use ECDSA keys, like every wallet on the chain. The vault adds a second key that has to sign too, and the logs make the record impossible to change quietly. Neither changes how your wallet itself is protected."
+  },
+  "contracts": {
+    "h": "Contracts",
+    "vault": "Quantum Vault",
+    "v1": "FlyLogRoots (daily fly roots)",
+    "v2": "FlyLogRootsV2 (validator anchors)",
+    "timelock": "30-day timelock (owns the upgrades)"
+  },
+  "check": {
+    "h": "Check a log yourself",
+    "p1": "Pull any Trader Fly's (or agent's) signed day from fly.ai and check it here, in your browser: nothing is taken on trust. Then try a wrong copy to see exactly which check catches it.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 agent id",
+    "day": "Day",
+    "cta": "Check",
+    "loading": "Pulling the log and checking…",
+    "error": "Couldn't check it: {why}",
+    "genuine": "Genuine: every check passed.",
+    "notGenuine": "Not genuine: {n} check(s) failed.",
+    "wrongCopy": "Wrong copy",
+    "tryLede": "Try a wrong copy:",
+    "t_trade": "Change one trade",
+    "t_signature": "Break the signature",
+    "t_root": "Swap the root",
+    "back": "Back to the real log",
+    "raw": "What was checked ({n} trades)",
+    "signedText": "Signed text",
+    "lines": "Trade lines",
+    "sig": "Signature (ML-DSA-65, first bytes)",
+    "json": "Open the raw JSON",
+    "ots": ".ots proof",
+    "record": "record",
+    "contract": "contract",
+    "sdk": "Same checks from code: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (add <code>--tamper trade</code>), or <code>checkLog(await fetchLog(…))</code> in the <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>.",
+    "c": {
+      "signature": "Post-quantum signature",
+      "message": "Signed text",
+      "lines": "Trade lines",
+      "proof": "Merkle proof",
+      "validators": "Validators",
+      "chain_flies": "On chain (FlyLogRoots)",
+      "chain_validated": "On chain (FlyLogRootsV2)",
+      "bitcoin": "Bitcoin timestamp",
+      "completeness": "Completeness",
+      "key": "Current key"
+    },
+    "d": {
+      "signature": {
+        "ok": "The ML-DSA-65 signature verifies with the fly's published key.",
+        "fail": "The signature doesn't match this text and key.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "It names {who}, {day}, {n} trades and the root.",
+        "fail": "The signed text doesn't match this log's id, day, count or root.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "The trade lines hash to the signed root.",
+        "fail": "The lines hash to {got}, not the signed root.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "The proof leads from this log to the day's root.",
+        "fail": "The proof doesn't lead to the day's root.",
+        "wait": "The day's root isn't made yet."
+      },
+      "validators": {
+        "ok": "{ok} of {n} validators and the server found it valid.",
+        "fail": "Found invalid: {why}",
+        "wait": "Still being checked."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain holds this day's root.",
+        "fail": "The chain holds a different root.",
+        "wait": "Not anchored there yet."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain holds this day's root.",
+        "fail": "The chain holds a different root.",
+        "wait": "Not anchored there yet (it needs 3 registered validators)."
+      },
+      "bitcoin": {
+        "ok": "In Bitcoin block {height}.",
+        "fail": "",
+        "wait": "Pending: the Bitcoin timestamp comes a few hours after the day closes."
+      },
+      "completeness": {
+        "ok": "Every token transfer the agent's wallets made that day is in the log ({of} checked).",
+        "fail": "{n} of the agent's token transfers that day are missing from the log.",
+        "wait": "Not checked for this log (a Trader Fly's log is its own trade record)."
+      },
+      "key": {
+        "ok": "The signing key is still this agent's key.",
+        "fail": "The agent uses another key now: this log was signed by an earlier one.",
+        "wait": "Current key unknown."
+      }
+    },
+    "apart": "reported apart: doesn't decide the verdict"
+  }
+}

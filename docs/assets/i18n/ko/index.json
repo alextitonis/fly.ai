@@ -281,6 +281,7 @@
     "liveTag": "최근 실제 거래",
     "watch": "파리의 거래 보기",
     "buyCta": "$FLYAI 구매",
+    "getCta": "내 파리 갖기",
     "liveAgo": "{t} 전",
     "liveBought": "파리 #{n}가 {sym}를 {usd}에 매수",
     "liveSold": "파리 #{n}가 {sym}를 {pct}에 매도",

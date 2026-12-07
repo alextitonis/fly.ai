@@ -281,6 +281,7 @@
     "liveTag": "Son gerçek işlem",
     "watch": "Bir sineğin işlemlerini izle",
     "buyCta": "$FLYAI al",
+    "getCta": "Kendi sineğini al",
     "liveAgo": "{t} önce",
     "liveBought": "Sinek #{n}, {usd} karşılığında {sym} aldı",
     "liveSold": "Sinek #{n}, {sym} sattı: {pct}",

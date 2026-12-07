@@ -142,7 +142,7 @@ async function stopServer(): Promise<void> {
   if (!server) return;
   const s = server;
   server = null;
-  const gone = new Promise((r) => s.once("exit", r));
+  const gone = (s.exitCode !== null || s.signalCode !== null ? Promise.resolve() : new Promise((r) => s.once("exit", r)));
   s.kill("SIGKILL");
   await gone;
 }

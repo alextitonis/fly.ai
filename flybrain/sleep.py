@@ -227,13 +227,16 @@ class Sleeper:
     # -- use
     def predict(self, X, context=None):
         X = np.asarray(X, float)
-        if not self.experts or context is None:
+        if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
-        out = np.empty(len(X))
+        out = None
         for c in dict.fromkeys(ctx.tolist()):
             m = ctx == c
-            out[m] = self.learner.predict(self.chains.get(("expert", c), self.chains["all"]), X[m])
+            pred = np.asarray(self.learner.predict(self.chains.get(("expert", c), self.chains["all"]), X[m]))
+            if out is None:
+                out = np.empty((len(X), *pred.shape[1:]), dtype=pred.dtype)
+            out[m] = pred
         return out
 
     # -- sleep
@@ -243,6 +246,11 @@ class Sleeper:
         X = np.concatenate([b[0] for b in self._buf])
         y = np.concatenate([b[1] for b in self._buf])
         ctx = np.concatenate([b[2] for b in self._buf])
+        if len(X) == 0:
+            # a day with no examples is nothing learned, like no day at all:
+            # fitting on zero rows used to die in fit_ridge (singular matrix)
+            self._buf = []
+            return {"night": self.nights, "skipped": "nothing learned today"}
         self.nights += 1
         report = {"night": self.nights, "rows": int(len(X)), "chains": {}}
         report["chains"]["all"] = self._sleep_chain("all", X, y, None)
@@ -278,10 +286,14 @@ class Sleeper:
         out = {"mode": "prune" if prune else "consolidate", "rehearsal": int(0 if rX is None else len(rX))}
         why = []
         if n_val:
-            d = dream(_blocks(self.metric, yv, self.learner.predict(cand, Xv), self.learner.predict(cur, Xv), self.blocks),
-                      seed=self.seed + self.nights)
+            candidate_pred = self.learner.predict(cand, Xv)
+            current_pred = self.learner.predict(cur, Xv)
+            d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
             out["recent"] = d
-            if d["p_worse"] is not None and d["p_worse"] >= self.p_worse:
+            if d["p_worse"] is None:
+                if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
+                    why.append("worse on tonight's held-out rows")
+            elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
         # forgetting is checked per context: a gain on one never pays for a loss on another
         out["old"] = {}

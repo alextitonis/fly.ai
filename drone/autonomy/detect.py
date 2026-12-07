@@ -38,25 +38,33 @@ def ground_point(pose: Pose, camera: Camera, u: float = 0.0, v: float = 0.0) -> 
 
 class SmokeDetector(Detector):
     """smoke.py on the forward-tilted camera. A call needs the mean score over the last `looks` frames to reach the cutoff,
-    as in smoke.py's tests. Where: the middle of the lower picture, projected to the ground."""
+    as in smoke.py's tests. Where: the middle of the lower picture, projected to the ground.
+    Scores are kept with their pose time, and any older than `max_gap` are dropped when a new look lands: Mission.tick
+    only calls detectors in PATROL/RETURN, so without this the window survives return/land/charge and old frames at one
+    place could confirm a fire at a new place on the next sortie. Nominal look spacing is `every` ticks x 0.02 s = 0.5 s,
+    so six looks span 2.5 s and the 10 s default is four times that span."""
     kind = "fire"
 
-    def __init__(self, looks: int = 6, cutoff: float | None = None, every: int = 25):
+    def __init__(self, looks: int = 6, cutoff: float | None = None, every: int = 25, max_gap: float = 10.0):
         import sys
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         import smoke
         self.eye = smoke.SmokeEye()
         self.cutoff = smoke.CUTOFF if cutoff is None else cutoff
-        self.scores: deque = deque(maxlen=looks)
+        self.scores: deque = deque(maxlen=looks)            # (pose.t, score) pairs, oldest first
+        self.max_gap = max_gap                              # s: a look older than this is stale, not evidence
         self.every, self.n = every, 0                        # ticks between looks: the network takes ~30-60 ms a picture on a CPU
 
     def detect(self, frame, pose, camera):
         self.n += 1
         if frame is None or camera is None or self.n % self.every:
             return []
-        self.scores.append(float(self.eye.score([frame])[0]))
-        if len(self.scores) < self.scores.maxlen or np.mean(self.scores) < self.cutoff:
+        self.scores = deque(((t, s) for t, s in self.scores if pose.t - t <= self.max_gap),
+                            maxlen=self.scores.maxlen)
+        self.scores.append((pose.t, float(self.eye.score([frame])[0])))
+        mean = float(np.mean([s for _, s in self.scores]))
+        if len(self.scores) < self.scores.maxlen or mean < self.cutoff:
             return []
         p = ground_point(pose, camera, 0.0, 0.33)
-        return [Detection("fire", float(p[0]), float(p[1]), float(np.mean(self.scores)), pose.t, "smoke.py")]
+        return [Detection("fire", float(p[0]), float(p[1]), mean, pose.t, "smoke.py")]

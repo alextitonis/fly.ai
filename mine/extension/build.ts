@@ -31,6 +31,7 @@ const STATIC: [string, string][] = [
   ["mine/extension/popup.css", "mine/extension/popup.css"],
   ["mine/extension/offscreen.html", "mine/extension/offscreen.html"],
   ["mine/web/compute.css", "mine/web/compute.css"],
+  ["mine/web/vendor/validator.js", "mine/web/vendor/validator.js"],   // Fly Validators' checker (prebuilt, no bare imports)
   ["docs/assets/site.css", "assets/site.css"],
   ["docs/assets/logo.webp", "assets/logo.webp"],
 ];

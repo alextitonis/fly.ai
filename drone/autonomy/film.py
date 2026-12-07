@@ -3,6 +3,9 @@ dock -> charge -> out again.
 
     python -m autonomy.film --seed 9900                         # from drone/: runs/autonomy/film/patrol9900.mp4 + .json
     python -m autonomy.film --seed 9900 --preview               # 960 x 540, quick look
+    python -m autonomy.film --seed 9954 --no-gps --pad aruco    # 12-01: no GPS, the dock light, landing on real camera frames
+    python -m autonomy.film --seed 9925 --steer brain --minutes 6            # 12-04: the fly brain steers (test 2's run)
+    python -m autonomy.film --seed 9925 --steer brain --rewire --minutes 6   # the same brain, wiring scrambled
 
 The flight is run_sim.run (plain steering, GPS on), the same code the tests score. Only looks are added, for this camera
 (geom group forest.FILM_ONLY, which the drone's own cameras never draw): a drone shell bigger than the 9 cm Crazyflie so it
@@ -48,7 +51,7 @@ def _tilt(axis: int, a: float) -> list[float]:
     return q
 
 
-def film_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np.ndarray, width: int = 1920, height: int = 1080) -> None:
+def film_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np.ndarray, width: int = 1920, height: int = 1080, board: bool = True) -> None:
     """Looks only, called by PatrolWorld._build when filming. No contacts, group FILM_ONLY."""
     spec.visual.global_.offwidth, spec.visual.global_.offheight = max(width, 1920), max(height, 1080)
     spec.add_material(name="film_glow", emission=1.0, specular=0.0)
@@ -88,8 +91,15 @@ def film_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np.ndar
         b.add_geom(name=f"film_beacon_col{i}", type=CYL, size=[0.06, 3.5, 0], pos=[0, 0, 3.5], rgba=[1, 1, 1, 0.4], material="film_glow", **g)
         b.add_geom(name=f"film_beacon_ring{i}", type=CYL, size=[0.9, 0.02, 0], pos=[0, 0, 0.05], rgba=[1, 1, 1, 0.45], material="film_glow", **g)
     hx, hy = home
-    w.add_geom(type=CYL, size=[0.8, 0.006, 0], pos=[hx, hy, 0.006], rgba=[0.16, 0.17, 0.19, 1], **g)              # the dock
-    w.add_geom(name="film_dock_ring", type=CYL, size=[0.62, 0.003, 0], pos=[hx, hy, 0.014], rgba=[1, 1, 1, 1], material="film_glow", **g)
+    if board:       # the ArUco board is the dock now (sim_backend): a thin glowing ring round it instead of covering it
+        w.add_geom(name="film_dock_ring", type=CYL, size=[1.2, 0.002, 0], pos=[hx, hy, 0.002], rgba=[1, 1, 1, 1], material="film_glow", **g)
+        w.add_geom(type=CYL, size=[1.12, 0.002, 0], pos=[hx, hy, 0.006], rgba=[0.16, 0.17, 0.19, 1], **g)     # dark inside: only the edge glows
+    else:
+        w.add_geom(type=CYL, size=[0.8, 0.006, 0], pos=[hx, hy, 0.006], rgba=[0.16, 0.17, 0.19, 1], **g)              # the dock
+        w.add_geom(name="film_dock_ring", type=CYL, size=[0.62, 0.003, 0], pos=[hx, hy, 0.014], rgba=[1, 1, 1, 1], material="film_glow", **g)
+    # the dock light (beacon.py): a strobe on a 1 m mast beside the pad. What the drone reads is SimBeacon's geometry; this is its look
+    w.add_geom(type=CYL, size=[0.025, 0.5, 0], pos=[hx - 0.9, hy - 0.9, 0.5], rgba=[0.3, 0.32, 0.34, 1], **g)
+    w.add_geom(name="film_strobe", type=SPH, size=[0.09, 0, 0], pos=[hx - 0.9, hy - 0.9, 1.05], rgba=[1, 1, 1, 1], material="film_glow", **g)
 
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -104,9 +114,11 @@ def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
 class Director:
     """on_tick for run_sim.run: keeps the looks in step with the world and writes frames at a speed set by what's happening."""
 
-    SPEED = {"TAKEOFF": 1.5, "PATROL": 6.0, "RETURN": 6.0, "LAND": 3.0, "CHARGE": 25.0, "EMERGENCY": 2.0, "DOWN": 2.0}
+    SPEED = {"TAKEOFF": 1.5, "LOOK": 1.0, "PATROL": 6.0, "RETURN": 6.0, "LAND": 3.0, "CHARGE": 25.0, "EMERGENCY": 2.0, "DOWN": 2.0}
 
-    def __init__(self, out: Path, width: int, height: int, msaa: int, after: float):
+    def __init__(self, out: Path, width: int, height: int, msaa: int, after: float,
+                 footer: str = "simulation  ·  no pilot  ·  no radio link  ·  GPS receive-only"):
+        self.footer = footer
         self.W, self.H, self.msaa, self.after = width, height, msaa, after
         self.k = width / 1920
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -134,6 +146,12 @@ class Director:
         self.cov = np.zeros((96, 96), bool)
         self.cam_at = None
         self.cam_dist, self.cam_el = 5.5, -68.0
+        self.looking, self.look_t0, self.look_show = False, 0.0, False
+        self.est_trail: list[np.ndarray] = []
+        self.pip = None                   # the down camera's last frame with ArUco markers drawn, while landing
+        import cv2
+        self.cv2 = cv2
+        self.aruco = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50), cv2.aruco.DetectorParameters())
 
     # ---- set-up once the world exists ----
     def _setup(self, world) -> None:
@@ -153,7 +171,7 @@ class Director:
         self.m_animals = [mid(f"film_animal{i}") for i in range(world.n_animals)]
         self.m_beacon = [mid(f"film_beacon{i}") for i in range(N_BEACONS)]
         self.g_beacon = [(m.geom(f"film_beacon_col{i}").id, m.geom(f"film_beacon_ring{i}").id) for i in range(N_BEACONS)]
-        self.g_led, self.g_ring = m.geom("film_led").id, m.geom("film_dock_ring").id
+        self.g_led, self.g_ring, self.g_strobe = m.geom("film_led").id, m.geom("film_dock_ring").id, m.geom("film_strobe").id
         self.half = forest.HALF
         self.trees = [(x, y) for x, y, _ in world.trees]
         self.map_bg = self._map_background()
@@ -193,7 +211,15 @@ class Director:
             self._alert(f"{name} SPOTTED", f"logged at {f['x']:.0f} m E, {f['y']:.0f} m N of the dock", col)
             self.slow_until = t + 2.5
         self.seen = len(rep.scored)
-        speed = 2.0 if (t < self.slow_until and mission.state == "PATROL") else self.SPEED.get(mission.state, 4.0)
+        looking = getattr(mission, "look_from", None) is not None
+        if looking and not self.looking:
+            self.look_t0 = t
+            self._alert("CHECKING POSITION", f"unsure by {mission.pose.sigma:.1f} m: turning to find the dock light", (150, 200, 255))
+        if self.looking and not looking and mission.last_beacon_t >= self.look_t0:
+            self._alert("LIGHT SEEN", "position fixed from the dock light", (150, 200, 255))
+        self.looking = looking
+        self.look_show = looking or (mission.state == "PATROL" and t < self.look_t0 + 2.5)     # a look lasts ~1 s: hold it on screen long enough to read
+        speed = 2.0 if (t < self.slow_until and mission.state == "PATROL") else self.SPEED.get("LOOK" if self.look_show else mission.state, 4.0)
         while self.next <= t:
             self._frame(mission, hw, world, v, route, speed)
             self.next += speed / FPS
@@ -221,6 +247,7 @@ class Director:
             world.model.geom_rgba[col] = [*c, 0.42 * grow]
             world.model.geom_rgba[ring] = [*c, 0.6 * grow]
         pulse = 0.5 + 0.5 * np.sin(self.frames / 6)
+        world.model.geom_rgba[self.g_strobe] = [1, 1, 1, 1] if (self.frames // 4) % 3 == 0 else [0.35, 0.35, 0.38, 1]
         led = {"RETURN": AMBER, "LAND": AMBER, "EMERGENCY": RED, "DOWN": RED}.get(mission.state, MINT)
         world.model.geom_rgba[self.g_led] = [*(np.array(led) / 255), 1.0]
         ring = np.array(MINT) / 255 * (0.35 + 0.65 * pulse) if mission.state == "CHARGE" else np.array([0.85, 0.87, 0.9])
@@ -248,6 +275,17 @@ class Director:
         p = world.pos
         if not self.trail or np.hypot(*(p[:2] - self.trail[-1])) > 0.3:
             self.trail.append(p[:2].copy())
+            if mission.state != "CHARGE":
+                self.est_trail.append(world.home + mission.pose.xy)
+        self.pip = None
+        cam = hw.down_camera
+        if mission.state == "LAND" and getattr(cam, "last", None) is not None and getattr(cam, "width", 0) >= 640:
+            fr = np.ascontiguousarray(cam.last.copy())
+            corners, ids, _ = self.aruco.detectMarkers(self.cv2.cvtColor(fr, self.cv2.COLOR_RGB2GRAY))
+            if ids is not None:
+                for c in corners:            # thick: the frame is shrunk 1.5-3x into the inset, drawDetectedMarkers' 1 px lines vanish
+                    self.cv2.polylines(fr, [c.astype(np.int32).reshape(-1, 1, 2)], True, (72, 230, 170), 6, self.cv2.LINE_AA)
+            self.pip = fr
         if p[2] > 3:
             rad = _footprint(p, hw.down_camera)
             n = self.cov.shape[0]
@@ -286,9 +324,10 @@ class Director:
         level = hw.battery.level()
         title, sub = {
             "TAKEOFF": ("TAKING OFF", "leaving the dock"),
-            "PATROL": ("PATROLLING", f"sweeping the forest from {world.pos[2]:.0f} m up  ·  {len(self.beacons)} found"),
+            "PATROL": (("LOOKING BACK", "turning toward the dock light to check its position") if self.look_show else
+                       ("PATROLLING", f"sweeping the forest from {world.pos[2]:.0f} m up  ·  {len(self.beacons)} found")),
             "RETURN": ("FLYING HOME", "battery low" if self.why == "battery" else "sweep finished"),
-            "LAND": ("LANDING", "lining up on the dock's marker"),
+            "LAND": ("LANDING", "lining up on the dock's markers by camera"),
             "CHARGE": ("CHARGING", f"on the dock  ·  {self.handed} reports handed to base"),
             "EMERGENCY": ("EMERGENCY LANDING", "battery flat"),
             "DOWN": ("DOWN", "landed away from the dock"),
@@ -320,20 +359,35 @@ class Director:
             u, w_ = np.add(self._map(*xy, S), (mx, my))
             r = int(8 * k)
             d.ellipse([u - r, w_ - r, u + r, w_ + r], fill=(*KIND[kind][0], 255), outline=(0, 0, 0, 255), width=max(1, int(2 * k)))
+        if len(self.est_trail) > 1:          # where it thinks it has been
+            pts = [tuple(np.add(self._map(x, y, S), (mx, my))) for x, y in self.est_trail[-900:]]
+            d.line(pts, fill=(70, 150, 255, 230), width=max(2, int(3 * k)))
+        if state != "CHARGE":                # where it thinks it is, and how sure it is
+            ex, ey = np.add(self._map(*(world.home + mission.pose.xy), S), (mx, my))
+            rr = max(int(4 * k), int(mission.pose.sigma / (2 * (self.half + 1)) * S))
+            d.ellipse([ex - rr, ey - rr, ex + rr, ey + rr], outline=(70, 150, 255, 255), width=max(2, int(3 * k)))
         u, w_ = np.add(self._map(*world.pos[:2], S), (mx, my))
         h = world.heading
         tri = [(u + 14 * k * np.cos(h), w_ - 14 * k * np.sin(h)), (u + 9 * k * np.cos(h + 2.5), w_ - 9 * k * np.sin(h + 2.5)), (u + 9 * k * np.cos(h - 2.5), w_ - 9 * k * np.sin(h - 2.5))]
         d.polygon(tri, fill=(*MINT, 255), outline=(0, 0, 0, 255))
-        d.text((mx + int(14 * k), my + S + int(6 * k)), "what it has covered and found", font=self.f_tiny, fill=(225, 230, 228, 230))
+        d.text((mx + int(14 * k), my + S + int(6 * k)), "covered and found  ·  white: true path", font=self.f_tiny, fill=(225, 230, 228, 230))
+        d.text((mx + int(14 * k), my + S + int(30 * k)), "blue: where it thinks it is, ring = how unsure", font=self.f_tiny, fill=(110, 175, 255, 240))
+        if self.pip is not None:             # the down camera while landing, with the markers it reads
+            pw = int(420 * k)
+            pim = Image.fromarray(self.pip).resize((pw, pw * 3 // 4)).convert("RGBA")
+            px, py = (W - pw) // 2, H - pad - pim.size[1]
+            d.rounded_rectangle([px - int(6 * k), py - int(36 * k), px + pw + int(6 * k), H - pad + int(6 * k)], radius=int(12 * k), fill=(0, 0, 0, 190))
+            d.text((px + int(6 * k), py - int(32 * k)), "down camera: reading the dock's markers", font=self.f_tiny, fill=(*MINT, 255))
+            hud.alpha_composite(pim, (px, py))
         # bottom left: battery, clock, speed
         by = H - pad - int(118 * k)
         d.rounded_rectangle([pad, by, pad + int(470 * k), H - pad], radius=int(16 * k), fill=(0, 0, 0, 165))
         bx0, bx1, bt = pad + int(24 * k), pad + int(330 * k), by + int(22 * k)
-        col = MINT if level > 0.3 else AMBER if level > 0.15 else RED
+        col = MINT if level is not None and level > 0.3 else AMBER if level is not None and level > 0.15 else RED
         d.rounded_rectangle([bx0, bt, bx1, bt + int(30 * k)], radius=int(6 * k), outline=(255, 255, 255, 200), width=max(1, int(2 * k)))
-        fill = bx0 + int(3 * k) + int((bx1 - bx0 - 6 * k) * max(0.0, level))
+        fill = bx0 + int(3 * k) + int((bx1 - bx0 - 6 * k) * max(0.0, level or 0.0))
         d.rounded_rectangle([bx0 + int(3 * k), bt + int(3 * k), max(bx0 + int(4 * k), fill), bt + int(27 * k)], radius=int(4 * k), fill=(*col, 255))
-        d.text((bx1 + int(14 * k), bt - int(4 * k)), f"{level * 100:3.0f}%", font=self.f_mid, fill=(255, 255, 255, 255))
+        d.text((bx1 + int(14 * k), bt - int(4 * k)), f"{level * 100:3.0f}%" if level is not None else "?", font=self.f_mid, fill=(255, 255, 255, 255))
         mm, ss = divmod(int(v.t), 60)
         d.text((bx0, bt + int(44 * k)), f"mission time {mm:02d}:{ss:02d}", font=self.f_small, fill=(215, 220, 218, 255))
         d.text((bx0 + int(250 * k), bt + int(44 * k)), f"» {speed:g}x", font=self.f_small, fill=(*MINT, 255))
@@ -352,7 +406,7 @@ class Director:
             d.ellipse([lx + int(22 * k), yy + int(8 * k), lx + int(36 * k), yy + int(22 * k)], fill=(*KIND[kind][0], 255))
             d.text((lx + int(48 * k), yy), f"{mm:02d}:{ss:02d}  {kind:<7s} {x:4.0f} m E  {y:4.0f} m N", font=self.f_small, fill=(235, 238, 236, 255))
         # footer
-        d.text((pad, H - pad - int(150 * k)), "simulation  ·  no pilot  ·  no radio link  ·  GPS receive-only", font=self.f_tiny, fill=(235, 238, 236, 210))
+        d.text((pad, H - pad - int(150 * k)), self.footer, font=self.f_tiny, fill=(235, 238, 236, 210))
         # the newest alert, for 2.5 s of film
         live = [a for a in self.alerts if self.frames - a[0] < 2.5 * FPS]
         if live:
@@ -398,21 +452,49 @@ def main() -> None:
     ap.add_argument("--preview", action="store_true", help="960 x 540, no smoothing: a quick look")
     ap.add_argument("--after", type=float, default=25.0, help="s of the second patrol to film before the end card")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--no-gps", action="store_true")
+    ap.add_argument("--pad", choices=("truth", "aruco"), default="truth")
+    # 12-04 (the brain video): film test 2's brain-steered runs, and the scrambled-wiring control, with the test's settings
+    ap.add_argument("--steer", choices=("plain", "brain"), default="plain")
+    ap.add_argument("--rewire", action="store_true", help="with --steer brain: the same brain, its wiring scrambled")
+    ap.add_argument("--minutes", type=float, default=40.0, help="sim minutes (test 2 ran 6)")
     a = ap.parse_args()
-    run_args = argparse.Namespace(seed=a.seed, minutes=40.0, steer="plain", rewire=False, no_gps=False, gps_lost_at=None, wind=False, height=6.5,
-                                  speed=1.2, size=28.0, flight_time=240.0, charge_time=120.0, fence=8.0, name=f"film{a.seed}", film=True)
-    out = Path(a.out) if a.out else HERE / "runs" / "autonomy" / "film" / f"patrol{a.seed}{'_preview' if a.preview else ''}.mp4"
+    run_args = argparse.Namespace(seed=a.seed, minutes=a.minutes, steer=a.steer, rewire=a.rewire, no_gps=a.no_gps, gps_lost_at=None, wind=False, height=6.5,
+                                  speed=1.2, size=28.0, flight_time=240.0, charge_time=120.0, fence=8.0, name=f"film{a.seed}", film=True, pad=a.pad)
+    tag = f"{'_brain' if a.steer == 'brain' else ''}{'_rewired' if a.rewire else ''}{'_nogps' if a.no_gps else ''}{'_aruco' if a.pad == 'aruco' else ''}"
+    out = Path(a.out) if a.out else HERE / "runs" / "autonomy" / "film" / f"patrol{a.seed}{tag}{'_preview' if a.preview else ''}.mp4"
     W, H = (960, 540) if a.preview else (1920, 1080)
-    d = Director(out, W, H, msaa=1 if a.preview else 8, after=a.after)
-    d.card([("One drone. No pilot.", "big"), ("It patrols the forest, reports what it finds,", "small"), ("and flies home to charge itself.", "small")], 3.5)
+    footer = "simulation  ·  no pilot  ·  no radio link  ·  " + ("no GPS: own motion + the dock light" if a.no_gps else "GPS receive-only")
+    if a.steer == "brain":
+        footer = "simulation  ·  steered by " + ("the fly connectome, wiring SCRAMBLED" if a.rewire else "the fruit-fly connectome (MaleCNS, 166,700 neurons)")
+    d = Director(out, W, H, msaa=1 if a.preview else 8, after=a.after, footer=footer)
+    if a.steer == "brain":
+        d.card([("The same fly brain, wiring scrambled." if a.rewire else "Steered by a fruit-fly brain.", "big"),
+                ("Every connection shuffled, same neurons, same counts." if a.rewire else "The full connectome turns the drone toward each waypoint:", "small"),
+                ("" if a.rewire else "no training, no controller tuned for flight.", "small")], 3.5)
+    elif a.no_gps:
+        d.card([("One drone. No pilot. No GPS.", "big"), ("It patrols the forest by its own motion sense,", "small"),
+                ("checks its position against a light on its dock,", "small"), ("and lands on the dock by camera to charge.", "small")], 4.5)
+    else:
+        d.card([("One drone. No pilot.", "big"), ("It patrols the forest, reports what it finds,", "small"), ("and flies home to charge itself.", "small")], 3.5)
     res = run_sim.run(run_args, on_tick=d)
     got = tot = 0
     for x in res["found"].values():
         g, t = map(int, x.split("/"))
         got, tot = got + g, tot + t
     pad_cm = None if res["pad_error_m"] is None else round(res["pad_error_m"] * 100)
+    if a.steer == "brain":
+        how = f"failed: {res['failed']}" if res.get("failed") else f"flew {res.get('route_progress', 0):.2f} of its route, no failure"
+        d.card([("Scrambled wiring" if a.rewire else "Real wiring", "mid"), (how, "small"),
+                (f"found {got} of {tot}", "small"), ("simulation · test 2 seed " + str(a.seed), "small")], 4.0)
+        d.close()
+        res["film"] = str(out)
+        out.with_suffix(".json").write_text(json.dumps(res, indent=1, default=str))
+        print(json.dumps({k: res.get(k) for k in ("seed", "steer", "rewired", "sim_s", "wall_s", "failed", "route_progress", "found")}, default=str))
+        return
     d.card([("Fully autonomous patrol", "mid"), (f"found {got} of {tot}: the fire, the people, the animals", "small"),
             (f"landed {pad_cm} cm from the dock's centre, charged, went back out" if pad_cm is not None else "charged and went back out", "small"),
+            *([(f"checked its position against the dock light {res.get('looks_seen', 0)} times", "small")] if a.no_gps else []),
             ("simulation", "small")], 4.0)
     d.close()
     res["film"] = str(out)

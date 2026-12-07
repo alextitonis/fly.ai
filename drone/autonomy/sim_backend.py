@@ -34,6 +34,30 @@ from .detect import Detector  # noqa: E402
 from .beacon import Beacon, Sighting  # noqa: E402
 from .land import PadFinder  # noqa: E402
 
+PAD = (1.45, 0.95)  # m: the landing board, x by y. On it: a big ArUco (DICT_4X4_50 id 0, BIG across) read from high up, and a small one
+BIG = 0.8           # (id 1, SMALL across) right on the touchdown spot, read in the last metre where the big one no longer fits the picture
+SMALL = 0.12
+GAP = 0.58          # m from the small marker's centre to the big one's, along the board's x. Home (the dock's contacts) is the small one
+PAD_PX = 400        # texture pixels per metre
+
+
+def pad_texture() -> Path:
+    """The board's picture, made once with OpenCV: big marker on the board's +x side, small marker GAP to its -x."""
+    out = Path(__file__).resolve().parent / "assets" / "pad_aruco3.png"
+    if not out.exists():
+        import cv2
+        d = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+        W, H = round(PAD[0] * PAD_PX), round(PAD[1] * PAD_PX)
+        img = np.full((H, W), 255, np.uint8)
+        for mid, size, cx in ((0, BIG, PAD[0] / 2 + GAP / 2), (1, SMALL, PAD[0] / 2 - GAP / 2)):
+            n = round(size * PAD_PX)
+            x0, y0 = round(cx * PAD_PX - n / 2), round(H / 2 - n / 2)
+            img[y0:y0 + n, x0:x0 + n] = cv2.aruco.generateImageMarker(d, mid, n)
+        out.parent.mkdir(exist_ok=True)
+        cv2.imwrite(str(out), cv2.cvtColor(img, cv2.COLOR_GRAY2BGR))
+    return out
+
+
 CANOPY = 0.6        # m above a tree's top that its crown still reaches
 CROWN = 1.0         # m: crown radius
 TRUNK = 0.18        # m: trunk radius + the drone
@@ -73,8 +97,20 @@ class PatrolWorld(forest.ForestSim):
         cam_body.add_camera(name="eye_down", pos=[0, 0, -0.01], xyaxes=[0, -1, 0, 1, 0, 0], fovy=forest.EYE_FOVY * 0.75)
         w = spec.worldbody
         hx, hy = forest.START
-        w.add_geom(name="pad", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.3, 0.3, 0.01], pos=[hx, hy, 0.01], rgba=[0.95, 0.95, 0.95, 1], contype=0, conaffinity=0)
-        w.add_geom(name="pad_mark", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.12, 0.12, 0.012], pos=[hx, hy, 0.012], rgba=[0.05, 0.05, 0.05, 1], contype=0, conaffinity=0)
+        # the pad: two printed ArUco markers on a white board (PAD, BIG, SMALL above), so ArucoPadFinder can land on real pixels
+        spec.add_texture(name="pad_aruco", type=mujoco.mjtTexture.mjTEXTURE_2D, file=str(pad_texture()))
+        spec.add_material(name="pad_aruco", textures=["", "pad_aruco"], texrepeat=[1, 1], specular=0.0, shininess=0.0)
+        # set up like a real dock: the big marker on the side away from the nearest tree, so a crown doesn't hide it (seed 9901 had
+        # one over it). The board centre is GAP/2 from home along that direction, so the small marker sits on home
+        trees = np.asarray(self.plan["trees"], float).reshape(-1, 2)
+        away = np.array([1.0, 0.0])
+        if len(trees):
+            d = np.array([hx, hy]) - trees[np.argmin(np.hypot(*(trees - [hx, hy]).T))]
+            away = d / max(np.linalg.norm(d), 1e-9)
+        a = float(np.arctan2(away[1], away[0]))
+        w.add_geom(name="pad", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[PAD[0] / 2, PAD[1] / 2, 0.01],
+                   pos=[hx + GAP / 2 * away[0], hy + GAP / 2 * away[1], 0.012], quat=[np.cos(a / 2), 0, 0, np.sin(a / 2)],
+                   material="pad_aruco", contype=0, conaffinity=0)
         if self.plan["film"]:                               # looks for film.py's camera only (group FILM_ONLY), nothing the drone measures
             from .film import film_props
             film_props(spec, self.n_people, self.n_animals, forest.START)
@@ -240,12 +276,29 @@ class SimDock(Dock):
 class SimDownCamera(Camera):
     """The down camera's real picture (MuJoCo render). Only made when a detector asks for frames: rendering costs CPU."""
 
-    def __init__(self, v: SimVehicle, width: int = 320, height: int = 240):
+    def __init__(self, v: SimVehicle, width: int = 320, height: int = 240, fps: float | None = None):
         self.v, self.width, self.height = v, width, height
-        self.hfov = np.radians(forest.EYE_FOVY * 0.75 * width / height)
+        self.hfov = np.radians(forest.EYE_FOVY * 0.75 * width / height)   # ~5% wider than the true pinhole value (69.9 deg); kept so
+                                                                           # tests 1-4 reproduce. ArucoPadFinder reads ~7% long with it
+        self.fps, self.last_t, self.last = fps, -1e9, None
+        self.tilt = None
 
     def frame(self) -> np.ndarray | None:
-        return self.v.w.eyes(self.width, self.height, names=("down",))["down"]
+        """fps: a new picture only that often (a real camera's rate, and rendering costs CPU); between them the last one."""
+        if self.fps is not None and self.last is not None and self.v.t - self.last_t < 1 / self.fps - 1e-9:
+            return self.last
+        self.last_t, self.last = self.v.t, self.v.w.eyes(self.width, self.height, names=("down",))["down"]
+        self.tilt = self._tilt()
+        return self.last
+
+    def _tilt(self) -> np.ndarray:
+        """Body -> level frame with the heading kept: roll and pitch only, as an IMU gives them (1 degree of noise left out)."""
+        R = np.zeros(9)
+        mujoco.mju_quat2Mat(R, self.v.w.data.qpos[3:7])
+        R = R.reshape(3, 3)                                     # body -> world
+        yaw = np.arctan2(R[1, 0], R[0, 0])
+        c, s = np.cos(yaw), np.sin(yaw)
+        return np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) @ R
 
 
 def _footprint(pose_true: np.ndarray, camera: Camera) -> float:
@@ -335,10 +388,10 @@ class SimBeacon(Beacon):
 
 
 def sim_hardware(seed: int, flight_time: float, charge_time: float, gps: bool = True, gps_lost_at: float | None = None,
-                 camera_frames: bool = False, wind: bool = False, film: bool = False, beacon: bool = True) -> tuple[Hardware, PatrolWorld, SimVehicle]:
+                 camera_frames: bool = False, wind: bool = False, film: bool = False, beacon: bool = True, camera: tuple | None = None) -> tuple[Hardware, PatrolWorld, SimVehicle]:
     world = PatrolWorld(seed, wind=wind, film=film)
     v = SimVehicle(world)
-    cam = SimDownCamera(v)
+    cam = SimDownCamera(v) if camera is None else SimDownCamera(v, *camera)
     hw = Hardware(vehicle=v, motion=SimMotion(v, seed), battery=SimBattery(v, flight_time, charge_time),
                   dock=SimDock(v), gps=SimGps(v, seed, lost_at=gps_lost_at) if gps else None, down_camera=cam, beacon=SimBeacon(world, v, seed) if beacon else None)
     return hw, world, v

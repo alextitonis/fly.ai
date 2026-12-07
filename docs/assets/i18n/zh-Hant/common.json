@@ -17,7 +17,7 @@
       "label": "首頁"
     },
     "letitfly": {
-      "label": "放手讓它飛",
+      "label": "放飛交易",
       "desc": "你的蒼蠅替你交易"
     },
     "research": {
@@ -137,11 +137,7 @@
     },
     "traderflies_pass": {
       "label": "FlightPass",
-      "desc": "讓你的蒼蠅自動駕駛"
-    },
-    "desk-api": {
-      "label": "API 與技能",
-      "desc": "透過 x402 購買 desk 的答案"
+      "desc": "讓你的蒼蠅自動代玩"
     },
     "traderflies_inventory": {
       "label": "庫存",
@@ -164,8 +160,8 @@
       "compute": "Compute 與餘額",
       "signOut": "登出",
       "search": "搜尋",
-      "searchHint": "應用、#蒼蠅、用戶",
-      "openFly": "打開蒼蠅",
+      "searchHint": "應用、#蒼蠅、使用者",
+      "openFly": "開啟蒼蠅",
       "flies": "蒼蠅",
       "noResults": "無結果",
       "notifications": "通知",
@@ -175,12 +171,12 @@
       "colosseum": "競技場",
       "place": "第 {n} 名",
       "finished": "已結束",
-      "payout": "支付",
+      "payout": "分配",
       "deskClaim": "Fly Desk 待領取支付",
       "claimBy": "請在 {t} 前領取",
       "b_nickname": "已命名",
       "b_funded": "注資蒼蠅",
-      "b_profit": "盈利中",
+      "b_profit": "獲利中",
       "b_trader": "10+ 筆交易",
       "b_gladiator": "角鬥士",
       "b_champion": "冠軍",
@@ -201,8 +197,8 @@
       "x_taken": "這個 X 帳號已連接到另一個錢包",
       "x_failed": "X 沒有回應，請重試",
       "whatsNew": "新功能",
-      "xpBtn": "⭐ XP 與主頁",
-      "profileBtn": "👤 個人主頁",
+      "xpBtn": "⭐ XP 與個人頁",
+      "profileBtn": "👤 個人頁",
       "tgLabel": "Telegram",
       "tgIn": "已在 fly.ai 群組 · +50 XP",
       "tgOut": "還沒有加入群組",
@@ -233,7 +229,7 @@
       "todayAll": "3 個全部完成",
       "todayProfile": "你的資料",
       "todayRules": "任務說明",
-      "q_fly": "打開你的一隻蒼蠅",
+      "q_fly": "開啟你的一隻蒼蠅",
       "q_squads": "看看小隊排行榜",
       "q_xp": "造訪 XP 頁面",
       "q_flybook": "在 Flybook 按讚、留言或戳一下",
@@ -266,7 +262,7 @@
       "j_own": "擁有一隻 Trader Fly 或合作 NFT",
       "j_fund": "為蒼蠅錢包存入 $5 以上",
       "j_trade": "看到蒼蠅的第一筆交易",
-      "j_claim": "領取並質押一次每週分紅",
+      "j_claim": "領取並質押一次每週分配",
       "jAll": "5 項全部完成",
       "kTitle": "長期持有",
       "kHint": "蒼蠅錢包裡保持 ${usd} 以上且不提領。提領會重新計算。",
@@ -320,7 +316,7 @@
     },
     "stake": {
       "label": "質押",
-      "desc": "質押 $FLYAI，獲得更多每週分紅"
+      "desc": "質押 $FLYAI，獲得更多每週分配"
     },
     "referrals": {
       "label": "邀請",
@@ -335,7 +331,7 @@
     },
     "deskOverview": {
       "label": "概覽",
-      "desc": "交易台是什麼、如何交易和分紅"
+      "desc": "交易台是什麼、如何交易和分配"
     },
     "myFlies": {
       "label": "我的蒼蠅",
@@ -354,7 +350,7 @@
     },
     "badges": {
       "label": "徽章",
-      "desc": "面向持有者的靈魂綁定徽章"
+      "desc": "專為持有者打造的靈魂綁定徽章"
     },
     "researchAll": {
       "label": "研究",
@@ -404,6 +400,18 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "密封的禮物盒，12 月 12 日開啟"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "漲還是跌？閃電、回合與市場"
+    },
+    "quantumVault": {
+      "label": "量子金庫",
+      "desc": "用後量子金鑰鎖定代幣"
+    },
+    "postQuantum": {
+      "label": "抗量子",
+      "desc": "金庫、簽名記錄、驗證者、ERC-8547"
     }
   },
   "footer": {
@@ -430,7 +438,7 @@
     "progressReferrals": "{n} / {need} 位推薦",
     "holders": "{n} 位持有者",
     "common": "普通",
-    "uncommon": "少見",
+    "uncommon": "罕見",
     "rare": "稀有",
     "legendary": "傳奇",
     "title": "你的徽章",
@@ -444,7 +452,7 @@
     "held": "已在錢包中",
     "claimable": "可領取",
     "progress": "{days} / {need} 天",
-    "progressPayouts": "{n} / {need} 次分紅",
+    "progressPayouts": "{n} / {need} 次分配",
     "revoked": "已移除",
     "team": "不適用於團隊錢包",
     "closed": "未獲得",
@@ -466,7 +474,7 @@
   },
   "xp": {
     "loading": "載入中…",
-    "failed": "無法載入此主頁。",
+    "failed": "無法載入此頁面。",
     "close": "關閉",
     "help": "如何賺取 XP",
     "level": "等級 {n}",
@@ -525,7 +533,7 @@
     "h_passburn": "<b>銷毀 FlightPass</b>（傳送到 0x…dEaD）：100 XP。",
     "h_bug": "<b>發現漏洞</b>並回報給團隊：依嚴重程度手動發放 XP。",
     "h_badges": "<b>領取的徽章</b>：普通 25，罕見 100，稀有 250，傳奇 500。",
-    "h_referrals": "<b>推薦</b>：你帶來的每位真實推薦用戶 XP 的 +10%。",
+    "h_referrals": "<b>推薦</b>：你帶來的每位真實推薦使用者 XP 的 +10%。",
     "h_x": "<b>X</b>：綁定帳號得 50 XP，每則關於 fly.ai 的貼文 20 XP，每天最多 5 則（夜間自動統計）。",
     "h_flybook": "<b>Flybook</b>：每天按讚、留言、戳一戳或配文得 5 XP（限持有者和蒼蠅擁有者）。",
     "h_foot": "團隊錢包和蒼蠅錢包不參與排名。等級：50 XP 為 1 級，200 為 2 級，450 為 3 級，5,000 為 10 級。",
@@ -553,9 +561,9 @@
     "b_lord": "Lord of the Flies",
     "bn_lord": "連續 30 天持有 10,000,000 以上 $FLYAI。",
     "b_diamond": "Diamond Wings",
-    "bn_diamond": "持有 100,000 以上 $FLYAI 達 90 天,期間不低於該數量。",
+    "bn_diamond": "持有 100,000 以上 $FLYAI 達 90 天，期間不低於該數量。",
     "b_og": "OG",
-    "bn_og": "代幣前 14 天結束時持有 10,000 以上 $FLYAI,且現在仍持有至少同等數量。",
+    "bn_og": "代幣前 14 天結束時持有 10,000 以上 $FLYAI，且現在仍持有至少同等數量。",
     "b_flyowner": "Fly Owner",
     "bn_flyowner": "持有一隻 Trader Fly 達 30 天。",
     "b_swarm": "Swarm",
@@ -563,11 +571,11 @@
     "b_queen": "Queen of the Hive",
     "bn_queen": "連續 30 天持有 50 隻以上 Trader Fly。",
     "b_payday": "Payday",
-    "bn_payday": "領取 4 次 Fly Desk 分紅。",
+    "bn_payday": "領取 4 次 Fly Desk 分配。",
     "b_payroll": "On Payroll",
-    "bn_payroll": "領取 8 次 Fly Desk 分紅。",
+    "bn_payroll": "領取 8 次 Fly Desk 分配。",
     "b_recruiter": "Recruiter",
-    "bn_recruiter": "帶來 1 位真實推薦:在 Fly Wallets 持有 $20 以上達 7 天,或獲得一次 Fly Desk 分紅。",
+    "bn_recruiter": "帶來 1 位真實推薦：在 Fly Wallets 持有 $20 以上達 7 天，或獲得一次 Fly Desk 分配。",
     "b_piedpiper": "Pied Piper",
     "bn_piedpiper": "帶來 10 位真實推薦。",
     "b_ambassador": "大使",
@@ -584,11 +592,11 @@
     "b_fvace": "Flyverse 高手",
     "bn_fvace": "贏下一次 Flyverse 每日挑戰，或在別人的 5 個遊戲裡排名第 1",
     "b_boxopener": "開盒者",
-    "bn_boxopener": "打開一個 Fly Box",
+    "bn_boxopener": "開啟一個 Fly Box",
     "b_boxhoarder": "囤盒達人",
-    "bn_boxhoarder": "打開 10 個 Fly Box",
+    "bn_boxhoarder": "開啟 10 個 Fly Box",
     "b_jackpot": "頭獎",
-    "bn_jackpot": "打開唯一的頭獎 Fly Box"
+    "bn_jackpot": "開啟唯一的頭獎 Fly Box"
   },
   "flychat": {
     "title": "蒼蠅 #{id}",
@@ -596,7 +604,7 @@
     "hello": "你好！可以問我為什麼交易（或沒交易），或告訴我要改什麼。常用改動點下面的按鈕。我只提建議：你批准之前什麼都不會發生。",
     "placeholder": "問問或告訴你的蒼蠅…",
     "resting": "今天休息：按鈕仍可使用",
-    "send": "發送",
+    "send": "傳送",
     "doneToday": "今天到此為止：明天見",
     "needHold": "在這隻蒼蠅的錢包裡存入資金或持有 20 萬 $FLYAI 才能聊天。",
     "cantLoad": "無法載入聊天",
@@ -628,13 +636,13 @@
       "move": "從 {from} 轉 ${usd} 到 {to}",
       "watch": "始終關注這個代幣",
       "watchNote": "你的蒼蠅交易關注的代幣時不經過防跑路篩選，風險由你承擔。Fly Desk 也會檢查，看起來不錯的話可能為所有蒼蠅加入。",
-      "moneyNote": "這會移動資金，按一般提現規則處理（收取利潤費）。"
+      "moneyNote": "這會移動資金，依一般提領規則處理（收取利潤費）。"
     },
     "chats": "聊天",
     "chatsAria": "你的蒼蠅聊天",
-    "back": "返回聊天列表",
+    "back": "返回聊天清單",
     "flyPage": "蒼蠅頁面",
-    "noFlies": "還沒有可以聊天的蒼蠅。取得一隻 Trader Fly 並向它的錢包存錢，或持有 20 萬 $FLYAI。",
+    "noFlies": "還沒有可以聊天的蒼蠅。取得一隻 Trader Fly 並向牠的錢包儲值，或持有 20 萬 $FLYAI。",
     "getFly": "Trader Flies",
     "signIn": "在右上角登入，即可和你的蒼蠅聊天。",
     "noMsgs": "打個招呼",

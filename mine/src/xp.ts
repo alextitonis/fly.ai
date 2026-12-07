@@ -59,6 +59,8 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 const DEAD = "0x000000000000000000000000000000000000dead";
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const LOCKED = "0x904a8aa9ab681d45182d3583ae57e3cbc0ba1fcb72f9811ec8feee917bdbffe5";
+/** QuantumVault Withdrawn(owner, token, to, amount): the owner's locked $FLYAI leaves the vault (2026-12-05) */
+const QV_WITHDRAWN = "0xa4195c37c2947bbe89165f03e320b6903116f0b10d8cfdb522330f7ce6f9fa24";
 const CLAIMED = "0x9cdcf2f7714cca3508c7f0110b04a90a80a3a8dd0e35de99689db74d28c5383e";
 const FED = "0x000cb2d9be8c81fea2148aedbe249d365ec8682f80a9cfef62bb4c15b4220d73";
 const SOLD = "0xa70b1a854695e7921b122988e216d3a6cd10ed799017c67b1ff231967e6bf56d";
@@ -87,7 +89,7 @@ export const RATES = {
 
 export type XpConfig = {
   on: boolean; end: number; start: number; fromBlock: number; roundFirstEnd: number; roundDays: number;
-  staking: string; lock: string; distributor: string; fly: string; market: string; breeder: string; pass: string; feeTo: string;
+  staking: string; lock: string; qvault: string; distributor: string; fly: string; market: string; breeder: string; pass: string; feeTo: string;
   exclude: string[];
 };
 export function xpConfig(env: NodeJS.ProcessEnv): XpConfig {
@@ -102,6 +104,8 @@ export function xpConfig(env: NodeJS.ProcessEnv): XpConfig {
     roundFirstEnd: Date.parse(env.XP_ROUND1_END ?? "2026-11-08T17:00:00Z"), roundDays: Number(env.XP_ROUND_DAYS ?? 14),
     staking: a(env.STAKING_CONTRACT, "0x5279dafa0858d4a5b2dceb05e5b41f954cd692cc"),
     lock: a(env.FLYLOCK_CONTRACT, "0x87ded9d9788a1f6653a0261ef84c56658d0bf5e9"),
+    // the Quantum Vault (flytrade/QUANTUM-PLAN.md): its $FLYAI counts as locked, like FlyLock; "" = not deployed / not read
+    qvault: a(env.QVAULT_CONTRACT, ""),
     distributor: a(env.DISTRIBUTOR_ADDRESS, "0xbb0b80de6a1f1298c0aa33d557c8f3540b5c8423"),
     fly: a(env.TRADERFLY_ADDRESS, "0x18d4d831ca89672126172b73ba05f5a318ad5a72"),
     market: a(env.FLYMARKET_ADDRESS, "0x453ca65b1fb7d3760e265362c7705cc0276c27db"),
@@ -273,12 +277,21 @@ export function bookLogs(cfg: XpConfig, logs: Log[], timeOf: (n: number) => numb
         }
       } else if (a === cfg.staking) move(b, t, (h) => { h.staked -= v; h.liquid += v; });
       else if (a === cfg.lock) move(b, t, (h) => { h.locked -= v; h.liquid += v; });
+      // the Quantum Vault: its $FLYAI earns as held (1x), never the 1.25x stake rate - a stake there needs 7 days in the
+      // vault (QuantumVault.maturedOf) and this ledger can't time that (review 2026-12-05). In: still the owner's.
+      else if (cfg.qvault && (b === cfg.qvault || a === cfg.qvault)) { /* out of the vault: QV_WITHDRAWN names the owner */ }
       else {
         move(a, t, (h) => { h.liquid -= v; });
         if (b !== cfg.lock) move(b, t, (h) => { h.liquid += v; });          // into the lock: Locked credits the beneficiary
       }
     } else if (at === cfg.lock && topic === LOCKED) {
       move(addressOf(l.topics[2]), t, (h) => { h.locked += wordAt(l.data, 0); });
+    } else if (cfg.qvault && at === cfg.qvault && topic === QV_WITHDRAWN && addressOf(l.topics[2]) === FLYAI) {
+      const v = wordAt(l.data, 0), owner = addressOf(l.topics[1]), to = addressOf(l.topics[3]);
+      if (owner !== to) {
+        move(owner, t, (h) => { h.liquid -= v; });
+        move(to, t, (h) => { h.liquid += v; });
+      }
     } else if (at === cfg.fly && topic === TRANSFER) {
       const a = addressOf(l.topics[1]), b = addressOf(l.topics[2]), id = Number(BigInt(l.topics[3]));
       move(a, t, (h) => { h.flies -= 1; });
@@ -504,6 +517,7 @@ export function createXp(d: {
       const got = await Promise.all([
         logs(FLYAI, [TRANSFER], a, b), logs(cfg.lock, [LOCKED], a, b), logs(cfg.fly, [], a, b), logs(cfg.distributor, [CLAIMED], a, b),
         logs(cfg.market, [], a, b), logs(cfg.breeder, [MERGE_STARTED], a, b), logs(cfg.pass, [TRANSFER], a, b),
+        cfg.qvault ? logs(cfg.qvault, [QV_WITHDRAWN], a, b) : Promise.resolve([] as Log[]),
       ]);
       if (got.some((g) => g === null)) {
         if (span <= 1) throw new Error(`xp: the RPC refuses block ${a}`);
@@ -642,7 +656,7 @@ export function createXp(d: {
     }
     // re-read each time: the process that serves the board isn't always the one that ticks and classifies
     contracts = { ...(contracts ?? {}), ...((await getState<Record<string, boolean>>(pg, "contracts")) ?? {}) };
-    const off = new Set([...cfg.exclude, ...Object.keys(contracts).filter((w) => contracts![w]), ...flyWallets.map((f) => f.address), cfg.staking, cfg.lock, cfg.distributor, cfg.fly, cfg.market,
+    const off = new Set([...cfg.exclude, ...Object.keys(contracts).filter((w) => contracts![w]), ...flyWallets.map((f) => f.address), cfg.staking, cfg.lock, ...(cfg.qvault ? [cfg.qvault] : []), cfg.distributor, cfg.fly, cfg.market,
       cfg.breeder, cfg.pass, ...POOLS]);
     const ranked = [...rows.values()].filter((r) => r.xp > 0 && !off.has(r.wallet)).sort((a, b) => b.xp - a.xp || a.wallet.localeCompare(b.wallet));
     cache = { at: now(), rows, ranked, windows };

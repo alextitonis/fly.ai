@@ -21,6 +21,12 @@ assert.deepEqual(r.reactions.map((x) => [x.mood, x.text, x.notify]), [["buy", "#
 r = readFlies(r.seen, [fly([trade(20, "buy")], 1)], opts);
 assert.equal(r.reactions.length, 0);
 
+// a trade arriving later with the same timestamp as the newest seen one is still told, once
+r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
+assert.deepEqual(r.reactions.map((x) => x.mood), ["happy"]);
+r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
+assert.equal(r.reactions.length, 0);
+
 // sells react to their result
 assert.equal(tradeReaction(1, trade(1, "sell", 4), true).mood, "happy");
 assert.equal(tradeReaction(1, trade(1, "sell", 25), true).mood, "moon");
@@ -66,6 +72,9 @@ assert.equal(p.samples.length, 1);
 assert.equal(readPrice([{ at: 0, usd: 1 }], 0.8, H).reaction?.mood, "rugged");
 assert.equal(readPrice([{ at: 0, usd: 1 }], 0.8, H).reaction?.notify, true);
 assert.equal(readPrice([{ at: 0, usd: 1 }], 1.01, H).reaction, null);
+// the comparison is against about an hour ago, not the oldest kept sample: the price rose
+// before the hour-ago sample and has been flat since, so there is no move this hour
+assert.equal(readPrice([{ at: 0, usd: 1 }, { at: 55 * 60_000, usd: 1.04 }], 1.04, 115 * 60_000).reaction, null);
 
 // pacing stays near home, whatever the dice say, and inside the screen
 for (const r of [0, 0.2, 0.5, 0.8, 1]) {
@@ -103,15 +112,27 @@ setLang("en");
 // money in and out (2026-11-16): the first look is a baseline; then each new deposit / withdrawal is a notified reaction
 {
   const log = [{ at: 100, type: "move", kind: "deposit", usd: 20 }, { at: 50, type: "trade", side: "buy" }];
-  const first = moneyMoves(null, log, true);
+  const first = moneyMoves(null, undefined, log, true);
   assert.equal(first.reactions.length, 0);
   assert.equal(first.last, 100);
-  const next = moneyMoves(first.last, [{ at: 200, type: "move", kind: "withdraw", usd: -12.5 }, { at: 150, type: "move", kind: "refund", usd: 1 },
+  const next = moneyMoves(first.last, first.lastKeys, [{ at: 200, type: "move", kind: "withdraw", usd: -12.5 }, { at: 150, type: "move", kind: "refund", usd: 1 },
     { at: 160, type: "move", kind: "gas_advance", usd: 0.1 }, ...log], true);
   assert.deepEqual(next.reactions.map((r) => r.text), ["refund in: $1.00", "money out: $12.50"]);
   assert.ok(next.reactions.every((r) => r.notify && r.kind === "money"));
   assert.equal(next.last, 200);
-  assert.equal(moneyMoves(next.last, log, true).reactions.length, 0);
+  assert.equal(moneyMoves(next.last, next.lastKeys, log, true).reactions.length, 0);
+}
+
+// a move arriving later with the same timestamp as the newest told one is still told, once (as trades are)
+{
+  const log = [{ at: 100, type: "move", kind: "deposit", usd: 20 }];
+  const first = moneyMoves(null, undefined, log, true);
+  assert.equal(first.reactions.length, 0);
+  const withDraw = [...log, { at: 100, type: "move", kind: "withdraw", usd: 5 }];
+  const next = moneyMoves(first.last, first.lastKeys, withDraw, true);
+  assert.deepEqual(next.reactions.map((r) => r.text), ["money out: $5.00"]);
+  assert.equal(next.last, 100);
+  assert.equal(moneyMoves(next.last, next.lastKeys, withDraw, true).reactions.length, 0);
 }
 
 console.log("all passed");

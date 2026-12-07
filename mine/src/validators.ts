@@ -1,0 +1,893 @@
+/**
+ * Fly Validators (2026-12-05, flytrade/VALIDATORS-PLAN.md): mining becomes validating. Every signed daily trade log
+ * becomes a task: the flies' (src/quantum.ts) and outside ERC-8004 agents' (sent through the flyai-agent-log SDK).
+ * Miners check them in the browser (src/bundlecheck.ts, the same code the server runs) and report a verdict.
+ *
+ *   tasks       one per (fly or agent, day): flies' as quantum.ts signs each day, agents' as they submit
+ *   assignment  each task goes to 3 DIFFERENT wallets (a miner must be linked to a wallet), picked at random among
+ *               whoever asks; a wallet never checks the same task twice
+ *   settling    at 3 verdicts the server runs the same check itself; verdicts that match it are CORRECT and earn
+ *               credit (day_credit units, so the monthly pool, stake tiers and claims work as before); a wrong
+ *               verdict counts as a rejected answer, which zeroes that miner's day (the mining rule)
+ *   anti-farm   open to anyone (the user, 12-05: no stake for now): per-wallet and per-IP daily caps, random tasks, only
+ *               correct work pays
+ *   the day     once a day's submission window is over (outside agents may send day D until D+1 ends) and every task
+ *               of it is settled, its tree is made over the messages of the VALID logs (flies by number, then agents
+ *               by id; an invalid log is left out, it doesn't block the day). Registered validators
+ *               (FlyLogRootsV2.register) sign that root after recomputing it from the messages; with a quorum of
+ *               signatures the keeper submits FlyLogRootsV2.anchorDay. Nobody can anchor a day without them.
+ *   agents      an outside agent registers by its ERC-8004 id: its owner and agent file are read from the Identity
+ *               Registry on Robinhood Chain, and its ML-DSA-65 key comes from that file ("quantum" entry), so only the
+ *               owner can set it. Free for 30 days from registration, then a $FLYAI fee per logged day, taken from the
+ *               owner's mine balance (the same balance compute orders use) and added to the validators' pool.
+ *
+ *   POST /api/validate/claim   {max?, key?}   (miner token)       -> { jobs: [bundle jobs] + maybe one sign job }
+ *   POST /api/validate/submit  {task, ok, reason, checked, unverified}
+ *   POST /api/validate/sign    {day, key, signature}
+ *   GET  /api/validate/stats                                      -> public numbers for the validator page
+ *   POST /api/validate/agents               {agent_id}            -> register (or refresh the key of) an outside agent
+ *   GET  /api/validate/agents/<id>                                -> its key, fee state and days
+ *   POST /api/validate/agents/<id>/days     {day, trades, root, message, signature}
+ *   GET  /api/validate/(fly|agents)/<id>/days/<YYYY-MM-DD>        -> the bundle, its validation, proof to the anchored root
+ *   GET  /api/validate/(fly|agents)/<id>/days/<YYYY-MM-DD>/report -> ERC-8547 report: six results apart, completeness
+ *                                                                    check; header x-report-keccak256 = hash of the bytes
+ *   POST /api/validate/agents/<id>/evidence {day, trades, root, message, signature}   (signed in) -> proof of a 2nd log
+ *   POST /api/validate/agents/<id>/unbond                         (the owner, signed in) -> the bond back
+ *
+ * Consequences for outside agents (2026-12-06, the user: "do 1-5"):
+ *   1 wallets     every transaction a log cites must involve the agent's own wallets (bundlecheck), so it can't pass off
+ *                 someone else's trades as its own
+ *   2 marks       every invalid day is a public mark (agentView) and a 0 score in the ERC-8004 Reputation Registry,
+ *                 sent by the validators' keeper, where every other app looks
+ *   3 bond        the first logged day after the free month posts a $FLYAI bond from the owner's mine balance (none
+ *                 during the free month). PROVEN fraud only (a cited
+ *                 transaction that doesn't involve the agent, or a second signed log for a day it already sent) slashes
+ *                 all of it to whoever caught it (the validators who said invalid, or the wallet that sent the evidence)
+ *                 and bans the agent for 90 days. The owner can take the bond back once nothing is pending
+ *   4 mix-ups     a disagreement over a transaction's status between RPCs is excused, as before, and so is a sender
+ *                 mismatch that an older validator page couldn't check (client < 2)
+ *   5 complete    after a valid day, its wallets' token transfers on Robinhood Chain that day are compared with the log:
+ *                 left-out ones mark the day "incomplete" (public, not invalid)
+ */
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
+import { keccak_256 } from "@noble/hashes/sha3.js";
+import type { Pg } from "./pg.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, leafFormatOf, messageLeaf, validatedLeaf, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
+import { merkle } from "./quantum.ts";
+import { selector } from "./staking.ts";
+import { checksumAddress } from "./wallet.ts";
+
+const DAY_MS = 86_400_000;
+export const PER_TASK = 3;
+const ML_DSA65_PUBLIC = 1952;
+const hex = (b: Uint8Array) => "0x" + Buffer.from(b).toString("hex");
+const bytes = (h: string) => Uint8Array.from(Buffer.from(h.replace(/^0x/, ""), "hex"));
+export const dayText = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+export const dayNum = (text: string): number | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const t = Date.parse(`${text}T00:00:00Z`);
+  return Number.isFinite(t) && dayText(t / DAY_MS) === text ? t / DAY_MS : null;
+};
+type Kind = "fly" | "agent";
+const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
+const COMPLETENESS_RULES = "every token Transfer event (any contract) whose sender is one of the wallets, between from and to, is an action; each must match an entry's tx hash";
+/** completeness as stored: checked with the evidence available (older rows have no evidence field and were all available) */
+const completenessChecked = (c: any) => !!c && c.evidence !== "unavailable" && typeof c.missing === "number";
+
+type Tri = "true" | "false" | "unknown";
+/**
+ * RFC 8785 (JCS) for the values a report holds: object keys sorted by UTF-16 code units, no whitespace, strings and
+ * finite numbers as ECMAScript JSON.stringify writes them (which is what JCS specifies).
+ */
+export function jcs(v: unknown): string {
+  if (v === null || typeof v !== "object") {
+    if (typeof v === "number" && !Number.isFinite(v)) throw new Error("JCS has no form for a non-finite number");
+    return JSON.stringify(v);
+  }
+  if (Array.isArray(v)) return `[${v.map(jcs).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${jcs(o[k])}`).join(",")}}`;
+}
+const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))].sort();
+/** ERC-8547 validator report: all six results apart, as RFC 8785 bytes so its keccak256 is the same for any validator. */
+export function reportJson(r: {
+  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; requestHash: string;
+  results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
+  completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[] };
+  validation: { status: string; reason: string | null };
+}): string {
+  const c = r.completeness;
+  return jcs({
+    v: 1, standard: "pq-agent-log-report", agentRegistry: r.agentRegistry, agentId: r.agentId,
+    ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, leafFormat: r.leafFormat, requestHash: r.requestHash,
+    results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
+      actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },
+    completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
+      evidence: c.evidence, missing: sortedUnique(c.missing) } : null,
+    validation: { status: r.validation.status, reason: r.validation.reason },
+  });
+}
+const KIND_ORDER = "case t.kind when 'fly' then 0 else 1 end, t.subject";
+
+const HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;   // secp256k1 n / 2
+/**
+ * The validator key (address) that produced a 65-byte r||s||v signature over a 32-byte digest, or null. Only the form
+ * OpenZeppelin's ECDSA (FlyLogRootsV2) accepts: v 27/28 and low s, so a signature counted here counts on chain.
+ */
+export function recoverKey(digest: string, signature: string): string | null {
+  try {
+    const s = bytes(signature);
+    if (s.length !== 65 || (s[64] !== 27 && s[64] !== 28)) return null;
+    if (BigInt(hex(s.subarray(32, 64))) > HALF_N) return null;
+    const v = s[64] - 27;
+    const rec = new Uint8Array(65);
+    rec[0] = v; rec.set(s.subarray(0, 64), 1);
+    const full = secp256k1.Signature.fromBytes(rec, "recovered").recoverPublicKey(bytes(digest)).toBytes(false);
+    return hex(keccak_256(full.subarray(1)).subarray(12));
+  } catch { return null; }
+}
+
+/** FlyLogRootsV2.anchorDay(uint32 day, bytes32 root, uint32 agents, bytes[] signatures) calldata. */
+export function anchorDayData(day: number, root: string, agents: number, sigs: string[]): string {
+  const w = (n: number | bigint) => BigInt(n).toString(16).padStart(64, "0");
+  const parts = sigs.map((s) => { const b = s.replace(/^0x/, ""); const padded = b + "0".repeat((64 - (b.length % 64)) % 64); return w(b.length / 2) + padded; });
+  let off = 32 * sigs.length;
+  const offsets = parts.map((p) => { const o = off; off += p.length / 2; return w(o); });
+  return selector("anchorDay(uint32,bytes32,uint32,bytes[])") + w(day) + root.replace(/^0x/, "").padStart(64, "0") + w(agents) + w(128)
+    + w(sigs.length) + offsets.join("") + parts.join("");
+}
+
+/** ERC-8004 ReputationRegistry.giveFeedback(uint256 agentId, int128 value, uint8 valueDecimals, string tag1, string tag2,
+ *  string endpoint, string feedbackURI, bytes32 feedbackHash) calldata (value >= 0 here). */
+export function feedbackData(agentId: number, value: bigint, tag1: string, tag2: string, endpoint: string, uri: string, hash: string): string {
+  const w = (n: number | bigint) => BigInt(n).toString(16).padStart(64, "0");
+  const str = (t: string) => { const b = Buffer.from(t, "utf8").toString("hex"); return w(b.length / 2) + b + "0".repeat((64 - (b.length % 64)) % 64); };
+  const tails = [tag1, tag2, endpoint, uri].map(str);
+  let off = 32 * 8;
+  const offs = tails.map((t) => { const o = off; off += t.length / 2; return w(o); });
+  return selector("giveFeedback(uint256,int128,uint8,string,string,string,string,bytes32)") + w(agentId) + w(value) + w(0)
+    + offs.join("") + hash.replace(/^0x/, "").padStart(64, "0") + tails.join("");
+}
+
+export type AnchorChain = {
+  contract: string; chainId: number;
+  /** the wallet a validator key is registered to, if it currently counts (FlyLogRootsV2.isValidator + walletOf) */
+  walletOfValidator(key: string): Promise<string | null>;
+  quorum(): Promise<number>;
+  /** FlyLogRootsV2.rootOf(day): what the chain already holds (0x00…: nothing) */
+  rootOf(day: number): Promise<string>;
+  send(to: string, data: string): Promise<string>;
+};
+
+/** Reads an outside agent's record on the ERC-8004 Identity Registry and its registration file. */
+export type AgentRegistry = {
+  owner(agentId: number): Promise<string | null>;
+  /** IdentityRegistry.getAgentWallet (null: none, or the registry has no such call) */
+  agentWallet?(agentId: number): Promise<string | null>;
+  uri(agentId: number): Promise<string | null>;
+  file(uri: string): Promise<any>;
+};
+
+export function createValidate(d: {
+  pg: Pg;
+  send: (res: ServerResponse, status: number, body: unknown) => void;
+  readJson: (req: IncomingMessage) => Promise<any>;
+  HttpError: new (status: number, message: string) => Error;
+  miner(req: IncomingMessage): string;
+  walletOf(miner: string): string | null;
+  ip(req: IncomingMessage): string;
+  /** credit a correct (ok) or wrong verdict into that miner's day (day_credit) */
+  credit(miner: string, day: string, units: number, ok: boolean): void;
+  /** a fly-day's attestation (quantum.attest) */
+  flyBundle(fly: number, day: number): Promise<(Bundle & { leaf?: string; proof?: any; day_root?: string | null; anchor?: any }) | null>;
+  lookup: ReceiptLookup | null;
+  anchor?: AnchorChain | null;
+  registry?: AgentRegistry | null;
+  /** the fee per logged agent-day after the free days, in $FLYAI wei, taken from the owner's mine balance (false: too little) */
+  fee?: { wei: bigint; freeDays: number; charge(owner: string, wei: bigint, ref: string, month: string): Promise<boolean> } | null;
+  /** VALIDATE_ONLY: validating is the only mining job (miners load no connectome) */
+  only?: boolean;
+  now?: () => number;
+  caps?: { wallet: number; ip: number };
+  units?: { bundle: number; sign: number };
+  /** a fly's wallet (mine.vault_wallets): its logged transactions must involve it */
+  flyWallet?: (fly: number) => Promise<string | null>;
+  /** the agent's bond, in $FLYAI wei: posted from the owner's mine balance with its first day, returned or slashed */
+  bond?: { wei: bigint; charge(owner: string, wei: bigint, ref: string, month: string): Promise<boolean> } | null;
+  /** the signed-in wallet (evidence reporters get the slashed bond, the owner takes the bond back) */
+  session?: (req: IncomingMessage) => Promise<string | null>;
+  /** tx hashes of token transfers SENT by these wallets on Robinhood Chain during the day (null: couldn't tell) */
+  activity?: (wallets: string[], day: number) => Promise<string[] | null>;
+  /** the ERC-8004 Reputation Registry: marks are written there as giveFeedback by the anchor keeper */
+  reputation?: string | null;
+  /** the public URL of this server, for the feedback's endpoint */
+  publicUrl?: string;
+}) {
+  const now = d.now ?? Date.now;
+  const caps = d.caps ?? { wallet: 60, ip: 150 };
+  const units = d.units ?? { bundle: 100, sign: 300 };
+  const inflight = new Map<number, Map<string, number>>();   // task -> wallet -> expires
+  const ipCount = new Map<string, number>();                 // `${day}:${ip}` -> verdicts today
+  const today = () => new Date(now()).toISOString().slice(0, 10);
+  const bootAt = now();       // assignments live in memory: just after a restart, a verdict for an open task is taken without one
+  /** tasks this wallet holds now (claimed, not yet answered) */
+  const held = (wallet: string) => { let n = 0; for (const [task] of inflight) if (live(task).has(wallet)) n++; return n; };
+  const capsLeft = async (wallet: string, ip: string) => {
+    const done = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.validation_verdicts where wallet = ? and at > now() - interval '1 day'", wallet))?.n ?? 0;
+    return { wallet: caps.wallet - done, ip: caps.ip - (ipCount.get(`${today()}:${ip}`) ?? 0) };
+  };
+  const todayNum = () => Math.floor(now() / DAY_MS);
+  const live = (task: number) => {
+    const m = inflight.get(task); if (!m) return new Map<string, number>();
+    for (const [w, t] of m) if (t < now()) m.delete(w);
+    return m;
+  };
+  const walletOfMiner = (miner: string) => {
+    const w = d.walletOf(miner)?.toLowerCase();
+    if (!w || !/^0x[0-9a-f]{40}$/.test(w)) throw new d.HttpError(403, "link this miner to a wallet first: validators are counted per wallet");
+    return w;
+  };
+  // registering and submitting are open to anyone: a few per IP per hour (a real agent sends one day a day)
+  const ipHits = new Map<string, number[]>();
+  const limit = (ip: string, n: number) => {
+    const hour = now() - 3_600_000;
+    const hits = (ipHits.get(ip) ?? []).filter((t) => t > hour);
+    if (hits.length >= n) throw new d.HttpError(429, "too many requests from this address, try later");
+    hits.push(now()); ipHits.set(ip, hits);
+    if (ipHits.size > 50_000) ipHits.clear();
+  };
+
+  async function agentBundle(agent: number, day: number): Promise<Bundle | null> {
+    const r = await d.pg.one<{ trades: string[]; root: string; message: string; signature: string; public_key: string; wallets: string[] }>(
+      `select a.trades, a.root, a.message, a.signature, a.public_key, o.wallets from mine.agent_days a
+        join mine.outside_agents o on o.agent_id = a.agent_id where a.agent_id = ? and a.day = ?`, agent, day);
+    return r ? { agent, day: dayText(day), public_key: r.public_key, trades: r.trades, root: r.root, message: r.message, signature: r.signature,
+      wallets: (r.wallets ?? []).map((w) => w.toLowerCase()) } : null;
+  }
+  async function bundle(kind: Kind, subject: number, day: number): Promise<Bundle | null> {
+    const b = kind === "fly" ? await d.flyBundle(subject, day) : await agentBundle(subject, day);
+    if (!b) return null;
+    if (kind === "agent") return b;
+    // only what a validator needs (attest also carries the proof and anchor), and the fly's wallet
+    const w = d.flyWallet ? (await d.flyWallet(subject).catch(() => null))?.toLowerCase() : null;
+    return { fly: subject, day: b.day, public_key: b.public_key, trades: b.trades, root: b.root, message: b.message, signature: b.signature,
+      ...(w && /^0x[0-9a-f]{40}$/.test(w) ? { wallets: [w] } : {}) };
+  }
+
+  // a fly's bundle is made by signing (quantum.attest): the public day view reuses one for 10 minutes
+  const bundleCache = new Map<string, { at: number; b: Bundle | null }>();
+  async function cachedBundle(kind: Kind, subject: number, day: number) {
+    const k = `${kind}:${subject}:${day}`, hit = bundleCache.get(k);
+    if (hit && now() - hit.at < 10 * 60_000) return hit.b;
+    const b = await bundle(kind, subject, day);
+    if (bundleCache.size > 5_000) bundleCache.clear();
+    bundleCache.set(k, { at: now(), b });
+    return b;
+  }
+
+  /** Tasks for every signed fly-day that has none yet (agents' are made when they submit). */
+  async function makeTasks(): Promise<number> {
+    return d.pg.run(`insert into mine.validation_tasks (kind, subject, day) select 'fly', q.fly, q.day from mine.quantum_days q
+      where not exists (select 1 from mine.validation_tasks t where t.kind = 'fly' and t.subject = q.fly and t.day = q.day) on conflict do nothing`);
+  }
+
+  async function claim(req: IncomingMessage, body: any) {
+    const miner = d.miner(req), wallet = walletOfMiner(miner), ip = d.ip(req);
+    const max = Math.max(1, Math.min(8, Number(body?.max ?? 4) || 4));
+    const left = await capsLeft(wallet, ip);
+    const room = Math.min(max, left.wallet - held(wallet), left.ip);
+    const jobs: any[] = [];
+    let size = 0;               // agents' days can be MBs: a claim stops at ~4 MB of bundles (always at least one)
+    if (room > 0) {
+      const rows = await d.pg.all<{ id: number; kind: Kind; subject: number; day: number; n: number }>(`select t.id, t.kind, t.subject, t.day,
+          (select count(*)::int from mine.validation_verdicts v where v.task_id = t.id) as n
+        from mine.validation_tasks t where t.status = 'open'
+          and not exists (select 1 from mine.validation_verdicts v where v.task_id = t.id and v.wallet = ?)
+        order by random() limit 40`, wallet);
+      for (const r of rows) {
+        if (jobs.length >= room) break;
+        const m = live(r.id);
+        if (m.has(wallet) || r.n + m.size >= PER_TASK) continue;
+        const b = await bundle(r.kind, r.subject, r.day);
+        if (!b) continue;
+        const bytes = b.trades.reduce((a, l) => a + l.length + 3, 0) + b.signature.length + b.public_key.length;
+        if (jobs.length && size + bytes > 4_000_000) break;
+        size += bytes;
+        m.set(wallet, now() + 15 * 60_000);
+        inflight.set(r.id, m);
+        jobs.push({ kind: "bundle", task: r.id, bundle: b });
+      }
+    }
+    const sign = await signJob(wallet, String(body?.key ?? "").toLowerCase());
+    if (sign) jobs.push(sign);
+    return { jobs };
+  }
+
+  async function submit(req: IncomingMessage, body: any) {
+    const miner = d.miner(req), wallet = walletOfMiner(miner), ip = d.ip(req);
+    const task = Number(body?.task);
+    if (!Number.isSafeInteger(task)) throw new d.HttpError(400, "task");
+    const m = live(task);
+    const row = await d.pg.one<{ status: string; n: number }>(
+      "select status, (select count(*)::int from mine.validation_verdicts v where v.task_id = t.id) as n from mine.validation_tasks t where id = ?", task);
+    if (!row || row.status !== "open") throw new d.HttpError(409, "this task is already settled");
+    if (!m.has(wallet) && !(now() - bootAt < 20 * 60_000 && row.n + m.size < PER_TASK))
+      throw new d.HttpError(409, "this task isn't assigned to your wallet (or the assignment expired)");
+    const left = await capsLeft(wallet, ip);
+    if (left.wallet <= 0 || left.ip <= 0) throw new d.HttpError(429, "today's validation cap for this wallet or network is reached");
+    const client = Math.max(1, Math.min(99, Number(body?.v) | 0 || 1));
+    await d.pg.run(`insert into mine.validation_verdicts (task_id, wallet, miner, ok, reason, checked, unverified, ip, client) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      on conflict do nothing`, task, wallet, miner, body?.ok === true, String(body?.reason ?? "").slice(0, 200),
+      Math.max(0, Math.min(1e6, Number(body?.checked) | 0)), Math.max(0, Math.min(1e6, Number(body?.unverified) | 0)), ip, client);
+    m.delete(wallet);
+    const k = `${today()}:${ip}`;
+    if (!ipCount.has(k)) for (const old of ipCount.keys()) if (!old.startsWith(`${today()}:`)) ipCount.delete(old);
+    ipCount.set(k, (ipCount.get(k) ?? 0) + 1);
+    const n = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.validation_verdicts where task_id = ?", task))?.n ?? 0;
+    if (n >= PER_TASK) await settle(task);
+    return { status: "received" };
+  }
+
+  /**
+   * The server checks the bundle itself; verdicts that match it are correct and earn, the others count as wrong. A
+   * disagreement over a transaction's on-chain status (one side saw it fail, the other couldn't find it: different
+   * RPCs) is neither paid nor counted as wrong, so a flaky RPC never zeroes an honest validator's day.
+   * `alone`: nobody finished it in 2 days; the server settles it and still pays the verdicts it got.
+   */
+  async function settle(task: number, alone = false) {
+    const t = await d.pg.one<{ kind: Kind; subject: number; day: number; status: string }>("select kind, subject, day, status from mine.validation_tasks where id = ?", task);
+    if (!t || t.status !== "open") return;
+    const b = await bundle(t.kind, t.subject, t.day);
+    const v = b ? await checkBundle(b, d.lookup) : { ok: false, reason: "bundle missing", checked: 0, unverified: 0 };
+    const changed = await d.pg.run(`update mine.validation_tasks set status = ?, reason = ?, settled_at = now() where id = ? and status = 'open'`,
+      v.ok ? "valid" : "invalid", alone ? `${v.reason} (server alone: not enough validators)` : v.reason, task);
+    if (!changed) return;
+    const verdicts = await d.pg.all<{ wallet: string; miner: string; ok: boolean; reason: string | null; at: Date; client: number | null }>(
+      "select wallet, miner, ok, reason, at, client from mine.validation_verdicts where task_id = ?", task);
+    const chain = (r: string | null) => /failed on chain/.test(r ?? "");
+    const caught: string[] = [];
+    for (const x of verdicts) {
+      const correct = x.ok === v.ok;
+      // a flaky RPC, or a sender mismatch a page older than checker v2 couldn't see: neither paid nor counted wrong
+      const excused = !correct && (chain(v.reason) || chain(x.reason) || (!!v.fraud && (x.client ?? 1) < CHECKER_VERSION));
+      await d.pg.run("update mine.validation_verdicts set correct = ? where task_id = ? and wallet = ?", excused ? null : correct, task, x.wallet);
+      if (!excused) d.credit(x.miner, new Date(x.at).toISOString().slice(0, 10), correct ? units.bundle : 0, correct);
+      if (correct && !v.ok) caught.push(x.wallet);
+    }
+    inflight.delete(task);
+    if (t.kind !== "agent" || !b) return;
+    if (!v.ok) {
+      await mark(t.subject, t.day, v.fraud ? "fraud" : "invalid", v.reason);
+      if (v.fraud) await slash(t.subject, t.day, v.reason, caught);
+    } else await completeness(t.subject, t.day, b).catch((e) => console.error("validate completeness:", e instanceof Error ? e.message : e));
+  }
+
+  // ---- consequences: marks, the bond, completeness ----
+
+  /** A credit on a wallet's mine balance (a 'payout' ledger row, as the server's balanceOf counts it), in the caller's tx. */
+  const payout = (q: Pick<Pg, "run">, wallet: string, wei: bigint, ref: string, month: string) =>
+    q.run("insert into mine.ledger (wallet, order_id, kind, amount_wei, month, at, ref) values (?, null, 'payout', ?, ?, ?, ?)",
+      checksumAddress(wallet), wei.toString(), month, now(), ref);   // the ledger keys wallets checksummed, as balanceOf reads them
+
+  /** A public mark (agentView), later written to the Reputation Registry by the keeper (postMarks). */
+  async function mark(agent: number, day: number | null, kind: "invalid" | "fraud", reason: string) {
+    await d.pg.run(`insert into mine.agent_marks (agent_id, day, kind, reason) values (?, ?, ?, ?) on conflict do nothing`,
+      agent, day, kind, reason.slice(0, 300));
+  }
+
+  /** The bond back to the wallet that posted it (the agent changed owner), in one locked step. */
+  async function returnBond(agent: number, why: string) {
+    await d.pg.tx(async (q) => {
+      const r = await q.one<{ bond_wei: string; bond_owner: string | null; owner: string; bonds_posted: number }>(
+        "select bond_wei, bond_owner, owner, bonds_posted from mine.outside_agents where agent_id = ? for update", agent);
+      const back = BigInt(r?.bond_wei || "0");
+      if (!r || back <= 0n) return;
+      await q.run("update mine.outside_agents set bond_wei = '0' where agent_id = ?", agent);
+      await payout(q, r.bond_owner ?? r.owner, back, `agentbond-return:${agent}:${r.bonds_posted}:${why}`, new Date(now()).toISOString().slice(0, 7));
+    });
+  }
+
+  /** Proven fraud: the whole bond to whoever caught it (split evenly, the rest to the first), and a 90-day ban. */
+  async function slash(agent: number, day: number | null, reason: string, to: string[]) {
+    const month = new Date(now()).toISOString().slice(0, 7);
+    await d.pg.tx(async (q) => {
+      const a = await q.one<{ bond_wei: string }>("select bond_wei from mine.outside_agents where agent_id = ? for update", agent);
+      if (!a) return;
+      const bond = BigInt(a.bond_wei || "0");
+      const who = [...new Set(to.map((w) => w.toLowerCase()))].filter((w) => /^0x[0-9a-f]{40}$/.test(w));
+      const paid: { wallet: string; wei: string }[] = [];
+      if (bond > 0n && who.length) {
+        const each = bond / BigInt(who.length);
+        for (const [i, w] of who.entries()) {
+          const wei = i === 0 ? bond - each * BigInt(who.length - 1) : each;
+          if (wei > 0n) paid.push({ wallet: w, wei: wei.toString() });
+        }
+      }
+      await q.run("update mine.outside_agents set bond_wei = '0', banned_until = ? where agent_id = ?",
+        new Date(now() + 90 * DAY_MS).toISOString(), agent);
+      await q.run(`insert into mine.agent_marks (agent_id, day, kind, reason, slashed_wei, paid) values (?, ?, 'fraud', ?, ?, ?::text::jsonb)
+        on conflict (agent_id, day, kind) do update set slashed_wei = excluded.slashed_wei, paid = excluded.paid`,
+        agent, day, reason.slice(0, 300), bond.toString(), JSON.stringify(paid));
+      // credited after the row is locked and zeroed: a bond is paid out once
+      for (const p of paid) await payout(q, p.wallet, BigInt(p.wei), `agentbond-reward:${agent}:${day ?? "x"}:${p.wallet}`, month);
+    });
+  }
+
+  /**
+   * Token transfers the agent's wallets sent on Robinhood Chain that day, left out of its log: "incomplete" (public).
+   * What was checked is kept with the result (ERC-8547 completeness report: source, interval, wallets, rules,
+   * exclusions, evidence, missing); a source that couldn't be read is kept as evidence "unavailable" (completeness unknown).
+   */
+  async function completeness(agent: number, day: number, b: Bundle) {
+    if (!d.activity || !b.wallets?.length) return;
+    const sent = await d.activity(b.wallets, day);
+    const logged = new Set(b.trades.map((l) => (l.split("|")[6] ?? "").toLowerCase()));
+    const missing = sent ? [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
+    const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
+      wallets: b.wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[] };
+    const row = sent
+      ? { ...scope, evidence: "available", missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
+      : { ...scope, evidence: "unavailable" };
+    await d.pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = 'agent' and subject = ? and day = ?",
+      JSON.stringify(row), agent, day);
+  }
+
+  /** Marks not yet on chain: giveFeedback(agentId, 0, 0, "pq-log-v1", kind, endpoint, uri, hash) from the keeper. */
+  async function postMarks() {
+    if (!d.anchor || !d.reputation) return;
+    const rows = await d.pg.all<{ id: number; agent_id: number; day: number | null; kind: string; reason: string }>(
+      "select id, agent_id, day, kind, reason from mine.agent_marks where tx is null order by id limit 5");
+    for (const r of rows) {
+      const url = `${d.publicUrl ?? ""}/api/validate/agents/${r.agent_id}${r.day != null ? `/days/${dayText(r.day)}` : ""}`;
+      const hash = hex(keccak_256(new TextEncoder().encode(`${r.kind}|${r.agent_id}|${r.day ?? ""}|${r.reason}`)));
+      const tx = await d.anchor.send(d.reputation, feedbackData(r.agent_id, 0n, "pq-log-v1", r.kind, url, url, hash));
+      await d.pg.run("update mine.agent_marks set tx = ? where id = ?", tx, r.id);
+    }
+  }
+
+  /** Tasks nobody finished within 2 days: the server settles them alone (the verdicts it got are still paid). */
+  async function settleStale() {
+    const stale = await d.pg.all<{ id: number }>("select id from mine.validation_tasks where status = 'open' and made_at < now() - interval '2 days' limit 50");
+    for (const s of stale) await settle(s.id, true);
+  }
+
+  // ---- the day: a tree over its valid logs, signed by validators, anchored with a quorum ----
+
+  /** The messages of a day's valid logs, in tree order (an agent's stored signature and key come along). */
+  async function validMessages(day: number) {
+    return d.pg.all<{ kind: Kind; subject: number; message: string; signature: string | null; public_key: string | null }>(`select t.kind, t.subject,
+        coalesce(q.message, a.message) as message, a.signature, a.public_key
+      from mine.validation_tasks t
+        left join mine.quantum_days q on t.kind = 'fly' and q.fly = t.subject and q.day = t.day
+        left join mine.agent_days a on t.kind = 'agent' and a.agent_id = t.subject and a.day = t.day
+      where t.day = ? and t.status = 'valid' order by ${KIND_ORDER}`, day);
+  }
+
+  /**
+   * A day's valid attestations in tree order, with signatures: an agent's as it sent it, a fly's re-made by its key
+   * (deterministic ML-DSA, so the same bytes every time). pq-leaf-v2 days commit to them.
+   */
+  async function validAttestations(day: number) {
+    const out: { kind: Kind; subject: number; message: string; signature: string; public_key: string }[] = [];
+    for (const m of await validMessages(day)) {
+      if (m.kind === "agent") { out.push({ kind: m.kind, subject: m.subject, message: m.message, signature: m.signature ?? "", public_key: m.public_key ?? "" }); continue; }
+      const b = await d.flyBundle(m.subject, day);
+      if (!b || b.message !== m.message) throw new Error(`fly ${m.subject} day ${day}: no attestation to match its message`);
+      out.push({ kind: m.kind, subject: m.subject, message: m.message, signature: b.signature, public_key: b.public_key });
+    }
+    return out;
+  }
+
+  /**
+   * Days past their window (outside agents send day D until D+1 ends), whose flies are signed (quantum_anchors has the
+   * day) and whose tasks are all settled: their tree is made once, over the valid logs only.
+   */
+  async function closeDays(): Promise<number> {
+    const open = await d.pg.all<{ day: number }>(`select distinct t.day from mine.validation_tasks t
+      where t.day <= ? and not exists (select 1 from mine.validated_days v where v.day = t.day)
+        and exists (select 1 from mine.quantum_anchors a where a.day = t.day)
+        and not exists (select 1 from mine.quantum_days q where q.day = t.day
+          and not exists (select 1 from mine.validation_tasks x where x.kind = 'fly' and x.subject = q.fly and x.day = q.day))
+        and not exists (select 1 from mine.validation_tasks o where o.day = t.day and o.status = 'open')
+      order by t.day limit 10`, todayNum() - 2);
+    let made = 0;
+    for (const { day } of open) {
+      const msgs = await validAttestations(day).catch((e) => { console.error("validate close:", e instanceof Error ? e.message : e); return []; });
+      if (!msgs.length || msgs.some((m) => !m.message || !m.signature)) continue;
+      const leaves = msgs.map((m) => ({ kind: m.kind, subject: m.subject, leaf: validatedLeaf(day, m.message, m.signature) }));
+      const root = hex(merkle(leaves.map((l) => bytes(l.leaf))).root);
+      made += await d.pg.run("insert into mine.validated_days (day, root, agents, leaves) values (?, ?, ?, ?::text::jsonb) on conflict do nothing",
+        day, root, leaves.length, JSON.stringify(leaves));
+    }
+    return made;
+  }
+
+  const readyDays = () => d.pg.all<{ day: number; root: string; agents: number }>(
+    "select day, root, agents from mine.validated_days where tx is null and note is null order by day limit 3");
+
+  async function signJob(wallet: string, key: string) {
+    if (!d.anchor || !/^0x[0-9a-f]{40}$/.test(key)) return null;
+    if ((await d.anchor.walletOfValidator(key).catch(() => null))?.toLowerCase() !== wallet) return null;
+    for (const day of await readyDays()) {
+      if (await d.pg.one("select 1 from mine.anchor_signatures where day = ? and wallet = ?", day.day, wallet)) continue;
+      // the signer recomputes the root itself; on a pq-leaf-v2 day it also checks every signature it commits to
+      const atts = await validAttestations(day.day);
+      const messages = atts.map((r) => r.message);
+      const v2 = leafFormatOf(day.day) === "pq-leaf-v2";
+      return { kind: "sign", day: day.day, date: dayText(day.day), root: day.root, agents: day.agents, messages, leaf_format: leafFormatOf(day.day),
+        ...(v2 ? { signatures: atts.map((r) => r.signature), public_keys: atts.map((r) => r.public_key) } : {}),
+        contract: d.anchor.contract, chainId: d.anchor.chainId };
+    }
+    return null;
+  }
+
+  async function sign(req: IncomingMessage, body: any) {
+    if (!d.anchor) throw new d.HttpError(503, "anchoring isn't switched on");
+    const miner = d.miner(req), wallet = walletOfMiner(miner);
+    const day = Number(body?.day), key = String(body?.key ?? "").toLowerCase(), sig = String(body?.signature ?? "");
+    const a = (await readyDays()).find((x) => x.day === day);
+    if (!a) throw new d.HttpError(409, "that day isn't waiting for signatures");
+    const digest = anchorDigest(d.anchor.chainId, d.anchor.contract, a.day, a.root, a.agents);
+    if (recoverKey(digest, sig) !== key) throw new d.HttpError(400, "the signature isn't by that key over this day's root");
+    if ((await d.anchor.walletOfValidator(key))?.toLowerCase() !== wallet) throw new d.HttpError(403, "that key isn't a registered validator of your wallet");
+    await d.pg.run(`insert into mine.anchor_signatures (day, key, wallet, miner, root, signature) values (?, ?, ?, ?, ?, ?) on conflict do nothing`,
+      a.day, key, wallet, miner, a.root, sig);
+    // the signature is stored either way; a send that fails is retried by the next tick
+    await tryAnchor(a.day).catch((e) => console.error("validate anchor:", e instanceof Error ? e.message : e));
+    return { status: "received" };
+  }
+
+  const anchoring = new Set<number>();      // a day being sent: the tick and a signature can't both send it
+  async function tryAnchor(day: number) {
+    if (!d.anchor || anchoring.has(day)) return;
+    anchoring.add(day);
+    try { await anchorNow(day); } finally { anchoring.delete(day); }
+  }
+  async function anchorNow(day: number) {
+    if (!d.anchor) return;
+    const a = await d.pg.one<{ root: string; agents: number; tx: string | null }>("select root, agents, tx from mine.validated_days where day = ?", day);
+    if (!a || a.tx) return;
+    // anyone holding a quorum of signatures may anchor a day: if the chain already has one, record it, never resend
+    const onChain = (await d.anchor.rootOf(day)).toLowerCase();
+    if (!/^0x0*$/.test(onChain)) {
+      await d.pg.run("update mine.validated_days set note = ?, posted_at = now() where day = ?",
+        onChain === a.root ? "anchored by another submitter" : `another root is on chain: ${onChain}`, day);
+      if (onChain !== a.root) console.error(`validate: day ${day} has another root on chain (${onChain}); set aside`);
+      return;
+    }
+    const q = await d.anchor.quorum();
+    const sigs = await d.pg.all<{ key: string; wallet: string; miner: string; signature: string; at: Date }>(
+      "select key, wallet, miner, signature, at from mine.anchor_signatures where day = ? and root = ? order by at", day, a.root);
+    const counting: typeof sigs = [];
+    for (const s of sigs) if ((await d.anchor.walletOfValidator(s.key).catch(() => null))?.toLowerCase() === s.wallet) counting.push(s);
+    if (counting.length < q) return;
+    const tx = await d.anchor.send(d.anchor.contract, anchorDayData(day, a.root, a.agents, counting.map((s) => s.signature)));
+    await d.pg.run("update mine.validated_days set tx = ?, posted_at = now() where day = ?", tx, day);
+    for (const s of counting) d.credit(s.miner, new Date(s.at).toISOString().slice(0, 10), units.sign, true);
+  }
+
+  // ---- outside agents ----
+
+  const agentId = (v: unknown) => {
+    const n = Number(v);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 2 ** 31 - 1) throw new d.HttpError(400, "agent_id is the agent's ERC-8004 id");
+    return n;
+  };
+
+  /** Registers an outside agent (or refreshes its key): owner and file from the Identity Registry, key from the file. */
+  async function registerAgent(req: IncomingMessage, body: any) {
+    if (!d.registry) throw new d.HttpError(503, "outside agents aren't switched on");
+    limit(d.ip(req), 20);
+    const id = agentId(body?.agent_id);
+    const known = await d.pg.one<{ refreshed_at: Date }>("select refreshed_at from mine.outside_agents where agent_id = ?", id);
+    if (known && now() - new Date(known.refreshed_at).getTime() < 10 * 60_000) throw new d.HttpError(429, "this agent was refreshed in the last 10 minutes");
+    const owner = await d.registry.owner(id).catch(() => null);
+    if (!owner) throw new d.HttpError(404, "no such agent in the ERC-8004 Identity Registry on Robinhood Chain");
+    const uri = await d.registry.uri(id).catch(() => null);
+    if (!uri) throw new d.HttpError(400, "the agent has no registration file (agentURI)");
+    const file = await d.registry.file(uri).catch((e) => { throw new d.HttpError(400, `the agent file couldn't be read: ${e instanceof Error ? e.message : e}`); });
+    const q = file?.postQuantum ?? file?.quantum;   // ERC-8547 names it postQuantum, the first SDK wrote quantum: both read
+    const pk = typeof q?.publicKey === "string" ? q.publicKey.toLowerCase() : "";
+    if (q?.alg !== "ML-DSA-65" || !/^0x[0-9a-f]+$/.test(pk) || (pk.length - 2) / 2 !== ML_DSA65_PUBLIC)
+      throw new d.HttpError(400, 'the agent file needs "postQuantum": {"alg": "ML-DSA-65", "publicKey": "0x..."} (1952-byte key; the SDK makes it)');
+    // the wallets its transactions must involve: owner, agentWallet, and the file's own list (only the owner sets it)
+    const aw = await d.registry.agentWallet?.(id).catch(() => null);
+    const listed = Array.isArray(q?.wallets) ? q.wallets.filter((w: unknown) => typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w)) : [];
+    const wallets = [...new Set([owner, aw, ...listed].filter((w): w is string => !!w && !/^0x0{40}$/i.test(w)).map((w) => w.toLowerCase()))].slice(0, 20);
+    const freeUntil = new Date(now() + (d.fee?.freeDays ?? 30) * DAY_MS).toISOString();
+    await d.pg.run(`insert into mine.outside_agents (agent_id, owner, public_key, uri, free_until, wallets) values (?, ?, ?, ?, ?, ?::text::jsonb)
+      on conflict (agent_id) do update set owner = excluded.owner, public_key = excluded.public_key, uri = excluded.uri,
+        wallets = excluded.wallets, refreshed_at = now()`,
+      id, owner, pk, uri.slice(0, 2000), freeUntil, JSON.stringify(wallets));
+    return agentView(id);
+  }
+
+  async function agentView(id: number) {
+    const a = await d.pg.one<{ owner: string; public_key: string; uri: string; registered_at: Date; free_until: Date; wallets: string[];
+      bond_wei: string; banned_until: Date | null }>(
+      "select owner, public_key, uri, registered_at, free_until, wallets, bond_wei, banned_until from mine.outside_agents where agent_id = ?", id);
+    if (!a) throw new d.HttpError(404, "this agent isn't registered here: POST /api/validate/agents {agent_id}");
+    const marks = await d.pg.all<{ day: number | null; kind: string; reason: string; slashed_wei: string; paid: unknown; tx: string | null; made_at: Date }>(
+      "select day, kind, reason, slashed_wei, paid, tx, made_at from mine.agent_marks where agent_id = ? order by made_at desc limit 100", id);
+    const days = await d.pg.all<{ day: number; trades: number; fee_wei: string; status: string | null; tx: string | null; reason: string | null; incomplete: any }>(`select a.day,
+        jsonb_array_length(a.trades) as trades, a.fee_wei, t.status, v.tx, t.reason, t.incomplete
+      from mine.agent_days a left join mine.validation_tasks t on t.kind = 'agent' and t.subject = a.agent_id and t.day = a.day
+        left join mine.validated_days v on v.day = a.day
+      where a.agent_id = ? order by a.day desc limit 60`, id);
+    return {
+      agent_id: id, owner: a.owner, public_key: a.public_key, uri: a.uri, registered_at: a.registered_at, free_until: a.free_until,
+      fee_flyai_per_day: d.fee ? Number(d.fee.wei / 10n ** 15n) / 1000 : 0,
+      wallets: a.wallets, bond_wei: a.bond_wei, bond_required_wei: (d.bond?.wei ?? 0n).toString(),
+      banned_until: a.banned_until && new Date(a.banned_until).getTime() > now() ? a.banned_until : null,
+      record: { invalid_days: marks.filter((m) => m.kind === "invalid").length, fraud: marks.filter((m) => m.kind === "fraud").length,
+        incomplete_days: days.filter((x) => (x.incomplete?.missing ?? 0) > 0).length },
+      marks: marks.map((m) => ({ day: m.day != null ? dayText(m.day) : null, kind: m.kind, reason: m.reason, slashed_wei: m.slashed_wei, paid: m.paid,
+        reputation_tx: m.tx, at: m.made_at })),
+      days: days.map((x) => ({ day: dayText(x.day), trades: x.trades, status: x.status ?? "open", reason: x.status === "invalid" ? x.reason : null,
+        incomplete: x.incomplete?.missing ? x.incomplete : null, anchored_tx: x.tx, fee_wei: x.fee_wei })),
+    };
+  }
+
+  /** An outside agent's signed day: checked (signature, message, lines -> root) before it is taken; the fee, then a task. */
+  async function submitDay(req: IncomingMessage, id: number, body: any) {
+    limit(d.ip(req), 30);
+    const a = await d.pg.one<{ owner: string; public_key: string; free_until: Date; bond_wei: string; bonds_posted: number; banned_until: Date | null }>(
+      "select owner, public_key, free_until, bond_wei, bonds_posted, banned_until from mine.outside_agents where agent_id = ?", id);
+    if (!a) throw new d.HttpError(404, "register the agent first: POST /api/validate/agents {agent_id}");
+    // the agent changed hands since it registered (an ERC-8004 identity is a token): the old owner's bond goes back to
+    // whoever posted it, and the new owner registers again, with its own key, wallets and bond (the user, 12-06)
+    const ownerNow = d.registry ? await d.registry.owner(id).catch(() => null) : null;
+    if (ownerNow && ownerNow.toLowerCase() !== a.owner.toLowerCase()) {
+      await returnBond(id, "owner-change");
+      await d.pg.run("update mine.outside_agents set owner = ?, refreshed_at = ? where agent_id = ?", ownerNow, new Date(0).toISOString(), id);
+      throw new d.HttpError(409, "this agent changed owner: the new owner registers it again (POST /api/validate/agents) with its own key; the previous owner's bond went back to them");
+    }
+    if (a.banned_until && new Date(a.banned_until).getTime() > now())
+      throw new d.HttpError(403, `this agent is banned until ${new Date(a.banned_until).toISOString().slice(0, 10)} for proven fraud (see its marks)`);
+    const day = dayNum(String(body?.day ?? ""));
+    if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD (UTC)");
+    if (day >= todayNum()) throw new d.HttpError(400, "only a finished UTC day can be sent");
+    if (day < todayNum() - 1) throw new d.HttpError(400, "too late: a day can be sent until the end of the next UTC day");
+    const trades = body?.trades;
+    if (!Array.isArray(trades) || trades.length > 5000) throw new d.HttpError(400, "trades: up to 5000 lines");
+    const b: Bundle = { agent: id, day: dayText(day), public_key: a.public_key, trades: trades.map(String), root: String(body?.root ?? "").toLowerCase(),
+      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase() };
+    if (!/^0x[0-9a-f]{64}$/.test(b.root)) throw new d.HttpError(400, "root is 0x + 64 hex");
+    const v = await checkBundle(b, null);   // signature, canonical message and root here; the chain is the validators' part
+    if (!v.ok) throw new d.HttpError(400, `rejected: ${v.reason}`);
+    if (await d.pg.one("select 1 from mine.agent_days where agent_id = ? and day = ?", id, day)) throw new d.HttpError(409, "this day was already sent (a day is sent once)");
+    // the bond, from the owner's mine balance with the first day AFTER the free month (the user, 12-06: "drop the bond"
+    // during the free month so trying it costs nothing), and again after it was returned or slashed
+    const freeMonth = now() <= new Date(a.free_until).getTime();
+    if (d.bond && d.bond.wei > 0n && !freeMonth && BigInt(a.bond_wei || "0") < d.bond.wei) {
+      const need = d.bond.wei - BigInt(a.bond_wei || "0"), n = a.bonds_posted + 1;
+      if (!(await d.bond.charge(a.owner, need, `agentbond:${id}:${n}`, dayText(day).slice(0, 7))))
+        throw new d.HttpError(402, `post the bond first: the owner's mine balance needs ${Number(need / 10n ** 15n) / 1000} $FLYAI (returned on request, lost only on proven fraud)`);
+      await d.pg.run("update mine.outside_agents set bond_wei = ?, bonds_posted = ?, bond_owner = ? where agent_id = ?", d.bond.wei.toString(), n, a.owner, id);
+    }
+    let fee = 0n;
+    if (d.fee && d.fee.wei > 0n && now() > new Date(a.free_until).getTime()) {
+      fee = d.fee.wei;
+      if (!(await d.fee.charge(a.owner, fee, `agentfee:${id}:${day}`, dayText(day).slice(0, 7))))
+        throw new d.HttpError(402, `the free month is over: the owner's mine balance needs ${Number(fee / 10n ** 15n) / 1000} $FLYAI per logged day`);
+    }
+    const leaf = messageLeaf(b.message);
+    await d.pg.tx(async (q) => {
+      await q.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei)
+        values (?, ?, ?::text::jsonb, ?, ?, ?, ?, ?, ?)`, id, day, JSON.stringify(b.trades), b.root, b.message, b.signature, a.public_key, leaf, fee.toString());
+      await q.run("insert into mine.validation_tasks (kind, subject, day) values ('agent', ?, ?) on conflict do nothing", id, day);
+    });
+    return { status: "received", day: b.day, leaf, fee_wei: fee.toString() };
+  }
+
+  /**
+   * A second signed log for a day the agent already sent here, with a different root: the agent's own key signed two
+   * versions of one day, which no honest agent does. Proven fraud: the bond goes to the signed-in wallet that sent it.
+   */
+  async function evidence(req: IncomingMessage, id: number, body: any) {
+    limit(d.ip(req), 20);
+    const reporter = d.session ? await d.session(req) : null;
+    if (!reporter) throw new d.HttpError(401, "sign in with the wallet that should receive the bond");
+    const day = dayNum(String(body?.day ?? ""));
+    if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD (UTC)");
+    const kept = await d.pg.one<{ root: string; public_key: string }>("select root, public_key from mine.agent_days where agent_id = ? and day = ?", id, day);
+    if (!kept) throw new d.HttpError(404, "this agent sent no log here for that day");
+    const trades = Array.isArray(body?.trades) ? body.trades.map(String).slice(0, 5000) : null;
+    if (!trades) throw new d.HttpError(400, "trades: the other log's lines");
+    const b: Bundle = { agent: id, day: dayText(day), public_key: kept.public_key, trades, root: String(body?.root ?? "").toLowerCase(),
+      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase() };
+    if (b.root === kept.root.toLowerCase()) throw new d.HttpError(400, "that's the same log (same root)");
+    const v = await checkBundle(b, null);
+    if (!v.ok || b.message !== canonicalMessage({ agent: id, day: b.day, trades: b.trades.length, root: b.root }))
+      throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
+    if (await d.pg.one("select 1 from mine.agent_marks where agent_id = ? and day = ? and kind = 'fraud'", id, day))
+      throw new d.HttpError(409, "this day's fraud is already proven");
+    await slash(id, day, `signed two different logs for ${b.day} (roots ${kept.root} and ${b.root})`, [reporter]);
+    return { status: "proven", agent_id: id, day: b.day };
+  }
+
+  /** The owner takes the bond back: nothing of the agent's may be open, and its last day must be a week old. */
+  async function unbond(req: IncomingMessage, id: number) {
+    const who = d.session ? await d.session(req) : null;
+    const a = await d.pg.one<{ owner: string; bond_wei: string; bonds_posted: number; bond_owner: string | null }>(
+      "select owner, bond_wei, bonds_posted, bond_owner from mine.outside_agents where agent_id = ?", id);
+    if (!a) throw new d.HttpError(404, "this agent isn't registered here");
+    const poster = a.bond_owner ?? a.owner;            // the bond goes back to whoever posted it, even after a transfer
+    if (!who || who.toLowerCase() !== poster.toLowerCase()) throw new d.HttpError(403, "sign in with the wallet that posted the bond");
+    if (await d.pg.one("select 1 from mine.validation_tasks where kind = 'agent' and subject = ? and status = 'open'", id))
+      throw new d.HttpError(409, "a day of this agent is still being checked");
+    const last = await d.pg.one<{ day: number | null }>("select max(day) as day from mine.agent_days where agent_id = ?", id);
+    if (last?.day != null && last.day > todayNum() - 8) throw new d.HttpError(409, "the bond comes back a week after the agent's last logged day");
+    let back = 0n;
+    await d.pg.tx(async (q) => {
+      const r = await q.one<{ bond_wei: string }>("select bond_wei from mine.outside_agents where agent_id = ? for update", id);
+      back = BigInt(r?.bond_wei || "0");
+      if (back <= 0n) return;
+      await q.run("update mine.outside_agents set bond_wei = '0' where agent_id = ?", id);
+      await payout(q, poster, back, `agentbond-return:${id}:${a.bonds_posted}`, new Date(now()).toISOString().slice(0, 7));
+    });
+    if (back <= 0n) throw new d.HttpError(409, "there is no bond to return");
+    return { status: "returned", wei: back.toString() };
+  }
+
+  /** One log's bundle, its validation and its proof into the anchored day root. */
+  async function dayView(kind: Kind, id: number, day: number) {
+    const b = await cachedBundle(kind, id, day);
+    if (!b) throw new d.HttpError(404, "no signed log for that day");
+    const t = await d.pg.one<{ id: number; status: string; reason: string | null; incomplete: any }>("select id, status, reason, incomplete from mine.validation_tasks where kind = ? and subject = ? and day = ?", kind, id, day);
+    // the key that signs for this agent today (a fly's key is fixed; an agent's comes from its file, as last registered)
+    const keyNow = kind === "agent"
+      ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
+      : b.public_key;
+    const verdicts = t ? (await d.pg.one<{ n: number; ok: number }>("select count(*)::int as n, count(*) filter (where ok)::int as ok from mine.validation_verdicts where task_id = ?", t.id)) : null;
+    const v = await d.pg.one<{ root: string; agents: number; leaves: { kind: Kind; subject: number; leaf: string }[]; tx: string | null; posted_at: Date | null; note: string | null }>(
+      "select root, agents, leaves, tx, posted_at, note from mine.validated_days where day = ?", day);
+    const stamp = (k: "logs" | "validated") => d.pg.one<{ status: string; height: number | null; block_time: Date | null }>(
+      "select status, height, block_time from mine.btc_stamps where kind = ? and day = ?", k, day).catch(() => undefined)
+      .then((x) => (x ? { ...x, ots: `/api/validate/btc/${k}/${dayText(day)}.txt.ots`, file: `/api/validate/btc/${k}/${dayText(day)}.txt` } : null));
+    // the validated tree (FlyLogRootsV2): pq-leaf-v2 from 2026-12-06, so its leaf commits to the signature too
+    const format = leafFormatOf(day);
+    const vLeaf = validatedLeaf(day, b.message, b.signature);
+    let vProof = null;
+    if (v) {
+      const i = v.leaves.findIndex((l) => l.kind === kind && l.subject === id);
+      if (i >= 0 && v.leaves[i].leaf === vLeaf) vProof = merkle(v.leaves.map((l) => bytes(l.leaf))).proof(i);
+    }
+    const validated = { leaf_format: format, leaf: vLeaf, root: v?.root ?? null, proof: vProof, in_day: vProof !== null, bitcoin: await stamp("validated"),
+      anchor: v?.tx || v?.note === "anchored by another submitter"
+        ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx, posted_at: v.posted_at, note: v.note } : null };
+    // a fly's top-level leaf/proof/day_root stay its FlyLogRoots (V1, pq-leaf-v1) tree, as before; an agent's are the
+    // validated tree's (it has no V1 tree)
+    const v1 = kind === "fly" ? await d.flyBundle(id, day) : null;
+    const top = v1
+      ? { leaf_format: "pq-leaf-v1", leaf: v1.leaf, day_root: v1.day_root ?? null, proof: v1.proof ?? null, in_day: !!v1.proof, bitcoin: await stamp("logs"),
+          anchor: v1.anchor ? { contract: v1.anchor.contract ?? null, chain_id: 4663, tx: v1.anchor.tx, posted_at: v1.anchor.posted_at, note: null } : null }
+      : { leaf_format: format, leaf: vLeaf, day_root: validated.root, proof: vProof, in_day: vProof !== null, bitcoin: validated.bitcoin, anchor: validated.anchor };
+    return {
+      ...b,
+      validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
+        incomplete: t?.incomplete?.missing ? t.incomplete : null },
+      // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
+      // and the key in force now (current authority)
+      completeness: completenessChecked(t?.incomplete)
+        ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0 } : null,
+      key_now: keyNow,
+      report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
+      ...top,
+      validated,
+    };
+  }
+
+  /**
+   * ERC-8547 report for one log: the six results apart (never one "verified"), the completeness check as it was run,
+   * and the validation status the registry response would reflect. Integrity is recomputed here (signature, canonical
+   * message, lines -> root). Attribution and action-/anchor-time authority stay "unknown": no ownership epochs yet, and
+   * the key comes from a registration file its owner can rewrite (no ERC-8373 binding yet).
+   */
+  async function report(kind: Kind, id: number, day: number): Promise<{ body: string; hash: string }> {
+    const b = await cachedBundle(kind, id, day);
+    if (!b) throw new d.HttpError(404, "no signed log for that day");
+    const t = await d.pg.one<{ status: string; reason: string | null; incomplete: any }>(
+      "select status, reason, incomplete from mine.validation_tasks where kind = ? and subject = ? and day = ?", kind, id, day);
+    const integrity = (await checkBundle(b, null)).ok;
+    const keyNow = kind === "agent"
+      ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
+      : b.public_key;
+    const c = t?.incomplete ?? null;
+    const checked = completenessChecked(c);
+    const body = reportJson({
+      agentRegistry: kind === "agent" ? `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}` : null, agentId: kind === "agent" ? id : null,
+      fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), requestHash: hex(keccak_256(new TextEncoder().encode(b.message))),
+      results: {
+        integrity: integrity ? "true" : "false",
+        completeness: checked ? (c.missing === 0 ? "true" : "false") : "unknown",
+        historicalAttribution: "unknown", actionTimeAuthority: "unknown", anchorTimeAuthority: "unknown",
+        currentAuthority: keyNow ? (keyNow.toLowerCase() === b.public_key.toLowerCase() ? "true" : "false") : "unknown",
+      },
+      // every check this server runs is the one kind (rows from before 12-07 named it in words)
+      completeness: c && c.source ? { source: COMPLETENESS_SOURCE, from: c.from, to: c.to, wallets: c.wallets ?? [], rules: c.rules, exclusions: c.exclusions ?? [],
+        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [] } : null,
+      validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
+    });
+    return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
+  }
+
+  async function stats() {
+    const [t, w, a, f] = await Promise.all([
+      d.pg.one<any>(`select count(*) filter (where status = 'open')::int as open, count(*) filter (where status = 'valid')::int as valid,
+        count(*) filter (where status = 'invalid')::int as invalid from mine.validation_tasks`),
+      d.pg.one<any>(`select count(distinct wallet)::int as validators_24h, count(*)::int as verdicts_24h,
+        count(*) filter (where correct)::int as correct_24h from mine.validation_verdicts where at > now() - interval '1 day'`),
+      d.pg.one<any>("select max(day) as day from mine.validated_days where tx is not null or note = 'anchored by another submitter'"),
+      d.pg.one<any>(`select (select count(*)::int from mine.outside_agents) as agents,
+        (select coalesce(sum(fee_wei::numeric), 0)::text from mine.agent_days where at >= date_trunc('month', now())) as fees_month_wei,
+        (select count(*)::int from mine.agent_marks where kind = 'invalid') as invalid_marks,
+        (select count(*)::int from mine.agent_marks where kind = 'fraud') as fraud_marks,
+        (select coalesce(sum(slashed_wei::numeric), 0)::text from mine.agent_marks where kind = 'fraud' and paid = '[]'::jsonb) as slashed_unpaid_wei`),
+    ]);
+    return { only: !!d.only, tasks: t, last_24h: w, last_validated_day: a?.day != null ? dayText(a.day) : null, per_task: PER_TASK,
+      outside_agents: f?.agents ?? 0, agent_fees_this_month_wei: f?.fees_month_wei ?? "0",
+      agent_marks: { invalid: f?.invalid_marks ?? 0, fraud: f?.fraud_marks ?? 0, slashed_unpaid_wei: f?.slashed_unpaid_wei ?? "0" },
+      bond_flyai: d.bond ? Number(d.bond.wei / 10n ** 15n) / 1000 : 0,
+      anchor: d.anchor ? { contract: d.anchor.contract, chain_id: d.anchor.chainId } : null };
+  }
+
+  async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    const p = url.pathname;
+    if (!p.startsWith("/api/validate/")) return false;
+    let m: RegExpExecArray | null;
+    if (req.method === "GET") {
+      if (p === "/api/validate/stats") { d.send(res, 200, await stats()); return true; }
+      if ((m = /^\/api\/validate\/agents\/(\d{1,10})$/.exec(p))) { d.send(res, 200, await agentView(agentId(m[1]))); return true; }
+      if ((m = /^\/api\/validate\/(fly|agents)\/(\d{1,10})\/days\/([\d-]{10})$/.exec(p))) {
+        limit(`view:${d.ip(req)}`, 600);
+        const day = dayNum(m[3]);
+        if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD");
+        d.send(res, 200, await dayView(m[1] === "fly" ? "fly" : "agent", agentId(m[2]), day));
+        return true;
+      }
+      if ((m = /^\/api\/validate\/(fly|agents)\/(\d{1,10})\/days\/([\d-]{10})\/report$/.exec(p))) {
+        limit(`view:${d.ip(req)}`, 600);
+        const day = dayNum(m[3]);
+        if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD");
+        // the exact bytes are the report: keccak256 of them is what a registry response's hash commits to
+        const r = await report(m[1] === "fly" ? "fly" : "agent", agentId(m[2]), day);
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "x-report-keccak256": r.hash,
+          "access-control-allow-origin": "*", "access-control-expose-headers": "x-report-keccak256", "cache-control": "no-store" });
+        res.end(r.body);
+        return true;
+      }
+      return false;
+    }
+    if (req.method !== "POST") return false;
+    const body = await d.readJson(req);
+    if (p === "/api/validate/claim") { d.send(res, 200, await claim(req, body)); return true; }
+    if (p === "/api/validate/submit") { d.send(res, 200, await submit(req, body)); return true; }
+    if (p === "/api/validate/sign") { d.send(res, 200, await sign(req, body)); return true; }
+    if (p === "/api/validate/agents") { d.send(res, 200, await registerAgent(req, body)); return true; }
+    if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/days$/.exec(p))) { d.send(res, 200, await submitDay(req, agentId(m[1]), body)); return true; }
+    if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/evidence$/.exec(p))) { d.send(res, 200, await evidence(req, agentId(m[1]), body)); return true; }
+    if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/unbond$/.exec(p))) { d.send(res, 200, await unbond(req, agentId(m[1]))); return true; }
+    return false;
+  }
+
+  async function tick() {
+    await makeTasks();
+    await settleStale();
+    await closeDays();
+    for (const r of await readyDays()) await tryAnchor(r.day).catch((e) => console.error("validate anchor:", e instanceof Error ? e.message : e));
+    await postMarks().catch((e) => console.error("validate marks:", e instanceof Error ? e.message : e));
+  }
+
+  let timer: NodeJS.Timeout | null = null;
+  return {
+    route, tick, makeTasks, settle, closeDays, stats, claim, submit, sign, registerAgent, submitDay, dayView, report, evidence, unbond, postMarks, agentView,
+    start() {
+      if (timer) return;
+      const run = () => tick().catch((e) => console.error("validate:", e instanceof Error ? e.message : e));
+      setTimeout(run, 45_000);
+      timer = setInterval(run, 5 * 60_000);
+    },
+  };
+}

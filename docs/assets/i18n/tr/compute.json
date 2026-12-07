@@ -134,7 +134,21 @@
     "flightpass": "FlightPass",
     "fpToday": "<b>bugün {x}×</b> · stake kademene ek olarak",
     "fpTomorrow": "yarından itibaren {x}×: pass'i tam bir UTC günü tut",
-    "fpNone": "pass yok · <a href=\"{href}\">sahipleri {x}× puan alır</a>"
+    "fpNone": "pass yok · <a href=\"{href}\">sahipleri {x}× puan alır</a>",
+    "validator": "DOĞRULAYICI",
+    "checkTheFliesLogs": "Sineklerin imzalı işlem kayıtlarını kontrol et",
+    "validatorLede": "Her Trader Fly her günün işlemlerini kuantum sonrası bir anahtarla (ML-DSA-65) imzalar. Madenciler bu kayıtları tarayıcıda kontrol eder: imzayı, her satırı ve her işlemi kendi zincirinde. Her kaydı üç cüzdan kontrol eder, sunucu da kontrol eder: doğru cevaplar puan kazandırır, yanlış bir cevap gününü sıfırlar. Kayıtlı doğrulayıcılar günün kökünü de imzalar; 3 imzayla Robinhood Chain'e sabitlenir.",
+    "logsChecked": "Kontrol edilen kayıtlar",
+    "logsCheckedValue": "{valid} geçerli · {invalid} geçersiz · {open} bekliyor",
+    "validatorsToday": "Doğrulayıcılar (24 sa)",
+    "lastAnchoredDay": "Son sabitlenen gün",
+    "validatorKey": "Bu tarayıcının imza anahtarı",
+    "registerKey": "Kaydet",
+    "keyRegistered": "{key} · {wallet} cüzdanına kayıtlı",
+    "keyNotRegistered": "{key} · kayıtlı değil",
+    "keyRegisteredDone": "Kaydedildi: bu tarayıcı artık cüzdanın için gün köklerini imzalıyor.",
+    "validatorKeyNote": "İmza anahtarı yalnızca bu tarayıcıda durur ve para tutmaz. Onu kaydetmek (Robinhood Chain'de cüzdanından tek bir işlem) gün köklerini imzalamasını sağlar; başka bir tarayıcıdan yeniden kaydetmek onu değiştirir.",
+    "validatorAgents": "Bir ERC-8004 ajanın mı var? İşlemlerini aynı şekilde <a href=\"https://github.com/alextitonis/fly.ai/tree/main/agentlog\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a> ile kaydet (npm ve pip): ilk ay ücretsiz."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · hesaplama satın al",
@@ -656,7 +670,15 @@
     "replaypJob": "bir vadeli (perp) tekrar testi (long ve short): {name}, yol {seed}",
     "completeJob": "{model} ile metin yazılıyor, iş #{index}",
     "evolveJob": "bir eğitim çalıştırması: evrilen ayarlar puanlanıyor, iş #{index}",
-    "trainJob": "bir eğitim çalıştırması: tek veri parçasında model eğitiliyor, iş #{index}"
+    "trainJob": "bir eğitim çalıştırması: tek veri parçasında model eğitiliyor, iş #{index}",
+    "validatorLane": "doğrulayıcı",
+    "validating": "sineklerin imzalı işlem kayıtları doğrulanıyor",
+    "noLogs": "şu an kontrol edilecek kayıt yok",
+    "checkingLog": "#{fly} sineğinin {day} kaydı kontrol ediliyor",
+    "signingDay": "{day} günün kökü imzalanıyor",
+    "linkWallet": "doğrulamak için bu madenciyi bir cüzdana bağla (doğrulayıcılar cüzdan başına sayılır)",
+    "noValidator": "bu uygulama henüz doğrulama yapamıyor: web sitesini kullan",
+    "checkingAgentLog": "#{agent} ajanının {day} kaydı kontrol ediliyor"
   },
   "runs": {
     "metaTitle": "Eğitim çalıştırmaları — fly.ai compute",

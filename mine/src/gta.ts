@@ -31,7 +31,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
 import { multicall, word } from "./multicall.ts";
 import { rpc } from "./orders.ts";
-import { selector } from "./staking.ts";
+import { lockReads, selector } from "./staking.ts";
 
 export const FLYAI = "0x0088ce7905025c4b5ea1d49ab6179b6aaadb3b9c";
 const DEV = "0x625862521777e19ad54ce6c7abed9ca54d6589ea";
@@ -426,6 +426,7 @@ export function createGta(d: {
 /** Robinhood Chain for the giveaway: logs from the public RPC (QuickNode caps a log query's span), the rest as usual. */
 /** Holdings count the wallet's $FLYAI + its FlyStaking stake + what FlyLock holds locked for it (`lock`, when set). */
 export function robinhoodChain(rpcUrl: string, staking: string | null, lock: string | null = null): Chain {
+  const locks = lockReads(lock);  // FlyLock, plus the Quantum Vault when set (a comma list, server.ts STAKING.locks)
   const PUBLIC = "https://rpc.mainnet.chain.robinhood.com";
   const mc = multicall(rpcUrl);
   const hex = (n: number) => `0x${n.toString(16)}`;
@@ -438,10 +439,10 @@ export function robinhoodChain(rpcUrl: string, staking: string | null, lock: str
       const calls = wallets.flatMap((w) => [
         { to: FLYAI, data: `${selector("balanceOf(address)")}${word(BigInt(w))}` },
         ...(staking ? [{ to: staking, data: `${selector("stakedOf(address)")}${word(BigInt(w))}` }] : []),
-        ...(lock ? [{ to: lock, data: `${selector("lockedOf(address)")}${word(BigInt(w))}` }] : []),
+        ...locks.map((l) => ({ to: l.to, data: `${l.sel}${word(BigInt(w))}` })),
       ]);
       const rets = await mc.batch(calls);
-      const per = 1 + (staking ? 1 : 0) + (lock ? 1 : 0);
+      const per = 1 + (staking ? 1 : 0) + locks.length;
       return wallets.map((_, i) => rets.slice(i * per, i * per + per)
         .reduce((s, r) => s + (r && r.length >= 66 ? BigInt(r.slice(0, 66)) : 0n), 0n));
     },

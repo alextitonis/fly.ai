@@ -1,0 +1,248 @@
+/**
+ * Quantum-signed flies (src/quantum.ts) against a real Postgres: two flies trade on a day, the day is signed and its
+ * tree anchored by a fake keeper; each fly's attestation checks end to end (ML-DSA signature, lines -> root, proof ->
+ * the anchored day root); a forged line or another fly's key fails; days with no trades post nothing.
+ *   npm run test:quantum
+ */
+import type { ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { ALG, RECOVERY_STARTED, createQuantum, dayText, flyKeys, leafHash, merkle, message, postData, rootFromProof, tradeLine, verifyMessage } from "./quantum.ts";
+import { registration } from "./agents.ts";
+import { cancelDigest, digits, keyContext, withdrawDigest } from "./wots.ts";
+import { keccak_256 } from "@noble/hashes/sha3.js";
+import { startPg } from "./pgtest.ts";
+
+let failed = 0;
+const check = (name: string, ok: boolean, detail = "") => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`);
+  if (!ok) failed++;
+};
+const DAY = 86_400_000;
+const hex = (b: Uint8Array) => `0x${Buffer.from(b).toString("hex")}`;
+const bytes = (h: string) => Uint8Array.from(Buffer.from(h.replace(/^0x/, ""), "hex"));
+const utf8 = (s: string) => new TextEncoder().encode(s);
+const SECRET = "test secret, not the real one: 32+ chars of anything";
+
+{
+  const a = flyKeys(SECRET, 7), b = flyKeys(SECRET, 7), c = flyKeys(SECRET, 8);
+  check("the same secret and fly give the same keys", hex(a.publicKey) === hex(b.publicKey));
+  check("each fly has its own key", hex(a.publicKey) !== hex(c.publicKey));
+  check("ML-DSA-65 key sizes", a.publicKey.length === 1952, String(a.publicKey.length));
+  const leaves = [1, 2, 3, 4, 5].map((i) => leafHash(utf8(`leaf ${i}`)));
+  const t = merkle(leaves);
+  check("every leaf's proof walks to the root (odd count)", leaves.every((l, i) => hex(rootFromProof(l, t.proof(i))) === hex(t.root)));
+  check("a wrong leaf doesn't", hex(rootFromProof(leafHash(utf8("other")), t.proof(2))) !== hex(t.root));
+  const two = merkle([leaves[0], leaves[1]]);
+  check("an inner node can't pass for a leaf (0x00/0x01 prefixes)", hex(merkle([two.root]).root) === hex(two.root)
+    && hex(leafHash(new Uint8Array([...leaves[0], ...leaves[1]]))) !== hex(two.root));
+  check("post calldata: selector + 3 words", postData(20427, `0x${"ab".repeat(32)}`, 96).length === 10 + 3 * 64);
+  const r = registration({ fly: 7, wallet: "0x00000000000000000000000000000000000000a7", agentId: 1, strategy: null, active: true, trades: 1, image: null },
+    hex(a.publicKey));
+  check("the agent file carries the quantum key", (r as any).quantum?.alg === "ML-DSA-65" && (r as any).quantum.publicKey === hex(a.publicKey));
+}
+
+// the server's copy of the vault's digests (src/wots.ts) against the CONTRACT's own values (review 2026-12-05):
+// flytrade/contracts/test/QuantumVaultDigests.t.sol asserts the contract gives exactly these
+// (flytrade/ is a private folder: where it isn't checked out, this part says so and is skipped)
+const digestVectors = (() => { try { return readFileSync(new URL("../../flytrade/contracts/test/vectors/digests.json", import.meta.url), "utf8"); } catch { return null; } })();
+if (!digestVectors) console.log("skip contract digest vectors (flytrade/ not here)");
+else {
+  const v = JSON.parse(digestVectors);
+  const kh = (x: { of: string }) => hex(keccak_256(utf8(x.of)));
+  const base = { chainId: v.chainId, vault: v.vault, owner: v.owner, index: BigInt(v.index), key: kh(v.key) };
+  v.withdraw.forEach((w: any, i: number) => check(`withdraw digest #${i + 1} matches the contract`,
+    withdrawDigest({ ...base, tokens: w.tokens, amounts: w.amounts.map(BigInt), to: w.to, deadline: BigInt(w.deadline), nextKey: kh(w.nextKey) }) === w.digest));
+  v.cancel.forEach((c: any, i: number) => check(`cancel digest #${i + 1} matches the contract`,
+    cancelDigest({ ...base, deadline: BigInt(c.deadline), nextKey: kh(c.nextKey) }) === c.digest));
+  check("keyContext matches the contract", keyContext(v.chainId, v.vault, v.owner, BigInt(v.keyContext.index)) === v.keyContext.ctx);
+}
+
+const PG = await startPg(5597);
+try {
+  const { pg } = PG;
+  const day = Math.floor(Date.parse("2026-12-03T00:00:00Z") / DAY);
+  const at = (h: number) => new Date(day * DAY + h * 3_600_000).toISOString();
+  const W1 = "0x00000000000000000000000000000000000000A1", W2 = "0x00000000000000000000000000000000000000a2";
+  const POT = "0x00000000000000000000000000000000000000a9";   // a shared pot's wallet: no fly id, not signed (live 12-05: it broke the insert)
+  await pg.run(`insert into mine.vault_wallets (id, fly_id, address, enc_key, nonce) values ('fly:1', 1, ?, 'x', 'x'), ('fly:2', 2, ?, 'x', 'x'), ('pot:1', null, ?, 'x', 'x')`, W1, W2, POT);
+  const trade = (vault: string, h: number, symbol: string, side: string, usd: number, status = "filled") => pg.run(
+    `insert into mine.vault_trades (at, vault, book, tag, mode, symbol, side, qty, usd, price, tx_hash, status)
+     values (?, ?, 'vault:x', 'brain', 'live', ?, ?, 1, ?, ?, ?, ?)`, at(h), vault.toLowerCase(), symbol, side, usd, usd, `0x${"1".repeat(64)}`, status);
+  await trade(W1, 1, "NVDA", "buy", 10);
+  await trade(W1, 5, "NVDA", "sell", 11);
+  await trade(W1, 6, "SPY", "buy", 3, "skipped");        // not filled: not in the log
+  await trade(W2, 2, "ETH", "buy", 20);
+  await trade(POT, 3, "ETH", "buy", 50);                  // a pot's trade: skipped
+  await trade(W2, 30, "ETH", "sell", 20);                 // the next day: not in this one
+
+  const posts: { to: string; data: string }[] = [];
+  let out: { status: number; body: any } = { status: 0, body: null };
+  const send = (_res: ServerResponse, status: number, body: unknown) => { out = { status, body }; };
+  const now = (day + 2) * DAY + 3 * 3_600_000;           // day+2, 03:00: day and day+1 are both settled
+  const q = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => now,
+    anchor: { contract: "0x00000000000000000000000000000000000000f8", send: async (to, data) => { posts.push({ to, data }); return `0x${"9".repeat(64)}`; } } });
+  await q.tick();
+  const anchors = await pg.all<{ day: number; flies: number; tx: string | null }>("select day, flies, tx from mine.quantum_anchors order by day");
+  check("two days made (the day and the next)", anchors.length === 2 && anchors[0].day === day && anchors[1].day === day + 1, JSON.stringify(anchors));
+  check("the day has both flies, the next only fly 2", anchors[0].flies === 2 && anchors[1].flies === 1);
+  check("each day anchored by one post", posts.length === 2 && anchors.every((a) => a.tx === `0x${"9".repeat(64)}`), String(posts.length));
+  await q.tick();
+  check("a second tick makes and posts nothing again", posts.length === 2);
+
+  const get = async (path: string) => {
+    const handled = await q.route({ method: "GET" } as any, {} as any, new URL("https://x" + path));
+    return handled ? out : null;
+  };
+  const r = (await get(`/api/agents/fly/1/attest?day=${dayText(day)}`))!;
+  const a = r.body;
+  check("attest answers", r.status === 200 && a.alg === ALG, JSON.stringify(r.body).slice(0, 200));
+  check("only filled trades of that day, in order", a.trades.length === 2 && a.trades[0].includes("|NVDA|buy|") && a.trades[1].includes("|NVDA|sell|"),
+    JSON.stringify(a.trades));
+  const lineRoot = hex(merkle(a.trades.map((l: string) => leafHash(utf8(l)))).root);
+  check("the lines hash to the signed root", lineRoot === a.root);
+  check("the message names the fly, the day, the count and the root", a.message === message(1, day, 2, a.root));
+  check("the ML-DSA-65 signature verifies with the fly's public key",
+    verifyMessage(bytes(a.signature), a.message, bytes(a.public_key)));
+  check("the public key is fly 1's", a.public_key === hex(flyKeys(SECRET, 1).publicKey));
+  check("the signature is the same every time (deterministic)", (await get(`/api/agents/fly/1/attest?day=${dayText(day)}`))!.body.signature === a.signature);
+  check("message -> leaf -> proof -> the anchored day root", hex(leafHash(utf8(a.message))) === a.leaf
+    && hex(rootFromProof(bytes(a.leaf), a.proof)) === a.day_root && a.anchor?.tx === `0x${"9".repeat(64)}`);
+  check("the anchor's post carried that day root", posts[0].data.includes(a.day_root.slice(2)));
+  const forged = a.message.replace('"trades":2', '"trades":3');
+  check("a changed message fails the signature", !verifyMessage(bytes(a.signature), forged, bytes(a.public_key)));
+  check("another fly's key fails it", !verifyMessage(bytes(a.signature), a.message, flyKeys(SECRET, 2).publicKey));
+  const bad = [...a.trades]; bad[0] = bad[0].replace("|10|", "|1000|");
+  check("a changed trade line no longer hashes to the root", hex(merkle(bad.map((l: string) => leafHash(utf8(l)))).root) !== a.root);
+  check("tradeLine is what was signed", a.trades[0] === tradeLine({ at: day * DAY + 3_600_000, symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10,
+    tx_hash: `0x${"1".repeat(64)}`, tag: "brain" }), a.trades[0]);
+
+  const list = (await get("/api/agents/fly/2/quantum"))!.body;
+  check("a fly's days list", list.days.length === 2 && list.days.every((x: any) => x.anchored) && list.public_key === hex(flyKeys(SECRET, 2).publicKey),
+    JSON.stringify(list.days));
+  check("no trades that day: 404", (await get(`/api/agents/fly/1/attest?day=${dayText(day + 1)}`))!.status === 404);
+  check("a bad day: 400", (await get("/api/agents/fly/1/attest?day=yesterday"))!.status === 400);
+  check("other paths aren't taken", (await get("/api/agents/fly/1/ratings")) === null);
+
+  check("an unknown fly: 404, no key made", (await get("/api/agents/fly/777777/quantum"))!.status === 404);
+
+  // a post that landed while its record didn't: taken from the chain, not sent again (review 2026-12-05)
+  await pg.run("update mine.quantum_anchors set tx = null, posted_at = null where day = ?", day);
+  const root0 = (await pg.one<{ root: string }>("select root from mine.quantum_anchors where day = ?", day))!.root;
+  const sent: string[] = [];
+  const q2 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => now, anchor: { contract: "0xf8",
+    send: async (_to, data) => { sent.push(data); return `0x${"7".repeat(64)}`; },
+    onChain: async (dd) => (dd === day ? { root: root0, tx: `0x${"5".repeat(64)}` } : null) } });
+  await q2.tick();
+  const fixed = await pg.one<{ tx: string }>("select tx from mine.quantum_anchors where day = ?", day);
+  check("an already-posted day is marked from the chain, nothing re-sent", sent.length === 0 && fixed!.tx === `0x${"5".repeat(64)}`, JSON.stringify({ sent, fixed }));
+
+  // RecoveryStarted -> a bell notice to the owner, once
+  const OWNER = "0x00000000000000000000000000000000000000c1";
+  const recAt = Math.floor(now / 1000) + 30 * 86_400;
+  const recLog = { blockNumber: "0x10", transactionHash: `0x${"3".repeat(64)}`, logIndex: "0x0",
+    topics: [RECOVERY_STARTED, `0x${OWNER.slice(2).padStart(64, "0")}`], data: `0x${recAt.toString(16).padStart(64, "0")}${"0".repeat(64)}` };
+  const q3 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => now,
+    recoveries: { vault: "0xqv", fromBlock: 0, head: async () => 100, logs: async (from, to) => (16 >= from && 16 <= to ? [recLog as any] : []) } });
+  await q3.tick();
+  await q3.tick();
+  const notes = await pg.all<{ text: string; href: string }>("select text, href from mine.notices where wallet = ?", OWNER);
+  check("a recovery start puts one notice in the owner's bell", notes.length === 1 && /recovery/i.test(notes[0].text) && notes[0].href === "/traderflies/quantum",
+    JSON.stringify(notes));
+
+  // an alert failure doesn't stop the day logs; a refused range is split
+  await pg.run("delete from mine.vault_public where key = 'qvault:recovery_cursor'");
+  let asked: [number, number][] = [];
+  const q4 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => now + 2 * DAY,
+    anchor: { contract: "0xf8", send: async () => `0x${"8".repeat(64)}` },
+    recoveries: { vault: "0xqv", fromBlock: 0, head: async () => 3_000_000, logs: async (from, to) => {
+      asked.push([from, to]);
+      if (to - from >= 1_000_000) throw new Error("range too large");
+      return [];
+    } } });
+  await q4.tick();
+  const days4 = await pg.all<{ day: number }>("select day from mine.quantum_anchors order by day");
+  check("a refused log range is split into smaller ones", asked.some(([f, t]) => t - f < 1_000_000) && asked[asked.length - 1][1] >= 2_999_990, JSON.stringify(asked.slice(-2)));
+  check("the day logs ran alongside", days4.length >= 3, JSON.stringify(days4));
+  const q5 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => now + 3 * DAY,
+    recoveries: { vault: "0xqv", fromBlock: 0, head: async () => { throw new Error("rpc down"); }, logs: async () => [] } });
+  await q5.tick();
+  check("alerts failing: the day logs still go on", (await pg.all("select day from mine.quantum_anchors")).length > days4.length);
+
+  // a day whose on-chain root differs is set aside with a note, and doesn't block later days
+  await pg.run("update mine.quantum_anchors set posted_at = null, tx = null, note = null where day = ?", day + 1);
+  const q6 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => now + 3 * DAY, anchor: { contract: "0xf8",
+    send: async () => `0x${"6".repeat(64)}`, onChain: async (dd) => (dd === day + 1 ? { root: `0x${"ab".repeat(32)}`, tx: null } : null) } });
+  await q6.tick();
+  const set = await pg.one<{ note: string | null; posted_at: Date | null }>("select note, posted_at from mine.quantum_anchors where day = ?", day + 1);
+  check("a different root on chain: set aside with a note, never retried", !!set?.note && set.note.startsWith("on chain:") && set.posted_at === null, JSON.stringify(set));
+  const waitingLeft = await pg.all("select day from mine.quantum_anchors where posted_at is null and note is null");
+  check("and later days still got posted", waitingLeft.length === 0, JSON.stringify(waitingLeft));
+
+  // the vault's waiting signatures: only the signed-in owner, and only GENUINE calls for the vault's current key
+  const ME = "0x00000000000000000000000000000000000000d1", QVA = "0x00000000000000000000000000000000000000f7";
+  const SEED = keccak_256(utf8("test quantum seed"));
+  const chainStart = (i: bigint, j: number) => { const b = new Uint8Array(41); b.set(SEED); new DataView(b.buffer).setBigUint64(32, i); b[40] = j; return keccak_256(b); };
+  const walkC = (ctx: string, j: number, x: Uint8Array, from: number, to: number) => {
+    const b = new Uint8Array(66); b.set(bytes(ctx)); b[32] = j;
+    for (let st = from; st < to; st++) { b[33] = st; b.set(x, 34); x = keccak_256(b); }
+    return x;
+  };
+  const keyOf = (i: bigint) => { const ctx = keyContext(4663, QVA, ME, i); const e = new Uint8Array(67 * 32);
+    for (let j = 0; j < 67; j++) e.set(walkC(ctx, j, chainStart(i, j), 0, 15), j * 32); return hex(keccak_256(e)); };
+  const signW = (i: bigint, digest: string) => { const ctx = keyContext(4663, QVA, ME, i);
+    return digits(digest).map((dg, j) => hex(walkC(ctx, j, chainStart(i, j), 0, dg))); };
+  const IDX = 3n, KEY = keyOf(IDX), NEXT = keyOf(IDX + 1n);
+  let readFails = false;
+  const vault = { address: QVA, chainId: 4663, account: async (o: string) => { if (readFails) throw new Error("rpc"); return o === ME ? { key: KEY, index: IDX } : { key: `0x${"0".repeat(64)}`, index: 0n }; } };
+  const wArgs = (amt: bigint, to = "0x00000000000000000000000000000000000000bb") => {
+    const tokens = ["0x00000000000000000000000000000000000000aa"], amounts = [amt], dl = 9_999_999_999n;
+    const digest = withdrawDigest({ chainId: 4663, vault: QVA, owner: ME, index: IDX, key: KEY, tokens, amounts, to, deadline: dl, nextKey: NEXT });
+    return [tokens, [{ $b: String(amt) }], to, { $b: String(dl) }, signW(IDX, digest), NEXT];
+  };
+  let who: string | null = null;
+  let body: any = null;
+  const q7 = createQuantum({ pg, send, secret: null, vault, session: async () => (who ? { wallet: who } : null), readJson: async () => body });
+  const call = async (method: string, path: string, b?: unknown) => {
+    body = b ?? null;
+    const handled = await q7.route({ method } as any, {} as any, new URL("https://x" + path));
+    return handled ? out : null;
+  };
+  check("not signed in: 401", (await call("GET", "/api/qvault/pending"))!.status === 401);
+  who = ME;
+  const rec = { index: "3", key: KEY, fn: "withdraw", args: wArgs(5n) };
+  check("a genuine signed call for the current key is kept", (await call("POST", "/api/qvault/pending", rec))!.status === 200, JSON.stringify(out.body));
+  check("the same call again: fine, one row", (await call("POST", "/api/qvault/pending", rec))!.status === 200);
+  const forgedRec = { ...rec, args: [...rec.args] }; forgedRec.args[1] = [{ $b: "6" }];   // amount changed, signature not
+  check("a call whose signature doesn't match: refused", (await call("POST", "/api/qvault/pending", forgedRec))!.status === 400, JSON.stringify(out.body));
+  const junk = { index: "999999", key: `0x${"9".repeat(64)}`, fn: "withdraw", args: rec.args };
+  check("junk under a made-up index/key: refused (can't flood or hide the real one)", (await call("POST", "/api/qvault/pending", junk))!.status === 400);
+  const badSig = { ...rec, args: [...rec.args] }; badSig.args[4] = Array(67).fill(`0x${"1".repeat(64)}`);
+  check("random signature bytes: refused", (await call("POST", "/api/qvault/pending", badSig))!.status === 400);
+  check("a second genuine call for the same key is kept beside it (the page resends the first)",
+    (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(7n) }))!.status === 200);
+  check("a third", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(8n) }))!.status === 200);
+  check("a fourth for the same key: capped", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(9n) }))!.status === 429);
+  const cdig = cancelDigest({ chainId: 4663, vault: QVA, owner: ME, index: IDX, key: KEY, deadline: 123n, nextKey: NEXT });
+  const cancelRec = { index: "3", key: KEY, fn: "cancelRecovery", args: [ME, { $b: "123" }, signW(IDX, cdig), NEXT] };
+  check("a cancel for someone else: refused", (await call("POST", "/api/qvault/pending",
+    { ...cancelRec, args: ["0x00000000000000000000000000000000000000e2", ...cancelRec.args.slice(1)] }))!.status === 400);
+  const got = (await call("GET", `/api/qvault/pending?index=3&key=${KEY}`))!.body;
+  check("another device reads back this key's calls", got.pending.length === 3 && got.pending.every((p: any) => p.index === "3" && p.key === KEY)
+    && JSON.stringify(got.pending[0].args) === JSON.stringify(rec.args), JSON.stringify(got).slice(0, 200));
+  who = "0x00000000000000000000000000000000000000e2";
+  check("another wallet sees none of it", (await call("GET", "/api/qvault/pending"))!.body.pending.length === 0);
+  who = ME;
+  check("there is no delete: a stolen sign-in can't erase a record", (await call("POST", "/api/qvault/pending/drop", { index: "3", key: KEY })) === null
+    && (await call("GET", `/api/qvault/pending?index=3&key=${KEY}`))!.body.pending.length === 3);
+  check("bad input: 400", (await call("POST", "/api/qvault/pending", { index: "x", key: KEY, fn: "withdraw", args: [] }))!.status === 400);
+  readFails = true;
+  check("the vault can't be read: 503, nothing stored", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(10n) }))!.status === 503);
+
+  const off = createQuantum({ pg, send, secret: null });
+  check("without the secret: off", (await off.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/1/quantum"))) && out.status === 503
+    && off.publicKey(1) === null);
+} finally {
+  await PG.stop();
+}
+console.log(failed ? `\n${failed} FAILED` : "\nall passed");
+process.exit(failed ? 1 : 0);

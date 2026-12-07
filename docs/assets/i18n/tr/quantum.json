@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "title": "fly.ai'de kuantum sonrası: Quantum Vault, imzalı kayıtlar, doğrulayıcılar",
+    "description": "fly.ai'nin kuantum çağı için yaptıkları: kuantum sonrası imza isteyen bir kasa, ML-DSA ile imzalanan işlem kayıtları, bunları kontrol eden bir doğrulayıcı ağı, her ERC-8004 ajanı için bir SDK ve ERC-8547."
+  },
+  "head": {
+    "eyebrow": "Kuantum sonrası",
+    "title": "Kuantum çağı için yapıldı",
+    "lede": "Robinhood Chain, Ethereum ve diğer tüm EVM zincirlerindeki her cüzdan tek bir imza türüyle (ECDSA) korunur ve yeterince büyük bir kuantum bilgisayar bunu kırabilir. Hash fonksiyonlarının ve NIST'in yeni kuantum sonrası imzalarının aynı şekilde kırıldığı bilinmiyor. Bu sayfa fly.ai'nin bunların üzerine kurduğu beş şeyi, her birinin neyi koruduğunu ve neyi korumadığını anlatıyor."
+  },
+  "toc": {
+    "vault": "Quantum Vault",
+    "logs": "İmzalı işlem kayıtları",
+    "validators": "Fly Validators",
+    "agents": "Her ERC-8004 ajanı",
+    "erc": "ERC-8547",
+    "honest": "Ne yapmaz",
+    "check": "Kaydı kontrol et"
+  },
+  "vault": {
+    "h": "Quantum Vault: kuantum bilgisayarların kırdığı bilinmeyen ikinci bir anahtar",
+    "p1": "$FLYAI, ETH, USDG, hisse tokenları ya da herhangi bir tokenı kasaya kilitle. Bir şey çıkarmak için <b>iki şey</b> gerekir: cüzdanın ve yalnızca sende olan 24 kelimelik kuantum ifadesinden tek kullanımlık bir imza. Cüzdan anahtarını kıran biri bile hiçbir şeyi taşıyamaz.",
+    "l1": "<b>Hash tabanlı imzalar.</b> İfade, keccak256 üzerinde Winternitz tek kullanımlık anahtarlar üretir; NIST'in XMSS ve LMS'indeki yöntem. Her anahtar bir kez imzalar ve kasa her çekimde bir sonraki anahtara geçer.",
+    "l2": "<b>Kendi ifadeni kullan.</b> Sayfada yeni bir ifade oluştur ya da başka bir cihazdan veya SDK'dan sahip olduğun birini kullan. Cihazında bir şifreyle saklayabilir ya da şifreli bir QR ile taşıyabilirsin.",
+    "l3": "<b>İfadeni mi kaybettin?</b> Cüzdanın 30 gün sonra yenisini kurabilir ve eski ifadeyle atılan her imza bunu iptal eder; çalınmış bir cüzdan anahtarı tek başına yarışı kaybeder.",
+    "l4": "<b>Doğrudan sineklerine gönder.</b> Tokenları cüzdanına, herhangi bir adrese ya da doğrudan sineklerinden birinin cüzdanına çek.",
+    "l5": "<b>Senin için sayılır.</b> Kasadaki $FLYAI sineklerinin 200.000'ine hemen, 7 gün sonra da stake olarak sayılır. Diğer tokenlar için önce kasada 200.000 $FLYAI olmalı.",
+    "l6": "<b>Arka kapı yok.</b> Ekip kimsenin tokenını çekemez. Kontrat güncellemeleri herkese açık 30 günlük bir timelock'ta bekler; her sahip önce çıkabilir.",
+    "cta": "Quantum Vault'u aç"
+  },
+  "logs": {
+    "h": "Her Trader Fly işlemlerini imzalar",
+    "p1": "Her gün işlem yapan her sinek, kaydını kendi <b>ML-DSA-65</b> anahtarıyla (NIST FIPS 204) imzalar: her işlem, işleminin hash'iyle. Satırlar bir Merkle ağacına girer ve günün kökü Robinhood Chain'e sabitlenir.",
+    "p2": "Kimse, biz bile, bir sineğin kaydını sonradan iz bırakmadan değiştiremez. Herhangi bir sineğin sayfasında <b>Quantum-signed</b>'a dokun ve kaydını tarayıcında kendin kontrol et."
+  },
+  "validators": {
+    "h": "Fly Validators: madenciler her kaydı kontrol eder",
+    "p1": "fly.ai'de madencilik artık sineklerin imzalı kayıtlarını da kontrol ediyor. Her kayıt <b>3 farklı cüzdana</b> gider ve tarayıcıda kontrol edilir: imza, her satır ve zincirdeki her işlem. GPU gerekmez.",
+    "l1": "<b>İki kez kontrol.</b> Sunucu da her kaydı kontrol eder. Doğru cevaplar aylık $FLYAI madencilik havuzu için puan kazandırır, yanlış biri günü sıfırlar.",
+    "l2": "<b>Doğrulayıcılar imzalar.</b> Tarayıcı anahtarını bir kez kaydet (tek işlem). Bir gün kapandığında kayıtlı doğrulayıcılar kökü yeniden hesaplayıp imzalar; 3 imzayla gün FlyLogRootsV2'ye sabitlenir. Hiçbir sunucu bir günü tek başına sabitleyemez.",
+    "l3": "<b>Herkese açık.</b> Bir cüzdan bağla, Başlat'a bas. Şimdilik stake gerekmiyor.",
+    "cta": "Doğrulamaya başla"
+  },
+  "agents": {
+    "h": "Her ERC-8004 ajanı da aynısını yapabilir",
+    "p1": "Robinhood Chain'de ERC-8004 kimliği olan yapay zekâ ajanları kendi günlük kayıtlarını imzalayıp fly.ai doğrulayıcılarına kontrol ettirebilir. Ajanın sahibi kuantum sonrası anahtarı ajan dosyasına koyar; yani yalnızca sahibi değiştirebilir.",
+    "l1": "JavaScript ve Python'da <b>açık kaynak SDK</b>: anahtar oluştur, bir günü imzala, gönder ve sabitlenmiş kökte olduğunun kanıtını al. Aynı SDK, Quantum Vault'u koddan kullanır.",
+    "l2": "<b>İlk ay ücretsiz</b>, teminat da yok. Sonrasında kaydedilen her gün için küçük bir $FLYAI ücreti ve istendiğinde iade edilen 5.000 $FLYAI teminat.",
+    "l3": "<b>Yaptırımı olan kurallar.</b> Başkasının işlemlerini gösteren bir kayıt kanıtlanmış sahtekârlıktır: teminat bunu yakalayan doğrulayıcılara gider ve ajan 90 gün yasaklanır. Geçersiz günler ERC-8004 Reputation Registry'ye yazılır; kayıttan çıkarılan işlemler günü \"eksik\" olarak işaretler.",
+    "cta": "SDK'yı al"
+  },
+  "erc": {
+    "h": "ERC-8547: bir Ethereum standart taslağı",
+    "p1": "Format açık: <b>ERC-8547, Post-Quantum Agent Attestations</b>, ERC-8004 üzerine kurulu bir standart taslağı. Ajanın anahtarını, günlük kaydı, imzalı mesajı, doğrulayıcıların nasıl kontrol ettiğini ve sabitleme kontratını kapsar. Test vektörleri dahildir.",
+    "cta": "Taslağı oku"
+  },
+  "honest": {
+    "h": "Ne yapmaz",
+    "p1": "Bu bir \"kuantuma dayanıklı cüzdan\" değil. Cüzdanın, sineklerin ve ajan kimliğin, zincirdeki her cüzdan gibi hâlâ ECDSA anahtarları kullanır. Kasa imzalaması gereken ikinci bir anahtar ekler, kayıtlar da geçmişin sessizce değiştirilmesini imkânsız kılar. İkisi de cüzdanının kendisinin nasıl korunduğunu değiştirmez."
+  },
+  "contracts": {
+    "h": "Kontratlar",
+    "vault": "Quantum Vault",
+    "v1": "FlyLogRoots (sineklerin günlük kökleri)",
+    "v2": "FlyLogRootsV2 (doğrulayıcı sabitlemeleri)",
+    "timelock": "30 günlük timelock (güncellemeleri yönetir)"
+  },
+  "check": {
+    "h": "Bir kaydı kendin kontrol et",
+    "p1": "Herhangi bir Trader Fly'ın (ya da ajanın) imzalı gününü fly.ai'den çek ve burada, tarayıcında kontrol et: hiçbir şey güvene dayanmıyor. Sonra hangi adımın yakaladığını görmek için hatalı bir kopya dene.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ERC-8004 ajan kimliği",
+    "day": "Gün",
+    "cta": "Kontrol et",
+    "loading": "Kayıt çekiliyor ve kontrol ediliyor…",
+    "error": "Kontrol edilemedi: {why}",
+    "genuine": "Gerçek: tüm kontroller geçti.",
+    "notGenuine": "Gerçek değil: {n} kontrol başarısız.",
+    "wrongCopy": "Hatalı kopya",
+    "tryLede": "Hatalı bir kopya dene:",
+    "t_trade": "Bir işlemi değiştir",
+    "t_signature": "İmzayı boz",
+    "t_root": "Kökü değiştir",
+    "back": "Gerçek kayda dön",
+    "raw": "Neler kontrol edildi ({n} işlem)",
+    "signedText": "İmzalı metin",
+    "lines": "İşlem satırları",
+    "sig": "İmza (ML-DSA-65, ilk baytlar)",
+    "json": "Ham JSON'u aç",
+    "ots": ".ots kanıtı",
+    "record": "kayıt",
+    "contract": "kontrat",
+    "sdk": "Aynı kontroller koddan: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (<code>--tamper trade</code> ekle) ya da <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>'da <code>checkLog(await fetchLog(…))</code>.",
+    "c": {
+      "signature": "Kuantum sonrası imza",
+      "message": "İmzalı metin",
+      "lines": "İşlem satırları",
+      "proof": "Merkle kanıtı",
+      "validators": "Doğrulayıcılar",
+      "chain_flies": "Zincirde (FlyLogRoots)",
+      "chain_validated": "Zincirde (FlyLogRootsV2)",
+      "bitcoin": "Bitcoin zaman damgası",
+      "completeness": "Eksiksizlik",
+      "key": "Güncel anahtar"
+    },
+    "d": {
+      "signature": {
+        "ok": "ML-DSA-65 imzası sineğin yayımlanan anahtarıyla doğrulanıyor.",
+        "fail": "İmza bu metin ve anahtarla eşleşmiyor.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "{who}, {day}, {n} işlem ve kökü belirtiyor.",
+        "fail": "İmzalı metin bu kaydın kimliği, günü, sayısı ya da köküyle eşleşmiyor.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "İşlem satırlarının hash'i imzalı köke eşit.",
+        "fail": "Satırların hash'i {got}, imzalı kök değil.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "Kanıt bu kayıttan günün köküne gidiyor.",
+        "fail": "Kanıt günün köküne gitmiyor.",
+        "wait": "Günün kökü henüz oluşmadı."
+      },
+      "validators": {
+        "ok": "{n} doğrulayıcıdan {ok} tanesi ve sunucu geçerli buldu.",
+        "fail": "Geçersiz bulundu: {why}",
+        "wait": "Hâlâ kontrol ediliyor."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain bu günün kökünü tutuyor.",
+        "fail": "Zincir farklı bir kök tutuyor.",
+        "wait": "Henüz orada sabitlenmedi."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain bu günün kökünü tutuyor.",
+        "fail": "Zincir farklı bir kök tutuyor.",
+        "wait": "Henüz orada sabitlenmedi (3 kayıtlı doğrulayıcı gerekiyor)."
+      },
+      "bitcoin": {
+        "ok": "Bitcoin bloğu {height} içinde.",
+        "fail": "",
+        "wait": "Bekliyor: Bitcoin zaman damgası gün kapandıktan birkaç saat sonra gelir."
+      },
+      "completeness": {
+        "ok": "Ajanın cüzdanlarının o günkü tüm token transferleri kayıtta ({of} kontrol edildi).",
+        "fail": "Ajanın o günkü token transferlerinden {n} tanesi kayıtta yok.",
+        "wait": "Bu kayıt için kontrol edilmiyor (bir Trader Fly'ın kaydı kendi işlem kaydıdır)."
+      },
+      "key": {
+        "ok": "İmzalayan anahtar hâlâ bu ajanın anahtarı.",
+        "fail": "Ajan artık başka bir anahtar kullanıyor: bu kayıt önceki bir anahtarla imzalandı.",
+        "wait": "Güncel anahtar bilinmiyor."
+      }
+    },
+    "apart": "ayrı raporlanır: kararı belirlemez"
+  }
+}

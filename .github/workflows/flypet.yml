@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      # the pet's miner imports mine/web (validator check, @noble/* from mine's own packages): install them too (12-06)
+      - run: npm ci --ignore-scripts --prefix ../mine
       # npm's optional-dependency bug (npm/cli#4828): the lock was made on Windows, so rollup's own binary for this system
       # is missing - put it in (2026-11-16, the first macOS / Linux builds failed on it)
       - name: rollup for this system

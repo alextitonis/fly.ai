@@ -124,7 +124,7 @@ async function startServer(extra: Record<string, string> = {}): Promise<void> {
       ...process.env, PORT: String(PORT), MINE_DB: DB, MINE_PG_URL: PG.url, VERIFIERS: "1", CANARY_POOL: "0", CANARY_RATE: "0",
       AUDITS: "0", OPEN_TARGET: "50", ADMIN_TOKEN: ADMIN, CLAIM_CHAIN_ID: "31337", CLAIM_CHAIN_NAME: "none",
       CLAIM_RPC: "http://127.0.0.1:9", CLAIM_EXPLORER: "http://localhost", SEED_PAID: "0", ARENA_ON: "0",
-      TOKEN_ADDRESS: TOKEN, VAULT_ON: "1", VAULT_PERPS: "1", VAULT_RPC: `http://127.0.0.1:${CHAIN_PORT}`, VAULT_CHAINS: "base,polygon",
+      TOKEN_ADDRESS: TOKEN, VAULT_ON: "1", VAULT_PERPS: "1", VAULT_SOLANA: "1", VAULT_RPC: `http://127.0.0.1:${CHAIN_PORT}`, VAULT_CHAINS: "base,polygon",
       VAULT_TICK_SEC: "1", VAULT_GRANTER_KEY: GRANTER_KEY, ARENA_TRADERFLY: TRADERFLY, VAULT_FLIGHTPASS: FLIGHTPASS,
       PROMO_ON: "1", PROMO_START_MS: String(PROMO_START), PROMO_SLOTS: "2", PROMO_RUYUI_SLOTS: "1", BOUNTY_ADMINS: alice.address, PROMO_AUTO: "0",
       ...extra,
@@ -217,6 +217,8 @@ try {
   await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ?", W3);
   const sold = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
   check("no withdrawal while a sold fly is paid out (it could take the new owner's money)", sold.status === 409, JSON.stringify(sold.json));
+  const soldMove = await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 });
+  check("no move while a sold fly is paid out (it could take the new owner's money)", soldMove.status === 409, JSON.stringify(soldMove.json));
   await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
   const w = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
   check("a withdrawal request for the desk", w.status === 200 && w.json.status === "new", JSON.stringify(w.json));
@@ -265,6 +267,28 @@ try {
   await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", pon.json.id);
   check("Perps: then the markets", (await api(`/api/vaults/${W3}/perps`, b, { action: "set", markets: "both" })).status === 200);
   check("Perps: shown on the config", (await api("/api/vaults/config", null)).json.perps === true);
+
+  // a move-in to another chain while a sold fly is paid out (the same hole as a move: the desk bridges the
+  // Robinhood wallet's money out, which could take the new owner's deposits)
+  await PG.pg.run("insert into mine.vault_public (key, value) values (?, ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
+    `vault:solana:${W3}`, JSON.stringify({ holder: bob.address }),
+    `vault:elysium:${W3}`, JSON.stringify({ live: true }),
+    `vault:zero:${W3}`, JSON.stringify({ live: true }));
+  await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ?", W3);
+  const solIn = await api(`/api/vaults/${W3}/solana`, b, { action: "in", usd: 50 });
+  check("no Solana move-in while a sold fly is paid out", solIn.status === 409, JSON.stringify(solIn.json));
+  const elyIn = await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 });
+  check("no Elysium move-in while a sold fly is paid out", elyIn.status === 409, JSON.stringify(elyIn.json));
+  const zeroIn = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
+  check("no Zero move-in while a sold fly is paid out", zeroIn.status === 409, JSON.stringify(zeroIn.json));
+  await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
+  const solOk = await api(`/api/vaults/${W3}/solana`, b, { action: "in", usd: 50 });
+  check("a Solana move-in request for the desk", solOk.status === 200 && (await api(`/api/vaults/requests/${solOk.json.id}`, null)).json.kind === "sol_in", JSON.stringify(solOk.json));
+  const elyOk = await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 });
+  check("an Elysium move-in request for the desk", elyOk.status === 200 && (await api(`/api/vaults/requests/${elyOk.json.id}`, null)).json.kind === "ely_in", JSON.stringify(elyOk.json));
+  const zeroOk = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
+  check("a Zero move-in request for the desk", zeroOk.status === 200 && (await api(`/api/vaults/requests/${zeroOk.json.id}`, null)).json.kind === "zero_in", JSON.stringify(zeroOk.json));
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id in (?, ?, ?)", solOk.json.id, elyOk.json.id, zeroOk.json.id);
 
   // the desk's snapshots
   await PG.pg.run("insert into mine.vault_public (key, value) values ('leaderboard', ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
@@ -319,7 +343,7 @@ try {
   check("never paid twice", sent.filter((x) => x.data.startsWith(transferSel)).length === 1);
   const adm = await api("/api/admin/vaults", null, undefined, true);
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
-    && adm.json.requests.length === 6 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (6: + the two Perps, the transfer)
+    && adm.json.requests.length === 9 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (9: + the two Perps, the transfer, the three chain move-ins)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet
@@ -476,7 +500,7 @@ try {
   failed++;
 } finally {
   const s = server as ReturnType<typeof spawn> | null;
-  if (s) { const gone = new Promise((r) => s.once("exit", r)); s.kill("SIGKILL"); await gone; }
+  if (s) { const gone = (s.exitCode !== null || s.signalCode !== null ? Promise.resolve() : new Promise((r) => s.once("exit", r))); s.kill("SIGKILL"); await gone; }
   await PG.stop();
   chain.close();
   for (const suffix of ["", "-wal", "-shm"]) rmSync(DB + suffix, { force: true });

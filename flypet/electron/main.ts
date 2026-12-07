@@ -5,6 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setLang, t, type Lang } from "../src/i18n.ts";
+import { clampFrame } from "./frame.ts";
 import { BrowserWindow, Menu, Notification, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net, powerMonitor, protocol, screen, shell } from "electron";
 
 const PET_SIZE = 300, CURSOR_MS = 50, ON_TOP_MS = 2_000;
@@ -42,6 +43,25 @@ async function checkUpdate() {
 }
 function getUpdate() { void shell.openExternal(process.windowsStore ? STORE_PAGE : UPDATE_PAGE); }
 const COACH_KEY = "Alt+Shift+C";   // the coach's hotkey (one hint); not Ctrl+Alt, which is AltGr on Turkish and Spanish keyboards
+const ROUND_KEY = "Escape";        // ends a running mini-game; held only while one runs, see ipcMain.on("round")
+const ROUND_MAX_MS = 20_000;       // the longest a round may hold the key; matches SWAT_MS in src/logic.ts
+// The pet window is focusable:false, so a mini-game never sees a key press. A round asks us to hold
+// Escape for its own length and we forward the key to the window; the round asks again to let go.
+// A fallback of that length plus a second covers a page that froze before it could ask, and the
+// window's own crash, reload and quit paths let go too. If another app already owns Escape,
+// register() returns false and we stay quiet: the round still ends on its timer.
+let roundFallback: NodeJS.Timeout | undefined;
+function releaseRound() {
+  if (roundFallback) { clearTimeout(roundFallback); roundFallback = undefined; }
+  globalShortcut.unregister(ROUND_KEY);
+}
+function holdRound(ms: number) {
+  releaseRound();
+  const held = Math.min(ms, ROUND_MAX_MS);
+  if (held <= 0) return;
+  if (!globalShortcut.register(ROUND_KEY, () => pet.webContents.send("escape"))) return;
+  roundFallback = setTimeout(releaseRound, held + 1_000);
+}
 interface ComputeState { phase: "off" | "waiting" | "loading" | "running" | "error"; jobs: number; perMinute: number; engine: string }
 
 // the pages load from app:// rather than file://, which can't fetch avatar.json or read a GIF's pixels
@@ -74,6 +94,9 @@ function createPet() {
   pet.on("hide", () => setTimeout(keepOnTop, 50));
   pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   lockDown(pet);
+  pet.webContents.on("render-process-gone", releaseRound);      // a round cannot ask for the key back
+  // a reload starts a fresh page with no round; in-page moves and subframes keep the key
+  pet.webContents.on("did-start-navigation", (d) => { if (d.isMainFrame && !d.isSameDocument) releaseRound(); });
   pet.once("ready-to-show", () => pet.showInactive());
   void pet.loadURL("app://fly/index.html");
 }
@@ -159,11 +182,20 @@ function createTray() {
  * the cursor is read here on every system, and the page answers with set-ignore for what's under it.
  */
 function watchCursor() {
+  let wasInside = false, sent = false;
   setInterval(() => {
     if (pet.isDestroyed() || !pet.isVisible()) return;
     const c = screen.getCursorScreenPoint(), b = pet.getBounds();
     const x = c.x - b.x, y = c.y - b.y;
-    pet.webContents.send("cursor", { x, y, inside: x >= 0 && y >= 0 && x < b.width && y < b.height });
+    const inside = x >= 0 && y >= 0 && x < b.width && y < b.height;
+    // The page hit-tests the sprite and the bubbles, so it needs the pointer only while that pointer is
+    // over the window. The first message always goes, because it is what makes the window click-through;
+    // after that, one message on the way out hands the clicks back to the desktop, and a pointer that
+    // stays elsewhere then costs nothing instead of twenty messages a second.
+    if (!inside && !wasInside && sent) return;
+    sent = true;
+    wasInside = inside;
+    pet.webContents.send("cursor", { x, y, inside });
   }, CURSOR_MS);
   setInterval(keepOnTop, ON_TOP_MS);                 // Windows can drop it
 }
@@ -218,7 +250,9 @@ function handleCalls() {
   // the fly's own chat (2026-11-13, the user: "the chat etc to be on itself not a separate thing/tab"): the window grows
   // around the fly for the chat panel, and takes the keyboard while it's open
   ipcMain.on("frame", (_e, x: number, y: number, w: number, h: number) => {
-    pet.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(Math.max(PET_SIZE, Math.min(w, 600))), height: Math.round(Math.max(PET_SIZE, Math.min(h, 1000))) });
+    // the chat grows around the fly, so a fly perched high opens it above the screen: keep it in the work area
+    const width = Math.round(Math.max(PET_SIZE, Math.min(w, 600))), height = Math.round(Math.max(PET_SIZE, Math.min(h, 1000)));
+    pet.setBounds(clampFrame(Math.round(x), Math.round(y), width, height, screen.getDisplayMatching(pet.getBounds()).workArea));
   });
   ipcMain.on("pet-focus", (_e, on: boolean) => {
     pet.setFocusable(!!on);
@@ -230,6 +264,10 @@ function handleCalls() {
   ipcMain.on("panel-close", () => { panel?.close(); pet.webContents.send("open", ""); });   // picked: the chat opens on the fly
   ipcMain.on("quit", () => app.quit());
   ipcMain.on("perch", (_e, on: boolean) => perchWatch(!!on));
+  ipcMain.on("round", (e, ms: number) => {
+    if (e.sender !== pet.webContents) return;            // only the pet page may borrow Escape
+    holdRound(typeof ms === "number" ? ms : 0);
+  });
   // ---- the game coach (flytrade/COACH-PLAN.md): the pet only looks; it never sends input to a game ----------------
   // the open windows to pick the game from, with small thumbnails: only while the picker is open, never in a loop
   ipcMain.handle("coach-sources", async () => {

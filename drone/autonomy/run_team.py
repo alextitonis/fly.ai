@@ -1,0 +1,227 @@
+"""A fleet in the simulator: n drones, each in its own copy of the same seeded world, stepped in lockstep (team.py).
+
+    python -m autonomy.run_team --seed 9900 --mode team              # 3 drones that talk (rows, apart, finds)
+    python -m autonomy.run_team --seed 9900 --mode alone             # the same 3, no link: each mows the whole area itself
+    python -m autonomy.run_team --seed 9900 --mode team --down 300 600   # link dead from 300 s to 600 s
+    python -m autonomy.run_team score --test 7
+
+Both modes: own pad each on one station (team.PAD_GAP apart, trees kept CLEAR_STATION m off), own height layer, the same
+staggered launches, GPS on, the stand-in pad finder and detector. A drone's sensors use seed + 7919 x its number (drone 0
+= a solo run's). The trees are not a solo run's: the wider clearing moves some.
+
+Measured from the truth, never seen by the drones:
+  mean_age   s since each 1 m cell of the patrol area was last under a camera (any drone, patrolling above 3 m),
+             averaged over cells and over time after the first WARM s. Lower = the area is watched more evenly.
+  min_sep    closest two airborne drones came (3D, m); close = moments under TOO_CLOSE m.
+
+Dev 12-02/03 (seeds 9900, 9901, runs/autonomy/team/dev/): mean age team 39.1 / 42.3 s, alone 48.1 / 41.3 s (pooled 0.91 x);
+no failures; every drone charged 2-3 times; all 7 targets both ways; closest: team 1.67 / 2.11 m, alone 1.56 / 0.77 m.
+
+Test 7, rules fixed 12-03 before any test seed ran: seeds 9991-9998, 15 min, 3 drones, each seed three ways: team, alone,
+and team with the link down from 300 to 600 s (down). Into runs/autonomy/team/test7/.
+    SAFE     no failure (crash, flat battery, leaving the fence, emergency landing) in any team or down run, and no two
+             airborne drones closer than 1.0 m in them
+    CYCLE    every drone of every team run docks and charges at least twice
+    COVERS   team mean cell age summed over the 8 seeds at most 0.95 x the alone fleet's
+    DROP     the down runs: mean age summed at most 1.00 x the alone fleet's (SAFE covers their safety)
+    FINDS    team finds at least 90% of all targets, pooled
+Reported, no rule: per-seed age ratios, closest approach alone, repeat reports, holds, link messages lost.
+
+RESULT test 7 (12-03): PASSED 5 of 5. SAFE: 24 runs, no failures; closest team 1.39 m, down 1.51 m (alone 0.76 m).
+CYCLE: every team drone charged 2-3 times. COVERS: age 0.912 x alone. DROP: 0.959 x. FINDS: 100%.
+Per seed (team / alone / down, s): 9991 41.9/47.6/45.8, 9992 42.6/48.9/48.0, 9993 43.9/41.3/47.3 (alone won),
+9994 42.8/48.0/45.5, 9995 43.6/49.8/44.4, 9996 40.3/40.5/41.6, 9997 43.9/49.9/42.9, 9998 43.9/49.9/45.2.
+Repeat reports team 162, alone 372, down 177; holds 7 over 8 runs; link lost 19.6% (incl. the down window).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+
+os.environ.setdefault("NUMBA_NUM_THREADS", "2")
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+
+import numpy as np  # noqa: E402
+
+from . import sim_backend  # noqa: E402
+from .core import Hardware  # noqa: E402
+from .energy import EnergyPolicy  # noqa: E402
+from .localize import FusedLocalizer  # noqa: E402
+from .mission import Mission, MissionConfig  # noqa: E402
+from .patrol import Lawnmower  # noqa: E402
+from .run_sim import MATCH, ScoredReporter  # noqa: E402
+from .sim_backend import (HERE, PatrolWorld, SimBattery, SimBeacon, SimDock, SimDownCamera, SimGps, SimMotion, SimPadFinder,  # noqa: E402
+                          SimTruthDetector, SimVehicle, _footprint)
+from .steer import PlainSteer  # noqa: E402
+from .team import LAYER, PAD_GAP, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets  # noqa: E402
+
+OUT = HERE / "runs" / "autonomy" / "team"
+CLEAR_STATION = 4.0
+WARM = 120.0
+TOO_CLOSE = 1.0
+
+
+def build(i: int, a, offsets, bus: SimBus | None):
+    forest = sim_backend.forest
+    far = max(float(np.hypot(*o)) for o in offsets)
+    forest.CLEAR = CLEAR_STATION if len(offsets) <= 6 else far + PAD_GAP     # 7+ pads reach past the 4 m clearing
+    world = PatrolWorld(a.seed)
+    world.home = forest.START + offsets[i]
+    v = SimVehicle(world)
+    tv = TeamVehicle(v)
+    s = a.seed + 7919 * i
+    cam = SimDownCamera(v)
+    link = SimLink(bus, i, lambda: v.t, lambda: world.pos[:2] - forest.START) if bus is not None else None
+    hw = Hardware(vehicle=tv, motion=SimMotion(v, s), battery=SimBattery(v, a.flight_time, a.charge_time), dock=SimDock(v),
+                  gps=SimGps(v, s), down_camera=cam, beacon=SimBeacon(world, v, s), link=link)
+    o = offsets[i]
+    f = a.fence
+    stagger = (a.flight_time + a.charge_time) / a.drones
+    cfg = MissionConfig(height=a.height + LAYER * i, fence=(-f - o[0], -f - o[1], a.size + f - o[0], a.size + f - o[1]), first_takeoff=i * stagger)
+    swath = 2 * _footprint(np.array([0, 0, a.height]), cam) * 0.8
+    if a.mode == "team":
+        route = TeamRoute(i, 0.0, 0.0, a.size, a.size, swath, o, cruise=a.speed)
+    else:
+        route = Lawnmower(-o[0], -o[1], a.size - o[0], a.size - o[1], swath)
+    rep = ScoredReporter(OUT / f"{a.name}_d{i}.jsonl", world)
+    trep = TeamReporter(rep, o) if a.mode == "team" else None
+    m = Mission(hw, FusedLocalizer(), route, PlainSteer(speed=a.speed), EnergyPolicy(flight_time=a.flight_time, cruise=a.speed),
+                [SimTruthDetector(world, v, cam, s)], SimPadFinder(world, cam, s), rep, cfg)
+    agent = TeamAgent(i, m, link, route if a.mode == "team" else None, tv, o, trep)
+    return {"world": world, "v": v, "tv": tv, "hw": hw, "m": m, "rep": rep, "trep": trep, "agent": agent, "cfg": cfg, "route": route}
+
+
+def run(a) -> dict:
+    offsets = pad_offsets(a.drones)
+    bus = SimBus(a.seed, down=tuple(a.down) if a.down else None) if a.mode == "team" else None
+    fleet = [build(i, a, offsets, bus) for i in range(a.drones)]
+    start = sim_backend.forest.START
+    n = int(a.size) + 1
+    last_seen = np.zeros((n, n))
+    gx, gy = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5, indexing="ij")
+    ages, age_t, cov_t = [], 0.0, 0.0
+    min_sep, close, failed = 1e9, 0, []
+    wall0, next_print = time.time(), 60.0
+    t = 0.0
+    while t < a.minutes * 60:
+        for d in fleet:
+            d["agent"].tick()
+            d["m"].tick()
+        t = fleet[0]["v"].t
+        for i, d in enumerate(fleet):
+            w, m, hw, cfg = d["world"], d["m"], d["hw"], d["cfg"]
+            st = w.pos[:2] - start
+            outside = not (-a.fence <= st[0] <= a.size + a.fence and -a.fence <= st[1] <= a.size + a.fence)
+            if d["v"].crashed() or outside or hw.battery.charge <= 0 or m.state == "DOWN":
+                failed.append({"drone": i, "t": round(t, 1), "why": "left fence" if outside else "crash" if d["v"].crashed() else
+                               "battery empty" if hw.battery.charge <= 0 else "emergency landing"})
+        if failed:
+            break
+        air = [(d["world"].pos - np.r_[start, 0.0]) for d in fleet if not d["v"].parked and d["world"].pos[2] > 0.5]
+        for p in range(len(air)):
+            for q in range(p + 1, len(air)):
+                s = float(np.linalg.norm(air[p] - air[q]))
+                min_sep = min(min_sep, s)
+                close += s < TOO_CLOSE
+        if t - cov_t >= 0.5:
+            cov_t = t
+            for d in fleet:
+                if d["m"].state in ("PATROL", "RETURN") and d["world"].pos[2] > 3:
+                    st = d["world"].pos[:2] - start
+                    r = _footprint(np.array([0, 0, d["world"].pos[2]]), d["hw"].down_camera)
+                    last_seen[np.hypot(gx - st[0], gy - st[1]) < r] = t
+        if t - age_t >= 1.0 and t >= WARM:
+            age_t = t
+            ages.append(float((t - last_seen).mean()))
+        if t >= next_print:
+            next_print += 60
+            states = "  ".join(f"{d['m'].state[:6]:6s} {f'{lvl:.2f}' if (lvl := d['hw'].battery.level()) is not None else '?'}"
+                               for d in fleet)
+            print(f"  t {t:5.0f} s  {states}  age {ages[-1] if ages else 0:5.1f} s  wall {time.time() - wall0:.0f} s", flush=True)
+
+    first: dict[int, float] = {}
+    reports = 0
+    for d in fleet:
+        for s in d["rep"].scored:
+            reports += 1
+            if s["target"] is not None:
+                first[s["target"]] = 1.0
+    targets = fleet[0]["world"].targets
+    found = {k: [0, 0] for k in MATCH}
+    for i, tg in enumerate(targets):
+        found[tg["kind"]][1] += 1
+        found[tg["kind"]][0] += i in first
+    hits = sum(s["target"] is not None for d in fleet for s in d["rep"].scored)
+    return {"seed": a.seed, "mode": a.mode, "drones": a.drones, "down": a.down, "sim_s": round(t, 1), "wall_s": round(time.time() - wall0, 1),
+            "failed": failed, "min_sep": round(min_sep, 2) if min_sep < 1e9 else None, "close": int(close),
+            "charges": [d["m"].log.charges for d in fleet], "mean_age": round(float(np.mean(ages)), 2) if ages else None,
+            "found": {k: f"{x[0]}/{x[1]}" for k, x in found.items()}, "found_n": sum(x[0] for x in found.values()), "targets": len(targets),
+            "reports": reports, "repeat_reports": hits - len(first), "false": sum(s["target"] is None for d in fleet for s in d["rep"].scored),
+            "suppressed": [d["trep"].dups if d["trep"] else 0 for d in fleet], "holds": [d["tv"].holds for d in fleet],
+            "hold_s": [round(d["tv"].hold_s, 1) for d in fleet], "rows_done": [getattr(d["route"], "done_rows", None) for d in fleet],
+            "laps": [getattr(d["route"], "laps", None) for d in fleet], "link_sent": bus.sent if bus else 0, "link_lost": bus.lost if bus else 0,
+            "events": [d["m"].log.events for d in fleet]}
+
+
+def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "score":
+        ap = argparse.ArgumentParser()
+        ap.add_argument("score")
+        ap.add_argument("--test", type=int, required=True)
+        score(ap.parse_args().test)
+        return
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--seed", type=int, default=9900)
+    ap.add_argument("--mode", choices=("team", "alone"), default="team")
+    ap.add_argument("--drones", type=int, default=3)
+    ap.add_argument("--minutes", type=float, default=15.0)
+    ap.add_argument("--down", type=float, nargs=2, default=None)
+    ap.add_argument("--height", type=float, default=6.5)
+    ap.add_argument("--speed", type=float, default=1.2)
+    ap.add_argument("--size", type=float, default=28.0)
+    ap.add_argument("--fence", type=float, default=8.0)
+    ap.add_argument("--flight-time", type=float, default=240.0)
+    ap.add_argument("--charge-time", type=float, default=120.0)
+    ap.add_argument("--name", default=None)
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args()
+    if a.drones < 1:
+        ap.error(f"--drones must be at least 1, not {a.drones}")
+    a.name = a.name or f"{a.mode}{'_down' if a.down else ''}{a.drones}_{a.seed}"
+    res = run(a)
+    out = OUT / (a.out or "") / f"{a.name}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(res, indent=1))
+    print(json.dumps({k: v for k, v in res.items() if k != "events"}))
+
+
+TEST7 = range(9991, 9999)
+
+
+def score(test: int) -> None:
+    if test != 7:
+        raise SystemExit("only test 7")
+    d = OUT / "test7"
+    R = {m: [json.loads((d / f"{m}3_{s}.json").read_text()) for s in TEST7] for m in ("team", "alone", "team_down")}
+    team, alone, down = R["team"], R["alone"], R["team_down"]
+    bad = [(r["mode"], r["seed"], r["failed"], r["close"]) for r in team + down if r["failed"] or r["close"]]
+    cyc = all(min(r["charges"]) >= 2 for r in team)
+    age = lambda rs: sum(r["mean_age"] for r in rs)
+    cover, drop = age(team) / age(alone), age(down) / age(alone)
+    found = sum(r["found_n"] for r in team) / sum(r["targets"] for r in team)
+    res = {"SAFE": not bad, "CYCLE": cyc, "COVERS": cover <= 0.95, "DROP": drop <= 1.0, "FINDS": found >= 0.9,
+           "age_ratio": round(cover, 3), "down_ratio": round(drop, 3), "found": round(found, 3), "unsafe": bad,
+           "per_seed": [[r["seed"], r["mean_age"], q["mean_age"], w["mean_age"]] for r, q, w in zip(team, alone, down)],
+           "min_sep": {m: [r["min_sep"] for r in rs] for m, rs in R.items()}, "charges_team": [r["charges"] for r in team],
+           "repeat_reports": {m: sum(r["repeat_reports"] for r in rs) for m, rs in R.items()},
+           "holds": [sum(r["holds"]) for r in team], "link_lost": round(sum(r["link_lost"] for r in team) / max(sum(r["link_sent"] for r in team), 1), 3)}
+    (d / "score.json").write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
+    print(f"{sum(res[k] for k in ('SAFE', 'CYCLE', 'COVERS', 'DROP', 'FINDS'))} of 5")
+
+
+if __name__ == "__main__":
+    main()

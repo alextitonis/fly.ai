@@ -134,7 +134,21 @@
     "flightpass": "FlightPass",
     "fpToday": "<b>{x}× hoy</b> · además de tu nivel de stake",
     "fpTomorrow": "{x}× desde mañana: ten el pase un día UTC completo",
-    "fpNone": "sin pase · <a href=\"{href}\">los holders ganan {x}× puntos</a>"
+    "fpNone": "sin pase · <a href=\"{href}\">los holders ganan {x}× puntos</a>",
+    "validator": "VALIDADOR",
+    "checkTheFliesLogs": "Revisa los registros firmados de las moscas",
+    "validatorLede": "Cada Trader Fly firma las operaciones de cada día con una clave poscuántica (ML-DSA-65). Los mineros revisan esos registros en el navegador: la firma, cada línea y cada transacción en su cadena. Tres wallets revisan cada registro y el servidor también: las respuestas correctas suman puntos y una incorrecta deja tu día en cero. Los validadores registrados también firman la raíz del día; con 3 firmas se ancla en Robinhood Chain.",
+    "logsChecked": "Registros revisados",
+    "logsCheckedValue": "{valid} válidos · {invalid} inválidos · {open} en espera",
+    "validatorsToday": "Validadores (24 h)",
+    "lastAnchoredDay": "Último día anclado",
+    "validatorKey": "Clave de firma de este navegador",
+    "registerKey": "Registrar",
+    "keyRegistered": "{key} · registrada a {wallet}",
+    "keyNotRegistered": "{key} · sin registrar",
+    "keyRegisteredDone": "Registrada: este navegador ya firma raíces de día para tu wallet.",
+    "validatorKeyNote": "La clave de firma vive solo en este navegador y no guarda dinero. Registrarla (una transacción desde tu wallet en Robinhood Chain) le permite firmar raíces de día; registrarla de nuevo desde otro navegador la reemplaza.",
+    "validatorAgents": "¿Tienes un agente ERC-8004? Registra sus operaciones igual con <a href=\"https://github.com/alextitonis/fly.ai/tree/main/agentlog\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a> (npm y pip): gratis el primer mes."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · comprar cómputo",
@@ -656,7 +670,15 @@
     "replaypJob": "una simulación de perpetuos (largos y cortos): {name}, camino {seed}",
     "completeJob": "escribiendo texto con {model}, trabajo #{index}",
     "evolveJob": "una ejecución de entrenamiento: puntuando ajustes evolucionados, trabajo #{index}",
-    "trainJob": "una ejecución de entrenamiento: entrenando un modelo con un fragmento de datos, trabajo #{index}"
+    "trainJob": "una ejecución de entrenamiento: entrenando un modelo con un fragmento de datos, trabajo #{index}",
+    "validatorLane": "validador",
+    "validating": "validando los registros firmados de las moscas",
+    "noLogs": "no hay registros para revisar ahora",
+    "checkingLog": "revisando el registro de la mosca #{fly} del {day}",
+    "signingDay": "firmando la raíz del {day}",
+    "linkWallet": "vincula este minero a una wallet para validar (los validadores se cuentan por wallet)",
+    "noValidator": "esta app aún no puede validar: usa la web",
+    "checkingAgentLog": "revisando el registro del agente #{agent} del {day}"
   },
   "runs": {
     "metaTitle": "Ejecuciones de entrenamiento — fly.ai compute",

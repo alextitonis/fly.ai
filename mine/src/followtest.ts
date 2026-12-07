@@ -76,6 +76,21 @@ try {
   r = await call("GET", "/api/follow/fly/2");
   check("partner follow appears in the holder's active passes", r.body.partner_mine.some((x: any) => x.partner === "enjoyoors" && x.token === 42));
 
+  // a full track list refuses the pass in the same transaction: the payments stay unused and can be retried once a slot is free
+  const five = [0x3001, 0x3002, 0x3003, 0x3004, 0x3005].map((n) => ({ address: addr(n), chain: "robinhood" }));
+  const setTrack = async (wallets: unknown[]) => pg.run("update mine.vault_settings set doc = ?::text::jsonb where vault = ?",
+    JSON.stringify({ starter: "custom", options: [{ id: "core", on: true, share_pct: 30, params: {} }, { id: "track", on: true, share_pct: 20, params: {}, wallets }] }), FLY_ME);
+  await setTrack(five);
+  const passesBefore = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes"))!.n;
+  receipts.set(TX(13), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(14), xfer(ME, DEAD, BURN_FLYAI));
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(13), burn_tx: TX(14) });
+  const passesAfter = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes"))!.n;
+  check("a full track list: refused, and no pass written", r.status === 400 && /already tracks/.test(r.body.error) && passesAfter === passesBefore, JSON.stringify(r.body));
+  await setTrack(five.slice(0, 4));
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(13), burn_tx: TX(14) });
+  const freed = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", FLY_ME))!.doc;
+  check("the same payments work once a slot is free", r.status === 200 && freed.options.find((o: any) => o.id === "track").wallets.some((w: any) => w.address === FLY_TARGET), JSON.stringify(r.body));
+
   receipts.set(TX(5), xfer(ME, OWNER, OWNER_FLYAI - 1)); receipts.set(TX(6), xfer(ME, DEAD, BURN_FLYAI));
   r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(5), burn_tx: TX(6) });
   check("short of the owner's part: refused", r.status === 400 && /owner/.test(r.body.error), JSON.stringify(r.body));

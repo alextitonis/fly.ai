@@ -134,7 +134,21 @@
     "flightpass": "FlightPass",
     "fpToday": "<b>今天 {x}×</b> · 叠加在质押等级之上",
     "fpTomorrow": "明天起 {x}×：持有通行证满一个 UTC 日",
-    "fpNone": "没有通行证 · <a href=\"{href}\">持有者积分 {x}×</a>"
+    "fpNone": "没有通行证 · <a href=\"{href}\">持有者积分 {x}×</a>",
+    "validator": "验证者",
+    "checkTheFliesLogs": "检查苍蝇的签名交易日志",
+    "validatorLede": "每只 Trader Fly 都用抗量子密钥（ML-DSA-65）签署每天的交易。矿工在浏览器中检查这些日志：签名、每一行，以及每笔交易在其链上的状态。每份日志由三个钱包检查，服务器也会检查：答对得积分，答错则当天清零。已注册的验证者还会签署当天的根；集齐 3 个签名后锚定在 Robinhood Chain 上。",
+    "logsChecked": "已检查日志",
+    "logsCheckedValue": "有效 {valid} · 无效 {invalid} · 等待 {open}",
+    "validatorsToday": "验证者（24 小时）",
+    "lastAnchoredDay": "最近锚定日",
+    "validatorKey": "此浏览器的签名密钥",
+    "registerKey": "注册",
+    "keyRegistered": "{key} · 已注册到 {wallet}",
+    "keyNotRegistered": "{key} · 未注册",
+    "keyRegisteredDone": "已注册：此浏览器现在为你的钱包签署每日根。",
+    "validatorKeyNote": "签名密钥只保存在此浏览器中，不持有任何资金。注册它（在 Robinhood Chain 上从你的钱包发送一笔交易）后即可签署每日根；在另一个浏览器重新注册会替换它。",
+    "validatorAgents": "在运行 ERC-8004 代理？用 <a href=\"https://github.com/alextitonis/fly.ai/tree/main/agentlog\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a>（npm 和 pip）以同样方式记录它的交易：第一个月免费。"
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai 算力 · 购买算力",
@@ -656,7 +670,15 @@
     "replaypJob": "一次永续合约回放（做多和做空）：{name}，路径 {seed}",
     "completeJob": "正在用 {model} 写文本，任务 #{index}",
     "evolveJob": "训练运行：为进化的参数打分，任务 #{index}",
-    "trainJob": "训练运行：在一个数据分片上训练模型，任务 #{index}"
+    "trainJob": "训练运行：在一个数据分片上训练模型，任务 #{index}",
+    "validatorLane": "验证者",
+    "validating": "正在验证苍蝇的签名交易日志",
+    "noLogs": "目前没有需要检查的日志",
+    "checkingLog": "正在检查苍蝇 #{fly} 在 {day} 的日志",
+    "signingDay": "正在签署 {day} 的根",
+    "linkWallet": "将此矿工关联到钱包才能验证（验证者按钱包计算）",
+    "noValidator": "此应用暂时无法验证：请使用网站",
+    "checkingAgentLog": "正在检查代理 #{agent} 在 {day} 的日志"
   },
   "runs": {
     "metaTitle": "训练运行 — fly.ai 算力",

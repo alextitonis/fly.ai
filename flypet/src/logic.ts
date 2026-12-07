@@ -42,6 +42,13 @@ export function swatEnd(score: number, best: number): { best: number; record: bo
   };
 }
 
+/** Every event that ends a Swat round. The round borrows Escape from the desktop for its length, so
+ * each of these hands the key back; only a start takes it. */
+export type RoundEvent = "start" | "timer" | "escape" | "trip" | "chat" | "crash" | "reload" | "quit";
+export const ROUND_ENDS = ["timer", "escape", "trip", "chat", "crash", "reload", "quit"] as const;
+/** whether main should be holding Escape after this event: only a start holds it, every end lets go */
+export const holdsEscape = (e: RoundEvent): boolean => e === "start";
+
 // ---- focus time ------------------------------------------------------------------------------------------------
 export const FOCUS_MS = 25 * 60_000;
 /** the time left on the pill, m:ss, never below 0:00 */
@@ -70,7 +77,7 @@ export function fallsOff(perched: Win, was: Win | null, w: Win | null): boolean 
 
 // ---- the expeditions card --------------------------------------------------------------------------------------
 /** a name in a language (the data keeps them in LANGS order); the English one when that language has none */
-export const nameIn = (names: Names6, lang: string) => names[Object.keys(LANGS).indexOf(lang)] ?? names[0];
+export const nameIn = (names: Names6, lang: string) => names[Object.keys(LANGS).indexOf(lang)] || names[0];
 /** a name in the app's language */
 export const nameOf = (names: Names6) => nameIn(names, currentLang());
 /** 15m, 1h, 1h 20m (rounded up to the minute, at least 1m) */
@@ -81,7 +88,7 @@ export function span(ms: number): string {
 /** a trip's countdown: time left, whether it's back, and the bar's percent (0 to 100) */
 export function tripState(trip: { started_at: number; ends_at: number }, now: number): { left: number; done: boolean; pct: number } {
   const left = trip.ends_at - now;
-  return { left, done: left <= 0, pct: Math.min(100, Math.round(((now - trip.started_at) / Math.max(1, trip.ends_at - trip.started_at)) * 100)) };
+  return { left, done: left <= 0, pct: Math.max(0, Math.min(100, Math.round(((now - trip.started_at) / Math.max(1, trip.ends_at - trip.started_at)) * 100))) };
 }
 
 // ---- the watch list (panel.ts / talk.ts answer()) ------------------------------------------------------------------
@@ -97,12 +104,45 @@ export function addWatch(watch: string[] | undefined, token: string, max: number
   return [...(watch ?? []), lower];
 }
 
+// ---- which flies to follow (settings.ts) --------------------------------------------------------
+/** the saved choice after ticking or unticking one fly: null = all of the wallet's flies.
+ * A saved choice can name a fly the wallet no longer has (sold, moved): that stale id must not
+ * count towards "all of them", or ticking one fly silently follows every fly. */
+export function toggleFly(chosen: number[] | null, ids: number[], id: number, on: boolean): number[] | null {
+  const now = [...new Set((chosen ?? ids).filter((x) => ids.includes(x)))];
+  const next = on ? [...new Set([...now, id])] : now.filter((x) => x !== id);
+  return next.length === ids.length ? null : next;
+}
+
+// ---- approving a settings card (talk.ts / panel.ts answer()) --------------------------------------------------
+/** a settings card's change, laid over the latest settings instead of the card's own copy of them. A card is built
+ * from `before`, and the owner (or another card) may have changed the settings since — saving `after` verbatim
+ * would silently undo those changes while the card still shows "Done" (the server replaces the whole document).
+ * Only the keys that differ between `before` and `after` move; everything else stays as it is now. Objects merge
+ * key by key, arrays and values are replaced whole (as the chat's mergeSettings does), and a key the card removed
+ * stays removed. A key the card changed wins over a change made meanwhile — the owner approved this card last. */
+export function applySettingsCard(fresh: any, before: any, after: any): any {
+  const isObj = (x: any): x is Record<string, any> => x != null && typeof x === "object" && !Array.isArray(x);
+  if (!isObj(fresh)) return after;
+  if (!isObj(after)) return after;
+  if (!isObj(before)) return { ...fresh, ...after };
+  const out: Record<string, any> = { ...fresh };
+  const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (same(before[k], after[k])) continue;                 // the card didn't touch this key: keep the latest
+    if (!(k in after)) { delete out[k]; continue; }          // the card removed it
+    if (isObj(before[k]) && isObj(after[k]) && isObj(out[k])) out[k] = applySettingsCard(out[k], before[k], after[k]);
+    else out[k] = after[k];
+  }
+  return out;
+}
+
 /** the watch-list cap for a fly worth this much (issue #89): the desk's tiers, strictly over
  * $100 / $500 — exactly $100 is still 5, exactly $500 is still 10. Unknown (null/undefined,
- * before the feed loads) falls back to the smallest cap, never a bigger one. */
+  * before the feed loads) falls back to the smallest cap, never a bigger one. */
 export function watchMax(value: number | null | undefined): number {
-  if (value == null) return 5;
-  if (value > 500) return 15;
-  if (value > 100) return 10;
-  return 5;
+    if (value == null) return 5;
+    if (value > 500) return 15;
+    if (value > 100) return 10;
+    return 5;
 }

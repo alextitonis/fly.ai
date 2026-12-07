@@ -2,6 +2,14 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "fillcheck",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/artif/OneDrive/Desktop/fillcheck/src/server.js"
+      ],
+      "port": 8787
+    },
+    {
       "name": "werewolf",
       "runtimeExecutable": "python",
       "runtimeArgs": [
@@ -142,6 +150,18 @@
         "C:/Users/artif/OneDrive/Desktop/fly/docs"
       ],
       "port": 8095
+    },
+    {
+      "name": "hf-space",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8097",
+        "--directory",
+        "C:/Users/artif/OneDrive/Desktop/fly/hf-space"
+      ],
+      "port": 8097
     }
   ]
 }

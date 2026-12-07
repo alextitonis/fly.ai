@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "Sineklerini otomatik pilota al"
     },
-    "desk-api": {
-      "label": "API ve skill'ler",
-      "desc": "Desk'in cevaplarını x402 ile al"
-    },
     "traderflies_inventory": {
       "label": "Envanter",
       "desc": "Sineklerin ve cüzdanları"
@@ -404,6 +400,18 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "Mühürlü hediye kutuları, 12 Aralık'ta açılır"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "Yukarı mı aşağı mı? Blitz, turlar, piyasalar"
+    },
+    "quantumVault": {
+      "label": "Kuantum Kasası",
+      "desc": "Tokenları kuantum sonrası bir anahtarla kilitle"
+    },
+    "postQuantum": {
+      "label": "Kuantum sonrası",
+      "desc": "Kasa, imzalı kayıtlar, doğrulayıcılar, ERC-8547"
     }
   },
   "footer": {

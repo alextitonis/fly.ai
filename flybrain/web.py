@@ -73,8 +73,17 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     n, nnz = W.shape[0], int(W.nnz)
 
     mag = np.abs(W.data).astype(np.float64)
-    ln_min = float(np.log(mag.min()))
-    q = np.clip(np.rint(127 * (np.log(mag) - ln_min) / -ln_min), 0, 127).astype(np.uint8)
+    mag = np.abs(W.data).astype(np.float64)
+    if mag.size == 0:
+        ln_min = 0.0
+        q = np.zeros(0, dtype=np.uint8)
+    else:
+        ln_min = float(np.log(mag.min()))
+        if ln_min >= 0.0:
+            q = np.zeros(nnz, dtype=np.uint8)
+        else:
+            q = np.clip(np.rint(127 * (np.log(mag) - ln_min) / -ln_min), 0, 127).astype(np.uint8)
+    q |= (W.data < 0).astype(np.uint8) << 7
     q |= (W.data < 0).astype(np.uint8) << 7
 
     degree = np.diff(W.indptr).astype(np.int64)
@@ -114,11 +123,17 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         f.write(side.tobytes())
 
     # how much the 8-bit log code moves the weights
-    back = np.exp(ln_min * (1 - (q & 0x7F) / 127.0))
-    err = np.abs(back - mag) / mag
+    if nnz == 0:
+        err_mean = 0.0
+        err_max = 0.0
+    else:
+        back = np.exp(ln_min * (1.0 - (q & 0x7F) / 127.0))
+        err = np.where(mag > 0, np.abs(back - mag) / np.where(mag > 0, mag, 1.0), 0.0)
+        err_mean = round(float(err.mean()), 4)
+        err_max = round(float(err.max()), 4)
     info = {"neurons": n, "connections": nnz, "ln_min": ln_min,
             "weights_mb": round(len(blob) / 1e6, 1), "parts": parts,
             "meta_mb": round((out / "meta.bin").stat().st_size / 1e6, 2),
-            "weight_error_mean": round(float(err.mean()), 4), "weight_error_max": round(float(err.max()), 4)}
+            "weight_error_mean": err_mean, "weight_error_max": err_max}
     (out / "brain.json").write_text(json.dumps(info, indent=2))
     return info

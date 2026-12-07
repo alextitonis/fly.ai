@@ -27,12 +27,20 @@
   // flytrade/SITE-RESTRUCTURE-PLAN.md): three products, then More. The games (roulette, slots, race, flinder, radio,
   // robot fights, colosseum), Hardware NFTs, Terminal and Bounties are off the menus; their pages stay.
   // 2026-10-30: Compute back under More, miners couldn't find where to start.
+  // the Quantum Vault nav link (2026-12-05): flip to true in the same site push that ships the deployed vault
+  const QUANTUM_LIVE = true;   // live since 2026-12-05
   const NAV = [
     ["token", "$FLYAI", [
       // 2026-10-27 (the buy-flow plan step 3): one page to buy from, linked from every post
       ["Buy $FLYAI", "/start", "Swap from your wallet, from any chain", false, false, "buyMenu"],
       ["Token", "/token", "Status, contract, fees and burns"],
       ["Stake", "/stake", "Stake $FLYAI for a bigger weekly payout"],   // 2026-11-02: its own page (deskstake.js), easy to find
+      // 2026-12-05: the Quantum Vault (flytrade/QUANTUM-PLAN.md): shown once QUANTUM_LIVE is flipped at deploy (or ?quantum-preview)
+      ...(QUANTUM_LIVE || /[?&]quantum-preview/.test(location.search)
+        ? [["Quantum Vault", "/traderflies/quantum", "Lock tokens behind a post-quantum key", false, true, "quantumVault"]] : []),
+      // 2026-12-06: one page for everything post-quantum (vault, signed logs, validators, agents, ERC-8547), the user:
+      // "some page for info for the things we made not just vaults"
+      ["Post-quantum", "/quantum", "Vault, signed logs, validators, ERC-8547", false, true, "postQuantum"],
       ["Earn", "/earn", "Lend USDG from your wallet"],   // 2026-10-06: flytrade/EARN-PAGE-PLAN.md
       ["Referrals", "/referrals", "Invite friends, earn from their fees"],   // 2026-10-15 (referrals.js)
       ["Ambassadors", "/ambassadors", "Represent fly.ai in your language", false, true],   // 2026-11-09 (ambassadors.js)
@@ -48,6 +56,8 @@
       // 2026-11-28: Fly Boxes (flytrade/FLYBOXES-PLAN.md), shown from the sale start (09:00 UTC, user 11-28) on its own
       ...(Date.now() >= Date.parse("2026-11-28T09:00:00Z") || /[?&]boxes-preview/.test(location.search)
         ? [["Fly Boxes", "/traderflies/boxes", "Sealed gift boxes, opened on Dec 12", false, true, "flyBoxes"]] : []),
+      // 2026-12-03: Buzz (flytrade/PREDICT-PLAN.md), the user: "why is buzz missing from website" (live since 11-29)
+      ["Buzz", "/traderflies/buzz", "Call it: up or down. Blitz, rounds, markets", false, true, "buzz"],
       ["Breed", "/traderflies/breed", "Merge two flies into one"],
       ["Leaderboard", "/traderflies/leaderboard", "Every Fly Wallet's results, live", false, false, "leaderboard"],
       // 2026-11-07: Brain vs Bots (flytrade/research/brain_vs_bots.py), the user: "put it in the FlyTraders in nav"
@@ -65,7 +75,6 @@
       ["Fly Maker", "/maker", "Market making for your token"],
       // 2026-10-27: token / site safety scans (scan.js, mine/src/scan.ts, flytrade/SCAN-PLAN.md)
       ["Fly Scan", "/scan", "Check a token or a site before you sign", false, true],
-      ["API & skills", "/desk-api"],
       ["For Agents", "/agents"],
     ]],
     // 2026-11-14 (the user: "where can i see in nav fly pet and coach (which should be inside)"): the desktop app and
@@ -111,9 +120,13 @@
   const PENDING_KEY = "flyai.signin.pending";             // mine/web/account.ts: a sign-in on its way (claimPending)
   const REF_KEY = "flyai.ref";                             // a referral link's code, kept until sign-in (keepRef)
   // A wallet's in-app browser that keeps no localStorage (2026-12-01): the page's own copy (flyaiSessionMem) died with
-  // the page, so the menu's next link showed "Sign in" again. A first-party cookie copy carries it to the next page;
-  // only written when localStorage did not keep the session.
+  // the page, so the menu's next link showed "Sign in" again. A first-party cookie copy carries it to the next page.
+  // 2026-12-02: every page's own code (Trader Flies Breed/Boxes/Buzz, home, hunt, compute ...) reads localStorage
+  // itself, so the session key is bridged right there (sessionBridge): a read with nothing stored gets this page's
+  // copy, and every sign-in or sign-out written there also lands in the cookie. nav.js runs before the page modules.
   const COPY_COOKIE = "flyai_s";
+  let rawGet = null;   // localStorage's own getItem, before the bridge
+  sessionBridge();
   if (window.flyaiSessionMem === undefined && !storedSession()) {
     const c = cookieSession();
     if (c && c.expires_at > Date.now()) {
@@ -1145,8 +1158,48 @@
     else if (!s && window.flyaiSessionMem === null) keepCookie(null);   // account.ts signed out on this page
     return s && s.expires_at > Date.now() && s.wallet && s.token ? s : null;
   }
+  /** True when localStorage itself holds a session (not the bridge's copy). */
   function storedSession() {
-    try { return !!JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return false; }
+    try { return !!JSON.parse((rawGet ? rawGet.call(localStorage, SESSION_KEY) : localStorage.getItem(SESSION_KEY)) || "null"); } catch { return false; }
+  }
+  function sessionBridge() {
+    const mem = () => (window.flyaiSessionMem ? JSON.stringify(window.flyaiSessionMem) : null);
+    const kept = (v) => { try { window.flyaiSessionMem = v ? JSON.parse(v) : null; } catch { window.flyaiSessionMem = null; } keepCookie(window.flyaiSessionMem); };
+    let ls = null;
+    try { ls = window.localStorage; } catch {}
+    if (ls) {
+      const proto = Object.getPrototypeOf(ls);
+      const get = proto.getItem, set = proto.setItem, rem = proto.removeItem;
+      if (proto.flyaiBridged) return;
+      proto.flyaiBridged = true;
+      rawGet = get;
+      proto.getItem = function (k) {
+        let v = null;
+        try { v = get.call(this, k); } catch {}
+        return v == null && this === ls && k === SESSION_KEY ? mem() : v;
+      };
+      proto.setItem = function (k, v) {
+        if (this === ls && k === SESSION_KEY) { kept(String(v)); try { set.call(this, k, v); } catch {} return; }
+        return set.call(this, k, v);
+      };
+      proto.removeItem = function (k) {
+        if (this === ls && k === SESSION_KEY) { kept(null); try { rem.call(this, k); } catch {} return; }
+        return rem.call(this, k);
+      };
+      // a sign-in or sign-out in another tab: the copy follows it (or a signed-out tab would read the old copy back)
+      window.addEventListener("storage", (e) => { if (e.key === SESSION_KEY || e.key === null) kept(e.key ? e.newValue : null); });
+      return;
+    }
+    // no localStorage at all (it throws): a page-only one, the session key backed by the page copy + cookie
+    const box = new Map();
+    const fake = {
+      getItem: (k) => (k === SESSION_KEY ? mem() : box.has(k) ? box.get(k) : null),
+      setItem: (k, v) => { if (k === SESSION_KEY) kept(String(v)); else box.set(k, String(v)); },
+      removeItem: (k) => { if (k === SESSION_KEY) kept(null); else box.delete(k); },
+      clear: () => box.clear(), key: (i) => [...box.keys()][i] ?? null,
+      get length() { return box.size; },
+    };
+    try { Object.defineProperty(window, "localStorage", { configurable: true, get: () => fake }); } catch {}
   }
   function cookieSession() {
     const m = document.cookie.match(new RegExp(`(?:^|; )${COPY_COOKIE}=([^;]*)`));

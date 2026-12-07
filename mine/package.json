@@ -41,6 +41,8 @@
     "test:flylevels": "node --disable-warning=ExperimentalWarning src/flylevelstest.ts",
     "test:tg": "node --disable-warning=ExperimentalWarning src/tgtest.ts",
     "test:agents": "node --disable-warning=ExperimentalWarning src/agentstest.ts",
+    "test:quantum": "node --disable-warning=ExperimentalWarning src/quantumtest.ts",
+    "test:validators": "node --disable-warning=ExperimentalWarning src/validatorstest.ts",
     "test:follow": "node --disable-warning=ExperimentalWarning src/followtest.ts",
     "test:coach": "node --disable-warning=ExperimentalWarning src/coachpasstest.ts",
     "test:feedrop": "node --disable-warning=ExperimentalWarning src/feedroptest.ts",
@@ -51,6 +53,7 @@
     "test:push": "node --disable-warning=ExperimentalWarning src/pushtest.ts",
     "test:flychat": "node --disable-warning=ExperimentalWarning src/flychattest.ts",
     "test:buyweek": "node --disable-warning=ExperimentalWarning src/buyweektest.ts",
+    "test:boxdrop": "node --disable-warning=ExperimentalWarning src/boxdroptest.ts",
     "test:hunt": "node --disable-warning=ExperimentalWarning src/hunttest.ts",
     "test:launchpad": "node --disable-warning=ExperimentalWarning src/launchpadtest.ts",
     "test:launchlogo": "node --disable-warning=ExperimentalWarning src/launchlogotest.ts",
@@ -77,7 +80,9 @@
     "export:dataset": "node --disable-warning=ExperimentalWarning scripts/export-dataset.ts",
     "pay:withdrawals": "node --disable-warning=ExperimentalWarning scripts/pay-withdrawals.ts",
     "pay:feedrop": "node --disable-warning=ExperimentalWarning scripts/pay-feedrop.ts",
-    "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts"
+    "fund:month": "node --disable-warning=ExperimentalWarning scripts/fund-month.ts",
+    "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts",
+    "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "^5.6.1",
@@ -92,6 +97,7 @@
   "dependencies": {
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
     "postgres": "^3.4.9"
   }
 }

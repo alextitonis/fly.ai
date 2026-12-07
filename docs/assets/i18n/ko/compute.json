@@ -134,7 +134,21 @@
     "flightpass": "FlightPass",
     "fpToday": "<b>오늘 {x}×</b> · 스테이킹 등급에 더해",
     "fpTomorrow": "내일부터 {x}×: 패스를 UTC 하루 종일 보유하세요",
-    "fpNone": "패스 없음 · <a href=\"{href}\">보유자는 포인트 {x}×</a>"
+    "fpNone": "패스 없음 · <a href=\"{href}\">보유자는 포인트 {x}×</a>",
+    "validator": "검증자",
+    "checkTheFliesLogs": "플라이들의 서명된 거래 기록 검증",
+    "validatorLede": "모든 Trader Fly는 매일의 거래를 양자 내성 키(ML-DSA-65)로 서명합니다. 채굴자는 브라우저에서 이 기록을 검증합니다: 서명, 모든 줄, 그리고 각 트랜잭션을 해당 체인에서 확인합니다. 기록마다 세 개의 지갑이 검증하고 서버도 검증합니다. 맞는 답은 포인트를 받고, 틀린 답은 그날을 0으로 만듭니다. 등록된 검증자는 그날의 루트에도 서명하며, 서명 3개가 모이면 Robinhood Chain에 고정됩니다.",
+    "logsChecked": "검증된 기록",
+    "logsCheckedValue": "유효 {valid} · 무효 {invalid} · 대기 {open}",
+    "validatorsToday": "검증자 (24시간)",
+    "lastAnchoredDay": "마지막 고정된 날",
+    "validatorKey": "이 브라우저의 서명 키",
+    "registerKey": "등록",
+    "keyRegistered": "{key} · {wallet}에 등록됨",
+    "keyNotRegistered": "{key} · 등록 안 됨",
+    "keyRegisteredDone": "등록 완료: 이제 이 브라우저가 지갑을 대신해 날짜 루트에 서명합니다.",
+    "validatorKeyNote": "서명 키는 이 브라우저에만 있고 돈을 보관하지 않습니다. 등록하면(Robinhood Chain에서 지갑으로 트랜잭션 1건) 날짜 루트에 서명할 수 있으며, 다른 브라우저에서 다시 등록하면 교체됩니다.",
+    "validatorAgents": "ERC-8004 에이전트를 운영하나요? <a href=\"https://github.com/alextitonis/fly.ai/tree/main/agentlog\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a>(npm, pip)로 같은 방식으로 거래를 기록하세요: 첫 달은 무료입니다."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai 컴퓨트 · 컴퓨트 구매",
@@ -656,7 +670,15 @@
     "replaypJob": "무기한 선물 리플레이(롱과 숏): {name}, 경로 {seed}",
     "completeJob": "{model}로 텍스트 작성 중, 작업 #{index}",
     "evolveJob": "학습 실행: 진화된 설정 채점 중, 작업 #{index}",
-    "trainJob": "학습 실행: 데이터 샤드 하나로 모델 학습 중, 작업 #{index}"
+    "trainJob": "학습 실행: 데이터 샤드 하나로 모델 학습 중, 작업 #{index}",
+    "validatorLane": "검증자",
+    "validating": "플라이들의 서명된 거래 기록 검증 중",
+    "noLogs": "지금은 검증할 기록이 없습니다",
+    "checkingLog": "플라이 #{fly}의 {day} 기록 검증 중",
+    "signingDay": "{day} 루트 서명 중",
+    "linkWallet": "검증하려면 이 채굴기를 지갑에 연결하세요 (검증자는 지갑 단위로 집계됩니다)",
+    "noValidator": "이 앱은 아직 검증할 수 없습니다: 웹사이트를 이용하세요",
+    "checkingAgentLog": "에이전트 #{agent}의 {day} 기록 검증 중"
   },
   "runs": {
     "metaTitle": "학습 실행 — fly.ai 컴퓨트",

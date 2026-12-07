@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "Put your flies on autopilot"
     },
-    "desk-api": {
-      "label": "API & skills",
-      "desc": "Buy the desk's answers over x402"
-    },
     "traderflies_inventory": {
       "label": "Inventory",
       "desc": "Your flies and their wallets"
@@ -404,6 +400,18 @@
     "flyBoxes": {
       "label": "Fly Boxes",
       "desc": "Sealed gift boxes, opened on Dec 12"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "Call it: up or down. Blitz, rounds, markets"
+    },
+    "quantumVault": {
+      "label": "Quantum Vault",
+      "desc": "Lock tokens behind a post-quantum key"
+    },
+    "postQuantum": {
+      "label": "Post-quantum",
+      "desc": "Vault, signed logs, validators, ERC-8547"
     }
   },
   "footer": {
