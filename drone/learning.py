@@ -48,4 +48,6 @@ def value(keys: list[int], kc_counts: np.ndarray, n_kc: int) -> np.ndarray:
         if norm > 1e-9:
             s["elig"] = (kc_counts[i] / norm).astype(np.float32)
             out[i] = float(np.tanh(s["w"] @ s["elig"]))
+        else:
+            s["elig"] = None
     return out * np.float32(VALUE_AMOUNT)
