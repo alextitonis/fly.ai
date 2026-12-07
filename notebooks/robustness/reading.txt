@@ -1,0 +1,5 @@
+sugar->MN9: holds at 9 of 25 settings (default +1.000, range +0.000 to +1.500, rule increase>0, p<0.05)
+JO-CE->aBN1: holds across the grid (default +13.000, range +12.000 to +14.250, rule >=1 Hz, p<0.05)
+LC4->DNp01: holds at 15 of 25 settings (default +1.000, range +1.000 to +1.000, rule fires in >=half the seeds)
+KC saturated: holds at 21 of 25 settings (default +1.000, range +0.044 to +1.000, rule >90% of KCs firing)
+walk input->DNa01: holds at 23 of 25 settings (default +5.500, range +3.750 to +6.250, rule |z|>3, |delta|>=1 Hz)

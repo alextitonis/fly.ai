@@ -1,0 +1,126 @@
+tonic_x,gain_x,result,ok,effect,spread,p,rule
+0.8,0.8,sugar->MN9,False,0.0,0.0,1.0,"increase>0, p<0.05"
+0.8,0.8,JO-CE->aBN1,True,13.5,0.32732683535398854,0.0078125,">=1 Hz, p<0.05"
+0.8,0.8,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.8,0.8,KC saturated,False,0.04419906496062992,0.0018530365582123739,,>90% of KCs firing
+0.8,0.8,walk input->DNa01,False,4.0,0.0,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.8,0.9,sugar->MN9,False,0.0,0.0,1.0,"increase>0, p<0.05"
+0.8,0.9,JO-CE->aBN1,True,13.25,0.5261042808091512,0.0078125,">=1 Hz, p<0.05"
+0.8,0.9,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.8,0.9,KC saturated,False,0.1672613188976378,0.06322496717945508,,>90% of KCs firing
+0.8,0.9,walk input->DNa01,True,4.5,0.5,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.8,1.0,sugar->MN9,False,0.0,0.0,1.0,"increase>0, p<0.05"
+0.8,1.0,JO-CE->aBN1,True,12.5,0.32732683535398854,0.0078125,">=1 Hz, p<0.05"
+0.8,1.0,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.8,1.0,KC saturated,False,0.51953125,0.1401593815131252,,>90% of KCs firing
+0.8,1.0,walk input->DNa01,True,5.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.8,1.1,sugar->MN9,False,0.125,0.125,1.0,"increase>0, p<0.05"
+0.8,1.1,JO-CE->aBN1,True,13.5,0.5,0.0078125,">=1 Hz, p<0.05"
+0.8,1.1,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.8,1.1,KC saturated,False,0.7463705708661417,0.12672000716740184,,>90% of KCs firing
+0.8,1.1,walk input->DNa01,True,4.5,0.32732683535398854,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.8,1.2,sugar->MN9,False,0.25,0.16366341767699427,0.5,"increase>0, p<0.05"
+0.8,1.2,JO-CE->aBN1,True,12.5,0.5,0.0078125,">=1 Hz, p<0.05"
+0.8,1.2,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.8,1.2,KC saturated,True,0.9315944881889764,0.055171616305294144,,>90% of KCs firing
+0.8,1.2,walk input->DNa01,True,5.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.9,0.8,sugar->MN9,False,0.0,0.0,1.0,"increase>0, p<0.05"
+0.9,0.8,JO-CE->aBN1,True,13.5,0.32732683535398854,0.0078125,">=1 Hz, p<0.05"
+0.9,0.8,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.9,0.8,KC saturated,True,1.0,0.0,,>90% of KCs firing
+0.9,0.8,walk input->DNa01,True,4.5,0.32732683535398854,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.9,0.9,sugar->MN9,False,0.0,0.0,1.0,"increase>0, p<0.05"
+0.9,0.9,JO-CE->aBN1,True,13.5,0.32732683535398854,0.0078125,">=1 Hz, p<0.05"
+0.9,0.9,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.9,0.9,KC saturated,True,1.0,0.0,,>90% of KCs firing
+0.9,0.9,walk input->DNa01,False,4.0,0.0,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.9,1.0,sugar->MN9,False,0.5,0.26726124191242434,0.25,"increase>0, p<0.05"
+0.9,1.0,JO-CE->aBN1,True,13.25,0.5261042808091512,0.0078125,">=1 Hz, p<0.05"
+0.9,1.0,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.9,1.0,KC saturated,True,1.0,0.0,,>90% of KCs firing
+0.9,1.0,walk input->DNa01,True,4.5,0.32732683535398854,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.9,1.1,sugar->MN9,False,0.75,0.25,0.0625,"increase>0, p<0.05"
+0.9,1.1,JO-CE->aBN1,True,14.0,0.5345224838248487,0.0078125,">=1 Hz, p<0.05"
+0.9,1.1,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.9,1.1,KC saturated,True,1.0,0.0,,>90% of KCs firing
+0.9,1.1,walk input->DNa01,True,4.75,0.3659625273556999,0.0078125,"|z|>3, |delta|>=1 Hz"
+0.9,1.2,sugar->MN9,True,1.25,0.16366341767699427,0.0078125,"increase>0, p<0.05"
+0.9,1.2,JO-CE->aBN1,True,13.75,0.5900968443520823,0.0078125,">=1 Hz, p<0.05"
+0.9,1.2,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+0.9,1.2,KC saturated,True,1.0,0.0,,>90% of KCs firing
+0.9,1.2,walk input->DNa01,True,5.75,0.25,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.0,0.8,sugar->MN9,False,0.125,0.2265817417937414,1.0,"increase>0, p<0.05"
+1.0,0.8,JO-CE->aBN1,True,13.25,0.3659625273556999,0.0078125,">=1 Hz, p<0.05"
+1.0,0.8,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+1.0,0.8,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.0,0.8,walk input->DNa01,True,3.75,0.25,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.0,0.9,sugar->MN9,False,0.625,0.18298126367784995,0.0625,"increase>0, p<0.05"
+1.0,0.9,JO-CE->aBN1,True,13.25,0.3659625273556999,0.0078125,">=1 Hz, p<0.05"
+1.0,0.9,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+1.0,0.9,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.0,0.9,walk input->DNa01,True,4.75,0.3659625273556999,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.0,1.0,sugar->MN9,True,1.0,0.1889822365046136,0.015625,"increase>0, p<0.05"
+1.0,1.0,JO-CE->aBN1,True,13.0,0.5345224838248487,0.0078125,">=1 Hz, p<0.05"
+1.0,1.0,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+1.0,1.0,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.0,1.0,walk input->DNa01,True,5.5,0.5,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.0,1.1,sugar->MN9,True,1.125,0.2265817417937414,0.015625,"increase>0, p<0.05"
+1.0,1.1,JO-CE->aBN1,True,13.75,0.4531634835874828,0.0078125,">=1 Hz, p<0.05"
+1.0,1.1,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+1.0,1.1,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.0,1.1,walk input->DNa01,True,5.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.0,1.2,sugar->MN9,True,1.25,0.25,0.015625,"increase>0, p<0.05"
+1.0,1.2,JO-CE->aBN1,True,12.75,0.3659625273556999,0.0078125,">=1 Hz, p<0.05"
+1.0,1.2,LC4->DNp01,True,1.0,0.0,,fires in >=half the seeds
+1.0,1.2,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.0,1.2,walk input->DNa01,True,6.25,0.4531634835874828,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.1,0.8,sugar->MN9,False,0.625,0.18298126367784995,0.0625,"increase>0, p<0.05"
+1.1,0.8,JO-CE->aBN1,True,13.0,0.3779644730092272,0.0078125,">=1 Hz, p<0.05"
+1.1,0.8,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.1,0.8,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.1,0.8,walk input->DNa01,True,4.75,0.3659625273556999,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.1,0.9,sugar->MN9,False,0.625,0.2630521404045756,0.125,"increase>0, p<0.05"
+1.1,0.9,JO-CE->aBN1,True,12.5,0.7319250547113998,0.0078125,">=1 Hz, p<0.05"
+1.1,0.9,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.1,0.9,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.1,0.9,walk input->DNa01,True,5.0,0.5345224838248487,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.1,1.0,sugar->MN9,True,1.125,0.125,0.0078125,"increase>0, p<0.05"
+1.1,1.0,JO-CE->aBN1,True,13.5,0.5,0.0078125,">=1 Hz, p<0.05"
+1.1,1.0,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.1,1.0,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.1,1.0,walk input->DNa01,True,5.0,0.5345224838248487,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.1,1.1,sugar->MN9,True,1.25,0.3659625273556999,0.03125,"increase>0, p<0.05"
+1.1,1.1,JO-CE->aBN1,True,14.25,0.4531634835874828,0.0078125,">=1 Hz, p<0.05"
+1.1,1.1,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.1,1.1,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.1,1.1,walk input->DNa01,True,5.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.1,1.2,sugar->MN9,True,1.5,0.26726124191242434,0.0078125,"increase>0, p<0.05"
+1.1,1.2,JO-CE->aBN1,True,14.0,0.6546536707079771,0.0078125,">=1 Hz, p<0.05"
+1.1,1.2,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.1,1.2,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.1,1.2,walk input->DNa01,True,5.5,0.32732683535398854,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.2,0.8,sugar->MN9,False,0.375,0.2630521404045756,0.375,"increase>0, p<0.05"
+1.2,0.8,JO-CE->aBN1,True,12.5,0.5,0.0078125,">=1 Hz, p<0.05"
+1.2,0.8,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.2,0.8,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.2,0.8,walk input->DNa01,True,5.0,0.5345224838248487,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.2,0.9,sugar->MN9,True,1.0,0.26726124191242434,0.03125,"increase>0, p<0.05"
+1.2,0.9,JO-CE->aBN1,True,12.5,0.5,0.0078125,">=1 Hz, p<0.05"
+1.2,0.9,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.2,0.9,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.2,0.9,walk input->DNa01,True,5.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.2,1.0,sugar->MN9,False,0.625,0.2630521404045756,0.125,"increase>0, p<0.05"
+1.2,1.0,JO-CE->aBN1,True,12.0,0.7559289460184544,0.0078125,">=1 Hz, p<0.05"
+1.2,1.0,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.2,1.0,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.2,1.0,walk input->DNa01,True,6.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.2,1.1,sugar->MN9,False,0.625,0.18298126367784995,0.0625,"increase>0, p<0.05"
+1.2,1.1,JO-CE->aBN1,True,14.0,0.5345224838248487,0.0078125,">=1 Hz, p<0.05"
+1.2,1.1,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.2,1.1,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.2,1.1,walk input->DNa01,True,5.25,0.3659625273556999,0.0078125,"|z|>3, |delta|>=1 Hz"
+1.2,1.2,sugar->MN9,True,1.125,0.2265817417937414,0.015625,"increase>0, p<0.05"
+1.2,1.2,JO-CE->aBN1,True,12.75,0.6477984695434662,0.0078125,">=1 Hz, p<0.05"
+1.2,1.2,LC4->DNp01,False,1.0,0.0,,fires in >=half the seeds
+1.2,1.2,KC saturated,True,1.0,0.0,,>90% of KCs firing
+1.2,1.2,walk input->DNa01,True,6.0,0.3779644730092272,0.0078125,"|z|>3, |delta|>=1 Hz"

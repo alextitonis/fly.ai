@@ -1,0 +1,52 @@
+[
+ {
+  "result": "sugar->MN9",
+  "rule": "increase>0, p<0.05",
+  "passes": 9,
+  "of": 25,
+  "at_default": 1.0,
+  "default_passes": true,
+  "min": 0.0,
+  "max": 1.5
+ },
+ {
+  "result": "JO-CE->aBN1",
+  "rule": ">=1 Hz, p<0.05",
+  "passes": 25,
+  "of": 25,
+  "at_default": 13.0,
+  "default_passes": true,
+  "min": 12.0,
+  "max": 14.25
+ },
+ {
+  "result": "LC4->DNp01",
+  "rule": "fires in >=half the seeds",
+  "passes": 15,
+  "of": 25,
+  "at_default": 1.0,
+  "default_passes": true,
+  "min": 1.0,
+  "max": 1.0
+ },
+ {
+  "result": "KC saturated",
+  "rule": ">90% of KCs firing",
+  "passes": 21,
+  "of": 25,
+  "at_default": 1.0,
+  "default_passes": true,
+  "min": 0.0442,
+  "max": 1.0
+ },
+ {
+  "result": "walk input->DNa01",
+  "rule": "|z|>3, |delta|>=1 Hz",
+  "passes": 23,
+  "of": 25,
+  "at_default": 5.5,
+  "default_passes": true,
+  "min": 3.75,
+  "max": 6.25
+ }
+]
