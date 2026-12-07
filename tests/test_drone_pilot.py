@@ -41,3 +41,15 @@ def test_a_pillar_that_really_grows_still_reports_loom(make_brain):
     senses.inject([_pillar(0.5, 1.5, 0.10)])
     senses.inject([_pillar(0.5, 1.5, 0.20)])
     assert senses.last["loomL"] > 0.0
+
+
+def test_a_predecessor_is_claimed_only_once(make_brain):
+    senses = Senses(make_brain(noise=False))
+    senses.inject([_pillar(0.5, 1.5, 0.20)])
+    # Two pillars now sit within 0.1 rad of the one previous pillar. The
+    # first claims it (same size, no growth); the second is a newcomer, so
+    # it must not compare against that same previous size and report loom
+    # for growth it never had.
+    senses.inject([_pillar(0.45, 1.5, 0.20), _pillar(0.55, 1.5, 0.30)])
+    assert senses.last["loomL"] == 0.0
+    assert senses.last["loomR"] == 0.0

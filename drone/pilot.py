@@ -75,6 +75,7 @@ class Senses:
             amount = min(CAP, 0.55 + 1.5 * t.size)
             drive["chaseL"], drive["chaseR"] = amount * left, amount * (1 - left)
         seen = {}
+        avail = dict(self.prev)     # one predecessor per current pillar: a matched bearing is claimed, not shared
         for t in (x for x in things if x.kind == "pillar"):
             side = "L" if t.bearing > 0 else "R"
             # A pillar leaving or entering the view shifts every pillar after
@@ -83,10 +84,10 @@ class Senses:
             # same 0.1 rad the camera path uses in follow.py), and report no
             # growth for a pillar with no match.
             was = None
-            if self.prev:
-                near = min(self.prev, key=lambda b: abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi))
+            if avail:
+                near = min(avail, key=lambda b: abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi))
                 if abs((near - t.bearing + np.pi) % (2 * np.pi) - np.pi) < 0.1:
-                    was = self.prev[near]
+                    was = avail.pop(near)
             growth = max(0.0, t.size - was) if was is not None else 0.0
             drive[f"loom{side}"] = max(drive[f"loom{side}"], min(CAP, growth * LOOM_GAIN))
             if t.distance < THREAT_NEAR and abs(t.bearing) < np.radians(70):
