@@ -26,6 +26,19 @@ for step in range(50):                   # one second at 20 ms per step
         print(f"left giant fiber fired at {step * brain.dt:.2f} s")
 ```
 
+## What's new in 0.2.0
+
+* `FlyBrain(..., deterministic=True)`: the same spikes on any machine and at any thread count (below).
+* Brain downloads: a corrupt file is replaced instead of kept, existing files are kept with a warning when they
+  come from another release, and two processes downloading at once no longer clash.
+* `flybrain.sleep`: a day with no examples is skipped instead of crashing, small holdouts can't hide a recent
+  regression, and `experts=True` handles multi-output predictions and empty batches.
+* Fixes in the reservoir AUC (tied scores get their average rank), the eyes' threat channel (respects the encoder
+  cap) and the web export (empty and uniform weight matrices).
+* A reservoir benchmark against shuffled, rewired and random networks (results below).
+
+Most of these fixes came from outside contributors. Thank you.
+
 ## What's in it
 
 * `FlyBrain`: leaky integrate-and-fire over the whole connectome. `device="cpu" | "cuda" | "auto"`,
@@ -42,7 +55,7 @@ for step in range(50):                   # one second at 20 ms per step
 ## Notebooks
 
 The `notebooks/` folder holds one notebook per question the model was asked,
-from the quickstart demo to the heading-bump and reservoir experiments. [`notebooks/README.md`](notebooks/README.md) indexes every notebook: the question
+from the quickstart demo to the heading-bump and reservoir experiments. [`notebooks/README.md`](https://github.com/alextitonis/fly.ai/blob/main/notebooks/README.md) indexes every notebook: the question
 it asks, the verdict in one line, the paper it compares with, its runtime, and
 what it needs to run. `tests/test_notebook_index.py` fails if a notebook is
 missing from that index, or if the index names a notebook that does not exist.
@@ -154,6 +167,18 @@ p=0.003).
 Measured with flybrain 0.1.1, Python 3.12.4, scikit-learn 1.9.1, numpy 2.5.5, scipy 1.18.1 and
 numba 0.68.1 on a 12-thread Apple-Silicon CPU. One run of this revision took 33 min 47 s
 (real 2026.62 s).
+
+## Built with flybrain
+
+* [flyplays](https://pypi.org/project/flyplays/): the same brain plays Flappy Bird, Doom and any web game, with
+  nothing trained.
+* [Poke a fly brain](https://huggingface.co/spaces/alextoti1/poke-a-fly-brain): the full connectome in your browser.
+  Stimulate neurons and watch the spikes spread.
+* [Connectome screen](https://huggingface.co/datasets/alextoti1/connectome-screen): a dataset of what each part of
+  the brain does when driven.
+* [fly.ai](https://flyaiworld.com): trading agents whose decisions come from this brain.
+
+Built something with it? Open an issue on GitHub and we'll add it here.
 
 ## Credits and license
 

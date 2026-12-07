@@ -122,6 +122,13 @@ class MyGame(Game):
 print(play(MyGame(), seconds=30, clip="mine.mp4"))
 ```
 
+## What's new in 0.1.1
+
+Built on `flybrain` 0.2.0: the brain download replaces a corrupt file instead of keeping it and no longer clashes
+when two games start at once, and `FlyBrain(..., deterministic=True)` gives the same spikes on any machine. Want to
+poke the same brain without installing anything? [Poke a fly brain](https://huggingface.co/spaces/alextoti1/poke-a-fly-brain)
+runs it in your browser.
+
 ## Where the brain comes from
 
 The connectome is MaleCNS v1.0, the complete central nervous system of a male *Drosophila melanogaster*. The
