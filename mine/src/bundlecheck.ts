@@ -53,6 +53,27 @@ export function merkleRoot(leaves: Uint8Array[]): string {
 export const dayRoot = (messages: string[]) => merkleRoot(messages.map((m) => leaf(utf8(m))));
 export const messageLeaf = (message: string) => hex(leaf(utf8(message)));
 
+/**
+ * ERC-8547 pq-leaf-v2: keccak256(0x03 || keccak256(utf8(message)) || keccak256(signature)), so a day root commits to
+ * each attestation's signature too and anchoredAt(day) dates the signature, recomputably. FlyLogRootsV2 (validated
+ * days) uses it from 2026-12-06 (the user, 12-07: TMerlini's review); earlier validated days and FlyLogRoots (V1)
+ * stay pq-leaf-v1 (the message alone), never re-anchored.
+ */
+export const LEAF_V2_FROM_DAY = 20793;   // 2026-12-06
+export type LeafFormat = "pq-leaf-v1" | "pq-leaf-v2";
+export const leafFormatOf = (day: number): LeafFormat => (day >= LEAF_V2_FROM_DAY ? "pq-leaf-v2" : "pq-leaf-v1");
+export function attestationLeaf(message: string, signature: string): string {
+  const b = new Uint8Array(65);
+  b[0] = 3; b.set(keccak_256(utf8(message)), 1); b.set(keccak_256(bytes(signature)), 33);
+  return hex(keccak_256(b));
+}
+/** A validated day's leaf for one attestation, in that day's format. */
+export const validatedLeaf = (day: number, message: string, signature: string) =>
+  leafFormatOf(day) === "pq-leaf-v2" ? attestationLeaf(message, signature) : messageLeaf(message);
+/** The validated day root (FlyLogRootsV2) over attestations in tree order. */
+export const validatedRoot = (day: number, atts: { message: string; signature: string }[]) =>
+  merkleRoot(atts.map((a) => bytes(validatedLeaf(day, a.message, a.signature))));
+
 const EVM_HASH = /^0x[0-9a-f]{64}$/i;
 
 /** ERC-8004 Identity Registry on Robinhood Chain: outside agents' ids live here. */

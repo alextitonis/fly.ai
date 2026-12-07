@@ -339,7 +339,9 @@ export async function validatorKey(): Promise<{ priv: Uint8Array; address: strin
   } catch { return null; }
 }
 interface BundleJob { kind: "bundle"; task: number; bundle: Bundle }
-interface SignJob { kind: "sign"; day: number; date: string; root: string; agents: number; messages: string[]; contract: string; chainId: number }
+interface SignJob { kind: "sign"; day: number; date: string; root: string; agents: number; messages: string[]; contract: string; chainId: number;
+  /** ERC-8547: pq-leaf-v2 days commit to each signature, so the signer gets them (and the keys) to check */
+  leaf_format?: string; signatures?: string[]; public_keys?: string[] }
 
 export class Miner {
   private hooks: MinerHooks;
@@ -674,8 +676,19 @@ export class Miner {
             this.session.jobs++;
             this.session.units += 1;
           } else if (job.kind === "sign" && key) {
-            // never sign a root this browser didn't recompute itself from the day's signed messages
-            if (job.messages.length !== job.agents || dayRoot(job.messages) !== job.root) continue;
+            // never sign a root this browser didn't recompute itself from the day's signed messages; on a pq-leaf-v2
+            // day the leaves commit to the signatures too, so every one of them is verified first (ERC-8547)
+            if (job.messages.length !== job.agents) continue;
+            if (job.leaf_format === "pq-leaf-v2") {
+              const sigs = job.signatures ?? [], keys = job.public_keys ?? [];
+              if (!v.validatedRoot || sigs.length !== job.agents || keys.length !== job.agents) continue;   // an older checker: don't sign
+              const enc = new TextEncoder();
+              let all = true;
+              for (let i = 0; i < job.agents && all; i++) {
+                try { all = v.ml_dsa65.verify(unhx(sigs[i]), enc.encode(job.messages[i]), unhx(keys[i])); } catch { all = false; }
+              }
+              if (!all || v.validatedRoot(job.day, job.messages.map((message, i) => ({ message, signature: sigs[i] }))) !== job.root) continue;
+            } else if (dayRoot(job.messages) !== job.root) continue;
             show(say("signingDay", "signing the root of {day}", { day: job.date }));
             const digest = anchorDigest(job.chainId, job.contract, job.day, job.root, job.agents);
             const sig = secp256k1.sign(unhx(digest), key.priv, { prehash: false, format: "recovered" }) as Uint8Array;

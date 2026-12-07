@@ -51,16 +51,22 @@ async function check(log) {
   add("message", log.message === canonical, { who: isFly ? `Trader Fly #${log.fly}` : `ERC-8004 #${log.agent}`, day: log.day, n: String(log.trades.length) });
   const computed = root(log.trades);
   add("lines", computed === log.root, { got: computed.slice(0, 12) + "…" });
-  let pr = null;
-  if (log.day_root && Array.isArray(log.proof)) {
-    let h = leaf(utf8(log.message));
-    for (const p of log.proof) h = p.left ? node(unhex(p.hash), h) : node(h, unhex(p.hash));
-    pr = hex(h);
-  }
+  // ERC-8547 leaf formats: pq-leaf-v1 = the message; pq-leaf-v2 (validated days from 2026-12-06) = message + signature
+  const leafOf = (format) => {
+    if (format !== "pq-leaf-v2") return leaf(utf8(log.message));
+    const b = new Uint8Array(65); b[0] = 3; b.set(keccak_256(utf8(log.message)), 1); b.set(keccak_256(unhex(log.signature)), 33);
+    return keccak_256(b);
+  };
+  const walk = (format, proof) => { let h = leafOf(format); for (const p of proof) h = p.left ? node(unhex(p.hash), h) : node(h, unhex(p.hash)); return hex(h); };
+  const pr = log.day_root && Array.isArray(log.proof) ? walk(log.leaf_format, log.proof) : null;
   add("proof", log.day_root ? pr === log.day_root : null);
+  // the validated tree (FlyLogRootsV2) has its own root and proof (a fly's top-level ones are its FlyLogRoots tree)
+  const vd = log.validated;
+  const vRoot = vd ? vd.root : log.day_root;
+  const vProofOk = vd ? (vd.root && Array.isArray(vd.proof) ? walk(vd.leaf_format, vd.proof) === vd.root : null) : pr === log.day_root;
   const v = log.validation || {};
   add("validators", v.status === "valid" ? true : v.status === "invalid" ? false : null, { ok: String(v.said_valid ?? 0), n: String(v.verdicts ?? 0), why: v.reason || "" });
-  if (log.day_root) {
+  if (log.day_root || vRoot) {
     const unix = Math.round(Date.parse(`${log.day}T00:00:00Z`) / 86_400_000);
     const data = "0x" + hex(keccak_256(utf8("rootOf(uint32)"))).slice(2, 10) + unix.toString(16).padStart(64, "0");
     for (const [name, contract] of isFly ? [["flies", ANCHORS.flies], ["validated", ANCHORS.validated]] : [["validated", ANCHORS.validated]]) {
@@ -68,7 +74,9 @@ async function check(log) {
         const r = await (await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: contract, data }, "latest"] }) })).json();
         const onChain = "0x" + String(r.result || "").slice(2, 66);
-        add(`chain_${name}`, /^0x0*$/.test(onChain) ? null : onChain === log.day_root, { contract });
+        const want = name === "flies" ? log.day_root : vRoot;
+        // the validated anchor counts only if this log's own proof leads to the root the chain holds
+        add(`chain_${name}`, !want || /^0x0*$/.test(onChain) ? null : onChain === want && (name === "flies" || vProofOk !== false), { contract });
       } catch { add(`chain_${name}`, null, { contract }); }
     }
   }

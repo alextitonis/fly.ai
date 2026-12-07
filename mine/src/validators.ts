@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, messageLeaf, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, leafFormatOf, messageLeaf, validatedLeaf, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -92,7 +92,7 @@ export function jcs(v: unknown): string {
 const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))].sort();
 /** ERC-8547 validator report: all six results apart, as RFC 8785 bytes so its keccak256 is the same for any validator. */
 export function reportJson(r: {
-  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; requestHash: string;
+  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; requestHash: string;
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
   completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[] };
   validation: { status: string; reason: string | null };
@@ -100,7 +100,7 @@ export function reportJson(r: {
   const c = r.completeness;
   return jcs({
     v: 1, standard: "pq-agent-log-report", agentRegistry: r.agentRegistry, agentId: r.agentId,
-    ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, requestHash: r.requestHash,
+    ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, leafFormat: r.leafFormat, requestHash: r.requestHash,
     results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
       actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },
     completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
@@ -180,7 +180,7 @@ export function createValidate(d: {
   /** credit a correct (ok) or wrong verdict into that miner's day (day_credit) */
   credit(miner: string, day: string, units: number, ok: boolean): void;
   /** a fly-day's attestation (quantum.attest) */
-  flyBundle(fly: number, day: number): Promise<Bundle | null>;
+  flyBundle(fly: number, day: number): Promise<(Bundle & { leaf?: string; proof?: any; day_root?: string | null; anchor?: any }) | null>;
   lookup: ReceiptLookup | null;
   anchor?: AnchorChain | null;
   registry?: AgentRegistry | null;
@@ -454,14 +454,29 @@ export function createValidate(d: {
 
   // ---- the day: a tree over its valid logs, signed by validators, anchored with a quorum ----
 
-  /** The messages of a day's valid logs, in tree order. */
+  /** The messages of a day's valid logs, in tree order (an agent's stored signature and key come along). */
   async function validMessages(day: number) {
-    return d.pg.all<{ kind: Kind; subject: number; message: string }>(`select t.kind, t.subject,
-        coalesce(q.message, a.message) as message
+    return d.pg.all<{ kind: Kind; subject: number; message: string; signature: string | null; public_key: string | null }>(`select t.kind, t.subject,
+        coalesce(q.message, a.message) as message, a.signature, a.public_key
       from mine.validation_tasks t
         left join mine.quantum_days q on t.kind = 'fly' and q.fly = t.subject and q.day = t.day
         left join mine.agent_days a on t.kind = 'agent' and a.agent_id = t.subject and a.day = t.day
       where t.day = ? and t.status = 'valid' order by ${KIND_ORDER}`, day);
+  }
+
+  /**
+   * A day's valid attestations in tree order, with signatures: an agent's as it sent it, a fly's re-made by its key
+   * (deterministic ML-DSA, so the same bytes every time). pq-leaf-v2 days commit to them.
+   */
+  async function validAttestations(day: number) {
+    const out: { kind: Kind; subject: number; message: string; signature: string; public_key: string }[] = [];
+    for (const m of await validMessages(day)) {
+      if (m.kind === "agent") { out.push({ kind: m.kind, subject: m.subject, message: m.message, signature: m.signature ?? "", public_key: m.public_key ?? "" }); continue; }
+      const b = await d.flyBundle(m.subject, day);
+      if (!b || b.message !== m.message) throw new Error(`fly ${m.subject} day ${day}: no attestation to match its message`);
+      out.push({ kind: m.kind, subject: m.subject, message: m.message, signature: b.signature, public_key: b.public_key });
+    }
+    return out;
   }
 
   /**
@@ -478,9 +493,9 @@ export function createValidate(d: {
       order by t.day limit 10`, todayNum() - 2);
     let made = 0;
     for (const { day } of open) {
-      const msgs = await validMessages(day);
-      if (!msgs.length || msgs.some((m) => !m.message)) continue;
-      const leaves = msgs.map((m) => ({ kind: m.kind, subject: m.subject, leaf: messageLeaf(m.message) }));
+      const msgs = await validAttestations(day).catch((e) => { console.error("validate close:", e instanceof Error ? e.message : e); return []; });
+      if (!msgs.length || msgs.some((m) => !m.message || !m.signature)) continue;
+      const leaves = msgs.map((m) => ({ kind: m.kind, subject: m.subject, leaf: validatedLeaf(day, m.message, m.signature) }));
       const root = hex(merkle(leaves.map((l) => bytes(l.leaf))).root);
       made += await d.pg.run("insert into mine.validated_days (day, root, agents, leaves) values (?, ?, ?, ?::text::jsonb) on conflict do nothing",
         day, root, leaves.length, JSON.stringify(leaves));
@@ -496,8 +511,12 @@ export function createValidate(d: {
     if ((await d.anchor.walletOfValidator(key).catch(() => null))?.toLowerCase() !== wallet) return null;
     for (const day of await readyDays()) {
       if (await d.pg.one("select 1 from mine.anchor_signatures where day = ? and wallet = ?", day.day, wallet)) continue;
-      const messages = (await validMessages(day.day)).map((r) => r.message);
-      return { kind: "sign", day: day.day, date: dayText(day.day), root: day.root, agents: day.agents, messages,
+      // the signer recomputes the root itself; on a pq-leaf-v2 day it also checks every signature it commits to
+      const atts = await validAttestations(day.day);
+      const messages = atts.map((r) => r.message);
+      const v2 = leafFormatOf(day.day) === "pq-leaf-v2";
+      return { kind: "sign", day: day.day, date: dayText(day.day), root: day.root, agents: day.agents, messages, leaf_format: leafFormatOf(day.day),
+        ...(v2 ? { signatures: atts.map((r) => r.signature), public_keys: atts.map((r) => r.public_key) } : {}),
         contract: d.anchor.contract, chainId: d.anchor.chainId };
     }
     return null;
@@ -724,15 +743,29 @@ export function createValidate(d: {
     const verdicts = t ? (await d.pg.one<{ n: number; ok: number }>("select count(*)::int as n, count(*) filter (where ok)::int as ok from mine.validation_verdicts where task_id = ?", t.id)) : null;
     const v = await d.pg.one<{ root: string; agents: number; leaves: { kind: Kind; subject: number; leaf: string }[]; tx: string | null; posted_at: Date | null; note: string | null }>(
       "select root, agents, leaves, tx, posted_at, note from mine.validated_days where day = ?", day);
-    const btc = await d.pg.one<{ status: string; height: number | null; block_time: Date | null }>(
-      "select status, height, block_time from mine.btc_stamps where kind = 'validated' and day = ?", day).catch(() => undefined);
-    let proof = null;
+    const stamp = (k: "logs" | "validated") => d.pg.one<{ status: string; height: number | null; block_time: Date | null }>(
+      "select status, height, block_time from mine.btc_stamps where kind = ? and day = ?", k, day).catch(() => undefined)
+      .then((x) => (x ? { ...x, ots: `/api/validate/btc/${k}/${dayText(day)}.txt.ots`, file: `/api/validate/btc/${k}/${dayText(day)}.txt` } : null));
+    // the validated tree (FlyLogRootsV2): pq-leaf-v2 from 2026-12-06, so its leaf commits to the signature too
+    const format = leafFormatOf(day);
+    const vLeaf = validatedLeaf(day, b.message, b.signature);
+    let vProof = null;
     if (v) {
       const i = v.leaves.findIndex((l) => l.kind === kind && l.subject === id);
-      if (i >= 0) proof = merkle(v.leaves.map((l) => bytes(l.leaf))).proof(i);
+      if (i >= 0 && v.leaves[i].leaf === vLeaf) vProof = merkle(v.leaves.map((l) => bytes(l.leaf))).proof(i);
     }
+    const validated = { leaf_format: format, leaf: vLeaf, root: v?.root ?? null, proof: vProof, in_day: vProof !== null, bitcoin: await stamp("validated"),
+      anchor: v?.tx || v?.note === "anchored by another submitter"
+        ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx, posted_at: v.posted_at, note: v.note } : null };
+    // a fly's top-level leaf/proof/day_root stay its FlyLogRoots (V1, pq-leaf-v1) tree, as before; an agent's are the
+    // validated tree's (it has no V1 tree)
+    const v1 = kind === "fly" ? await d.flyBundle(id, day) : null;
+    const top = v1
+      ? { leaf_format: "pq-leaf-v1", leaf: v1.leaf, day_root: v1.day_root ?? null, proof: v1.proof ?? null, in_day: !!v1.proof, bitcoin: await stamp("logs"),
+          anchor: v1.anchor ? { contract: v1.anchor.contract ?? null, chain_id: 4663, tx: v1.anchor.tx, posted_at: v1.anchor.posted_at, note: null } : null }
+      : { leaf_format: format, leaf: vLeaf, day_root: validated.root, proof: vProof, in_day: vProof !== null, bitcoin: validated.bitcoin, anchor: validated.anchor };
     return {
-      ...b, leaf: messageLeaf(b.message),
+      ...b,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
         incomplete: t?.incomplete?.missing ? t.incomplete : null },
       // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
@@ -741,10 +774,8 @@ export function createValidate(d: {
         ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0 } : null,
       key_now: keyNow,
       report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
-      day_root: v?.root ?? null, proof, in_day: proof !== null,
-      bitcoin: btc ? { ...btc, ots: `/api/validate/btc/validated/${dayText(day)}.txt.ots`, file: `/api/validate/btc/validated/${dayText(day)}.txt` } : null,
-      anchor: v?.tx || v?.note === "anchored by another submitter"
-        ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx, posted_at: v.posted_at, note: v.note } : null,
+      ...top,
+      validated,
     };
   }
 
@@ -767,7 +798,7 @@ export function createValidate(d: {
     const checked = completenessChecked(c);
     const body = reportJson({
       agentRegistry: kind === "agent" ? `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}` : null, agentId: kind === "agent" ? id : null,
-      fly: kind === "fly" ? id : null, day: dayText(day), requestHash: hex(keccak_256(new TextEncoder().encode(b.message))),
+      fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), requestHash: hex(keccak_256(new TextEncoder().encode(b.message))),
       results: {
         integrity: integrity ? "true" : "false",
         completeness: checked ? (c.missing === 0 ? "true" : "false") : "unknown",

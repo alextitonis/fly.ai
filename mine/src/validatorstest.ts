@@ -8,12 +8,13 @@
  *   npm run test:validators
  */
 import type { ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
-import { anchorDigest, canonicalMessage, checkBundle, dayRoot, merkleRoot, type ReceiptLookup } from "./bundlecheck.ts";
+import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, leafFormatOf, merkleRoot, validatedLeaf, validatedRoot, type ReceiptLookup } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -74,7 +75,8 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
 const PG = await startPg(5598);
 try {
   const { pg } = PG;
-  const day = Math.floor(Date.parse("2026-12-03T00:00:00Z") / DAY);
+  // VALIDATORS_TEST_DAY=2026-12-06 runs the same flow on a pq-leaf-v2 day (validated leaves commit to the signature)
+  const day = Math.floor(Date.parse(`${process.env.VALIDATORS_TEST_DAY ?? "2026-12-03"}T00:00:00Z`) / DAY);
   const at = (dd: number, h: number) => new Date(dd * DAY + h * 3_600_000).toISOString();
   const F1 = "0x00000000000000000000000000000000000000a1", F2 = "0x00000000000000000000000000000000000000a2";
   await pg.run(`insert into mine.vault_wallets (id, fly_id, address, enc_key, nonce) values ('fly:1', 1, ?, 'x', 'x'), ('fly:2', 2, ?, 'x', 'x')`, F1, F2);
@@ -220,7 +222,11 @@ try {
   const r1 = await call("/api/validate/claim", "m1", { key: keyOf("m1") });
   const sj = r1.body.jobs.find((j: any) => j.kind === "sign");
   check("a registered validator gets a sign job", sj?.day === day && sj.agents === 3, JSON.stringify(r1.body).slice(0, 300));
-  check("the root recomputes from the messages it is given", dayRoot(sj.messages) === sj.root && sj.root === vd!.root);
+  check("the root recomputes from what the job gives, in the day's leaf format", sj.leaf_format === leafFormatOf(day) && sj.root === vd!.root
+    && (sj.leaf_format === "pq-leaf-v2"
+      ? sj.signatures.length === 3 && sj.public_keys.length === 3 && validatedRoot(day, sj.messages.map((message: string, i: number) => ({ message, signature: sj.signatures[i] }))) === sj.root
+        && sj.messages.every((m: string, i: number) => ml_dsa65.verify(bytes(sj.signatures[i]), new TextEncoder().encode(m), bytes(sj.public_keys[i])))
+      : dayRoot(sj.messages) === sj.root), JSON.stringify({ f: sj.leaf_format, n: sj.signatures?.length }));
   check("a key the wallet doesn't own gets no sign job", !(await call("/api/validate/claim", "m1", { key: keyOf("m2") })).body.jobs.some((j: any) => j.kind === "sign"));
   const digest = anchorDigest(4663, CONTRACT, sj.day, sj.root, sj.agents);
   check("a signature by another key is refused", (await call("/api/validate/sign", "m1", { day, key: keyOf("m1"), signature: signDigest(privs[1], digest) })).status === 400);
@@ -236,9 +242,12 @@ try {
   check("an agent's day proves into the anchored root", p501.in_day && hex(rootFromProof(bytes(p501.leaf), p501.proof)) === vd!.root && p501.anchor?.tx === `0x${"9".repeat(64)}`
     && p501.validation.status === "valid", JSON.stringify(p501).slice(0, 300));
   const pf1 = (await call(`/api/validate/fly/1/days/${D}`, "", undefined, "GET")).body;
-  check("a fly's day proves too", pf1.in_day && hex(rootFromProof(bytes(pf1.leaf), pf1.proof)) === vd!.root);
+  // a fly's top level is its own FlyLogRoots tree (V1); the validated tree (FlyLogRootsV2) is under validated
+  check("a fly's day proves into the validated root", pf1.validated.in_day && hex(rootFromProof(bytes(pf1.validated.leaf), pf1.validated.proof)) === vd!.root,
+    JSON.stringify(pf1.validated).slice(0, 200));
+  check("and into its own FlyLogRoots tree", pf1.in_day && pf1.leaf_format === "pq-leaf-v1" && hex(rootFromProof(bytes(pf1.leaf), pf1.proof)) === pf1.day_root);
   const pf2 = (await call(`/api/validate/fly/2/days/${D}`, "", undefined, "GET")).body;
-  check("the invalid log is shown, not in the day", pf2.validation.status === "invalid" && !pf2.in_day && pf2.proof === null);
+  check("the invalid log is shown, not in the validated day", pf2.validation.status === "invalid" && !pf2.validated.in_day && pf2.validated.proof === null);
   const view = (await call("/api/validate/agents/502", "", undefined, "GET")).body;
   check("the agent page lists its day", view.days.length === 1 && view.days[0].status === "valid" && view.days[0].anchored_tx && view.days[0].fee_wei === (100n * 10n ** 18n).toString(), JSON.stringify(view.days));
   const st = await v.stats();
@@ -472,6 +481,15 @@ try {
     check("report bytes are RFC 8785: keys sorted at every level, no whitespace",
       rep.body.startsWith('{"agentId":601,"agentRegistry":') && rep.body === jcs(JSON.parse(rep.body)) && !/\s"|":\s/.test(rep.body)
       && Object.keys(rj.results).join() === [...Object.keys(rj.results)].sort().join(), rep.body.slice(0, 80));
+    // ERC-8547 pq-leaf-v2 from 2026-12-06 (day 20793): the leaf commits to the signature; earlier days keep pq-leaf-v1
+    const ercV = JSON.parse(readFileSync(new URL("../../flytrade/erc/assets/test-vectors.json", import.meta.url), "utf8"));
+    check("pq-leaf-v2 reproduces the ERC vector", attestationLeaf(ercV.message, ercV.signature) === ercV.attestationLeafV2);
+    check("leaf format switches on 2026-12-06", leafFormatOf(20792) === "pq-leaf-v1" && leafFormatOf(20793) === "pq-leaf-v2"
+      && validatedLeaf(20792, ercV.message, ercV.signature) === ercV.messageLeaf && validatedLeaf(20793, ercV.message, ercV.signature) === ercV.attestationLeafV2);
+    check("a v2 root changes when a signature changes", validatedRoot(20793, [{ message: ercV.message, signature: ercV.signature }])
+      !== validatedRoot(20793, [{ message: ercV.message, signature: ercV.signature.slice(0, -2) + (ercV.signature.endsWith("00") ? "01" : "00") }]));
+    check("the report names its day's leaf format", rj.leafFormat === leafFormatOf(day) && dv6b.validated?.leaf_format === leafFormatOf(day) && dv6b.leaf_format === leafFormatOf(day),
+      JSON.stringify({ r: rj.leafFormat, v: dv6b.validated?.leaf_format, t: dv6b.leaf_format }));
     check("jcs sorts nested keys and keeps arrays in order", jcs({ b: [2, { d: 1, c: "x" }], a: null }) === '{"a":null,"b":[2,{"c":"x","d":1}]}');
     const rf = JSON.parse((await v2.report("fly", 1, day)).body);
     check("a fly's report: no completeness source checked -> unknown, never true", rf.fly === 1 && rf.agentId === null && rf.results.completeness === "unknown"
