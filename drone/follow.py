@@ -69,12 +69,17 @@ class FollowSenses(Senses):
         drive = self.last
         if match_pillars:                              # the camera's list changes order: follow each pillar by where it is
             now = []
+            avail = list(self.pillars)     # one predecessor per current pillar: a matched bearing is claimed, not shared
             for t in (x for x in things if x.kind == "pillar"):
                 gap = lambda b: abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi)   # noqa: E731
-                was = [s for b, s in sorted(self.pillars, key=lambda x: gap(x[0])) if gap(b) < 0.1][:1]
+                best = min(avail, key=lambda x: gap(x[0]), default=None)
+                was = None
+                if best is not None and gap(best[0]) < 0.1:
+                    was = best[1]
+                    avail.remove(best)
                 # a picture's width comes in whole pixels: smoothed, or one pixel of jitter reads as a sudden loom
-                size = was[0] + SMOOTH * (t.size - was[0]) if was else t.size
-                growth = max(0.0, size - was[0]) if was and size > NEAR_SIZE else 0.0
+                size = was + SMOOTH * (t.size - was) if was is not None else t.size
+                growth = max(0.0, size - was) if was is not None and size > NEAR_SIZE else 0.0
                 side = "L" if t.bearing > 0 else "R"
                 drive[f"loom{side}"] = max(drive[f"loom{side}"], min(self.loom_cap, growth * LOOM_GAIN))
                 if t.distance < THREAT_NEAR and abs(t.bearing) < np.radians(70):
