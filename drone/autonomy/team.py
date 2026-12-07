@@ -116,6 +116,8 @@ class TeamRoute(Route):
         return c is not None and c[0] != self.me and self.now - c[1] < CLAIM_S
 
     def _pick(self, here: np.ndarray) -> None:
+        if not self.rows:
+            return
         best, best_score = None, -1e18
         for r, y in enumerate(self.rows):
             if self._claimed_by_other(r):
@@ -142,6 +144,8 @@ class TeamRoute(Route):
         return g - self.offset
 
     def advance(self, here: np.ndarray, reach: float) -> None:
+        if not self.rows:
+            return
         here = np.asarray(here, float) + self.offset
         if self.row is None:
             self._pick(here)
