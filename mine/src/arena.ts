@@ -719,7 +719,15 @@ export function createArena(d: ArenaDeps) {
     if (!validPotions(potions)) throw new HttpError(400, `potions is up to ${MAX_POTIONS} different ones of ${POTION_IDS.join(", ")}`);
     if (!(await d.termsAccepted(wallet))) throw new HttpError(403, "accept the terms first");
     let traits: Traits | null;
-    try { [traits] = await traitsOf([fly]); } catch (err) { throw new HttpError(502, `couldn't read the chain: ${(err as Error)?.message ?? err}`); }
+    try {
+      [traits] = await traitsOf([fly]);
+      // the fly card and the pass autopilot refuse an incubating fly; the entry itself must too, or a direct call
+      // enters a fly whose merge is incubating and whose traits are about to change
+      if (await incubating(fly)) throw new HttpError(409, `Trader Fly #${fly} is incubating a merge; it can enter once it hatches`);
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(502, `couldn't read the chain: ${(err as Error)?.message ?? err}`);
+    }
     if (!traits) throw new HttpError(409, "that fly's traits can't be read");
     const id = openNow(await live()).id;
     await enterAs(id, { wallet, pass: null, fly, clientSeed, potions, traits });

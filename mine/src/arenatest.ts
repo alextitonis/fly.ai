@@ -171,6 +171,9 @@ const [alice, bob, carol] = [0, 1, 2].map(() => {
 const OWNER = new Map<number, string>([[1, alice.address], [2, alice.address], [3, alice.address], [4, alice.address], [5, bob.address], [6, bob.address],
   [8, carol.address], [9, carol.address], [10, carol.address]]);
 const TRAITS = new Map<number, Traits>([...OWNER.keys()].map((id) => [id, { rarity: id % 4, pose: id % 14, colorway: id % 4, background: (id * 3) % 14, gear: id % 10, extra: (id * 5) % 14 }]));
+const BREEDER = checksumAddress("0xA3De6F2d2b10FF98923C16eD71decf0afa393323");
+/** flies whose merge is incubating right now (the stand-in's pendingOf answers their holder, 0 for the rest) */
+const INCUBATING = new Set<number>();
 const word = (n: number | bigint) => BigInt(n).toString(16).padStart(64, "0");
 
 /** the ledger contract's stand-in: the same rules as ColosseumLedger.sol (seasons in order, the seed must match its commit) */
@@ -245,6 +248,13 @@ const chain = createServer((req, res) => {
       if (data.startsWith(selector("ownerOf(uint256)")) && BigInt(`0x${data.slice(10)}`) === 1n) return answer(`0x${alice.address.slice(2).toLowerCase().padStart(64, "0")}`);
       return revert();
     }
+    if (method === "eth_call" && params[0].to.toLowerCase() === BREEDER.toLowerCase()) {
+      const data: string = params[0].data, fly = Number(BigInt(`0x${data.slice(10)}`));
+      if (data.startsWith(selector("pendingOf(uint256)"))) {
+        return answer(`0x${INCUBATING.has(fly) ? OWNER.get(fly)!.slice(2).toLowerCase().padStart(64, "0") : word(0)}`);
+      }
+      return revert();
+    }
     if (method !== "eth_call" || params[0].to.toLowerCase() !== TRADERFLY.toLowerCase()) return revert();
     const data: string = params[0].data, fly = Number(BigInt(`0x${data.slice(10)}`));
     if (data.startsWith(selector("ownerOf(uint256)"))) return OWNER.has(fly) ? answer(`0x${OWNER.get(fly)!.slice(2).toLowerCase().padStart(64, "0")}`) : revert();
@@ -278,7 +288,7 @@ async function startServer(extra: Record<string, string> = {}): Promise<void> {
       ...process.env, PORT: String(PORT), MINE_DB: DB, MINE_PG_URL: PG.url, VERIFIERS: "1", CANARY_POOL: "0", CANARY_RATE: "0", AUDITS: "0", OPEN_TARGET: "50",
       ADMIN_TOKEN: ADMIN, CLAIM_CHAIN_ID: "31337", CLAIM_CHAIN_NAME: "none", CLAIM_RPC: "http://127.0.0.1:9", CLAIM_EXPLORER: "http://localhost",
       SEED_PAID: "0",
-      ARENA_ON: "1", ARENA_AUTO: "0", ARENA_TRADERFLY: TRADERFLY, ARENA_RPC: `http://127.0.0.1:${CHAIN_PORT}`, ARENA_MAX_ID: "10", ARENA_TICK_SEC: "1", ARENA_OWNERS_TTL_SEC: "1",
+      ARENA_ON: "1", ARENA_AUTO: "0", ARENA_TRADERFLY: TRADERFLY, ARENA_BREEDER: BREEDER, ARENA_RPC: `http://127.0.0.1:${CHAIN_PORT}`, ARENA_MAX_ID: "10", ARENA_TICK_SEC: "1", ARENA_OWNERS_TTL_SEC: "1",
       ARENA_FEE_TO: FEE_TO, ARENA_FEE_KEY: LEDGER_KEY, ARENA_POTION_FOREVER: "2500",
       ARENA_LEDGER: LEDGER, ARENA_LEDGER_KEY: LEDGER_KEY, ARENA_EXPLORER: "https://scan.test/",
       ARENA_IMAGE: "https://img.test/{id}.png", ARENA_ENTRY: "1000", ARENA_POTION: "400", ARENA_FEE_BPS: "1000", ARENA_MIN_ENTRANTS: "4", ARENA_MAX_PER_WALLET: "3",
@@ -375,6 +385,15 @@ try {
   // ---- entering
   check("no entry before the terms", (await enter(a, { fly: 1 })).status === 403);
   for (const s of [a, b, c]) await api("/api/roulette/terms", s, { over18: true, accept: true });
+  INCUBATING.add(1);
+  check("a fly whose merge is incubating can't enter (its card says so too)", (await enter(a, { fly: 1 })).status === 409
+    && (await api("/api/arena/flies/1", null)).status === 409);
+  INCUBATING.delete(1);
+  const e1 = await enter(a, { fly: 1, client_seed: "alice-1", potions: ["preworkout"] });
+  check("once it hatches, the same fly enters: 1,400 leaves the balance, only the 1,000 entry joins the pot", e1.status === 200 && e1.json.pot === "1000" && e1.json.entries.length === 1 && e1.json.entries[0].fly === 1
+    && e1.json.entries[0].wallet === alice.address && JSON.stringify(e1.json.entries[0].potions) === '["preworkout"]'
+    && JSON.stringify(e1.json.entries[0].stats) === JSON.stringify(statsOf(TRAITS.get(1)!, ["preworkout"])) && e1.json.entries[0].client_seed === null
+    && (await balance(a)) === 98_600, JSON.stringify(e1.json.entries));
   check("someone else's fly", (await enter(a, { fly: 5 })).status === 403);
   check("a fly that isn't minted", (await enter(a, { fly: 7 })).status === 403);
   check("a fly number off the collection", (await enter(a, { fly: 11 })).status === 400 && (await enter(a, { fly: 0 })).status === 400);
@@ -382,11 +401,6 @@ try {
   check("bad potions", (await enter(a, { fly: 1, potions: ["hopium", "hopium"] })).status === 400 && (await enter(a, { fly: 1, potions: ["redbull"] })).status === 400
     && (await enter(a, { fly: 1, potions: ["hopium", "copium", "preworkout"] })).status === 400);
   check("an empty balance", (await enter(c, { fly: 8 })).status === 402);
-  const e1 = await enter(a, { fly: 1, client_seed: "alice-1", potions: ["preworkout"] });
-  check("an entry with a potion: 1,400 leaves the balance, only the 1,000 entry joins the pot", e1.status === 200 && e1.json.pot === "1000" && e1.json.entries.length === 1 && e1.json.entries[0].fly === 1
-    && e1.json.entries[0].wallet === alice.address && JSON.stringify(e1.json.entries[0].potions) === '["preworkout"]'
-    && JSON.stringify(e1.json.entries[0].stats) === JSON.stringify(statsOf(TRAITS.get(1)!, ["preworkout"])) && e1.json.entries[0].client_seed === null
-    && (await balance(a)) === 98_600, JSON.stringify(e1.json.entries));
   check("a fly enters once", (await enter(a, { fly: 1 })).status === 409);
   const pot1 = await api("/api/arena/potion", a, { fly: 1, potion: "copium" });
   check("a second potion later", pot1.status === 200 && pot1.json.pot === "1000" && JSON.stringify(pot1.json.entries[0].potions) === '["preworkout","copium"]' && (await balance(a)) === 98_200);
