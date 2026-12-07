@@ -1,64 +1,64 @@
 measure,mode,compartment,types,sugar_signal,bitter_signal
 rate,default,α1,PAM11,none,none
-rate,default,α2,,none,none
+rate,default,α2,PPL105,none,none
 rate,default,α3,PPL106,none,none
-rate,default,α'1,,none,none
+rate,default,α'1,PPL103,none,none
 rate,default,α'2,PPL105,none,none
 rate,default,α'3,PPL104,none,none
 rate,default,β1,"PAM09, PAM10",none,none
 rate,default,β2,"PAM03, PAM04",none,none
 rate,default,β'1,"PAM13, PAM14",none,none
-rate,default,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15, PPL107",none,none
+rate,default,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15",none,none
 rate,default,γ1,"PPL101, PPL102",none,none
-rate,default,γ2,"PPL103, PPL108",none,none
+rate,default,γ2,PPL103,none,none
 rate,default,γ3,PAM12,none,none
 rate,default,γ4,"PAM07, PAM08",none,none
 rate,default,γ5,"PAM01, PAM15",none,none
 rate,default,pedc,"PAM09, PPL101",none,none
 rate,sensory_off,α1,PAM11,none,none
-rate,sensory_off,α2,,none,none
+rate,sensory_off,α2,PPL105,none,none
 rate,sensory_off,α3,PPL106,none,none
-rate,sensory_off,α'1,,none,none
+rate,sensory_off,α'1,PPL103,none,none
 rate,sensory_off,α'2,PPL105,none,none
 rate,sensory_off,α'3,PPL104,none,none
 rate,sensory_off,β1,"PAM09, PAM10",none,none
 rate,sensory_off,β2,"PAM03, PAM04",none,none
 rate,sensory_off,β'1,"PAM13, PAM14",none,none
-rate,sensory_off,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15, PPL107",none,none
+rate,sensory_off,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15",none,none
 rate,sensory_off,γ1,"PPL101, PPL102",none,none
-rate,sensory_off,γ2,"PPL103, PPL108",none,none
+rate,sensory_off,γ2,PPL103,none,none
 rate,sensory_off,γ3,PAM12,none,none
 rate,sensory_off,γ4,"PAM07, PAM08",none,none
 rate,sensory_off,γ5,"PAM01, PAM15",none,none
 rate,sensory_off,pedc,"PAM09, PPL101",none,none
 input_net,default,α1,PAM11,none,none
-input_net,default,α2,,none,none
+input_net,default,α2,PPL105,none,none
 input_net,default,α3,PPL106,none,none
-input_net,default,α'1,,none,none
+input_net,default,α'1,PPL103,none,none
 input_net,default,α'2,PPL105,none,none
 input_net,default,α'3,PPL104,none,none
 input_net,default,β1,"PAM09, PAM10",none,none
 input_net,default,β2,"PAM03, PAM04",none,none
 input_net,default,β'1,"PAM13, PAM14",none,none
-input_net,default,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15, PPL107",PAM15(−),none
+input_net,default,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15",PAM15(−),none
 input_net,default,γ1,"PPL101, PPL102",none,none
-input_net,default,γ2,"PPL103, PPL108",none,none
+input_net,default,γ2,PPL103,none,none
 input_net,default,γ3,PAM12,none,none
 input_net,default,γ4,"PAM07, PAM08",none,none
 input_net,default,γ5,"PAM01, PAM15",PAM15(−),none
 input_net,default,pedc,"PAM09, PPL101",none,none
 input_net,sensory_off,α1,PAM11,none,PAM11(−)
-input_net,sensory_off,α2,,none,none
+input_net,sensory_off,α2,PPL105,none,PPL105(+)
 input_net,sensory_off,α3,PPL106,none,PPL106(+)
-input_net,sensory_off,α'1,,none,none
+input_net,sensory_off,α'1,PPL103,none,PPL103(+)
 input_net,sensory_off,α'2,PPL105,none,PPL105(+)
 input_net,sensory_off,α'3,PPL104,none,none
 input_net,sensory_off,β1,"PAM09, PAM10",none,"PAM09(−), PAM10(−)"
 input_net,sensory_off,β2,"PAM03, PAM04",none,PAM04(−)
 input_net,sensory_off,β'1,"PAM13, PAM14",none,none
-input_net,sensory_off,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15, PPL107",PAM02(+),"PAM02(−), PAM05(−), PAM06(−), PAM15(−)"
+input_net,sensory_off,β'2,"PAM02, PAM03, PAM05, PAM06, PAM15",PAM02(+),"PAM02(−), PAM05(−), PAM06(−), PAM15(−)"
 input_net,sensory_off,γ1,"PPL101, PPL102",none,"PPL101(+), PPL102(+)"
-input_net,sensory_off,γ2,"PPL103, PPL108",none,"PPL103(+), PPL108(+)"
+input_net,sensory_off,γ2,PPL103,none,PPL103(+)
 input_net,sensory_off,γ3,PAM12,none,PAM12(+)
 input_net,sensory_off,γ4,"PAM07, PAM08",none,"PAM07(−), PAM08(−)"
 input_net,sensory_off,γ5,"PAM01, PAM15",PAM01(+),"PAM01(−), PAM15(−)"
