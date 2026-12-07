@@ -5,6 +5,13 @@ simulated Crazyflie 2 quadcopter. It follows a leader using only its cameras, le
 when it sees a hand swipe. Everything is pip-installable and open source. **All of this is simulation and recorded video:
 it has never flown on a real drone** ([what that would take](#using-it-in-the-real-world)).
 
+> **Contributing:** everything in `drone/` outside `drone/autonomy/` (for example `events.py`, `eyes.py`, `pilot.py`,
+> `follow.py`, `learning.py`, `choose.py`, `imprint.py`, `swipe.py`, `light.py`) is finished research code, and the results
+> below are recorded on that exact code and fixed seeds. We don't merge fixes there, even correct ones, because they would
+> change what a re-run produces. If you think a bug overturns a recorded result, open an issue naming that result. For
+> `drone/autonomy/`, pick up an open maintainer issue (#207–#211) instead of opening your own. `drone/` is not part of the
+> Slop bounty scope.
+
 ```
 pip install -r drone/requirements.txt     # + ffmpeg on PATH for videos
 python drone/pilot.py                      # 30 s flight -> drone/runs/flight.mp4 (drone + live brain)
