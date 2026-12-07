@@ -61,15 +61,21 @@ export function applyLang(): Lang {
   return lang;
 }
 
-/** a corrupt saved value falls back instead of breaking the pet: load() only guards syntax, so the accessors check shape too */
+/** a corrupt saved value falls back instead of breaking the pet: load() only guards syntax, so the accessors check shape too — down to each entry, since one null entry ({samples:[null]}) still throws in readPrice */
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isPriceSample = (s: unknown): s is PriceSample => isRecord(s) && Number.isFinite(s.at) && Number.isFinite(s.usd);
+const isNote = (n: unknown): n is Note => isRecord(n) && Number.isFinite(n.at) && typeof n.text === "string" && typeof n.mood === "string" && (n.fly === null || Number.isFinite(n.fly));
 export const seenOf = (who: string): Seen => {
   const seen = load(`seen:${who}`, NO_SEEN);
-  return seen && typeof seen === "object" && seen.lastAt && typeof seen.lastAt === "object" && !Array.isArray(seen.lastAt) ? seen : NO_SEEN;
+  const lastAtOk = isRecord(seen.lastAt) && Object.values(seen.lastAt).every((v) => Number.isFinite(v));
+  const lastKeysOk = seen.lastKeys === undefined || (isRecord(seen.lastKeys) && Object.values(seen.lastKeys).every((v) => Array.isArray(v) && v.every((k) => typeof k === "string")));
+  const profitOk = seen.profit === null || seen.profit === undefined || Number.isFinite(seen.profit);
+  return isRecord(seen) && lastAtOk && lastKeysOk && profitOk ? seen : NO_SEEN;
 };
 export const setSeen = (who: string, seen: Seen) => save(`seen:${who}`, seen);
 export const priceSamples = (): PriceSample[] => {
   const samples = load("price", { samples: [] as PriceSample[] }).samples;
-  return Array.isArray(samples) ? samples : [];
+  return Array.isArray(samples) ? samples.filter(isPriceSample) : [];
 };
 export const setPriceSamples = (samples: PriceSample[]) => save("price", { samples });
 
@@ -155,7 +161,7 @@ export interface Note { at: number; text: string; mood: string; fly: number | nu
 const NOTES_MAX = 40;
 export const notes = (): Note[] => {
   const list = load("notes", { list: [] as Note[] }).list;
-  return Array.isArray(list) ? list : [];
+  return Array.isArray(list) ? list.filter(isNote) : [];
 };
 export function addNote(n: Note) { save("notes", { list: [...notes(), n].slice(-NOTES_MAX) }); }
 export const inbox = () => authed<{ flies: InboxRow[] }>("/api/flychat/inbox");

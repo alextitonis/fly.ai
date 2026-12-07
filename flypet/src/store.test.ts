@@ -30,8 +30,18 @@ addNote({ at: 1, text: "hi", mood: "happy", fly: null });
 assert.equal(notes().length, 1);
 assert.equal(notes()[0].text, "hi");
 
+// a null entry inside an otherwise well-shaped value is dropped, good entries kept
+mem.set("price", JSON.stringify({ samples: [{ at: 10, usd: 1.5 }, null, { at: "x", usd: 1 }] }));
+assert.deepEqual(priceSamples(), [{ at: 10, usd: 1.5 }]);
+mem.set("notes", JSON.stringify({ list: [null, { at: 2, text: "ok", mood: "sad", fly: 3 }] }));
+assert.deepEqual(notes(), [{ at: 2, text: "ok", mood: "sad", fly: 3 }]);
+
 // a shape-corrupt saved seen value falls back to NO_SEEN
 mem.set("seen:7", JSON.stringify({ lastAt: "yesterday" }));
+assert.deepEqual(seenOf("7"), { lastAt: {}, lastKeys: {}, profit: null });
+mem.set("seen:7", JSON.stringify({ lastAt: { "318": 10 }, lastKeys: "nope", profit: 1 }));
+assert.deepEqual(seenOf("7"), { lastAt: {}, lastKeys: {}, profit: null });
+mem.set("seen:7", JSON.stringify({ lastAt: { "318": 10 }, lastKeys: {}, profit: "rich" }));
 assert.deepEqual(seenOf("7"), { lastAt: {}, lastKeys: {}, profit: null });
 setSeen("7", { lastAt: { "318": 10 }, profit: 1 });
 assert.equal(seenOf("7").lastAt["318"], 10);
