@@ -61,7 +61,7 @@ class Chooser:
 
     @staticmethod
     def key(hue: float) -> int:
-        return int(round(hue / 40.0))
+        return int(round(hue / 40.0)) % 9
 
     def before(self, shapes: list[dict]) -> None:
         """Before each brain step: a blink, or drive the visual neurons with the shape being looked at."""
