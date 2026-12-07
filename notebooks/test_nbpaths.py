@@ -55,6 +55,19 @@ def test_out_dir_stays_inside_notebooks(repo, monkeypatch, bad):
         nbpaths.out_dir(bad)
 
 
+def test_out_dir_refuses_symlinks_leaving_notebooks(repo, monkeypatch, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = repo / "notebooks" / "escape"
+    link.symlink_to(outside, target_is_directory=True)
+    monkeypatch.chdir(repo)
+    with pytest.raises(ValueError):
+        nbpaths.out_dir("escape")
+    with pytest.raises(ValueError):
+        nbpaths.out_dir("escape/nested")
+    assert not (outside / "nested").exists()
+
+
 @pytest.mark.parametrize("cwd", ["root", "notebooks"])
 def test_show_is_relative_to_the_root(repo, monkeypatch, cwd):
     monkeypatch.chdir(repo if cwd == "root" else repo / "notebooks")

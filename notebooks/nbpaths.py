@@ -35,6 +35,10 @@ def out_dir(name: str) -> Path:
     if rel.is_absolute() or ".." in rel.parts or "\\" in name:
         raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}")
     path = NOTEBOOKS / rel
+    try:
+        path.resolve().relative_to(NOTEBOOKS.resolve())
+    except ValueError:
+        raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}") from None
     path.mkdir(parents=True, exist_ok=True)
     return path
 
