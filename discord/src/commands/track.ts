@@ -7,7 +7,7 @@ import type { Command } from "./index.ts";
 const WORDS: Record<string, string> = { red: "🔴 Red flags", careful: "🟡 Be careful", clear: "🟢 Nothing obvious wrong", unknown: "⚪ Couldn't tell" };
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
 const rows = (t: Tally[]) => t.sort((a, b) => a.level.localeCompare(b.level))
-  .map((x) => `${WORDS[x.level] ?? x.level}: ${x.n} token${x.n === 1 ? "" : "s"}, median ${x.medianChange == null ? "?" : pct(x.medianChange)}, ${x.dead} dead`).join("\n");
+  .map((x) => `${WORDS[x.level] ?? x.level}: ${x.n} token${x.n === 1 ? "" : "s"}, median ${x.medianChange == null ? "?" : pct(x.medianChange)}, ${x.dead} dead${x.unknown ? `, ${x.unknown} unknown` : ""}`).join("\n");
 
 export const track: Command = {
   name: "track",
