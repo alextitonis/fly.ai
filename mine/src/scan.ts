@@ -176,9 +176,12 @@ export function createScan(d: {
       for (const token of ["usdg", "flyai"] as const) {
         const got = await d.transfersIn(tx, token === "usdg" ? USDG : FLYAI);
         if (got === null) throw new HttpError(409, "that transfer isn't confirmed yet: try again in a few seconds");
-        if (!got.length) continue;
+        // a tx can carry several transfers to the scan wallet (a batch, a payout): only the caller's own count
+        // towards their scan, as the deposits in flightpass.ts and roulette.ts already do
+        const mine = got.filter((x) => x.from.toLowerCase() === wallet.toLowerCase());
+        if (!mine.length) continue;
         const price = token === "flyai" ? await d.flyaiPrice().catch(() => null) : null;
-        const total = { ...got[0], value: got.reduce((s, t) => s + t.value, 0n) };
+        const total = { ...mine[0], value: mine.reduce((s, t) => s + t.value, 0n) };
         const ok = payment(total, wallet, token, price, cfg, now());
         if (!ok.ok) throw new HttpError(402, ok.why);
         await q.run("insert into mine.scan_payments (tx, wallet, token, amount, usd, job_id) values (?, ?, ?, ?, ?, ?)",

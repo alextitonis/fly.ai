@@ -48,11 +48,14 @@ const PG = await startPg(5561);
 const pg = PG.pg;
 let now = NOW;
 const transfers = new Map<string, { token: string; t: Transfer } | null>();   // null: not mined yet
+const multi = new Map<string, { token: string; list: Transfer[] }>();          // a tx with several transfers to payTo
 const holdings = new Map<string, bigint>([[W2, 250_000n * E18]]);
 const scan = createScan({
   pg, cfg, HttpError,
   send: () => {}, readJson: async () => ({}), sessionWallet: async () => W1,
   transfersIn: async (h, token) => {
+    const m = multi.get(h);
+    if (m && m.token === token) return m.list;
     const got = transfers.get(h);
     if (got === null) return null;
     return got && got.token === token ? [got.t] : [];
@@ -77,7 +80,10 @@ try {
   transfers.set(tx(3), { token: FLYAI, t: t(300n * E18) });
   const b = await scan.create(W1, { kind: "site", target: "claim-xyz.io", tx: tx(3) });
   check("FLYAI transfer pays a site scan", b.paid_by === "flyai");
-
+  // one tx, two transfers to the scan wallet: 0.1 USDG from W1, 0.5 from W2 - only W1's own counts, so short
+  multi.set(tx(7), { token: USDG, list: [t(100_000n, W1), t(500_000n, W2)] });
+  check("another wallet's transfer in your tx doesn't pay your scan",
+    await status(scan.create(W1, { kind: "contract", target: "0x" + "7a".repeat(20), tx: tx(7) })) === 402);
   // the worker
   check("the worker claims the oldest queued job", (await scan.claim())?.id === a.id);
   const j2 = await scan.claim();
@@ -124,6 +130,9 @@ try {
     !(await pg.one<{ job_id: string | null }>("select job_id from mine.scan_payments where tx = ?", tx(3)))!.job_id);
 
   // the bot
+  multi.set(tx(8), { token: USDG, list: [t(300_000n, W1), t(300_000n, W1)] });
+  const m8 = await scan.create(W1, { kind: "contract", target: "0x" + "7b".repeat(20), tx: tx(8) });
+  check("your own two transfers in one tx do add up", m8.status === "queued" && m8.paid_by === "usdg");
   const b1 = await scan.create(null, { kind: "contract", target: "0x" + "b1".repeat(20) }, true);
   await scan.create(null, { kind: "contract", target: "0x" + "b2".repeat(20) }, true);
   check("the bot scans without paying", b1.paid_by === "bot");
