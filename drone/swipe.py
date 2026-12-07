@@ -42,9 +42,9 @@ W, H, BW = 1280, 720, 640
 
 
 def script(n: int, seed: int) -> list[str]:
-    """n left and n right swipes in random order, with a still hand before each."""
+    """n left and n right swipes in random order, with a still hand before each and after the last."""
     order = np.random.default_rng(seed).permutation(["swipe left"] * n + ["swipe right"] * n)
-    return [x for s in order for x in ("still", str(s))]
+    return [x for s in order for x in ("still", str(s))] + ["still"]
 
 
 def recorded(path: str) -> list[np.ndarray]:
