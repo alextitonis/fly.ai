@@ -93,7 +93,7 @@ class ColourEyes(PixelEyes):
         self.size_scale = size_scale
 
     def shapes(self, pictures: dict[str, np.ndarray]) -> tuple[list[Thing], list[dict]]:
-        """(pillars, colourful shapes [{hue, bearing, size, n}], the biggest piece of each colour)."""
+        """(pillars, colourful shapes [{hue, bearing, size, n}], one per colour; pieces of a shape split across a camera seam are merged)."""
         from scipy import ndimage
         pillars, found = [], []
         for name, centre in CAMERAS.items():
@@ -114,14 +114,47 @@ class ColourEyes(PixelEyes):
             filled = (img.mean(2) > PALE) & (top - low < GREY)
             for a, b in blobs(filled.mean(0) >= MIN_PILLAR_ROWS):
                 pillars.append((_wrap(centre + float(self.column[a:b].mean())), (b - a) * self.rad_per_px))
-        best: dict = {}
+        by_hue: dict[int, list[dict]] = {}
         for f in found:
-            key = round(f["hue"] / HUE_BIN)
-            if key not in best or f["n"] > best[key]["n"]:
-                best[key] = f
-        for f in best.values():
+            by_hue.setdefault(round(f["hue"] / HUE_BIN), []).append(f)
+        shapes = [g for pieces in by_hue.values() for g in _merge_shapes(pieces, self.rad_per_px)]
+        for f in shapes:
             f["size"] = 2 * np.sqrt(f["n"] / np.pi) * self.rad_per_px * self.size_scale
-        return [Thing("pillar", b, PILLAR_RADIUS * 2 / max(w_, 1e-3), w_) for b, w_ in merged(pillars)], list(best.values())
+        return [Thing("pillar", b, PILLAR_RADIUS * 2 / max(w_, 1e-3), w_) for b, w_ in merged(pillars)], shapes
+
+
+def _merge_shapes(pieces: list[dict], rad_per_px: float) -> list[dict]:
+    """Pieces of one colourful shape across a camera seam share a hue bin
+    and sit next to each other in bearing: one shape, as many pixels as
+    both, its bearing the count-weighted mean with unwrap (pillars merge
+    their pieces the same way). Pieces of genuinely different shapes of
+    the same hue stay apart: they are further apart than their own widths."""
+    groups: list[dict] = []
+    for f in sorted(pieces, key=lambda f: f["bearing"]):
+        radius = float(np.sqrt(f["n"] / np.pi)) * rad_per_px
+        if groups:
+            g = groups[-1]
+            g_radius = float(np.sqrt(g["n"] / np.pi)) * rad_per_px
+            if abs(_wrap(f["bearing"] - g["bearing"])) < radius + g_radius + SEAM:
+                total = g["n"] + f["n"]
+                ref = g["bearing"]
+                g["bearing"] = float((g["bearing"] * g["n"] + (ref + _wrap(f["bearing"] - ref)) * f["n"]) / total)
+                g["hue"] = float(np.angle(np.exp(1j * np.radians(g["hue"])) * g["n"] + np.exp(1j * np.radians(f["hue"])) * f["n"], deg=True) % 360)
+                g["n"] = total
+                continue
+        groups.append({"hue": f["hue"], "bearing": f["bearing"], "n": f["n"]})
+    if len(groups) > 1:   # across the +-180 seam
+        first, last = groups[0], groups[-1]
+        f_radius = float(np.sqrt(first["n"] / np.pi)) * rad_per_px
+        l_radius = float(np.sqrt(last["n"] / np.pi)) * rad_per_px
+        if (first["bearing"] - f_radius + 2 * np.pi) - (last["bearing"] + l_radius) < SEAM:
+            total = first["n"] + last["n"]
+            ref = last["bearing"]
+            bearing = float((last["bearing"] * last["n"] + (ref + _wrap(first["bearing"] - ref)) * first["n"]) / total)
+            hue = float(np.angle(np.exp(1j * np.radians(last["hue"])) * last["n"] + np.exp(1j * np.radians(first["hue"])) * first["n"], deg=True) % 360)
+            groups = groups[1:-1]
+            groups.append({"hue": hue, "bearing": _wrap(bearing), "n": total})
+    return groups
 
 
 def merged(pillars: list[tuple[float, float]]) -> list[tuple[float, float]]:
