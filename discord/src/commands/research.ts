@@ -233,7 +233,6 @@ export const research: Command = {
       const last = f.token ? await before(f.token.ca, f.token.chain) : null;
       let e = card(f, g, last);
       const components = f.token ? tokenLinks(f.token.chain, f.token.ca) : [];
-      if (f.token) void log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null });
       await note.edit({ content: canRead() && searchOf(f) ? "🪰 Thinking… reading their posts, replies, the web and their site (up to two minutes)" : "", embeds: [e], components }).catch(() => {});
       const asked = searchOf(f);
       await readsReady();
@@ -246,6 +245,10 @@ export const research: Command = {
         // a site Fly Scan calls dangerous counts against the project on the facts card too
         if (site.verdict === "danger") { g.bad.push(`Fly Scan flags its website: ${site.findings[0] ?? "see the report"}`); g.level = "red"; }
       }
+      // the log records the verdict the card finally shows: a site read
+      // above can still lift the level to red, and the tally and "last
+      // time" read the logged level
+      if (f.token) void log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null });
       // the final verdict to the desk (flytrade/desk/verdicts.py follows it), and what its own screen knows back on the card
       const desk = f.token ? await toDesk("ask", f, g) : null;
       if (site || desk) e = card(f, g, last, site, desk);
