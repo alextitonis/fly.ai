@@ -1,0 +1,8 @@
+stimulus,type,compartment,family,direction,sides,rates,largest |Δ| Hz
+bitter,PAM01,γ5,PAM,−,R,50,0.166
+bitter,PAM12,γ3,PAM,+,L,50,0.276
+bitter,PAM13,β'1αp,PAM,+,L,50,0.056
+bitter,PPL101,γ1ped,PPL1,+,"L,R","10,25,50",0.5
+bitter,PPL102,γ1,PPL1,+,"L,R","10,25,50",0.875
+bitter,PPL106,(not named),PPL1,+,"L,R",50,0.336
+bitter,PPL108,(not named),PPL1,+,"L,R",50,0.297
