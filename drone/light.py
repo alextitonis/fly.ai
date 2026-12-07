@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "runs" / "light"
 FPS, FRAMES = 25, 80
 HEIGHT = 6.5
+MIN_LED_HEIGHT = 1.0
 RHYTHMS = (2.0, 4.0, 6.0, 8.0)
 DISTANCES = (2.5, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0)
 LOOKS = 8
@@ -51,15 +52,25 @@ class Sky(fo.ForestSim):
         return spec
 
 
-def look(sim, renderer, rng, distance: float, rhythm: float | None, size: tuple[int, int]) -> np.ndarray:
-    """(frames, H, W) grey from one look."""
-    az, el = rng.uniform(0, 360), -rng.uniform(5, 25)
-    off_az, off_el = rng.uniform(-30, 30), rng.uniform(-22, 22)           # where the LED lands in the picture
+def place_led(rng, distance: float) -> tuple[float, float, np.ndarray, np.ndarray]:
+    """Sample camera pose (az, el, here) and LED position staying in frame and above ground."""
+    min_sin = (MIN_LED_HEIGHT - HEIGHT) / distance
+    min_e2 = -90.0 if min_sin <= -1.0 else float(np.degrees(np.arcsin(np.clip(min_sin, -1.0, 1.0))))
+    el_lo = max(-25.0, min_e2 - 22.0)
+    el = el_lo if el_lo >= -5.0 else float(rng.uniform(el_lo, -5.0))
+    az = float(rng.uniform(0, 360))
+    off_az = float(rng.uniform(-30, 30))
+    off_el_lo = max(-22.0, min_e2 - el)
+    off_el = float(rng.uniform(off_el_lo, 22.0))                      # where the LED lands in the picture
     here = np.array([rng.uniform(-8, 8), rng.uniform(-8, 8), HEIGHT])
-    a, e = np.radians(az), np.radians(el)
-    centre = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
     a2, e2 = np.radians(az + off_az), np.radians(el + off_el)
     led = here + distance * np.array([np.cos(e2) * np.cos(a2), np.cos(e2) * np.sin(a2), np.sin(e2)])
+    return az, el, here, led
+
+
+def look(sim, renderer, rng, distance: float, rhythm: float | None, size: tuple[int, int]) -> np.ndarray:
+    """(frames, H, W) grey from one look."""
+    az, el, here, led = place_led(rng, distance)
     sim.data.mocap_pos[sim.model.body("led").mocapid[0]] = led
     mujoco.mj_forward(sim.model, sim.data)
     mat = sim.model.material("led").id
