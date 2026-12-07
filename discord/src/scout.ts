@@ -31,13 +31,15 @@ async function run(): Promise<void> {
   for (const k of Object.keys(seen)) if (now - seen[k]! > AGAIN_MS) delete seen[k];
   const todo = candidates(await desk().catch(() => null), seen, now).slice(0, PER_RUN);
   for (const c of todo) {
-    seen[c.key] = now;
     try {
       const f = await gather({ kind: "token", value: c.ca });
       if (!f.token) continue;
       const g = grade(f);
       await log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null, source: "scout" });
       await toDesk("scout", f, g);
+      // only now has the candidate actually been looked at: a gather that throws or finds no token
+      // must not suppress it for a week (seen was set before gather, so failures were hidden 7 days)
+      seen[c.key] = now;
     } catch (err) {
       console.error("scout failed", c.key, (err as Error).message);
     }
