@@ -217,6 +217,35 @@ async function shareCall(c: Call, v: Verdict): Promise<void> {
 
 type Sent = Map<string, Message>;   // channel id -> the message posted there
 
+/** The post in every target channel, one channel's failure leaving the others alone.
+ *  `replyTo`: a reply under each channel's call, and nothing in a channel that didn't get the call.
+ *  A post that reaches no channel counts nothing and returns null: the hourly cap is for posts that
+ *  went out, and callers mark a token called only when it was actually delivered (issue #289 — an
+ *  empty Map is truthy, so zero delivery used to read as success). The cap-hit path already returns
+ *  null, so callers need no new branch.
+ *  Extracted from `startAlpha` (issue #289) so the delivery can be tested without the feed's loop. */
+export async function sendPost(post: Post, targets: Target[], resolve: (id: string) => Promise<SendableChannels | null>,
+  sentAt: number[], replyTo?: Sent): Promise<Sent | null> {
+  const now = Date.now();
+  while (sentAt.length && now - sentAt[0]! > 3600_000) sentAt.shift();
+  if (sentAt.length >= MAX_PER_HOUR) return null;
+  const sent: Sent = new Map();
+  for (const t of targets) {
+    const under = replyTo?.get(t.channelId);
+    if (replyTo && !under) continue;
+    const payload = payloadFor(post, t, !!replyTo);
+    try {
+      const ch = under ? null : await resolve(t.channelId);
+      const msg: Message | null = under ? await under.reply(payload) : ch ? await ch.send(payload) : null;
+      if (msg) sent.set(t.channelId, msg);
+    } catch (err) {
+      console.error(`alpha: post failed in ${t.channelId}`, (err as Error).message);
+    }
+  }
+  if (sent.size) sentAt.push(now);
+  return sent.size ? sent : null;
+}
+
 export function startAlpha(client: Client, targets: Target[], opts: { flies: number; pollMs: number }): void {
   const seen = new Map<string, Set<string>>();             // source ("desk", "fly:849") -> keys already read
   const called = new Map<string, { at: number; msgs?: Sent }>();   // chain:ca -> its last call in each channel (sells reply to it)
@@ -245,27 +274,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     return ch as SendableChannels;
   }
 
-  /** The post in every target channel, one channel's failure leaving the others alone; the hourly cap counts it once.
-   *  `replyTo`: a reply under each channel's call, and nothing in a channel that didn't get the call. */
+  /** The post in every target channel, one channel's failure leaving the others alone; see `sendPost`
+   *  for the hourly cap and the zero-delivery rule. `replyTo`: a reply under each channel's call, and
+   *  nothing in a channel that didn't get the call. */
   async function send(post: Post, replyTo?: Sent): Promise<Sent | null> {
-    const now = Date.now();
-    while (sentAt.length && now - sentAt[0]! > 3600_000) sentAt.shift();
-    if (sentAt.length >= MAX_PER_HOUR) return null;
-    sentAt.push(now);
-    const sent: Sent = new Map();
-    for (const t of targets) {
-      const under = replyTo?.get(t.channelId);
-      if (replyTo && !under) continue;
-      const payload = payloadFor(post, t, !!replyTo);
-      try {
-        const ch = under ? null : await channelOf(t.channelId);
-        const msg: Message | null = under ? await under.reply(payload) : ch ? await ch.send(payload) : null;
-        if (msg) sent.set(t.channelId, msg);
-      } catch (err) {
-        console.error(`alpha: post failed in ${t.channelId}`, (err as Error).message);
-      }
-    }
-    return sent;
+    return sendPost(post, targets, channelOf, sentAt, replyTo);
   }
 
   /** Post `c` as a call if its token passes the filter and wasn't called in CALL_AGAIN_MS. True when it was decided
