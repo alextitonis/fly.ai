@@ -14,14 +14,14 @@ let rows: Row[] | null = null;
 const all = async () => rows ??= await lines<Row>(LOG);
 
 /** The last time this token was checked (over an hour ago): "last time" on the card. */
-export async function before(ca: string, now = Date.now()): Promise<Row | null> {
+export async function before(ca: string, chain: string, now = Date.now()): Promise<Row | null> {
   const key = ca.toLowerCase();
-  return (await all()).filter((r) => r.ca === key && now - r.at > 3_600_000).at(-1) ?? null;
+  return (await all()).filter((r) => r.ca === key && r.chain === chain && now - r.at > 3_600_000).at(-1) ?? null;
 }
 
 export async function log(r: Omit<Row, "at" | "ca"> & { ca: string }, now = Date.now()): Promise<void> {
   const list = await all(), ca = r.ca.toLowerCase();
-  if (list.some((x) => x.ca === ca && x.level === r.level && now - x.at < 7 * DAY)) return;
+  if (list.some((x) => x.ca === ca && x.chain === r.chain && x.level === r.level && now - x.at < 7 * DAY)) return;
   const row = { ...r, ca, at: now };
   list.push(row);
   await append(LOG, row);
