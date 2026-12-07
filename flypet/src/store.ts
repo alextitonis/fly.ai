@@ -61,9 +61,16 @@ export function applyLang(): Lang {
   return lang;
 }
 
-export const seenOf = (who: string): Seen => load(`seen:${who}`, NO_SEEN);
+/** a corrupt saved value falls back instead of breaking the pet: load() only guards syntax, so the accessors check shape too */
+export const seenOf = (who: string): Seen => {
+  const seen = load(`seen:${who}`, NO_SEEN);
+  return seen && typeof seen === "object" && seen.lastAt && typeof seen.lastAt === "object" && !Array.isArray(seen.lastAt) ? seen : NO_SEEN;
+};
 export const setSeen = (who: string, seen: Seen) => save(`seen:${who}`, seen);
-export const priceSamples = (): PriceSample[] => load("price", { samples: [] as PriceSample[] }).samples;
+export const priceSamples = (): PriceSample[] => {
+  const samples = load("price", { samples: [] as PriceSample[] }).samples;
+  return Array.isArray(samples) ? samples : [];
+};
 export const setPriceSamples = (samples: PriceSample[]) => save("price", { samples });
 
 const API: string = (import.meta.env?.VITE_FLYPET_API as string | undefined) || "https://www.flyaiworld.com/mapi";
@@ -146,7 +153,10 @@ export interface AlphaCall { at: number; kind: string; symbol: string; chain: st
 // alerts, kept for the chat on the fly (trades show there from its log, with the reasons)
 export interface Note { at: number; text: string; mood: string; fly: number | null }
 const NOTES_MAX = 40;
-export const notes = (): Note[] => load("notes", { list: [] as Note[] }).list;
+export const notes = (): Note[] => {
+  const list = load("notes", { list: [] as Note[] }).list;
+  return Array.isArray(list) ? list : [];
+};
 export function addNote(n: Note) { save("notes", { list: [...notes(), n].slice(-NOTES_MAX) }); }
 export const inbox = () => authed<{ flies: InboxRow[] }>("/api/flychat/inbox");
 export const flyFeed = (id: number) => call<FlyFeed>(`/api/pet/fly/${id}`);
@@ -164,7 +174,10 @@ export const COACH_SERVER: string = (import.meta.env?.VITE_FLYPET_COACH as strin
 export interface CoachMe { wallet: string; pass: boolean; open: boolean; free_left: number | null; watch_ok: boolean }
 export interface CoachAnswer { say: string | null; options?: { text: string; why: string; p: number | null }[]; by?: string | null;
   game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string }
-export class CoachRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
+export class CoachRefused extends Error {
+  status: number;
+  constructor(msg: string, status: number) { super(msg); this.status = status; }
+}
 async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const token = prefs().petToken;
   if (!token) throw new SignedOut("signed out");
