@@ -118,7 +118,7 @@ const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()
 export function reportJson(r: {
   agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; messageHash: string;
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
-  completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[] };
+  completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[]; contract_wallets?: string[] };
   validation: { status: string; reason: string | null };
 }): string {
   const c = r.completeness;
@@ -128,7 +128,11 @@ export function reportJson(r: {
     results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
       actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },
     completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
-      evidence: c.evidence, missing: sortedUnique(c.missing) } : null,
+      evidence: c.evidence, missing: sortedUnique(c.missing),
+      // the wallets with code are what makes the evidence partial; the report is the durable record of the check, and
+      // the code state it read at "latest" can't be re-derived later, so it is kept here (omitted when there are none,
+      // so reports written before this keep their exact bytes)
+      ...(c.contract_wallets?.length ? { contract_wallets: sortedUnique(c.contract_wallets) } : {}) } : null,
     validation: { status: r.validation.status, reason: r.validation.reason },
   });
 }
@@ -836,7 +840,8 @@ export function createValidate(d: {
       },
       // every check this server runs is the one kind (rows from before 12-07 named it in words)
       completeness: c && c.source ? { source: COMPLETENESS_SOURCE, from: c.from, to: c.to, wallets: c.wallets ?? [], rules: c.rules, exclusions: c.exclusions ?? [],
-        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [] } : null,
+        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [],
+        ...(c.contract_wallets?.length ? { contract_wallets: c.contract_wallets } : {}) } : null,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };

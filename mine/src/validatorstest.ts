@@ -546,6 +546,10 @@ try {
     check("a contract wallet with nothing missing: evidence partial, completeness unknown, never true",
       rp.results.completeness === "unknown" && rp.completeness.evidence === "partial" && dvp.completeness?.evidence === "partial"
       && dvp.completeness.contract_wallets[0] === MULTI.toLowerCase(), JSON.stringify({ r: rp.results, c: dvp.completeness }));
+    check("the signed report names the contract wallets behind the partial evidence (the day view does; the report is the durable record, and the code state it read at latest can't be re-derived)",
+      JSON.stringify(rp.completeness.contract_wallets) === JSON.stringify([MULTI.toLowerCase()]), JSON.stringify(rp.completeness));
+    check("an available-evidence report stays as it was: no contract_wallets field",
+      !("contract_wallets" in rj.completeness), JSON.stringify(rj.completeness));
     await partial([LEFT_OUT]);
     const rp2 = JSON.parse((await v2.report("agent", 601, day)).body);
     check("a contract wallet with a left-out transfer: completeness false", rp2.results.completeness === "false"
