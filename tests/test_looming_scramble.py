@@ -1,0 +1,30 @@
+from pathlib import Path
+import sys
+
+import numpy as np
+
+NOTEBOOKS_DIR = Path(__file__).resolve().parents[1] / "notebooks"
+if str(NOTEBOOKS_DIR) not in sys.path:
+    sys.path.insert(0, str(NOTEBOOKS_DIR))
+
+from looming_escape.scramble import scramble_csc
+
+
+def test_scramble_preserves_postsynaptic_abs_weight_totals_without_bad_pairs():
+    # Five source columns with a sparse directed cycle and mixed edge signs.
+    indptr = np.array([0, 2, 4, 6, 8, 10])
+    indices = np.array([1, 2, 2, 3, 3, 4, 4, 0, 0, 1])
+    weights = np.array([1., -2., 4., -5., 7., -8., 10., -11., 13., -14.])
+    sources = np.repeat(np.arange(5), np.diff(indptr))
+    before = np.bincount(indices, weights=np.abs(weights), minlength=5)
+
+    _, repaired_targets, repaired_weights, _ = scramble_csc(
+        indptr, indices, weights, seed=7
+    )
+
+    after = np.bincount(repaired_targets, weights=np.abs(repaired_weights), minlength=5)
+    pairs = np.column_stack((sources, repaired_targets))
+    assert np.allclose(after, before, rtol=1e-12, atol=1e-12)
+    assert not np.any(sources == repaired_targets)
+    assert len(np.unique(pairs, axis=0)) == len(pairs)
+    assert np.array_equal(np.sign(repaired_weights), np.sign(weights))
