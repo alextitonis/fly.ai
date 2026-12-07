@@ -11,10 +11,12 @@ from .data import DATA, download, ensure_data, has_data
 from .eyes import ENCODER, Blob, Eyes, FeatureDetectors, blob_for
 from .reservoir import Readout, Trace, auc, bases_for, fit_logistic, fit_ridge, folds, project, run
 from .sleep import RidgeHeads, Sleeper
+from .stats import SignFlipResult, bh, holm, paired_runs, sign_flip, wilson
 
 __version__ = "0.1.1"
 
 __all__ = ["FlyBrain", "cuda_available", "DATA", "download", "ensure_data", "has_data",
            "ENCODER", "Blob", "Eyes", "FeatureDetectors", "blob_for",
            "Readout", "Trace", "auc", "bases_for", "fit_logistic", "fit_ridge", "folds", "project", "run",
-           "RidgeHeads", "Sleeper"]
+           "RidgeHeads", "Sleeper",
+           "SignFlipResult", "sign_flip", "holm", "bh", "wilson", "paired_runs"]

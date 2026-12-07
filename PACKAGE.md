@@ -38,6 +38,22 @@ for step in range(50):                   # one second at 20 ms per step
   the day's examples; `sleep()` adds new parameters on top of the old ones, rehearses a small memory that keeps every
   context (season, task) in the mix, and refuses a night that would forget. `experts=True` keeps one model per
   context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
+* `sign_flip`, `holm`, `bh`, `wilson`, `paired_runs` (`flybrain.stats`): paired sign-flip permutation tests,
+  multiple-testing adjustments, Wilson binomial intervals, and seed-matched stimulus/blank runs.
+
+## Statistics
+
+`flybrain.stats` holds the shared statistics helpers used across notebooks so paired comparisons,
+multiple-testing corrections, and binomial intervals are computed the same way everywhere:
+
+* `sign_flip(deltas, n_perm=None)`: two-sided paired sign-flip test returning
+  `SignFlipResult(mean, sd, p, min_p, n, exact)`. Enumerates all $2^n$ sign flips exhaustively up to
+  $n = 16$ (`min_p = 1 / 2**(n - 1)`), and switches to Monte Carlo above that (`min_p = 1 / (n_perm + 1)`).
+* `holm(pvals)` and `bh(pvals)`: Holm–Bonferroni step-down and Benjamini–Hochberg step-up adjusted
+  p-values returned in input order.
+* `wilson(k, n, z=1.96)`: Wilson score interval for `k` successes in `n` binomial trials.
+* `paired_runs(brain, stim, blank, seeds, steps, warm=0, readout=None)`: runs `stim` and `blank` at
+  the exact same noise seeds on the same `FlyBrain` and returns per-seed firing rates (Hz) for both.
 
 ## Notebooks
 
