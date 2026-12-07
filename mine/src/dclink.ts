@@ -144,28 +144,33 @@ export function createDcLink(d: {
   /**
    * One link brought up to date: in the server or not (XP), the holder answers, and each role to match. A holder without
    * the role gets it (also when taken by hand: the role follows the wallet); a non-holder loses it only if the bot gave
-   * it. false: Discord is busy, stop for now.
+   * it. false: Discord is busy, stop for now. Without the bot, membership cannot be checked at all: refresh only the
+   * holder answers the local tables know, and leave in_server and the role columns exactly as they are, rather than
+   * writing in_server = false for a member we simply cannot see.
    */
   async function syncOne(row: LinkRow): Promise<boolean> {
     const h = await holds(row.wallet);
+    if (!botOn) {
+      await pg.run(`update mine.discord_links set holder = ?, fly_holder = ?, checked_at_ms = ? where wallet = ?`,
+        h.token, h.fly, now(), row.wallet);
+      return true;
+    }
     let inServer = false;
     const given = { role_given: row.role_given, fly_role_given: row.fly_role_given };
-    if (botOn) {
-      const m = await member(row.discord_id);
-      if (!m) return false;
-      inServer = m.in;
-      for (const r of ROLES) {
-        const has = m.in && m.roles.includes(r.id), want = r.holds(h);
-        if (!m.in) given[r.given] = false;
-        else if (want && !has) {
-          const res = await setRole(row.discord_id, r.id, true);
-          if (res === "busy") return false;
-          given[r.given] = res === "ok";
-        } else if (!want && has && given[r.given]) {
-          if ((await setRole(row.discord_id, r.id, false)) === "busy") return false;
-          given[r.given] = false;
-        } else if (!has) given[r.given] = false;
-      }
+    const m = await member(row.discord_id);
+    if (!m) return false;
+    inServer = m.in;
+    for (const r of ROLES) {
+      const has = m.in && m.roles.includes(r.id), want = r.holds(h);
+      if (!m.in) given[r.given] = false;
+      else if (want && !has) {
+        const res = await setRole(row.discord_id, r.id, true);
+        if (res === "busy") return false;
+        given[r.given] = res === "ok";
+      } else if (!want && has && given[r.given]) {
+        if ((await setRole(row.discord_id, r.id, false)) === "busy") return false;
+        given[r.given] = false;
+      } else if (!has) given[r.given] = false;
     }
     await pg.run(`update mine.discord_links set in_server = ?, holder = ?, fly_holder = ?, role_given = ?, fly_role_given = ?,
       checked_at_ms = ? where wallet = ?`, inServer, h.token, h.fly, given.role_given, given.fly_role_given, now(), row.wallet);

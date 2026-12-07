@@ -129,6 +129,16 @@ try {
   await hold(ALICE, 30_000n * E18, 0);
   await later();
   check("fly sold: Fly Holder role taken, token role kept", !hasRole("111111", FLY_ROLE) && hasRole("111111"));
+  // the bot is down: a manual check refreshes the holder answers but must not
+  // claim the account left the server (membership is unverifiable, not false)
+  const dcOff = createDcLink({
+    pg: PG.pg, HttpError, send, readJson, sessionWallet, api: `http://localhost:${D_PORT}`, now: () => clock,
+    env: { DISCORD_CLIENT_ID: "cid", DISCORD_CLIENT_SECRET: "sec", DISCORD_GUILD_ID: GUILD, DISCORD_TOKEN_ROLE_ID: TOKEN_ROLE, DISCORD_FLY_ROLE_ID: FLY_ROLE, DISCORD_HOLDER_MIN: "10000",
+      SITE_ORIGIN: "https://www.flyaiworld.com" },
+  });
+  await dcOff.check(ALICE);
+  const off = (await api("/api/discord", ALICE)).json.linked;
+  check("bot off: check again keeps in_server and the role", off.in_server && hasRole("111111") && !hasRole("111111", FLY_ROLE), JSON.stringify(off));
   await hold(ALICE, 0n, 1);
   await later();
 
