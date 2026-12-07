@@ -83,7 +83,7 @@ const empty = (ca: string, chainKey: string): Verdict =>
 
 async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): Promise<Verdict> {
   const v = empty(ca, chainKey);
-  type P = Pair & { pairCreatedAt?: number; liquidity?: { usd?: number; base?: number; quote?: number }; info?: { imageUrl?: string } };
+  type P = Pair & { pairCreatedAt?: number; liquidity?: { usd?: number; base?: number; quote?: number }; baseToken?: { address?: string }; quoteToken?: { address?: string }; info?: { imageUrl?: string } };
   const res = await fetch(`https://api.dexscreener.com/tokens/v1/${v.chain}/${ca}`, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
   const pairs = ((await res.json()) as P[] | null) ?? [];
@@ -91,8 +91,12 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
   for (const p of pairs) {
     const liq = p.liquidity?.usd ?? 0;
     v.liq += liq;
-    // the token's own side priced at the pool price; what's left is the money a seller can actually get out
-    v.realLiq += Math.max(0, liq - (p.liquidity?.base ?? 0) * Number(p.priceUsd ?? 0));
+    // the token's own side priced at the pool price; what's left is the money a seller can actually get out. priceUsd is the
+    // BASE token's price, so when the screened token is the quote side, the paired (real) side IS the base side (#273)
+    const baseUsd = (p.liquidity?.base ?? 0) * Number(p.priceUsd ?? 0);
+    const q = ca.toLowerCase();
+    const pairedUsd = p.quoteToken?.address?.toLowerCase() === q && p.baseToken?.address?.toLowerCase() !== q ? baseUsd : liq - baseUsd;
+    v.realLiq += Math.max(0, pairedUsd);
     v.vol24 += p.volume?.h24 ?? 0;
   }
   const deepest = [...pairs].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!;

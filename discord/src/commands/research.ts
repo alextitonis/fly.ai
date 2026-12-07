@@ -230,7 +230,7 @@ export const research: Command = {
     try {
       const f = await gather(target);
       const g = grade(f);
-      const last = f.token ? await before(f.token.ca) : null;
+      const last = f.token ? await before(f.token.ca, f.token.chain) : null;
       let e = card(f, g, last);
       const components = f.token ? tokenLinks(f.token.chain, f.token.ca) : [];
       if (f.token) void log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null });
