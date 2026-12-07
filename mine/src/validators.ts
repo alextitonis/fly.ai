@@ -71,7 +71,7 @@ export const dayNum = (text: string): number | null => {
 };
 type Kind = "fly" | "agent";
 const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
-const COMPLETENESS_RULES = "every Transfer event with a non-zero amount whose from is one of the wallets, in a transaction one of the wallets sent, between from and to, is an action; each must match an entry's tx hash";
+const COMPLETENESS_RULES = "every Transfer event with a non-zero amount whose from is one of the wallets, in a transaction one of the wallets sent, between from and to, is an action; each must match an entry's tx hash; a wallet with code makes the evidence partial";
 
 /**
  * Which Transfer logs count as the agent's own actions (ERC-8547 transfer-from, 12-07 after Zealynx's review): a
@@ -222,7 +222,7 @@ export function createValidate(d: {
   /** the signed-in wallet (evidence reporters get the slashed bond, the owner takes the bond back) */
   session?: (req: IncomingMessage) => Promise<string | null>;
   /** tx hashes of the wallets' own token transfers on Robinhood Chain that day, as countedTransfers decides (null: couldn't tell) */
-  activity?: (wallets: string[], day: number) => Promise<string[] | null>;
+  activity?: (wallets: string[], day: number) => Promise<string[] | { sent: string[]; contracts: string[] } | null>;
   /** the ERC-8004 Reputation Registry: marks are written there as giveFeedback by the anchor keeper */
   reputation?: string | null;
   /** the public URL of this server, for the feedback's endpoint */
@@ -445,13 +445,17 @@ export function createValidate(d: {
    */
   async function completeness(agent: number, day: number, b: Bundle) {
     if (!d.activity || !b.wallets?.length) return;
-    const sent = await d.activity(b.wallets, day);
+    const got = await d.activity(b.wallets, day);
+    // a wallet with code (a Safe, a 4337 account, a 7702-delegated address) acts in transactions others send, which this
+    // source can't attribute yet: its evidence is "partial", so nothing missing reads "unknown", never "true" (ERC-8547)
+    const sent = Array.isArray(got) ? got : got?.sent ?? null;
+    const contracts = Array.isArray(got) || !got ? [] : got.contracts.map((w) => w.toLowerCase()).sort();
     const logged = new Set(b.trades.map((l) => (l.split("|")[6] ?? "").toLowerCase()));
     const missing = sent ? [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
     const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
       wallets: b.wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[] };
     const row = sent
-      ? { ...scope, evidence: "available", missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
+      ? { ...scope, evidence: contracts.length ? "partial" : "available", ...(contracts.length ? { contract_wallets: contracts } : {}), missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
       : { ...scope, evidence: "unavailable" };
     await d.pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = 'agent' and subject = ? and day = ?",
       JSON.stringify(row), agent, day);
@@ -795,7 +799,8 @@ export function createValidate(d: {
       // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
       // and the key in force now (current authority)
       completeness: completenessChecked(t?.incomplete)
-        ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0 } : null,
+        ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0,
+            evidence: t!.incomplete.evidence ?? "available", contract_wallets: t!.incomplete.contract_wallets ?? [] } : null,
       key_now: keyNow,
       report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
       ...top,
@@ -825,7 +830,7 @@ export function createValidate(d: {
       fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), messageHash: hex(keccak_256(new TextEncoder().encode(b.message))),
       results: {
         integrity: integrity ? "true" : "false",
-        completeness: checked ? (c.missing === 0 ? "true" : "false") : "unknown",
+        completeness: checked ? (c.missing > 0 ? "false" : c.evidence === "partial" ? "unknown" : "true") : "unknown",
         historicalAttribution: "unknown", actionTimeAuthority: "unknown", anchorTimeAuthority: "unknown",
         currentAuthority: keyNow ? (keyNow.toLowerCase() === b.public_key.toLowerCase() ? "true" : "false") : "unknown",
       },

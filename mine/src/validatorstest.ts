@@ -536,6 +536,20 @@ try {
     const dvu = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
     check("an unavailable source: completeness unknown in the report, none in the day view",
       ru.results.completeness === "unknown" && ru.completeness.evidence === "unavailable" && dvu.completeness === null && /\/report$/.test(dvu.report), JSON.stringify({ r: ru.results, c: dvu.completeness }));
+    // a wallet with code (Safe, 4337 account): its moves can be in transactions others send, so evidence is partial
+    const partial = (missing: string[]) => pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = 'agent' and subject = 601 and day = ?",
+      JSON.stringify({ source: "s", from: "a", to: "b", wallets: [MULTI.toLowerCase()], rules: "r", exclusions: [], evidence: "partial",
+        contract_wallets: [MULTI.toLowerCase()], missing: missing.length, examples: missing, missing_all: missing, checked_transfers: missing.length }), day);
+    await partial([]);
+    const rp = JSON.parse((await v2.report("agent", 601, day)).body);
+    const dvp = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
+    check("a contract wallet with nothing missing: evidence partial, completeness unknown, never true",
+      rp.results.completeness === "unknown" && rp.completeness.evidence === "partial" && dvp.completeness?.evidence === "partial"
+      && dvp.completeness.contract_wallets[0] === MULTI.toLowerCase(), JSON.stringify({ r: rp.results, c: dvp.completeness }));
+    await partial([LEFT_OUT]);
+    const rp2 = JSON.parse((await v2.report("agent", 601, day)).body);
+    check("a contract wallet with a left-out transfer: completeness false", rp2.results.completeness === "false"
+      && JSON.stringify(rp2.completeness.missing) === JSON.stringify([LEFT_OUT]), JSON.stringify(rp2.results));
 
     // an agent file using "postQuantum" (the ERC's name) registers too
     const r5 = await call2("/api/validate/agents", "", { agent_id: 605 });

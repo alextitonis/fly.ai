@@ -5014,9 +5014,14 @@ async function blockAt(ts: number): Promise<number> {
   dayBlocks.set(ts, lo);
   return lo;
 }
-async function walletActivity(wallets: string[], day: number): Promise<string[] | null> {
+async function walletActivity(wallets: string[], day: number): Promise<{ sent: string[]; contracts: string[] } | null> {
   const from = await blockAt(day * 86_400), to = (await blockAt((day + 1) * 86_400)) - 1;
-  if (to < from) return [];
+  if (to < from) return { sent: [], contracts: [] };
+  // which wallets have code: their own moves can be in transactions others send (ERC-8547). Read at the latest block
+  // (public RPCs may not serve old state); the check runs right after the day closes
+  const code = await postRpc(CLAIMS.rpc, wallets.map((w, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getCode", params: [w, "latest"] }))).catch(() => null);
+  if (!Array.isArray(code) || code.length !== wallets.length || code.some((x) => typeof x?.result !== "string")) return null;
+  const contracts = code.filter((x) => /^0x[0-9a-f]+$/i.test(x.result) && x.result.length > 2).map((x) => wallets[Number(x.id)]).filter(Boolean);
   const topics = [TRANSFER_TOPIC, wallets.map((w) => `0x${"0".repeat(24)}${w.slice(2).toLowerCase()}`)];
   const logs: { transactionHash?: string; topics?: string[]; data?: string }[] = [];
   let a = from, span = 500_000;
@@ -5040,7 +5045,8 @@ async function walletActivity(wallets: string[], day: number): Promise<string[] 
     if (!Array.isArray(r)) return null;
     for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
   }
-  return countedTransfers(logs, senders, wallets);
+  const sent = countedTransfers(logs, senders, wallets);
+  return sent ? { sent, contracts } : null;
 }
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");
