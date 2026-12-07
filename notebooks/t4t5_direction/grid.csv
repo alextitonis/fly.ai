@@ -1,0 +1,27 @@
+condition,kind,lam,speed,dir,dname,tf,polarity,shift_cols_per_frame,shift_over_lambda
+blank,blank,,,,,,,,
+static λ4,static,4.0,,,,,,,
+static λ8,static,8.0,,,,,,,
+static λ16,static,16.0,,,,,,,
+grating λ4 v12.5 FtB,grating,4.0,12.5,1.0,FtB,3.125,,0.25,0.0625
+grating λ4 v12.5 BtF,grating,4.0,12.5,-1.0,BtF,3.125,,0.25,0.0625
+grating λ4 v25 FtB,grating,4.0,25.0,1.0,FtB,6.25,,0.5,0.125
+grating λ4 v25 BtF,grating,4.0,25.0,-1.0,BtF,6.25,,0.5,0.125
+grating λ4 v50 FtB,grating,4.0,50.0,1.0,FtB,12.5,,1.0,0.25
+grating λ4 v50 BtF,grating,4.0,50.0,-1.0,BtF,12.5,,1.0,0.25
+grating λ8 v12.5 FtB,grating,8.0,12.5,1.0,FtB,1.5625,,0.25,0.03125
+grating λ8 v12.5 BtF,grating,8.0,12.5,-1.0,BtF,1.5625,,0.25,0.03125
+grating λ8 v25 FtB,grating,8.0,25.0,1.0,FtB,3.125,,0.5,0.0625
+grating λ8 v25 BtF,grating,8.0,25.0,-1.0,BtF,3.125,,0.5,0.0625
+grating λ8 v50 FtB,grating,8.0,50.0,1.0,FtB,6.25,,1.0,0.125
+grating λ8 v50 BtF,grating,8.0,50.0,-1.0,BtF,6.25,,1.0,0.125
+grating λ16 v12.5 FtB,grating,16.0,12.5,1.0,FtB,0.78125,,0.25,0.015625
+grating λ16 v12.5 BtF,grating,16.0,12.5,-1.0,BtF,0.78125,,0.25,0.015625
+grating λ16 v25 FtB,grating,16.0,25.0,1.0,FtB,1.5625,,0.5,0.03125
+grating λ16 v25 BtF,grating,16.0,25.0,-1.0,BtF,1.5625,,0.5,0.03125
+grating λ16 v50 FtB,grating,16.0,50.0,1.0,FtB,3.125,,1.0,0.0625
+grating λ16 v50 BtF,grating,16.0,50.0,-1.0,BtF,3.125,,1.0,0.0625
+bright edge FtB,edge,,,1.0,FtB,,bright,,
+bright edge BtF,edge,,,-1.0,BtF,,bright,,
+dark edge FtB,edge,,,1.0,FtB,,dark,,
+dark edge BtF,edge,,,-1.0,BtF,,dark,,
