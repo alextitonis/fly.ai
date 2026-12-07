@@ -14,7 +14,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
-import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, leafFormatOf, merkleRoot, validatedLeaf, validatedRoot, type ReceiptLookup } from "./bundlecheck.ts";
+import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, leafFormatOf, lineOk, merkleRoot, receiptOf, validatedLeaf, validatedRoot, type ReceiptLookup } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -501,6 +501,30 @@ try {
         JSON.stringify(countedTransfers(logs, senders, [W])) === JSON.stringify([tx(1), tx(4)]), JSON.stringify(countedTransfers(logs, senders, [W])));
       senders.set(tx(1), null);
       check("a sender that couldn't be read makes the check unavailable, not a guess", countedTransfers(logs, senders, [W]) === null);
+    }
+    // checker 3 (12-07, Zealynx): a 10-field line names its token; a bare address topic no longer proves involvement
+    {
+      const W = "0x" + "aa".repeat(20), TOK = "0x" + "cc".repeat(20), FAKE = "0x" + "dd".repeat(20), X = "0x" + "ee".repeat(20);
+      const T0 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad = (a: string) => "0x" + "0".repeat(24) + a.slice(2);
+      const amt = (n: number) => "0x" + n.toString(16).padStart(64, "0");
+      const rc = (from: string, to: string, logs: any[]) => receiptOf({ status: "0x1", from, to, logs });
+      const tlog = (token: string, f: string, t: string, n: number) => ({ address: token, topics: [T0, pad(f), pad(t)], data: amt(n) });
+      const line10 = (token: string) => `2026-12-08T01:00:00.000Z|NVDA|buy|1|10|10|0x${"1".repeat(64)}|brain|eip155:4663|${token}`;
+      const line8 = `2026-12-08T01:00:00.000Z|NVDA|buy|1|10|10|0x${"1".repeat(64)}|brain`;
+      const ws = new Set([W]);
+      check("lines may have 8 or 10 fields", lineOk(line8) && lineOk(line10(TOK)) && !lineOk(line8 + "|x"));
+      check("a spoofed Transfer from another token doesn't involve the wallet",
+        !involves(rc(X, X, [tlog(FAKE, W, X, 5)]), ws, line10(TOK)));
+      check("but the 8-field line's older check still takes it (that's why the token is named now)",
+        involves(rc(X, X, [tlog(FAKE, W, X, 5)]), ws, line8));
+      check("a non-zero Transfer of the named token involves it, even sent by a relayer",
+        involves(rc(X, X, [tlog(TOK, X, W, 5)]), ws, line10(TOK)));
+      check("a zero Transfer of the named token doesn't", !involves(rc(X, X, [tlog(TOK, W, X, 0)]), ws, line10(TOK)));
+      check("sent or received by the wallet, or a log the wallet emitted (a smart account): involved",
+        involves(rc(W, X, []), ws, line10(TOK)) && involves(rc(X, W, []), ws, line10(TOK))
+        && involves(rc(X, X, [{ address: W, topics: ["0x" + "12".repeat(32)], data: "0x" }]), ws, line10(TOK)));
+      check("no token named on a 10-field line: only sender, recipient or the wallet's own log count",
+        !involves(rc(X, X, [tlog(TOK, W, X, 5)]), ws, line10("")));
     }
     check("jcs sorts nested keys and keeps arrays in order", jcs({ b: [2, { d: 1, c: "x" }], a: null }) === '{"a":null,"b":[2,{"c":"x","d":1}]}');
     const rf = JSON.parse((await v2.report("fly", 1, day)).body);

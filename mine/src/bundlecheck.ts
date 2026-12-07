@@ -25,13 +25,17 @@ export type Bundle = { fly?: number; agent?: number; day: string; public_key: st
   /** lowercase addresses the logged transactions must involve (not signed: the server's record of the agent) */
   wallets?: string[] };
 export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number; fraud?: boolean };
-/** A receipt: its status and every address it involves (from, to, log addresses and address-shaped indexed topics). */
-export type Receipt = { status: "success" | "reverted"; parties: string[] };
+/**
+ * A receipt: its status and every address it involves (from, to, log addresses and address-shaped indexed topics), plus
+ * (receiptOf, checker 3) its sender and recipient, the addresses that emitted its logs, and its token Transfers.
+ */
+export type Receipt = { status: "success" | "reverted"; parties: string[]; from?: string | null; to?: string | null;
+  emitters?: string[]; transfers?: { token: string; from: string; to: string; nonzero: boolean }[] };
 /** A tx hash's receipt, or null if not found / unknown (the caller tries every chain). A bare status (an older
  *  lookup) is taken as a receipt with no parties: the wallet check is then skipped for it. */
 export type ReceiptLookup = (hash: string) => Promise<Receipt | "success" | "reverted" | null>;
-/** The checker's version, sent with each verdict (2: checks who a transaction involves). */
-export const CHECKER_VERSION = 2;
+/** The checker's version, sent with each verdict (2: checks who a transaction involves; 3: no bare address topics). */
+export const CHECKER_VERSION = 3;
 
 const bytes = (h: string) => { const s = h.replace(/^0x/, ""); const out = new Uint8Array(s.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16); return out; };
 const hex = (b: Uint8Array) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -91,8 +95,27 @@ export function canonicalMessage(b: { fly?: number; agent?: number; day: string;
     : JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: b.fly, day: b.day, trades: b.trades, root: b.root });
 }
 
-/** time | symbol | side | qty | usd | price | tx | tag: 8 fields, none with a | or a line break (the SDK's format). */
-export const lineOk = (l: string) => typeof l === "string" && l.length <= 400 && !/[\r\n]/.test(l) && l.split("|").length === 8;
+/**
+ * time | symbol | side | qty | usd | price | tx | tag (8 fields), or with | chain | token after them (10 fields, from
+ * 2026-12-07: the line names the token contract it moved). None with a | or a line break (the SDK's format).
+ */
+export const lineOk = (l: string) => typeof l === "string" && l.length <= 400 && !/[\r\n]/.test(l) && [8, 10].includes(l.split("|").length);
+
+const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+/**
+ * Does this transaction involve the agent's wallets (ERC-8547 Validation step 4, after Zealynx's review 12-07)? A
+ * 10-field line: the wallet sent or received it, emitted one of its logs (a smart account), or the transaction holds a
+ * non-zero Transfer of the token the line names, from or to the wallet. An address-typed topic alone never counts: any
+ * contract can emit an event naming any address. An 8-field line (no token named) keeps the older, weaker check.
+ */
+export function involves(r: Receipt, wallets: Set<string>, line: string): boolean {
+  const f = line.split("|");
+  if (f.length < 10 || r.from === undefined) return r.parties.some((p) => wallets.has(p));
+  if ((r.from && wallets.has(r.from)) || (r.to && wallets.has(r.to))) return true;
+  if ((r.emitters ?? []).some((a) => wallets.has(a))) return true;
+  const token = /^eip155:\d+$/.test(f[8]) && /^0x[0-9a-f]{40}$/i.test(f[9]) ? f[9].toLowerCase() : null;
+  return !!token && (r.transfers ?? []).some((t) => t.token === token && t.nonzero && (wallets.has(t.from) || wallets.has(t.to)));
+}
 
 export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Promise<Verdict> {
   const bad = (reason: string): Verdict => ({ ok: false, reason, checked: 0, unverified: 0 });
@@ -115,7 +138,7 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
     const r: Receipt | null = typeof got === "string" ? { status: got, parties: [] } : got;
     if (r?.status === "reverted") return { ok: false, reason: `transaction ${id} failed on chain`, checked, unverified };
     if (r?.status !== "success") { unverified++; continue; }
-    if (wallets.size && r.parties.length && !r.parties.some((p) => wallets.has(p)))
+    if (wallets.size && r.parties.length && !involves(r, wallets, line))
       return { ok: false, reason: `transaction ${id} doesn't involve this agent's wallets`, checked, unverified, fraud: true };
     checked++;
   }
@@ -125,16 +148,27 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
 /** Every address a receipt involves: from, to, contract created, log addresses, and indexed topics that hold an address
  *  (12 zero bytes then 20), e.g. a token Transfer's from and to. */
 export function receiptOf(r: any): Receipt {
-  const parties = new Set<string>();
-  const add = (a: unknown) => { if (typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a)) parties.add(a.toLowerCase()); };
+  const parties = new Set<string>(), emitters = new Set<string>();
+  const transfers: NonNullable<Receipt["transfers"]> = [];
+  const isAddr = (a: unknown): a is string => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a);
+  const add = (a: unknown) => { if (isAddr(a)) parties.add(a.toLowerCase()); };
+  const topicAddr = (t: unknown) => (typeof t === "string" && /^0x0{24}[0-9a-fA-F]{40}$/.test(t) ? `0x${t.slice(26).toLowerCase()}` : null);
   add(r?.from); add(r?.to); add(r?.contractAddress);
   for (const l of Array.isArray(r?.logs) ? r.logs : []) {
     add(l?.address);
-    for (const t of Array.isArray(l?.topics) ? l.topics.slice(1) : []) {
-      if (typeof t === "string" && /^0x0{24}[0-9a-fA-F]{40}$/.test(t)) add(`0x${t.slice(26)}`);
+    if (isAddr(l?.address)) emitters.add(l.address.toLowerCase());
+    const topics: unknown[] = Array.isArray(l?.topics) ? l.topics : [];
+    for (const t of topics.slice(1)) { const a = topicAddr(t); if (a) add(a); }
+    if (String(topics[0] ?? "").toLowerCase() === TRANSFER && isAddr(l?.address)) {
+      const from = topicAddr(topics[1]), to = topicAddr(topics[2]);
+      // ERC-20: the amount is the data; ERC-721 (4 topics): a token id moves, which counts
+      const nonzero = topics.length === 4 || /[1-9a-f]/i.test(String(l?.data ?? "0x").slice(2));
+      if (from && to) transfers.push({ token: l.address.toLowerCase(), from, to, nonzero });
     }
   }
-  return { status: r?.status === "0x1" ? "success" : "reverted", parties: [...parties] };
+  return { status: r?.status === "0x1" ? "success" : "reverted", parties: [...parties],
+    from: isAddr(r?.from) ? r.from.toLowerCase() : null, to: isAddr(r?.to) ? r.to.toLowerCase() : null,
+    emitters: [...emitters], transfers };
 }
 
 /** A lookup over JSON-RPC endpoints (first one that knows the hash wins). Works in the browser and in Node. */

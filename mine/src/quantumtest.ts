@@ -115,6 +115,18 @@ try {
   check("a changed trade line no longer hashes to the root", hex(merkle(bad.map((l: string) => leafHash(utf8(l)))).root) !== a.root);
   check("tradeLine is what was signed", a.trades[0] === tradeLine({ at: day * DAY + 3_600_000, symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10,
     tx_hash: `0x${"1".repeat(64)}`, tag: "brain" }), a.trades[0]);
+  // ERC-8547 (12-07): from LINE_V2_FROM a line also names chain and token; days before keep 8 fields
+  {
+    const r = { at: 0, symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10, tx_hash: `0x${"1".repeat(64)}`, tag: "brain",
+      chain: "eip155:4663", token: "0xABCDEF0000000000000000000000000000000001" };
+    const v2 = tradeLine(r, true).split("|"), v1 = tradeLine(r).split("|");
+    check("a v2 line has 10 fields, CAIP-2 chain and the lowercase token", v2.length === 10 && v2[8] === "eip155:4663"
+      && v2[9] === "0xabcdef0000000000000000000000000000000001" && v1.length === 8, v2.join("|"));
+    const sol = tradeLine({ ...r, chain: "solana", token: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R" }, true).split("|");
+    check("a Solana line names its mint under solana mainnet", sol[8].startsWith("solana:5eykt") && sol[9] === "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R");
+    const none = tradeLine({ ...r, chain: null, token: null }, true).split("|");
+    check("no recorded token: the two fields stay empty", none.length === 10 && none[8] === "" && none[9] === "");
+  }
 
   const list = (await get("/api/agents/fly/2/quantum"))!.body;
   check("a fly's days list", list.days.length === 2 && list.days.every((x: any) => x.anchored) && list.public_key === hex(flyKeys(SECRET, 2).publicKey),

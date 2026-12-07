@@ -52,10 +52,21 @@ export function flyKeys(secret: string, fly: number): { publicKey: Uint8Array; s
 }
 
 export type TradeRow = { at: number; symbol: string; side: string; qty: number | null; usd: number | null;
-  price: number | null; tx_hash: string | null; tag: string };
-/** One trade as a signed line: time | symbol | side | qty | usd | price | tx | tag. */
-export const tradeLine = (r: TradeRow) =>
-  [new Date(r.at).toISOString(), r.symbol, r.side, r.qty ?? "", r.usd ?? "", r.price ?? "", r.tx_hash ?? "", r.tag].join("|");
+  price: number | null; tx_hash: string | null; tag: string; chain?: string | null; token?: string | null };
+/** CAIP-2 for a trade's chain as the vaults record it ("eip155:<id>" already, or "solana"); "" when unknown. */
+export const caipOf = (chain: string | null | undefined) =>
+  !chain ? "" : /^eip155:\d+$/.test(chain) ? chain : chain === "solana" ? "solana:5eykt4UsFv8P8NJdTREpY1vzqKvzKC" : "";
+const field = (v: unknown) => String(v ?? "").replace(/[|\r\n]/g, "");
+/**
+ * One trade as a signed line: time | symbol | side | qty | usd | price | tx | tag, and from LINE_V2_FROM on also
+ * | chain | token (ERC-8547, 2026-12-07 after Zealynx's review: the line names the token contract it moved, so a
+ * validator can require that token's own Transfer instead of any event naming the wallet). Days before it keep 8 fields.
+ */
+export const tradeLine = (r: TradeRow, withToken = false) => {
+  const base = [new Date(r.at).toISOString(), r.symbol, r.side, r.qty ?? "", r.usd ?? "", r.price ?? "", r.tx_hash ?? "", r.tag];
+  const token = r.token && /^0x[0-9a-fA-F]{40}$/.test(r.token) ? r.token.toLowerCase() : field(r.token);
+  return (withToken ? [...base, caipOf(r.chain), caipOf(r.chain) ? token : ""] : base).map(field).join("|");
+};
 
 /** A leaf's hash: keccak256(0x00 || data). Inner nodes use 0x01 (node()), so a node can never pass for a leaf. */
 export const leafHash = (data: Uint8Array) => { const b = new Uint8Array(data.length + 1); b.set(data, 1); return k256(b); };
@@ -120,6 +131,8 @@ export function createQuantum(d: {
   /** RecoveryStarted on the Quantum Vault: a bell notice to the owner (review 2026-12-05). */
   recoveries?: { vault: string; fromBlock: number; head(): Promise<number>; logs(from: number, to: number): Promise<RawLog[]> } | null;
   now?: () => number;
+  /** the first day whose lines also name chain and token (LINE_V2_FROM); unset = 8-field lines only */
+  lineV2FromDay?: number | null;
   /** the first day to make (unix days); default: yesterday when it first runs */
   fromDay?: number;
   /** wait this long after midnight UTC before making a day, so late rows of the day are in (default 2 h) */
@@ -146,11 +159,12 @@ export function createQuantum(d: {
   async function makeDay(day: number): Promise<{ root: string; flies: number }> {
     const from = new Date(day * DAY_MS).toISOString(), to = new Date((day + 1) * DAY_MS).toISOString();
     const rows = await d.pg.all<TradeRow & { fly: number }>(`select w.fly_id::int as fly, (extract(epoch from t.at) * 1000)::float8 as at,
-        t.symbol, t.side, t.qty, t.usd, t.price, t.tx_hash, t.tag
+        t.symbol, t.side, t.qty, t.usd, t.price, t.tx_hash, t.tag, t.quote->>'chain' as chain, t.quote->>'token' as token
       from mine.vault_trades t join mine.vault_wallets w on lower(w.address) = lower(t.vault)
       where t.at >= ? and t.at < ? and t.status = 'filled' and w.fly_id is not null order by w.fly_id, t.at, t.id`, from, to);   // pots have no fly
     const byFly = new Map<number, string[]>();
-    for (const r of rows) (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine(r));
+    const withToken = d.lineV2FromDay != null && day >= d.lineV2FromDay;
+    for (const r of rows) (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine(r, withToken));
     const flies = [...byFly.keys()].sort((a, b) => a - b);
     const leaves: Uint8Array[] = [];
     await d.pg.tx(async (q) => {

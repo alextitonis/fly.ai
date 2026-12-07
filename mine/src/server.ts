@@ -4899,8 +4899,11 @@ if (USER) dcLink.start();
 const LOGROOTS = /^0x[0-9a-fA-F]{40}$/.test(process.env.LOGROOTS_CONTRACT ?? "") ? process.env.LOGROOTS_CONTRACT! : null;
 const QVAULT = /^0x[0-9a-fA-F]{40}$/.test(process.env.QVAULT_CONTRACT ?? "") ? process.env.QVAULT_CONTRACT!.toLowerCase() : null;
 const qChain = robinhoodChain(CLAIMS.rpc, null);
+// LINE_V2_FROM=YYYY-MM-DD: from that UTC day on, fly log lines also name chain and token (ERC-8547). Set it to the first
+// full day after the vaults deploy that records them, so no line of that day is missing its token.
+const LINE_V2_FROM = (() => { const t = Date.parse(`${process.env.LINE_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
 const quantum = createQuantum({
-  pg, send, secret: process.env.QUANTUM_AGENT_SECRET || null,
+  pg, send, secret: process.env.QUANTUM_AGENT_SECRET || null, lineV2FromDay: LINE_V2_FROM,
   anchor: LOGROOTS && process.env.LOGROOTS_KEY
     ? Object.assign(new Relayer(process.env.LOGROOTS_KEY, CLAIMS.rpc, "LOGROOTS_KEY"), {
       contract: LOGROOTS,
