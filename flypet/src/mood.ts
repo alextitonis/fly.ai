@@ -44,6 +44,11 @@ const tradeKey = (t: Trade) => JSON.stringify([t.symbol, t.side, t.usd, t.tx, t.
  * shouldn't replay a day of trades. More than MAX_ONE_BY_ONE trades at once say one line, not a wall of bubbles.
  */
 export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; minUsd: number; who?: (id: number) => string }): { seen: Seen; reactions: Reaction[] } {
+  // following no flies (every fly unticked in settings, or the saved choice naming only flies the wallet
+  // no longer has): there is nothing to react to, and the profit of no flies is not a loss — without
+  // this, one poll announced the whole previous profit as "down $...", and ticking a fly back announced
+  // the same money as "up $...". The baseline stays as it was, so coming back is quiet too.
+  if (!flies.length) return { seen, reactions: [] };
   const first = seen.profit == null;
   const lastAt = { ...seen.lastAt };
   const lastKeys = { ...seen.lastKeys };

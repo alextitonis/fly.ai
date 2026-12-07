@@ -59,6 +59,19 @@ assert.deepEqual(readFlies(seen, [fly([], 3)], opts).reactions.map((x) => [x.moo
 // several flies count together
 assert.equal(readFlies(seen, [fly([], 8, 100, 1), fly([], 3, 100, 2)], opts).reactions.length, 0);
 
+// following no flies (unticked them all, or the saved choice names only flies the wallet no longer has)
+// is not a loss: no reaction, and the baseline stays so ticking one back is quiet too
+r = readFlies({ lastAt: { 318: 10 }, profit: 5 }, [], opts);
+assert.equal(r.reactions.length, 0);
+assert.equal(r.seen.profit, 5);
+r = readFlies(r.seen, [fly([], 5)], opts);
+assert.equal(r.reactions.length, 0);
+assert.equal(r.seen.profit, 5);
+// the first look following no flies is still only a baseline
+r = readFlies(NO_SEEN, [], opts);
+assert.equal(r.reactions.length, 0);
+assert.equal(r.seen.profit, null);
+
 // the price: nothing until an hour of samples, then once
 const H = 3_600_000;
 let p = readPrice([], 1, 0);
