@@ -63,7 +63,7 @@ class Senses:
         fd = FeatureDetectors(brain)
         self.cells = {"chase": fd.chase, "loom": fd.loom, "threat": fd.cells["threat"],
                       "antenna": {s: brain.cells(JO, s) for s in "LR"}}
-        self.prev: dict[int, float] = {}
+        self.prev: dict[float, float] = {}     # last step's pillar sizes, keyed by bearing: the list's order shifts as pillars enter/leave the view
         self.last: dict[str, float] = {}
 
     def inject(self, things: list[Thing], wind: tuple[float, float] | None = None) -> list:
@@ -75,13 +75,23 @@ class Senses:
             amount = min(CAP, 0.55 + 1.5 * t.size)
             drive["chaseL"], drive["chaseR"] = amount * left, amount * (1 - left)
         seen = {}
-        for i, t in enumerate(x for x in things if x.kind == "pillar"):
-            seen[i] = t.size
+        for t in (x for x in things if x.kind == "pillar"):
             side = "L" if t.bearing > 0 else "R"
-            growth = max(0.0, t.size - self.prev.get(i, t.size))
+            # A pillar leaving or entering the view shifts every pillar after
+            # it one place in the list, so an index no longer names the same
+            # pillar: match by the nearest bearing last step instead (the
+            # same 0.1 rad the camera path uses in follow.py), and report no
+            # growth for a pillar with no match.
+            was = None
+            if self.prev:
+                near = min(self.prev, key=lambda b: abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi))
+                if abs((near - t.bearing + np.pi) % (2 * np.pi) - np.pi) < 0.1:
+                    was = self.prev[near]
+            growth = max(0.0, t.size - was) if was is not None else 0.0
             drive[f"loom{side}"] = max(drive[f"loom{side}"], min(CAP, growth * LOOM_GAIN))
             if t.distance < THREAT_NEAR and abs(t.bearing) < np.radians(70):
                 drive[f"threat{side}"] = max(drive[f"threat{side}"], CAP * (1 - t.distance / THREAT_NEAR))
+            seen[t.bearing] = t.size
         self.prev = seen
         if wind is not None:                           # the antenna facing the wind gets most of it
             bearing, strength = wind
