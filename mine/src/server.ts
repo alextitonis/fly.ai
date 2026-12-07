@@ -72,7 +72,7 @@ import { createDcLink } from "./dclink.ts";
 import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
 import { createBtcStamps } from "./btcstamps.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
-import { createValidate, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, type AgentRegistry } from "./validators.ts";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { AGENT_REGISTRY, FLY_CHAIN_RPCS, rpcLookup } from "./bundlecheck.ts";
@@ -5015,18 +5015,29 @@ async function walletActivity(wallets: string[], day: number): Promise<string[] 
   const from = await blockAt(day * 86_400), to = (await blockAt((day + 1) * 86_400)) - 1;
   if (to < from) return [];
   const topics = [TRANSFER_TOPIC, wallets.map((w) => `0x${"0".repeat(24)}${w.slice(2).toLowerCase()}`)];
-  const out = new Set<string>();
+  const logs: { transactionHash?: string; topics?: string[]; data?: string }[] = [];
   let a = from, span = 500_000;
   while (a <= to) {
     const b = Math.min(to, a + span - 1);
     const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getLogs",
       params: [{ topics, fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }] }).catch(() => null);
     if (!r || r.error || !Array.isArray(r.result)) { if (span <= 5_000) return null; span = Math.floor(span / 4); continue; }
-    for (const l of r.result) if (typeof l?.transactionHash === "string") out.add(l.transactionHash.toLowerCase());
-    if (out.size > 5_000) break;
+    logs.push(...r.result);
+    if (logs.length > 20_000) return null;              // flooded (a spam contract): too many to judge, say so
     a = b + 1;
   }
-  return [...out];
+  // who sent each candidate transaction: only the wallets' own transactions count (countedTransfers, ERC-8547)
+  const hashes = [...new Set(logs.filter((l) => (l.topics?.length ?? 0) === 4 || /[1-9a-f]/i.test((l.data ?? "0x").slice(2)))
+    .map((l) => String(l.transactionHash ?? "").toLowerCase()).filter((h) => /^0x[0-9a-f]{64}$/.test(h)))];
+  if (hashes.length > 2_000) return null;
+  const senders = new Map<string, string | null>();
+  for (let i = 0; i < hashes.length; i += 50) {
+    const part = hashes.slice(i, i + 50);
+    const r = await postRpc(CLAIMS.rpc, part.map((h, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getTransactionByHash", params: [h] }))).catch(() => null);
+    if (!Array.isArray(r)) return null;
+    for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
+  }
+  return countedTransfers(logs, senders, wallets);
 }
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");

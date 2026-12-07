@@ -71,7 +71,31 @@ export const dayNum = (text: string): number | null => {
 };
 type Kind = "fly" | "agent";
 const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
-const COMPLETENESS_RULES = "every token Transfer event (any contract) whose sender is one of the wallets, between from and to, is an action; each must match an entry's tx hash";
+const COMPLETENESS_RULES = "every Transfer event with a non-zero amount whose from is one of the wallets, in a transaction one of the wallets sent, between from and to, is an action; each must match an entry's tx hash";
+
+/**
+ * Which Transfer logs count as the agent's own actions (ERC-8547 transfer-from, 12-07 after Zealynx's review): a
+ * non-zero amount (an ERC-721 transfer, 4 topics, always counts) in a transaction one of the wallets SENT. Anyone can
+ * deploy a contract that emits Transfer(wallet, x, n), and anyone can move 0 "from" a wallet on a real token, so a
+ * bare event naming the wallet would let a stranger mark any agent incomplete. Returns the counted tx hashes, or null
+ * when a sender couldn't be read (completeness is then "unavailable", never a guess).
+ */
+export function countedTransfers(logs: { transactionHash?: string; topics?: string[]; data?: string }[],
+  senders: Map<string, string | null>, wallets: string[]): string[] | null {
+  const own = new Set(wallets.map((w) => w.toLowerCase()));
+  const out = new Set<string>();
+  for (const l of logs) {
+    const h = l.transactionHash?.toLowerCase();
+    if (!h) continue;
+    const nft = (l.topics?.length ?? 0) === 4;
+    if (!nft && !/[1-9a-f]/i.test((l.data ?? "0x").slice(2))) continue;      // a zero amount isn't an action
+    if (!senders.has(h)) continue;
+    const from = senders.get(h);
+    if (from == null) return null;
+    if (own.has(from.toLowerCase())) out.add(h);
+  }
+  return [...out];
+}
 /** completeness as stored: checked with the evidence available (older rows have no evidence field and were all available) */
 const completenessChecked = (c: any) => !!c && c.evidence !== "unavailable" && typeof c.missing === "number";
 
@@ -92,7 +116,7 @@ export function jcs(v: unknown): string {
 const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))].sort();
 /** ERC-8547 validator report: all six results apart, as RFC 8785 bytes so its keccak256 is the same for any validator. */
 export function reportJson(r: {
-  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; requestHash: string;
+  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; messageHash: string;
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
   completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[] };
   validation: { status: string; reason: string | null };
@@ -100,7 +124,7 @@ export function reportJson(r: {
   const c = r.completeness;
   return jcs({
     v: 1, standard: "pq-agent-log-report", agentRegistry: r.agentRegistry, agentId: r.agentId,
-    ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, leafFormat: r.leafFormat, requestHash: r.requestHash,
+    ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, leafFormat: r.leafFormat, messageHash: r.messageHash,
     results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
       actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },
     completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
@@ -197,7 +221,7 @@ export function createValidate(d: {
   bond?: { wei: bigint; charge(owner: string, wei: bigint, ref: string, month: string): Promise<boolean> } | null;
   /** the signed-in wallet (evidence reporters get the slashed bond, the owner takes the bond back) */
   session?: (req: IncomingMessage) => Promise<string | null>;
-  /** tx hashes of token transfers SENT by these wallets on Robinhood Chain during the day (null: couldn't tell) */
+  /** tx hashes of the wallets' own token transfers on Robinhood Chain that day, as countedTransfers decides (null: couldn't tell) */
   activity?: (wallets: string[], day: number) => Promise<string[] | null>;
   /** the ERC-8004 Reputation Registry: marks are written there as giveFeedback by the anchor keeper */
   reputation?: string | null;
@@ -798,7 +822,7 @@ export function createValidate(d: {
     const checked = completenessChecked(c);
     const body = reportJson({
       agentRegistry: kind === "agent" ? `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}` : null, agentId: kind === "agent" ? id : null,
-      fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), requestHash: hex(keccak_256(new TextEncoder().encode(b.message))),
+      fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), messageHash: hex(keccak_256(new TextEncoder().encode(b.message))),
       results: {
         integrity: integrity ? "true" : "false",
         completeness: checked ? (c.missing === 0 ? "true" : "false") : "unknown",

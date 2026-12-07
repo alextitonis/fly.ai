@@ -13,7 +13,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
-import { createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
 import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, leafFormatOf, merkleRoot, validatedLeaf, validatedRoot, type ReceiptLookup } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
@@ -475,8 +475,8 @@ try {
       && JSON.stringify(rj.completeness.wallets) === JSON.stringify([O6, W6, MULTI].map((w) => w.toLowerCase())) && typeof rj.completeness.rules === "string"
       && Array.isArray(rj.completeness.exclusions) && rj.completeness.evidence === "available" && JSON.stringify(rj.completeness.missing) === JSON.stringify([LEFT_OUT]),
       JSON.stringify(rj.completeness));
-    check("report: requestHash is keccak256 of the message, the hash is keccak256 of the bytes, and it's stable",
-      rj.requestHash === hex(keccak_256(new TextEncoder().encode(dv6b.message))) && rep.hash === hex(keccak_256(new TextEncoder().encode(rep.body)))
+    check("report: messageHash is keccak256 of the message, the hash is keccak256 of the bytes, and it's stable",
+      rj.messageHash === hex(keccak_256(new TextEncoder().encode(dv6b.message))) && rep.hash === hex(keccak_256(new TextEncoder().encode(rep.body)))
       && (await v2.report("agent", 601, day)).body === rep.body);
     check("report bytes are RFC 8785: keys sorted at every level, no whitespace",
       rep.body.startsWith('{"agentId":601,"agentRegistry":') && rep.body === jcs(JSON.parse(rep.body)) && !/\s"|":\s/.test(rep.body)
@@ -490,6 +490,18 @@ try {
       !== validatedRoot(20793, [{ message: ercV.message, signature: ercV.signature.slice(0, -2) + (ercV.signature.endsWith("00") ? "01" : "00") }]));
     check("the report names its day's leaf format", rj.leafFormat === leafFormatOf(day) && dv6b.validated?.leaf_format === leafFormatOf(day) && dv6b.leaf_format === leafFormatOf(day),
       JSON.stringify({ r: rj.leafFormat, v: dv6b.validated?.leaf_format, t: dv6b.leaf_format }));
+    // ERC-8547 transfer-from after Zealynx (12-07): spam Transfer events naming the wallet, zero amounts and other
+    // senders' transactions don't count; an NFT transfer does; an unreadable sender makes it unavailable
+    {
+      const W = "0x" + "aa".repeat(20), X = "0x" + "bb".repeat(20), tx = (n: number) => "0x" + String(n).padStart(64, "0");
+      const t = (h: string, data: string, nft = false) => ({ transactionHash: h, data, topics: nft ? ["0xT", "0xF", "0xTo", "0x1"] : ["0xT", "0xF", "0xTo"] });
+      const logs = [t(tx(1), "0x" + "0".repeat(63) + "5"), t(tx(2), "0x" + "0".repeat(64)), t(tx(3), "0x" + "0".repeat(63) + "9"), t(tx(4), "0x", true)];
+      const senders = new Map<string, string | null>([[tx(1), W], [tx(2), W], [tx(3), X], [tx(4), W.toUpperCase().replace("0X", "0x")]]);
+      check("completeness counts only the wallets' own non-zero transfers (and NFTs), not spam or zero amounts",
+        JSON.stringify(countedTransfers(logs, senders, [W])) === JSON.stringify([tx(1), tx(4)]), JSON.stringify(countedTransfers(logs, senders, [W])));
+      senders.set(tx(1), null);
+      check("a sender that couldn't be read makes the check unavailable, not a guess", countedTransfers(logs, senders, [W]) === null);
+    }
     check("jcs sorts nested keys and keeps arrays in order", jcs({ b: [2, { d: 1, c: "x" }], a: null }) === '{"a":null,"b":[2,{"c":"x","d":1}]}');
     const rf = JSON.parse((await v2.report("fly", 1, day)).body);
     check("a fly's report: no completeness source checked -> unknown, never true", rf.fly === 1 && rf.agentId === null && rf.results.completeness === "unknown"
