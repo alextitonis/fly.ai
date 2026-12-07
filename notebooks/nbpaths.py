@@ -22,19 +22,26 @@ def _check_cwd() -> None:
     if cwd not in (ROOT, NOTEBOOKS):
         raise RuntimeError(
             "run this notebook with the repository root or notebooks/ as the working directory "
-            f"(it is {cwd.name!r}, which is neither); outputs go to notebooks/<name>/")
+            f"(it is {cwd.name!r}, which is neither); outputs go to notebooks/<name>/"
+        )
 
 
 def out_dir(name: str) -> Path:
     """notebooks/<name>/, created if it doesn't exist. name="" is notebooks/ itself.
 
     Raises RuntimeError if the working directory is neither the repository root nor notebooks/,
-    and ValueError if `name` would leave notebooks/."""
+    and ValueError if `name` would leave notebooks/ (including through a symlinked folder)."""
     _check_cwd()
     rel = PurePosixPath(name)
     if rel.is_absolute() or ".." in rel.parts or "\\" in name:
         raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}")
     path = NOTEBOOKS / rel
+    # A symlinked folder (or a symlinked parent) could point outside notebooks/,
+    # so resolve before creating anything and check the result stays inside.
+    try:
+        path.resolve().relative_to(NOTEBOOKS.resolve())
+    except ValueError:
+        raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}") from None
     path.mkdir(parents=True, exist_ok=True)
     return path
 

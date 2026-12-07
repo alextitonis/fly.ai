@@ -73,3 +73,33 @@ def test_show_never_returns_an_absolute_path(repo, monkeypatch, tmp_path):
         nbpaths.show(tmp_path / "outside.csv")
     with pytest.raises(ValueError):
         nbpaths.show("/etc/passwd")
+
+
+def test_out_dir_rejects_symlinked_folder_outside_notebooks(repo, monkeypatch, tmp_path):
+    monkeypatch.chdir(repo)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo / "notebooks" / "escape").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError):
+        nbpaths.out_dir("escape")
+    assert not list(outside.iterdir())
+
+
+def test_out_dir_rejects_symlinked_parent(repo, monkeypatch, tmp_path):
+    monkeypatch.chdir(repo)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo / "notebooks" / "link").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError):
+        nbpaths.out_dir("link/nested")
+    assert not (outside / "nested").exists()
+
+
+def test_out_dir_allows_symlink_inside_notebooks(repo, monkeypatch):
+    monkeypatch.chdir(repo)
+    real = repo / "notebooks" / "real"
+    real.mkdir()
+    (repo / "notebooks" / "alias").symlink_to(real, target_is_directory=True)
+    out = nbpaths.out_dir("alias")
+    assert out == repo / "notebooks" / "alias"
+    assert out.is_dir()
