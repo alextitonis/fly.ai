@@ -85,7 +85,7 @@ def _fake_repo(tmp_path, notebooks, index_rows):
         "|---|---|---|---|---|---|",
     ]
     lines += index_rows
-    (nb_dir / "README.md").write_text("\n".join(lines) + "\n")
+    (nb_dir / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return nb_dir / "README.md", nb_dir
 
 

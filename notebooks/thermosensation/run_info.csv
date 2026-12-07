@@ -1,0 +1,2 @@
+runs_min,threads,conditions_default,conditions_nosens,conditions_scrambled,seeds,batch,flies,family,floor_p,settled_default,settled_nosens,settled_scrambled,total_min,machine
+59.43467436631521,2,49,49,19,3,8,24,2090,1.1920928955078125e-07,24,24,24,61.57251121997833,arm64

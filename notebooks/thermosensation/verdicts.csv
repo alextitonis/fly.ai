@@ -1,0 +1,7 @@
+arm,kind,relay_pn_types,relay,second_order_types,second_order,dn_types,dn,wiring_specific_types,wiring_specific,hot_cold_separate_in_wiring
+default,hot,,False,,False,,False,not run,,True
+default,cold,,False,,False,,False,not run,,True
+default,VP1m,,False,,False,,False,not run,,True
+nosens,hot,VP2_l2PN;VP1m+VP2_lvPN1;VP2+_adPN;VP3+_l2PN,True,CB1511;LHPV4h1;LHAV3q1,True,DNb05;DNp12;DNg56,True,VP2_l2PN;VP1m+VP2_lvPN1;VP2+_adPN;CB1511;LHPV4h1;LHAV3q1;DNp12;DNg56,True,True
+nosens,cold,VP3+_l2PN;VP5+VP3_l2PN;VP3+_vPN;VP3+VP1l_ivPN;VP1l+VP3_ilPN,True,"LHPV2f2,CB1982;CB1818;CB2834;CB3962;LHPV10c1",True,DNb05;DNp12;DNge141;DNp25;DNbe007,True,"VP3+_l2PN;VP5+VP3_l2PN;VP3+_vPN;VP3+VP1l_ivPN;VP1l+VP3_ilPN;LHPV2f2,CB1982;CB1818;CB2834;CB3962;LHPV10c1;DNb05;DNp12;DNge141",True,True
+nosens,VP1m,VP1m+_lvPN;VP1m_l2PN;VP1m+VP5_ilPN;VP1l+VP3_ilPN;VP1m+VP2_lvPN1,True,M_lvPNm35;VP1l+_lvPN;M_vPNml53;LHAV3q1;LHPV10c1,True,,False,VP1m+_lvPN;VP1m_l2PN;VP1m+VP5_ilPN;VP1m+VP2_lvPN1;VP1l+_lvPN;M_vPNml53;LHAV3q1;LHPV10c1,True,True
