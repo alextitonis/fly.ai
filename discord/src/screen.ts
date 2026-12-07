@@ -83,7 +83,7 @@ const empty = (ca: string, chainKey: string): Verdict =>
 
 async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): Promise<Verdict> {
   const v = empty(ca, chainKey);
-  type P = Pair & { pairCreatedAt?: number; liquidity?: { usd?: number; base?: number; quote?: number }; info?: { imageUrl?: string } };
+  type P = Pair & { pairCreatedAt?: number; liquidity?: { usd?: number; base?: number; quote?: number }; baseToken?: { address?: string }; quoteToken?: { address?: string }; info?: { imageUrl?: string } };
   const res = await fetch(`https://api.dexscreener.com/tokens/v1/${v.chain}/${ca}`, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
   const pairs = ((await res.json()) as P[] | null) ?? [];
@@ -91,8 +91,16 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
   for (const p of pairs) {
     const liq = p.liquidity?.usd ?? 0;
     v.liq += liq;
-    // the token's own side priced at the pool price; what's left is the money a seller can actually get out
-    v.realLiq += Math.max(0, liq - (p.liquidity?.base ?? 0) * Number(p.priceUsd ?? 0));
+    // priceUsd is the BASE token's price, so the base side is worth base * priceUsd. The token's own side
+    // priced at the pool price is what's subtracted: what's left is the money a seller can actually get out.
+    // When the screened token is the quote token its own side is the rest of the pool, and the paired side
+    // is the base side — subtracting the base side then counts the token's own launch money as "real".
+    const baseUsd = (p.liquidity?.base ?? 0) * Number(p.priceUsd ?? 0);
+    const q = ca.toLowerCase();
+    const pairedUsd = p.baseToken?.address?.toLowerCase() === q ? liq - baseUsd
+      : p.quoteToken?.address?.toLowerCase() === q ? baseUsd
+      : liq - baseUsd; // unknown orientation: keep the old base-side subtraction
+    v.realLiq += Math.max(0, pairedUsd);
     v.vol24 += p.volume?.h24 ?? 0;
   }
   const deepest = [...pairs].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!;
