@@ -41,7 +41,7 @@
     account: "Your account", badgesBtn: "🏅 Badges", referralsBtn: "Referrals",
     log: "XP log", logBefore: "everything up to {date}", noLog: "Nothing logged yet.", logTx: "tx", logPost: "post",
     s_boost: "2x XP bonus", s_penalty: "2x XP: sells and withdrawals", logBoost: "{mult}x",
-    s_referrals: "Referrals", s_x: "X connected", s_telegram: "In the Telegram group", s_share: "X posts", s_flybook: "Flybook days",
+    s_referrals: "Referrals", s_x: "X connected", s_telegram: "In the Telegram group", s_discord: "In the Discord server", s_share: "X posts", s_flybook: "Flybook days",
     h_title: "How to earn XP", h_intro: "XP adds up through Season 1 and counts toward the airdrop. It updates about every 10 minutes.",
     h_hold: "<b>Hold $FLYAI</b>: 10 XP a day per 200k. Staked or locked: 12.5.",
     h_flies: "<b>Active Trader Flies</b>: 10 XP a day each, while your wallet holds 200k $FLYAI.",
@@ -61,11 +61,12 @@
     h_partners: "<b>Partner NFTs</b>: 10 XP a day for each partner NFT (Bullas, Enjoyoors, Waifus, RUYUI...) whose own wallet is trading, like an active fly.",
     h_x: "<b>X</b>: 50 XP for connecting your account, 20 XP for each post about fly.ai, up to 5 a day (counted automatically overnight).",
     h_telegram: "<b>Telegram</b>: 50 XP while your connected account is in the fly.ai group (checked daily).",
+    h_discord: "<b>Discord</b>: 50 XP while your connected account is in the fly.ai server. Holding 10,000 $FLYAI gets you the holder role, and owning a Trader Fly the Fly Holder role.",
     h_flybook: "<b>Flybook</b>: 5 XP a day you like, comment, poke or caption (for holders and fly owners).",
     h_boost: "<b>2x XP windows</b>: some days the team doubles XP for buys, deposits, feeding, trades, breeding and pass burns. Sells and withdrawals cost double then too, and a sell within 3 days after takes the bonus back.",
     h_foot: "Team wallets and fly wallets aren't ranked. Levels: level 1 at 50 XP, 2 at 200, 3 at 450, 10 at 5,000.",
   };
-  const HELP = ["hold", "flies", "partners", "streak", "deposits", "feed", "market", "buy", "claimstake", "breed", "passburn", "bug", "badges", "referrals", "refquest", "ambassador", "x", "telegram", "flybook", "boost"];
+  const HELP = ["hold", "flies", "partners", "streak", "deposits", "feed", "market", "buy", "claimstake", "breed", "passburn", "bug", "badges", "referrals", "refquest", "ambassador", "x", "telegram", "discord", "flybook", "boost"];
 
   function t(key, vars) {
     let v = window.flyI18n ? window.flyI18n.t("common.xp." + key, vars) : null;
@@ -152,8 +153,8 @@
       .flyprof-settings > div:not([hidden]) { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #2a2a2a); }
       .flyprof-settings > div:first-of-type { border-top: 0; }
       .flyprof-settings label { font-size: 12px; color: var(--muted, #9ba5a1); }
-      .flyprof-settings .acct-nick > div, .flyprof-settings .acct-ref > div, .flyprof-settings .acct-x > div, .flyprof-settings .acct-tg > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-      .flyprof-settings .acct-x > div, .flyprof-settings .acct-tg > div:first-of-type { justify-content: space-between; }
+      .flyprof-settings .acct-nick > div, .flyprof-settings .acct-ref > div, .flyprof-settings .acct-x > div, .flyprof-settings .acct-tg > div, .flyprof-settings .acct-dc > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .flyprof-settings .acct-x > div, .flyprof-settings .acct-tg > div:first-of-type, .flyprof-settings .acct-dc > div:first-of-type { justify-content: space-between; }
       .flyprof-settings .acct-tg-in { color: var(--mint, #5ef2cc); }
       .flyprof-settings input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px;
         border: 1px solid var(--line, #2a2a2a); background: var(--bg, #000); color: var(--text, #f4f7f6); }

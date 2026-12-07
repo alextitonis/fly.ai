@@ -154,6 +154,12 @@
       chats: "Chats", badgesBtn: "🏅 Badges", xpBtn: "⭐ XP & profile", xpChip: "Your XP level, streak and profile", xpLevel: "Lv {n}", levelUp: "Level {n}!", levelUpText: "You reached XP level {n}. It counts toward the airdrop.", levelUpSee: "See your profile", xpSoon: "+{n} XP soon", close: "Close", todayTitle: "Today", todayResets: "New day in {h} h {m} min", todayEnded: "The season is over: no more check-ins or quests.", todayGate: "Hold {n} $FLYAI or a Trader Fly to check in and do quests.", todayBuy: "Buy $FLYAI", todayStreak: "days in a row · best {best}", todayFreezeTip: "Streak freezes: one for every 7 days in a row, up to 2. A missed day uses one instead of breaking your streak.", todayNext: "Next bonus: day {n}, +{xp} XP", todayChecked: "Checked in ✓", todayCheckin: "Check in · +{xp} XP", todayMilestone: "{n} days in a row! +{xp} XP", todayFreezeUsed: "A streak freeze covered {n} missed day(s).", todayQuests: "Today's quests", todayReroll: "Swap this quest (once a day)", todaySwap: "Swap", todaySwapAsk: "Swap \"{q}\" for another quest? You get one swap a day.", todayLag: "Ticks a few minutes after you do it", todayAll: "All 3 done", todayProfile: "Your profile", todayRules: "How quests work", q_fly: "Open one of your flies", q_squads: "Look at the Squads board", q_xp: "Visit the XP page", q_flybook: "Like, comment or poke on Flybook", q_flychat: "Send your fly a message in Fly chat", q_rate: "Rate a fly", q_topup: "Top up a fly with $10 or more", q_swap: "Buy $FLYAI in the swap box", q_claimstake: "Claim and stake your payout", q_market: "Buy or sell on the Fly Market", q_leaderboard: "Check the leaderboard", q_desk: "Look at the Fly Desk", q_feed: "Feed the Fly Desk", q_xpost: "Post a meme or anything about fly.ai on X", todayBurnTip: "Burn {n} $FLYAI for a new quest in this slot, even if it's done", todayBurnAsk: "Burn {n} $FLYAI for a new quest instead of \"{q}\"? It works even if that one is done, and the new one pays XP again.", todayBurnWallet: "Confirm the burn in your wallet…", todayBurnWait: "Waiting for the burn to go through…", todayBurnDone: "🔥 Burned. Here's your new quest.", todayBurnLeft: "🔥 New quests for a burn: {n} of {max} left today", todayRefTitle: "Referral quests", jTitle: "Getting started", jHint: "One time each. Every step is something that makes your fly actually trade.", j_hold: "Hold 200,000 $FLYAI (wallet, staked or locked)", j_own: "Own a Trader Fly or a partner NFT", j_fund: "Put $5+ into your fly's wallet", j_trade: "See your fly make its first trade", j_claim: "Claim and stake a weekly payout", jAll: "All 5 done", kTitle: "Keep it in", kHint: "${usd}+ in your fly wallets with no withdrawal. A withdrawal starts the count again.", kDays: "{n} days kept in", kNow: "Now: ${usd} in, {d} days", kNone: "Now: nothing kept in yet", todayRefQuest: "Bring {n} real referral(s)", todayRefHint: "One time each. A friend counts once they keep $20+ in Fly Wallets for 7 days.", todayPostNight: "Counted overnight: every post from your connected X (not replies) is +20 XP, up to 5 a day, and ticks this quest the next morning", profileBtn: "👤 Profile", whatsNew: "New", referrals: "Referrals", refBy: "Referred by", refHint: "A friend's code or nickname", refSet: "Set", refLocked: "Set for good", refJoined: "You joined through {name}'s link",
       xLabel: "X account", connectX: "Connect X", unlinkX: "Unlink", x_linked: "X connected", x_denied: "Cancelled on X",
       tgLabel: "Telegram", tgIn: "In the fly.ai group · +50 XP", tgOut: "Not in the group yet", tgJoin: "Join the group", tgCheck: "Check again",
+      dcLabel: "Discord", connectDc: "Connect Discord", dcIn: "In the fly.ai server · +50 XP", dcOut: "Not in the server yet", dcJoin: "Join the server",
+      dcHolder: "$FLYAI holder role ✓", dcNotHolder: "$FLYAI holder role: hold {n} $FLYAI", dcFly: "Fly Holder role ✓", dcNotFly: "Fly Holder role: own a Trader Fly",
+      dc_linked: "Discord connected", dc_denied: "Cancelled on Discord", dc_expired: "That took too long, try again",
+      dc_taken: "That Discord account is linked to another wallet", dc_failed: "Discord didn't answer, try again",
+      cTitle: "Connect your accounts", cHint: "Open your profile to connect. Leaving the group or server takes the XP back.",
+      c_x: "Connect your X", c_telegram: "Connect Telegram and join the group", c_discord: "Connect Discord and join the server",
       x_expired: "That took too long, try again", x_taken: "That X account is linked to another wallet", x_failed: "X didn't answer, try again" };
   const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es"];   // i18n.js LANGUAGES
   const NAV_SRC = document.currentScript && document.currentScript.src;   // welcome.js sits beside it
@@ -346,7 +352,7 @@
     // profile card (flyprofile.js) shows them while it is open
     const settings = el("li", { class: "acct-settings", hidden: "" },
       el("div", { class: "acct-badges", hidden: "" }), el("div", { class: "acct-lock", hidden: "" }), form,
-      el("div", { class: "acct-x", hidden: "" }), el("div", { class: "acct-tg", hidden: "" }), el("div", { class: "acct-ref", hidden: "" }));
+      el("div", { class: "acct-x", hidden: "" }), el("div", { class: "acct-tg", hidden: "" }), el("div", { class: "acct-dc", hidden: "" }), el("div", { class: "acct-ref", hidden: "" }));
     settings.dataset.referrals = fileHref("/referrals");   // the profile card's Referrals button (fileHref lives here)
     menu.append(el("li", null, el("button", { type: "button", class: "acct-profile", "data-l": "profileBtn" }, L("profileBtn"))),
       item("myFlies", "/traderflies/traders?view=mine"), item("leaderboard", "/traderflies/traders?view=board"), item("Flybook", "/flybook/"),
@@ -411,6 +417,7 @@
     wireReferral(li, s);
     wireX(li, s);
     wireTg(li, s);
+    wireDc(li, s);
     wireLock(li, s);
     li.querySelector(".acct-profile").addEventListener("click", () => {
       li.classList.remove("open");
@@ -561,6 +568,83 @@
     for (const ev of ["click", "mouseenter", "focusin"]) li.addEventListener(ev, load);
   }
 
+  /**
+   * Connect Discord (2026-12-07, mine/src/dclink.ts): Discord's OAuth, back to this page with
+   * ?discord=linked|denied|expired|taken|failed. 50 XP while the account is in the fly.ai server, and the bot gives the
+   * Holder role while the wallet holds $FLYAI or a Trader Fly.
+   */
+  function wireDc(li, s) {
+    const box = li.querySelector(".acct-dc");
+    if (!box) return;
+    let came = null;
+    try {
+      const q = new URLSearchParams(location.search);
+      came = q.get("discord");
+      if (came && /^(linked|denied|expired|taken|failed)$/.test(came)) {
+        q.delete("discord");
+        history.replaceState(history.state, "", location.pathname + (q.size ? `?${q}` : "") + location.hash);
+      } else came = null;
+    } catch {}
+    const call = async (path, body) => {
+      const r = await fetch(`${MINE_API}/api/discord${path}`, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
+        headers: { "content-type": "application/json", "x-flyai-session": s.token } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      return j;
+    };
+    let msg = document.createElement("small");
+    const btn = (text, fn, cls = "btn sm") => {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: cls, textContent: text });
+      b.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        msg.textContent = "…";
+        try { await fn(); } catch (err) { msg.textContent = String(err.message || err); }
+      });
+      return b;
+    };
+    const show = (info, note) => {
+      box.replaceChildren();
+      if (!info.enabled && !info.linked) { box.hidden = true; return; }
+      msg = Object.assign(document.createElement("small"), { textContent: note || "" });
+      const row = document.createElement("div");
+      const label = Object.assign(document.createElement("label"), { textContent: L("dcLabel") });
+      if (info.linked) {
+        const who = Object.assign(document.createElement("span"), { className: "acct-x-handle", textContent: info.linked.name || info.linked.username });
+        if (info.linked.avatar) who.prepend(Object.assign(document.createElement("img"), { src: info.linked.avatar, alt: "", width: 20, height: 20 }));
+        row.append(who, btn(L("unlinkX"), async () => { await call("/unlink", {}); show(await call("")); }));
+        const state = document.createElement("div");
+        if (info.linked.in_server) state.append(Object.assign(document.createElement("small"), { className: "acct-tg-in", textContent: `✓ ${L("dcIn")}` }));
+        else state.append(Object.assign(document.createElement("small"), { textContent: L("dcOut") }),
+          Object.assign(document.createElement("a"), { className: "btn sm", href: info.invite, target: "_blank", rel: "noopener", textContent: L("dcJoin") }),
+          btn(L("tgCheck"), async () => show(await call("/check", {})), "btn sm ghost"));
+        // the two holder roles (2026-12-07): the token role for {n}+ $FLYAI, the Fly Holder role for a Trader Fly
+        const role = document.createElement("div");
+        const roleLine = (yes, on, off) => Object.assign(document.createElement("small"), { className: yes ? "acct-tg-in" : "", textContent: yes ? on : off });
+        if (info.roles) role.append(
+          roleLine(info.linked.holder, L("dcHolder"), L("dcNotHolder").replace("{n}", Number(info.holder_min || 0).toLocaleString())),
+          roleLine(info.linked.fly_holder, L("dcFly"), L("dcNotFly")));
+        box.append(label, row, state, role, msg);
+      } else {
+        row.append(btn(L("connectDc"), async () => { location.href = (await call("/start", { return_to: location.href })).url; }));
+        box.append(label, row, msg);
+      }
+      box.addEventListener("click", (e) => e.stopPropagation());
+      box.hidden = false;
+    };
+    let loaded = false;
+    const load = () => {
+      if (loaded) return;
+      loaded = true;
+      call("").then((info) => show(info, came ? L(`dc_${came}`) : "")).catch(() => { loaded = false; });
+    };
+    for (const ev of ["click", "mouseenter", "focusin"]) li.addEventListener(ev, load);
+    if (came) {                                            // back from Discord: open the profile on the answer
+      load();
+      const p = li.querySelector(".acct-profile");
+      if (p) setTimeout(() => p.click(), 0); else li.querySelector(".acct-btn").click();
+    }
+  }
+
   /** Locked $FLYAI (flylock.js, 2026-10-27): the menu item shows only for a wallet with FLYAI waiting in FlyLock. */
   function wireLock(li, s) {
     const box = li.querySelector(".acct-lock");
@@ -582,7 +666,7 @@
     if (!profileJs) {
       profileJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flyprofile.js?v=20261128a", NAV_SRC).href : "/assets/flyprofile.js?v=20261128a";
+        tag.src = NAV_SRC ? new URL("flyprofile.js?v=20261207a", NAV_SRC).href : "/assets/flyprofile.js?v=20261207a";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);
@@ -982,6 +1066,25 @@
         }
         box.append(kl, h("small", "td-reset", (t.keep.days == null ? L("kNone") : L("kNow").replace("{usd}", Math.round(t.keep.usd)).replace("{d}", t.keep.days))
           + " · " + L("kHint").replace("{usd}", t.keep.min_usd)));
+      }
+      // connect your accounts (2026-12-07, quests.ts connect): X, Telegram in the group, Discord in the server; a click
+      // opens the profile, where the connect buttons are
+      if (t.connect && t.connect.length) {
+        box.append(h("h4", "td-sub", L("cTitle")));
+        const cl = h("ul", "td-quests td-refq");
+        for (const q of t.connect) {
+          const li = h("li", q.done ? "done" : "");
+          const a = h("a", "td-q", L("c_" + q.id)); a.href = "#";
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            close();
+            const acct = document.querySelector("nav li.acct"), p = acct && acct.querySelector(".acct-profile");
+            if (p) p.click(); else openProfile(s.wallet);
+          });
+          li.append(h("span", "td-tick", q.done ? "✓" : "🔗"), a, h("small", "td-xp", `+${q.xp} XP`));
+          cl.append(li);
+        }
+        box.append(cl, h("small", "td-reset", L("cHint")));
       }
       // referral quests (2026-11-09): one-off XP at 1, 3, 5, 10 and 25 real referrals, not part of the daily three
       if (t.referrals && t.referrals.quests && t.referrals.quests.length) {

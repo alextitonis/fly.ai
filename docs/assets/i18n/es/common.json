@@ -271,7 +271,26 @@
       "kNone": "Ahora: nada dentro todavía",
       "b_fvtester": "Tester",
       "b_fvcreator": "Creador",
-      "b_fvace": "As"
+      "b_fvace": "As",
+      "dcLabel": "Discord",
+      "connectDc": "Conectar Discord",
+      "dcIn": "En el servidor de fly.ai · +50 XP",
+      "dcOut": "Aún no estás en el servidor",
+      "dcJoin": "Unirse al servidor",
+      "dcHolder": "Rol de holder de $FLYAI ✓",
+      "dcNotHolder": "Rol de holder de $FLYAI: ten {n} $FLYAI",
+      "dc_linked": "Discord conectado",
+      "dc_denied": "Cancelado en Discord",
+      "dc_expired": "Tardó demasiado, inténtalo de nuevo",
+      "dc_taken": "Esa cuenta de Discord está vinculada a otra wallet",
+      "dc_failed": "Discord no respondió, inténtalo de nuevo",
+      "cTitle": "Conecta tus cuentas",
+      "cHint": "Abre tu perfil para conectar. Salir del grupo o del servidor quita el XP.",
+      "c_x": "Conecta tu X",
+      "c_telegram": "Conecta Telegram y únete al grupo",
+      "c_discord": "Conecta Discord y únete al servidor",
+      "dcFly": "Rol Fly Holder ✓",
+      "dcNotFly": "Rol Fly Holder: ten una Trader Fly"
     },
     "terminal": {
       "label": "Fly Terminal",
@@ -596,7 +615,9 @@
     "b_boxhoarder": "Coleccionista de cajas",
     "bn_boxhoarder": "Abre 10 Fly Boxes",
     "b_jackpot": "Premio gordo",
-    "bn_jackpot": "Abre la única Fly Box del premio gordo"
+    "bn_jackpot": "Abre la única Fly Box del premio gordo",
+    "s_discord": "En el servidor de Discord",
+    "h_discord": "<b>Discord</b>: 50 XP mientras tu cuenta conectada esté en el servidor de fly.ai. Tener 10.000 $FLYAI te da el rol de holder, y tener una Trader Fly el rol Fly Holder."
   },
   "flychat": {
     "title": "Mosca #{id}",

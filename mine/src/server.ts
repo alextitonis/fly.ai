@@ -68,6 +68,7 @@ import { createQuests } from "./quests.ts";
 import { createExpeditions } from "./expeditions.ts";
 import { createLeague } from "./league.ts";
 import { createTgLink } from "./tglink.ts";
+import { createDcLink } from "./dclink.ts";
 import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
 import { createBtcStamps } from "./btcstamps.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
@@ -4302,6 +4303,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && (p === "/api/tg" || p.startsWith("/api/tg/"))) {
     if (await tgLink.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && (p === "/api/discord" || p.startsWith("/api/discord/"))) {
+    if (await dcLink.route(req, res, url)) return;
+  }
   if (req.method !== "OPTIONS" && p.startsWith("/api/pet/")) {
     if (await expeditions.route(req, res, url)) return;
     if (await pet.route(req, res, url)) return;
@@ -4886,6 +4890,9 @@ if (USER) league.start();
 // Connect Telegram (src/tglink.ts): the Login Widget's signed answer, and the bot's word on group membership (XP)
 const tgLink = createTgLink({ pg, HttpError, send, readJson, sessionWallet: sessionAddress, env: process.env });
 if (USER) tgLink.start();
+// Connect Discord (src/dclink.ts): OAuth link, XP while in the server, and the bot's Holder role for $FLYAI / Trader Fly holders
+const dcLink = createDcLink({ pg, HttpError, send, readJson, sessionWallet: sessionAddress, env: process.env, api: process.env.DISCORD_API_URL });
+if (USER) dcLink.start();
 // Trader Flies as ERC-8004 agents (src/agents.ts): each fly's registration file, read live
 // Quantum-signed flies (src/quantum.ts, flytrade/QUANTUM-PLAN.md part 2): each fly signs its day's trades with ML-DSA-65;
 // one FlyLogRoots.post a day anchors them all. Off until QUANTUM_AGENT_SECRET is set; posts once LOGROOTS_* are set too.

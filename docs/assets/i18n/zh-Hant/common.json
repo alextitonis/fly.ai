@@ -271,7 +271,26 @@
       "kNone": "目前：還沒有存入",
       "b_fvtester": "測試者",
       "b_fvcreator": "創作者",
-      "b_fvace": "高手"
+      "b_fvace": "高手",
+      "dcLabel": "Discord",
+      "connectDc": "連接 Discord",
+      "dcIn": "已在 fly.ai 伺服器 · +50 XP",
+      "dcOut": "尚未加入伺服器",
+      "dcJoin": "加入伺服器",
+      "dcHolder": "$FLYAI 持有者角色 ✓",
+      "dcNotHolder": "$FLYAI 持有者角色：持有 {n} $FLYAI",
+      "dc_linked": "Discord 已連接",
+      "dc_denied": "已在 Discord 取消",
+      "dc_expired": "耗時太久，請重試",
+      "dc_taken": "該 Discord 帳號已綁定其他錢包",
+      "dc_failed": "Discord 沒有回應，請重試",
+      "cTitle": "連接你的帳號",
+      "cHint": "打開個人檔案進行連接。退出群組或伺服器會收回 XP。",
+      "c_x": "連接你的 X",
+      "c_telegram": "連接 Telegram 並加入群組",
+      "c_discord": "連接 Discord 並加入伺服器",
+      "dcFly": "Fly Holder 角色 ✓",
+      "dcNotFly": "Fly Holder 角色：擁有一隻 Trader Fly"
     },
     "terminal": {
       "label": "Fly 終端",
@@ -596,7 +615,9 @@
     "b_boxhoarder": "囤盒達人",
     "bn_boxhoarder": "開啟 10 個 Fly Box",
     "b_jackpot": "頭獎",
-    "bn_jackpot": "開啟唯一的頭獎 Fly Box"
+    "bn_jackpot": "開啟唯一的頭獎 Fly Box",
+    "s_discord": "在 Discord 伺服器中",
+    "h_discord": "<b>Discord</b>：已連接的帳號在 fly.ai 伺服器內期間獲得 50 XP。持有 10,000 $FLYAI 可獲得持有者角色，擁有 Trader Fly 可獲得 Fly Holder 角色。"
   },
   "flychat": {
     "title": "蒼蠅 #{id}",

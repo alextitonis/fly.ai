@@ -20,6 +20,7 @@
  *   X            50 once for a linked account (src/xlink.ts); 20 for each post from it about fly.ai, up to 5 a UTC day
  *                (found nightly; 2026-11-09 the user: "count more than 1 post if the user made that day")
  *   Telegram     50 while a linked account (src/tglink.ts) is in the fly.ai group; checked daily, leaving takes it back
+ *   Discord      50 while a linked account (src/dclink.ts) is in the fly.ai server; checked every 10 min, leaving takes it back
  *   Flybook      5 XP a day with a like, comment, poke or caption, for wallets that hold or own a fly
  *   check-in     2 XP a day + streak milestones, and daily quests 2 each (+4 for all 3): src/quests.ts books them here
  *
@@ -84,7 +85,7 @@ export const RATES = {
   claimStake: 50, claimStakeMs: 3_600_000, breed: 500, passBurn: 100,
   badge: { common: 25, uncommon: 100, rare: 250, legendary: 500 } as Record<string, number>,
   ambassadorDay: 50, partnerPerDay: 10, partnerMinUsd: 1,
-  referral: 0.1, xConnect: 50, tgMember: 50, share: 20, shareMax: 5, flybookDay: 5, levelBase: 50,
+  referral: 0.1, xConnect: 50, tgMember: 50, dcMember: 50, share: 20, shareMax: 5, flybookDay: 5, levelBase: 50,
 } as const;
 
 export type XpConfig = {
@@ -582,7 +583,7 @@ export function createXp(d: {
   async function compute() {
     if (cache && now() - cache.at < CACHE_MS) return cache;
     const t = Math.min(now(), cfg.end), endIso = Number.isFinite(cfg.end) ? iso(cfg.end) : "9999-12-31T00:00:00.000Z";   // postgres.js dates can't be "infinity"
-    const [holders, events, deposits, principal, links, tg, refs, badges, flyWallets, flybook, partnerDayRows] = await Promise.all([
+    const [holders, events, deposits, principal, links, tg, dc, refs, badges, flyWallets, flybook, partnerDayRows] = await Promise.all([
       pg.all<HolderRow>("select wallet, liquid::text, staked::text, locked::text, flies, at, hold_xp, fly_xp, streak_since from mine.xp_holders"),
       pg.all<{ wallet: string; source: string; xp: number }>("select wallet, source, sum(xp)::float8 as xp from mine.xp_events where at <= ? group by 1, 2", endIso),
       pg.all<{ wallet: string; usd: number }>(`select lower(holder) as wallet, sum(usd)::float8 as usd from mine.vault_moves
@@ -595,6 +596,7 @@ export function createXp(d: {
             where key like 'vault:solana:%' and value->>'holder' is not null) x group by 1`).catch(() => []),
       pg.all<{ wallet: string; linked_at_ms: string }>("select wallet, linked_at_ms::text from mine.x_links").catch(() => []),
       pg.all<{ wallet: string }>("select wallet from mine.tg_links where member").catch(() => []),
+      pg.all<{ wallet: string }>("select wallet from mine.discord_links where in_server").catch(() => []),
       pg.all<{ wallet: string; referrer: string }>("select wallet, referrer from mine.referrals where qualified_at is not null and qualified_at <= ?", endIso).catch(() => []),
       pg.all<{ wallet: string; badge: number; at: Date }>("select wallet, badge::int as badge, at from mine.badge_claims").catch(() => []),
       pg.all<{ address: string }>("select lower(address) as address from mine.vault_wallets").catch(() => []),
@@ -626,6 +628,7 @@ export function createXp(d: {
     for (const dep of deposits) add(dep.wallet, "deposits", depositXp(dep.usd, kept.get(dep.wallet) ?? 0));
     for (const l of links) if (Number(l.linked_at_ms) <= cfg.end) add(l.wallet, "x", RATES.xConnect);
     for (const g of tg) add(g.wallet, "telegram", RATES.tgMember);
+    for (const g of dc) add(g.wallet, "discord", RATES.dcMember);
     const held = new Map<number, number>(), mineBadges = new Map<string, number[]>();
     for (const b of badges) {
       held.set(b.badge, (held.get(b.badge) ?? 0) + 1);
@@ -838,12 +841,16 @@ export function createXp(d: {
   type RoundRow = { id: number; starts_at: Date; ends_at: Date; results: { rank: number; wallet: string; gain: number }[] | null;
     winners: { wallet: string; reward: string }[] | null; note: string | null };
   async function openRound(id: number, starts: number, ends: number, c: Awaited<ReturnType<typeof compute>>) {
-    await pg.run("insert into mine.xp_rounds (id, starts_at, ends_at) values (?, ?, ?) on conflict (id) do nothing", id, iso(starts), iso(ends));
+    // Round row and base in one transaction: 12-06 round 4 opened with only the first 500 of ~2,800 wallets' starting XP
+    // (a later chunk failed), so its board showed season totals. Now a failed chunk rolls the round back and the next tick retries.
     const base = [...c.rows.values()].filter((r) => r.xp > 0).map((r) => ({ round_id: id, wallet: r.wallet, xp: r.xp }));
-    for (let i = 0; i < base.length; i += 500) {
-      await pg.run(`insert into mine.xp_round_base (round_id, wallet, xp) select round_id, wallet, xp from jsonb_to_recordset(?::text::jsonb)
-        as r(round_id int, wallet text, xp float8) on conflict do nothing`, JSON.stringify(base.slice(i, i + 500)));
-    }
+    await pg.tx(async (q) => {
+      await q.run("insert into mine.xp_rounds (id, starts_at, ends_at) values (?, ?, ?) on conflict (id) do nothing", id, iso(starts), iso(ends));
+      for (let i = 0; i < base.length; i += 500) {
+        await q.run(`insert into mine.xp_round_base (round_id, wallet, xp) select round_id, wallet, xp from jsonb_to_recordset(?::text::jsonb)
+          as r(round_id int, wallet text, xp float8) on conflict do nothing`, JSON.stringify(base.slice(i, i + 500)));
+      }
+    }, "xp:round");
   }
   /** The round's standings: ranked wallets by XP earned since its start (team, contracts and fly wallets already out). */
   async function standings(id: number) {
@@ -862,9 +869,11 @@ export function createXp(d: {
       return;
     }
     const ends = new Date(cur.ends_at).getTime();
-    if (t < ends || cur.results) return;
-    const final = (await standings(cur.id)).slice(0, 50).map(({ rank, wallet, gain }) => ({ rank, wallet, gain }));
-    await pg.run("update mine.xp_rounds set results = ?::text::jsonb where id = ?", JSON.stringify(final), cur.id);
+    if (t < ends) return;
+    if (!cur.results) {
+      const final = (await standings(cur.id)).slice(0, 50).map(({ rank, wallet, gain }) => ({ rank, wallet, gain }));
+      await pg.run("update mine.xp_rounds set results = ?::text::jsonb where id = ?", JSON.stringify(final), cur.id);
+    }
     if (ends < cfg.end) await openRound(cur.id + 1, ends, Math.min(ends + cfg.roundDays * DAY_MS, cfg.end), await compute());
   }
   async function round(wallet: string | null) {

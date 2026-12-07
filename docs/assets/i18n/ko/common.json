@@ -271,7 +271,26 @@
       "kNone": "현재: 아직 넣어둔 금액 없음",
       "b_fvtester": "테스터",
       "b_fvcreator": "크리에이터",
-      "b_fvace": "에이스"
+      "b_fvace": "에이스",
+      "dcLabel": "Discord",
+      "connectDc": "Discord 연결",
+      "dcIn": "fly.ai 서버 참여 중 · +50 XP",
+      "dcOut": "아직 서버에 없음",
+      "dcJoin": "서버 참여",
+      "dcHolder": "$FLYAI 홀더 역할 ✓",
+      "dcNotHolder": "$FLYAI 홀더 역할: {n} $FLYAI 보유",
+      "dc_linked": "Discord 연결됨",
+      "dc_denied": "Discord에서 취소됨",
+      "dc_expired": "시간이 너무 오래 걸렸어요, 다시 시도하세요",
+      "dc_taken": "이 Discord 계정은 다른 지갑에 연결되어 있어요",
+      "dc_failed": "Discord가 응답하지 않았어요, 다시 시도하세요",
+      "cTitle": "계정 연결",
+      "cHint": "프로필을 열어 연결하세요. 그룹이나 서버를 나가면 XP가 회수돼요.",
+      "c_x": "X 연결",
+      "c_telegram": "Telegram 연결 후 그룹 참여",
+      "c_discord": "Discord 연결 후 서버 참여",
+      "dcFly": "Fly Holder 역할 ✓",
+      "dcNotFly": "Fly Holder 역할: Trader Fly 보유"
     },
     "terminal": {
       "label": "Fly 터미널",
@@ -596,7 +615,9 @@
     "b_boxhoarder": "박스 수집가",
     "bn_boxhoarder": "Fly Box를 10개 여세요",
     "b_jackpot": "잭팟",
-    "bn_jackpot": "단 하나뿐인 잭팟 Fly Box를 여세요"
+    "bn_jackpot": "단 하나뿐인 잭팟 Fly Box를 여세요",
+    "s_discord": "Discord 서버 참여",
+    "h_discord": "<b>Discord</b>: 연결한 계정이 fly.ai 서버에 있는 동안 50 XP. 10,000 $FLYAI를 보유하면 홀더 역할을, Trader Fly를 보유하면 Fly Holder 역할을 받아요."
   },
   "flychat": {
     "title": "플라이 #{id}",

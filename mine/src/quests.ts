@@ -149,7 +149,15 @@ export type Today = {
   referrals: { real: number; quests: { need: number; xp: number; done: boolean }[] };
   journey: { steps: { id: string; xp: number; done: boolean }[]; all_xp: number; all_done: boolean };
   keep: { usd: number; days: number | null; min_usd: number; quests: { days: number; xp: number; done: boolean }[] };
+  connect: { id: "x" | "telegram" | "discord"; xp: number; done: boolean }[];
 };
+
+/**
+ * Connect your accounts (2026-12-07, the user: "the way we have telegram and x connect your account, for discord and a
+ * quest"): X linked, the linked Telegram in the fly.ai group, the linked Discord in the fly.ai server. Shown as quests;
+ * the XP itself is xp.ts's "x" / "telegram" / "discord" sources (so leaving the group or server takes it back there).
+ */
+export const CONNECT_XP = { x: 50, telegram: 50, discord: 50 } as const;
 
 export function createQuests(d: {
   pg: Pg; end: number; exclude: string[];
@@ -310,7 +318,19 @@ export function createQuests(d: {
       rates: { checkin: QUEST_RATES.checkin, quest: QUEST_RATES.quest, all: QUEST_RATES.allDone, milestones: QUEST_RATES.milestones },
       referrals: { real, quests: REF_QUESTS.map(([need, xp]) => ({ need, xp, done: refDone.has(`refquest:${wallet}:${need}`) })) },
       ...(await journey(wallet)),
+      connect: await connect(wallet),
     };
+  }
+
+  async function connect(wallet: string): Promise<Today["connect"]> {
+    const yes = (sql: string) => pg.one(sql, wallet).then((r) => !!r).catch(() => false);
+    const [x, telegram, discord] = await Promise.all([
+      yes("select 1 from mine.x_links where wallet = ?"),
+      yes("select 1 from mine.tg_links where wallet = ? and member"),
+      yes("select 1 from mine.discord_links where wallet = ? and in_server"),
+    ]);
+    return [{ id: "x", xp: CONNECT_XP.x, done: x }, { id: "telegram", xp: CONNECT_XP.telegram, done: telegram },
+      { id: "discord", xp: CONNECT_XP.discord, done: discord }];
   }
 
   /** where the wallet is on the getting-started steps and how long its money has stayed in; books what's newly done */

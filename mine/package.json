@@ -40,6 +40,7 @@
     "test:league": "node --disable-warning=ExperimentalWarning src/leaguetest.ts",
     "test:flylevels": "node --disable-warning=ExperimentalWarning src/flylevelstest.ts",
     "test:tg": "node --disable-warning=ExperimentalWarning src/tgtest.ts",
+    "test:dclink": "node --disable-warning=ExperimentalWarning src/dclinktest.ts",
     "test:agents": "node --disable-warning=ExperimentalWarning src/agentstest.ts",
     "test:quantum": "node --disable-warning=ExperimentalWarning src/quantumtest.ts",
     "test:validators": "node --disable-warning=ExperimentalWarning src/validatorstest.ts",
