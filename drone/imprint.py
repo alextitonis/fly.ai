@@ -60,9 +60,11 @@ class Colours:
         self.pref = np.random.default_rng(7).uniform(0, 360, len(self.cells))
         is_kc = np.zeros(brain.n, bool)
         is_kc[self.kc] = True
-        for j in np.flatnonzero(ct == "APL"):                    # kc_sparsity.scale_apl
-            lo, hi = brain.indptr[j], brain.indptr[j + 1]
-            brain.weights[lo:hi][is_kc[brain.indices[lo:hi]]] *= np.float32(APL_GAIN)
+        if not getattr(brain, "_apl_gain_applied", False):
+            for j in np.flatnonzero(ct == "APL"):                # kc_sparsity.scale_apl
+                lo, hi = brain.indptr[j], brain.indptr[j + 1]
+                brain.weights[lo:hi][is_kc[brain.indices[lo:hi]]] *= np.float32(APL_GAIN)
+            brain._apl_gain_applied = True
         self.all_kc = self.kc
         self.kc = np.flatnonzero(visual_kc)                      # the cells that learn and are read
         self.where = np.full(brain.n, -1)
