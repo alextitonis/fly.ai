@@ -3304,7 +3304,7 @@
     "toMarket": "Go to the market",
     "risk": "The fly trades real money and can lose it. Its wallet is yours: you can take the money out from the fly's page.",
     "err": {
-      "notEnough": "This wallet doesn't hold enough for this pack. Pick a smaller pack or another way to pay.",
+      "notEnough": "You hold {have} USDG on Robinhood Chain; this pack needs about {need}. Pick a smaller pack or another way to pay.",
       "noFly": "No fly for sale fits the $FLYAI you have now. Your $FLYAI is in your wallet: you can pick a fly on the market.",
       "noWallet": "Couldn't find this fly's wallet just now. Fund it from its page.",
       "low": "Less than {min} would be left to trade. Pick a bigger pack.",

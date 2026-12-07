@@ -3226,7 +3226,7 @@
     "toMarket": "Pazara git",
     "risk": "Sinek gerçek parayla işlem yapar ve kaybedebilir. Cüzdanı senindir: parayı sineğin sayfasından çekebilirsin.",
     "err": {
-      "notEnough": "Bu cüzdanda bu paket için yeterli para yok. Daha küçük bir paket ya da başka bir ödeme yolu seç.",
+      "notEnough": "Robinhood Chain'de {have} USDG'n var; bu paket yaklaşık {need} gerektiriyor. Daha küçük bir paket ya da başka bir ödeme yolu seç.",
       "noFly": "Satıştaki hiçbir sinek şu anki $FLYAI'na uymuyor. $FLYAI'n cüzdanında: pazardan bir sinek seçebilirsin.",
       "noWallet": "Bu sineğin cüzdanı şu an bulunamadı. Sayfasından fonla.",
       "low": "İşlem için {min} altında kalır. Daha büyük bir paket seç.",

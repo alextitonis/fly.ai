@@ -3304,7 +3304,7 @@
     "toMarket": "Ir al mercado",
     "risk": "La mosca opera con dinero real y puede perderlo. Su wallet es tuya: puedes retirar el dinero desde la página de la mosca.",
     "err": {
-      "notEnough": "Esta wallet no tiene suficiente para este paquete. Elige uno más pequeño u otra forma de pago.",
+      "notEnough": "Tienes {have} USDG en Robinhood Chain; este paquete necesita unos {need}. Elige uno más pequeño u otra forma de pago.",
       "noFly": "Ninguna mosca a la venta encaja con el $FLYAI que tienes ahora. Tu $FLYAI está en tu wallet: puedes elegir una mosca en el mercado.",
       "noWallet": "No se encontró la wallet de esta mosca ahora mismo. Finánciala desde su página.",
       "low": "Quedarían menos de {min} para operar. Elige un paquete más grande.",
