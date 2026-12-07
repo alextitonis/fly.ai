@@ -1,0 +1,4 @@
+pair,first-order types (>=1%),shared first,Jaccard first,Jaccard second (top 30),cosine first,cosine second,shared first-order types
+hot vs cold,15 / 20,2,0.061,0.02,0.094,0.037,"CB1048, v2LN49"
+hot vs VP1m,15 / 26,3,0.079,0.205,0.158,0.136,"CB1048, VP1m+VP2_lvPN1, VP1m+VP2_lvPN2"
+cold vs VP1m,20 / 26,2,0.045,0.021,0.009,0.061,"CB1048, VP5+Z_adPN"

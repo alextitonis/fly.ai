@@ -1,0 +1,5 @@
+group,type,L,R,total,model cell_type,superclass
+hot,TRN_VP2,4,3,7,TRN_VP2,cb_sensory
+cold,TRN_VP3a,3,3,6,TRN_VP3a,cb_sensory
+cold,TRN_VP3b,0,1,1,TRN_VP3b,cb_sensory
+VP1m,TRN_VP1m,5,6,11,TRN_VP1m,cb_sensory
