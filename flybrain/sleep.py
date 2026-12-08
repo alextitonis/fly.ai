@@ -222,6 +222,10 @@ class Sleeper:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        if len(y) != len(X):
+            raise ValueError(f"wake: y has {len(y)} rows for X with {len(X)} rows")
+        if len(ctx) != len(X):
+            raise ValueError(f"wake: context has {len(ctx)} rows for X with {len(X)} rows")
         self._buf.append((X, y, ctx))
 
     # -- use
