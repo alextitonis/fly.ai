@@ -55,6 +55,7 @@ export type Chatter = {
 
 const used = { day: "", n: 0 };
 const cache = new Map<string, { at: number; c: Chatter | null }>();
+const inflight = new Map<string, Promise<Chatter | null>>();
 const STATE = "reads.json";
 let restored: Promise<void> | null = null;
 /** The day's count and the saved reads from before a restart; once. */
@@ -223,7 +224,9 @@ async function ask(name: string, profile: Profile | null, numbers: string, read:
 }
 
 /** The read of `name`: `also` = its other search terms ($ticker, contract), `profile` = its X account if known, `site` = its website as Fly Scan
- *  reads it (awaited with the searches). null: switched off, out of today's reads, or nothing to read. A failed read isn't kept, so the next ask tries again. */
+ *  reads it (awaited with the searches). null: switched off, out of today's reads, or nothing to read. A failed read isn't kept, so the next ask tries again.
+  *  Two asks about the same name at once share one read: the second joins the in-flight promise instead of spending another
+   *  daily read and another paid Apify + model call, and the entry is dropped when the read settles. */
 export async function chatter(name: string, also: string[] = [], profile: Profile | null = null, numbers = "", listed: string | null = null, site: Promise<Site | null> = Promise.resolve(null), now = Date.now(), model = MODEL): Promise<Chatter | null> {
   if (!canRead()) return null;
   await restore();
@@ -231,40 +234,48 @@ export async function chatter(name: string, also: string[] = [], profile: Profil
   const key = `${name}|${own_handle ?? ""}`.toLowerCase();
   const hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return hit.c;
+    const running = inflight.get(key);
+    if (running) return running;
   const day = new Date(now).toISOString().slice(0, 10);
   if (used.day !== day) { used.day = day; used.n = 0; }
   if (used.n >= PER_DAY) return null;
   used.n++;
   void persist();
-  const handle = own_handle ? `@${own_handle}` : null;
-  const strong = [...(handle ? [handle] : []), ...also];
-  const named = weakName(name) && strong.length ? [] : [`"${name}"`];
-  const terms = [...new Set([...named, ...strong])].slice(0, 4).join(" OR ");
-  const notThem = handle ? ` -from:${own_handle}` : "";
-  const extra = handle ? 0 : NO_HANDLE_EXTRA;
-  const until = new Date(now - PAST_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const none = Promise.resolve<Post[]>([]);
-  try {
-    const [own, past, replies, top, latest, trouble, news, web, page] = await Promise.all([
-      handle ? search(`from:${own_handle}`, "Latest", OWN_POSTS) : none,
-      handle ? search(`from:${own_handle} until:${until}`, "Latest", PAST_POSTS) : none,
-      handle ? search(`to:${own_handle}`, "Latest", REPLY_POSTS) : none,
-      search(terms + notThem, "Top", TOP_POSTS + extra), search(terms + notThem, "Latest", LATEST_POSTS + extra / 2),
-      search(`(${terms}) ${TROUBLE}${notThem}`, "Latest", TROUBLE_POSTS + extra / 2),
-      headlines(name).catch(() => []), webRead(name, also).catch(() => ({ text: "", sources: [] as string[] })), site.catch(() => null)]);
-    const seen = new Set<string>();
-    const fresh = (posts: Post[]) => posts.filter((p) => { const k = `${p.author}|${p.text}`; if (seen.has(k) || !relevant(p, name, strong)) return false; seen.add(k); return true; });
-    const others = fresh([...top, ...latest]), hits = fresh(trouble);
-    const any = own.length || others.length || hits.length || replies.length || news.length || web.text;
-    const silent = own.length ? "" : " Their own posts could not be read this time: say that if it matters, and never conclude from it that the team is silent or inactive.";
-    const c = any ? clean(await ask(name, profile, numbers + silent, { own, past, replies, others, trouble: hits, news, web: web.text, site: page }, model), own, [...others, ...hits], news.length,
-      { past, replies, sources: web.sources, siteRead: !!page }, now) : null;
-    cache.set(key, { at: now, c });
-    if (cache.size > 200) cache.delete(cache.keys().next().value as string);
-    await persist();
-    return c;
-  } catch (err) {
-    console.error("chatter failed", (err as Error).message);
-    return null;
-  }
+    const run = async (): Promise<Chatter | null> => {
+        const handle = own_handle ? `@${own_handle}` : null;
+    const strong = [...(handle ? [handle] : []), ...also];
+    const named = weakName(name) && strong.length ? [] : [`"${name}"`];
+    const terms = [...new Set([...named, ...strong])].slice(0, 4).join(" OR ");
+    const notThem = handle ? ` -from:${own_handle}` : "";
+    const extra = handle ? 0 : NO_HANDLE_EXTRA;
+    const until = new Date(now - PAST_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const none = Promise.resolve<Post[]>([]);
+    try {
+      const [own, past, replies, top, latest, trouble, news, web, page] = await Promise.all([
+        handle ? search(`from:${own_handle}`, "Latest", OWN_POSTS) : none,
+        handle ? search(`from:${own_handle} until:${until}`, "Latest", PAST_POSTS) : none,
+        handle ? search(`to:${own_handle}`, "Latest", REPLY_POSTS) : none,
+        search(terms + notThem, "Top", TOP_POSTS + extra), search(terms + notThem, "Latest", LATEST_POSTS + extra / 2),
+        search(`(${terms}) ${TROUBLE}${notThem}`, "Latest", TROUBLE_POSTS + extra / 2),
+        headlines(name).catch(() => []), webRead(name, also).catch(() => ({ text: "", sources: [] as string[] })), site.catch(() => null)]);
+      const seen = new Set<string>();
+      const fresh = (posts: Post[]) => posts.filter((p) => { const k = `${p.author}|${p.text}`; if (seen.has(k) || !relevant(p, name, strong)) return false; seen.add(k); return true; });
+      const others = fresh([...top, ...latest]), hits = fresh(trouble);
+      const any = own.length || others.length || hits.length || replies.length || news.length || web.text;
+      const silent = own.length ? "" : " Their own posts could not be read this time: say that if it matters, and never conclude from it that the team is silent or inactive.";
+      const c = any ? clean(await ask(name, profile, numbers + silent, { own, past, replies, others, trouble: hits, news, web: web.text, site: page }, model), own, [...others, ...hits], news.length,
+        { past, replies, sources: web.sources, siteRead: !!page }, now) : null;
+      cache.set(key, { at: now, c });
+      if (cache.size > 200) cache.delete(cache.keys().next().value as string);
+      await persist();
+      return c;
+    } catch (err) {
+      console.error("chatter failed", (err as Error).message);
+      return null;
+    }
+    };
+    const p = run();
+    inflight.set(key, p);
+    void p.finally(() => { if (inflight.get(key) === p) inflight.delete(key); });
+    return p;
 }
