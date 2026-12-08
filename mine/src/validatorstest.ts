@@ -438,6 +438,9 @@ try {
     await pg.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei, wallets)
       values (601, ?, '[]'::jsonb, ?, '{}', '0x', '0x', ?, '0', ?::text::jsonb)`, day - 3, `0x${"0".repeat(64)}`, `0x${"1".repeat(64)}`,
       JSON.stringify(walletSet([O6, W6, GONE])));
+        // a version 1 day between the signed day and today must not hide the dropped wallet
+        await pg.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei, wallets)
+              values (601, ?, '[]'::jsonb, ?, '{}', '0x', '0x', ?, '0', null)`, day - 1, `0x${"0".repeat(64)}`, `0x${"1".repeat(64)}`);
     const ok6 = await call2("/api/validate/agents/601/days", "", day6);
     const b6 = await pg.one<{ bond_wei: string; bonds_posted: number }>("select bond_wei, bonds_posted from mine.outside_agents where agent_id = 601");
     check("the first day posts the bond from the owner's balance", ok6.status === 200 && b6?.bond_wei === BOND.toString() && b6.bonds_posted === 1
