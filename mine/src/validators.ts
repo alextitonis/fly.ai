@@ -119,7 +119,7 @@ export function reportJson(r: {
   agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; messageHash: string;
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
   completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[];
-    removedWallets?: string[] | null };
+    removedWallets?: string[] | null; unsignedWallets?: string[] | null; disputed?: string[] | null };
   validation: { status: string; reason: string | null };
 }): string {
   const c = r.completeness;
@@ -131,7 +131,9 @@ export function reportJson(r: {
     completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
       evidence: c.evidence, missing: sortedUnique(c.missing),
       // ERC-8547: wallets in the previous attested day's signed set missing from this day's (null: a day has none)
-      removedWallets: c.removedWallets ? sortedUnique(c.removedWallets) : null } : null,
+      removedWallets: c.removedWallets ? sortedUnique(c.removedWallets) : null,
+      // with a signed set: wallets only the classical records name, and their unlogged actions (null: no signed set)
+      unsignedWallets: c.unsignedWallets ? sortedUnique(c.unsignedWallets) : null, disputed: c.disputed ? sortedUnique(c.disputed) : null } : null,
     validation: { status: r.validation.status, reason: r.validation.reason },
   });
 }
@@ -465,19 +467,33 @@ export function createValidate(d: {
     // the day's wallet set (ERC-8547): the registry's record plus the set the agent signed; a later edit never shrinks it
     const wallets = walletSet([...(b.wallets ?? []), ...(b.signed_wallets ?? [])]);
     if (!d.activity || !wallets.length) return;
-    const got = await d.activity(wallets, day);
+    // With a signed set, the signed set is authoritative over which wallets are the agent's (ERC-8547, 12-08, after a
+    // LinkedIn review): a wallet only the registry/file names is a classical record disagreeing with the post-quantum
+    // one, so its unlogged actions are "disputed", reported apart, and never make completeness false on their own.
+    const signed = b.signed_wallets ? walletSet(b.signed_wallets) : null;
+    const unsigned = signed ? wallets.filter((w) => !signed.includes(w)) : null;
+    const read = async (ws: string[]) => {
+      if (!ws.length) return { sent: [] as string[], contracts: [] as string[] };
+      const got = await d.activity!(ws, day);
+      if (!got) return null;
+      return Array.isArray(got) ? { sent: got, contracts: [] as string[] } : got;
+    };
+    const own = await read(signed ?? wallets);
+    const other = unsigned ? await read(unsigned) : { sent: [] as string[], contracts: [] as string[] };
     // a wallet with code (a Safe, a 4337 account, a 7702-delegated address) acts in transactions others send, which this
     // source can't attribute yet: its evidence is "partial", so nothing missing reads "unknown", never "true" (ERC-8547)
-    const sent = Array.isArray(got) ? got : got?.sent ?? null;
-    const contracts = Array.isArray(got) || !got ? [] : got.contracts.map((w) => w.toLowerCase()).sort();
+    const sent = own && other ? [...own.sent, ...other.sent] : null;
+    const contracts = own && other ? [...new Set([...own.contracts, ...other.contracts].map((w) => w.toLowerCase()))].sort() : [];
     const logged = new Set(b.trades.map((l) => (l.split("|")[6] ?? "").toLowerCase()));
-    const missing = sent ? [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
+    const missing = own ? [...new Set(own.sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
+    const disputed = other && unsigned ? [...new Set(other.sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h) && !missing.includes(h)) : [];
     // wallets the agent signed for its previous sent day and dropped from this one: reported, never silently missed
     const prev = await d.pg.one<{ wallets: string[] | null }>(
       "select wallets from mine.agent_days where agent_id = ? and day < ? and wallets is not null order by day desc limit 1", agent, day);
     const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
     const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
-      wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[], removed_wallets: removed };
+      wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[], removed_wallets: removed,
+      unsigned_wallets: unsigned, ...(unsigned ? { disputed: disputed.length, disputed_all: disputed.slice(0, 1000) } : {}) };
     const row = sent
       ? { ...scope, evidence: contracts.length ? "partial" : "available", ...(contracts.length ? { contract_wallets: contracts } : {}), missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
       : { ...scope, evidence: "unavailable" };
@@ -846,7 +862,8 @@ export function createValidate(d: {
       completeness: completenessChecked(t?.incomplete)
         ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0,
             evidence: t!.incomplete.evidence ?? "available", contract_wallets: t!.incomplete.contract_wallets ?? [],
-            removed_wallets: t!.incomplete.removed_wallets ?? null } : null,
+            removed_wallets: t!.incomplete.removed_wallets ?? null, unsigned_wallets: t!.incomplete.unsigned_wallets ?? null,
+            disputed: t!.incomplete.disputed ?? null } : null,
       key_now: keyNow,
       report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
       ...top,
@@ -876,13 +893,14 @@ export function createValidate(d: {
       fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), messageHash: hex(keccak_256(new TextEncoder().encode(b.message))),
       results: {
         integrity: integrity ? "true" : "false",
-        completeness: checked ? (c.missing > 0 ? "false" : c.evidence === "partial" ? "unknown" : "true") : "unknown",
+        completeness: checked ? (c.missing > 0 ? "false" : c.evidence === "partial" || c.disputed > 0 ? "unknown" : "true") : "unknown",
         historicalAttribution: "unknown", actionTimeAuthority: "unknown", anchorTimeAuthority: "unknown",
         currentAuthority: keyNow ? (keyNow.toLowerCase() === b.public_key.toLowerCase() ? "true" : "false") : "unknown",
       },
       // every check this server runs is the one kind (rows from before 12-07 named it in words)
       completeness: c && c.source ? { source: COMPLETENESS_SOURCE, from: c.from, to: c.to, wallets: c.wallets ?? [], rules: c.rules, exclusions: c.exclusions ?? [],
-        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [], removedWallets: c.removed_wallets ?? null } : null,
+        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [], removedWallets: c.removed_wallets ?? null,
+        unsignedWallets: c.unsigned_wallets ?? null, disputed: c.unsigned_wallets ? c.disputed_all ?? [] : null } : null,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };

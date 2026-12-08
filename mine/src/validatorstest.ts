@@ -415,7 +415,7 @@ try {
     const O6 = "0x00000000000000000000000000000000000000D6", W6 = "0x00000000000000000000000000000000000000E6";
     const O7 = "0x00000000000000000000000000000000000000D7", O8 = "0x00000000000000000000000000000000000000D8";
     const A6 = ml_dsa65.keygen(new Uint8Array(32).fill(6)), A7 = ml_dsa65.keygen(new Uint8Array(32).fill(7)), A8 = ml_dsa65.keygen(new Uint8Array(32).fill(8));
-    const OWN_TX = `0x${"6".repeat(64)}`, SMART_TX = `0x${"5".repeat(64)}`, FOREIGN_TX = `0x${"4".repeat(64)}`, LEFT_OUT = `0x${"3".repeat(64)}`;
+    const OWN_TX = `0x${"6".repeat(64)}`, SMART_TX = `0x${"5".repeat(64)}`, FOREIGN_TX = `0x${"4".repeat(64)}`, LEFT_OUT = `0x${"3".repeat(64)}`, DISPUTED_TX = `0x${"d".repeat(64)}`;
     const MULTI = "0x00000000000000000000000000000000000000F6";
     const files2: Record<string, any> = {
       "https://agents.example/601.json": { quantum: { alg: "ML-DSA-65", publicKey: hex(A6.publicKey), wallets: [MULTI, "nope"] } },
@@ -457,7 +457,8 @@ try {
         return true;
       } },
       session: async () => signedIn,
-      activity: async (ws, _dd) => (ws.includes(W6.toLowerCase()) ? [OWN_TX, LEFT_OUT] : []),
+      // W6 is signed by 601; MULTI is only in its agent file: its unlogged transfer is "disputed", not "missing"
+      activity: async (ws, _dd) => [...(ws.includes(W6.toLowerCase()) ? [OWN_TX, LEFT_OUT] : []), ...(ws.includes(MULTI.toLowerCase()) ? [DISPUTED_TX] : [])],
       reputation: "0x8004baa17c55a88189ae136b182e5fda19de9b63", publicUrl: "https://mine.example",
       anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async () => `0x${"0".repeat(64)}`, walletOfValidator: async () => null,
         send: async (to, data) => { feedback.push({ to, data }); return `0x${"8".repeat(64)}`; } },
@@ -542,6 +543,9 @@ try {
     const rep6 = JSON.parse((await v2.report("agent", 601, day)).body);
     check("the report names the wallet the agent stopped signing (removedWallets)", JSON.stringify(rep6.completeness?.removedWallets) === JSON.stringify([GONE]),
       JSON.stringify(rep6.completeness));
+    check("a wallet only the agent file names: listed in unsignedWallets, its unlogged transfer disputed, not missing",
+      JSON.stringify(rep6.completeness?.unsignedWallets) === JSON.stringify([MULTI.toLowerCase()]) && JSON.stringify(rep6.completeness?.disputed) === JSON.stringify([DISPUTED_TX])
+      && JSON.stringify(rep6.completeness?.missing) === JSON.stringify([LEFT_OUT]) && rep6.results.completeness === "false", JSON.stringify(rep6.completeness));
 
     // 603: a second signed log for the same day is proof: the bond goes to the wallet that sent it
     const other = agentDay(603, D, [`${at(day, 6)}|NVDA|buy|9|90|10|order:2|x`], A8.secretKey);
