@@ -4,7 +4,7 @@
 // (src/deskfeed.ts), which follows how 🟢, 🟡 and 🔴 do. Its verdicts go into !track's log too. Posts nothing to Discord:
 // whether its 🟢 picks are worth calling is what the desk's report (flytrade/desk/verdictreport.py) is for.
 import { alphaChain } from "./alpha.ts";
-import { desk } from "./data.ts";
+import { desk, type Found } from "./data.ts";
 import { deskFeedOn, toDesk } from "./deskfeed.ts";
 import { gather, grade } from "./research.ts";
 import { load, save } from "./store.ts";
@@ -19,11 +19,21 @@ type Candidate = { key: string; ca: string };
 
 /** The desk's newest tokens, not looked at this week, newest first. */
 export function candidates(d: Awaited<ReturnType<typeof desk>> | null, seen: Record<string, number>, now = Date.now()): Candidate[] {
-  const out: Candidate[] = [];
-  for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token });
-  for (const t of d?.alpha?.fomo?.tokens ?? []) if (t.token) out.push({ key: `robinhood:${t.token.toLowerCase()}`, ca: t.token });
-  const keys = new Set<string>();
-  return out.filter((c) => !keys.has(c.key) && keys.add(c.key) && now - (seen[c.key] ?? 0) >= AGAIN_MS);
+    const out: Candidate[] = [];
+  
+    // The desk feed's alpha.found entries are cast, not validated (data.ts):
+    // one entry missing token or symbol — or a null entry — must not kill the
+    // whole run. Filter first: the sort below dereferences .at too. The fomo
+    // loop already guards on t.token; found gets the same treatment.
+    const found = [...(d?.alpha?.found ?? [])].filter(
+          (f): f is Found => typeof f?.token === "string" && typeof f?.symbol === "string",
+        );
+    for (const f of found.sort((x, y) => y.at - x.at)) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token });
+  
+    for (const t of d?.alpha?.fomo?.tokens ?? []) if (t.token) out.push({ key: `robinhood:${t.token.toLowerCase()}`, ca: t.token });
+  
+    const keys = new Set<string>();
+    return out.filter((c) => !keys.has(c.key) && keys.add(c.key) && now - (seen[c.key] ?? 0) >= AGAIN_MS);
 }
 
 async function run(): Promise<void> {
