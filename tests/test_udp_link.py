@@ -184,6 +184,28 @@ def test_udp_due_time_uses_sender_timestamp() -> None:
         assert b.receive() == [{"id": 0, "tag": "sender-ts"}]
 
 
+def test_udp_delayed_message_past_max_age_is_dropped(monkeypatch) -> None:
+    """A delay that pushes delivery past max_age drops the message instead of delivering it stale (#209).
+
+    Verified red on the untouched base: the packet was delivered at t=20.0 even though it was
+    10 s old against max_age=5.0 (the age check only ran on receipt, at t=10.0).
+    Mocked socket: no multicast traffic is needed.
+    """
+    packet = json.dumps({"v": PROTOCOL_VERSION, "origin": "d0", "t": 10.0, "msg": {"id": 0}}).encode()
+    sock = Mock()
+    sock.getsockname.return_value = ("127.0.0.1", 47771)
+    sock.recvfrom.side_effect = [(packet, None), BlockingIOError(), BlockingIOError()]
+    monkeypatch.setattr(socket, "socket", Mock(return_value=sock))
+
+    clk = [10.0]
+    with UdpLink(origin="d1", clock=lambda: clk[0], max_age=5.0, delay=10.0) as link:
+        assert link.receive() == []  # queued, not due yet
+        clk[0] = 20.0
+        assert link.receive() == []
+        assert link.age_dropped == 1
+        assert link.received == 0
+
+
 def test_udp_reach_drops_out_of_range_messages() -> None:
     port = pick_free_udp_port()
     pos_a = [0.0, 0.0]
