@@ -4813,6 +4813,11 @@ const flyChat = createFlyChat({
   holdFlyai: Number(process.env.VAULT_HOLD_FLYAI ?? "200000"),
   dailyUsd: Number(process.env.FLYCHAT_DAILY_USD ?? "1"),
   rpc: CLAIMS.rpc,                                   // checking a chat pack's burn
+  // "show me your proof" (2026-12-08): the fly's signed day with its proofs, as the public day view has it
+  proof: async (fly, day) => {
+    const n = Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+    return Number.isSafeInteger(n) ? validate.dayView("fly", fly, n).catch(() => null) : null;
+  },
 });
 if (USER) flyChat.start();
 // the Fly Pet Coach pass (src/coachpass.ts, flytrade/COACH-PLAN.md): USDG or $FLYAI checked on chain, stakers pay less
