@@ -122,7 +122,7 @@ export async function launchesBy(creator: string, skip: string, now = Date.now()
   }
   const others = seen.filter((s) => s.token !== skip.toLowerCase()).sort((a, b) => b.block - a.block);
   const week = head - (7 * DAY / 1000) / 0.105;     // Robinhood's block time (memegate.py)
-  const pairs: any[] = others.length ? await json(`https://api.dexscreener.com/tokens/v1/robinhood/${others.slice(0, 30).map((s) => s.token).join(",")}`).catch(() => []) : [];
+  const pairs: any[] = others.length ? await json(`https://api.dexscreener.com/tokens/v1/robinhood/${others.slice(0, 30).map((s) => s.token).join(",")}`) : [];   // a failed read throws to the caller, which leaves the creator check out instead of calling every launch dead (#316)
   const now_ = new Map<string, PastLaunch>();
   for (const p of pairs) {
     const ca = String(p.baseToken?.address ?? "").toLowerCase();
