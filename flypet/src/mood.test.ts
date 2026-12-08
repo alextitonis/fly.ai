@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { moneyMoves } from "./mood.ts";
 import { LANGS, STRINGS, detectLang, setLang, t, type Lang } from "./i18n.ts";
 import { NO_SEEN, PACE_PX, dayMood, paceTarget, readFlies, readPrice, tradeReaction, type Fly, type Trade } from "./mood.ts";
+import { prefs } from "./store.ts";
 
 const trade = (at: number, side: string, pnl: number | null = null, usd = 5): Trade => ({ at, symbol: "ANY.300a", side, usd, tx: null, pnl_pct: pnl });
 const fly = (trades: Trade[], profit = 0, value = 100, id = 318): Fly => ({ id, funded: true, value, profit, profit_pct: 0, profit_24h: 0, profit_7d: 0, active: true, trades });
@@ -133,6 +134,33 @@ setLang("en");
   assert.deepEqual(next.reactions.map((r) => r.text), ["money out: $5.00"]);
   assert.equal(next.last, 100);
   assert.equal(moneyMoves(next.last, next.lastKeys, withDraw, true).reactions.length, 0);
+}
+
+// a shape-corrupt saved flies list falls back to "all flies" instead of breaking the wallet-fly
+// follow in pet.ts (p.flies.includes throws on every poll until prefs are cleared)
+{
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, String(v)); },
+    removeItem: (k: string) => { mem.delete(k); },
+    clear: () => { mem.clear(); },
+    key: (i: number) => [...mem.keys()][i] ?? null,
+    get length() { return mem.size; },
+  };
+  mem.set("prefs", JSON.stringify({ flies: 5 }));
+  assert.equal(prefs().flies, null);
+  mem.set("prefs", JSON.stringify({ flies: "1,2" }));
+  assert.equal(prefs().flies, null);
+  mem.set("prefs", JSON.stringify({ flies: { a: 1 } }));
+  assert.equal(prefs().flies, null);
+  mem.set("prefs", JSON.stringify({ flies: true }));
+  assert.equal(prefs().flies, null);
+  // the normal round-trip still works, and no saved choice means all flies
+  mem.set("prefs", JSON.stringify({ flies: [1, 2] }));
+  assert.deepEqual(prefs().flies, [1, 2]);
+  mem.set("prefs", JSON.stringify({}));
+  assert.equal(prefs().flies, null);
 }
 
 console.log("all passed");

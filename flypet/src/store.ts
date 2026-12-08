@@ -44,6 +44,9 @@ export function prefs(): Prefs {
   let had = true;
   try { had = localStorage.getItem("prefs") != null; } catch { /* private window */ }
   const p = load("prefs", DEFAULTS());
+  // a shape-corrupt saved flies list is not an array, so the wallet-fly follow in pet.ts
+  // (p.flies.includes) throws on every poll until prefs are cleared: fall back to all flies
+  if (p.flies != null && !Array.isArray(p.flies)) p.flies = null;
   if (!had) save("prefs", p);    // born once
   return p;
 }
@@ -164,7 +167,10 @@ export const COACH_SERVER: string = (import.meta.env?.VITE_FLYPET_COACH as strin
 export interface CoachMe { wallet: string; pass: boolean; open: boolean; free_left: number | null; watch_ok: boolean }
 export interface CoachAnswer { say: string | null; options?: { text: string; why: string; p: number | null }[]; by?: string | null;
   game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string }
-export class CoachRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
+export class CoachRefused extends Error {
+  status: number;
+  constructor(msg: string, status: number) { super(msg); this.status = status; }
+}
 async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const token = prefs().petToken;
   if (!token) throw new SignedOut("signed out");
