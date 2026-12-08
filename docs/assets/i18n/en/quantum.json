@@ -56,7 +56,7 @@
   },
   "honest": {
     "h": "What it doesn't do",
-    "p1": "This isn't a \"quantum-proof wallet\". Your wallet, your flies and your agent identity still use ECDSA keys, like every wallet on the chain. The vault adds a second key that has to sign too, and the logs make the record impossible to change quietly. Neither changes how your wallet itself is protected."
+    "p1": "This doesn't protect your whole wallet from quantum computers. Your wallet, your flies and your agent identity still use ECDSA keys, like every wallet on the chain. The vault adds a second key that has to sign too, and the logs make the record impossible to change quietly. Neither changes how your wallet itself is protected."
   },
   "contracts": {
     "h": "Contracts",

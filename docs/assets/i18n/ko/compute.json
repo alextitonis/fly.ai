@@ -155,7 +155,8 @@
     "registeredSignersValue": "하루를 앵커링하려면 {q}명 필요, 현재 {n}명",
     "registerValidator": "검증자로 등록",
     "gettingGas": "등록용 무료 가스를 보내는 중…",
-    "noFreeGas": "아직 무료 가스를 받을 수 없습니다: {why}. 지금 등록하려면 Robinhood Chain에 ETH를 조금 넣으세요."
+    "noFreeGas": "아직 무료 가스를 받을 수 없습니다: {why}. 지금 등록하려면 Robinhood Chain에 ETH를 조금 넣으세요.",
+    "petKey": "Fly Pet의 서명 키입니다. 여기서 지갑으로 등록하면 펫이 채굴하는 동안 매일 루트에 서명합니다."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai 컴퓨트 · 컴퓨트 구매",

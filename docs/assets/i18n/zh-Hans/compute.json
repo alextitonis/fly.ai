@@ -155,7 +155,8 @@
     "registeredSignersValue": "锚定一天需要 {q} 个，现有 {n} 个",
     "registerValidator": "注册为验证者",
     "gettingGas": "正在发送免费 gas 用于注册…",
-    "noFreeGas": "暂时没有免费 gas：{why}。在 Robinhood Chain 上加一点 ETH 即可现在注册。"
+    "noFreeGas": "暂时没有免费 gas：{why}。在 Robinhood Chain 上加一点 ETH 即可现在注册。",
+    "petKey": "这是你的 Fly Pet 的签名密钥。在这里用你的钱包注册后，宠物挖矿时会签署每日根。"
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai 算力 · 购买算力",

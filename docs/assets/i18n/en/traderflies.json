@@ -3350,7 +3350,7 @@
     "stats": "{flyai} $FLYAI locked by {wallets} wallets",
     "how": {
       "1t": "1. Make your quantum phrase",
-      "1": "24 words, made in your browser. They never leave it: not even we see them.",
+      "1": "24 words, made in your browser. They never leave it, so not even we can see them.",
       "2t": "2. Lock your tokens",
       "2": "$FLYAI first (it counts toward your holding at once, and as staked after 7 days), then anything else once you have 200k $FLYAI in the vault.",
       "3t": "3. Take out with both keys",
@@ -3359,7 +3359,7 @@
     "honest": {
       "title": "What this protects, and what it doesn't",
       "does": "Protected: everything inside the vault. To take it out, the contract checks your wallet AND a hash-based one-time signature from your quantum phrase, and each key signs only once.",
-      "doesnt": "Not protected: anything outside the vault. Your wallet's normal balance is exactly as safe as it is today. No vault makes a whole wallet quantum-proof.",
+      "doesnt": "Not protected: anything outside the vault. Your wallet's normal balance is exactly as safe as it is today. No vault protects a whole wallet from quantum computers.",
       "tech": "How: Winternitz one-time signatures over keccak256 (the scheme inside XMSS/LMS, NIST SP 800-208). If you lose your phrase, your wallet can install a new one after 30 days; your phrase cancels that at any time.",
       "upgrade": "Upgrades: like all our contracts the vault can be upgraded, but only through a public 30-day timelock. Any change shows on chain 30 days before it can take effect, so you can take everything out first."
     },

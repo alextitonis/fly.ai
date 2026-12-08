@@ -155,7 +155,8 @@
     "registeredSignersValue": "bir günü sabitlemek için {q} gerekli, {n} var",
     "registerValidator": "Doğrulayıcı olarak kaydol",
     "gettingGas": "Kayıt için ücretsiz gas gönderiliyor…",
-    "noFreeGas": "Henüz ücretsiz gas yok: {why}. Şimdi kaydolmak için Robinhood Chain'e biraz ETH ekle."
+    "noFreeGas": "Henüz ücretsiz gas yok: {why}. Şimdi kaydolmak için Robinhood Chain'e biraz ETH ekle.",
+    "petKey": "Bu, Fly Pet'inin imza anahtarı. Burada cüzdanınla kaydet; evcil hayvan madencilik yaparken günlük kökleri imzalar."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · hesaplama satın al",

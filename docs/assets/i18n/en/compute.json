@@ -155,7 +155,8 @@
     "registeredSignersValue": "{n} of {q} needed to anchor a day",
     "registerValidator": "Register as validator",
     "gettingGas": "Sending you free gas for registering…",
-    "noFreeGas": "No free gas yet: {why}. Add a little ETH on Robinhood Chain to register now."
+    "noFreeGas": "No free gas yet: {why}. Add a little ETH on Robinhood Chain to register now.",
+    "petKey": "This is your Fly Pet's signing key. Register it with your wallet here, and the pet signs day roots while it mines."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · buy compute",

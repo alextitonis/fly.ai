@@ -3359,7 +3359,7 @@
     "honest": {
       "title": "Qué protege y qué no",
       "does": "Protegido: todo lo que está dentro de la bóveda. Para sacarlo, el contrato comprueba tu wallet Y una firma de un solo uso basada en hashes de tu frase cuántica, y cada clave firma una sola vez.",
-      "doesnt": "No protegido: lo que está fuera de la bóveda. El saldo normal de tu wallet está igual de seguro que hoy. Ninguna bóveda hace que una wallet entera sea a prueba de ordenadores cuánticos.",
+      "doesnt": "No protegido: lo que está fuera de la bóveda. El saldo normal de tu wallet está igual de seguro que hoy. Ninguna bóveda protege una wallet entera frente a los ordenadores cuánticos.",
       "tech": "Cómo: firmas de un solo uso de Winternitz sobre keccak256 (el esquema de XMSS/LMS, NIST SP 800-208). Si pierdes la frase, tu wallet puede instalar una nueva tras 30 días; tu frase puede cancelarlo en cualquier momento.",
       "upgrade": "Actualizaciones: como todos nuestros contratos, la bóveda se puede actualizar, pero solo mediante un timelock público de 30 días. Cualquier cambio aparece en la cadena 30 días antes de aplicarse, así que puedes sacarlo todo antes."
     },

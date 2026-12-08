@@ -382,6 +382,15 @@ async function rhCall(to: string, data: string): Promise<string> {
   return r.result;
 }
 let vContract: string | null = null;
+// ?key=0x... (from Fly Pet's settings, 2026-12-08): register THAT key, the pet's miner's signing key, from this browser's
+// wallet. The pet can't send a wallet transaction itself; its key never leaves the pet, only its address comes here.
+const linkedKey = (() => {
+  const k = new URLSearchParams(location.search).get("key")?.toLowerCase() ?? "";
+  return /^0x[0-9a-f]{40}$/.test(k) ? k : null;
+})();
+async function signingKey(): Promise<{ address: string } | null> {
+  return linkedKey ? { address: linkedKey } : validatorKey();
+}
 async function refreshValidator(): Promise<void> {
   const st = await api(API, "/api/validate/stats", null).catch(() => null);
   if (!st) return;
@@ -396,9 +405,14 @@ async function refreshValidator(): Promise<void> {
   vRewards = st.rewards ?? null;
   // what a validator earns (2026-12-08): shown so registering isn't an invisible extra
   if (vRewards) $("v-rewards").textContent = t("compute.index.validatorRewards", { check: num(vRewards.check_points), sign: num(vRewards.sign_points), xp: num(vRewards.register_xp) });
-  const key = await validatorKey();
+  const key = await signingKey();
   if (!key) return;
   $("v-row").hidden = false;   // next to Start mining (the user, 12-08: registering was too far down the page)
+  if (linkedKey && !$("v-note").dataset.linked) {
+    $("v-note").dataset.linked = "1";
+    $("v-note").textContent = t("compute.index.petKey");
+    $("v-row").scrollIntoView({ block: "center" });
+  }
   $("v-key").textContent = shortAddress(key.address);
   if (!vContract) return;
   const registered = BigInt(await rhCall(vContract, SEL.isValidator + addrWord(key.address)).catch(() => "0x0")) === 1n;
@@ -446,7 +460,7 @@ async function gasToRegister(wallet: string): Promise<boolean> {
 $("v-register").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("v-register");
   try {
-    const key = await validatorKey();
+    const key = await signingKey();
     const wallet = vContract && key ? await requireWallet() : null;
     if (!vContract || !key || !wallet) return;
     btn.disabled = true;
