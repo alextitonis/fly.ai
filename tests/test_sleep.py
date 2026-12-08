@@ -128,6 +128,24 @@ def test_gate_accepts_a_recent_improvement_on_a_small_holdout():
     np.testing.assert_allclose(s.predict(X[-5:]), 10)
 
 
+def test_wake_rejects_mismatched_y():
+    # X 4 rows with y length 3 used to be buffered and die deep inside sleep()
+    # with a bare IndexError; wake() must refuse it up front and buffer nothing.
+    s = Sleeper(RidgeHeads(1e-2))
+    with pytest.raises(ValueError, match="y has 3 rows but X has 4 rows"):
+        s.wake(np.zeros((4, D)), np.zeros(3))
+    assert s._buf == []
+
+
+def test_wake_rejects_mismatched_context():
+    # 3 context labels for 4 rows used to be buffered and die inside sleep()
+    # with a broadcast ValueError; wake() must refuse it up front and buffer nothing.
+    s = Sleeper(RidgeHeads(1e-2))
+    with pytest.raises(ValueError, match="context has 3 labels but X has 4 rows"):
+        s.wake(np.zeros((4, D)), np.zeros(4), ["a", "b", "c"])
+    assert s._buf == []
+
+
 def test_a_day_with_no_examples_is_nothing_learned_not_a_crash():
     # zero rows used to die in fit_ridge (LinAlgError: Singular matrix),
     # on the first night and on a later night alike.
