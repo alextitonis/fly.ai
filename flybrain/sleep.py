@@ -222,8 +222,11 @@ class Sleeper:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
-        if len(y) != len(X):
-            raise ValueError(f"wake: y has {len(y)} rows but X has {len(X)} rows")
+        # A scalar y is a 0-d array, so len(y) would raise TypeError instead of
+        # the named-length ValueError below; count it as a single row.
+        n_y = y.shape[0] if y.ndim else 1
+        if n_y != len(X):
+            raise ValueError(f"wake: y has {n_y} rows but X has {len(X)} rows")
         if len(ctx) != len(X):
             raise ValueError(f"wake: context has {len(ctx)} labels but X has {len(X)} rows")
         self._buf.append((X, y, ctx))
