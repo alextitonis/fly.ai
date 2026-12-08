@@ -108,8 +108,11 @@ async function webRead(name: string, also: string[]): Promise<{ text: string; so
   return { text: String(m?.content ?? "").replace(/https?:\/\/\S+/g, "").slice(0, 3000), sources: [...new Set<string>(hosts)].slice(0, 6) };
 }
 
+/** Median of sorted-or-not numbers; an even count is the mean of the two middle values, as in track.ts (#319). */
+const medianOf = (values: number[]) => { const s = [...values].sort((a, b) => a - b); const mid = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2) : null; };
+
 /** Median likes. */
-const medianLikes = (posts: Post[]) => { const l = posts.map((p) => p.likes).sort((a, b) => a - b); return l.length ? l[Math.floor(l.length / 2)]! : null; };
+const medianLikes = (posts: Post[]) => medianOf(posts.map((p) => p.likes));
 
 /** A short or common name finds everything ("AI"): with a ticker, handle or contract to search for, the name alone isn't enough. */
 const weakName = (name: string) => name.trim().length <= 5 || /^(the |token|coin|ai\b|fly\b)/i.test(name.trim());
@@ -198,7 +201,7 @@ export function clean(raw: any, own: Post[], others: Post[], headlineCount: numb
     story: ["strong", "some", "weak", "none"].includes(raw?.story) ? raw.story : "none", engagement: clip(raw?.engagement, 300), read: clip(raw?.read, 400),
     bull: items(raw?.bull), bear: items(raw?.bear), green: items(raw?.green, 4), yellow: items(raw?.yellow, 4), red: items(raw?.red, 4), watch: items(raw?.watch, 4),
     warnings: items(raw?.warnings), fud: items(raw?.fud), shills: items(raw?.shills), quotes,
-    ownLikes: likes.length ? { median: likes[Math.floor(likes.length / 2)]!, top: likes[likes.length - 1]! } : null, ...signals([...others, ...replies], now) };
+    ownLikes: likes.length ? { median: medianOf(likes)!, top: likes[likes.length - 1]! } : null, ...signals([...others, ...replies], now) };
 }
 
 const line = (p: Post) => `@${p.author} (${p.followers ?? "?"} followers, ${p.likes} likes, ${p.replies} replies, ${p.views} views, ${p.at ?? "?"}): ${p.text}`;
