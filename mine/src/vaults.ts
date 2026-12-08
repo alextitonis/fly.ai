@@ -27,7 +27,7 @@
  *   of FLYAI from the granter into the fly's wallet and asks the desk to lock it for PROMO_HOLD_DAYS (kind promo_grant).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg, Q } from "./pg.ts";
+import { lockWallet, type Pg, type Q } from "./pg.ts";
 import { rpc } from "./orders.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -376,12 +376,17 @@ export function createVaults(d: VaultsDeps) {
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can sell its positions");
     if (led.closing) throw new HttpError(409, "this fly was sold: its positions are being closed already");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind = 'sell'
-      and status in ('new', 'doing') and params->>'symbol' = ?`, wallet, chain, symbol);
-    if (open) throw new HttpError(409, `a sale of ${symbol} is already on its way`);
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'sell', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ symbol, pct }));
-    return { id: row!.id, status: "new" };
+    // the guard and the insert run in one transaction under the wallet's lock, so two sales of the same token at
+    // once cannot both pass the guard before either insert lands (follow-up to #309: the same check-then-insert
+    // hole, in the per-symbol guard)
+    const row = await pg.tx(async (q) => {
+      const open = await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind = 'sell'
+        and status in ('new', 'doing') and params->>'symbol' = ?`, wallet, chain, symbol);
+      if (open) throw new HttpError(409, `a sale of ${symbol} is already on its way`);
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, ?, 'sell', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ symbol, pct })))!;
+    }, lockWallet(wallet));
+    return { id: row.id, status: "new" };
   }
 
   async function move(req: IncomingMessage, wallet: string, body: any) {
@@ -556,12 +561,17 @@ export function createVaults(d: VaultsDeps) {
       // (no in / out: the fly moves its Perps money itself, by its rule - the user, 2026-11-03)
       throw new HttpError(400, "action is on, set, off or close");
     }
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
-      and kind like 'perp\\_%' and status in ('new', 'doing')`, wallet);
-    if (open) throw new HttpError(409, "a Perps request is already on its way");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params));
-    return { id: row!.id, status: "new" };
+    // the guard and the insert run in one transaction under the wallet's lock, so two Perps asks at once cannot
+    // both pass the guard before either insert lands (follow-up to #309: the same check-then-insert hole, in the
+    // per-kind guard)
+    const row = await pg.tx(async (q) => {
+      const open = await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
+        and kind like 'perp\\_%' and status in ('new', 'doing')`, wallet);
+      if (open) throw new HttpError(409, "a Perps request is already on its way");
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
+    return { id: row.id, status: "new" };
   }
 
   /**

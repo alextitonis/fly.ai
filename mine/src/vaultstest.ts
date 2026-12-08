@@ -265,6 +265,17 @@ try {
   check("Perps: a turn-on request for the desk", pon.status === 200 && pr.kind === "perp_on", JSON.stringify(pr));
   check("Perps: one at a time", (await api(`/api/vaults/${W3}/perps`, b, { action: "set", markets: "both" })).status === 409);
   await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", pon.json.id);
+  // two Perps asks at once: the check and the insert are one transaction under the wallet's lock, so the second
+  // waits and then sees the first, instead of both sailing past the check before either insert lands (follow-up
+  // to #309: the same check-then-insert hole, in the per-kind guard)
+  const [pp1, pp2] = await Promise.all([
+    api(`/api/vaults/${W3}/perps`, b, { action: "set", markets: "both" }),
+    api(`/api/vaults/${W3}/perps`, b, { action: "set", markets: "crypto" }),
+  ]);
+  check("two Perps requests at once: one lands, one is refused",
+    [pp1.status, pp2.status].sort().join(",") === "200,409", JSON.stringify([pp1.status, pp2.status]));
+  const ppLanded = pp1.status === 200 ? pp1 : pp2;
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", ppLanded.json.id);
   check("Perps: then the markets", (await api(`/api/vaults/${W3}/perps`, b, { action: "set", markets: "both" })).status === 200);
   check("Perps: shown on the config", (await api("/api/vaults/config", null)).json.perps === true);
 
@@ -289,6 +300,18 @@ try {
   const zeroOk = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
   check("a Zero move-in request for the desk", zeroOk.status === 200 && (await api(`/api/vaults/requests/${zeroOk.json.id}`, null)).json.kind === "zero_in", JSON.stringify(zeroOk.json));
   await PG.pg.run("update mine.vault_requests set status = 'done' where id in (?, ?, ?)", solOk.json.id, elyOk.json.id, zeroOk.json.id);
+
+  // two sales of the same token at once: the check and the insert are one transaction under the wallet's lock, so
+  // the second waits and then sees the first, instead of both sailing past the check before either insert lands
+  // (follow-up to #309: the same check-then-insert hole, in the per-symbol sell guard)
+  const [s1, s2] = await Promise.all([
+    api(`/api/vaults/${W3}/sell`, b, { symbol: "MOO", pct: 50 }),
+    api(`/api/vaults/${W3}/sell`, b, { symbol: "MOO", pct: 25 }),
+  ]);
+  check("two sales of one token at once: one lands, one is refused",
+    [s1.status, s2.status].sort().join(",") === "200,409", JSON.stringify([s1.status, s2.status]));
+  const sLanded = s1.status === 200 ? s1 : s2;
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", sLanded.json.id);
 
   // the desk's snapshots
   await PG.pg.run("insert into mine.vault_public (key, value) values ('leaderboard', ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
@@ -343,7 +366,7 @@ try {
   check("never paid twice", sent.filter((x) => x.data.startsWith(transferSel)).length === 1);
   const adm = await api("/api/admin/vaults", null, undefined, true);
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
-    && adm.json.requests.length === 9 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (9: + the two Perps, the transfer, the three chain move-ins)
+    && adm.json.requests.length === 11 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (11: + the three Perps, the transfer, the three chain move-ins, the sell race winner)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet
