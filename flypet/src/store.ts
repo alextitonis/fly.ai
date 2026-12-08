@@ -164,7 +164,10 @@ export const COACH_SERVER: string = (import.meta.env?.VITE_FLYPET_COACH as strin
 export interface CoachMe { wallet: string; pass: boolean; open: boolean; free_left: number | null; watch_ok: boolean }
 export interface CoachAnswer { say: string | null; options?: { text: string; why: string; p: number | null }[]; by?: string | null;
   game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string }
-export class CoachRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
+export class CoachRefused extends Error {
+  status: number;
+  constructor(msg: string, status: number) { super(msg); this.status = status; }
+}
 async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const token = prefs().petToken;
   if (!token) throw new SignedOut("signed out");
@@ -226,5 +229,16 @@ export const expEquip = (slot: ExpSlot, item: string | null) => authed<{ equippe
 export const expFeed = () => authed<{ fed: boolean; pet_xp: number; level: number; leveled?: boolean }>("/api/pet/exp/feed", {});
 export const expRecycle = (item: string, n: number) => authed<{ left: number; pet_xp: number; level: number; leveled: boolean }>("/api/pet/exp/recycle", { item, n });
 /** the last view, so the fly wears its things at start before the server answers */
-export const expCached = (): ExpView | null => load("exp", { v: null as ExpView | null }).v;
+/** a corrupt saved expeditions view falls back instead of breaking the card: load() only guards syntax, so expCached
+ *  checks the shape the card reads (on, me with its stamina/bag/sets, places, items) — a damaged write shows the
+ *  loading line until the server answers, like a first run */
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+export const expCached = (): ExpView | null => {
+  const v = load("exp", { v: null as ExpView | null }).v;
+  if (!isRecord(v) || typeof v.on !== "boolean") return null;
+  const me = v.me;
+  if (!isRecord(me) || !isRecord(me.stamina) || !Array.isArray(me.bag) || !Array.isArray(me.sets) || !isRecord(me.equipped)) return null;
+  if (!Array.isArray(v.places) || !Array.isArray(v.items) || !Array.isArray(v.sets)) return null;
+  return v as ExpView;
+};
 export const setExpCached = (v: ExpView | null) => save("exp", { v });
