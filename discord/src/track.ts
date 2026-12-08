@@ -40,7 +40,8 @@ export function tally(list: Row[], current: Map<string, { price: number | null; 
   }
   return [...out].map(([level, t]) => {
     const s = t.changes.sort((a, b) => a - b);
-    return { level, n: t.n, dead: t.dead, medianChange: s.length ? s[Math.floor(s.length / 2)]! : null };
+    const mid = Math.floor(s.length / 2);   // an even count is the mean of the two middle values (#319)
+    return { level, n: t.n, dead: t.dead, medianChange: s.length ? (s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2) : null };
   });
 }
 

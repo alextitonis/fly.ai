@@ -157,10 +157,14 @@ export function websiteOf(urls: (string | null | undefined)[]): string | null {
 
 export const hostOf = (u: string | null | undefined) => { try { return new URL(u ?? "").hostname.toLowerCase(); } catch { return null; } };
 
+const TWO_PART_SUFFIX = /^(co|com|org|net|gov|edu|ac|ne|or)\.(uk|jp|au|nz|br|in|za|kr|tr|il|id|th|sg|my|mx|ar|cn|hk|tw)$/;
+
 /** When a domain was registered, in days ago. Only ever asks rdap.org about the name: the site itself isn't touched. */
 export async function domainAgeDays(host: string, now = Date.now()): Promise<number | null> {
-  const name = host.split(".").slice(-2).join(".");
-  if (!/^[a-z0-9-]+\.[a-z0-9-]+$/.test(name)) return null;
+  const parts = host.split(".");
+  // a two-part public suffix (brandnew.co.uk): the registered name is three labels, not the suffix itself (#317)
+  const name = parts.slice(TWO_PART_SUFFIX.test(parts.slice(-2).join(".")) ? -3 : -2).join(".");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+){1,2}$/.test(name) || TWO_PART_SUFFIX.test(name)) return null;
   const d = await json(`https://rdap.org/domain/${name}`);
   const at = Date.parse((d.events ?? []).find((e: { eventAction?: string }) => e.eventAction === "registration")?.eventDate ?? "");
   return Number.isFinite(at) ? Math.max(0, (now - at) / DAY) : null;
