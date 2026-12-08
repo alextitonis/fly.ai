@@ -137,6 +137,15 @@ def test_wake_rejects_mismatched_y():
     assert s._buf == []
 
 
+def test_wake_rejects_scalar_y():
+    # A scalar target used to crash len() with TypeError; wake() must refuse
+    # it with the same named-length ValueError as a short one.
+    s = Sleeper(RidgeHeads(1e-2))
+    with pytest.raises(ValueError, match="y has 1 row"):
+        s.wake(np.zeros((4, D)), 1.0)
+    assert s._buf == []
+
+
 def test_wake_rejects_mismatched_context():
     # 3 context labels for 4 rows used to be buffered and die inside sleep()
     # with a broadcast ValueError; wake() must refuse it up front and buffer nothing.
