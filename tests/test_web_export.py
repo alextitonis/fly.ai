@@ -1,3 +1,4 @@
+import pytest
 import json
 import numpy as np
 from scipy import sparse
@@ -169,3 +170,24 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_rejects_weights_above_one(tmp_path):
+    src_dir = tmp_path / "brain_big"
+    src_dir.mkdir()
+
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 0.05, 0.0],
+                [-0.25, 0.0, 2.0],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+
+    _write_custom_brain(src_dir, W)
+
+    with pytest.raises(ValueError, match=r"\|w\| > 1"):
+        export_web(tmp_path / "web_big", data=src_dir)
