@@ -150,7 +150,9 @@ export async function contractOf(sym: string): Promise<string | null> {
     .filter((p) => !suffix || p.baseToken.address.toLowerCase().startsWith(`0x${suffix.toLowerCase()}`))
     .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
   const ca = hit?.baseToken.address ?? null;
-  caCache.set(sym, ca);
+  // A not-yet-indexed token is not remembered: the next ask searches again (#310).
+  // Found addresses stay cached, and a failed search already returns uncached.
+  if (ca) caCache.set(sym, ca);
   return ca;
 }
 
