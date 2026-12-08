@@ -29,7 +29,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg } from "./pg.ts";
-import { burnedBy } from "./burns.ts";
+import { burnedBy, claimBurn } from "./burns.ts";
 
 export const MAX_LEN = 300;
 export const GAP_MS = 30_000;
@@ -447,6 +447,7 @@ export function createFlyChat(d: {
       const n = await q.run("insert into mine.chat_packs (tx, wallet, flyai, messages) values (?, ?, ?, ?) on conflict (tx) do nothing",
         tx, me, (wei / E18).toString(), messages);
       if (!n) return 0;
+      if (!(await claimBurn(q, tx, "pack"))) throw new HttpError(409, "that burn was used already");   // one burn pays once, anywhere (#306)
       await q.run(`insert into mine.chat_credits (wallet, left_n) values (?, ?) on conflict (wallet) do update
         set left_n = mine.chat_credits.left_n + excluded.left_n, updated_at = now()`, me, messages);
       return messages;

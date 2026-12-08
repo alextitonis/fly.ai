@@ -501,6 +501,8 @@ try {
         JSON.stringify(countedTransfers(logs, senders, [W])) === JSON.stringify([tx(1), tx(4)]), JSON.stringify(countedTransfers(logs, senders, [W])));
       senders.set(tx(1), null);
       check("a sender that couldn't be read makes the check unavailable, not a guess", countedTransfers(logs, senders, [W]) === null);
+      const missing = new Map<string, string | null>([[tx(2), W], [tx(3), X], [tx(4), W]]);
+      check("a sender the batch never returned makes the check unavailable, not a guess (#282)", countedTransfers(logs, missing, [W]) === null);
     }
     // checker 3 (12-07, Zealynx): a 10-field line names its token; a bare address topic no longer proves involvement
     {

@@ -89,7 +89,7 @@ export function countedTransfers(logs: { transactionHash?: string; topics?: stri
     if (!h) continue;
     const nft = (l.topics?.length ?? 0) === 4;
     if (!nft && !/[1-9a-f]/i.test((l.data ?? "0x").slice(2))) continue;      // a zero amount isn't an action
-    if (!senders.has(h)) continue;
+    if (!senders.has(h)) return null;      // the batch never returned this hash: its sender couldn't be read (#282)
     const from = senders.get(h);
     if (from == null) return null;
     if (own.has(from.toLowerCase())) out.add(h);

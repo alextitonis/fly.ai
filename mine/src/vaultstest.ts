@@ -284,11 +284,32 @@ try {
   await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
   const solOk = await api(`/api/vaults/${W3}/solana`, b, { action: "in", usd: 50 });
   check("a Solana move-in request for the desk", solOk.status === 200 && (await api(`/api/vaults/requests/${solOk.json.id}`, null)).json.kind === "sol_in", JSON.stringify(solOk.json));
+  // a move-in to another book while one is open draws on the same Robinhood money (the same hole as a withdrawal
+  // queued on top of a move: each "in" only refused another of its own kind)
+  check("no Elysium move-in while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 })).status === 409);
+  check("no Zero move-in while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 })).status === 409);
+  check("no withdrawal while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 })).status === 409);
+  check("no move while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 })).status === 409);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", solOk.json.id);
   const elyOk = await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 });
   check("an Elysium move-in request for the desk", elyOk.status === 200 && (await api(`/api/vaults/requests/${elyOk.json.id}`, null)).json.kind === "ely_in", JSON.stringify(elyOk.json));
+  check("no transfer while an Elysium move-in is on its way", (await api(`/api/vaults/${W3}/transfer`, b, { to: [{ fly: 4, usd: 20 }] })).status === 409);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", elyOk.json.id);
   const zeroOk = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
   check("a Zero move-in request for the desk", zeroOk.status === 200 && (await api(`/api/vaults/requests/${zeroOk.json.id}`, null)).json.kind === "zero_in", JSON.stringify(zeroOk.json));
-  await PG.pg.run("update mine.vault_requests set status = 'done' where id in (?, ?, ?)", solOk.json.id, elyOk.json.id, zeroOk.json.id);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", zeroOk.json.id);
+
+  // two money-out requests at once (a withdrawal and a move, the same wallet): the check and the insert are one
+  // transaction under the wallet's lock, so the second waits and then sees the first, instead of both sailing past
+  // the check before either insert lands (review on #309)
+  const [race1, race2] = await Promise.all([
+    api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 }),
+    api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 }),
+  ]);
+  check("two money-out requests at once: one lands, one is refused",
+    [race1.status, race2.status].sort().join(",") === "200,409", JSON.stringify([race1.status, race2.status]));
+  const landed = race1.status === 200 ? race1 : race2;
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", landed.json.id);
 
   // the desk's snapshots
   await PG.pg.run("insert into mine.vault_public (key, value) values ('leaderboard', ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
@@ -343,7 +364,7 @@ try {
   check("never paid twice", sent.filter((x) => x.data.startsWith(transferSel)).length === 1);
   const adm = await api("/api/admin/vaults", null, undefined, true);
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
-    && adm.json.requests.length === 9 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (9: + the two Perps, the transfer, the three chain move-ins)
+    && adm.json.requests.length === 10 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (10: + the two Perps, the transfer, the three chain move-ins, the race winner)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet

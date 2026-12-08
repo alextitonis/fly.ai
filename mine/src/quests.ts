@@ -45,7 +45,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Arg, Pg } from "./pg.ts";
-import { burnedBy, FLYAI, type Receipt } from "./burns.ts";
+import { burnedBy, claimBurn, FLYAI, type Receipt } from "./burns.ts";
 
 const DAY_MS = 86_400_000;
 export const QUEST_RATES = { checkin: 2, quest: 2, allDone: 4, milestones: { 7: 10, 14: 20, 30: 50 } as Record<number, number>,
@@ -450,9 +450,11 @@ export function createQuests(d: {
     if (burnedBy(rec, wallet) < BigInt(QUEST_RATES.rerollBurn) * 10n ** 18n) {
       throw new HttpError(400, `no burn of ${QUEST_RATES.rerollBurn.toLocaleString("en-US")} $FLYAI from your wallet in that transaction`);
     }
-    const ok = await pg.run(`insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?, ?, ?, ?)
-      on conflict (tx) do nothing`, tx, wallet, t.day, group, burnedBy(rec, wallet).toString(), new Date(now()).toISOString());
-    if (ok !== 1) throw new HttpError(409, "that burn was used already");
+    await pg.tx(async (q) => {
+      const ok = await q.run(`insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?, ?, ?, ?)
+        on conflict (tx) do nothing`, tx, wallet, t.day, group, burnedBy(rec, wallet).toString(), new Date(now()).toISOString());
+      if (ok !== 1 || !(await claimBurn(q, tx, "reroll"))) throw new HttpError(409, "that burn was used already");   // one burn pays once, anywhere (#306)
+    });
     return { today: await today(wallet) };
   }
 
