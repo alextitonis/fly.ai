@@ -27,7 +27,7 @@
  *   of FLYAI from the granter into the fly's wallet and asks the desk to lock it for PROMO_HOLD_DAYS (kind promo_grant).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg, Q } from "./pg.ts";
+import { lockWallet, type Pg, type Q } from "./pg.ts";
 import { rpc } from "./orders.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -345,9 +345,23 @@ export function createVaults(d: VaultsDeps) {
    * book used to refuse only another of its own kind, so a move-in to one book sailed past an open withdrawal or a
    * move-in to another. "Out" of the other books pays from that book's money, not this wallet's, so it keeps its own guard.
    */
-  async function openMoneyOut(wallet: string, chain: string): Promise<{ id: number } | null> {
-    return (await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in
+  async function openMoneyOut(q: Q, wallet: string, chain: string): Promise<{ id: number } | null> {
+    return (await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in
       ('withdraw', 'move', 'transfer', 'sol_in', 'ely_in', 'zero_in') and status in ('new', 'doing')`, wallet, chain)) ?? null;
+  }
+
+  /**
+   * One money-out request for this wallet, atomically: the check and the insert run in one transaction under the
+   * wallet's lock (pg.ts: anything that checks a balance and then books against it runs in tx() under lockWallet),
+   * so two requests at once cannot both pass the check before either insert lands (review on #309).
+   */
+  async function bookMoneyOut(wallet: string, chain: string, kind: string, requester: string,
+    params: Record<string, unknown>): Promise<{ id: number }> {
+    return pg.tx(async (q) => {
+      if (await openMoneyOut(q, wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, ?, ?, ?, ?::text::jsonb) returning id`, wallet, chain, kind, requester, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
   }
 
   // ---- withdrawals: the holder asks, the desk pays ----------------------------------------------------------
@@ -362,10 +376,8 @@ export function createVaults(d: VaultsDeps) {
     // a sold fly is paid out to its old holder by itself (the desk's release); a withdrawal meanwhile could take the new
     // owner's deposits (review 2026-10-03)
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    if (await openMoneyOut(wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'withdraw', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ bps }));
-    return { id: row!.id, status: "new" };
+    const row = await bookMoneyOut(wallet, chain, "withdraw", me, { bps });
+    return { id: row.id, status: "new" };
   }
 
   /**
@@ -405,10 +417,8 @@ export function createVaults(d: VaultsDeps) {
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can move its money");
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    if (await openMoneyOut(wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'move', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ to_chain: to, usd }));
-    return { id: row!.id, status: "new" };
+    const row = await bookMoneyOut(wallet, chain, "move", me, { to_chain: to, usd });
+    return { id: row.id, status: "new" };
   }
 
   /**
@@ -429,7 +439,10 @@ export function createVaults(d: VaultsDeps) {
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me) throw new HttpError(403, "only the wallet's holder can move its money");
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    if (await openMoneyOut(wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
+    // fast path, before the destination checks below: a transfer to a fly that isn't yours is 403, but one while
+    // another money-out request is open is 409 (the order the callers see). The authoritative check is the one in
+    // bookMoneyOut, in the same transaction as the insert.
+    if (await openMoneyOut(pg, wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
     const from = await flyOfWallet(wallet);
     const to: { fly: number; wallet: string; usd: number }[] = [];
     for (const x of list) {
@@ -445,9 +458,10 @@ export function createVaults(d: VaultsDeps) {
       if (!mine) throw new HttpError(403, `fly #${fly} isn't yours`);
       to.push({ fly, wallet: dest, usd });
     }
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'transfer', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ to }));
-    return { id: row!.id, status: "new" };
+    // the shared guard is checked here, in the same transaction as the insert (bookMoneyOut): a withdrawal or
+    // move-in that landed while the destinations above were being validated still refuses this one
+    const row = await bookMoneyOut(wallet, chain, "transfer", me, { to });
+    return { id: row.id, status: "new" };
   }
 
   // ---- Solana: the fly's owner (its money's holder, once there is some) asks, the desk does it ----------------------
@@ -482,14 +496,18 @@ export function createVaults(d: VaultsDeps) {
       throw new HttpError(400, "action is on, off, in or out");
     }
     // a move-in draws on the Robinhood wallet, like a withdrawal or a move: it waits behind any of those, or a
-    // move-in to another book (its own guard only ever saw another Solana request)
-    if (kind === "sol_in" && await openMoneyOut(wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
-      and kind like 'sol\\_%' and status in ('new', 'doing')`, wallet);
-    if (open) throw new HttpError(409, "a Solana request is already on its way");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params));
-    return { id: row!.id, status: "new" };
+    // move-in to another book (its own guard only ever saw another Solana request). Both guards and the insert run
+    // in one transaction under the wallet's lock, so two requests at once cannot both pass a guard before either
+    // insert lands (review on #309).
+    const row = await pg.tx(async (q) => {
+      if (kind === "sol_in" && await openMoneyOut(q, wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
+      const open = await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
+        and kind like 'sol\\_%' and status in ('new', 'doing')`, wallet);
+      if (open) throw new HttpError(409, "a Solana request is already on its way");
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
+    return { id: row.id, status: "new" };
   }
 
   // ---- Elysium: the fly's owner asks, the desk does it (velysium.py, 2026-11-09) ------------------------------------
@@ -527,14 +545,18 @@ export function createVaults(d: VaultsDeps) {
       throw new HttpError(400, "action is in or out");
     }
     // a move-in draws on the Robinhood wallet, like a withdrawal or a move: it waits behind any of those, or a
-    // move-in to another book (its own guard only ever saw another request to this book)
-    if (kind === `${pre}_in` && await openMoneyOut(wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
-      and kind like ? and status in ('new', 'doing')`, wallet, `${pre}\\_%`);
-    if (open) throw new HttpError(409, `${title === "Elysium" ? "an" : "a"} ${title} request is already on its way`);
-    const r = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params));
-    return { id: r!.id, status: "new" };
+    // move-in to another book (its own guard only ever saw another request to this book). Both guards and the insert
+    // run in one transaction under the wallet's lock, so two requests at once cannot both pass a guard before either
+    // insert lands (review on #309).
+    const r = await pg.tx(async (q) => {
+      if (kind === `${pre}_in` && await openMoneyOut(q, wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
+      const open = await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
+        and kind like ? and status in ('new', 'doing')`, wallet, `${pre}\\_%`);
+      if (open) throw new HttpError(409, `${title === "Elysium" ? "an" : "a"} ${title} request is already on its way`);
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
+    return { id: r.id, status: "new" };
   }
 
   // ---- Perps: the wallet's holder asks, the desk does it (vperps.py) --------------------------------------------

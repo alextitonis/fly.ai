@@ -299,6 +299,18 @@ try {
   check("a Zero move-in request for the desk", zeroOk.status === 200 && (await api(`/api/vaults/requests/${zeroOk.json.id}`, null)).json.kind === "zero_in", JSON.stringify(zeroOk.json));
   await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", zeroOk.json.id);
 
+  // two money-out requests at once (a withdrawal and a move, the same wallet): the check and the insert are one
+  // transaction under the wallet's lock, so the second waits and then sees the first, instead of both sailing past
+  // the check before either insert lands (review on #309)
+  const [race1, race2] = await Promise.all([
+    api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 }),
+    api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 }),
+  ]);
+  check("two money-out requests at once: one lands, one is refused",
+    [race1.status, race2.status].sort().join(",") === "200,409", JSON.stringify([race1.status, race2.status]));
+  const landed = race1.status === 200 ? race1 : race2;
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", landed.json.id);
+
   // the desk's snapshots
   await PG.pg.run("insert into mine.vault_public (key, value) values ('leaderboard', ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
     JSON.stringify({ all: [{ vault: W3, profit: 12.5 }], d7: [], h24: [] }), `vault:${W3}`, JSON.stringify({ vault: W3, value: 112.5 }),
@@ -352,7 +364,7 @@ try {
   check("never paid twice", sent.filter((x) => x.data.startsWith(transferSel)).length === 1);
   const adm = await api("/api/admin/vaults", null, undefined, true);
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
-    && adm.json.requests.length === 9 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (9: + the two Perps, the transfer, the three chain move-ins)
+    && adm.json.requests.length === 10 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (10: + the two Perps, the transfer, the three chain move-ins, the race winner)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet
