@@ -531,14 +531,32 @@ export function createValidate(d: {
     return made;
   }
 
-  const readyDays = () => d.pg.all<{ day: number; root: string; agents: number }>(
-    "select day, root, agents from mine.validated_days where tx is null and note is null order by day limit 3");
+  // A day waiting for signatures: closed, not anchored, not set aside. Each wallet is offered the oldest one IT hasn't
+  // signed (2026-12-08: a fixed "3 oldest" window stalled the queue: days that never reached quorum held it, and
+  // newer days were never offered to anyone).
+  type Ready = { day: number; root: string; agents: number };
+  const waitingDay = (day: number) => d.pg.one<Ready>(
+    "select day, root, agents from mine.validated_days where day = ? and tx is null and note is null", day);
+  const unsignedBy = (wallet: string) => d.pg.all<Ready>(
+    `select v.day, v.root, v.agents from mine.validated_days v where v.tx is null and v.note is null
+       and not exists (select 1 from mine.anchor_signatures s where s.day = v.day and s.wallet = ? and s.root = v.root)
+     order by v.day limit 3`, wallet);
+  /**
+   * What the tick tries: days whose signatures (one per wallet, on the current root) may reach the quorum, and the 3
+   * oldest and 3 newest waiting days (anchorNow first reads rootOf, so a day someone else anchored is recorded even with no signatures).
+   */
+  const tickDays = async (quorum: number) => [...new Set([
+    ...(await d.pg.all<{ day: number }>(
+      `select v.day from mine.validated_days v join mine.anchor_signatures s on s.day = v.day and s.root = v.root
+       where v.tx is null and v.note is null group by v.day having count(distinct s.wallet) >= ? order by v.day limit 10`, quorum)),
+    ...(await d.pg.all<{ day: number }>("select day from mine.validated_days where tx is null and note is null order by day limit 3")),
+    ...(await d.pg.all<{ day: number }>("select day from mine.validated_days where tx is null and note is null order by day desc limit 3")),
+  ].map((r) => r.day))].sort((a, b) => a - b);
 
   async function signJob(wallet: string, key: string) {
     if (!d.anchor || !/^0x[0-9a-f]{40}$/.test(key)) return null;
     if ((await d.anchor.walletOfValidator(key).catch(() => null))?.toLowerCase() !== wallet) return null;
-    for (const day of await readyDays()) {
-      if (await d.pg.one("select 1 from mine.anchor_signatures where day = ? and wallet = ?", day.day, wallet)) continue;
+    for (const day of await unsignedBy(wallet)) {
       // the signer recomputes the root itself; on a pq-leaf-v2 day it also checks every signature it commits to
       const atts = await validAttestations(day.day);
       const messages = atts.map((r) => r.message);
@@ -554,7 +572,7 @@ export function createValidate(d: {
     if (!d.anchor) throw new d.HttpError(503, "anchoring isn't switched on");
     const miner = d.miner(req), wallet = walletOfMiner(miner);
     const day = Number(body?.day), key = String(body?.key ?? "").toLowerCase(), sig = String(body?.signature ?? "");
-    const a = (await readyDays()).find((x) => x.day === day);
+    const a = Number.isSafeInteger(day) ? await waitingDay(day) : null;
     if (!a) throw new d.HttpError(409, "that day isn't waiting for signatures");
     const digest = anchorDigest(d.anchor.chainId, d.anchor.contract, a.day, a.root, a.agents);
     if (recoverKey(digest, sig) !== key) throw new d.HttpError(400, "the signature isn't by that key over this day's root");
@@ -905,7 +923,10 @@ export function createValidate(d: {
     await makeTasks();
     await settleStale();
     await closeDays();
-    for (const r of await readyDays()) await tryAnchor(r.day).catch((e) => console.error("validate anchor:", e instanceof Error ? e.message : e));
+    if (d.anchor) {
+      const q = await d.anchor.quorum().catch(() => null);
+      if (q != null) for (const day of await tickDays(Number(q))) await tryAnchor(day).catch((e) => console.error("validate anchor:", e instanceof Error ? e.message : e));
+    }
     await postMarks().catch((e) => console.error("validate marks:", e instanceof Error ? e.message : e));
   }
 

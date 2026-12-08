@@ -219,9 +219,18 @@ try {
   check("the day's tree has fly 1 and the two agents, not fly 2", vd?.agents === 3 && vd.leaves.map((l) => `${l.kind}${l.subject}`).join(",") === "fly1,agent501,agent502", JSON.stringify(vd?.leaves));
 
   const keyOf = (m: string) => keyAddr(privs[["m1", "m2", "m3", "m4"].indexOf(m)]);
+  // three older days stuck short of the quorum, each signed by m1 only (2026-12-08: they used to fill the whole queue)
+  for (const old of [day - 5, day - 4, day - 3]) {
+    await pg.run("insert into mine.validated_days (day, root, agents, leaves) values (?, ?, 1, '[]'::jsonb)", old, `0x${String(old).padStart(64, "0")}`);
+    await pg.run("insert into mine.anchor_signatures (day, key, wallet, miner, root, signature) values (?, ?, ?, 'm1', ?, '0x')",
+      old, keyOf("m1"), wallets[0], `0x${String(old).padStart(64, "0")}`);
+  }
   const r1 = await call("/api/validate/claim", "m1", { key: keyOf("m1") });
   const sj = r1.body.jobs.find((j: any) => j.kind === "sign");
-  check("a registered validator gets a sign job", sj?.day === day && sj.agents === 3, JSON.stringify(r1.body).slice(0, 300));
+  check("a registered validator gets a sign job for the newest day, past three older days stuck short of the quorum it already signed",
+    sj?.day === day && sj.agents === 3, JSON.stringify(r1.body).slice(0, 300));
+  check("a validator that hasn't signed the stuck days is still offered the oldest of them",
+    (await call("/api/validate/claim", "m2", { key: keyOf("m2") })).body.jobs.find((j: any) => j.kind === "sign")?.day === day - 5);
   check("the root recomputes from what the job gives, in the day's leaf format", sj.leaf_format === leafFormatOf(day) && sj.root === vd!.root
     && (sj.leaf_format === "pq-leaf-v2"
       ? sj.signatures.length === 3 && sj.public_keys.length === 3 && validatedRoot(day, sj.messages.map((message: string, i: number) => ({ message, signature: sj.signatures[i] }))) === sj.root
@@ -235,7 +244,17 @@ try {
   await call("/api/validate/sign", "m3", { day, key: keyOf("m3"), signature: signDigest(privs[2], digest) });
   check("the third signature anchors the day", posts.length === 1 && posts[0].includes(sj.root.slice(2)), String(posts.length));
   check("signers earn 300", credits.filter((c) => c.units === 300).length === 3);
-  check("an anchored day asks for no more signatures", !(await call("/api/validate/claim", "m4", { key: keyOf("m4") })).body.jobs.some((j: any) => j.kind === "sign"));
+  check("an anchored day asks for no more signatures",
+    !(await call("/api/validate/claim", "m4", { key: keyOf("m4") })).body.jobs.some((j: any) => j.kind === "sign" && j.day === day));
+  {
+    // two more wallets sign one stuck day: the tick finds it (it holds a quorum now) and sends it; the others stay
+    const stuck = day - 3, root = `0x${String(stuck).padStart(64, "0")}`, before = posts.length;
+    for (const [i, m] of [[1, "m2"], [2, "m3"]] as const)
+      await pg.run("insert into mine.anchor_signatures (day, key, wallet, miner, root, signature) values (?, ?, ?, ?, ?, '0x')", stuck, keyOf(m), wallets[i], m, root);
+    await v.tick();
+    check("the tick sends a stuck day once it holds a quorum, and only that one (the other two hold one signature each)",
+      posts.length === before + 1 && posts[posts.length - 1].includes(root.slice(2)), String(posts.length - before));
+  }
 
   // ---- proofs ----
   const p501 = (await call(`/api/validate/agents/501/days/${D}`, "", undefined, "GET")).body;
