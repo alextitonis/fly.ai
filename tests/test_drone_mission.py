@@ -233,3 +233,18 @@ def test_battery_unknown_blocks_takeoff_and_returns_after_grace() -> None:
     assert m.log.returns.get("battery") == 1
     ret_t = m.log.events[-1][0]
     assert ret_t >= drop_t + grace - 0.1
+
+
+def test_lawnmower_progress_empty_route() -> None:
+    # A rectangle too short for even one row (height <= swath / 2) has no points:
+    # goal() is None (done) and remaining_length() is 0, so progress is 1.0 --
+    # it used to raise ZeroDivisionError, which crashed run_sim.py / run_px4.py
+    # (both print route.progress on every status line).
+    for loop in (False, True):
+        route = Lawnmower(0.0, 0.0, 10.0, 1.0, swath=4.0, loop=loop)
+        assert route.points == []
+        assert route.goal() is None
+        assert route.remaining_length(np.array([0.0, 0.0])) == 0.0
+        assert route.progress == 1.0
+        route.advance(np.array([0.0, 0.0]), 1.5)   # no-op on an empty route, must not raise
+        assert route.progress == 1.0

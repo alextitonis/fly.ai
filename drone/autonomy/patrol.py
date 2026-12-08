@@ -51,6 +51,8 @@ class Lawnmower(Route):
 
     @property
     def progress(self) -> float:
+        if not self.points:
+            return 1.0   # no row fits the rectangle (height <= swath / 2): goal() is None, the route is done
         return self.laps + self.i / len(self.points)
 
     def remaining_length(self, here: np.ndarray) -> float:
