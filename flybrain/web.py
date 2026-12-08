@@ -79,12 +79,12 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         q = np.zeros(0, dtype=np.uint8)
     else:
         ln_min = float(np.log(mag.min()))
-      if mag.max() > 1.0:
-        raise ValueError(
-          "web export cannot represent weights with |w| > 1: the 8-bit log code "
-              "decodes to at most 1.0, so larger weights would silently export as 1.0 "
-              f"(largest |w| is {float(mag.max()):.4g})"
-        )
+        if mag.max() > 1.0:
+          raise ValueError(
+            "web export cannot represent weights with |w| > 1: the 8-bit log code "
+                "decodes to at most 1.0, so larger weights would silently export as 1.0 "
+                f"(largest |w| is {float(mag.max()):.4g})"
+          )
         if ln_min >= 0.0:
             q = np.zeros(nnz, dtype=np.uint8)
         else:
