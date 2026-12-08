@@ -12,7 +12,7 @@ export interface Fly { id: number; funded: boolean; value: number; profit: numbe
 export interface Reaction { mood: Mood; text: string; notify: boolean; kind?: "trade" | "money" | "price" }
 
 /** where a watcher got to: each fly's newest trade seen, which trades at that time were seen, and the profit last reacted to */
-export interface Seen { lastAt: Record<string, number>; lastKeys?: Record<string, string[]>; profit: number | null }
+export interface Seen { lastAt: Record<string, number>; lastKeys?: Record<string, string[]>; profit: number | null; ids?: number[] }
 export const NO_SEEN: Seen = { lastAt: {}, lastKeys: {}, profit: null };
 
 export const MIN_MOVE_USD = 0.25, MIN_MOVE_SHARE = 0.01, BIG_MOVE_SHARE = 0.05;
@@ -45,6 +45,10 @@ const tradeKey = (t: Trade) => JSON.stringify([t.symbol, t.side, t.usd, t.tx, t.
  */
 export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; minUsd: number; who?: (id: number) => string }): { seen: Seen; reactions: Reaction[] } {
   const first = seen.profit == null;
+  const ids = flies.map((f) => f.id).sort((a, b) => a - b);
+  // a different set of flies (unticked in settings, a fly gone from the wallet, a new top fly): their summed profit isn't
+  // a move, so it becomes the new baseline instead of a "down $..." / "up $..." (#287). A saved Seen without ids is the same set.
+  const sameSet = seen.ids == null || (seen.ids.length === ids.length && seen.ids.every((x, i) => x === ids[i]));
   const lastAt = { ...seen.lastAt };
   const lastKeys = { ...seen.lastKeys };
   const fresh: { fly: number; t: Trade }[] = [];
@@ -67,7 +71,7 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
   fresh.sort((a, b) => a.t.at - b.t.at);
 
   const profit = flies.reduce((s, f) => s + f.profit, 0), value = flies.reduce((s, f) => s + f.value, 0);
-  if (first) return { seen: { lastAt, lastKeys, profit }, reactions: [] };
+  if (first) return { seen: { lastAt, lastKeys, profit, ids }, reactions: [] };
 
   const reactions: Reaction[] = [];
   if (fresh.length > MAX_ONE_BY_ONE) {
@@ -78,15 +82,16 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
     for (const x of fresh) reactions.push(tradeReaction(x.fly, x.t, opts.notify, opts.who?.(x.fly)));
   }
 
+  if (!sameSet) return { seen: { lastAt, lastKeys, profit, ids }, reactions };
   // the money itself: a move big enough to feel, from the last one it reacted to
   const move = profit - (seen.profit as number);
   const enough = Math.max(MIN_MOVE_USD, value * MIN_MOVE_SHARE);
-  if (Math.abs(move) < enough) return { seen: { lastAt, lastKeys, profit: seen.profit }, reactions };
+  if (Math.abs(move) < enough) return { seen: { lastAt, lastKeys, profit: seen.profit, ids }, reactions };
   const big = Math.abs(move) >= Math.max(MIN_MOVE_USD, value * BIG_MOVE_SHARE);
   reactions.push(move > 0
     ? { mood: big ? "moon" : "happy", text: t("up", { usd: money(move) }), notify: false, kind: "money" as const }
     : { mood: big ? "rugged" : "sad", text: t("down", { usd: money(move) }), notify: false, kind: "money" as const });
-  return { seen: { lastAt, lastKeys, profit }, reactions };
+  return { seen: { lastAt, lastKeys, profit, ids }, reactions };
 }
 
 export interface PriceSample { at: number; usd: number }

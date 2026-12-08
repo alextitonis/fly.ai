@@ -27,6 +27,17 @@ assert.deepEqual(r.reactions.map((x) => x.mood), ["happy"]);
 r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
 assert.equal(r.reactions.length, 0);
 
+// a different set of flies is a new baseline, not a move (#287): untick one, untick all, tick back
+let fs = readFlies(NO_SEEN, [fly([], 5, 100, 1), fly([], 3, 100, 2)], opts);
+fs = readFlies(fs.seen, [fly([], 3, 100, 2)], opts);
+assert.equal(fs.reactions.length, 0); assert.equal(fs.seen.profit, 3);
+fs = readFlies(fs.seen, [], opts);
+assert.equal(fs.reactions.length, 0); assert.equal(fs.seen.profit, 0);
+fs = readFlies(fs.seen, [fly([], 3, 100, 2)], opts);
+assert.equal(fs.reactions.length, 0);
+fs = readFlies(fs.seen, [fly([], 4, 100, 2)], opts);          // a real move on the same set still speaks
+assert.equal(fs.reactions.length, 1);
+
 // sells react to their result
 assert.equal(tradeReaction(1, trade(1, "sell", 4), true).mood, "happy");
 assert.equal(tradeReaction(1, trade(1, "sell", 25), true).mood, "moon");
