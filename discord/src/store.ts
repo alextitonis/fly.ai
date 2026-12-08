@@ -10,8 +10,19 @@ export async function load<T>(name: string, fallback: T): Promise<T> {
   return readFile(join(DIR, name), "utf8").then((s) => JSON.parse(s) as T).catch(() => fallback);
 }
 
+// Saves to the same file run one at a time: concurrent save() calls used to
+// share one `${path}.tmp`, so all but one rename failed with ENOENT (#305).
+const saveQueues = new Map<string, Promise<void>>();
+
 export async function save(name: string, value: unknown): Promise<void> {
   if (!DIR) return;
+  const prev = saveQueues.get(name) ?? Promise.resolve();
+  const run = prev.then(() => writeSave(name, value));
+  saveQueues.set(name, run.catch(() => {}));   // a failed save must not poison the queue
+  await run;
+}
+
+async function writeSave(name: string, value: unknown): Promise<void> {
   const path = join(DIR, name), tmp = `${path}.tmp`;   // a crash mid-write leaves the old file whole
   await mkdir(DIR, { recursive: true }).then(() => writeFile(tmp, JSON.stringify(value))).then(() => rename(tmp, path))
     .catch((err) => console.error("save failed", name, (err as Error).message));
