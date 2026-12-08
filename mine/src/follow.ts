@@ -14,7 +14,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg, Q } from "./pg.ts";
-import { burnedBy } from "./burns.ts";
+import { burnedBy, burnSpentElsewhere } from "./burns.ts";
 
 export const PRICE_FLYAI = 100_000;
 export const OWNER_SHARE = 0.9;
@@ -161,6 +161,7 @@ export function createFollow(d: {
     const paid = sentIn(recOwner, me, owner), burned = burnedBy(recBurn as any, me);   // burn() or the old dead-address send
     if (paid < BigInt(OWNER_FLYAI) * E18) throw new HttpError(400, `the owner's part: ${OWNER_FLYAI.toLocaleString("en-US")} $FLYAI from your wallet to ${owner}`);
     if (burned < BigInt(BURN_FLYAI) * E18) throw new HttpError(400, `the burn: ${BURN_FLYAI.toLocaleString("en-US")} $FLYAI from your wallet to 0x…dEaD`);
+    if (await burnSpentElsewhere(pg, burnTx, "passes")) throw new HttpError(409, "that burn was used already");
     const pass = await pg.tx(async (q) => {
       const used = await q.one<{ n: number }>("select count(*)::int as n from mine.follow_passes where owner_tx in (?, ?) or burn_tx in (?, ?)",
         ownerTx, burnTx, ownerTx, burnTx);

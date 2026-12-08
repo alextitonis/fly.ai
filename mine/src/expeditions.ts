@@ -45,7 +45,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg, Q } from "./pg.ts";
 import { statsOf, type Stats, type Traits } from "../../world/src/arena/stats.ts";
 import { ITEMS, PLACES, RARITIES, RECYCLE_XP, SETS, SLOTS, SWARM_TIERS, type Item, type Place, type Rarity, type Slot } from "./expeditionsdata.ts";
-import { burnedBy, FLYAI, type Receipt } from "./burns.ts";
+import { burnedBy, burnSpentElsewhere, FLYAI, type Receipt } from "./burns.ts";
 
 const DAY_MS = 86_400_000;
 export const PARTNER_IDS = 1_000_000_000;
@@ -361,6 +361,7 @@ export function createExpeditions(d: ExpDeps) {
     if (!t) throw new HttpError(404, "your fly isn't out");
     if (t.ends_at <= now()) throw new HttpError(409, "your fly is already back");
     if (await pg.one("select 1 from mine.pet_speedups where tx = ?", tx)) throw new HttpError(409, "that burn was used already");
+    if (await burnSpentElsewhere(pg, tx, "speedups")) throw new HttpError(409, "that burn was used already");
     const sv = await speedView(w, t);
     if (sv && sv.used >= RULES.speedMax) throw new HttpError(429, `${RULES.speedMax} speed-ups a day at most: more tomorrow`);
     const rec = await d.receipt(tx);

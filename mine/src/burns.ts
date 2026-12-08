@@ -28,3 +28,24 @@ export function burnedBy(rec: Receipt, wallet: string, token = FLYAI): bigint {
 
 /** calldata for burn(amount) on the token */
 export const burnCall = (wei: bigint) => `${BURN_SELECTOR}${wei.toString(16).padStart(64, "0")}`;
+
+/**
+ * A burn tx already spent on something else on the site: one burn pays for one thing. Each consumer records its own
+ * spends (chat_packs, follow_passes, xp_quest_buys, pet_speedups) and checks its own table itself; `except` is that
+ * table, so this only looks at the other three. Missing tables (before a migration) say no.
+ */
+export async function burnSpentElsewhere(
+  pg: { one: (sql: string, ...args: any[]) => Promise<unknown> },
+  tx: string,
+  except: "packs" | "quests" | "speedups" | "passes",
+): Promise<boolean> {
+  const checks = {
+    packs: "select 1 from mine.chat_packs where tx = ?",
+    quests: "select 1 from mine.xp_quest_buys where tx = ?",
+    speedups: "select 1 from mine.pet_speedups where tx = ?",
+    passes: "select 1 from mine.follow_passes where burn_tx = ?",
+  } as const;
+  const parts = (Object.keys(checks) as (keyof typeof checks)[]).filter((k) => k !== except).map((k) => checks[k]);
+  const row = await pg.one(`${parts.join(" union all ")} limit 1`, tx, tx, tx).catch(() => null);
+  return !!row;
+}

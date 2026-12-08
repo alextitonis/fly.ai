@@ -29,7 +29,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg } from "./pg.ts";
-import { burnedBy } from "./burns.ts";
+import { burnedBy, burnSpentElsewhere } from "./burns.ts";
 
 export const MAX_LEN = 300;
 export const GAP_MS = 30_000;
@@ -442,6 +442,7 @@ export function createFlyChat(d: {
     const wei = burnedBy(rec, me);                   // burn() (2026-11-06) or the old send to the dead address
     const packs = wei / (BigInt(PACK_FLYAI) * E18);
     if (packs <= 0n) throw new HttpError(400, `no burn of ${PACK_FLYAI.toLocaleString("en-US")} $FLYAI from your wallet in that transaction`);
+    if (await burnSpentElsewhere(pg, tx, "packs")) throw new HttpError(409, "that burn was used already");
     const messages = Number(packs) * PACK_MESSAGES;
     const credited = await pg.tx(async (q) => {
       const n = await q.run("insert into mine.chat_packs (tx, wallet, flyai, messages) values (?, ?, ?, ?) on conflict (tx) do nothing",

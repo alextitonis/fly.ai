@@ -247,6 +247,12 @@ try {
     check("a 50k burn = 100 messages", p.status === 200 && p.body.credited === 100 && p.body.credits === 100, JSON.stringify(p.body));
     p = await call("POST", "/api/flychat/pack", { tx: TX(1) });
     check("the same burn is credited once", p.body.credited === 0 && p.body.credits === 100, JSON.stringify(p.body));
+    // the same burn spent elsewhere (a quest reroll) can't buy a pack too: one burn pays for one thing
+    await pg.run("insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?::date, 'move', ?, ?)",
+      TX(6), ME, "2026-11-08", (20_000n * E18).toString(), new Date(now).toISOString());
+    receipts.set(TX(6), burn(ME, 50_000n));
+    p = await call("POST", "/api/flychat/pack", { tx: TX(6) });
+    check("a burn spent on a quest reroll can't buy a pack", p.status === 409, JSON.stringify(p.body));
     receipts.set(TX(2), burn(ME, 40_000n));
     p = await call("POST", "/api/flychat/pack", { tx: TX(2) });
     check("under a pack's burn: refused", p.status === 400, JSON.stringify(p.body));

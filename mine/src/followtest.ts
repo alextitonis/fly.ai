@@ -59,6 +59,12 @@ try {
   check("the followed fly is in the follower's track option, the rest kept", tr?.on && tr.wallets[0].address === FLY_TARGET && doc.options.some((o: any) => o.id === "core"), JSON.stringify(doc));
   r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(1), burn_tx: TX(2) });
   check("the same payments buy once", r.status === 409, JSON.stringify(r.body));
+  // the same burn spent elsewhere (a quest reroll) can't buy a pass too: one burn pays for one thing
+  await pg.run("insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?::date, 'move', ?, ?)",
+    TX(20), ME, "2026-11-08", (20_000n * E18).toString(), new Date(now).toISOString());
+  receipts.set(TX(19), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(20), xfer(ME, DEAD, BURN_FLYAI));
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(19), burn_tx: TX(20) });
+  check("a burn spent on a quest reroll can't buy a pass", r.status === 409, JSON.stringify(r.body));
   receipts.set(TX(3), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(4), xfer(ME, DEAD, BURN_FLYAI));
   now += 86_400_000;
   r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(3), burn_tx: TX(4) });

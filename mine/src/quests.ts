@@ -45,7 +45,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Arg, Pg } from "./pg.ts";
-import { burnedBy, FLYAI, type Receipt } from "./burns.ts";
+import { burnedBy, burnSpentElsewhere, FLYAI, type Receipt } from "./burns.ts";
 
 const DAY_MS = 86_400_000;
 export const QUEST_RATES = { checkin: 2, quest: 2, allDone: 4, milestones: { 7: 10, 14: 20, 30: 50 } as Record<number, number>,
@@ -444,6 +444,7 @@ export function createQuests(d: {
     const t = await today(wallet);                                   // books what's done first: a reroll never loses a quest
     if (t.paid.used >= QUEST_RATES.paidMax) throw new HttpError(409, `${QUEST_RATES.paidMax} paid rerolls a day at most: more tomorrow`);
     if (await pg.one("select 1 from mine.xp_quest_buys where tx = ?", tx)) throw new HttpError(409, "that burn was used already");
+    if (await burnSpentElsewhere(pg, tx, "quests")) throw new HttpError(409, "that burn was used already");
     const rec = await receipt(tx);
     if (!rec) throw new HttpError(409, "that transaction isn't mined yet: try again in a moment");
     if (rec.status !== "0x1") throw new HttpError(400, "that transaction failed on chain");

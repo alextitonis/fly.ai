@@ -228,6 +228,13 @@ const E = createExpeditions({
   const c = await E2.claim(w);
   check("claimed after a speed-up", c.items.length >= 2);
   check("no fly out: nothing to speed up", (await statusOf(E2.speedup(w, { tx: burnTx(4) }))) === 404);
+  // the same burn spent elsewhere (a quest reroll) can't speed a trip up too: one burn pays for one thing
+  await E2.start(w, { fly: 11, place: "fruit", minutes: 60 });
+  await pg.run("insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?::date, 'move', ?, ?)",
+    burnTx(5), w, dayOf(p2Clock), (20_000n * 10n ** 18n).toString(), new Date(p2Clock).toISOString());
+  receipts.set(burnTx(5), burnRec(w, 3000));
+  check("a burn spent on a quest reroll can't speed a trip up", (await statusOf(E2.speedup(w, { tx: burnTx(5) }))) === 409);
+  check("the trip is still out after the refused speed-up", (await E2.view(w, null)).me.trip !== null && !(await E2.view(w, null)).me.trip!.done);
 
   // the swarm: fill the week to the first tier, then a wallet that took part gets its item once
   const week = weekOf(p2Clock);
