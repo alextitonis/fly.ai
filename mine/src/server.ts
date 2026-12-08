@@ -4907,8 +4907,11 @@ const qChain = robinhoodChain(CLAIMS.rpc, null);
 // LINE_V2_FROM=YYYY-MM-DD: from that UTC day on, fly log lines also name chain and token (ERC-8547). Set it to the first
 // full day after the vaults deploy that records them, so no line of that day is missing its token.
 const LINE_V2_FROM = (() => { const t = Date.parse(`${process.env.LINE_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
+// MSG_V2_FROM=YYYY-MM-DD: from that UTC day on, a fly's signed message is version 2 and signs its wallet set (ERC-8547,
+// 2026-12-08). Set it only after the site and validators that check version 2 are live; unset = version 1.
+const MSG_V2_FROM = (() => { const t = Date.parse(`${process.env.MSG_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
 const quantum = createQuantum({
-  pg, send, secret: process.env.QUANTUM_AGENT_SECRET || null, lineV2FromDay: LINE_V2_FROM,
+  pg, send, secret: process.env.QUANTUM_AGENT_SECRET || null, lineV2FromDay: LINE_V2_FROM, msgV2FromDay: MSG_V2_FROM,
   anchor: LOGROOTS && process.env.LOGROOTS_KEY
     ? Object.assign(new Relayer(process.env.LOGROOTS_KEY, CLAIMS.rpc, "LOGROOTS_KEY"), {
       contract: LOGROOTS,

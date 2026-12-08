@@ -23,7 +23,9 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 /** A fly's day (fly set) or an outside ERC-8004 agent's (agent set: its id in the Identity Registry on Robinhood Chain). */
 export type Bundle = { fly?: number; agent?: number; day: string; public_key: string; trades: string[]; root: string; message: string; signature: string;
   /** lowercase addresses the logged transactions must involve (not signed: the server's record of the agent) */
-  wallets?: string[] };
+  wallets?: string[];
+  /** a version 2 message's wallet set, as the agent signed it (its keccak256 is in the message): lowercase, unique, sorted */
+  signed_wallets?: string[] };
 export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number; fraud?: boolean };
 /**
  * A receipt: its status and every address it involves (from, to, log addresses and address-shaped indexed topics), plus
@@ -84,15 +86,28 @@ const EVM_HASH = /^0x[0-9a-f]{64}$/i;
 export const AGENT_CHAIN = 4663;
 export const AGENT_REGISTRY = "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432";
 
+/** A wallet set as ERC-8547 version 2 signs it: lowercase, unique, sorted. */
+export const walletSet = (ws: string[]) => [...new Set(ws.map((w) => String(w).toLowerCase()))].sort();
+/** keccak256(utf8(W)), W = the wallet set as a JSON array with no whitespace (ERC-8547 version 2 `wallets`). */
+export const walletSetHash = (ws: string[]) => hex(keccak_256(utf8(JSON.stringify(walletSet(ws)))));
+const ADDR = /^0x[0-9a-f]{40}$/;
+/** Is this exactly a signed wallet set: 1..64 lowercase addresses, unique, already sorted? */
+export const isWalletSet = (ws: unknown): ws is string[] => Array.isArray(ws) && ws.length > 0 && ws.length <= 64
+  && ws.every((w) => typeof w === "string" && ADDR.test(w)) && JSON.stringify(ws) === JSON.stringify(walletSet(ws as string[]));
+
 /**
  * The exact text a day's key signs. Flies: {v, kind "fly.ai trade log", fly, day, trades, root}. Outside agents
  * (flyai-agent-log SDK): {v, kind "erc8004 trade log", chain, registry, agent, day, trades, root}, so a signature
- * can't be replayed for another agent, registry or chain.
+ * can't be replayed for another agent, registry or chain. Version 2 (ERC-8547, 2026-12-08, after a LinkedIn review: a
+ * forged classical signature could shrink the agent file's wallet list) also signs the day's wallet set: "wallets" =
+ * walletSetHash(set), after "day". So changing who the agent is takes the post-quantum key.
  */
-export function canonicalMessage(b: { fly?: number; agent?: number; day: string; trades: number; root: string }): string {
+export function canonicalMessage(b: { fly?: number; agent?: number; day: string; trades: number; root: string; wallets?: string[] | null }): string {
+  const w = b.wallets ? { wallets: walletSetHash(b.wallets) } : {};
+  const v = b.wallets ? 2 : 1;
   return b.agent != null
-    ? JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: AGENT_CHAIN, registry: AGENT_REGISTRY, agent: b.agent, day: b.day, trades: b.trades, root: b.root })
-    : JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: b.fly, day: b.day, trades: b.trades, root: b.root });
+    ? JSON.stringify({ v, kind: "erc8004 trade log", chain: AGENT_CHAIN, registry: AGENT_REGISTRY, agent: b.agent, day: b.day, ...w, trades: b.trades, root: b.root })
+    : JSON.stringify({ v, kind: "fly.ai trade log", fly: b.fly, day: b.day, ...w, trades: b.trades, root: b.root });
 }
 
 /**
@@ -126,11 +141,16 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
   try { m = JSON.parse(b.message); } catch { return bad("message isn't JSON"); }
   if ((b.fly == null) === (b.agent == null)) return bad("a bundle is a fly's or an agent's");
   if (!Array.isArray(b.trades) || (b.agent != null && !b.trades.every(lineOk))) return bad("trade lines malformed");
-  const canonical = canonicalMessage({ fly: b.fly, agent: b.agent, day: b.day, trades: b.trades.length, root: b.root });
+  // version 2 signs the wallet set: the bundle must carry exactly that set (lowercase, unique, sorted), version 1 none
+  const v2 = m?.v === 2;
+  if (v2 && !isWalletSet(b.signed_wallets)) return bad("a version 2 message needs its signed wallet set (lowercase, unique, sorted)");
+  if (!v2 && b.signed_wallets != null) return bad("a signed wallet set comes only with a version 2 message");
+  const canonical = canonicalMessage({ fly: b.fly, agent: b.agent, day: b.day, trades: b.trades.length, root: b.root, wallets: v2 ? b.signed_wallets : null });
   if (b.message !== canonical || m.root !== b.root) return bad("message isn't the canonical one for this agent, day and log");
   if (merkleRoot(b.trades.map((l) => leaf(utf8(l)))) !== b.root) return bad("trade lines don't hash to the signed root");
   let checked = 0, unverified = 0;
-  const wallets = new Set((b.wallets ?? []).map((w) => String(w).toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w)));
+  // the agent's wallets: the server's record plus, on a version 2 day, the set the agent signed (ERC-8547 Wallet set)
+  const wallets = new Set([...(b.wallets ?? []), ...(b.signed_wallets ?? [])].map((w) => String(w).toLowerCase()).filter((w) => ADDR.test(w)));
   for (const line of b.trades) {
     const id = line.split("|")[6] ?? "";
     if (!lookup || !EVM_HASH.test(id)) { unverified++; continue; }

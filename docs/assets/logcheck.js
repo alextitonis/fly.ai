@@ -45,9 +45,16 @@ async function check(log) {
   let sig = false;
   try { sig = ml_dsa65.verify(unhex(log.signature), utf8(log.message), unhex(log.public_key)); } catch { /* malformed */ }
   add("signature", sig);
-  const canonical = isFly
-    ? JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: log.fly, day: log.day, trades: log.trades.length, root: log.root })
-    : JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: log.agent, day: log.day, trades: log.trades.length, root: log.root });
+  // version 2 (ERC-8547, 2026-12-08) also signs the day's wallet set: "wallets" = keccak256 of the sorted JSON array
+  let v2 = false;
+  try { v2 = JSON.parse(log.message).v === 2; } catch { /* not JSON: the message check fails below */ }
+  const sw = Array.isArray(log.signed_wallets) ? log.signed_wallets : null;
+  const setOk = !!sw && sw.length > 0 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
+  const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))) } : {};
+  const v = v2 ? 2 : 1;
+  const canonical = v2 && !setOk ? null : isFly
+    ? JSON.stringify({ v, kind: "fly.ai trade log", fly: log.fly, day: log.day, ...w, trades: log.trades.length, root: log.root })
+    : JSON.stringify({ v, kind: "erc8004 trade log", chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: log.agent, day: log.day, ...w, trades: log.trades.length, root: log.root });
   add("message", log.message === canonical, { who: isFly ? `Trader Fly #${log.fly}` : `ERC-8004 #${log.agent}`, day: log.day, n: String(log.trades.length) });
   const computed = root(log.trades);
   add("lines", computed === log.root, { got: computed.slice(0, 12) + "…" });

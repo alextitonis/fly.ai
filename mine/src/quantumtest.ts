@@ -11,6 +11,7 @@ import { registration } from "./agents.ts";
 import { cancelDigest, digits, keyContext, withdrawDigest } from "./wots.ts";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { startPg } from "./pgtest.ts";
+import { checkBundle, walletSetHash } from "./bundlecheck.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -189,6 +190,25 @@ try {
   check("a different root on chain: set aside with a note, never retried", !!set?.note && set.note.startsWith("on chain:") && set.posted_at === null, JSON.stringify(set));
   const waitingLeft = await pg.all("select day from mine.quantum_anchors where posted_at is null and note is null");
   check("and later days still got posted", waitingLeft.length === 0, JSON.stringify(waitingLeft));
+
+  // version 2 from MSG_V2_FROM: a fly's message signs its wallet set (ERC-8547, 2026-12-08); earlier days stay version 1
+  {
+    const v2day = day + 10;
+    await pg.run(`insert into mine.vault_trades (at, vault, book, tag, mode, symbol, side, qty, usd, price, tx_hash, status)
+      values (?, ?, 'vault:x', 'brain', 'live', 'NVDA', 'buy', 1, 7, 7, ?, 'filled')`, new Date(v2day * DAY + 3_600_000).toISOString(), W1.toLowerCase(), `0x${"2".repeat(64)}`);
+    const q8 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => (v2day + 2) * DAY + 3 * 3_600_000, msgV2FromDay: v2day,
+      anchor: { contract: "0xf8", send: async () => `0x${"5".repeat(64)}` } });
+    await q8.tick();
+    const g = async (path: string) => { await q8.route({ method: "GET" } as any, {} as any, new URL("https://x" + path)); return out; };
+    const a8 = (await g(`/api/agents/fly/1/attest?day=${dayText(v2day)}`)).body;
+    const m8 = JSON.parse(a8.message);
+    check("from MSG_V2_FROM a fly signs version 2 with its wallet", m8.v === 2 && JSON.stringify(a8.signed_wallets) === JSON.stringify([W1.toLowerCase()])
+      && m8.wallets === walletSetHash([W1]) && a8.message === message(1, v2day, 1, a8.root, [W1.toLowerCase()]), JSON.stringify({ m8, sw: a8.signed_wallets }));
+    check("and the shared checker passes it", (await checkBundle({ fly: 1, day: a8.day, public_key: a8.public_key, trades: a8.trades, root: a8.root,
+      message: a8.message, signature: a8.signature, signed_wallets: a8.signed_wallets }, null)).ok);
+    const old = (await g(`/api/agents/fly/1/attest?day=${dayText(day)}`)).body;
+    check("days before it keep version 1 and no set", JSON.parse(old.message).v === 1 && old.signed_wallets === undefined);
+  }
 
   // the vault's waiting signatures: only the signed-in owner, and only GENUINE calls for the vault's current key
   const ME = "0x00000000000000000000000000000000000000d1", QVA = "0x00000000000000000000000000000000000000f7";

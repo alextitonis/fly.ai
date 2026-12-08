@@ -27,6 +27,7 @@ import type { Pg } from "./pg.ts";
 import type { Log as RawLog } from "./gta.ts";
 import { selector } from "./staking.ts";
 import { cancelDigest, keyContext, verifyKeyHash, withdrawDigest } from "./wots.ts";
+import { canonicalMessage, walletSet } from "./bundlecheck.ts";
 
 export const ALG = "ML-DSA-65";
 /** QuantumVault RecoveryStarted(address indexed owner, uint64 at, bytes32 key) */
@@ -101,9 +102,9 @@ export function rootFromProof(leaf: Uint8Array, proof: { hash: string; left: boo
   return h;
 }
 
-/** The message a fly's key signs for one day. */
-export const message = (fly: number, day: number, trades: number, root: string) =>
-  JSON.stringify({ v: 1, kind: "fly.ai trade log", fly, day: dayText(day), trades, root });
+/** The message a fly's key signs for one day; with its wallet set, version 2 (bundlecheck canonicalMessage, ERC-8547). */
+export const message = (fly: number, day: number, trades: number, root: string, wallets?: string[] | null) =>
+  canonicalMessage({ fly, day: dayText(day), trades, root, wallets: wallets ?? null });
 
 /** Deterministic, so a day's signature can be made again on request and always comes out the same. */
 export const signMessage = (secretKey: Uint8Array, msg: string) => ml_dsa65.sign(utf8(msg), secretKey, { extraEntropy: false });
@@ -133,6 +134,8 @@ export function createQuantum(d: {
   now?: () => number;
   /** the first day whose lines also name chain and token (LINE_V2_FROM); unset = 8-field lines only */
   lineV2FromDay?: number | null;
+  /** the first day whose messages are version 2, signing the fly's wallet set (MSG_V2_FROM); unset = version 1 */
+  msgV2FromDay?: number | null;
   /** the first day to make (unix days); default: yesterday when it first runs */
   fromDay?: number;
   /** wait this long after midnight UTC before making a day, so late rows of the day are in (default 2 h) */
@@ -158,24 +161,29 @@ export function createQuantum(d: {
   /** Makes (and stores) one finished day: every fly that traded signs its log; the day's tree root is stored. */
   async function makeDay(day: number): Promise<{ root: string; flies: number }> {
     const from = new Date(day * DAY_MS).toISOString(), to = new Date((day + 1) * DAY_MS).toISOString();
-    const rows = await d.pg.all<TradeRow & { fly: number }>(`select w.fly_id::int as fly, (extract(epoch from t.at) * 1000)::float8 as at,
+    const rows = await d.pg.all<TradeRow & { fly: number; wallet: string }>(`select w.fly_id::int as fly, lower(w.address) as wallet, (extract(epoch from t.at) * 1000)::float8 as at,
         t.symbol, t.side, t.qty, t.usd, t.price, t.tx_hash, t.tag, t.quote->>'chain' as chain, t.quote->>'token' as token
       from mine.vault_trades t join mine.vault_wallets w on lower(w.address) = lower(t.vault)
       where t.at >= ? and t.at < ? and t.status = 'filled' and w.fly_id is not null order by w.fly_id, t.at, t.id`, from, to);   // pots have no fly
-    const byFly = new Map<number, string[]>();
+    const byFly = new Map<number, string[]>(), walletsOf = new Map<number, Set<string>>();
     const withToken = d.lineV2FromDay != null && day >= d.lineV2FromDay;
-    for (const r of rows) (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine(r, withToken));
+    const signsWallets = d.msgV2FromDay != null && day >= d.msgV2FromDay;
+    for (const r of rows) {
+      (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine(r, withToken));
+      (walletsOf.get(r.fly) ?? walletsOf.set(r.fly, new Set()).get(r.fly)!).add(r.wallet);   // the wallet the lines came from
+    }
     const flies = [...byFly.keys()].sort((a, b) => a - b);
     const leaves: Uint8Array[] = [];
     await d.pg.tx(async (q) => {
       for (const fly of flies) {
         const lines = byFly.get(fly)!;
         const root = hex(merkle(lines.map((l) => leafHash(utf8(l)))).root);
-        const msg = message(fly, day, lines.length, root);
+        const wallets = signsWallets ? walletSet([...walletsOf.get(fly)!]) : null;
+        const msg = message(fly, day, lines.length, root, wallets);
         const leaf = leafHash(utf8(msg));
         leaves.push(leaf);
-        await q.run(`insert into mine.quantum_days (fly, day, trades, root, message, leaf) values (?, ?, ?::text::jsonb, ?, ?, ?)
-          on conflict (fly, day) do nothing`, fly, day, JSON.stringify(lines), root, msg, hex(leaf));
+        await q.run(`insert into mine.quantum_days (fly, day, trades, root, message, leaf, wallets) values (?, ?, ?::text::jsonb, ?, ?, ?, ?::text::jsonb)
+          on conflict (fly, day) do nothing`, fly, day, JSON.stringify(lines), root, msg, hex(leaf), wallets ? JSON.stringify(wallets) : null);
       }
       const root = hex(merkle(leaves).root);
       await q.run(`insert into mine.quantum_anchors (day, root, flies) values (?, ?, ?) on conflict (day) do nothing`, day, root, flies.length);
@@ -256,8 +264,8 @@ export function createQuantum(d: {
   }
 
   async function attest(fly: number, day: number) {
-    const row = await d.pg.one<{ trades: string[]; root: string; message: string; leaf: string }>(
-      "select trades, root, message, leaf from mine.quantum_days where fly = ? and day = ?", fly, day);
+    const row = await d.pg.one<{ trades: string[]; root: string; message: string; leaf: string; wallets: string[] | null }>(
+      "select trades, root, message, leaf, wallets from mine.quantum_days where fly = ? and day = ?", fly, day);
     if (!row) return null;
     const leaves = (await d.pg.all<{ leaf: string }>("select leaf from mine.quantum_days where day = ? order by fly", day)).map((r) => bytes(r.leaf));
     const idx = leaves.findIndex((l) => hex(l) === row.leaf);
@@ -268,6 +276,7 @@ export function createQuantum(d: {
     return {
       fly, day: dayText(day), alg: ALG, public_key: hex(k.publicKey),
       trades: row.trades, root: row.root, message: row.message,
+      ...(row.wallets ? { signed_wallets: row.wallets } : {}),   // a version 2 message's signed wallet set
       signature: hex(signMessage(k.secretKey, row.message)),
       leaf: row.leaf, proof: tree.proof(idx), day_root: anchor?.root ?? hex(tree.root),
       anchor: anchor?.posted_at && !anchor.note ? { contract: d.anchor?.contract ?? null, tx: anchor.tx, posted_at: anchor.posted_at } : null,

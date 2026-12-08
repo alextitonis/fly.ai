@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, leafFormatOf, messageLeaf, validatedLeaf, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_VERSION, leafFormatOf, messageLeaf, validatedLeaf, walletSet, type Bundle, type ReceiptLookup } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -118,7 +118,8 @@ const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()
 export function reportJson(r: {
   agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; messageHash: string;
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
-  completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[] };
+  completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[];
+    removedWallets?: string[] | null };
   validation: { status: string; reason: string | null };
 }): string {
   const c = r.completeness;
@@ -128,7 +129,9 @@ export function reportJson(r: {
     results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
       actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },
     completeness: c ? { source: c.source, from: c.from, to: c.to, wallets: sortedUnique(c.wallets), rules: c.rules, exclusions: c.exclusions,
-      evidence: c.evidence, missing: sortedUnique(c.missing) } : null,
+      evidence: c.evidence, missing: sortedUnique(c.missing),
+      // ERC-8547: wallets in the previous attested day's signed set missing from this day's (null: a day has none)
+      removedWallets: c.removedWallets ? sortedUnique(c.removedWallets) : null } : null,
     validation: { status: r.validation.status, reason: r.validation.reason },
   });
 }
@@ -263,11 +266,11 @@ export function createValidate(d: {
   };
 
   async function agentBundle(agent: number, day: number): Promise<Bundle | null> {
-    const r = await d.pg.one<{ trades: string[]; root: string; message: string; signature: string; public_key: string; wallets: string[] }>(
-      `select a.trades, a.root, a.message, a.signature, a.public_key, o.wallets from mine.agent_days a
+    const r = await d.pg.one<{ trades: string[]; root: string; message: string; signature: string; public_key: string; wallets: string[]; signed: string[] | null }>(
+      `select a.trades, a.root, a.message, a.signature, a.public_key, o.wallets, a.wallets as signed from mine.agent_days a
         join mine.outside_agents o on o.agent_id = a.agent_id where a.agent_id = ? and a.day = ?`, agent, day);
     return r ? { agent, day: dayText(day), public_key: r.public_key, trades: r.trades, root: r.root, message: r.message, signature: r.signature,
-      wallets: (r.wallets ?? []).map((w) => w.toLowerCase()) } : null;
+      wallets: (r.wallets ?? []).map((w) => w.toLowerCase()), ...(r.signed ? { signed_wallets: r.signed } : {}) } : null;
   }
   async function bundle(kind: Kind, subject: number, day: number): Promise<Bundle | null> {
     const b = kind === "fly" ? await d.flyBundle(subject, day) : await agentBundle(subject, day);
@@ -276,7 +279,7 @@ export function createValidate(d: {
     // only what a validator needs (attest also carries the proof and anchor), and the fly's wallet
     const w = d.flyWallet ? (await d.flyWallet(subject).catch(() => null))?.toLowerCase() : null;
     return { fly: subject, day: b.day, public_key: b.public_key, trades: b.trades, root: b.root, message: b.message, signature: b.signature,
-      ...(w && /^0x[0-9a-f]{40}$/.test(w) ? { wallets: [w] } : {}) };
+      ...(w && /^0x[0-9a-f]{40}$/.test(w) ? { wallets: [w] } : {}), ...(b.signed_wallets ? { signed_wallets: b.signed_wallets } : {}) };
   }
 
   // a fly's bundle is made by signing (quantum.attest): the public day view reuses one for 10 minutes
@@ -444,16 +447,22 @@ export function createValidate(d: {
    * exclusions, evidence, missing); a source that couldn't be read is kept as evidence "unavailable" (completeness unknown).
    */
   async function completeness(agent: number, day: number, b: Bundle) {
-    if (!d.activity || !b.wallets?.length) return;
-    const got = await d.activity(b.wallets, day);
+    // the day's wallet set (ERC-8547): the registry's record plus the set the agent signed; a later edit never shrinks it
+    const wallets = walletSet([...(b.wallets ?? []), ...(b.signed_wallets ?? [])]);
+    if (!d.activity || !wallets.length) return;
+    const got = await d.activity(wallets, day);
     // a wallet with code (a Safe, a 4337 account, a 7702-delegated address) acts in transactions others send, which this
     // source can't attribute yet: its evidence is "partial", so nothing missing reads "unknown", never "true" (ERC-8547)
     const sent = Array.isArray(got) ? got : got?.sent ?? null;
     const contracts = Array.isArray(got) || !got ? [] : got.contracts.map((w) => w.toLowerCase()).sort();
     const logged = new Set(b.trades.map((l) => (l.split("|")[6] ?? "").toLowerCase()));
     const missing = sent ? [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
+    // wallets the agent signed for its previous sent day and dropped from this one: reported, never silently missed
+    const prev = await d.pg.one<{ wallets: string[] | null }>(
+      "select wallets from mine.agent_days where agent_id = ? and day < ? order by day desc limit 1", agent, day);
+    const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
     const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
-      wallets: b.wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[] };
+      wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[], removed_wallets: removed };
     const row = sent
       ? { ...scope, evidence: contracts.length ? "partial" : "available", ...(contracts.length ? { contract_wallets: contracts } : {}), missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
       : { ...scope, evidence: "unavailable" };
@@ -698,7 +707,9 @@ export function createValidate(d: {
     const trades = body?.trades;
     if (!Array.isArray(trades) || trades.length > 5000) throw new d.HttpError(400, "trades: up to 5000 lines");
     const b: Bundle = { agent: id, day: dayText(day), public_key: a.public_key, trades: trades.map(String), root: String(body?.root ?? "").toLowerCase(),
-      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase() };
+      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase(),
+      // a version 2 message signs the agent's wallet set: the day carries it (checkBundle checks it against the message)
+      ...(body?.wallets != null ? { signed_wallets: body.wallets } : {}) };
     if (!/^0x[0-9a-f]{64}$/.test(b.root)) throw new d.HttpError(400, "root is 0x + 64 hex");
     const v = await checkBundle(b, null);   // signature, canonical message and root here; the chain is the validators' part
     if (!v.ok) throw new d.HttpError(400, `rejected: ${v.reason}`);
@@ -720,8 +731,9 @@ export function createValidate(d: {
     }
     const leaf = messageLeaf(b.message);
     await d.pg.tx(async (q) => {
-      await q.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei)
-        values (?, ?, ?::text::jsonb, ?, ?, ?, ?, ?, ?)`, id, day, JSON.stringify(b.trades), b.root, b.message, b.signature, a.public_key, leaf, fee.toString());
+      await q.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei, wallets)
+        values (?, ?, ?::text::jsonb, ?, ?, ?, ?, ?, ?, ?::text::jsonb)`, id, day, JSON.stringify(b.trades), b.root, b.message, b.signature, a.public_key, leaf,
+        fee.toString(), b.signed_wallets ? JSON.stringify(b.signed_wallets) : null);
       await q.run("insert into mine.validation_tasks (kind, subject, day) values ('agent', ?, ?) on conflict do nothing", id, day);
     });
     return { status: "received", day: b.day, leaf, fee_wei: fee.toString() };
@@ -818,7 +830,8 @@ export function createValidate(d: {
       // and the key in force now (current authority)
       completeness: completenessChecked(t?.incomplete)
         ? { missing: t!.incomplete.missing, examples: t!.incomplete.examples ?? [], checked_transfers: t!.incomplete.checked_transfers ?? 0,
-            evidence: t!.incomplete.evidence ?? "available", contract_wallets: t!.incomplete.contract_wallets ?? [] } : null,
+            evidence: t!.incomplete.evidence ?? "available", contract_wallets: t!.incomplete.contract_wallets ?? [],
+            removed_wallets: t!.incomplete.removed_wallets ?? null } : null,
       key_now: keyNow,
       report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
       ...top,
@@ -854,7 +867,7 @@ export function createValidate(d: {
       },
       // every check this server runs is the one kind (rows from before 12-07 named it in words)
       completeness: c && c.source ? { source: COMPLETENESS_SOURCE, from: c.from, to: c.to, wallets: c.wallets ?? [], rules: c.rules, exclusions: c.exclusions ?? [],
-        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [] } : null,
+        evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [], removedWallets: c.removed_wallets ?? null } : null,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };

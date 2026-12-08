@@ -14,7 +14,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
-import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, leafFormatOf, lineOk, merkleRoot, receiptOf, validatedLeaf, validatedRoot, type ReceiptLookup } from "./bundlecheck.ts";
+import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, leafFormatOf, lineOk, merkleRoot, receiptOf, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -36,11 +36,41 @@ const signDigest = (priv: Uint8Array, digest: string) => {
   return hex(new Uint8Array([...s.subarray(1), 27 + s[0]]));      // r || s || v
 };
 /** What the SDK does: lines -> root -> canonical message -> ML-DSA-65 signature. */
-const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8Array) => {
+const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8Array, wallets?: string[]) => {
   const root = merkleRoot(lines.map((l) => { const d = utf8(l); const b = new Uint8Array(d.length + 1); b.set(d, 1); return keccak_256(b); }));
-  const message = canonicalMessage({ agent, day, trades: lines.length, root });
-  return { day, trades: lines, root, message, signature: hex(ml_dsa65.sign(utf8(message), secretKey)) };
+  const ws = wallets ? walletSet(wallets) : null;     // version 2: the message signs the wallet set (ERC-8547)
+  const message = canonicalMessage({ agent, day, trades: lines.length, root, wallets: ws });
+  return { day, trades: lines, root, message, signature: hex(ml_dsa65.sign(utf8(message), secretKey)), ...(ws ? { wallets: ws } : {}) };
 };
+
+// ---- version 2 messages: the signed wallet set (ERC-8547, 2026-12-08) ----
+{
+  const K = ml_dsa65.keygen(new Uint8Array(32).fill(3));
+  const WA = "0x00000000000000000000000000000000000000a1", WB = "0x00000000000000000000000000000000000000b2";
+  const sent = agentDay(700, "2026-12-07", ["2026-12-07T01:00:00.000Z|NVDA|buy|1|10|10|order:1|x"], K.secretKey, [WB.toUpperCase().replace("0X", "0x"), WA, WB]);
+  const m = JSON.parse(sent.message);
+  check("v2: the set is lowercased, deduplicated and sorted, and the message signs its hash after the day",
+    JSON.stringify(sent.wallets) === JSON.stringify([WA, WB]) && m.v === 2 && m.wallets === walletSetHash([WA, WB])
+    && Object.keys(m).join() === "v,kind,chain,registry,agent,day,wallets,trades,root", sent.message);
+  check("v2: the hash is keccak256 of the JSON array", walletSetHash([WB, WA]) === hex(keccak_256(utf8(JSON.stringify([WA, WB])))));
+  const b = (extra: object) => ({ agent: 700, day: "2026-12-07", public_key: hex(K.publicKey), trades: sent.trades, root: sent.root,
+    message: sent.message, signature: sent.signature, ...extra });
+  check("v2: passes with exactly the signed set", (await checkBundle(b({ signed_wallets: [WA, WB] }) as any, null)).ok);
+  check("v2: refused without its set", !(await checkBundle(b({}) as any, null)).ok);
+  check("v2: refused with another set (a wallet dropped)", !(await checkBundle(b({ signed_wallets: [WA] }) as any, null)).ok);
+  check("v2: refused with the set unsorted or in upper case", !(await checkBundle(b({ signed_wallets: [WB, WA] }) as any, null)).ok
+    && !(await checkBundle(b({ signed_wallets: [WA.toUpperCase().replace("0X", "0x"), WB] }) as any, null)).ok);
+  const v1 = agentDay(700, "2026-12-07", sent.trades, K.secretKey);
+  check("v1: unchanged, and refused if a set is attached to it", JSON.parse(v1.message).v === 1 && !("wallets" in JSON.parse(v1.message))
+    && (await checkBundle({ ...b({}), message: v1.message, signature: v1.signature } as any, null)).ok
+    && !(await checkBundle({ ...b({ signed_wallets: [WA, WB] }), message: v1.message, signature: v1.signature } as any, null)).ok);
+  const TX = `0x${"5a".repeat(32)}`;
+  const tx = agentDay(700, "2026-12-07", [`2026-12-07T01:00:00.000Z|NVDA|buy|1|10|10|${TX}|x`], K.secretKey, [WA, WB]);
+  const look: ReceiptLookup = async () => ({ status: "success", parties: [WB], from: WB, to: null, emitters: [], transfers: [] });
+  const tb = { agent: 700, day: "2026-12-07", public_key: hex(K.publicKey), trades: tx.trades, root: tx.root, message: tx.message, signature: tx.signature,
+    wallets: ["0x00000000000000000000000000000000000000c3"], signed_wallets: [WA, WB] };
+  check("v2: a transaction sent by a signed wallet counts as the agent's, even if the server's list lacks it", (await checkBundle(tb as any, look)).ok);
+}
 
 {
   const priv = secp256k1.utils.randomSecretKey();
@@ -399,10 +429,15 @@ try {
 
     const D = dayText(day);
     const l6 = [`${at(day, 4)}|NVDA|buy|1|10|10|${OWN_TX}|x`, `${at(day, 5)}|NVDA|sell|1|11|11|${SMART_TX}|x`];
-    const day6 = agentDay(601, D, l6, A6.secretKey);
+    const day6 = agentDay(601, D, l6, A6.secretKey, [O6, W6]);   // version 2, signing its wallet set
     const nb = await call2("/api/validate/agents/601/days", "", day6);
     check("no balance for the bond: 402, nothing taken", nb.status === 402 && /bond/.test(nb.body) && !(await pg.one("select 1 from mine.agent_days where agent_id = 601")), JSON.stringify(nb));
     balances.set(O6.toLowerCase(), 6_000n * 10n ** 18n);
+    // an earlier day that signed a wallet 601 drops today: the report must name it (ERC-8547 removedWallets)
+    const GONE = "0x00000000000000000000000000000000000000f6";
+    await pg.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei, wallets)
+      values (601, ?, '[]'::jsonb, ?, '{}', '0x', '0x', ?, '0', ?::text::jsonb)`, day - 3, `0x${"0".repeat(64)}`, `0x${"1".repeat(64)}`,
+      JSON.stringify(walletSet([O6, W6, GONE])));
     const ok6 = await call2("/api/validate/agents/601/days", "", day6);
     const b6 = await pg.one<{ bond_wei: string; bonds_posted: number }>("select bond_wei, bonds_posted from mine.outside_agents where agent_id = 601");
     check("the first day posts the bond from the owner's balance", ok6.status === 200 && b6?.bond_wei === BOND.toString() && b6.bonds_posted === 1
@@ -444,6 +479,11 @@ try {
     check("a smart-account trade counts as the agent's (its Transfer names a listed wallet)", view6.days[0].status === "valid", JSON.stringify(view6.days[0]));
     check("a left-out transfer marks the day incomplete, not invalid", view6.days[0].incomplete?.missing === 1 && view6.days[0].incomplete.examples[0] === LEFT_OUT && view6.record.incomplete_days === 1,
       JSON.stringify(view6.days[0]));
+    check("v2 day: its bundle carries the signed set and passes", JSON.stringify(dv6.signed_wallets) === JSON.stringify(walletSet([O6, W6])) && said6.ok,
+      JSON.stringify({ sw: dv6.signed_wallets, said6 }));
+    const rep6 = JSON.parse((await v2.report("agent", 601, day)).body);
+    check("the report names the wallet the agent stopped signing (removedWallets)", JSON.stringify(rep6.completeness?.removedWallets) === JSON.stringify([GONE]),
+      JSON.stringify(rep6.completeness));
 
     // 603: a second signed log for the same day is proof: the bond goes to the wallet that sent it
     const other = agentDay(603, D, [`${at(day, 6)}|NVDA|buy|9|90|10|order:2|x`], A8.secretKey);
