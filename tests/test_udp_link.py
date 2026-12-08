@@ -1,11 +1,16 @@
 """Unit tests for UdpLink without starting the simulator (#209)."""
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import socket
 import sys
 import time
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "drone"))
 
@@ -94,9 +99,12 @@ def test_udp_age_drop_and_version_check() -> None:
             bad_ver = json.dumps({"v": PROTOCOL_VERSION + 1, "origin": "x", "t": 100.0, "msg": {"id": 9}}).encode()
             raw_sock.sendto(bad_ver, (b.group, port))
             raw_sock.sendto(b"not-json{", (b.group, port))
+            # NaN / Infinity parse as floats but are not valid wall-clock stamps (they defeat max_age).
+            raw_sock.sendto(b'{"v": 1, "origin": "x", "t": NaN, "msg": {"id": 10}}', (b.group, port))
+            raw_sock.sendto(b'{"v": 1, "origin": "x", "t": Infinity, "msg": {"id": 11}}', (b.group, port))
         time.sleep(0.03)
         assert b.receive() == []
-        assert b.malformed_dropped >= 2
+        assert b.malformed_dropped >= 4
 
 
 def test_udp_non_blocking_delay_loss_and_down_knobs() -> None:
@@ -138,3 +146,114 @@ def test_udp_non_blocking_delay_loss_and_down_knobs() -> None:
         time.sleep(0.03)
         assert b2.receive() == []
         assert b2.lost == 5
+
+
+def test_udp_loss_depends_on_seed_but_not_arrival_order(monkeypatch) -> None:
+    packets = [
+        json.dumps({"v": PROTOCOL_VERSION, "origin": "d0", "t": k, "msg": {"k": k}}).encode()
+        for k in range(32)
+    ]
+
+    def delivered(seed, packets):
+        sock = Mock()
+        sock.getsockname.return_value = ("127.0.0.1", 47771)
+        sock.recvfrom.side_effect = [(packet, None) for packet in packets] + [BlockingIOError]
+        monkeypatch.setattr(socket, "socket", Mock(return_value=sock))
+        with UdpLink(origin="d1", clock=lambda: 32.0, max_age=None, loss=0.5, seed=seed) as link:
+            return link.receive()
+
+    first = delivered(7, packets)
+    assert 0 < len(first) < len(packets)
+    assert delivered(7, reversed(packets)) == first
+    assert delivered(8, packets) != first
+
+
+def test_udp_due_time_uses_sender_timestamp() -> None:
+    port = pick_free_udp_port()
+    tx_clk = [10.0]
+    rx_clk = [10.4]
+    with (
+        UdpLink(port=port, origin="d0", clock=lambda: tx_clk[0]) as a,
+        UdpLink(port=port, origin="d1", clock=lambda: rx_clk[0], delay=0.5) as b,
+    ):
+        a.send({"id": 0, "tag": "sender-ts"})
+        time.sleep(0.02)
+        # Drained at rx_clk=10.4: due must be sent_at + delay = 10.5 (not 10.4 + 0.5 = 10.9).
+        assert b.receive() == []
+        rx_clk[0] = 10.5
+        assert b.receive() == [{"id": 0, "tag": "sender-ts"}]
+
+
+def test_udp_reach_drops_out_of_range_messages() -> None:
+    port = pick_free_udp_port()
+    pos_a = [0.0, 0.0]
+    pos_b = [59.0, 0.0]
+    with (
+        UdpLink(port=port, origin="d0", where=lambda: pos_a) as a,
+        UdpLink(port=port, origin="d1", reach=60.0, where=lambda: pos_b) as b,
+    ):
+        a.send({"id": 0, "seq": 1})
+        assert _poll_until(b, expected=1) == [{"id": 0, "seq": 1}]
+
+        pos_b[0] = 61.0
+        a.send({"id": 0, "seq": 2})
+        time.sleep(0.03)
+        assert b.receive() == []
+        assert b.lost == 1
+
+
+def test_udp_windows_wsaemsgsize_and_connection_reset_keep_draining(monkeypatch) -> None:
+    valid = json.dumps({"v": PROTOCOL_VERSION, "origin": "d0", "t": 10.0, "msg": {"ok": True}}).encode()
+    wsa_oversize = OSError(10040, "Message too long")
+    wsa_oversize.winerror = 10040
+
+    sock = Mock()
+    sock.getsockname.return_value = ("127.0.0.1", 47771)
+    sock.recvfrom.side_effect = [
+        wsa_oversize,
+        ConnectionResetError(10054, "ICMP port unreachable"),
+        (valid, None),
+        BlockingIOError,
+    ]
+    monkeypatch.setattr(socket, "socket", Mock(return_value=sock))
+
+    with UdpLink(origin="d1", clock=lambda: 10.0) as link:
+        got = link.receive()
+        assert got == [{"ok": True}]
+        assert link.oversize_dropped == 1
+        assert link.received == 1
+
+
+def _crashing_worker(i: int, cfg_dict: dict, port: int, barrier, out_q) -> None:
+    if i == 0:
+        os._exit(1)
+    barrier.wait(timeout=10.0)
+
+
+def test_run_udp_worker_crash_does_not_hang() -> None:
+    from autonomy.run_team import run_udp
+
+    args = argparse.Namespace(
+        drones=2,
+        minutes=1.0,
+        udp_port=0,
+        udp_group="239.255.77.1",
+        udp_loss=0.0,
+        udp_delay=0.5,
+        udp_reach=60.0,
+        rate=0.0,
+        mode="team",
+        seed=10001,
+        size=28.0,
+        fence=8.0,
+        height=6.5,
+        speed=1.2,
+        flight_time=240.0,
+        charge_time=120.0,
+        down=None,
+        name="crash_test",
+    )
+    t0 = time.monotonic()
+    with pytest.raises(RuntimeError, match="exitcode=1"):
+        run_udp(args, timeout=5.0, worker=_crashing_worker)
+    assert time.monotonic() - t0 < 5.0

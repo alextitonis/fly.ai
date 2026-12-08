@@ -1,25 +1,31 @@
 """Real UDP multicast/broadcast Link for multi-process drone teams (#209).
 
 Implements the ``Link`` interface from ``core.py`` with non-blocking UDP sockets so each drone can run in its own
-process on localhost (or a LAN). Messages are wrapped in a versioned JSON envelope with sender origin and timestamp:
+process on localhost (or a LAN). Messages are wrapped in a versioned JSON envelope with sender origin, timestamp, and
+optional sender position:
 
-    {"v": 1, "origin": "<id>", "t": <float>, "msg": <dict>}
+    {"v": 1, "origin": "<id>", "t": <float>, "msg": <dict>, "xy": [<float>, <float>]}
 
 Oversized packets, unknown protocol versions, malformed payloads, own echoes and messages older than ``max_age`` are
-dropped without raising or blocking the mission loop. Optional ``loss``, ``delay`` and ``down`` knobs mirror ``SimBus``
-for deterministic link-impairment tests over UDP.
+dropped without raising or blocking the mission loop. Optional ``loss``, ``delay``, ``reach`` and ``down`` knobs mirror
+``SimBus`` for link-impairment tests over UDP: due times are ``sent_at + delay`` and loss is hashed per
+``(salt, origin, sent_at, msg)`` after sorting due messages by ``(sent_at, origin)``, making drop/delivery decisions
+independent of socket arrival order.
 """
 from __future__ import annotations
 
+import errno
+import hashlib
 import ipaddress
 import json
+import math
 import os
 import random
 import socket
 import time
 import uuid
 from collections import deque
-from typing import Callable
+from typing import Callable, Sequence
 
 from .core import Link
 
@@ -28,6 +34,10 @@ DEFAULT_GROUP = "239.255.77.1"
 DEFAULT_PORT = 47771
 DEFAULT_MAX_BYTES = 1400
 DEFAULT_MAX_AGE = 5.0
+
+_WSAEMSGSIZE = getattr(errno, "WSAEMSGSIZE", 10040)
+_WSAECONNRESET = getattr(errno, "WSAECONNRESET", 10054)
+_EMSGSIZE = getattr(errno, "EMSGSIZE", -1)
 
 
 def pick_free_udp_port(host: str = "127.0.0.1") -> int:
@@ -52,6 +62,8 @@ class UdpLink(Link):
         max_age: float | None = DEFAULT_MAX_AGE,
         loss: float = 0.0,
         delay: float = 0.0,
+        reach: float | None = None,
+        where: Callable[[], Sequence[float]] | None = None,
         down: tuple[float, float] | None = None,
         seed: int | None = None,
         version: int = PROTOCOL_VERSION,
@@ -59,10 +71,12 @@ class UdpLink(Link):
     ) -> None:
         if max_bytes <= 0:
             raise ValueError(f"max_bytes must be positive, not {max_bytes}")
-        if not (0.0 <= loss <= 1.0):
+        if not math.isfinite(loss) or not (0.0 <= loss <= 1.0):
             raise ValueError(f"loss must be in [0, 1], not {loss}")
-        if delay < 0.0:
+        if not math.isfinite(delay) or delay < 0.0:
             raise ValueError(f"delay must be non-negative, not {delay}")
+        if reach is not None and (not math.isfinite(reach) or reach < 0.0):
+            raise ValueError(f"reach must be non-negative, not {reach}")
 
         self.group = group
         self.iface = iface
@@ -72,10 +86,12 @@ class UdpLink(Link):
         self.max_age = max_age
         self.loss = float(loss)
         self.delay = float(delay)
+        self.reach = float(reach) if reach is not None else None
+        self.where = where
         self.down = tuple(down) if down is not None else None
         self.version = int(version)
-        self._rng = random.Random(seed)
-        self._pending: deque[tuple[float, dict]] = deque()
+        self._loss_salt = random.Random(seed).getrandbits(64)
+        self._pending: deque[tuple[float, str, float, tuple[float, float] | None, dict]] = deque()
         self._closed = False
 
         # Counters for diagnostics and run reporting.
@@ -116,12 +132,15 @@ class UdpLink(Link):
         self.port = int(sock.getsockname()[1])
 
     def _encode(self, message: dict) -> bytes | None:
-        env = {
+        env: dict = {
             "v": self.version,
             "origin": self.origin,
             "t": float(self.clock()),
             "msg": message,
         }
+        if self.where is not None:
+            xy = self.where()
+            env["xy"] = [float(xy[0]), float(xy[1])]
         try:
             raw = json.dumps(env, separators=(",", ":")).encode("utf-8")
         except (TypeError, ValueError):
@@ -144,7 +163,7 @@ class UdpLink(Link):
         except (BlockingIOError, OSError):
             self.lost += 1
 
-    def _decode(self, raw: bytes, now: float) -> dict | None:
+    def _decode(self, raw: bytes, now: float) -> tuple[float, str, tuple[float, float] | None, dict] | None:
         if len(raw) > self.max_bytes:
             self.oversize_dropped += 1
             return None
@@ -164,23 +183,48 @@ class UdpLink(Link):
             self.echo_dropped += 1
             return None
         sent_at = env.get("t")
-        if not isinstance(sent_at, (int, float)) or isinstance(sent_at, bool):
+        if not isinstance(sent_at, (int, float)) or isinstance(sent_at, bool) or not math.isfinite(sent_at):
             self.malformed_dropped += 1
             return None
         if self.max_age is not None and (now - float(sent_at)) > self.max_age:
             self.age_dropped += 1
             return None
+        sender_xy: tuple[float, float] | None = None
+        if "xy" in env and env["xy"] is not None:
+            xy = env["xy"]
+            if (
+                not isinstance(xy, (list, tuple))
+                or len(xy) != 2
+                or any(not isinstance(c, (int, float)) or isinstance(c, bool) or not math.isfinite(c) for c in xy)
+            ):
+                self.malformed_dropped += 1
+                return None
+            sender_xy = (float(xy[0]), float(xy[1]))
         msg = env.get("msg")
         if not isinstance(msg, dict):
             self.malformed_dropped += 1
             return None
-        return msg
+        return float(sent_at), origin, sender_xy, msg
 
-    def _should_drop(self, due: float) -> bool:
+    def _should_drop(
+        self,
+        due: float,
+        origin: str,
+        sent_at: float,
+        sender_xy: tuple[float, float] | None,
+        msg: dict,
+    ) -> bool:
         if self.down is not None and self.down[0] <= due < self.down[1]:
             return True
-        if self.loss > 0.0 and self._rng.random() < self.loss:
-            return True
+        if self.reach is not None and self.where is not None and sender_xy is not None:
+            rxy = self.where()
+            if math.hypot(float(rxy[0]) - sender_xy[0], float(rxy[1]) - sender_xy[1]) > self.reach:
+                return True
+        if self.loss > 0.0:
+            # Deterministic per-message loss: independent of socket arrival order / OS scheduling.
+            key = json.dumps((self._loss_salt, origin, sent_at, msg), sort_keys=True, separators=(",", ":"))
+            digest = hashlib.sha256(key.encode("utf-8")).digest()
+            return int.from_bytes(digest[:8], "big") < self.loss * 2**64
         return False
 
     def receive(self) -> list[dict]:
@@ -193,20 +237,33 @@ class UdpLink(Link):
                 raw, _ = self._sock.recvfrom(self.max_bytes + 1)
             except BlockingIOError:
                 break
-            except OSError:
+            except ConnectionResetError:
+                # Windows reports ICMP port-unreachable (WSAECONNRESET) on a prior send; keep draining.
+                continue
+            except OSError as exc:
+                winerr = getattr(exc, "winerror", None)
+                if winerr == _WSAEMSGSIZE or exc.errno in (_WSAEMSGSIZE, _EMSGSIZE):
+                    self.oversize_dropped += 1
+                    continue
+                if winerr == _WSAECONNRESET:
+                    continue
                 break
-            msg = self._decode(raw, now)
-            if msg is not None:
-                self._pending.append((now + self.delay, msg))
+            decoded = self._decode(raw, now)
+            if decoded is not None:
+                sent_at, origin, sender_xy, msg = decoded
+                self._pending.append((sent_at + self.delay, origin, sent_at, sender_xy, msg))
 
         out: list[dict] = []
-        still_pending: deque[tuple[float, dict]] = deque()
-        while self._pending:
-            due, msg = self._pending.popleft()
-            if due > now:
-                still_pending.append((due, msg))
-                continue
-            if self._should_drop(due):
+        still_pending: deque[tuple[float, str, float, tuple[float, float] | None, dict]] = deque()
+        due_batch: list[tuple[float, str, float, tuple[float, float] | None, dict]] = []
+        for item in self._pending:
+            if item[0] > now:
+                still_pending.append(item)
+            else:
+                due_batch.append(item)
+        # Fixed delivery order by sender timestamp then origin: independent of arrival order.
+        for due, origin, sent_at, sender_xy, msg in sorted(due_batch, key=lambda x: (x[2], x[1])):
+            if self._should_drop(due, origin, sent_at, sender_xy, msg):
                 self.lost += 1
             else:
                 self.received += 1
