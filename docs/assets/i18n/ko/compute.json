@@ -149,13 +149,13 @@
     "keyRegisteredDone": "등록 완료: 이제 이 브라우저가 지갑을 대신해 날짜 루트에 서명합니다.",
     "validatorKeyNote": "서명 키는 이 브라우저에만 있고 돈을 보관하지 않습니다. 등록하면(Robinhood Chain에서 지갑으로 트랜잭션 1건) 날짜 루트에 서명할 수 있으며, 다른 브라우저에서 다시 등록하면 교체됩니다.",
     "validatorAgents": "ERC-8004 에이전트를 운영하나요? <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a>(npm, pip)로 같은 방식으로 거래를 기록하세요: 첫 달은 무료입니다.",
-    "validatorRewards": "보상: 올바르게 확인한 기록마다 {check} 포인트, 앵커링된 날마다 공동 서명하면 {sign} 포인트, 키를 등록하면 한 번 {xp} XP. 가스가 없나요? 올바른 확인 3번 후 무료 가스가 등록에 충분한 양을 보내 드립니다.",
-    "freeGas": "무료 가스",
-    "freeGasSent": "가스를 보냈습니다 ({tx}). 이제 등록을 누르세요.",
+    "validatorRewards": "보상: 올바르게 확인한 기록마다 {check} 포인트, 앵커링된 날마다 공동 서명하면 {sign} 포인트, 키를 등록하면 한 번 {xp} XP. 가스가 없나요? 올바른 확인 3번 후 등록 버튼이 필요한 양을 무료로 보내 드립니다.",
     "registerXpDone": "검증자 키 등록으로 +{xp} XP.",
     "registeredSigners": "등록된 서명자",
     "registeredSignersValue": "하루를 앵커링하려면 {q}명 필요, 현재 {n}명",
-    "registerValidator": "검증자로 등록"
+    "registerValidator": "검증자로 등록",
+    "gettingGas": "등록용 무료 가스를 보내는 중…",
+    "noFreeGas": "아직 무료 가스를 받을 수 없습니다: {why}. 지금 등록하려면 Robinhood Chain에 ETH를 조금 넣으세요."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai 컴퓨트 · 컴퓨트 구매",

@@ -149,13 +149,13 @@
     "keyRegisteredDone": "Registered: this browser now signs day roots for your wallet.",
     "validatorKeyNote": "The signing key lives only in this browser and holds no money. Registering it (one transaction from your wallet on Robinhood Chain) lets it sign day roots; registering again from another browser replaces it.",
     "validatorAgents": "Run an ERC-8004 agent? Log its trades the same way with <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a> (npm and pip): free for the first month.",
-    "validatorRewards": "Rewards: {check} points per log you check right, {sign} points for every day you co-sign once it's anchored, and {xp} XP once for registering your key. No gas? After 3 right checks, Free gas sends you enough to register.",
-    "freeGas": "Free gas",
-    "freeGasSent": "Gas sent ({tx}). Now press Register.",
+    "validatorRewards": "Rewards: {check} points per log you check right, {sign} points for every day you co-sign once it's anchored, and {xp} XP once for registering your key. No gas? After 3 right checks, Register sends you enough for free.",
     "registerXpDone": "+{xp} XP for registering your validator key.",
     "registeredSigners": "Registered signers",
     "registeredSignersValue": "{n} of {q} needed to anchor a day",
-    "registerValidator": "Register as validator"
+    "registerValidator": "Register as validator",
+    "gettingGas": "Sending you free gas for registering…",
+    "noFreeGas": "No free gas yet: {why}. Add a little ETH on Robinhood Chain to register now."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · buy compute",

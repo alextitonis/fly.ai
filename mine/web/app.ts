@@ -408,8 +408,6 @@ async function refreshValidator(): Promise<void> {
     ? t("compute.index.keyRegistered", { key: shortAddress(key.address), wallet: shortAddress(owner) })
     : t("compute.index.keyNotRegistered", { key: shortAddress(key.address) });
   $("v-register").hidden = !!owner && !!me && owner.toLowerCase() === me.toLowerCase();
-  // free gas for registering: offered to a signed-in wallet whose key isn't registered yet, when the server has it on
-  $("v-gas").hidden = !vRewards?.free_gas_wei || !me || !store.get(TOKEN_KEY) || (!!owner && owner.toLowerCase() === me.toLowerCase());
   // registered to this wallet: claim the one-time XP (the server checks the chain; asking again gives nothing)
   if (owner && me && owner.toLowerCase() === me.toLowerCase() && store.get(TOKEN_KEY) && !xpClaimed) {
     xpClaimed = true;
@@ -419,25 +417,40 @@ async function refreshValidator(): Promise<void> {
 }
 let vRewards: { check_points: number; sign_points: number; register_xp: number; free_gas_wei: string | null; free_gas_min_correct: number | null } | null = null;
 let xpClaimed = false;
-$("v-gas").addEventListener("click", async () => {
-  const btn = $<HTMLButtonElement>("v-gas");
-  btn.disabled = true;
+// Registering needs a little gas on Robinhood Chain (~60k gas). A wallet with less than this asks the server for the
+// free gas first, in the same click (the user, 12-08: "why is the free gas a button?"); the server decides who gets it.
+const LOW_GAS_WEI = 5_000_000_000_000n;   // 0.000005 ETH, a few times what registering costs today
+async function ethBalance(wallet: string): Promise<bigint> {
+  const r = await fetch(RH_RPC, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [wallet, "latest"] }) }).then((x) => x.json());
+  return BigInt(typeof r?.result === "string" ? r.result : "0x0");
+}
+/** Free gas when the wallet is short: true when it has enough to register (now or after the gas arrived). */
+async function gasToRegister(wallet: string): Promise<boolean> {
+  const before = await ethBalance(wallet).catch(() => 0n);
+  if (before >= LOW_GAS_WEI || !vRewards?.free_gas_wei || !store.get(TOKEN_KEY)) return before > 0n;
+  $("v-note").textContent = t("compute.index.gettingGas");
   try {
-    const r = await api(API, "/api/validate/gas", store.get(TOKEN_KEY), {});
-    $("v-note").textContent = t("compute.index.freeGasSent", { tx: String(r.tx).slice(0, 10) + "…" });
-    btn.hidden = true;
+    await api(API, "/api/validate/gas", store.get(TOKEN_KEY), {});
   } catch (err) {
-    $("v-note").textContent = errorText(err);
-  } finally {
-    btn.disabled = false;
+    // not given (too few right checks yet, the day's grants used up...): go on if the wallet has some gas of its own
+    $("v-note").textContent = t("compute.index.noFreeGas", { why: errorText(err) });
+    return before > 0n;
   }
-});
+  for (let i = 0; i < 30; i++) {     // the server waits for its own transaction; the RPC may lag a few seconds behind
+    if ((await ethBalance(wallet).catch(() => 0n)) >= LOW_GAS_WEI) return true;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return (await ethBalance(wallet).catch(() => 0n)) > 0n;
+}
 $("v-register").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("v-register");
   try {
     const key = await validatorKey();
-    if (!vContract || !key || !(await requireWallet())) return;
+    const wallet = vContract && key ? await requireWallet() : null;
+    if (!vContract || !key || !wallet) return;
     btn.disabled = true;
+    if (!(await gasToRegister(wallet))) return;   // the note says why
     const hash = await transact(vContract, SEL.register + addrWord(key.address), (text) => { $("v-note").textContent = text; });
     await mined(hash);
     $("v-note").textContent = t("compute.index.keyRegisteredDone");

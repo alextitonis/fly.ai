@@ -149,13 +149,13 @@
     "keyRegisteredDone": "Registrada: este navegador ya firma raíces de día para tu wallet.",
     "validatorKeyNote": "La clave de firma vive solo en este navegador y no guarda dinero. Registrarla (una transacción desde tu wallet en Robinhood Chain) le permite firmar raíces de día; registrarla de nuevo desde otro navegador la reemplaza.",
     "validatorAgents": "¿Tienes un agente ERC-8004? Registra sus operaciones igual con <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a> (npm y pip): gratis el primer mes.",
-    "validatorRewards": "Recompensas: {check} puntos por cada registro que compruebes bien, {sign} puntos por cada día que cofirmes cuando se ancle, y {xp} XP una vez por registrar tu clave. ¿Sin gas? Tras 3 comprobaciones correctas, Gas gratis te envía lo necesario para registrarte.",
-    "freeGas": "Gas gratis",
-    "freeGasSent": "Gas enviado ({tx}). Ahora pulsa Registrar.",
+    "validatorRewards": "Recompensas: {check} puntos por cada registro que compruebes bien, {sign} puntos por cada día que cofirmes cuando se ancle, y {xp} XP una vez por registrar tu clave. ¿Sin gas? Tras 3 comprobaciones correctas, Registrar te envía lo necesario gratis.",
     "registerXpDone": "+{xp} XP por registrar tu clave de validador.",
     "registeredSigners": "Firmantes registrados",
     "registeredSignersValue": "{n} de {q} necesarios para anclar un día",
-    "registerValidator": "Registrarme como validador"
+    "registerValidator": "Registrarme como validador",
+    "gettingGas": "Enviándote gas gratis para registrarte…",
+    "noFreeGas": "Aún no hay gas gratis: {why}. Añade un poco de ETH en Robinhood Chain para registrarte ya."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · comprar cómputo",

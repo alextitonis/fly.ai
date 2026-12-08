@@ -149,13 +149,13 @@
     "keyRegisteredDone": "Kaydedildi: bu tarayıcı artık cüzdanın için gün köklerini imzalıyor.",
     "validatorKeyNote": "İmza anahtarı yalnızca bu tarayıcıda durur ve para tutmaz. Onu kaydetmek (Robinhood Chain'de cüzdanından tek bir işlem) gün köklerini imzalamasını sağlar; başka bir tarayıcıdan yeniden kaydetmek onu değiştirir.",
     "validatorAgents": "Bir ERC-8004 ajanın mı var? İşlemlerini aynı şekilde <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a> ile kaydet (npm ve pip): ilk ay ücretsiz.",
-    "validatorRewards": "Ödüller: doğru kontrol ettiğin her kayıt için {check} puan, sabitlendiğinde ortak imzaladığın her gün için {sign} puan ve anahtarını kaydettiğin için bir kez {xp} XP. Gas yok mu? 3 doğru kontrolden sonra Ücretsiz gas, kayıt için yeterli miktarı gönderir.",
-    "freeGas": "Ücretsiz gas",
-    "freeGasSent": "Gas gönderildi ({tx}). Şimdi Kaydet'e bas.",
+    "validatorRewards": "Ödüller: doğru kontrol ettiğin her kayıt için {check} puan, sabitlendiğinde ortak imzaladığın her gün için {sign} puan ve anahtarını kaydettiğin için bir kez {xp} XP. Gas yok mu? 3 doğru kontrolden sonra Kaydol, yeterli miktarı ücretsiz gönderir.",
     "registerXpDone": "Doğrulayıcı anahtarını kaydettiğin için +{xp} XP.",
     "registeredSigners": "Kayıtlı imzacılar",
     "registeredSignersValue": "bir günü sabitlemek için {q} gerekli, {n} var",
-    "registerValidator": "Doğrulayıcı olarak kaydol"
+    "registerValidator": "Doğrulayıcı olarak kaydol",
+    "gettingGas": "Kayıt için ücretsiz gas gönderiliyor…",
+    "noFreeGas": "Henüz ücretsiz gas yok: {why}. Şimdi kaydolmak için Robinhood Chain'e biraz ETH ekle."
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai compute · hesaplama satın al",
