@@ -231,14 +231,16 @@ export const expRecycle = (item: string, n: number) => authed<{ left: number; pe
 /** the last view, so the fly wears its things at start before the server answers */
 /** a corrupt saved expeditions view falls back instead of breaking the card: load() only guards syntax, so expCached
  *  checks the shape the card reads (on, me with its stamina/bag/sets, places, items) — a damaged write shows the
- *  loading line until the server answers, like a first run */
+ *  loading line until the server answers, like a first run. Every element of the arrays must be a record too: the
+ *  card reads p.open / i.slot / x.id off each element, so [null] would still throw. */
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const allRecords = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.every(isRecord);
 export const expCached = (): ExpView | null => {
   const v = load("exp", { v: null as ExpView | null }).v;
   if (!isRecord(v) || typeof v.on !== "boolean") return null;
   const me = v.me;
   if (!isRecord(me) || !isRecord(me.stamina) || !Array.isArray(me.bag) || !Array.isArray(me.sets) || !isRecord(me.equipped)) return null;
-  if (!Array.isArray(v.places) || !Array.isArray(v.items) || !Array.isArray(v.sets)) return null;
+  if (!allRecords(v.places) || !allRecords(v.items) || !allRecords(v.sets) || !Array.isArray(v.slots)) return null;
   return v as ExpView;
 };
 export const setExpCached = (v: ExpView | null) => save("exp", { v });

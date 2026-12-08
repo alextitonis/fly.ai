@@ -31,6 +31,15 @@ mem.set("exp", JSON.stringify({ v: { ...VIEW, me: { ...VIEW.me, stamina: null } 
 assert.equal(expCached(), null);
 mem.set("exp", JSON.stringify({ v: { ...VIEW, me: { ...VIEW.me, bag: {} } } }));
 assert.equal(expCached(), null);
+// a null element inside an array still breaks the card (it reads p.open / i.slot / x.id off it)
+mem.set("exp", JSON.stringify({ v: { ...VIEW, places: [null] } }));
+assert.equal(expCached(), null);
+mem.set("exp", JSON.stringify({ v: { ...VIEW, items: [null] } }));
+assert.equal(expCached(), null);
+mem.set("exp", JSON.stringify({ v: { ...VIEW, sets: [null] } }));
+assert.equal(expCached(), null);
+mem.set("exp", JSON.stringify({ v: { ...VIEW, slots: "hat" } }));
+assert.equal(expCached(), null);
 
 // the normal round-trip still works, and clearing it reads as no view
 setExpCached(VIEW);
