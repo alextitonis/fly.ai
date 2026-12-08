@@ -459,7 +459,7 @@ export function createValidate(d: {
     const missing = sent ? [...new Set(sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
     // wallets the agent signed for its previous sent day and dropped from this one: reported, never silently missed
     const prev = await d.pg.one<{ wallets: string[] | null }>(
-      "select wallets from mine.agent_days where agent_id = ? and day < ? order by day desc limit 1", agent, day);
+      "select wallets from mine.agent_days where agent_id = ? and day < ? and wallets is not null order by day desc limit 1", agent, day);
     const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
     const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
       wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[], removed_wallets: removed };
