@@ -46,7 +46,8 @@ const [alice, bob] = [0, 1].map(() => {
   return { address: checksumAddress(`0x${hex(keccak_256(secp256k1.getPublicKey(sk, false).subarray(1))).slice(-40)}`), sign };
 });
 
-// ---- the chain's stand-in: flies 3 and 4 are alice's; FlightPass #9 is alice's until she sends it to 0x...dEaD
+// ---- the chain's stand-in: flies 3 and 4 are alice's; FlightPass #9 is alice's until she sends it to 0x...dEaD;
+// #10 and #11 are alice's too, for the two-burns-at-once test below
 const W3 = checksumAddress("0x" + "03".repeat(20));          // fly 3's wallet (the desk made it)
 const W4 = checksumAddress("0x" + "04".repeat(20));
 const FLIGHTPASS = checksumAddress("0x" + "9a".repeat(20));
@@ -100,7 +101,10 @@ const chain = createServer((req, res) => {
       if (data.startsWith(selector("flyaiPerDollar()"))) return answer(`0x${word(PER_DOLLAR)}`);
       return revert();
     }
-    if (to === FLIGHTPASS.toLowerCase() && data.startsWith(selector("ownerOf(uint256)")) && arg === 9n) return answer(`0x${word(pass9Owner)}`);
+    if (to === FLIGHTPASS.toLowerCase() && data.startsWith(selector("ownerOf(uint256)"))) {
+      if (arg === 9n) return answer(`0x${word(pass9Owner)}`);
+      if (arg === 10n || arg === 11n) return answer(`0x${word(alice.address)}`);
+    }
     revert();
   });
 });
@@ -345,6 +349,18 @@ try {
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
     && adm.json.requests.length === 9 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (9: + the two Perps, the transfer, the three chain move-ins)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
+
+  // two burns registered at once for one fly: the second replaces the first, it does not crash — the guard
+  // ignores pending rows, so both sail past it and the second insert hits the fly_id unique key with a 500
+  // (follow-up to #313: the same check-then-insert hole, in the burn registration)
+  const [rb1, rb2] = await Promise.all([
+    api("/api/vaults/fly/3/pass", a, { pass: 10 }),
+    api("/api/vaults/fly/3/pass", a, { pass: 11 }),
+  ]);
+  check("two burns at once for one fly: both accepted, one row left",
+    rb1.status === 200 && rb2.status === 200
+    && (await PG.pg.all("select 1 from mine.vault_grants where fly_id = 3")).length === 1,
+    JSON.stringify([rb1.status, rb2.status]));
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet
   const pub0 = (await api("/api/vaults/promo", null)).json;

@@ -27,7 +27,7 @@
  *   of FLYAI from the granter into the fly's wallet and asks the desk to lock it for PROMO_HOLD_DAYS (kind promo_grant).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg, Q } from "./pg.ts";
+import { lockWallet, type Pg, type Q } from "./pg.ts";
 import { rpc } from "./orders.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -676,10 +676,17 @@ export function createVaults(d: VaultsDeps) {
     if (await pg.one("select 1 from mine.vault_grants where fly_id = ? and status <> 'pending'", fly)) throw new HttpError(409, "this fly already took a FlightPass");
     const passOwner = addr(await call(CFG.flightPass, `${selector("ownerOf(uint256)")}${word(pass)}`));
     if (passOwner.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "that pass isn't yours");
-    // only 'pending' rows go, and only while the pass is still its holder's (checked above): a burnt pass is past them
-    await pg.run("delete from mine.vault_grants where status = 'pending' and (fly_id = ? or pass_id = ?)", fly, pass);
-    await pg.run(`insert into mine.vault_grants (pass_id, fly_id, holder, vault, burn_tx, status, created_at_ms)
-      values (?, ?, ?, ?, '', 'pending', ?) on conflict (pass_id) do nothing`, pass, fly, me, wallet, Date.now());
+    // the guard, the delete and the insert run in one transaction under the wallet's lock, so two registrations
+    // at once cannot both pass the guard before either insert lands: the second waited, then replaces the first's
+    // pending row instead of hitting the fly_id unique key with a 500 (follow-up to #313: the same
+    // check-then-insert hole, in the burn registration)
+    await pg.tx(async (q) => {
+      if (await q.one("select 1 from mine.vault_grants where fly_id = ? and status <> 'pending'", fly)) throw new HttpError(409, "this fly already took a FlightPass");
+      // only 'pending' rows go, and only while the pass is still its holder's (checked above): a burnt pass is past them
+      await q.run("delete from mine.vault_grants where status = 'pending' and (fly_id = ? or pass_id = ?)", fly, pass);
+      await q.run(`insert into mine.vault_grants (pass_id, fly_id, holder, vault, burn_tx, status, created_at_ms)
+        values (?, ?, ?, ?, '', 'pending', ?) on conflict (pass_id) do nothing`, pass, fly, me, wallet, Date.now());
+    }, lockWallet(wallet));
     return { pass, fly, wallet, send_to: DEAD };
   }
 
