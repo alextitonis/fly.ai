@@ -644,7 +644,8 @@
       "careful": "더 신중하게",
       "bolder": "더 과감하게",
       "fastSwing": "빠른 스윙",
-      "grid": "그리드 거래"
+      "grid": "그리드 거래",
+      "proof": "내 증명"
     },
     "status": {
       "approved": "완료",
@@ -657,7 +658,22 @@
       "move": "{from}에서 {to}로 ${usd} 이동",
       "watch": "이 토큰 항상 지켜보기",
       "watchNote": "지켜보는 토큰은 러그 필터 없이 거래되므로 위험은 본인 책임이에요. Fly Desk도 검사하고 괜찮아 보이면 모든 플라이에 추가할 수 있어요.",
-      "moneyNote": "자금이 이동해요. 일반 출금 규칙을 따릅니다(수익 수수료 적용)."
+      "moneyNote": "자금이 이동해요. 일반 출금 규칙을 따릅니다(수익 수수료 적용).",
+      "proof": "서명된 날 {day} · 거래 {n}건",
+      "proofSig": "양자 내성 키(ML-DSA-65)로 서명됨",
+      "proofValid": "검증자: {n}명 중 {ok}명이 유효하다고 판단",
+      "proofInvalid": "검증자: 유효하지 않음",
+      "proofOpen": "검증자: 확인 중",
+      "proofAnchor": "Robinhood Chain의 루트",
+      "proofNoAnchor": "Robinhood Chain의 루트: 아직 게시되지 않음",
+      "proofV2": "검증된 트리: 검증자 정족수 대기 중",
+      "proofV2Done": "검증자들이 앵커링한 검증된 트리",
+      "proofBtc": "비트코인 타임스탬프: 블록 {h}",
+      "proofBtcWait": "비트코인 타임스탬프: 진행 중",
+      "proofCheck": "직접 확인하기",
+      "proofReport": "ERC-8547 보고서",
+      "proofRaw": "원본 데이터",
+      "proofNone": "최근 이틀 동안 서명된 기록이 없습니다."
     },
     "chats": "채팅",
     "chatsAria": "내 파리 채팅",

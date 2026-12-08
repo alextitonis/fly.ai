@@ -41,10 +41,16 @@
     needHold: "Put money in this fly's wallet or hold 200k $FLYAI to chat.", cantLoad: "Couldn't load the chat",
     quickAsk: "{what}? Here's what changes:", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
     deskPending: "Sent to the Fly Desk for its rug checks…",
-    q: { earn: "Only lending", letItFly: "Let it fly", safe: "Play safe", stocks: "Stocks", pause: "Pause", resume: "Resume", careful: "More careful", bolder: "Bolder", fastSwing: "Fast swing", grid: "Grid trading" },
+    q: { earn: "Only lending", letItFly: "Let it fly", safe: "Play safe", stocks: "Stocks", pause: "Pause", resume: "Resume", careful: "More careful", bolder: "Bolder", fastSwing: "Fast swing", grid: "Grid trading", proof: "My proof" },
     cardText: { withdraw: "Withdraw {pct}% on {chain}", move: "Move ${usd} from {from} to {to}", watch: "Always watch this token",
       watchNote: "Your fly trades watched tokens without its rug filters, so the risk is yours. The Fly Desk checks it too and may add it for every fly if it looks good.",
-      moneyNote: "This moves money. It goes through the normal withdrawal rules (the profit fee applies)." },
+      moneyNote: "This moves money. It goes through the normal withdrawal rules (the profit fee applies).",
+      proof: "Signed day {day} · trades: {n}", proofSig: "Signed with a post-quantum key (ML-DSA-65)",
+      proofValid: "Validators: {ok} of {n} said valid", proofInvalid: "Validators: invalid", proofOpen: "Validators: still checking",
+      proofAnchor: "Root on Robinhood Chain", proofNoAnchor: "Root on Robinhood Chain: not posted yet",
+      proofV2: "Validated tree: waiting for the validators' quorum", proofV2Done: "Validated tree anchored by the validators",
+      proofBtc: "Bitcoin timestamp: block {h}", proofBtcWait: "Bitcoin timestamp: on its way",
+      proofCheck: "Check it yourself", proofReport: "ERC-8547 report", proofRaw: "Raw data", proofNone: "No signed log for the last two days." },
     status: { approved: "Done", declined: "Declined", failed: "Didn't go through", pending: "" },
     act: { buy: "Bought {sym} · {usd}", sell: "Sold {sym} · {usd}", deposit: "Money in · {usd}", withdraw: "Withdrawal sent · {usd}",
       refund: "Refund in · {usd}", grant: "Bonus in · {usd}", release: "Paid out · {usd}" },
@@ -303,6 +309,28 @@
     render(true);
   }
 
+  // "My proof" (2026-12-08): the fly's last signed day with its proofs, read from the public day view (mine
+  // validators.ts dayView), no model and no message used; the same card the chat gives for "proof" (flychat.ts proofCard)
+  function proofCardOf(fly, v) {
+    const btc = (b) => (b && b.status === "bitcoin" && b.height ? b.height : null), val = v.validation || {}, vd = v.validated || {};
+    return { kind: "proof", fly, day: v.day, trades: (v.trades || []).length, root: v.root, validation: val.status || "open",
+      verdicts: val.verdicts || 0, said_valid: val.said_valid || 0, anchor: v.anchor && v.anchor.tx ? { tx: v.anchor.tx } : null,
+      validated: { in_day: !!vd.in_day, root: vd.root || null, tx: (vd.anchor && vd.anchor.tx) || null },
+      bitcoin: { logs: btc(v.bitcoin), validated: btc(vd.bitcoin) },
+      links: { day: `/api/validate/fly/${fly}/days/${v.day}`, report: v.report || `/api/validate/fly/${fly}/days/${v.day}/report`, ots: (v.bitcoin && v.bitcoin.ots) || null } };
+  }
+  async function proofQuick() {
+    const fly = S.fly, day = (ms) => new Date(ms).toISOString().slice(0, 10);
+    let card = null;
+    for (const d of [day(Date.now() - 86_400_000), day(Date.now() - 2 * 86_400_000)]) {
+      const r = await fetch(`${API}/api/validate/fly/${fly}/days/${d}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      if (r && r.ok) { card = proofCardOf(fly, await r.json()); break; }
+    }
+    if (S.fly !== fly) return;
+    S.msgs.push({ id: S.localId--, at: Date.now(), role: "fly", text: card ? t("q.proof") : t("cardText.proofNone"), local: true, card, status: null, desk: null });
+    render(true);
+  }
+
   async function send(text) {
     const fly = S.fly, s = text.trim();
     if (!s || S.busy || S.wait > 0) return;
@@ -426,7 +454,8 @@
       [...S.msgs, ...S.act].sort((a, b) => a.at - b.at).map((m) => m.act ? el("div", { class: "fcm-msg fly fcm-act" }, el("p", null, m.text))
         : el("div", { class: `fcm-msg ${m.role}${m.sending ? " sending" : ""}` }, el("p", null, m.text), m.card ? cardView(m) : null)),
       S.msgs.some((m) => m.sending) ? el("div", { class: "fcm-msg fly fcm-typing", "aria-label": "…" }, el("p", null, el("i"), el("i"), el("i"))) : null);
-    const chips = el("div", { class: "fcm-quick" }, quicks().map(([label, s]) => el("button", { type: "button", class: "fcm-chip", onclick: () => quick(label, s) }, label)));
+    const chips = el("div", { class: "fcm-quick" }, quicks().map(([label, s]) => el("button", { type: "button", class: "fcm-chip", onclick: () => quick(label, s) }, label)),
+      isPartner(S.fly) ? null : el("button", { type: "button", class: "fcm-chip", onclick: () => void proofQuick() }, t("q.proof")));
     fill(root, head(label(S.fly), true), msgs, chips,
       S.err ? el("p", { class: "fcm-err" }, S.err) : null, el("div", { class: "fcm-formbox" }));
     renderForm();
@@ -487,7 +516,24 @@
     }
     root.replaceChildren(head(t("chats"), false), el("div", { class: "fcm-list" }, body));
   }
+  function proofView(c) {
+    const TX = "https://robinhoodchain.blockscout.com/tx/", a = (href, text) => el("a", { href, target: "_blank", rel: "noopener" }, text);
+    const check = `/quantum?fly=${c.fly}&day=${c.day}#check`;
+    return el("div", { class: "fcm-card proof" },
+      el("b", null, t("cardText.proof", { day: c.day, n: c.trades })),
+      el("small", null, t("cardText.proofSig")),
+      el("span", null, c.validation === "valid" ? t("cardText.proofValid", { ok: c.said_valid, n: c.verdicts })
+        : c.validation === "invalid" ? t("cardText.proofInvalid") : t("cardText.proofOpen")),
+      c.anchor ? a(TX + c.anchor.tx, t("cardText.proofAnchor")) : el("span", null, t("cardText.proofNoAnchor")),
+      c.validated.in_day ? (c.validated.tx ? a(TX + c.validated.tx, t("cardText.proofV2Done")) : el("span", null, t("cardText.proofV2"))) : null,
+      c.bitcoin.logs ? (c.links.ots ? a(API + c.links.ots, t("cardText.proofBtc", { h: c.bitcoin.logs })) : el("span", null, t("cardText.proofBtc", { h: c.bitcoin.logs })))
+        : el("span", null, t("cardText.proofBtcWait")),
+      el("span", { class: "fcm-token" }, c.root),
+      el("div", { class: "fcm-actions" }, el("a", { class: "fcm-yes", href: check }, t("cardText.proofCheck")),
+        a(API + c.links.report, t("cardText.proofReport")), a(API + c.links.day, t("cardText.proofRaw"))));
+  }
   function cardView(m) {
+    if (m.card.kind === "proof") return proofView(m.card);
     const c = m.card, money = c.kind === "withdraw" || c.kind === "move", busy = S.doing === m.id;
     const net = (x) => NETS[x] || x;
     return el("div", { class: `fcm-card${money ? " money" : ""}` },
@@ -557,6 +603,10 @@ html.flychat-full body { overflow: hidden; }
 .fcm-card { margin-top: 6px; padding: 10px; border: 1px solid var(--line-2, #2a2f2d); border-radius: 12px; display: flex; flex-direction: column; gap: 6px;
   font-size: 13px; background: var(--bg-2, #060707); }
 .fcm-card.money { border-color: var(--red, #ff5c6c); }
+.fcm-card.proof { border-color: var(--mint, #5ef2cc); font-size: 13px; }
+.fcm-card.proof a:not(.fcm-yes) { color: var(--mint, #5ef2cc); }
+.fcm-card.proof .fcm-actions { flex-wrap: wrap; align-items: center; gap: 10px; }
+.fcm-card.proof a.fcm-yes { text-decoration: none; }
 .fcm-card ul { margin: 0; padding-left: 16px; color: var(--muted, #9ba5a1); font: 12px/1.4 var(--mono, ui-monospace, monospace); }
 .fcm-card small { color: var(--muted, #9ba5a1); font-size: 11px; }
 .fcm-token { font: 11px var(--mono, ui-monospace, monospace); overflow-wrap: anywhere; }
