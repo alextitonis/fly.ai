@@ -37,7 +37,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing as mp
 import os
+import queue
 import sys
 import time
 
@@ -57,6 +59,7 @@ from .sim_backend import (HERE, PatrolWorld, SimBattery, SimBeacon, SimDock, Sim
                           SimTruthDetector, SimVehicle, _footprint)
 from .steer import PlainSteer  # noqa: E402
 from .team import LAYER, PAD_GAP, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets  # noqa: E402
+from .udp_link import DEFAULT_GROUP, UdpLink, pick_free_udp_port  # noqa: E402
 
 OUT = HERE / "runs" / "autonomy" / "team"
 CLEAR_STATION = 4.0
@@ -64,7 +67,7 @@ WARM = 120.0
 TOO_CLOSE = 1.0
 
 
-def build(i: int, a, offsets, bus: SimBus | None):
+def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
     forest = sim_backend.forest
     far = max(float(np.hypot(*o)) for o in offsets)
     forest.CLEAR = CLEAR_STATION if len(offsets) <= 6 else far + PAD_GAP     # 7+ pads reach past the 4 m clearing
@@ -74,7 +77,12 @@ def build(i: int, a, offsets, bus: SimBus | None):
     tv = TeamVehicle(v)
     s = a.seed + 7919 * i
     cam = SimDownCamera(v)
-    link = SimLink(bus, i, lambda: v.t, lambda: world.pos[:2] - forest.START) if bus is not None else None
+    if link_override is not None:
+        link = link_override(v) if callable(link_override) else link_override
+    elif bus is not None:
+        link = SimLink(bus, i, lambda: v.t, lambda: world.pos[:2] - forest.START)
+    else:
+        link = None
     hw = Hardware(vehicle=tv, motion=SimMotion(v, s), battery=SimBattery(v, a.flight_time, a.charge_time), dock=SimDock(v),
                   gps=SimGps(v, s), down_camera=cam, beacon=SimBeacon(world, v, s), link=link)
     o = offsets[i]
@@ -155,7 +163,7 @@ def run(a) -> dict:
         found[tg["kind"]][1] += 1
         found[tg["kind"]][0] += i in first
     hits = sum(s["target"] is not None for d in fleet for s in d["rep"].scored)
-    return {"seed": a.seed, "mode": a.mode, "drones": a.drones, "down": a.down, "sim_s": round(t, 1), "wall_s": round(time.time() - wall0, 1),
+    return {"seed": a.seed, "mode": a.mode, "link": "sim", "drones": a.drones, "down": a.down, "sim_s": round(t, 1), "wall_s": round(time.time() - wall0, 1),
             "failed": failed, "min_sep": round(min_sep, 2) if min_sep < 1e9 else None, "close": int(close),
             "charges": [d["m"].log.charges for d in fleet], "mean_age": round(float(np.mean(ages)), 2) if ages else None,
             "found": {k: f"{x[0]}/{x[1]}" for k, x in found.items()}, "found_n": sum(x[0] for x in found.values()), "targets": len(targets),
@@ -164,6 +172,276 @@ def run(a) -> dict:
             "hold_s": [round(d["tv"].hold_s, 1) for d in fleet], "rows_done": [getattr(d["route"], "done_rows", None) for d in fleet],
             "laps": [getattr(d["route"], "laps", None) for d in fleet], "link_sent": bus.sent if bus else 0, "link_lost": bus.lost if bus else 0,
             "events": [d["m"].log.events for d in fleet]}
+
+
+def _worker_error(i: int, exc: BaseException) -> dict:
+    """Result stub so run_udp never blocks on a worker that died before reporting."""
+    return {
+        "i": i, "error": f"{type(exc).__name__}: {exc}", "sim_s": 0.0,
+        "failed": [{"drone": i, "t": 0.0, "why": f"worker error: {type(exc).__name__}"}],
+        "charges": [], "scored": [], "targets": None, "suppressed": 0, "holds": 0, "hold_s": 0.0,
+        "rows_done": None, "laps": None, "link_sent": 0, "link_lost": 0, "link_received": 0,
+        "link_echo_dropped": 0, "link_age_dropped": 0, "events": [],
+        "t": np.empty(0, dtype=np.float64), "pos": np.empty((0, 3), dtype=np.float64),
+        "air": np.empty(0, dtype=bool), "patrol": np.empty(0, dtype=bool),
+    }
+
+
+def _udp_worker(i: int, cfg_dict: dict, port: int, barrier, out_q) -> None:
+    """Run one drone in its own process, talking to teammates over localhost UdpLink."""
+    a = argparse.Namespace(**cfg_dict)
+    offsets = pad_offsets(a.drones)
+    link_holder: list[UdpLink] = []
+
+    def make_link(v):
+        if a.mode != "team":
+            return None
+        reach = float(a.udp_reach) if getattr(a, "udp_reach", 60.0) > 0.0 else None
+        lk = UdpLink(
+            group=a.udp_group,
+            port=port,
+            origin=f"drone-{i}",
+            clock=lambda: v.t,
+            loss=a.udp_loss,
+            delay=a.udp_delay,
+            reach=reach,
+            where=lambda: v.w.pos[:2] - sim_backend.forest.START,
+            down=tuple(a.down) if a.down else None,
+            seed=a.seed + 53000 + i * 7919,
+        )
+        link_holder.append(lk)
+        return lk
+
+    limit_s = a.minutes * 60.0
+    rate = float(a.rate)
+    delay = float(a.udp_delay)
+    # Keep barrier interval <= delay (or every tick when delay == 0) so every send happens before a
+    # barrier at or prior to its due time (sent_at + delay).
+    sync_every = min(0.5, delay) if delay > 0.0 else 0.0
+    next_sync = sync_every
+    t_log: list[float] = []
+    pos_log: list[tuple[float, float, float]] = []
+    air_log: list[bool] = []
+    patrol_log: list[bool] = []
+    failed = []
+    result = None
+
+    try:
+        d = build(i, a, offsets, None, link_override=make_link)
+        start = sim_backend.forest.START
+        barrier.wait(timeout=30.0)
+        wall0 = time.monotonic()
+        while d["v"].t < limit_s:
+            d["agent"].tick()
+            d["m"].tick()
+            t = d["v"].t
+            w, m, hw = d["world"], d["m"], d["hw"]
+            st = w.pos[:2] - start
+            outside = not (-a.fence <= st[0] <= a.size + a.fence and -a.fence <= st[1] <= a.size + a.fence)
+            if d["v"].crashed() or outside or hw.battery.charge <= 0 or m.state == "DOWN":
+                failed.append({
+                    "drone": i,
+                    "t": round(t, 1),
+                    "why": "left fence" if outside else "crash" if d["v"].crashed() else
+                           "battery empty" if hw.battery.charge <= 0 else "emergency landing",
+                })
+                barrier.abort()
+                break
+            t_log.append(float(t))
+            pos_log.append((float(st[0]), float(st[1]), float(w.pos[2])))
+            air_log.append(not d["v"].parked and w.pos[2] > 0.5)
+            patrol_log.append(m.state in ("PATROL", "RETURN") and w.pos[2] > 3.0)
+            if rate > 0.0:
+                target_wall = wall0 + t / rate
+                rem = target_wall - time.monotonic()
+                if rem > 0.001:
+                    time.sleep(rem)
+            elif t + 1e-9 >= next_sync:
+                next_sync = t + sync_every if sync_every == 0.0 else next_sync + sync_every
+                try:
+                    barrier.wait(timeout=30.0)
+                except Exception:
+                    break
+
+        lk = link_holder[0] if link_holder else None
+        result = {
+            "i": i,
+            "sim_s": round(d["v"].t, 1),
+            "failed": failed,
+            "charges": d["m"].log.charges,
+            "scored": d["rep"].scored,
+            "targets": d["world"].targets if i == 0 else None,
+            "suppressed": d["trep"].dups if d["trep"] else 0,
+            "holds": d["tv"].holds,
+            "hold_s": round(d["tv"].hold_s, 1),
+            "rows_done": getattr(d["route"], "done_rows", None),
+            "laps": getattr(d["route"], "laps", None),
+            "link_sent": lk.sent if lk else 0,
+            "link_lost": lk.lost if lk else 0,
+            "link_received": lk.received if lk else 0,
+            "link_echo_dropped": lk.echo_dropped if lk else 0,
+            "link_age_dropped": lk.age_dropped if lk else 0,
+            "events": d["m"].log.events,
+            "t": np.asarray(t_log, dtype=np.float64),
+            "pos": np.asarray(pos_log, dtype=np.float64).reshape(-1, 3),
+            "air": np.asarray(air_log, dtype=bool),
+            "patrol": np.asarray(patrol_log, dtype=bool),
+        }
+    except Exception as exc:          # build()/tick()/barrier failures must still report once
+        try:
+            barrier.abort()
+        except Exception:
+            pass
+        result = _worker_error(i, exc)
+    finally:
+        for lk in link_holder:
+            lk.close()
+        out_q.put(result if result is not None else _worker_error(i, RuntimeError("worker exited without a result")))
+
+
+def run_udp(a, *, timeout: float | None = None, worker=_udp_worker) -> dict:
+    """Run each drone in its own OS process communicating over localhost UdpLink."""
+    port = a.udp_port if a.udp_port > 0 else pick_free_udp_port()
+    ctx = mp.get_context("spawn")
+    barrier = ctx.Barrier(a.drones)
+    out_q = ctx.Queue()
+    cfg_dict = vars(a).copy()
+    wall0 = time.time()
+
+    procs = [ctx.Process(target=worker, args=(i, cfg_dict, port, barrier, out_q)) for i in range(a.drones)]
+    for p in procs:
+        p.start()
+
+    results: list[dict | None] = [None] * a.drones
+    wait_s = float(timeout) if timeout is not None else max(120.0, float(a.minutes) * 60.0 * 2.0)
+    deadline = time.monotonic() + wait_s
+    got = 0
+    while got < a.drones:
+        rem = deadline - time.monotonic()
+        if rem <= 0.0:
+            try:
+                barrier.abort()
+            except Exception:
+                pass
+            break
+        try:
+            item = out_q.get(timeout=min(0.5, rem))
+        except queue.Empty:
+            # Fail fast if a worker died (e.g. SIGKILL / os._exit) without putting a result.
+            if any(results[idx] is None and not p.is_alive() for idx, p in enumerate(procs)):
+                try:
+                    item = out_q.get_nowait()
+                except queue.Empty:
+                    try:
+                        barrier.abort()
+                    except Exception:
+                        pass
+                    break
+                else:
+                    results[item["i"]] = item
+                    got += 1
+            continue
+        results[item["i"]] = item
+        got += 1
+
+    for i, p in enumerate(procs):
+        p.join(timeout=10.0)
+        if p.is_alive():
+            p.terminate()
+            p.join(timeout=5.0)
+        if results[i] is None:
+            results[i] = _worker_error(i, RuntimeError(f"worker {i} produced no result (exitcode={p.exitcode})"))
+        elif p.exitcode not in (0, None) and not results[i].get("error"):
+            results[i]["error"] = f"worker {i} exited with code {p.exitcode}"
+
+    errors = [r["error"] for r in results if r and r.get("error")]
+    if errors:
+        raise RuntimeError("udp run failed: " + "; ".join(errors))
+
+    # Reconstruct fleet-level truth metrics every tick (same formulas as single-process run()).
+    n = int(a.size) + 1
+    last_seen = np.zeros((n, n))
+    gx, gy = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5, indexing="ij")
+    ages, age_t, cov_t = [], 0.0, 0.0
+    min_sep, close = 1e9, 0
+    failed = [f for r in results for f in r["failed"]]
+    cam_dummy = type("_Cam", (), {"hfov": np.radians(sim_backend.forest.EYE_FOVY * 0.75 * 320 / 240)})()
+
+    steps = min(len(r["pos"]) for r in results) if results else 0
+    for p_idx in range(len(results)):
+        pos_p = results[p_idx]["pos"][:steps]
+        air_p = results[p_idx]["air"][:steps]
+        for q_idx in range(p_idx + 1, len(results)):
+            both = air_p & results[q_idx]["air"][:steps]
+            if np.any(both):
+                dists = np.linalg.norm(pos_p[both] - results[q_idx]["pos"][:steps][both], axis=1)
+                min_sep = min(min_sep, float(dists.min()))
+                close += int(np.sum(dists < TOO_CLOSE))
+
+    if steps > 0:
+        ts = results[0]["t"][:steps]
+        for k in range(steps):
+            t = float(ts[k])
+            if t - cov_t >= 0.5:
+                cov_t = t
+                for r in results:
+                    if r["patrol"][k]:
+                        sx, sy, z = r["pos"][k]
+                        rad = _footprint(np.array([0.0, 0.0, float(z)]), cam_dummy)
+                        last_seen[np.hypot(gx - sx, gy - sy) < rad] = t
+            if t - age_t >= 1.0 and t >= WARM:
+                age_t = t
+                ages.append(float((t - last_seen).mean()))
+
+    first: dict[int, float] = {}
+    reports = 0
+    for r in results:
+        for s in r["scored"]:
+            reports += 1
+            if s["target"] is not None:
+                first[s["target"]] = 1.0
+    targets = results[0]["targets"] or []
+    found = {k: [0, 0] for k in MATCH}
+    for i, tg in enumerate(targets):
+        found[tg["kind"]][1] += 1
+        found[tg["kind"]][0] += i in first
+    hits = sum(s["target"] is not None for r in results for s in r["scored"])
+    sim_s = min(r["sim_s"] for r in results) if results else 0.0
+
+    return {
+        "seed": a.seed,
+        "mode": a.mode,
+        "link": "udp",
+        "udp_group": a.udp_group,
+        "udp_port": port,
+        "rate": a.rate,
+        "drones": a.drones,
+        "down": a.down,
+        "sim_s": round(sim_s, 1),
+        "wall_s": round(time.time() - wall0, 1),
+        "failed": failed,
+        "min_sep": round(min_sep, 2) if min_sep < 1e9 else None,
+        "close": int(close),
+        "charges": [r["charges"] for r in results],
+        "mean_age": round(float(np.mean(ages)), 2) if ages else None,
+        "found": {k: f"{x[0]}/{x[1]}" for k, x in found.items()},
+        "found_n": sum(x[0] for x in found.values()),
+        "targets": len(targets),
+        "reports": reports,
+        "repeat_reports": hits - len(first),
+        "false": sum(s["target"] is None for r in results for s in r["scored"]),
+        "suppressed": [r["suppressed"] for r in results],
+        "holds": [r["holds"] for r in results],
+        "hold_s": [r["hold_s"] for r in results],
+        "rows_done": [r["rows_done"] for r in results],
+        "laps": [r["laps"] for r in results],
+        "link_sent": sum(r["link_sent"] for r in results),
+        "link_lost": sum(r["link_lost"] for r in results),
+        "link_received": sum(r["link_received"] for r in results),
+        "link_echo_dropped": sum(r["link_echo_dropped"] for r in results),
+        "link_age_dropped": sum(r["link_age_dropped"] for r in results),
+        "events": [r["events"] for r in results],
+    }
 
 
 def main() -> None:
@@ -176,6 +454,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seed", type=int, default=9900)
     ap.add_argument("--mode", choices=("team", "alone"), default="team")
+    ap.add_argument("--link", choices=("sim", "udp"), default="sim")
+    ap.add_argument("--udp-group", default=DEFAULT_GROUP)
+    ap.add_argument("--udp-port", type=int, default=0)
+    ap.add_argument("--udp-loss", type=float, default=0.1)
+    ap.add_argument("--udp-delay", type=float, default=0.5)
+    ap.add_argument("--udp-reach", type=float, default=60.0, help="max radio range in m for --link udp (0 = unlimited)")
+    ap.add_argument("--rate", type=float, default=0.0, help="wall-clock sim speed multiplier for --link udp (0 = barrier-synced at <= udp-delay)")
     ap.add_argument("--drones", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=15.0)
     ap.add_argument("--down", type=float, nargs=2, default=None)
@@ -190,8 +475,8 @@ def main() -> None:
     a = ap.parse_args()
     if a.drones < 1:
         ap.error(f"--drones must be at least 1, not {a.drones}")
-    a.name = a.name or f"{a.mode}{'_down' if a.down else ''}{a.drones}_{a.seed}"
-    res = run(a)
+    a.name = a.name or f"{a.mode}{'_udp' if a.link == 'udp' else ''}{'_down' if a.down else ''}{a.drones}_{a.seed}"
+    res = run_udp(a) if a.link == "udp" else run(a)
     out = OUT / (a.out or "") / f"{a.name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1))

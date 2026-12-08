@@ -160,6 +160,10 @@ class Link(ABC):
     @abstractmethod
     def receive(self) -> list[dict]: ...
 
+    def close(self) -> None:
+        """Release any underlying transport resources (no-op by default)."""
+        return None
+
 
 @dataclass
 class Hardware:
