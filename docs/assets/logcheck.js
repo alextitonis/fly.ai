@@ -163,6 +163,14 @@ if (form) {
   }).catch(() => {});
   if (!$("pq-day").value) $("pq-day").value = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
   form.addEventListener("submit", (e) => { e.preventDefault(); void run($("pq-kind").value, $("pq-id").value, $("pq-day").value); });
+  // ?fly=<n>&day=<YYYY-MM-DD> (or ?agent=) from a fly's proof card in the chat (2026-12-08): filled in and checked at once
+  const q = new URLSearchParams(location.search), qid = q.get("fly") ?? q.get("agent"), qday = q.get("day");
+  if (qid && /^\d{1,10}$/.test(qid) && qday && /^\d{4}-\d{2}-\d{2}$/.test(qday)) {
+    $("pq-kind").value = q.get("fly") != null ? "fly" : "agent";
+    $("pq-id").value = qid;
+    $("pq-day").value = qday;
+    void run($("pq-kind").value, qid, qday);
+  }
   for (const how of ["trade", "signature", "root"]) $(`pq-t-${how}`).addEventListener("click", async () => {
     if (!real) return;
     const w = tamper(real, how);

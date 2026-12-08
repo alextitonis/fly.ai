@@ -226,6 +226,11 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   const mv = r1.today.quests[2];
   check("a paid reroll moves the group to its next quest, even a done one", mv.slot === 1 && mv.id === "topup" && !mv.done, JSON.stringify(mv));
   check("the same burn counts once", (await tryIt(() => Q3.buyReroll(w, "move", TX(3))))?.status === 409);
+  // one burn pays for one thing anywhere (#306): a burn already spent on a chat pack can't buy a reroll
+  receipts.set(TX(30), burnRec(w, 20_000n));
+  await pg.run("insert into mine.burn_spends (tx, what) values (?, 'pack')", TX(30));
+  check("a burn spent elsewhere: refused", (await tryIt(() => Q3.buyReroll(w, "move", TX(30))))?.status === 409);
+  check("…and nothing was bought with it", !(await pg.one("select 1 from mine.xp_quest_buys where tx = ?", TX(30))));
   check("the earlier deposit doesn't count for the paid slot", !(await Q3.today(w)).quests[2].done);
   qclock += 60_000;
   await pg.run(`insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'robinhood', 'deposit', ?, 'USDG', '12', 12, ?)`,

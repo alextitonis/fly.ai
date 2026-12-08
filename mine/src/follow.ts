@@ -14,7 +14,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg, Q } from "./pg.ts";
-import { burnedBy } from "./burns.ts";
+import { burnedBy, claimBurn } from "./burns.ts";
 
 export const PRICE_FLYAI = 100_000;
 export const OWNER_SHARE = 0.9;
@@ -165,6 +165,7 @@ export function createFollow(d: {
       const used = await q.one<{ n: number }>("select count(*)::int as n from mine.follow_passes where owner_tx in (?, ?) or burn_tx in (?, ?)",
         ownerTx, burnTx, ownerTx, burnTx);
       if (used?.n) throw new HttpError(409, "these payments already bought a pass");
+      if (!(await claimBurn(q, burnTx, "follow"))) throw new HttpError(409, "that burn was used already");   // one burn pays once, anywhere (#306)
       const last = await q.one<{ ends_at: Date }>("select max(ends_at) as ends_at from mine.follow_passes where follower_wallet = ? and target_wallet = ?", follower, target);
       const from = Math.max(now(), last?.ends_at ? new Date(last.ends_at).getTime() : 0);
       const row = await q.one<{ id: number; starts_at: Date; ends_at: Date }>(`insert into mine.follow_passes (follower_fly, follower_partner, follower_token, follower_wallet, target_fly, target_wallet,

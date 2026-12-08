@@ -644,7 +644,8 @@
       "careful": "Daha temkinli",
       "bolder": "Daha cesur",
       "fastSwing": "Hızlı swing",
-      "grid": "Grid işlem"
+      "grid": "Grid işlem",
+      "proof": "Kanıtım"
     },
     "status": {
       "approved": "Tamam",
@@ -657,7 +658,22 @@
       "move": "{from} ağından {to} ağına ${usd} taşı",
       "watch": "Bu tokeni hep izle",
       "watchNote": "Sineğin izlenen tokenlerde rug filtrelerini kullanmaz, yani risk senin. Fly Desk de kontrol eder ve iyi görünürse tüm sinekler için ekleyebilir.",
-      "moneyNote": "Bu para taşır. Normal çekim kurallarından geçer (kâr ücreti uygulanır)."
+      "moneyNote": "Bu para taşır. Normal çekim kurallarından geçer (kâr ücreti uygulanır).",
+      "proof": "İmzalı gün {day} · işlem: {n}",
+      "proofSig": "Kuantum sonrası bir anahtarla imzalandı (ML-DSA-65)",
+      "proofValid": "Doğrulayıcılar: {n} doğrulayıcıdan {ok} tanesi geçerli dedi",
+      "proofInvalid": "Doğrulayıcılar: geçersiz",
+      "proofOpen": "Doğrulayıcılar: hâlâ kontrol ediyor",
+      "proofAnchor": "Robinhood Chain'deki kök",
+      "proofNoAnchor": "Robinhood Chain'deki kök: henüz gönderilmedi",
+      "proofV2": "Doğrulanmış ağaç: doğrulayıcı yeter sayısı bekleniyor",
+      "proofV2Done": "Doğrulanmış ağaç doğrulayıcılarca sabitlendi",
+      "proofBtc": "Bitcoin zaman damgası: blok {h}",
+      "proofBtcWait": "Bitcoin zaman damgası: yolda",
+      "proofCheck": "Kendin kontrol et",
+      "proofReport": "ERC-8547 raporu",
+      "proofRaw": "Ham veri",
+      "proofNone": "Son iki gün için imzalı kayıt yok."
     },
     "chats": "Sohbetler",
     "chatsAria": "Sinek sohbetlerin",

@@ -644,7 +644,8 @@
       "careful": "更謹慎",
       "bolder": "更大膽",
       "fastSwing": "快速波段",
-      "grid": "網格交易"
+      "grid": "網格交易",
+      "proof": "我的證明"
     },
     "status": {
       "approved": "已完成",
@@ -657,7 +658,22 @@
       "move": "從 {from} 轉 ${usd} 到 {to}",
       "watch": "始終關注這個代幣",
       "watchNote": "你的蒼蠅交易關注的代幣時不經過防跑路篩選，風險由你承擔。Fly Desk 也會檢查，看起來不錯的話可能為所有蒼蠅加入。",
-      "moneyNote": "這會移動資金，依一般提領規則處理（收取利潤費）。"
+      "moneyNote": "這會移動資金，依一般提領規則處理（收取利潤費）。",
+      "proof": "已簽名的一天 {day} · {n} 筆交易",
+      "proofSig": "使用後量子金鑰（ML-DSA-65）簽名",
+      "proofValid": "驗證者：{n} 位中有 {ok} 位認為有效",
+      "proofInvalid": "驗證者：無效",
+      "proofOpen": "驗證者：仍在檢查",
+      "proofAnchor": "Robinhood Chain 上的根",
+      "proofNoAnchor": "Robinhood Chain 上的根：尚未發布",
+      "proofV2": "已驗證的樹：等待驗證者法定人數",
+      "proofV2Done": "已驗證的樹已由驗證者錨定",
+      "proofBtc": "比特幣時間戳：區塊 {h}",
+      "proofBtcWait": "比特幣時間戳：進行中",
+      "proofCheck": "自己檢查",
+      "proofReport": "ERC-8547 報告",
+      "proofRaw": "原始資料",
+      "proofNone": "最近兩天沒有已簽名的紀錄。"
     },
     "chats": "聊天",
     "chatsAria": "你的蒼蠅聊天",

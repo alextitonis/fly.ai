@@ -644,7 +644,8 @@
       "careful": "Más prudente",
       "bolder": "Más audaz",
       "fastSwing": "Swing rápido",
-      "grid": "Trading en grid"
+      "grid": "Trading en grid",
+      "proof": "Mi prueba"
     },
     "status": {
       "approved": "Hecho",
@@ -657,7 +658,22 @@
       "move": "Mover ${usd} de {from} a {to}",
       "watch": "Vigilar siempre este token",
       "watchNote": "Tu mosca opera los tokens vigilados sin sus filtros anti-rug, así que el riesgo es tuyo. La Fly Desk también lo revisa y puede añadirlo para todas las moscas si se ve bien.",
-      "moneyNote": "Esto mueve dinero. Sigue las reglas normales de retiro (se aplica la comisión sobre beneficios)."
+      "moneyNote": "Esto mueve dinero. Sigue las reglas normales de retiro (se aplica la comisión sobre beneficios).",
+      "proof": "Día firmado {day} · operaciones: {n}",
+      "proofSig": "Firmado con una clave poscuántica (ML-DSA-65)",
+      "proofValid": "Validadores: {ok} de {n} dijeron válido",
+      "proofInvalid": "Validadores: inválido",
+      "proofOpen": "Validadores: aún revisando",
+      "proofAnchor": "Raíz en Robinhood Chain",
+      "proofNoAnchor": "Raíz en Robinhood Chain: aún no publicada",
+      "proofV2": "Árbol validado: esperando el quórum de validadores",
+      "proofV2Done": "Árbol validado anclado por los validadores",
+      "proofBtc": "Sello de tiempo en Bitcoin: bloque {h}",
+      "proofBtcWait": "Sello de tiempo en Bitcoin: en camino",
+      "proofCheck": "Compruébalo tú mismo",
+      "proofReport": "Informe ERC-8547",
+      "proofRaw": "Datos en bruto",
+      "proofNone": "No hay registro firmado de los últimos dos días."
     },
     "chats": "Chats",
     "chatsAria": "Tus chats con moscas",

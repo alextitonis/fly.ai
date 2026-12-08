@@ -130,12 +130,14 @@ export type FlyLog = { fly: number; rows: (LogTrade | { at: number; type: "move"
 export const flyLog = (fly: number) => getJSON<FlyLog>(`${MINE}/api/vaults/fly/${fly}/log`);
 
 const DEX_CHAIN: Record<string, string> = { "": "robinhood", base: "base", bsc: "bsc", arbitrum: "arbitrum" };
-const caCache = new Map<string, string | null>();
+const caCache = new Map<string, { ca: string | null; at: number }>();
+const NO_PAIR_RETRY_MS = 15 * 60_000;   // a symbol DexScreener has no pair for yet is searched again after this (#310)
 
 /** A traded symbol's contract address from DexScreener's search (free, no RPC): the symbol's chain, the ".88ad"
  *  suffix matched against the address when there is one, else the deepest pool. null when nothing matches. */
 export async function contractOf(sym: string): Promise<string | null> {
-  if (caCache.has(sym)) return caCache.get(sym)!;
+  const known = caCache.get(sym);
+  if (known && (known.ca || Date.now() - known.at < NO_PAIR_RETRY_MS)) return known.ca;
   const i = sym.indexOf(":");
   const chain = DEX_CHAIN[i > 0 ? sym.slice(0, i) : ""];
   const m = /^(.*?)(?:\.([0-9a-f]{4}))?$/i.exec(sym.slice(i + 1))!;
@@ -150,7 +152,7 @@ export async function contractOf(sym: string): Promise<string | null> {
     .filter((p) => !suffix || p.baseToken.address.toLowerCase().startsWith(`0x${suffix.toLowerCase()}`))
     .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
   const ca = hit?.baseToken.address ?? null;
-  caCache.set(sym, ca);
+  caCache.set(sym, { ca, at: Date.now() });
   return ca;
 }
 

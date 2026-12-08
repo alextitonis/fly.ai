@@ -644,7 +644,8 @@
       "careful": "更谨慎",
       "bolder": "更大胆",
       "fastSwing": "快速波段",
-      "grid": "网格交易"
+      "grid": "网格交易",
+      "proof": "我的证明"
     },
     "status": {
       "approved": "已完成",
@@ -657,7 +658,22 @@
       "move": "从 {from} 转 ${usd} 到 {to}",
       "watch": "始终关注这个代币",
       "watchNote": "你的苍蝇交易关注的代币时不经过防跑路筛选，风险由你承担。Fly Desk 也会检查，如果看起来不错，Fly Desk 可能会把它加入所有苍蝇可交易的代币。",
-      "moneyNote": "此操作将划转资金，按常规提现规则处理（仅对利润收取利润分成）。"
+      "moneyNote": "此操作将划转资金，按常规提现规则处理（仅对利润收取利润分成）。",
+      "proof": "已签名的一天 {day} · {n} 笔交易",
+      "proofSig": "使用后量子密钥（ML-DSA-65）签名",
+      "proofValid": "验证者：{n} 位中有 {ok} 位认为有效",
+      "proofInvalid": "验证者：无效",
+      "proofOpen": "验证者：仍在检查",
+      "proofAnchor": "Robinhood Chain 上的根",
+      "proofNoAnchor": "Robinhood Chain 上的根：尚未发布",
+      "proofV2": "已验证的树：等待验证者法定人数",
+      "proofV2Done": "已验证的树已由验证者锚定",
+      "proofBtc": "比特币时间戳：区块 {h}",
+      "proofBtcWait": "比特币时间戳：进行中",
+      "proofCheck": "自己检查",
+      "proofReport": "ERC-8547 报告",
+      "proofRaw": "原始数据",
+      "proofNone": "最近两天没有已签名的记录。"
     },
     "chats": "聊天",
     "chatsAria": "你的苍蝇聊天",
