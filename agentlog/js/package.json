@@ -1,0 +1,60 @@
+{
+  "name": "flyai-agent-log",
+  "version": "0.3.0",
+  "description": "Post-quantum tools for Robinhood Chain: ML-DSA-65 signed trade logs for ERC-8004 agents (fly.ai validators) and fly.ai's Quantum Vault (WOTS+ one-time keys)",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./vault": {
+      "types": "./vault.d.ts",
+      "default": "./vault.js"
+    }
+  },
+  "files": [
+    "README.md",
+    "cli.js",
+    "example.js",
+    "index.d.ts",
+    "index.js",
+    "vault-cli.js",
+    "vault-example.js",
+    "vault.d.ts",
+    "vault.js"
+  ],
+  "scripts": {
+    "test": "node test.js && node test-vault.js"
+  },
+  "keywords": [
+    "erc-8004",
+    "post-quantum",
+    "ml-dsa",
+    "agents",
+    "robinhood-chain",
+    "fly.ai",
+    "quantum-vault",
+    "wots",
+    "hash-based-signatures"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
+    "@scure/bip39": "^2.4.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "flyai-agent-log": "cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alextitonis/flyai-sdk.git"
+  },
+  "homepage": "https://github.com/alextitonis/flyai-sdk"
+}

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flyai-agent-log"
+version = "0.3.0"
+description = "Post-quantum tools for Robinhood Chain: ML-DSA-65 signed trade logs for ERC-8004 agents (fly.ai validators) and fly.ai's Quantum Vault (WOTS one-time keys)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["dilithium-py>=1.5.1", "pycryptodome>=3.20", "mnemonic>=0.21"]
+keywords = ["erc-8004", "post-quantum", "ml-dsa", "agents", "robinhood-chain", "fly.ai", "quantum-vault", "wots"]
+
+[project.scripts]
+flyai-agent-log = "flyai_agent_log.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/alextitonis/flyai-sdk"
+Repository = "https://github.com/alextitonis/flyai-sdk"
+
+[tool.setuptools]
+packages = ["flyai_agent_log"]
+
+[tool.setuptools.package-data]
+flyai_agent_log = ["py.typed"]
