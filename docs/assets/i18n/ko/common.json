@@ -617,7 +617,9 @@
     "b_jackpot": "잭팟",
     "bn_jackpot": "단 하나뿐인 잭팟 Fly Box를 여세요",
     "s_discord": "Discord 서버 참여",
-    "h_discord": "<b>Discord</b>: 연결한 계정이 fly.ai 서버에 있는 동안 50 XP. 10,000 $FLYAI를 보유하면 홀더 역할을, Trader Fly를 보유하면 Fly Holder 역할을 받아요."
+    "h_discord": "<b>Discord</b>: 연결한 계정이 fly.ai 서버에 있는 동안 50 XP. 10,000 $FLYAI를 보유하면 홀더 역할을, Trader Fly를 보유하면 Fly Holder 역할을 받아요.",
+    "s_validator": "Fly Validator 키",
+    "h_validator": "<b>Fly Validator</b>: /compute에서 이 브라우저의 검증자 키를 등록하면 한 번 100 XP. 키가 플라이들의 서명된 기록의 매일 루트에 공동 서명합니다."
   },
   "flychat": {
     "title": "플라이 #{id}",

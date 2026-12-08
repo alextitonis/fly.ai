@@ -388,10 +388,17 @@ async function refreshValidator(): Promise<void> {
   $("validator-card").hidden = false;
   $("v-tasks").textContent = t("compute.index.logsCheckedValue", { valid: num(st.tasks.valid), invalid: num(st.tasks.invalid), open: num(st.tasks.open) });
   $("v-count").textContent = num(st.last_24h.validators_24h);
+  // only registered keys sign the day's root: "1 of 3 needed" until the quorum is there
+  if (st.anchor?.registered_signers != null) $("v-signers").textContent = t("compute.index.registeredSignersValue",
+    { n: num(st.anchor.registered_signers), q: num(st.anchor.quorum ?? 3) });
   $("v-day").textContent = st.last_validated_day ?? "—";
   vContract = st.anchor?.contract ?? null;
+  vRewards = st.rewards ?? null;
+  // what a validator earns (2026-12-08): shown so registering isn't an invisible extra
+  if (vRewards) $("v-rewards").textContent = t("compute.index.validatorRewards", { check: num(vRewards.check_points), sign: num(vRewards.sign_points), xp: num(vRewards.register_xp) });
   const key = await validatorKey();
   if (!key) return;
+  $("v-row").hidden = false;   // next to Start mining (the user, 12-08: registering was too far down the page)
   $("v-key").textContent = shortAddress(key.address);
   if (!vContract) return;
   const registered = BigInt(await rhCall(vContract, SEL.isValidator + addrWord(key.address)).catch(() => "0x0")) === 1n;
@@ -401,7 +408,30 @@ async function refreshValidator(): Promise<void> {
     ? t("compute.index.keyRegistered", { key: shortAddress(key.address), wallet: shortAddress(owner) })
     : t("compute.index.keyNotRegistered", { key: shortAddress(key.address) });
   $("v-register").hidden = !!owner && !!me && owner.toLowerCase() === me.toLowerCase();
+  // free gas for registering: offered to a signed-in wallet whose key isn't registered yet, when the server has it on
+  $("v-gas").hidden = !vRewards?.free_gas_wei || !me || !store.get(TOKEN_KEY) || (!!owner && owner.toLowerCase() === me.toLowerCase());
+  // registered to this wallet: claim the one-time XP (the server checks the chain; asking again gives nothing)
+  if (owner && me && owner.toLowerCase() === me.toLowerCase() && store.get(TOKEN_KEY) && !xpClaimed) {
+    xpClaimed = true;
+    const r = await api(API, "/api/validate/registered", store.get(TOKEN_KEY), { key: key.address }).catch(() => null);
+    if (r?.xp > 0) $("v-note").textContent = t("compute.index.registerXpDone", { xp: num(r.xp) });
+  }
 }
+let vRewards: { check_points: number; sign_points: number; register_xp: number; free_gas_wei: string | null; free_gas_min_correct: number | null } | null = null;
+let xpClaimed = false;
+$("v-gas").addEventListener("click", async () => {
+  const btn = $<HTMLButtonElement>("v-gas");
+  btn.disabled = true;
+  try {
+    const r = await api(API, "/api/validate/gas", store.get(TOKEN_KEY), {});
+    $("v-note").textContent = t("compute.index.freeGasSent", { tx: String(r.tx).slice(0, 10) + "…" });
+    btn.hidden = true;
+  } catch (err) {
+    $("v-note").textContent = errorText(err);
+  } finally {
+    btn.disabled = false;
+  }
+});
 $("v-register").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("v-register");
   try {

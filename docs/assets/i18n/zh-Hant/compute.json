@@ -148,7 +148,14 @@
     "keyNotRegistered": "{key} · 未註冊",
     "keyRegisteredDone": "已註冊：此瀏覽器現在為你的錢包簽署每日根。",
     "validatorKeyNote": "簽名金鑰只保存在此瀏覽器中，不持有任何資金。註冊它（在 Robinhood Chain 上從你的錢包發送一筆交易）後即可簽署每日根；在另一個瀏覽器重新註冊會取代它。",
-    "validatorAgents": "在運行 ERC-8004 代理？用 <a href=\"https://github.com/alextitonis/fly.ai/tree/main/agentlog\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a>（npm 和 pip）以同樣方式記錄它的交易：第一個月免費。"
+    "validatorAgents": "在運行 ERC-8004 代理？用 <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">flyai-agent-log</a>（npm 和 pip）以同樣方式記錄它的交易：第一個月免費。",
+    "validatorRewards": "獎勵：每正確檢查一份日誌得 {check} 分，你共同簽署的每一天在錨定後得 {sign} 分，註冊金鑰一次性得 {xp} XP。沒有 gas？正確檢查 3 次後，「免費 gas」會發送足夠註冊的數量。",
+    "freeGas": "免費 gas",
+    "freeGasSent": "已發送 gas（{tx}）。現在點擊註冊。",
+    "registerXpDone": "註冊驗證者金鑰 +{xp} XP。",
+    "registeredSigners": "已註冊簽署者",
+    "registeredSignersValue": "錨定一天需要 {q} 個，現有 {n} 個",
+    "registerValidator": "註冊為驗證者"
   },
   "jobs": {
     "flyAiComputeBuy": "fly.ai 算力 · 購買算力",

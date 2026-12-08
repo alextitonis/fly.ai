@@ -617,7 +617,9 @@
     "b_jackpot": "Premio gordo",
     "bn_jackpot": "Abre la única Fly Box del premio gordo",
     "s_discord": "En el servidor de Discord",
-    "h_discord": "<b>Discord</b>: 50 XP mientras tu cuenta conectada esté en el servidor de fly.ai. Tener 10.000 $FLYAI te da el rol de holder, y tener una Trader Fly el rol Fly Holder."
+    "h_discord": "<b>Discord</b>: 50 XP mientras tu cuenta conectada esté en el servidor de fly.ai. Tener 10.000 $FLYAI te da el rol de holder, y tener una Trader Fly el rol Fly Holder.",
+    "s_validator": "Clave de Fly Validator",
+    "h_validator": "<b>Fly Validator</b>: 100 XP una sola vez por registrar la clave de validador de este navegador en /compute, para que cofirme cada día la raíz de los registros firmados de las moscas."
   },
   "flychat": {
     "title": "Mosca #{id}",

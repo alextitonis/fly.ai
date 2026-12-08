@@ -617,7 +617,9 @@
     "b_jackpot": "头奖",
     "bn_jackpot": "打开唯一的头奖 Fly Box",
     "s_discord": "在 Discord 服务器中",
-    "h_discord": "<b>Discord</b>：已连接的账号在 fly.ai 服务器内期间获得 50 XP。持有 10,000 $FLYAI 可获得持有者角色，拥有 Trader Fly 可获得 Fly Holder 角色。"
+    "h_discord": "<b>Discord</b>：已连接的账号在 fly.ai 服务器内期间获得 50 XP。持有 10,000 $FLYAI 可获得持有者角色，拥有 Trader Fly 可获得 Fly Holder 角色。",
+    "s_validator": "Fly Validator 密钥",
+    "h_validator": "<b>Fly Validator</b>：在 /compute 注册此浏览器的验证者密钥，一次性获得 100 XP；它会共同签署苍蝇已签名日志的每日根。"
   },
   "flychat": {
     "title": "苍蝇 #{id}",

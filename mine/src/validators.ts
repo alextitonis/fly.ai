@@ -185,6 +185,14 @@ export type AnchorChain = {
   /** FlyLogRootsV2.rootOf(day): what the chain already holds (0x00…: nothing) */
   rootOf(day: number): Promise<string>;
   send(to: string, data: string): Promise<string>;
+  /** FlyLogRootsV2.validatorCount(): wallets with a registered key */
+  validatorCount?(): Promise<number>;
+  /** FlyLogRootsV2.keyOf(wallet): the key a wallet registered (null: none) */
+  keyOfWallet?(wallet: string): Promise<string | null>;
+  /** a wallet's ETH on Robinhood Chain, in wei */
+  ethBalance?(wallet: string): Promise<bigint>;
+  /** sends plain ETH from the keeper (the free gas for registering) */
+  sendValue?(to: string, wei: bigint): Promise<string>;
 };
 
 /** Reads an outside agent's record on the ERC-8004 Identity Registry and its registration file. */
@@ -230,6 +238,13 @@ export function createValidate(d: {
   reputation?: string | null;
   /** the public URL of this server, for the feedback's endpoint */
   publicUrl?: string;
+  /**
+   * Free gas for registering a validator key (2026-12-08, the user: "build both"): ETH from the keeper to a miner that
+   * has checked logs right at least `minCorrect` times in 14 days, has no key registered and no gas; once per wallet,
+   * at most `perDay` a day. And `xp` once for registering, checked on chain.
+   */
+  gasGrant?: { wei: bigint; perDay: number; minCorrect: number } | null;
+  registerXp?: number;
 }) {
   const now = d.now ?? Date.now;
   const caps = d.caps ?? { wallet: 60, ip: 150 };
@@ -873,7 +888,59 @@ export function createValidate(d: {
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
   }
 
+  // ---- getting more validators to register a signing key (only registered keys count toward the quorum) ----
+
+  /** The free gas: checks everything first, books the grant, then sends (a failed send is unbooked). */
+  async function gas(req: IncomingMessage) {
+    const g = d.gasGrant, a = d.anchor;
+    if (!g || g.wei <= 0n || !a?.sendValue || !a.keyOfWallet || !a.ethBalance) throw new d.HttpError(503, "free gas isn't switched on");
+    const miner = d.miner(req), wallet = walletOfMiner(miner);
+    const done = await d.pg.one<{ tx: string | null }>("select tx from mine.validator_gas where wallet = ?", wallet);
+    if (done) throw new d.HttpError(409, "this wallet already got its free gas");
+    const right = await d.pg.one<{ n: number }>(
+      "select count(*)::int as n from mine.validation_verdicts where wallet = ? and correct and at > now() - interval '14 days'", wallet);
+    if ((right?.n ?? 0) < g.minCorrect) throw new d.HttpError(403, `check ${g.minCorrect} logs correctly first (mining with validating on): you have ${right?.n ?? 0}`);
+    if (await a.keyOfWallet(wallet)) throw new d.HttpError(409, "this wallet already has a validator key registered");
+    if ((await a.ethBalance(wallet)) >= g.wei) throw new d.HttpError(409, "this wallet already has enough gas to register");
+    // book it first (one row per wallet, a daily cap in the same transaction), so two clicks can't both send
+    const booked = await d.pg.tx(async (q) => {
+      const today = await q.one<{ n: number }>("select count(*)::int as n from mine.validator_gas where at > now() - interval '1 day'");
+      if ((today?.n ?? 0) >= g.perDay) return "cap";
+      const n = await q.run(`insert into mine.validator_gas (wallet, miner, amount_wei) values (?, ?, ?) on conflict (wallet) do nothing`,
+        wallet, miner, g.wei.toString());
+      return n ? "ok" : "dup";
+    }, "validator-gas");
+    if (booked === "cap") throw new d.HttpError(429, "today's free gas is used up: try again tomorrow");
+    if (booked === "dup") throw new d.HttpError(409, "this wallet already got its free gas");
+    try {
+      const tx = await a.sendValue(wallet, g.wei);
+      await d.pg.run("update mine.validator_gas set tx = ? where wallet = ?", tx, wallet);
+      return { status: "sent", tx, wei: g.wei.toString() };
+    } catch (e) {
+      // nothing left the keeper: the wallet may ask again; anything that may have been sent stays booked
+      if ((e as { unsent?: boolean }).unsent) await d.pg.run("delete from mine.validator_gas where wallet = ? and tx is null", wallet);
+      throw new d.HttpError(502, `sending the gas failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  /** XP once for a registered key, after the chain says this miner's wallet registered it. */
+  async function registered(req: IncomingMessage, body: any) {
+    if (!d.anchor) throw new d.HttpError(503, "anchoring isn't switched on");
+    const wallet = walletOfMiner(d.miner(req));
+    const key = String(body?.key ?? "").toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(key)) throw new d.HttpError(400, "key is the validator key's address");
+    const owner = (await d.anchor.walletOfValidator(key).catch(() => null))?.toLowerCase();
+    if (owner !== wallet) throw new d.HttpError(409, "that key isn't registered to your wallet on chain yet");
+    const xp = d.registerXp ?? 0;
+    const n = xp > 0 ? await d.pg.run(`insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'validator', ?, ?, ?) on conflict (ref) do nothing`,
+      wallet, `validator:${wallet}`, xp, new Date(now()).toISOString()) : 0;
+    return { status: "registered", xp: n ? xp : 0 };
+  }
+
   async function stats() {
+    // registered signers vs the quorum (the page showed only who checked logs, which read as "5 validators")
+    const signers = d.anchor?.validatorCount && d.anchor.quorum
+      ? await Promise.all([d.anchor.validatorCount(), d.anchor.quorum()]).catch(() => null) : null;
     const [t, w, a, f] = await Promise.all([
       d.pg.one<any>(`select count(*) filter (where status = 'open')::int as open, count(*) filter (where status = 'valid')::int as valid,
         count(*) filter (where status = 'invalid')::int as invalid from mine.validation_tasks`),
@@ -890,7 +957,11 @@ export function createValidate(d: {
       outside_agents: f?.agents ?? 0, agent_fees_this_month_wei: f?.fees_month_wei ?? "0",
       agent_marks: { invalid: f?.invalid_marks ?? 0, fraud: f?.fraud_marks ?? 0, slashed_unpaid_wei: f?.slashed_unpaid_wei ?? "0" },
       bond_flyai: d.bond ? Number(d.bond.wei / 10n ** 15n) / 1000 : 0,
-      anchor: d.anchor ? { contract: d.anchor.contract, chain_id: d.anchor.chainId } : null };
+      anchor: d.anchor ? { contract: d.anchor.contract, chain_id: d.anchor.chainId,
+        registered_signers: signers ? signers[0] : null, quorum: signers ? signers[1] : null } : null,
+      // what a validator earns, shown on /compute: points per right check and per co-signed day, XP for registering
+      rewards: { check_points: units.bundle, sign_points: units.sign, register_xp: d.registerXp ?? 0,
+        free_gas_wei: d.gasGrant && d.anchor?.sendValue ? d.gasGrant.wei.toString() : null, free_gas_min_correct: d.gasGrant?.minCorrect ?? null } };
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
@@ -925,6 +996,8 @@ export function createValidate(d: {
     if (p === "/api/validate/claim") { d.send(res, 200, await claim(req, body)); return true; }
     if (p === "/api/validate/submit") { d.send(res, 200, await submit(req, body)); return true; }
     if (p === "/api/validate/sign") { d.send(res, 200, await sign(req, body)); return true; }
+    if (p === "/api/validate/gas") { d.send(res, 200, await gas(req)); return true; }
+    if (p === "/api/validate/registered") { d.send(res, 200, await registered(req, body)); return true; }
     if (p === "/api/validate/agents") { d.send(res, 200, await registerAgent(req, body)); return true; }
     if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/days$/.exec(p))) { d.send(res, 200, await submitDay(req, agentId(m[1]), body)); return true; }
     if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/evidence$/.exec(p))) { d.send(res, 200, await evidence(req, agentId(m[1]), body)); return true; }

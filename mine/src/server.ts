@@ -5111,7 +5111,19 @@ const validate = createValidate({
       validators.set(key, { wallet, at: Date.now() });
       return wallet;
     },
+    validatorCount: async () => Number(BigInt(await call2(selector("validatorCount()")))),
+    // the free gas for registering a validator key (validators.ts gas)
+    keyOfWallet: async (wallet: string) => {
+      const k = `0x${(await call2(`${selector("keyOf(address)")}${wallet.slice(2).toLowerCase().padStart(64, "0")}`)).slice(-40)}`;
+      return /^0x0{40}$/.test(k) ? null : k;
+    },
+    ethBalance: async (wallet: string) => BigInt((await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [wallet, "latest"] }) as any)?.result ?? "0x0"),
+    sendValue(this: Relayer, to: string, wei: bigint) { return this.send(to, "0x", wei); },
   }) : null,
+  // free gas for registering a validator key: 0.00002 ETH (registering costs ~0.0000012), to wallets with 3+ right
+  // checks in 14 days and no key, once each, 10 a day; and 100 XP once for registering (the user, 12-08)
+  gasGrant: { wei: BigInt(process.env.VALIDATOR_GAS_WEI ?? "20000000000000"), perDay: Number(process.env.VALIDATOR_GAS_PER_DAY ?? "10"), minCorrect: 3 },
+  registerXp: Number(process.env.VALIDATOR_REGISTER_XP ?? "100"),
 });
 if (MINING && process.env.QUANTUM_AGENT_SECRET) validate.start();
 // every day's two roots (flies' logs, validated logs) also timestamped on Bitcoin through OpenTimestamps (btcstamps.ts)

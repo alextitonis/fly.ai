@@ -302,6 +302,61 @@ try {
   const st = await v.stats();
   check("stats", st.tasks.valid === 3 && st.tasks.invalid === 1 && st.last_validated_day === D && st.outside_agents === 2 && st.agent_fees_this_month_wei !== "0", JSON.stringify(st));
 
+  // ---- free gas and XP for registering a validator key (2026-12-08) ----
+  {
+    const sentGas: { to: string; wei: bigint }[] = [];
+    const ethOf = new Map<string, bigint>(), keyOfW = new Map<string, string>();
+    let failNext = false, gout: { status: number; body: any } = { status: 0, body: null };
+    const mk = (perDay: number) => createValidate({ pg, HttpError, lookup, send: (_r: ServerResponse, status: number, body: unknown) => { gout = { status, body }; },
+      readJson: async (r: any) => r.body, miner: (r: any) => r.miner, ip: () => "6.6.6.6", walletOf: (m) => minerWallet[m] ?? null, credit: () => {},
+      flyBundle: (f, dd) => quantum.attest(f, dd), now: () => now,
+      anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async () => `0x${"0".repeat(64)}`,
+        walletOfValidator: async (k) => registered.get(k.toLowerCase()) ?? null, send: async () => `0x${"9".repeat(64)}`,
+        keyOfWallet: async (w) => keyOfW.get(w) ?? null, ethBalance: async (w) => ethOf.get(w) ?? 0n, validatorCount: async () => 1,
+        sendValue: async (to, wei) => { if (failNext) { failNext = false; throw Object.assign(new Error("rpc down"), { unsent: true }); } sentGas.push({ to, wei }); return `0x${"7".repeat(64)}`; } },
+      gasGrant: { wei: 20_000_000_000_000n, perDay, minCorrect: 3 }, registerXp: 100 });
+    const g = async (vv: ReturnType<typeof mk>, path: string, miner: string, body: any = {}) => {
+      gout = { status: 0, body: null };
+      try { await vv.route({ method: "POST", miner, body } as any, {} as any, new URL("https://x" + path)); }
+      catch (e: any) { gout = { status: e.status ?? 500, body: e.message }; }
+      return gout;
+    };
+    const vg = mk(10);
+    const rights = await pg.all<{ wallet: string; n: number }>("select wallet, count(*) filter (where correct)::int as n from mine.validation_verdicts group by wallet order by wallet");
+    const lazy = rights.find((r) => r.n < 3), good = rights.filter((r) => r.n >= 3);
+    check("gas: needs 3 right checks", !!lazy && (await g(vg, "/api/validate/gas", Object.keys(minerWallet).find((m) => minerWallet[m] === lazy!.wallet)!)).status === 403, JSON.stringify(rights));
+    const goodMiner = Object.keys(minerWallet).find((m) => minerWallet[m] === good[0].wallet)!;
+    const goodWallet = good[0].wallet;
+    ethOf.set(goodWallet, 30_000_000_000_000n);
+    check("gas: not to a wallet that already has gas", (await g(vg, "/api/validate/gas", goodMiner)).status === 409);
+    ethOf.set(goodWallet, 0n); keyOfW.set(goodWallet, "0x00000000000000000000000000000000000000ee");
+    check("gas: not to a wallet with a key already", (await g(vg, "/api/validate/gas", goodMiner)).status === 409);
+    keyOfW.delete(goodWallet);
+    failNext = true;
+    const failed = await g(vg, "/api/validate/gas", goodMiner);
+    check("gas: a send that never left is unbooked", failed.status === 502 && !(await pg.one("select 1 from mine.validator_gas where wallet = ?", goodWallet)), JSON.stringify(failed));
+    const okGas = await g(vg, "/api/validate/gas", goodMiner);
+    check("gas: sent once, booked with its tx", okGas.status === 200 && sentGas.length === 1 && sentGas[0].to === goodWallet && sentGas[0].wei === 20_000_000_000_000n
+      && (await pg.one<{ tx: string }>("select tx from mine.validator_gas where wallet = ?", goodWallet))?.tx === `0x${"7".repeat(64)}`, JSON.stringify(okGas));
+    check("gas: once per wallet", (await g(vg, "/api/validate/gas", goodMiner)).status === 409 && sentGas.length === 1);
+    const other = good.find((r) => r.wallet !== goodWallet);
+    if (other) {
+      const otherMiner = Object.keys(minerWallet).find((m) => minerWallet[m] === other.wallet)!;
+      check("gas: the daily cap holds", (await g(mk(1), "/api/validate/gas", otherMiner)).status === 429 && sentGas.length === 1);
+    }
+    check("gas: a miner with no wallet can't ask", (await g(vg, "/api/validate/gas", "m5")).status === 403);
+    const st = await vg.stats();
+    check("stats show registered signers against the quorum", st.anchor?.registered_signers === 1 && st.anchor?.quorum === 3, JSON.stringify(st.anchor));
+    check("stats show the rewards", st.rewards.sign_points === 300 && st.rewards.register_xp === 100 && st.rewards.free_gas_wei === "20000000000000", JSON.stringify(st.rewards));
+    // XP once, after the chain says the key is this wallet's
+    const myKey = [...registered.entries()].find(([, w]) => w === wallets[0])![0];
+    check("xp: not for a key registered to someone else", (await g(vg, "/api/validate/registered", "m2", { key: myKey })).status === 409);
+    const x1 = await g(vg, "/api/validate/registered", "m1", { key: myKey });
+    const x2 = await g(vg, "/api/validate/registered", "m1", { key: myKey });
+    const xpRows = await pg.all<{ xp: number }>("select xp from mine.xp_events where wallet = ? and source = 'validator'", wallets[0]);
+    check("xp: 100 once for registering", x1.body?.xp === 100 && x2.body?.xp === 0 && xpRows.length === 1 && Number(xpRows[0].xp) === 100, JSON.stringify({ x1, x2, xpRows }));
+  }
+
   // ---- caps ----
   const capped = createValidate({ pg, HttpError, lookup, send: () => {}, readJson: async (r: any) => r.body, miner: (r: any) => r.miner, ip: () => "9.9.9.9",
     walletOf: () => wallets[0], credit: () => {}, flyBundle: (f, dd) => quantum.attest(f, dd), caps: { wallet: 60, ip: 0 } });

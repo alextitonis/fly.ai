@@ -617,7 +617,9 @@
     "b_jackpot": "Büyük İkramiye",
     "bn_jackpot": "Tek büyük ikramiye Fly Box'ını aç",
     "s_discord": "Discord sunucusunda",
-    "h_discord": "<b>Discord</b>: bağlı hesabın fly.ai sunucusunda olduğu sürece 50 XP. 10.000 $FLYAI tutmak holder rolünü, bir Trader Fly sahibi olmak Fly Holder rolünü verir."
+    "h_discord": "<b>Discord</b>: bağlı hesabın fly.ai sunucusunda olduğu sürece 50 XP. 10.000 $FLYAI tutmak holder rolünü, bir Trader Fly sahibi olmak Fly Holder rolünü verir.",
+    "s_validator": "Fly Validator anahtarı",
+    "h_validator": "<b>Fly Validator</b>: Bu tarayıcının doğrulayıcı anahtarını /compute'ta kaydettiğin için bir kez 100 XP; böylece sineklerin imzalı kayıtlarının günlük kökünü ortak imzalar."
   },
   "flychat": {
     "title": "Sinek #{id}",

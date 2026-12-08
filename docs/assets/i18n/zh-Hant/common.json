@@ -617,7 +617,9 @@
     "b_jackpot": "頭獎",
     "bn_jackpot": "開啟唯一的頭獎 Fly Box",
     "s_discord": "在 Discord 伺服器中",
-    "h_discord": "<b>Discord</b>：已連接的帳號在 fly.ai 伺服器內期間獲得 50 XP。持有 10,000 $FLYAI 可獲得持有者角色，擁有 Trader Fly 可獲得 Fly Holder 角色。"
+    "h_discord": "<b>Discord</b>：已連接的帳號在 fly.ai 伺服器內期間獲得 50 XP。持有 10,000 $FLYAI 可獲得持有者角色，擁有 Trader Fly 可獲得 Fly Holder 角色。",
+    "s_validator": "Fly Validator 金鑰",
+    "h_validator": "<b>Fly Validator</b>：在 /compute 註冊此瀏覽器的驗證者金鑰，一次性獲得 100 XP；它會共同簽署蒼蠅已簽名日誌的每日根。"
   },
   "flychat": {
     "title": "蒼蠅 #{id}",

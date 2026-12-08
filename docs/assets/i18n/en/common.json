@@ -617,7 +617,9 @@
     "b_jackpot": "Jackpot",
     "bn_jackpot": "Open the one jackpot Fly Box",
     "s_discord": "In the Discord server",
-    "h_discord": "<b>Discord</b>: 50 XP while your connected account is in the fly.ai server. Holding 10,000 $FLYAI gets you the holder role, and owning a Trader Fly the Fly Holder role."
+    "h_discord": "<b>Discord</b>: 50 XP while your connected account is in the fly.ai server. Holding 10,000 $FLYAI gets you the holder role, and owning a Trader Fly the Fly Holder role.",
+    "s_validator": "Fly Validator key",
+    "h_validator": "<b>Fly Validator</b>: 100 XP once for registering this browser's validator key on /compute, so it co-signs each day's root of the flies' signed logs."
   },
   "flychat": {
     "title": "Fly #{id}",
