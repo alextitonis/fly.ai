@@ -338,6 +338,18 @@ export function createVaults(d: VaultsDeps) {
     return { wallet, chain, version, settings: doc };
   }
 
+  /**
+   * Money already on its way out of this wallet on this chain: a withdrawal, a move to another chain, a transfer to
+   * another fly, or cash into Solana / Elysium / Zero. Every one of them draws on the same balance the desk sizes each
+   * request against, so two live ones can overdraw it — the same hole as a withdrawal queued on top of a move. Each
+   * book used to refuse only another of its own kind, so a move-in to one book sailed past an open withdrawal or a
+   * move-in to another. "Out" of the other books pays from that book's money, not this wallet's, so it keeps its own guard.
+   */
+  async function openMoneyOut(wallet: string, chain: string): Promise<{ id: number } | null> {
+    return (await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in
+      ('withdraw', 'move', 'transfer', 'sol_in', 'ely_in', 'zero_in') and status in ('new', 'doing')`, wallet, chain)) ?? null;
+  }
+
   // ---- withdrawals: the holder asks, the desk pays ----------------------------------------------------------
   async function withdraw(req: IncomingMessage, wallet: string, body: any) {
     isOn();
@@ -350,9 +362,7 @@ export function createVaults(d: VaultsDeps) {
     // a sold fly is paid out to its old holder by itself (the desk's release); a withdrawal meanwhile could take the new
     // owner's deposits (review 2026-10-03)
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'transfer')
-      and status in ('new', 'doing')`, wallet, chain);
-    if (open) throw new HttpError(409, "a withdrawal or a move to another fly is already on its way");
+    if (await openMoneyOut(wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
     const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
       values (?, ?, 'withdraw', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ bps }));
     return { id: row!.id, status: "new" };
@@ -395,9 +405,7 @@ export function createVaults(d: VaultsDeps) {
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can move its money");
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'move', 'transfer')
-      and status in ('new', 'doing')`, wallet, chain);
-    if (open) throw new HttpError(409, "a withdrawal or move is already on its way");
+    if (await openMoneyOut(wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
     const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
       values (?, ?, 'move', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ to_chain: to, usd }));
     return { id: row!.id, status: "new" };
@@ -421,9 +429,7 @@ export function createVaults(d: VaultsDeps) {
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me) throw new HttpError(403, "only the wallet's holder can move its money");
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'move', 'transfer')
-      and status in ('new', 'doing')`, wallet, chain);
-    if (open) throw new HttpError(409, "a withdrawal or move from this fly is already on its way");
+    if (await openMoneyOut(wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
     const from = await flyOfWallet(wallet);
     const to: { fly: number; wallet: string; usd: number }[] = [];
     for (const x of list) {
@@ -475,6 +481,9 @@ export function createVaults(d: VaultsDeps) {
     } else {
       throw new HttpError(400, "action is on, off, in or out");
     }
+    // a move-in draws on the Robinhood wallet, like a withdrawal or a move: it waits behind any of those, or a
+    // move-in to another book (its own guard only ever saw another Solana request)
+    if (kind === "sol_in" && await openMoneyOut(wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
     const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
       and kind like 'sol\\_%' and status in ('new', 'doing')`, wallet);
     if (open) throw new HttpError(409, "a Solana request is already on its way");
@@ -517,6 +526,9 @@ export function createVaults(d: VaultsDeps) {
     } else {
       throw new HttpError(400, "action is in or out");
     }
+    // a move-in draws on the Robinhood wallet, like a withdrawal or a move: it waits behind any of those, or a
+    // move-in to another book (its own guard only ever saw another request to this book)
+    if (kind === `${pre}_in` && await openMoneyOut(wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
     const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
       and kind like ? and status in ('new', 'doing')`, wallet, `${pre}\\_%`);
     if (open) throw new HttpError(409, `${title === "Elysium" ? "an" : "a"} ${title} request is already on its way`);

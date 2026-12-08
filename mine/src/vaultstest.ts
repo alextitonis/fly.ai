@@ -284,11 +284,20 @@ try {
   await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
   const solOk = await api(`/api/vaults/${W3}/solana`, b, { action: "in", usd: 50 });
   check("a Solana move-in request for the desk", solOk.status === 200 && (await api(`/api/vaults/requests/${solOk.json.id}`, null)).json.kind === "sol_in", JSON.stringify(solOk.json));
+  // a move-in to another book while one is open draws on the same Robinhood money (the same hole as a withdrawal
+  // queued on top of a move: each "in" only refused another of its own kind)
+  check("no Elysium move-in while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 })).status === 409);
+  check("no Zero move-in while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 })).status === 409);
+  check("no withdrawal while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 })).status === 409);
+  check("no move while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 })).status === 409);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", solOk.json.id);
   const elyOk = await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 });
   check("an Elysium move-in request for the desk", elyOk.status === 200 && (await api(`/api/vaults/requests/${elyOk.json.id}`, null)).json.kind === "ely_in", JSON.stringify(elyOk.json));
+  check("no transfer while an Elysium move-in is on its way", (await api(`/api/vaults/${W3}/transfer`, b, { to: [{ fly: 4, usd: 20 }] })).status === 409);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", elyOk.json.id);
   const zeroOk = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
   check("a Zero move-in request for the desk", zeroOk.status === 200 && (await api(`/api/vaults/requests/${zeroOk.json.id}`, null)).json.kind === "zero_in", JSON.stringify(zeroOk.json));
-  await PG.pg.run("update mine.vault_requests set status = 'done' where id in (?, ?, ?)", solOk.json.id, elyOk.json.id, zeroOk.json.id);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", zeroOk.json.id);
 
   // the desk's snapshots
   await PG.pg.run("insert into mine.vault_public (key, value) values ('leaderboard', ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
