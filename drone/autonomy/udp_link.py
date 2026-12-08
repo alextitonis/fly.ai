@@ -263,7 +263,11 @@ class UdpLink(Link):
                 due_batch.append(item)
         # Fixed delivery order by sender timestamp then origin: independent of arrival order.
         for due, origin, sent_at, sender_xy, msg in sorted(due_batch, key=lambda x: (x[2], x[1])):
-            if self._should_drop(due, origin, sent_at, sender_xy, msg):
+            if self.max_age is not None and (now - sent_at) > self.max_age:
+                # A configured delay must not resurrect a stale message: the age check at decode time only
+                # sees the age on arrival, so re-check at delivery against the sender timestamp.
+                self.age_dropped += 1
+            elif self._should_drop(due, origin, sent_at, sender_xy, msg):
                 self.lost += 1
             else:
                 self.received += 1
