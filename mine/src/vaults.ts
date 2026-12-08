@@ -350,7 +350,7 @@ export function createVaults(d: VaultsDeps) {
     // a sold fly is paid out to its old holder by itself (the desk's release); a withdrawal meanwhile could take the new
     // owner's deposits (review 2026-10-03)
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'transfer')
+    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'move', 'transfer')
       and status in ('new', 'doing')`, wallet, chain);
     if (open) throw new HttpError(409, "a withdrawal or a move to another fly is already on its way");
     const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)

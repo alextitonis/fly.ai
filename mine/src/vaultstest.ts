@@ -234,6 +234,11 @@ try {
   check("at least $5", (await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 1 })).status === 400);
   const mv = await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 });
   check("a move to Polymarket for the desk", mv.status === 200 && (await api(`/api/vaults/requests/${mv.json.id}`, null)).json.kind === "move");
+  // a withdrawal queued on top of the open move would draw on the same money (the move's guard blocks the reverse);
+  // on the unfixed code this succeeds and leaves a request behind, so remove it for the checks that follow
+  const wWhileMove = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
+  check("no withdrawal while a move is on its way", wWhileMove.status === 409);
+  if (wWhileMove.json?.id) await PG.pg.run("delete from mine.vault_requests where id = ?", wWhileMove.json.id);
 
   // money to another fly (2026-11-06, walletdesk.py transfer): only between flies the holder holds or owns
   check("transfer: one withdrawal or move at a time", (await api(`/api/vaults/${W3}/transfer`, b, { to: [{ fly: 4, usd: 20 }] })).status === 409);
