@@ -251,7 +251,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     const now = Date.now();
     while (sentAt.length && now - sentAt[0]! > 3600_000) sentAt.shift();
     if (sentAt.length >= MAX_PER_HOUR) return null;
-    sentAt.push(now);
+    sentAt.push(now);                                // held now so posts at the same moment can't pass the cap together
     const sent: Sent = new Map();
     for (const t of targets) {
       const under = replyTo?.get(t.channelId);
@@ -264,6 +264,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       } catch (err) {
         console.error(`alpha: post failed in ${t.channelId}`, (err as Error).message);
       }
+    }
+    if (!sent.size) {                                // reached no channel: not a call, and the hourly slot is given back (#289)
+      const i = sentAt.lastIndexOf(now);
+      if (i >= 0) sentAt.splice(i, 1);
+      return null;
     }
     return sent;
   }
