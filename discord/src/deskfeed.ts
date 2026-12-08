@@ -30,10 +30,25 @@ export async function toDesk(source: "ask" | "scout", f: Facts, g: Grade, waitMs
 /** The card's line for it: only what the desk has actually checked. */
 export function deskLine(d: DeskView | null): string | null {
   if (!d) return null;
+
   const out: string[] = [];
-  if (d.meme) out.push(d.meme.ok === false ? `Its meme gate would refuse it: ${d.meme.why.replace(/^meme gate: /, "")}`
-    : d.meme.ok ? "Passes its meme gate (creator, early buyers, socials, the sell path)" : "Its meme gate is still checking it");
-  if (d.scan?.verdict) out.push(d.scan.verdict === "danger" ? `Fly Scan: DANGER, ${d.scan.why ?? "see the scan"}`
-    : d.scan.high.length ? `Fly Scan: ${d.scan.high[0]}` : `Fly Scan: ${d.scan.verdict}`);
+
+  // The desk's JSON is cast, not validated, in toDesk(): a field the type
+  // promises can be missing on the wire. The desk line is advisory, so a
+  // malformed half degrades instead of throwing and taking the card down.
+  if (d.meme) {
+    if (d.meme.ok === false) {
+      const why = typeof d.meme.why === "string" && d.meme.why ? d.meme.why.replace(/^meme gate: /, "") : null;
+      out.push(why ? `Its meme gate would refuse it: ${why}` : "Its meme gate would refuse it");
+    } else if (d.meme.ok) out.push("Passes its meme gate (creator, early buyers, socials, the sell path)");
+    else out.push("Its meme gate is still checking it");
+  }
+
+  if (d.scan?.verdict) {
+    if (d.scan.verdict === "danger") out.push(`Fly Scan: DANGER, ${d.scan.why ?? "see the scan"}`);
+    else if (Array.isArray(d.scan.high) && d.scan.high.length) out.push(`Fly Scan: ${d.scan.high[0]}`);
+    else out.push(`Fly Scan: ${d.scan.verdict}`);
+  }
+
   return out.length ? out.map((x) => `• ${x}`).join("\n").slice(0, 1024) : null;
 }
