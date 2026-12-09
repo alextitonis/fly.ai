@@ -290,12 +290,15 @@ class Sleeper:
         out = {"mode": "prune" if prune else "consolidate", "rehearsal": int(0 if rX is None else len(rX))}
         why = []
         if n_val:
-            candidate_pred = self.learner.predict(cand, Xv)
-            current_pred = self.learner.predict(cur, Xv)
+            candidate_pred = np.asarray(self.learner.predict(cand, Xv), float)
+            current_pred = np.asarray(self.learner.predict(cur, Xv), float)
             d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
             out["recent"] = d
-            if d["p_worse"] is None:
-                if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
+            if not np.isfinite(candidate_pred).all():
+                why.append("non-finite predictions on tonight's held-out rows")
+            elif d["p_worse"] is None:
+                sc_recent, so_recent = self.metric(yv, candidate_pred), self.metric(yv, current_pred)
+                if (np.isfinite(so_recent) and not np.isfinite(sc_recent)) or sc_recent < so_recent:
                     why.append("worse on tonight's held-out rows")
             elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
@@ -305,9 +308,10 @@ class Sleeper:
             oX, oy = self.memory.old(c)
             if oX is None:
                 continue
-            sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))
+            cand_old_pred = np.asarray(self.learner.predict(cand, oX), float)
+            sc, so = self.metric(oy, cand_old_pred), self.metric(oy, self.learner.predict(cur, oX))
             out["old"][str(c)] = {"candidate": sc, "current": so}
-            if sc < so - self.old_tol:
+            if not np.isfinite(cand_old_pred).all() or (np.isfinite(so) and not (sc >= so - self.old_tol)):
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
         out["accepted"], out["why"] = not why, why
         if not why:

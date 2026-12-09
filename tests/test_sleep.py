@@ -175,3 +175,70 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+def test_gate_refuses_nonfinite_candidate_predictions_instead_of_overwriting_model():
+    # IEEE 754 comparisons with NaN evaluate to False, so a diverged candidate
+    # predicting NaN/inf used to bypass both the recent holdout gate and every
+    # old-context forgetting gate and silently corrupt the active model.
+    class DivergingOnSecondFit:
+        def __init__(self, partial: bool = False):
+            self.base = RidgeHeads(1e-2)
+            self.partial = partial
+            self.calls = 0
+
+        def fit(self, X, y, init=None):
+            self.calls += 1
+            base_init = None if init is None else init[1]
+            if self.calls == 1:
+                return ("ok", self.base.fit(X, y, init=base_init))
+            return ("bad", self.base.fit(X, y, init=base_init))
+
+        def predict(self, model, X):
+            kind, inner = model
+            pred = np.asarray(self.base.predict(inner, X), float)
+            if kind == "bad":
+                if self.partial:
+                    pred = pred.copy()
+                    pred[0] = np.nan
+                    return pred
+                return np.full_like(pred, np.nan)
+            return pred
+
+        @staticmethod
+        def size(model) -> int:
+            return len(model[1])
+
+    day = _world(seed=2)
+    for partial in (False, True):
+        s = Sleeper(DivergingOnSecondFit(partial=partial), old_tol=0.01)
+        X1, y1 = day("summer")
+        s.wake(X1, y1, "summer")
+        assert s.sleep()["chains"]["all"]["accepted"] is True
+        healthy_model = s.model
+
+        X2, y2 = day("winter")
+        s.wake(X2, y2, "winter")
+        rep = s.sleep()["chains"]["all"]
+        assert rep["accepted"] is False
+        assert s.model is healthy_model
+        assert np.isfinite(s.predict(X1)).all()
+
+
+def test_gate_still_accepts_finite_candidate_when_r2_is_nan_on_constant_old_slice():
+    # With metric=r2, a constant-target old slice has variance 0 so both current
+    # and candidate scores are NaN even when predictions are finite and exact.
+    rng = np.random.default_rng(3)
+    X_const = rng.normal(size=(120, 4))
+    y_const = np.full(120, 3.0)
+    s = Sleeper(RidgeHeads(1e-2), metric=r2, hold_out=0.25)
+    s.wake(X_const, y_const, "const")
+    assert s.sleep()["chains"]["all"]["accepted"] is True
+
+    X2 = rng.normal(size=(120, 4))
+    w = np.array([1.0, -2.0, 0.5, 0.25])
+    y2 = X2 @ w
+    s.wake(X2, y2, "linear")
+    rep = s.sleep()["chains"]["all"]
+    assert rep["accepted"] is True
+    assert np.isfinite(s.predict(X2)).all()
