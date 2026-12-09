@@ -220,11 +220,12 @@ def _restore(brain, s: dict) -> None:
 
 def _run(brain, inject, steps: int, cells: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Spike counts of `cells` (len(cells), batch), and spikes per step (steps, batch) of the whole brain
-    and of `cells`."""
+    and of the unique neurons in `cells`."""
     B, n = brain.batch, brain.n
+    uniq, inv = np.unique(cells, return_inverse=True)
     slot = np.full(n, -1)
-    slot[cells] = np.arange(len(cells))
-    counts = np.zeros((len(cells), B), np.int64)
+    slot[uniq] = np.arange(len(uniq))
+    counts = np.zeros((len(uniq), B), np.int64)
     brain_total = np.zeros((steps, B), np.int64)
     readout_total = np.zeros((steps, B), np.int64)
     for t in range(steps):
@@ -235,9 +236,9 @@ def _run(brain, inject, steps: int, cells: np.ndarray) -> tuple[np.ndarray, np.n
             brain_total[t, k] = len(f)
             s = slot[f]
             s = s[s >= 0]
-            counts[:, k] += np.bincount(s, minlength=len(cells))
+            counts[:, k] += np.bincount(s, minlength=len(uniq))
             readout_total[t, k] = len(s)
-    return counts, brain_total, readout_total
+    return counts[inv], brain_total, readout_total
 
 
 def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: float = 3.0,
@@ -275,6 +276,7 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     cells = np.arange(brain.n) if all_cells else np.asarray(cells, dtype=np.int64).ravel()
     if cells.size == 0:
         raise ValueError("cells is empty")
+    n_unique = brain.n if all_cells else int(np.unique(cells).size)
     stim, blank = list(stim), list(blank)
     window = steps * brain.dt
     third = steps // 3
@@ -294,7 +296,7 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
             c_blank, tot, tot_cells = _run(brain, blank, steps, cells)
             r_stim[i] = (c_stim / window).mean(axis=1)
             r_blank[i] = (c_blank / window).mean(axis=1)
-            checks = [(tot, brain.n)] + ([] if all_cells else [(tot_cells, len(cells))])
+            checks = [(tot, brain.n)] + ([] if all_cells else [(tot_cells, n_unique)])
             good = True
             for t, size in checks:
                 hz = t.mean(axis=1) / size / brain.dt            # mean rate per neuron, per step, Hz
