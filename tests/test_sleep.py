@@ -153,3 +153,25 @@ def test_predict_before_any_sleep_fails_saying_so():
         s.predict(np.zeros((2, D)))
     with pytest.raises(RuntimeError, match="no model yet"):
         s.predict(np.zeros((2, D)), "summer")
+
+
+def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
+    # A candidate tied on every held-out block (diff == 0) is not worse:
+    # dream() used `means <= 0`, giving p_worse = 1.0 and refusing prunes forever.
+    assert dream(np.zeros(10))["p_worse"] == 0.0
+    assert dream(np.full(10, -1.0))["p_worse"] == 1.0
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 4))
+    y = np.full(200, 5.0)
+    s = Sleeper(RidgeHeads(1e-2), max_size=2, prune_every=100)
+    s.wake(X, y, "a")
+    assert s.sleep()["chains"]["all"]["size"] == 1
+    s.wake(X, y, "a")
+    r2_rep = s.sleep()["chains"]["all"]
+    assert r2_rep["mode"] == "consolidate" and r2_rep["accepted"] is True and r2_rep["size"] == 2
+    s.wake(X, y, "a")
+    r3_rep = s.sleep()["chains"]["all"]
+    assert r3_rep["mode"] == "prune"
+    assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
+    assert r3_rep["accepted"] is True and r3_rep["size"] == 1

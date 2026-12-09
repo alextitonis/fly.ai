@@ -179,7 +179,7 @@ def dream(diff, n: int = 2000, seed: int = 0) -> dict:
         return {"blocks": int(len(x)), "mean": float(x.mean()) if len(x) else None, "p_worse": None}
     rng = np.random.default_rng(seed)
     means = x[rng.integers(0, len(x), (n, len(x)))].mean(axis=1)
-    return {"blocks": int(len(x)), "mean": float(x.mean()), "p_worse": float((means <= 0).mean()),
+    return {"blocks": int(len(x)), "mean": float(x.mean()), "p_worse": float((means < 0).mean()),
             "lo": float(np.percentile(means, 5)), "hi": float(np.percentile(means, 95))}
 
 
