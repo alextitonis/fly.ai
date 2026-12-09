@@ -415,7 +415,7 @@ def decide(portfolio: dict, did: list[dict], drive: dict, prices: dict, mind: di
         options.append(("groomed", "take_profit", max(held, key=pnl)))
     if "backed_up" in keys and held:
         options.append(("backed_up", "sell", min(held, key=pnl)))
-  options = [o for o in options if o[2] not in pools or launches.live(pools[o[2]])]   # a dead coin can't be traded
+    options = [o for o in options if o[2] not in pools or launches.live(pools[o[2]])]   # a dead coin can't be traded
     if not options:
         return None, "hold", {}
     if pick:
