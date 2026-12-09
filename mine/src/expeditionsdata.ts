@@ -29,9 +29,11 @@ export const PLACES: Place[] = [
     names: ["Picnic Blanket", "野餐毯", "野餐毯", "피크닉 담요", "Piknik Örtüsü", "Mantel de pícnic"] },
   { id: "compost", level: 10, lengths: [480], risk: 0.15, weights: { common: 40, uncommon: 35, rare: 20, legendary: 5 },
     names: ["Compost Heap", "堆肥堆", "堆肥堆", "퇴비 더미", "Kompost Yığını", "Montón de compost"] },
-  // 12-06, from the merged community proposals (flypet/proposals/, #75 #137 #225). Level 18 is left for Honey Jar (#81). Desk Lamp (#226) at 30.
+  // 12-06, from the merged community proposals (flypet/proposals/, #75 #137 #225). Honey Jar (#81) at 18. Desk Lamp (#226) at 30.
   { id: "flower-pot", level: 14, lengths: [480, 720], risk: 0.18, weights: { common: 35, uncommon: 35, rare: 22, legendary: 8 },
     names: ["Flower Pot", "花盆", "花盆", "화분", "Saksı", "Maceta"] },
+  { id: "honey-jar", level: 18, lengths: [480, 720], risk: 0.22, weights: { common: 30, uncommon: 35, rare: 25, legendary: 10 },
+    names: ["Honey Jar", "蜂蜜罐", "蜂蜜罐", "꿀 단지", "Bal kavanozu", "Tarro de miel"] },
   { id: "teacup", level: 22, lengths: [1440, 2880], risk: 0.25, weights: { common: 25, uncommon: 35, rare: 28, legendary: 12 },
     names: ["Teacup", "茶杯", "茶杯", "찻잔", "Çay fincanı", "Taza de té"] },
   { id: "bookshelf", level: 26, lengths: [2880, 4320], risk: 0.28, weights: { common: 22, uncommon: 35, rare: 30, legendary: 13 },
@@ -109,6 +111,13 @@ export const ITEMS: Item[] = [
   { id: "bubble_pollen", slot: "bubble", rarity: "rare", places: ["flower-pot"], set: "pollen", glyph: "🌼", colors: { bg: "#f6dd7d", ink: "#4a3200" },
     names: ["Pollen bubble", "花粉气泡", "花粉氣泡", "꽃가루 말풍선", "Polen balon", "Burbuja de polen"] },
   { id: "wings_pollen", slot: "wings", rarity: "legendary", places: ["flower-pot"], glyph: "🌻", names: ["Pollen wings", "花粉翅膀", "花粉翅膀", "꽃가루 날개", "Polen kanatları", "Alas de polen"] },
+  // Honey Jar (#81)
+  { id: "acc_dipper", slot: "acc", rarity: "common", places: ["honey-jar"], glyph: "🥄", names: ["Honey dipper", "蜂蜜勺", "蜂蜜勺", "꿀 스푼", "Bal kaşığı", "Cuchara de miel"] },
+  { id: "hat_honey", slot: "hat", rarity: "uncommon", places: ["honey-jar"], set: "honey", glyph: "🧢", names: ["Honey hat", "蜂蜜帽", "蜂蜜帽", "꿀 모자", "Ballı şapka", "Sombrero de miel"] },
+  { id: "trail_honey", slot: "trail", rarity: "rare", places: ["honey-jar"], set: "honey", glyph: "💦", names: ["Honey drips", "蜂蜜滴", "蜂蜜滴", "꿀 방울", "Bal damlaları", "Gotas de miel"] },
+  { id: "bubble_honey", slot: "bubble", rarity: "rare", places: ["honey-jar"], set: "honey", glyph: "🍯", colors: { bg: "#f2b705", ink: "#3d2500" },
+    names: ["Honey bubble", "蜂蜜气泡", "蜂蜜氣泡", "꿀 말풍선", "Bal balon", "Burbuja de miel"] },
+  { id: "wings_honey", slot: "wings", rarity: "legendary", places: ["honey-jar"], glyph: "🐝", names: ["Honey wings", "蜂蜜翅膀", "蜂蜜翅膀", "꿀 날개", "Bal kanatları", "Alas de miel"] },
   // Teacup (#137)
   { id: "acc_sugar", slot: "acc", rarity: "common", places: ["teacup"], glyph: "🍬", names: ["Sugar cube", "方糖", "方糖", "각설탕", "Küp şeker", "Terrón de azúcar"] },
   { id: "hat_teacup", slot: "hat", rarity: "uncommon", places: ["teacup"], set: "tea", glyph: "🍵", names: ["Teacup hat", "茶杯帽", "茶杯帽", "찻잔 모자", "Çay fincanı şapkası", "Sombrero de taza de té"] },
@@ -142,6 +151,7 @@ export const SETS: { id: string; names: Names }[] = [
   { id: "compost", names: ["Compost set", "堆肥套装", "堆肥套裝", "퇴비 세트", "Kompost seti", "Conjunto compost"] },
   { id: "bin", names: ["Bin set", "垃圾桶套装", "垃圾桶套裝", "쓰레기통 세트", "Çöp kutusu seti", "Conjunto cubo"] },
   { id: "pollen", names: ["Pollen set", "花粉套装", "花粉套裝", "꽃가루 세트", "Polen seti", "Conjunto polen"] },
+  { id: "honey", names: ["Honey set", "蜂蜜套装", "蜂蜜套裝", "꿀 세트", "Bal seti", "Conjunto miel"] },
   { id: "tea", names: ["Tea set", "茶具套装", "茶具套裝", "차 세트", "Çay seti", "Conjunto té"] },
   { id: "book", names: ["Book set", "书籍套装", "書籍套裝", "책 세트", "Kitap seti", "Conjunto libros"] },
   { id: "light", names: ["Light set", "灯光套装", "燈光套裝", "조명 세트", "Işık seti", "Conjunto luz"] },
