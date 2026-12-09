@@ -3059,7 +3059,7 @@
       "soonTitle": "Santa's gifts arrive soon",
       "jpTitle": "The jackpot: one box in all",
       "jpWhat": "{usd} + {flyai} $FLYAI and a rare Trader Fly. 40% of every box sold goes into the jackpot.",
-      "jpHow": "Nobody knows which box it is, not even us: when the sale ends, the hash of a future block on Robinhood Chain shuffles every box's prize. It can be one you got for free.",
+      "jpHow": "Nobody knows which box it is, not even us: when the sale ends, the hash of a future block on Robinhood Chain shuffles every box's prize. It can be one you got for free. After the 12th it may still be waiting in a box nobody has bought yet.",
       "canBe": "Every box holds one of these. Which one is a mystery until it opens.",
       "minPrize": "No empty boxes: the smallest prize is 10,000 $FLYAI.",
       "mAway": "Other chain",
@@ -3070,7 +3070,7 @@
       "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)...",
       "mMaxNow": "That's the most you can buy right now ({n}).",
       "newTag": "New",
-      "errNotYet": "This box was bought after the draw: its prize is being drawn, ready to open within ~30 minutes.",
+      "errNotYet": "This box was bought after the draw: its place among the prizes is being drawn, ready to open within ~30 minutes.",
       "errUnderfunded": "The prize for this box is being topped up. Try again in a little while."
     },
     "tier": {
