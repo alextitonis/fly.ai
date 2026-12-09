@@ -1,4 +1,6 @@
 """pytest tests/test_reservoir_cpu.py -- flybrain.reservoir (Trace, run, Readout, auc, folds) on CPU."""
+import io
+
 import numpy as np
 import pytest
 
@@ -114,6 +116,43 @@ def test_readout_save_load_round_trip(tmp_path, kind, components):
     back = Readout.load(tmp_path / "readout.npz")
     assert (back.kind, back.components, back.lam) == (kind, components, 0.1)
     assert back.cv_score == pytest.approx(r.cv_score)
+    assert np.allclose(back.predict(X), r.predict(X))
+
+
+def test_readout_save_load_round_trip_without_suffix(tmp_path):
+    # save() goes through np.savez, which appends .npz to a bare path, so a
+    # readout saved to "readout" lives at "readout.npz" — load() with the
+    # same bare path used to die with FileNotFoundError instead of finding it.
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    r.save(tmp_path / "readout")
+    assert (tmp_path / "readout.npz").exists()
+    back = Readout.load(tmp_path / "readout")
+    assert np.allclose(back.predict(X), r.predict(X))
+
+
+def test_readout_save_load_round_trip_with_dotted_name(tmp_path):
+    # save() appends .npz after the whole dotted name: "readout.v2" lives at
+    # "readout.v2.npz". load() used to load the literal path, so it looked
+    # for "readout.v2" and died FileNotFoundError.
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    r.save(tmp_path / "readout.v2")
+    assert (tmp_path / "readout.v2.npz").exists()
+    back = Readout.load(tmp_path / "readout.v2")
+    assert np.allclose(back.predict(X), r.predict(X))
+
+
+def test_readout_save_load_round_trip_bytesio():
+    # save() writes through np.savez, which accepts a file object, and
+    # np.load reads one back — load() must not force the argument through
+    # Path(), which rejects file objects with TypeError.
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    buf = io.BytesIO()
+    r.save(buf)
+    buf.seek(0)
+    back = Readout.load(buf)
     assert np.allclose(back.predict(X), r.predict(X))
 
 
