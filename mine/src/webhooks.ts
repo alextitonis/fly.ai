@@ -17,23 +17,62 @@ import { isIP } from "node:net";
 
 export const WEBHOOK_BATCH = 500;
 
+function internalIPv4(a: number, b: number): boolean {
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254)
+    || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+}
+
+function parseIPv6(raw: string): number[] | null {
+  const ip = raw.split("%", 1)[0].toLowerCase();
+  if (isIP(ip) !== 6) return null;
+  let head = ip;
+  let v4Groups: number[] = [];
+  const lastColon = ip.lastIndexOf(":");
+  if (lastColon !== -1 && ip.includes(".")) {
+    const v4 = ip.slice(lastColon + 1);
+    if (isIP(v4) !== 4) return null;
+    const [a, b, c, d] = v4.split(".").map(Number);
+    v4Groups = [(a << 8) | b, (c << 8) | d];
+    head = ip.slice(0, lastColon);
+    if (head.endsWith(":")) head += ":";
+  }
+  const halves = head.split("::");
+  if (halves.length > 2) return null;
+  const parseSide = (s: string) => (s === "" ? [] : s.split(":").map((g) => parseInt(g, 16)));
+  const left = parseSide(halves[0]);
+  const right = halves.length === 2 ? [...parseSide(halves[1]), ...v4Groups] : [...v4Groups];
+  const need = 8 - left.length - right.length;
+  if (halves.length === 1 ? need !== 0 : need < 0) return null;
+  return [...left, ...Array<number>(need).fill(0), ...right];
+}
+
 /** A private, loopback, link-local or otherwise internal address, which a webhook must not reach. */
 export function internalAddress(ip: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (mapped) ip = mapped[1];
-  // the same mapped address in hex groups: URL parsing turns [::ffff:127.0.0.1] into ::ffff:7f00:1 (from #343)
-  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(ip);
-  if (mappedHex) {
-    const hi = parseInt(mappedHex[1], 16), lo = parseInt(mappedHex[2], 16);
-    ip = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-  }
   if (isIP(ip) === 4) {
     const [a, b] = ip.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254)
-      || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+    return internalIPv4(a, b);
   }
-  const x = ip.toLowerCase();
-  return x === "::" || x === "::1" || x.startsWith("fc") || x.startsWith("fd") || /^fe[89ab]/.test(x) || x.startsWith("ff");
+  const g = parseIPv6(ip);
+  if (!g) return true;
+  const zeroBefore = (end: number) => g.slice(0, end).every((x) => x === 0);
+  const embedded = (hi: number) => internalIPv4(hi >> 8, hi & 255);
+  // unspecified (::) and loopback (::1), in any compressed or expanded form
+  if (zeroBefore(7) && g[7] <= 1) return true;
+  // IPv4-mapped (::ffff:0:0/96), IPv4-translated (::ffff:0:0:0/96),
+  // deprecated IPv4-compatible (::/96), and NAT64 well-known (64:ff9b::/96)
+  if ((zeroBefore(5) && g[5] === 0xffff)
+    || (zeroBefore(4) && g[4] === 0xffff && g[5] === 0)
+    || zeroBefore(6)
+    || (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0)) return embedded(g[6]);
+  // NAT64 local-use (64:ff9b:1::/48)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 1) return true;
+  // 6to4 (2002::/16) carries an embedded IPv4 address in groups 1 and 2
+  if (g[0] === 0x2002) return embedded(g[1]);
+  // discard-only (100::/64), Teredo (2001::/32), benchmarking (2001:2::/48), documentation (2001:db8::/32)
+  if ((g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0)
+    || (g[0] === 0x2001 && (g[1] === 0 || (g[1] === 2 && g[2] === 0) || g[1] === 0x0db8))) return true;
+  // ULA (fc00::/7), link-local (fe80::/10), deprecated site-local (fec0::/10), multicast (ff00::/8)
+  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0 || (g[0] & 0xff00) === 0xff00;
 }
 
 /**

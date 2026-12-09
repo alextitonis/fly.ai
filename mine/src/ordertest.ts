@@ -196,9 +196,17 @@ try {
     });
   }).listen(8784);
   check("webhooks: internal and non-https URLs refused in production",
-    internalAddress("10.1.2.3") && internalAddress("::ffff:127.0.0.1") && internalAddress("::ffff:7f00:1") && internalAddress("::ffff:a00:1") && !internalAddress("::ffff:808:808") && internalAddress("fd00::1") && !internalAddress("8.8.8.8")
+    internalAddress("10.1.2.3") && internalAddress("::ffff:127.0.0.1") && internalAddress("::ffff:7f00:1") && internalAddress("::ffff:a00:1") && !internalAddress("::ffff:808:808")
+    && internalAddress("0:0:0:0:0:0:0:1") && internalAddress("64:ff9b::7f00:1") && !internalAddress("64:ff9b::808:808") && internalAddress("64:ff9b:1::1")
+    && internalAddress("::ffff:0:7f00:1") && internalAddress("::7f00:1") && internalAddress("2002:7f00:1::") && internalAddress("2002:a9fe:a9fe::") && !internalAddress("2002:808:808::")
+    && internalAddress("fd00::1") && !internalAddress("fc1::1") && !internalAddress("2606:4700:4700::1111") && !internalAddress("8.8.8.8")
     && await checkWebhook("https://127.0.0.1/x").then(() => false, () => true) && await checkWebhook("http://example.com/x").then(() => false, () => true)
-    && await checkWebhook("https://[::ffff:127.0.0.1]/x").then(() => false, () => true));
+    && await checkWebhook("https://[::ffff:127.0.0.1]/x").then(() => false, () => true)
+    && await checkWebhook("https://[64:ff9b::127.0.0.1]/x").then(() => false, () => true)
+    && await checkWebhook("https://[::ffff:0:127.0.0.1]/x").then(() => false, () => true)
+    && await checkWebhook("https://[::127.0.0.1]/x").then(() => false, () => true)
+    && await checkWebhook("https://[2002:7f00:1::]/x").then(() => false, () => true)
+    && await checkWebhook("https://[64:ff9b:1::1]/x").then(() => false, () => true));
   check("a bad webhook URL refused", (await api("/api/orders", null, { wallet: alice.address, spec, bid: "10", budget: "40", webhook: "ftp://x" })).status === 400);
   const o1 = await create(alice.address.toLowerCase(), { spec, bid: "10", budget: "40", max_parallel: 2, webhook: "http://127.0.0.1:8784/hook" });
   check("the webhook secret is shown once, at creation", /^[0-9a-f]{48}$/.test(o1.webhook_secret) && !("webhook_secret" in await get(o1.id)) && o1.webhook?.url === "http://127.0.0.1:8784/hook");
