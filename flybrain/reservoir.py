@@ -186,7 +186,9 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     With `groups` (one label per sample, e.g. a match or recording id), this is
     leave-one-group-out. Without it, plain k-fold."""
     if groups is not None:
-        groups = np.asarray(groups)
+        groups = np.asarray(groups).ravel()
+        if len(groups) != n:
+            raise ValueError(f"groups must hold one group label per sample: got {len(groups)} labels for {n} samples")
         for g in np.unique(groups):
             test = np.flatnonzero(groups == g)
             train = np.flatnonzero(groups != g)

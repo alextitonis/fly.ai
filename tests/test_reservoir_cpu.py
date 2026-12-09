@@ -155,3 +155,15 @@ def test_group_folds_hold_out_whole_groups():
         assert len(set(groups[test])) == 1
         assert not set(groups[train]) & set(groups[test])
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
+
+
+def test_group_folds_reject_a_group_label_count_that_is_not_one_per_sample():
+    # A shorter groups array (e.g. X/y filtered, groups not) used to cross-validate
+    # silently on just the first len(groups) samples, so Readout.fit picked its
+    # hyperparameters and reported cv_score for a subset of the data.
+    with pytest.raises(ValueError, match="one group label per sample"):
+        list(folds(10, groups=np.array(["a", "a", "b", "b", "c"])))
+    with pytest.raises(ValueError, match="one group label per sample"):
+        list(folds(3, groups=np.array(["a", "a", "b", "b"])))
+    with pytest.raises(ValueError, match="one group label per sample"):
+        Readout.fit(np.zeros((10, 2)), np.zeros(10), groups=np.array(["a"] * 5 + ["b"] * 3))
