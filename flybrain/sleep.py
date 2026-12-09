@@ -221,6 +221,14 @@ class Sleeper:
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
+        if X.ndim != 2:
+            # A 1-D X (or a scalar) used to pass the row-count check below
+            # and only die tonight, in sleep(), as a bare IndexError.
+            raise ValueError(f"wake expects X with shape (rows, features), got {X.shape}")
+        if y.ndim not in (1, 2):
+            # y is (rows,) or, for multi-output, (rows, outputs); a scalar
+            # used to die here as a bare TypeError from len().
+            raise ValueError(f"wake expects y with shape (rows,) or (rows, outputs), got {y.shape}")
         if len(X) != len(y):
             # A mismatched day used to be buffered silently and only die
             # tonight, in sleep(), as a bare IndexError far from the call

@@ -137,6 +137,14 @@ def test_wake_with_mismatched_rows_fails_saying_so():
         s.wake(np.zeros((5, D)), np.zeros(3))
     with pytest.raises(ValueError, match="2 contexts but 5 rows"):
         s.wake(np.zeros((5, D)), np.zeros(5), context=["a", "b"])
+    # shape, not just row counts: a 1-D X passes len(X) == len(y) but is not
+    # (rows, features), and a scalar dies in len() as a bare TypeError
+    with pytest.raises(ValueError, match=r"shape \(rows, features\), got \(5,\)"):
+        s.wake(np.zeros(5), np.zeros(5))
+    with pytest.raises(ValueError, match=r"shape \(rows,\) or \(rows, outputs\), got \(\)"):
+        s.wake(np.zeros((2, D)), 1.0)
+    with pytest.raises(ValueError, match=r"shape \(rows, features\), got \(\)"):
+        s.wake(1.0, np.zeros(2))
     # a refused wake buffers nothing: the sleeper still works afterwards
     s.wake(np.zeros((2, D)), np.zeros(2))
     assert s.sleep()["rows"] == 2
