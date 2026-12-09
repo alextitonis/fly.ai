@@ -147,6 +147,16 @@ def test_kfold_tests_every_sample_once_and_never_leaks():
     assert sorted(seen) == list(range(23))
 
 
+def test_kfold_rejects_fewer_than_two_folds():
+    for k in (1, 0, -3):
+        with pytest.raises(ValueError, match="k must be at least 2"):
+            list(folds(10, k=k))
+    with pytest.raises(ValueError, match="n must be at least 1"):
+        list(folds(0, k=5))
+    assert len(list(folds(10, k=2))) == 2
+    assert len(list(folds(10, k=20))) == 10   # k > n still caps at leave-one-out
+
+
 def test_group_folds_hold_out_whole_groups():
     groups = np.array(["a", "a", "b", "c", "c", "c"])
     splits = list(folds(len(groups), groups=groups))

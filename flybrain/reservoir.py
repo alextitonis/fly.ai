@@ -193,6 +193,10 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
             if len(train):
                 yield train, test
     else:
+        if k < 2:
+            raise ValueError(f"k must be at least 2, got {k!r}: one fold has nothing to train on")
+        if n < 1:
+            raise ValueError(f"n must be at least 1, got {n!r}")
         idx = np.arange(n)
         for part in np.array_split(idx, min(k, n)):
             if len(part) == 0 or len(part) == n:
