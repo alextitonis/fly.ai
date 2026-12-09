@@ -292,8 +292,16 @@ class Sleeper:
         if n_val:
             candidate_pred = self.learner.predict(cand, Xv)
             current_pred = self.learner.predict(cur, Xv)
-            d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
+            blocks = _blocks(self.metric, yv, candidate_pred, current_pred, self.blocks)
+            d = dream(blocks, seed=self.seed + self.nights)
             out["recent"] = d
+            if not np.all(np.isfinite(blocks)):
+                # dream() drops non-finite block diffs before p_worse is
+                # computed, so a block the metric cannot score (NaN: r2 on
+                # targets that never vary in that block) is invisible to the
+                # gate below: refuse, as with a wholly unscoreable holdout,
+                # instead of accepting on the scorable blocks alone.
+                why.append("metric is undefined on some held-out blocks")
             if d["p_worse"] is None:
                 mc, mu = self.metric(yv, candidate_pred), self.metric(yv, current_pred)
                 # A metric the gate cannot score (NaN: r2 on held-out targets that
