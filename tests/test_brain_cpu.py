@@ -131,3 +131,14 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+@pytest.mark.parametrize("side", ["l", "left", "", "X", "LR"])
+def test_cells_rejects_a_side_that_is_not_l_or_r(make_brain, side):
+    # side="l"/"left"/"X" silently matched no neuron (an empty population to
+    # stimulate or trace); side="" was ignored and returned both sides.
+    brain = make_brain()
+    with pytest.raises(ValueError, match="side"):
+        brain.cells(["LC4"], side=side)
+    assert set(brain.cells(["LC4"], side="L")) == set(LC4["L"])
+    assert len(brain.cells(["LC4"])) == len(LC4["L"]) + len(LC4["R"])
