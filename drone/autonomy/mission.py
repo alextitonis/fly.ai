@@ -226,6 +226,8 @@ class Mission:
         elif self.state == "DOWN":
             pass
         elif self.state == "LAND":
+            if frame is None and cam is not None and getattr(self.pad, "needs_frame", True):
+                frame = cam.frame()
             offset = self.pad.find(frame, p, cam)
             if offset is None:
                 # not in view: climb to search height and fly an expanding square around where home should be.
