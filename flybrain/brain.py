@@ -246,7 +246,7 @@ class FlyBrain:
             drive = xp.asarray(eye_drive, dtype=xp.float32)
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
-            self.v[xp.asarray(idx)] += self._amount(amount)
+            self.stimulate(idx, amount)
         if self.refractory_steps:
             self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
         fired = xp.flatnonzero(self.v >= 1.0)
