@@ -1,4 +1,6 @@
 """pytest tests/test_reservoir_cpu.py -- flybrain.reservoir (Trace, run, Readout, auc, folds) on CPU."""
+import io
+
 import numpy as np
 import pytest
 
@@ -131,13 +133,26 @@ def test_readout_save_load_round_trip_without_suffix(tmp_path):
 
 def test_readout_save_load_round_trip_with_dotted_name(tmp_path):
     # save() appends .npz after the whole dotted name: "readout.v2" lives at
-    # "readout.v2.npz". load() used to replace the suffix instead of
-    # appending, so it looked for "readout.npz" and died FileNotFoundError.
+    # "readout.v2.npz". load() used to load the literal path, so it looked
+    # for "readout.v2" and died FileNotFoundError.
     X, score, _ = _labelled()
     r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
     r.save(tmp_path / "readout.v2")
     assert (tmp_path / "readout.v2.npz").exists()
     back = Readout.load(tmp_path / "readout.v2")
+    assert np.allclose(back.predict(X), r.predict(X))
+
+
+def test_readout_save_load_round_trip_bytesio():
+    # save() writes through np.savez, which accepts a file object, and
+    # np.load reads one back — load() must not force the argument through
+    # Path(), which rejects file objects with TypeError.
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    buf = io.BytesIO()
+    r.save(buf)
+    buf.seek(0)
+    back = Readout.load(buf)
     assert np.allclose(back.predict(X), r.predict(X))
 
 

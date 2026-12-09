@@ -26,7 +26,9 @@ example of a visual encoder for SSH Fighter.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 from scipy.optimize import minimize
@@ -270,17 +272,21 @@ class Readout:
                  components=self.components if self.components is not None else -1, lam=self.lam)
 
     @classmethod
-    def load(cls, path: str | Path) -> "Readout":
-        path = Path(path)
-        if not path.exists() and not path.name.endswith(".npz"):
-            # np.savez() appends .npz when saving, so a readout saved to
-            # "model" lives at "model.npz" — and one saved to "readout.v2"
-            # lives at "readout.v2.npz". Append the suffix instead of
-            # replacing it: with_suffix("readout.v2") would look for
-            # "readout.npz" and miss the file save() wrote.
-            candidate = path.with_name(path.name + ".npz")
-            if candidate.exists():
-                path = candidate
+    def load(cls, path: str | os.PathLike | BinaryIO) -> "Readout":
+        # np.load accepts open files and BytesIO, and save() can write to
+        # them, so only do the .npz fallback for real paths — anything else
+        # goes straight to np.load.
+        if isinstance(path, (str, os.PathLike)):
+            path = Path(path)
+            if not path.exists() and not path.name.endswith(".npz"):
+                # np.savez() appends .npz when saving, so a readout saved to
+                # "model" lives at "model.npz" — and one saved to "readout.v2"
+                # lives at "readout.v2.npz". Append the suffix instead of
+                # replacing it: with_suffix("readout.v2") would look for
+                # "readout.npz" and miss the file save() wrote.
+                candidate = path.with_name(path.name + ".npz")
+                if candidate.exists():
+                    path = candidate
         d = np.load(path, allow_pickle=False)
         basis = (d["mu"], d["P"], d["sd"])
         b = d["b"]
