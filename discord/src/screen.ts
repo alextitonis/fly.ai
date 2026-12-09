@@ -89,15 +89,23 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
   const pairs = ((await res.json()) as P[] | null) ?? [];
   if (!pairs.length) return { ...v, why: ["no pool"] };
   for (const p of pairs) {
-    const liq = p.liquidity?.usd ?? 0;
+    // DexScreener's numbers are untrusted input: a non-finite one (a garbage
+    // string, Infinity) must fail the read, not sail through the gates below
+    // — NaN is neither < the minimum nor === 0, so it used to pass the pool
+    // filter with an unmeasurable real liquidity.
+    const liq = Number(p.liquidity?.usd ?? 0);
+    const baseUsd = Number(p.liquidity?.base ?? 0) * Number(p.priceUsd ?? 0);
+    const vol = Number(p.volume?.h24 ?? 0);
+    if (!Number.isFinite(liq) || !Number.isFinite(baseUsd) || !Number.isFinite(vol)) {
+      return { ...v, failed: true, why: ["pool numbers unreadable"] };
+    }
     v.liq += liq;
     // the token's own side priced at the pool price; what's left is the money a seller can actually get out. priceUsd is the
     // BASE token's price, so when the screened token is the quote side, the paired (real) side IS the base side (#273)
-    const baseUsd = (p.liquidity?.base ?? 0) * Number(p.priceUsd ?? 0);
     const q = ca.toLowerCase();
     const pairedUsd = p.quoteToken?.address?.toLowerCase() === q && p.baseToken?.address?.toLowerCase() !== q ? baseUsd : liq - baseUsd;
     v.realLiq += Math.max(0, pairedUsd);
-    v.vol24 += p.volume?.h24 ?? 0;
+    v.vol24 += vol;
   }
   const deepest = [...pairs].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!;
   v.mcap = deepest.marketCap ?? null;
@@ -168,8 +176,13 @@ async function contract(v: Verdict): Promise<void> {
   // other chains: no Transfer history to read for free, but GoPlus lists the top holders (a share, no bundle check)
   const listed = Array.isArray(r.holders) ? (r.holders as { percent?: string; is_contract?: number }[]) : [];
   if (v.chain !== "robinhood" && listed.length) {
-    v.top10 = listed.filter((h) => !h.is_contract).slice(0, 10).reduce((sum, h) => sum + Number(h.percent ?? 0), 0);
-    if (v.top10 > MAX_TOP10) v.why.push(`top 10 wallets hold ${pctOf(v.top10)}`);
+    const top10 = listed.filter((h) => !h.is_contract).slice(0, 10).reduce((sum, h) => sum + Number(h.percent ?? 0), 0);
+    // a non-finite share is an unreadable top-10, not a passing one: NaN never exceeds MAX_TOP10
+    if (!Number.isFinite(top10)) v.why.push("top holders unreadable");
+    else {
+      v.top10 = top10;
+      if (v.top10 > MAX_TOP10) v.why.push(`top 10 wallets hold ${pctOf(v.top10)}`);
+    }
   }
   const owner = String(r.owner_address ?? "").toLowerCase();
   const owned = owner !== "" && owner !== ZERO && owner !== DEAD;   // an owner who can still use what the code allows
@@ -187,8 +200,12 @@ async function contract(v: Verdict): Promise<void> {
   if (owned && on("is_blacklisted")) v.why.push("owner can blacklist wallets");
   if (owned && (on("slippage_modifiable") || on("personal_slippage_modifiable"))) v.why.push("owner can change the tax");
   if (owned && on("is_proxy")) v.why.push("owner can swap the contract's code");
-  v.tax = Math.max(Number(r.buy_tax || 0), Number(r.sell_tax || 0));
-  if (v.tax > MAX_TAX) v.why.push(`tax ${pctOf(v.tax)}`);
+  // a tax GoPlus cannot express as a number is unreadable, not 0: NaN never exceeds MAX_TAX
+  const tax = Math.max(Number(r.buy_tax || 0), Number(r.sell_tax || 0));
+  if (Number.isFinite(tax)) {
+    v.tax = tax;
+    if (tax > MAX_TAX) v.why.push(`tax ${pctOf(tax)}`);
+  } else v.why.push("tax unreadable");
   v.contractChecked = true;
   v.contractClean = v.why.length === before;
 }
