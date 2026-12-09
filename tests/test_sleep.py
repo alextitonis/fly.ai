@@ -144,6 +144,28 @@ def test_gate_refuses_a_candidate_when_the_metric_is_undefined_on_constant_targe
     np.testing.assert_allclose(s.predict(X[-5:]), 0)
 
 
+def test_gate_refuses_a_candidate_when_the_metric_is_undefined_on_one_block():
+    # A mixed holdout: four varying blocks where the candidate is better,
+    # plus one constant block where r2 is NaN for both models. dream()
+    # drops the non-finite block diff before p_worse is computed, so the
+    # gate sees only the four good blocks (p_worse 0.0) and accepts a
+    # candidate it could not fully score — the constant block, where the
+    # candidate predicts 10 on a 1.0 target, is invisible to it.
+    learner = RidgeHeads()
+    X = np.zeros((100, 1))
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(len(X))), metric=r2)
+    held = np.r_[np.tile([9.0, 10.0, 11.0, 10.0, 9.0], 4), np.ones(5)]
+    s.wake(X, np.r_[np.full(75, 10.0), held])
+
+    gate = s.sleep()["chains"]["all"]
+
+    assert gate["recent"]["blocks"] == 4
+    assert gate["recent"]["p_worse"] == 0.0
+    assert gate["accepted"] is False
+    assert gate["why"] == ["metric is undefined on some held-out blocks"]
+    np.testing.assert_allclose(s.predict(X[-5:]), 0)
+
+
 def test_a_day_with_no_examples_is_nothing_learned_not_a_crash():
     # zero rows used to die in fit_ridge (LinAlgError: Singular matrix),
     # on the first night and on a later night alike.
