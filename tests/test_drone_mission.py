@@ -233,3 +233,45 @@ def test_battery_unknown_blocks_takeoff_and_returns_after_grace() -> None:
     assert m.log.returns.get("battery") == 1
     ret_t = m.log.events[-1][0]
     assert ret_t >= drop_t + grace - 0.1
+
+
+def test_return_to_land_transition_captures_frame_for_frame_requiring_pad_finder() -> None:
+    """On the tick RETURN transitions to LAND with no frame-requiring detectors, pad.find must receive a camera frame."""
+    from drone_fakes import FakePadFinder
+
+    class FrameRequiringPadFinder(FakePadFinder):
+        needs_frame = True
+
+        def __init__(self, vehicle, home):
+            super().__init__(vehicle, home=home, in_view=True)
+            self.received_frames: list[object] = []
+
+        def find(self, frame, pose, camera):
+            self.received_frames.append(frame)
+            if frame is None:
+                return None
+            return super().find(frame, pose, camera)
+
+    # Enough battery to take off, patrol one close waypoint, return to home, and land on the visible pad,
+    # but low enough on arrival over home (6.5 m -> give-up threshold ~0.12) that a bogus frame=None
+    # miss on the RETURN -> LAND transition tick immediately triggers EMERGENCY ("pad not found").
+    def bat_fn(t: float, v: FakeVehicle) -> float:
+        if t < 8.0:
+            return 1.0
+        return 0.08
+
+    m, v, _, dock = make_mission(
+        battery_fn=bat_fn,
+        route=_SingleWaypointRoute(4.0, 0.0),
+        energy=EnergyPolicy(flight_time=200.0, cruise=2.0, reserve=0.10, margin=1.4, resume_at=0.95),
+        cfg=MissionConfig(height=6.5, emergency=0.03, give_up=0.0),
+    )
+    pad = FrameRequiringPadFinder(v, home=(0.0, 0.0))
+    m.pad = pad
+
+    assert run_until(m, lambda ms: ms.log.charges == 1 or ms.state == "DOWN", max_ticks=3000)
+    assert pad.received_frames, "pad.find was never called"
+    assert pad.received_frames[0] is not None, "RETURN -> LAND transition passed frame=None to pad.find"
+    assert m.log.returns.get("gave_up", 0) == 0
+    assert m.log.charges == 1
+    assert dock.docked()

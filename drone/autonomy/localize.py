@@ -77,12 +77,13 @@ class FusedLocalizer(Localizer):
 
     def correct_xy(self, xy: np.ndarray, R: np.ndarray, gps: bool = False) -> bool:
         """A position fix with its own covariance (GPS, or the dock light, beacon.py). One gate for both."""
-        self._fold()
+        P = self.P + np.eye(2) * self.run ** 2 if self.run else self.P
         r = np.asarray(xy, float) - self.p
-        S = self.P + R
-        if float(r @ np.linalg.solve(S, r)) > self.gate ** 2 and np.trace(self.P) < np.trace(R) * 4:
+        S = P + R
+        if float(r @ np.linalg.solve(S, r)) > self.gate ** 2 and np.trace(P) < np.trace(R) * 4:
             self.rejected += 1
             return False
+        self._fold()
         K = self.P @ np.linalg.inv(S)
         self.p = self.p + K @ r
         self.P = (np.eye(2) - K) @ self.P
