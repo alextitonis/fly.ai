@@ -124,6 +124,8 @@ def bases_for(X: np.ndarray, ks) -> dict:
     mu = X.mean(0)
     out, vt = {}, None
     for k in ks:
+        if k is not None and (isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1):
+            raise ValueError(f"components k must be None or at least 1, got {k!r}")
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:

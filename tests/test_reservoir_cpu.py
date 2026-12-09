@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, bases_for, folds, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -155,3 +155,16 @@ def test_group_folds_hold_out_whole_groups():
         assert len(set(groups[test])) == 1
         assert not set(groups[train]) & set(groups[test])
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
+
+
+def test_bases_for_rejects_a_non_positive_component_count():
+    # k=-1 used to slice vt[:-1]: "components=(-1,)" meaning "all of them"
+    # silently got all-but-one principal components; k=0 got none at all
+    X = np.random.default_rng(0).normal(size=(20, 5))
+    for k in (-1, 0):
+        with pytest.raises(ValueError, match="at least 1"):
+            bases_for(X, [k])
+    # valid counts still work, including k past the feature count (clamped)
+    assert bases_for(X, [2])[2][1].shape == (5, 2)
+    assert bases_for(X, [99])[99][1].shape == (5, 5)
+    assert bases_for(X, [None])[None][1].shape == (5, 5)
