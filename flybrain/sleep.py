@@ -221,7 +221,13 @@ class Sleeper:
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
+        if X.ndim != 2:
+            raise ValueError(f"X must be 2-D (n_samples, n_features), got shape {X.shape}")
+        if y.ndim not in (1, 2) or len(y) != len(X):
+            raise ValueError(f"y has {len(y) if y.ndim else 0} rows but X has {len(X)}")
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        if ctx.ndim != 1 or len(ctx) != len(X):
+            raise ValueError(f"context has {len(ctx) if ctx.ndim else 0} labels but X has {len(X)} rows")
         self._buf.append((X, y, ctx))
 
     # -- use

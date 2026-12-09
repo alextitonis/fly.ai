@@ -175,3 +175,23 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+def test_wake_rejects_rows_that_do_not_line_up_instead_of_poisoning_the_night():
+    # wake(X 4 rows, context 2 labels) used to be buffered as-is: sleep()
+    # trained the "all" chain, counted the night, then crashed in
+    # memory.add -- and every retry re-trained the same rows and crashed
+    # again, nights climbing each time
+    s = Sleeper(RidgeHeads(1e-2))
+    with pytest.raises(ValueError, match="context"):
+        s.wake(np.zeros((4, 3)), np.zeros(4), context=["a", "b"])
+    with pytest.raises(ValueError, match="y has 3 rows"):
+        s.wake(np.zeros((4, 3)), np.zeros(3))
+    with pytest.raises(ValueError, match="2-D"):
+        s.wake(np.zeros(3), np.zeros(3))
+    assert s.nights == 0 and s.model is None
+    # nothing was buffered: a valid day still sleeps as night 1
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 3))
+    s.wake(X, X[:, 0], context=["a"] * 20 + ["b"] * 20)
+    assert s.sleep()["night"] == 1
