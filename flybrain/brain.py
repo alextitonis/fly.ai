@@ -203,9 +203,18 @@ class FlyBrain:
         a = self.xp.asarray(amount, dtype=self.xp.float32)
         return a if a.ndim == 0 else a.reshape(1, -1)
 
-    def stimulate(self, idx: np.ndarray, amount) -> None:
+    def _check_idx(self, idx) -> np.ndarray:
+        raw = np.asarray(idx)
+        if raw.size and raw.dtype.kind not in "iu":
+            raise ValueError("idx must be neuron indices (integers)")
+        arr = raw.astype(np.int64).ravel()
+        if arr.size and (arr.min() < 0 or arr.max() >= self.n):
+            raise ValueError(f"idx out of range for a brain of {self.n} neurons")
+        return arr
+
+        def stimulate(self, idx: np.ndarray, amount) -> None:
         """Add voltage to these neurons right now (before the next step)."""
-        self.v[self.xp.asarray(idx)] += self._amount(amount)
+        self.v[self.xp.asarray(self._check_idx(idx))] += self._amount(amount)
 
     def synaptic_input(self, fired):
         """Input current (n, batch) from the flat spike indices of the last step."""
