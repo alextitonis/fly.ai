@@ -129,8 +129,12 @@ class FlyBrain:
             raise ValueError(f"device must be cpu, cuda or auto, not {device!r}")
         if dt is not None and not (np.isfinite(dt) and dt > 0):
             raise ValueError(f"dt must be positive and finite, got {dt!r}")
-        if not batch >= 1:
-            raise ValueError(f"batch must be at least 1, got {batch!r}")
+        if isinstance(batch, bool) or not (
+                isinstance(batch, (int, np.integer))
+                or (isinstance(batch, (float, np.floating))
+                    and np.isfinite(batch) and float(batch).is_integer())
+        ) or batch < 1:
+            raise ValueError(f"batch must be an integer >= 1, got {batch!r}")
         if not (np.isfinite(refractory) and refractory >= 0):
             raise ValueError(f"refractory must be finite and >= 0, got {refractory!r}")
         self.device = device

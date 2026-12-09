@@ -138,13 +138,17 @@ def test_non_positive_dt_batch_or_negative_refractory_is_rejected(make_brain):
     # and a negative tonic; dt=0 died with a bare ZeroDivisionError from
     # refractory/dt; batch=0 built a brain with no flies whose step() died
     # concatenating nothing; refractory<0 silently meant no refractory.
+    # batch=1.5 passed batch >= 1 and int() silently truncated it to 1 fly;
+    # batch=inf died in int() with an OverflowError not mentioning batch;
+    # batch=True is a bool, not a fly count.
     for kwargs in ({"dt": -0.02}, {"dt": 0.0}, {"dt": float("nan")}, {"dt": float("inf")}):
         with pytest.raises(ValueError, match="dt"):
             make_brain(**kwargs)
-    for batch in (0, -2):
+    for batch in (0, -2, 1.5, float("inf"), float("nan"), True):
         with pytest.raises(ValueError, match="batch"):
             make_brain(batch=batch)
     with pytest.raises(ValueError, match="refractory"):
         make_brain(refractory=-1.0)
     brain = make_brain(noise=False, batch=2, dt=0.005, refractory=0.0)
     assert brain.batch == 2 and len(brain.step()) == 2
+    assert make_brain(noise=False, batch=2.0).batch == 2   # integral float is fine
