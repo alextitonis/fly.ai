@@ -271,6 +271,11 @@ class Readout:
 
     @classmethod
     def load(cls, path: str | Path) -> "Readout":
+        path = Path(path)
+        if not path.exists() and path.with_suffix(".npz").exists():
+            # np.savez() appends .npz when saving, so a readout saved to
+            # "model" lives at "model.npz": load the file save() wrote.
+            path = path.with_suffix(".npz")
         d = np.load(path, allow_pickle=False)
         basis = (d["mu"], d["P"], d["sd"])
         b = d["b"]

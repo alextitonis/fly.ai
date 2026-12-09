@@ -117,6 +117,18 @@ def test_readout_save_load_round_trip(tmp_path, kind, components):
     assert np.allclose(back.predict(X), r.predict(X))
 
 
+def test_readout_save_load_round_trip_without_suffix(tmp_path):
+    # save() goes through np.savez, which appends .npz to a bare path, so a
+    # readout saved to "readout" lives at "readout.npz" — load() with the
+    # same bare path used to die with FileNotFoundError instead of finding it.
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    r.save(tmp_path / "readout")
+    assert (tmp_path / "readout.npz").exists()
+    back = Readout.load(tmp_path / "readout")
+    assert np.allclose(back.predict(X), r.predict(X))
+
+
 def test_readout_rejects_unknown_kind():
     with pytest.raises(ValueError):
         Readout.fit(np.zeros((10, 2)), np.zeros(10), kind="svm")
