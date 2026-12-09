@@ -175,3 +175,17 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+def test_dream_rejects_a_non_positive_bootstrap_count():
+    # n=0 used to die in np.percentile on the empty means (IndexError) and
+    # n<0 in the resample draw ("negative dimensions are not allowed"),
+    # neither mentioning n; with fewer than 3 blocks the bad n was ignored.
+    diff = np.array([0.1, -0.2, 0.3, 0.05])
+    for n in (0, -1):
+        with pytest.raises(ValueError, match="n must be at least 1"):
+            dream(diff, n=n)
+    with pytest.raises(ValueError, match="n must be at least 1"):
+        dream(np.array([0.1]), n=0)
+    one = dream(diff, n=1)                       # a single draw stays legal
+    assert one["p_worse"] in (0.0, 1.0) and one["lo"] == one["hi"]
