@@ -24,7 +24,12 @@ class HttpError extends Error { status: number; constructor(status: number, mess
 const kv = new Map<string, unknown>();
 const pg = {
   one: async (_sql: string, k: string) => (kv.has(k) ? { value: kv.get(k) } : undefined),
-  run: async (_sql: string, k: string, v: string) => { kv.set(k, JSON.parse(v)); },
+  // the conditional upsert put() issues: a record only lands when its ts is newer than the stored one
+  run: async (_sql: string, k: string, v: string) => {
+    const next = JSON.parse(v), was = kv.get(k) as { ts: number } | undefined;
+    if (was && was.ts >= next.ts) return 0;
+    kv.set(k, next); return 1;
+  },
 } as any;
 let clock = 1_800_000_000_000;
 const vr = createVaultRecord({ pg, HttpError, send: () => {}, readJson: async () => ({}), ip: () => "1.2.3.4", now: () => clock });
@@ -45,6 +50,29 @@ check("a newer one replaces it", (await status(() => vr.put(owner.address, { blo
 check("an old timestamp is refused", (await status(() => vr.put(owner.address, { blob, ts: ts - 3600, signature: owner.sign(recordMessage(owner.address, blob, ts - 3600)) }))) === 400);
 check("not a sealed record is refused", (await status(() => vr.put(owner.address, { blob: "hello", ts: ts + 4, signature: owner.sign(recordMessage(owner.address, "hello", ts + 4)) }))) === 400);
 check("an unknown vault has nothing", (await vr.get(other.address)) === null);
+
+// two uploads at once (a second device, or a replay racing the real one): the older must not
+// land after the newer and roll the record back, whatever order they were checked in
+const kv2 = new Map<string, unknown>();
+const pg2 = {
+  one: async (_sql: string, k: string) => {
+    const snap = kv2.has(k) ? { value: kv2.get(k) } : undefined;
+    await new Promise((r) => setTimeout(r, 10));
+    return snap;
+  },
+  run: async (_sql: string, k: string, v: string) => {
+    const next = JSON.parse(v), was = kv2.get(k) as { ts: number } | undefined;
+    if (was && was.ts >= next.ts) return 0;
+    kv2.set(k, next); return 1;
+  },
+} as any;
+const vr2 = createVaultRecord({ pg: pg2, HttpError, send: () => {}, readJson: async () => ({}), ip: () => "1.2.3.4", now: () => clock });
+const [newer, older] = await Promise.all([
+  status(() => vr2.put(owner.address, { blob: blob2, ts: ts + 10, signature: owner.sign(recordMessage(owner.address, blob2, ts + 10)) })),
+  status(() => vr2.put(owner.address, { blob, ts: ts + 9, signature: owner.sign(recordMessage(owner.address, blob, ts + 9)) })),
+]);
+check("a concurrent older upload does not roll the record back",
+  newer === 200 && older === 409 && (await vr2.get(owner.address))?.blob === blob2, `${newer}/${older}`);
 
 console.log(failed ? `${failed} FAILED` : "all vault record checks passed");
 process.exit(failed ? 1 : 0);

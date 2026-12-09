@@ -63,10 +63,13 @@ export function createVaultRecord(d: {
     try { signer = recoverAddress(recordMessage(owner, blob, ts), signature).toLowerCase(); }
     catch { throw new HttpError(400, "bad signature"); }
     if (signer !== owner) throw new HttpError(403, "only the vault owner's wallet can store its record");
-    const was = await get(owner);
-    if (was && ts <= was.ts) throw new HttpError(409, "a newer record is already stored");
-    await pg.run(`insert into mine.badge_state (key, value) values (?, ?::text::jsonb)
-      on conflict (key) do update set value = excluded.value`, key(owner), JSON.stringify({ blob, ts, at: now() }));
+    // one conditional upsert, so a concurrent older upload (a second device, a replay racing the
+    // real one) can't be checked against the old record and then land after the newer one
+    const landed = await pg.run(`insert into mine.badge_state (key, value) values (?, ?::text::jsonb)
+      on conflict (key) do update set value = excluded.value
+      where (badge_state.value ->> 'ts')::bigint < (excluded.value ->> 'ts')::bigint`,
+      key(owner), JSON.stringify({ blob, ts, at: now() }));
+    if (!landed) throw new HttpError(409, "a newer record is already stored");
     return { ok: true, ts };
   }
 
