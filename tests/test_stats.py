@@ -264,6 +264,10 @@ def test_paired_runs_rejects_no_seeds_or_a_non_finite_settle(make_brain):
     brain = make_brain(batch=1)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[], steps=9, settle_s=0.0)
+    # fractional/bool seeds used to be truncated/coerced to different seeds
+    for seeds in ([0.9], [True]):
+        with pytest.raises(ValueError):
+            paired_runs(brain, [], [], seeds=seeds, steps=9, settle_s=0.0)
     for settle_s in (float("nan"), float("inf")):
         with pytest.raises(ValueError):
             paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=settle_s)

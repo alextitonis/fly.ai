@@ -265,7 +265,15 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     sets) is restored on return, so the call leaves the brain as it found it. Parameters are not touched.
     Tested on the CPU path; on CUDA the noise generator is copied with copy.deepcopy, which is untested.
     """
-    seeds = np.asarray(list(seeds), dtype=np.int64)
+    raw_seeds = list(seeds)
+    for seed in raw_seeds:
+        # int64 conversion would silently truncate 0.9 to 0 and coerce True to 1:
+        # replication must run on the seeds the caller asked for
+        if isinstance(seed, (bool, np.bool_)) or not (
+                isinstance(seed, (int, np.integer))
+                or (isinstance(seed, (float, np.floating)) and float(seed).is_integer())):
+            raise ValueError(f"seeds must be integers, not {seed!r}")
+    seeds = np.asarray(raw_seeds, dtype=np.int64)
     if seeds.size == 0:
         raise ValueError("seeds is empty: paired_runs needs at least one seed (the unit of replication)")
     steps = int(steps)
