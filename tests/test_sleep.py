@@ -128,6 +128,22 @@ def test_gate_accepts_a_recent_improvement_on_a_small_holdout():
     np.testing.assert_allclose(s.predict(X[-5:]), 10)
 
 
+def test_gate_refuses_a_candidate_when_the_metric_is_undefined_on_constant_targets():
+    # r2 is NaN when the held-out targets never vary, so the strict `<`
+    # comparisons in the gate can never fire and any candidate is accepted,
+    # however much worse it is on tonight's held-out rows.
+    learner = RidgeHeads()
+    X = np.zeros((20, 1))
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(len(X))), metric=r2)
+    s.wake(X, np.r_[np.full(15, 10.0), np.ones(5)])   # held-out rows: y = 1.0 throughout
+
+    gate = s.sleep()["chains"]["all"]
+
+    assert gate["accepted"] is False
+    assert "worse on tonight's held-out rows" in gate["why"]
+    np.testing.assert_allclose(s.predict(X[-5:]), 0)
+
+
 def test_a_day_with_no_examples_is_nothing_learned_not_a_crash():
     # zero rows used to die in fit_ridge (LinAlgError: Singular matrix),
     # on the first night and on a later night alike.
