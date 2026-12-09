@@ -131,3 +131,23 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_stimulate_and_step_inject_reject_out_of_range_cells(make_brain):
+    brain = make_brain(noise=False)
+    with pytest.raises(ValueError):
+        brain.stimulate([-1], 1.0)
+    with pytest.raises(ValueError):
+        brain.stimulate([brain.n], 1.0)
+    with pytest.raises(ValueError):
+        brain.step(inject=[([-1], 1.0)])
+    with pytest.raises(ValueError):
+        brain.step(inject=[([brain.n], 1.0)])
+    with pytest.raises(ValueError):
+        brain.stimulate([1.5], 1.0)
+    # the valid path is unchanged: a real index still takes its voltage, an empty one is a no-op
+    brain = make_brain(noise=False)
+    brain.stimulate([A], 1.5)
+    assert brain.v[A, 0] == pytest.approx(1.5)
+    brain.stimulate([], 1.0)
+    
