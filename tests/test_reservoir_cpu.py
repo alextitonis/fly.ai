@@ -34,6 +34,17 @@ def test_trace_batch_mean_and_per_fly(make_brain):
     assert Trace(brain, idx=np.array([A]), aggregate="batch").observe(fired).tolist() == [[1.0, 0.0]]
 
 
+def test_trace_rejects_a_non_positive_tau(make_brain):
+    brain = make_brain()
+    for tau in (-0.1, 0.0, float("nan")):
+        with pytest.raises(ValueError, match="tau"):
+            Trace(brain, idx=np.array([A]), tau=tau)
+    # tau=inf is the no-decay limit and stays legal
+    tr = Trace(brain, idx=np.array([A]), tau=float("inf"))
+    assert tr.observe(np.array([A])).tolist() == [1.0]
+    assert tr.observe(np.array([], np.int64)).tolist() == [1.0]
+
+
 # ---- run -----------------------------------------------------------------------------------
 
 def test_run_records_the_stimulus_and_its_downstream_effect(make_brain):

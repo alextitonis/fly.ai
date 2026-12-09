@@ -57,6 +57,8 @@ class Trace:
                  aggregate: str = "mean"):
         if sum(x is not None for x in (types, group, idx)) != 1:
             raise ValueError("pass exactly one of types, group, idx")
+        if not tau > 0:      # tau=inf is the legal no-decay limit; NaN fails this too
+            raise ValueError(f"tau must be positive, got {tau!r}")
         if idx is None:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
