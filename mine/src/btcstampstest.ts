@@ -16,14 +16,14 @@ try {
   const day = 20793, root = `0x${"ab".repeat(32)}`;
   await pg.run("insert into mine.quantum_anchors (day, root, flies) values (?, ?, 12)", day, root);
   let now = Date.parse("2026-12-08T00:00:00Z");
-  let mined = false, calls = 0;
+  let mined = false, calls = 0, verifyDown = false;
   const pending = (msg: Uint8Array): Node => ({ msg, attestations: [{ kind: "pending", uri: "https://a.pool.opentimestamps.org" }], ops: [] });
   const s = createBtcStamps({
     pg, HttpError, contracts: { logs: "0xD73082220034a009f51408d902bb0De7416644E1", validated: null }, now: () => now,
     send: (res: any, status, body) => { res.status = status; res.body = body; },
     stamp: async (dg) => { calls++; return pending(dg); },
-    upgrade: async (t) => { if (!mined) return false; t.attestations.push({ kind: "bitcoin", height: 930000 }); return true; },
-    verify: async (t) => (bitcoinOf(t).length ? { height: 930000, time: 1_796_700_000, block: "00".repeat(32) } : null),
+    upgrade: async (t) => { if (!mined || bitcoinOf(t).length) return false; t.attestations.push({ kind: "bitcoin", height: 930000 }); return true; },
+    verify: async (t) => (!verifyDown && bitcoinOf(t).length ? { height: 930000, time: 1_796_700_000, block: "00".repeat(32) } : null),
   });
   check("a new root gets stamped once", (await s.stampNew()) === 1 && (await s.stampNew()) === 0 && calls === 1);
   const row = await pg.one<{ file: string; digest: string; ots: string; status: string }>("select file, digest, ots, status from mine.btc_stamps where kind = 'logs' and day = ?", day);
@@ -50,6 +50,24 @@ try {
   check("the .txt download is the stamped file", body!.toString("utf8") === row!.file);
   let err = 0; try { await s.route({ method: "GET" } as any, res, new URL("https://x/api/validate/btc/logs/2026-12-01")); } catch (e: any) { err = e.status; }
   check("an unstamped day: 404", err === 404);
+  // the calendar hands over the Bitcoin path while the block check is down: the upgraded proof is kept
+  // (still pending), not thrown away to be re-asked next hour
+  await pg.run("insert into mine.quantum_anchors (day, root, flies) values (?, ?, 9)", day + 1, root);
+  check("the next day's root gets stamped", (await s.stampNew()) === 1);
+  verifyDown = true;
+  check("upgrade with the block check down confirms nothing", (await s.upgradePending()) === 0);
+  const kept = await pg.one<{ ots: string; status: string }>("select ots, status from mine.btc_stamps where kind = 'logs' and day = ?", day + 1);
+  check("but the upgraded proof is kept, still pending", kept?.status === "pending" &&
+    bitcoinOf(parseDetached(new Uint8Array(Buffer.from(kept!.ots, "base64"))).tree).length === 1);
+  verifyDown = false;
+  now += 3_700_000;
+  check("once the block check answers it confirms from the kept proof", (await s.upgradePending()) === 1);
+  // a corrupt stored proof on an earlier day must not block a later day's upgrade
+  await pg.run(`insert into mine.btc_stamps (kind, day, root, file, digest, ots, status)
+    values ('logs', ?, ?, 'x', ?, ?, 'pending')`, day - 3, root, "cd".repeat(32), Buffer.from("garbage").toString("base64"));
+  await pg.run("insert into mine.quantum_anchors (day, root, flies) values (?, ?, 4)", day + 2, root);
+  check("a later root still stamps", (await s.stampNew()) === 1);
+  check("and still upgrades past the corrupt row", (await s.upgradePending()) === 1);
 } finally {
   await PG.stop();
 }

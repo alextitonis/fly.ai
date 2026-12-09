@@ -56,15 +56,21 @@ export function createBtcStamps(d: {
       select 'validated' as kind, v.day, v.root, v.agents as n from mine.validated_days v
         where not exists (select 1 from mine.btc_stamps s where s.kind = 'validated' and s.day = v.day)
       order by day limit 4`);
+    let stamped = 0;
     for (const r of rows) {
-      const file = stampFile(r.kind, r.day, r.root, r.n, d.contracts[r.kind]);
-      const digest = createHash("sha256").update(file).digest();
-      const tree = await stampFn(new Uint8Array(digest));
-      await d.pg.run(`insert into mine.btc_stamps (kind, day, root, file, digest, ots, status) values (?, ?, ?, ?, ?, ?, 'pending')
-        on conflict (kind, day) do nothing`, r.kind, r.day, r.root.toLowerCase(), file, digest.toString("hex"),
-        Buffer.from(detached(new Uint8Array(digest), tree)).toString("base64"));
+      try {
+        const file = stampFile(r.kind, r.day, r.root, r.n, d.contracts[r.kind]);
+        const digest = createHash("sha256").update(file).digest();
+        const tree = await stampFn(new Uint8Array(digest));
+        await d.pg.run(`insert into mine.btc_stamps (kind, day, root, file, digest, ots, status) values (?, ?, ?, ?, ?, ?, 'pending')
+          on conflict (kind, day) do nothing`, r.kind, r.day, r.root.toLowerCase(), file, digest.toString("hex"),
+          Buffer.from(detached(new Uint8Array(digest), tree)).toString("base64"));
+        stamped++;
+      } catch (e) {   // one root the calendars refuse must not hold up the rest, tick after tick
+        console.error(`btc stamp ${r.kind} ${dayText(r.day)}:`, e instanceof Error ? e.message : e);
+      }
     }
-    return rows.length;
+    return stamped;
   }
 
   /** Pending stamps, at most once an hour each: ask the calendars, and confirm against Bitcoin. */
@@ -73,15 +79,25 @@ export function createBtcStamps(d: {
       where status = 'pending' and (tried_at is null or tried_at < ?) order by day limit 6`, new Date(now() - 3_600_000).toISOString());
     let done = 0;
     for (const r of rows) {
-      const { digest, tree } = parseDetached(new Uint8Array(Buffer.from(r.ots, "base64")));
-      const changed = await upgradeFn(tree).catch(() => false);
-      const ok = changed || /"bitcoin"/.test(JSON.stringify(tree)) ? await verifyFn(tree).catch(() => null) : null;
-      if (ok) {
-        await d.pg.run(`update mine.btc_stamps set ots = ?, status = 'bitcoin', height = ?, block = ?, block_time = ?, tried_at = ?
-          where kind = ? and day = ?`, Buffer.from(detached(digest, tree)).toString("base64"), ok.height, ok.block,
-          new Date(ok.time * 1000).toISOString(), new Date(now()).toISOString(), r.kind, r.day);
-        done++;
-      } else await d.pg.run("update mine.btc_stamps set tried_at = ? where kind = ? and day = ?", new Date(now()).toISOString(), r.kind, r.day);
+      try {
+        const { digest, tree } = parseDetached(new Uint8Array(Buffer.from(r.ots, "base64")));
+        const changed = await upgradeFn(tree).catch(() => false);
+        const ok = changed || /"bitcoin"/.test(JSON.stringify(tree)) ? await verifyFn(tree).catch(() => null) : null;
+        if (ok) {
+          await d.pg.run(`update mine.btc_stamps set ots = ?, status = 'bitcoin', height = ?, block = ?, block_time = ?, tried_at = ?
+            where kind = ? and day = ?`, Buffer.from(detached(digest, tree)).toString("base64"), ok.height, ok.block,
+            new Date(ok.time * 1000).toISOString(), new Date(now()).toISOString(), r.kind, r.day);
+          done++;
+        } else if (changed) {
+          // the calendar handed over the Bitcoin path but the block check couldn't confirm it this tick:
+          // keep the upgraded proof (still pending) instead of throwing it away and re-asking next hour
+          await d.pg.run("update mine.btc_stamps set ots = ?, tried_at = ? where kind = ? and day = ?",
+            Buffer.from(detached(digest, tree)).toString("base64"), new Date(now()).toISOString(), r.kind, r.day);
+        } else await d.pg.run("update mine.btc_stamps set tried_at = ? where kind = ? and day = ?", new Date(now()).toISOString(), r.kind, r.day);
+      } catch (e) {   // a corrupt stored proof must not block every later row, hour after hour
+        console.error(`btc upgrade ${r.kind} ${dayText(r.day)}:`, e instanceof Error ? e.message : e);
+        await d.pg.run("update mine.btc_stamps set tried_at = ? where kind = ? and day = ?", new Date(now()).toISOString(), r.kind, r.day).catch(() => {});
+      }
     }
     return done;
   }
