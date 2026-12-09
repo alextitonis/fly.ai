@@ -254,6 +254,8 @@ try {
     (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(7n) }))!.status === 200);
   check("a third", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(8n) }))!.status === 200);
   check("a fourth for the same key: capped", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(9n) }))!.status === 429);
+  check("re-saving an already-stored call at the 3-row cap still succeeds (fail-closed resend)",
+    (await call("POST", "/api/qvault/pending", rec))!.status === 200, JSON.stringify(out.body));
   const cdig = cancelDigest({ chainId: 4663, vault: QVA, owner: ME, index: IDX, key: KEY, deadline: 123n, nextKey: NEXT });
   const cancelRec = { index: "3", key: KEY, fn: "cancelRecovery", args: [ME, { $b: "123" }, signW(IDX, cdig), NEXT] };
   check("a cancel for someone else: refused", (await call("POST", "/api/qvault/pending",
@@ -298,7 +300,46 @@ try {
   who = "0x00000000000000000000000000000000000000e2";
   check("account: another wallet (no account) can't store it", (await call8(exec)).status === 400);
   who = ME;
-  check("account: read back by index and key", (await call("GET", `/api/qvault/pending?index=2&key=${AKEY}`))!.body.pending.length === 2);
+  const accSaved = (await call("GET", `/api/qvault/pending?index=2&key=${AKEY}`))!.body.pending;
+  check("account: read back by index and key", accSaved.length === 2);
+  const accExecSaved = accSaved.find((p: any) => p.fn === "execute");
+  check("account: re-saving an execute call read back from jsonb does not duplicate it",
+    (await call8({ index: accExecSaved.index, key: accExecSaved.key, fn: accExecSaved.fn, args: accExecSaved.args })).status === 200
+    && (await call("GET", `/api/qvault/pending?index=2&key=${AKEY}`))!.body.pending.length === 2,
+    JSON.stringify((await call("GET", `/api/qvault/pending?index=2&key=${AKEY}`))!.body.pending.length));
+  const eDig2 = executeDigest({ chainId: 4663, account: ACC, index: AIDX, key: AKEY, calls: calls.map((c) => ({ ...c, value: 0n })), deadline: 778n, nextKey: ANEXT });
+  check("account: a third distinct call fills the 3-row cap",
+    (await call8({ index: "2", key: AKEY, fn: "execute", args: [calls, { $b: "778" }, aSign(AIDX, eDig2), ANEXT] })).status === 200);
+  check("account: re-saving the jsonb-read execute call at 3/3 still succeeds",
+    (await call8({ index: accExecSaved.index, key: accExecSaved.key, fn: accExecSaved.fn, args: accExecSaved.args })).status === 200,
+    JSON.stringify(out.body));
+
+  // concurrent distinct genuine POSTs for the same key serialize and enforce the 3-row cap
+  const RACE_ME = "0x00000000000000000000000000000000000000d2";
+  const rKeyOf = (i: bigint) => { const ctx = keyContext(4663, QVA, RACE_ME, i); const e = new Uint8Array(67 * 32);
+    for (let j = 0; j < 67; j++) e.set(walkC(ctx, j, chainStart(i, j), 0, 15), j * 32); return hex(keccak_256(e)); };
+  const rSign = (i: bigint, digest: string) => { const ctx = keyContext(4663, QVA, RACE_ME, i);
+    return digits(digest).map((dg, j) => hex(walkC(ctx, j, chainStart(i, j), 0, dg))); };
+  const RKEY = rKeyOf(IDX), RNEXT = rKeyOf(IDX + 1n);
+  const rVault = { address: QVA, chainId: 4663, account: async (o: string) => (o === RACE_ME
+    ? { key: RKEY, index: IDX } : { key: `0x${"0".repeat(64)}`, index: 0n }) };
+  const qRace = createQuantum({ pg, send: (res: any, status, b) => { res.out = { status, body: b }; }, secret: null, vault: rVault,
+    session: async () => ({ wallet: RACE_ME }), readJson: async (req: any) => req.body });
+  const rPayloads = [1n, 2n, 3n, 4n, 5n].map((amt, i) => {
+    const tokens = ["0x00000000000000000000000000000000000000aa"], amounts = [amt], dl = 9_999_999_999n, to = "0x00000000000000000000000000000000000000bb";
+    const digest = withdrawDigest({ chainId: 4663, vault: QVA, owner: RACE_ME, index: IDX, key: RKEY, tokens, amounts, to, deadline: dl, nextKey: RNEXT });
+    return { index: i % 2 === 0 ? "3" : "03", key: RKEY, fn: "withdraw", args: [tokens, [{ $b: String(amt) }], to, { $b: String(dl) }, rSign(IDX, digest), RNEXT] };
+  });
+  const raceRes = await Promise.all(rPayloads.map(async (b) => {
+    const res: any = {};
+    await qRace.route({ method: "POST", body: b } as any, res, new URL("https://x/api/qvault/pending"));
+    return res.out.status as number;
+  }));
+  const raceRows = (await pg.one<{ n: number }>("select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ?",
+    RACE_ME, "3", RKEY))!.n;
+  check("concurrent POSTs for one key enforce the 3-row cap atomically",
+    raceRes.filter((s) => s === 200).length === 3 && raceRes.filter((s) => s === 429).length === 2 && raceRows === 3,
+    JSON.stringify({ statuses: raceRes, rows: raceRows }));
 
   const off = createQuantum({ pg, send, secret: null });
   check("without the secret: off", (await off.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/1/quantum"))) && out.status === 503

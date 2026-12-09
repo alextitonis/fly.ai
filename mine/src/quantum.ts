@@ -375,13 +375,28 @@ export function createQuantum(d: {
     const args = JSON.stringify(body?.args ?? null);
     // an account's swap carries Relay's calldata: more room than a vault withdrawal
     if (args.length > 64_000) { d.send(res, 400, { error: "too big" }); return true; }
-    const why = await checkRecord(owner, BigInt(idx), key, fn, body?.args).catch(() => "couldn't read the vault");
+    const idxBig = BigInt(idx), idxKey = idxBig.toString();
+    const why = await checkRecord(owner, idxBig, key, fn, body?.args).catch(() => "couldn't read the vault");
     if (why) { d.send(res, why === "couldn't read the vault" ? 503 : 400, { error: why }); return true; }
-    const n = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ?",
-      owner, idx, key))?.n ?? 0;
-    if (n >= 3) { d.send(res, 429, { error: "this key already has signed calls kept" }); return true; }
-    await d.pg.run(`insert into mine.qvault_pending (owner, idx, key, h, fn, args) values (?, ?::numeric, ?, ?, ?, ?::text::jsonb)
-      on conflict do nothing`, owner, idx, key, hex(sha256(utf8(args))), fn, args);
+    const h = hex(sha256(utf8(args)));
+    const stored = await d.pg.tx(async (q) => {
+      // check for an existing copy before the cap: fail-closed resend re-saves an already-kept call, and Postgres
+      // jsonb reorders object keys (e.g. execute's {to, value, data}) when read back on another device
+      const seen = await q.one<{ ok: number }>(
+        `select 1 as ok from mine.qvault_pending
+         where owner = ? and idx = ?::numeric and key = ? and (h = ? or (fn = ? and args = ?::text::jsonb))
+         limit 1`,
+        owner, idxKey, key, h, fn, args);
+      if (seen) return true;
+      const n = (await q.one<{ n: number }>(
+        "select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ?",
+        owner, idxKey, key))?.n ?? 0;
+      if (n >= 3) return false;
+      await q.run(`insert into mine.qvault_pending (owner, idx, key, h, fn, args) values (?, ?::numeric, ?, ?, ?, ?::text::jsonb)
+        on conflict do nothing`, owner, idxKey, key, h, fn, args);
+      return true;
+    }, `qvault_pending:${owner}:${idxKey}:${key}`);
+    if (!stored) { d.send(res, 429, { error: "this key already has signed calls kept" }); return true; }
     d.send(res, 200, { ok: true });
     return true;
   }
