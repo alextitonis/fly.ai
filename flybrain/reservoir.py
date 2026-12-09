@@ -142,8 +142,14 @@ def project(basis, X: np.ndarray) -> np.ndarray:
 
 # ---- fitting: linear (ridge) and logistic readouts ----------------------------------------
 
+def _require_lam(lam: float) -> None:
+    if not (np.isfinite(lam) and lam >= 0):
+        raise ValueError(f"lam must be finite and >= 0, got {lam!r}: it is the L2 penalty strength")
+
+
 def fit_logistic(Z: np.ndarray, y: np.ndarray, lam: float):
     """L2-regularised logistic regression, y in {0, 1}. Returns (weights, bias)."""
+    _require_lam(lam)
     def objective(w):
         z = Z @ w[:-1] + w[-1]
         loss = np.mean(np.logaddexp(0, z) - y * z) + 0.5 * lam * w[:-1] @ w[:-1]
@@ -158,6 +164,7 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     """Ridge regression. y is (n,) for one output or (n, outputs) for several
     (e.g. one column per class, fit jointly). Returns (weights, bias): weights
     is (features,) or (outputs, features) to match y; bias matches in the same way."""
+    _require_lam(lam)
     single = y.ndim == 1
     y2 = y[:, None] if single else y
     zm, ym = Z.mean(0), y2.mean(0)

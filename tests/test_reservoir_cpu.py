@@ -155,3 +155,22 @@ def test_group_folds_hold_out_whole_groups():
         assert len(set(groups[test])) == 1
         assert not set(groups[train]) & set(groups[test])
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
+
+
+def test_negative_or_non_finite_lambda_is_rejected_not_anti_regularisation():
+    # A negative lam subtracts the L2 penalty instead of adding it: ridge
+    # weights blew up (norm 22.6 at lam=-1 on this data, cv neg-MSE -1938)
+    # and logistic weights ran to inf, both silently "succeeding"; nan/inf
+    # lam gave all-NaN weights. lam=0 (no penalty) stays legal.
+    from flybrain import fit_logistic, fit_ridge
+    X, score, _ = _labelled(n=60, d=5)
+    y = (score > 0).astype(int)
+    for lam in (-1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="lam"):
+            fit_ridge(X, score, lam)
+        with pytest.raises(ValueError, match="lam"):
+            fit_logistic(X, y, lam)
+        with pytest.raises(ValueError, match="lam"):
+            Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(lam,))
+    w, _ = fit_ridge(X, score, 0.0)
+    assert np.isfinite(w).all()
