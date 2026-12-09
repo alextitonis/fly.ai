@@ -97,6 +97,10 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
         sums = (1 - 2 * bits).astype(float) @ nz
         p = float(np.count_nonzero(np.abs(sums) >= obs - tol)) / 2 ** m
         return SignFlip(mean, sd, p, 2.0 / 2 ** m, n, True, m)
+    if n_perm is not None and (isinstance(n_perm, (bool, np.bool_)) or not (
+            isinstance(n_perm, (int, np.integer))
+            or (isinstance(n_perm, (float, np.floating)) and float(n_perm).is_integer()))):
+        raise ValueError(f"n_perm must be an integer, not {n_perm!r}")
     n_perm = DEFAULT_N_PERM if n_perm is None else int(n_perm)
     if n_perm < 1:
         raise ValueError(f"n_perm must be at least 1, not {n_perm}")

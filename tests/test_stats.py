@@ -82,6 +82,15 @@ def test_sign_flip_monte_carlo_above_16():
     assert r.p == 0.1 and r.p_min == 0.1        # (k + 1) / (n_perm + 1) with k = 0
 
 
+def test_sign_flip_rejects_a_fractional_or_bool_n_perm():
+    # int(n_perm) silently truncated 1.5 to a single drawn pattern (p_min 0.5)
+    # and coerced True to 1: the p resolution was not the one asked for
+    for n_perm in (1.5, True):
+        with pytest.raises(ValueError):
+            sign_flip(np.ones(20), n_perm=n_perm)
+    assert sign_flip(np.ones(20), n_perm=9).p_min == 0.1
+
+
 def test_sign_flip_monte_carlo_matches_exact():
     rng = np.random.default_rng(1)
     d = rng.normal(0.4, 1.0, EXACT_MAX_N + 1)
