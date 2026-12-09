@@ -258,6 +258,20 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
 
 
+def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
+    from conftest import A, B
+    brain = make_brain(batch=2)
+    uniq = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[A, B])
+    dup = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[A, B, A])
+    assert dup.cells.tolist() == [A, B, A]
+    assert np.array_equal(dup.stim[:, 0], uniq.stim[:, 0])
+    assert np.array_equal(dup.stim[:, 2], uniq.stim[:, 0])
+    assert np.array_equal(dup.stim[:, 1], uniq.stim[:, 1])
+    assert np.array_equal(dup.blank[:, 0], uniq.blank[:, 0])
+    assert np.array_equal(dup.blank[:, 2], uniq.blank[:, 0])
+    assert np.array_equal(dup.settled, uniq.settled)
+
+
 def test_paired_runs_empty_stimulus_malecns():
     """Same check on the real MaleCNS brain (skipped when it isn't downloaded). About 20 s on CPU."""
     from flybrain.data import DATA, has_data
