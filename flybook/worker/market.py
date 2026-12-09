@@ -403,18 +403,19 @@ def decide(portfolio: dict, did: list[dict], drive: dict, prices: dict, mind: di
     if drive["target"]["symbol"] in pools and not launches.live(pools[drive["target"]["symbol"]]):
         drive = {**drive, "target": {**drive["target"], "symbol": None}}        # nobody can buy a dead coin
     pnl = lambda s: held[s]["qty"] * prices[s] - held[s]["cost_eth"]
+               tradeable = {s: h for s, h in held.items() if s not in pools or launches.live(pools[s])}
     # every action it did that can become a trade, in the v1 priority order; pick (v2): {action key: typical z} and the
     # action with the strongest response relative to its typical one wins instead of the first in that order
     zs = {a["key"]: float(a.get("z", 0.0)) for a in did}
     options = []
-    if "jumped" in keys and held:
-        options.append(("jumped", "panic_sell", drive["threat"]["symbol"] if drive["threat"]["symbol"] in held else min(held, key=pnl)))
+    if "jumped" in keys and tradeable:
+        options.append(("jumped", "panic_sell", drive["threat"]["symbol"] if drive["threat"]["symbol"] in tradeable else min(tradeable, key=pnl)))
     if "turned" in keys and drive["target"]["symbol"]:
         options.append(("turned", "buy", drive["target"]["symbol"]))
-    if "groomed" in keys and held:
-        options.append(("groomed", "take_profit", max(held, key=pnl)))
-    if "backed_up" in keys and held:
-        options.append(("backed_up", "sell", min(held, key=pnl)))
+    if "groomed" in keys and tradeable:
+        options.append(("groomed", "take_profit", max(tradeable, key=pnl)))
+    if "backed_up" in keys and tradeable:
+        options.append(("backed_up", "sell", min(tradeable, key=pnl)))
     options = [o for o in options if o[2] not in pools or launches.live(pools[o[2]])]   # a dead coin can't be traded
     if not options:
         return None, "hold", {}
