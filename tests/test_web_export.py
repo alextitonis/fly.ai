@@ -169,3 +169,25 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_only_removes_stale_numbered_parts(tmp_path):
+    # Stale parts from an earlier, larger export are weights.<number>.bin.
+    # Anything else in the folder -- a backup the user kept there -- is
+    # not the export's to delete.
+    src_dir = tmp_path / "brain_stale"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(np.array([[0.0, 0.5], [0.0, 0.0]], dtype=np.float32))
+    _write_custom_brain(src_dir, W)
+    out_dir = tmp_path / "web_stale"
+    out_dir.mkdir()
+    for name in ("weights_backup.bin", "weights-old.bin", "weights.1a.bin",
+                 "weights.99.bin", "notes.bin"):
+        (out_dir / name).write_bytes(b"keep?")
+    export_web(out_dir, data=src_dir)
+    assert (out_dir / "weights_backup.bin").read_bytes() == b"keep?"
+    assert (out_dir / "weights-old.bin").exists()
+    assert (out_dir / "weights.1a.bin").exists()
+    assert (out_dir / "notes.bin").exists()
+    assert not (out_dir / "weights.99.bin").exists()   # stale numbered part
+    assert (out_dir / "weights.0.bin").is_file()
