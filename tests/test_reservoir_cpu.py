@@ -155,3 +155,18 @@ def test_group_folds_hold_out_whole_groups():
         assert len(set(groups[test])) == 1
         assert not set(groups[train]) & set(groups[test])
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
+
+
+def test_readout_fit_refuses_when_cross_validation_scores_no_fold():
+    # One group -> folds() yields nothing (leave-one-group-out has nothing to
+    # train on); a single-class logistic target -> every fold is skipped.
+    # Both used to "succeed" with cv_score=-inf and the first grid entry,
+    # as if cross-validation had picked it.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(20, 3))
+    with pytest.raises(ValueError, match="cross-validation scored no fold"):
+        Readout.fit(X, X[:, 0], groups=np.array(["x"] * 20))
+    with pytest.raises(ValueError, match="cross-validation scored no fold"):
+        Readout.fit(X, np.zeros(20), kind="logistic")
+    with pytest.raises(ValueError, match="cross-validation scored no fold"):
+        Readout.fit(X[:1], np.array([1.0]))

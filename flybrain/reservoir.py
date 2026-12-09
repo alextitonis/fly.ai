@@ -247,6 +247,9 @@ class Readout:
                 if not np.isnan(score):
                     scores[(k, lam)].append(score)
         avg = {g: (float(np.mean(s)) if s else float("-inf")) for g, s in scores.items()}
+        if not any(scores.values()):
+            raise ValueError("cross-validation scored no fold (one group, a single class, or too few samples): "
+                             "there is no held-out score to pick components/lambda by")
         k, lam = max(avg, key=avg.get)
         basis = bases_for(X, [k])[k]
         w, b = fit_fn(project(basis, X), y, lam)
