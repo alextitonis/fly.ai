@@ -138,6 +138,25 @@ def test_auc():
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
 
 
+def test_auc_rejects_labels_outside_zero_and_one():
+    # a third label used to join the ranking without counting as pos or neg,
+    # so auc([0, 1, 2], ...) returned 2.0 -- an AUC above 1
+    with pytest.raises(ValueError, match="0 or 1"):
+        auc(np.array([0, 1, 2]), np.array([0.0, 2.0, 1.0]))
+    with pytest.raises(ValueError, match="0 or 1"):
+        auc(np.array([-1, 1, -1, 1]), np.array([0.1, 0.9, 0.2, 0.8]))
+    # bool and float 0/1 labels are still fine
+    assert auc(np.array([False, True]), np.array([0.1, 0.9])) == 1.0
+    assert auc(np.array([0.0, 1.0]), np.array([0.1, 0.9])) == 1.0
+    # and a logistic readout on {1, 2} labels fails saying so, instead of
+    # silently cross-validating to cv_score=-inf
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 4))
+    y = np.where(np.arange(40) % 2, 2, 1)
+    with pytest.raises(ValueError, match="0 or 1"):
+        Readout.fit(X, y, kind="logistic", components=(2,), lambdas=(0.1,))
+
+
 def test_kfold_tests_every_sample_once_and_never_leaks():
     seen = []
     for train, test in folds(23, k=5):

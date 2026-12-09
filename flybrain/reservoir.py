@@ -171,6 +171,9 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
 
     """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
 
+    if not np.isin(y, (0, 1)).all():
+        raise ValueError("auc labels must be 0 or 1")
+
     pos, neg = y == 1, y == 0
 
     if pos.sum() == 0 or neg.sum() == 0:
