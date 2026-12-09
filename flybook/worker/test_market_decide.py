@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+
 import market  # noqa: E402
 import minds  # noqa: E402
 
@@ -41,6 +42,40 @@ class DecideDeadCoinTest(unittest.TestCase):
         self.assertIsNone(trade)
         self.assertEqual(action, "hold")
 
+    # --- amend v2: dead-PLUS-live holdings (nalaa-tralalaa review, 9 Dec 12:23 WIB) ---
+    def _dead_plus_live(self):
+        pools = dict(self.pools)
+        pools["LIVE"] = {"symbol": "LIVE", "kind": "fly", "status": "live", "price": 0.01,
+                         "pool_eth": 100.0, "pool_tokens": 10000.0}
+        prices = dict(self.prices, LIVE=0.01)
+        pf = self.portfolio()
+        pf["holdings"]["LIVE"] = {"qty": 1000.0, "cost_eth": 1.0}
+        return pools, prices, pf
+
+    def test_dead_plus_live_panic_sell_sells_live(self):
+        # DEAD is the worst pnl (-4.0) and the threat, LIVE is +9.0: the v1 filter
+        # dropped the whole panic_sell option, losing the turn; the amend picks
+        # the extreme among tradeable holdings only, so LIVE is panic-sold.
+        pools, prices, pf = self._dead_plus_live()
+        for pick in (market.PICK_REF_V2, None):
+            trade, action, _ = market.decide(pf, [{"key": "jumped", "z": 5.0}], self.drive,
+                                             prices, self.mind, dict(market.ALL_LEARNING),
+                                             random.Random(1), pools, pick)
+            self.assertEqual(action, "panic_sell")
+            self.assertEqual(trade["symbol"], "LIVE")
+            self.assertEqual(trade["qty"], 1000.0)
+            self.assertGreaterEqual(trade["eth"], market.MIN_TRADE_ETH)
+            pools, prices, pf = self._dead_plus_live()  # decide() mutates pools/portfolio
+
+    def test_dead_plus_live_backed_up_sells_live(self):
+        pools, prices, pf = self._dead_plus_live()
+        trade, action, _ = market.decide(pf, [{"key": "backed_up", "z": 3.0}], self.drive,
+                                         prices, self.mind, dict(market.ALL_LEARNING),
+                                         random.Random(1), pools, market.PICK_REF_V2)
+        self.assertEqual(action, "sell")
+        self.assertEqual(trade["symbol"], "LIVE")
+        self.assertEqual(trade["qty"], 500.0)
+        self.assertGreaterEqual(trade["eth"], market.MIN_TRADE_ETH)
 
 if __name__ == "__main__":
     unittest.main()
