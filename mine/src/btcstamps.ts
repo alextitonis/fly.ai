@@ -47,15 +47,19 @@ export function createBtcStamps(d: {
   const upgradeFn = d.upgrade ?? ((t) => otsUpgrade(t));
   const verifyFn = d.verify ?? ((t) => verifyBitcoin(t));
 
-  /** New roots on either side get a stamp (a few per tick). */
+  /** New roots on either side get a stamp (a few per tick). A root whose stamp failed backs off for an
+   *  hour (btc_stamp_tries), so four roots the calendars keep refusing can't starve a healthy fifth. */
   async function stampNew() {
+    const since = new Date(now() - 3_600_000).toISOString();
     const rows = await d.pg.all<{ kind: Kind; day: number; root: string; n: number }>(`
       select 'logs' as kind, a.day, a.root, a.flies as n from mine.quantum_anchors a
         where not exists (select 1 from mine.btc_stamps s where s.kind = 'logs' and s.day = a.day)
+          and not exists (select 1 from mine.btc_stamp_tries t where t.kind = 'logs' and t.day = a.day and t.tried_at >= ?)
       union all
       select 'validated' as kind, v.day, v.root, v.agents as n from mine.validated_days v
         where not exists (select 1 from mine.btc_stamps s where s.kind = 'validated' and s.day = v.day)
-      order by day limit 4`);
+          and not exists (select 1 from mine.btc_stamp_tries t where t.kind = 'validated' and t.day = v.day and t.tried_at >= ?)
+      order by day limit 4`, since, since);
     let stamped = 0;
     for (const r of rows) {
       try {
@@ -66,8 +70,12 @@ export function createBtcStamps(d: {
           on conflict (kind, day) do nothing`, r.kind, r.day, r.root.toLowerCase(), file, digest.toString("hex"),
           Buffer.from(detached(new Uint8Array(digest), tree)).toString("base64"));
         stamped++;
+        await d.pg.run("delete from mine.btc_stamp_tries where kind = ? and day = ?", r.kind, r.day).catch(() => {});
       } catch (e) {   // one root the calendars refuse must not hold up the rest, tick after tick
         console.error(`btc stamp ${r.kind} ${dayText(r.day)}:`, e instanceof Error ? e.message : e);
+        await d.pg.run(`insert into mine.btc_stamp_tries (kind, day, tried_at) values (?, ?, ?)
+          on conflict (kind, day) do update set tried_at = excluded.tried_at`,
+          r.kind, r.day, new Date(now()).toISOString()).catch(() => {});
       }
     }
     return stamped;

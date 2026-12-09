@@ -68,6 +68,29 @@ try {
   await pg.run("insert into mine.quantum_anchors (day, root, flies) values (?, ?, 4)", day + 2, root);
   check("a later root still stamps", (await s.stampNew()) === 1);
   check("and still upgrades past the corrupt row", (await s.upgradePending()) === 1);
+  // four roots the calendars keep refusing must not starve a healthy fifth: a failed root backs off
+  // for an hour (like upgradePending's tried_at), so the next tick reaches past the four oldest
+  const badDays = [day + 10, day + 11, day + 12, day + 13];
+  for (const [i, bd] of [...badDays, day + 14].entries())
+    await pg.run("insert into mine.quantum_anchors (day, root, flies) values (?, ?, ?)", bd, root, i + 1);
+  const contract = "0xD73082220034a009f51408d902bb0De7416644E1";
+  const badDigests = new Set(badDays.map((bd, i) =>
+    createHash("sha256").update(stampFile("logs", bd, root, i + 1, contract)).digest("hex")));
+  let calendarsRefuse = true;
+  const s2 = createBtcStamps({
+    pg, HttpError, contracts: { logs: contract, validated: null }, now: () => now,
+    send: (res: any, status, body) => { res.status = status; res.body = body; },
+    stamp: async (dg) => {
+      if (calendarsRefuse && badDigests.has(Buffer.from(dg).toString("hex"))) throw new Error("calendar refused");
+      return pending(dg);
+    },
+  });
+  check("the four oldest roots all fail to stamp", (await s2.stampNew()) === 0);
+  check("the next tick reaches the healthy fifth root past the failing four", (await s2.stampNew()) === 1);
+  check("the failing four stay in backoff meanwhile", (await s2.stampNew()) === 0);
+  calendarsRefuse = false;
+  now += 3_700_000;
+  check("after the backoff hour the four are retried and stamp", (await s2.stampNew()) === 4);
 } finally {
   await PG.stop();
 }
