@@ -19,8 +19,11 @@ export const RPC_FALLBACKS: Record<string, string[]> = {
   "https://rpc.berachain.com": ["https://berachain-rpc.publicnode.com", "https://berachain.drpc.org"],
 };
 
-/** A rate-limit reply (QuickNode -32007 "15/second request limit reached", -32005 "limit exceeded"): try the next RPC. */
+/** A rate-limit reply (QuickNode -32007 "15/second request limit reached", -32005 "limit exceeded"): try the next RPC.
+ *  A batch (server.ts walletActivity) is answered with an array: rate-limited only when every entry is, so a batch
+ *  with one real answer in it still comes back as the chain's answer. */
 const limited = (body: any): boolean => {
+  if (Array.isArray(body)) return body.length > 0 && body.every((x) => limited(x));
   const e = body?.error;
   return !!e && (e.code === -32007 || e.code === -32005 || /request limit|rate limit|too many requests/i.test(String(e.message ?? "")));
 };
