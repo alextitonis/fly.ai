@@ -221,7 +221,14 @@ class Sleeper:
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
+        if len(X) != len(y):
+            # A mismatched day used to be buffered silently and only die
+            # tonight, in sleep(), as a bare IndexError far from the call
+            # that got it wrong: fail here, saying so.
+            raise ValueError(f"wake got {len(X)} rows of X but {len(y)} of y: one label per row")
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        if len(ctx) != len(X):
+            raise ValueError(f"wake got {len(ctx)} contexts but {len(X)} rows: one context per row")
         self._buf.append((X, y, ctx))
 
     # -- use

@@ -128,6 +128,20 @@ def test_gate_accepts_a_recent_improvement_on_a_small_holdout():
     np.testing.assert_allclose(s.predict(X[-5:]), 10)
 
 
+def test_wake_with_mismatched_rows_fails_saying_so():
+    # A day whose X and y (or contexts) disagree used to be buffered silently
+    # and only die tonight, in sleep(), as a bare IndexError / broadcast
+    # ValueError far from the mistaken wake call.
+    s = Sleeper(RidgeHeads(1e-2))
+    with pytest.raises(ValueError, match="5 rows of X but 3 of y"):
+        s.wake(np.zeros((5, D)), np.zeros(3))
+    with pytest.raises(ValueError, match="2 contexts but 5 rows"):
+        s.wake(np.zeros((5, D)), np.zeros(5), context=["a", "b"])
+    # a refused wake buffers nothing: the sleeper still works afterwards
+    s.wake(np.zeros((2, D)), np.zeros(2))
+    assert s.sleep()["rows"] == 2
+
+
 def test_a_day_with_no_examples_is_nothing_learned_not_a_crash():
     # zero rows used to die in fit_ridge (LinAlgError: Singular matrix),
     # on the first night and on a later night alike.
