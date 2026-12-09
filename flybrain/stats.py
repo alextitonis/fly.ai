@@ -266,6 +266,17 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     Tested on the CPU path; on CUDA the noise generator is copied with copy.deepcopy, which is untested.
     """
     seeds = np.asarray(list(seeds), dtype=np.int64)
+    # int() would silently truncate 9.5 to 9 and coerce "9" to 9, and
+    # float("inf") would die with OverflowError instead of naming steps:
+    # the run must run the steps the caller asked for
+    if isinstance(steps, bool):
+        raise ValueError(f"steps must be a whole number of steps, not {steps!r}")
+    if isinstance(steps, (int, np.integer)):
+        pass  # whole by construction
+    elif isinstance(steps, (float, np.floating)) and float(steps).is_integer():
+        pass
+    else:
+        raise ValueError(f"steps must be a whole number of steps, not {steps!r}")
     steps = int(steps)
     if steps < 3:
         raise ValueError("steps must be at least 3 (the settled rule compares thirds of the run)")

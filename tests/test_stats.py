@@ -258,6 +258,18 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
 
 
+def test_paired_runs_refuses_a_fractional_or_non_integer_steps(make_brain):
+    # steps=9.5 used to run 9 steps without saying so, "9" was coerced, and
+    # inf died with OverflowError instead of naming steps: the run must run
+    # the steps the caller asked for
+    brain = make_brain(batch=1)
+    for steps in (9.5, "9", True, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            paired_runs(brain, [], [], seeds=[0], steps=steps, settle_s=0.0)
+    r = paired_runs(brain, [], [], seeds=[0], steps=9.0, settle_s=0.0)
+    assert r.steps == 9
+
+
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
     from conftest import A, B
     brain = make_brain(batch=2)
