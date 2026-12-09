@@ -155,3 +155,21 @@ def test_group_folds_hold_out_whole_groups():
         assert len(set(groups[test])) == 1
         assert not set(groups[train]) & set(groups[test])
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
+
+
+def test_trace_observe_refuses_a_fly_count_that_is_not_the_brains_batch(make_brain):
+    # A batch trace fed one fly's spikes used to update column 0 and leave
+    # the other columns silently decaying (stale per-fly features); fed
+    # three flies it crashed mid-update, after decaying and incrementing.
+    brain = make_brain(batch=2)
+    tr = Trace(brain, idx=np.array([A]), aggregate="batch")
+    assert tr.observe([np.array([A]), np.array([A])]).tolist() == [[1.0, 1.0]]
+    before = tr.features()
+    for fired in ([np.array([A])], [np.array([A])] * 3, np.array([A]), []):
+        with pytest.raises(ValueError, match="flies"):
+            tr.observe(fired)
+        assert tr.features().tolist() == before.tolist()   # refused before decay/partial update
+    mean = Trace(brain, idx=np.array([A]))
+    with pytest.raises(ValueError, match="flies"):
+        mean.observe(np.array([A]))                        # not the list step() returns for batch=2
+    assert mean.observe([np.array([A]), np.array([], np.int64)]).tolist() == [0.5]
