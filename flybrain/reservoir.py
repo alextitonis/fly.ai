@@ -61,12 +61,21 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
-        self.idx = np.asarray(idx)
+        raw = np.asarray(idx)
+        if raw.size and raw.dtype.kind not in "iu":
+            raise ValueError("idx must be neuron indices (integers)")
+        self.idx = raw.astype(np.int64).ravel()
+        if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
+            raise ValueError(f"idx out of range for a brain of {brain.n} neurons")
+        # A neuron may appear more than once (overlapping populations concatenated):
+        # keep one trace per unique neuron and expand it back in features(), so every
+        # duplicate entry tracks the neuron instead of all but the last staying at 0.
+        uniq, self._inv = np.unique(self.idx, return_inverse=True)
         self.slot = np.full(brain.n, -1, np.int64)
-        self.slot[self.idx] = np.arange(len(self.idx))
+        self.slot[uniq] = np.arange(len(uniq))
         self.aggregate = aggregate
         self.batch = brain.batch
-        width = len(self.idx)
+        width = len(uniq)
         self.trace = np.zeros(width if aggregate == "mean" else (width, self.batch), np.float32)
         self.decay = np.float32(np.exp(-brain.dt / tau))
 
@@ -86,7 +95,7 @@ class Trace:
         return self.features()
 
     def features(self) -> np.ndarray:
-        return self.trace.copy()
+        return self.trace[self._inv].copy()
 
     def reset(self) -> None:
         self.trace[...] = 0
