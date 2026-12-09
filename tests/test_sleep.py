@@ -143,3 +143,13 @@ def test_a_day_with_no_examples_is_nothing_learned_not_a_crash():
     s.wake(np.zeros((0, D)), np.zeros(0))
     assert s.sleep() == {"night": 1, "skipped": "nothing learned today"}
     assert s.nights == 1 and s.model is model_before
+
+
+def test_predict_before_any_sleep_fails_saying_so():
+    # predicting on a sleeper that never slept used to die with a bare
+    # KeyError('all'): there is no model at all yet, not a missing chain.
+    s = Sleeper(RidgeHeads(1e-2))
+    with pytest.raises(RuntimeError, match="no model yet"):
+        s.predict(np.zeros((2, D)))
+    with pytest.raises(RuntimeError, match="no model yet"):
+        s.predict(np.zeros((2, D)), "summer")

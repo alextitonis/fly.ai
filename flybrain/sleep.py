@@ -227,6 +227,10 @@ class Sleeper:
     # -- use
     def predict(self, X, context=None):
         X = np.asarray(X, float)
+        if "all" not in self.chains:
+            # No model exists yet: sleep at least once before predicting,
+            # instead of a bare KeyError('all') from the chain lookup.
+            raise RuntimeError("no model yet: sleep at least once before predicting")
         if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
