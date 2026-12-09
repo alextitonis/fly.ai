@@ -13,8 +13,10 @@ nothing here changes any code or behaviour — this PR only adds the
 proposal file and the five new art files. A ready-to-paste wire-in
 block is at the end of this file.
 
-It does not overlap the open Flower Pot proposal (#75) or the Bin set
-proposal (#76) — different place, different items, different ids.
+It builds on the Flower Pot (#75, now merged): Honey Jar is the next
+step after Flower Pot, and its items sit after the flower-pot / pollen
+items in the data. It does not overlap the Bin set proposal (#76) —
+different place, different items, different ids.
 
 ## New place: Honey Jar
 
@@ -22,13 +24,16 @@ proposal (#76) — different place, different items, different ids.
 |---|---|
 | id | `honey-jar` |
 | level | 18 (the next step after Flower Pot at level 14) |
-| trip lengths | `[720, 1440]` minutes (12 h / 24 h) |
+| trip lengths | `[480, 720]` minutes (8 h / 12 h) |
 | risk | 0.22 — the chance of being swatted, before Guard (fruit 0, bin 0.08, picnic 0.12, compost 0.15, flower-pot 0.18; a bee guards the jar, and the honey itself is sticky) |
 | drop weights | `{ common: 30, uncommon: 35, rare: 25, legendary: 10 }` (sums to 100; a step richer than Flower Pot's `{35, 35, 22, 8}`) |
 
-On the lengths: `baseRolls` caps at 6 rolls above 240 min, so a 24 h
-trip gives the same 6 rolls as a 12 h one — the longer trip is for
-the trip XP (`tripXp` scales with minutes), not for more drops.
+On the lengths: `baseRolls` caps at 6 rolls above 240 min
+(`mine/src/expeditions.ts:86`), XP per minute is flat, and stamina
+is 3 trips a day — so `[480, 720]` gives 18 rolls a day, matching
+Flower Pot, and the 12 h trip is worth more trip XP per trip
+(`tripXp` scales with minutes). A 24 h trip would give the same 6
+rolls for a whole day of stamina, strictly worse.
 
 Names (`[en, zh-Hans, zh-Hant, ko, tr, es]`):
 
@@ -56,7 +61,7 @@ All five drop at the Honey Jar only.
 ### hat_honey — Honey hat (uncommon, hat)
 
 A golden honey cap with a drip hanging off the brim.
-Glyph: 🍯
+Glyph: 🧢
 
 | lang | name |
 |---|---|
@@ -70,7 +75,7 @@ Glyph: 🍯
 ### trail_honey — Honey drips (rare, trail)
 
 Sticky golden drips trailing behind the fly as it walks.
-Glyph: 💧
+Glyph: 💦
 
 | lang | name |
 |---|---|
@@ -83,8 +88,8 @@ Glyph: 💧
 
 ### bubble_honey — Honey bubble (rare, bubble)
 
-A round golden honey bubble with dark honey specks inside it.
-Glyph: 🫧
+A hexagonal honeycomb bubble with dark honey specks inside it.
+Glyph: 🍯
 
 `colors: { bg: "#f2b705", ink: "#3d2500" }` — every bubble skin
 needs them (`expeditionstest.ts` checks it); honey gold fill, dark
@@ -116,7 +121,7 @@ Glyph: 🥄
 
 ### wings_honey — Honey wings (legendary, wings)
 
-Amber wings dripping with honey — the chase item for the highest
+Amber bee wings — four tapered wings — the chase item for the highest
 place so far. Every place except the Fruit Bowl has a legendary
 (bin has the Bin King crown, picnic the Golden wings, compost the
 Firefly trail, flower-pot the Pollen wings); the Honey Jar's
@@ -160,9 +165,9 @@ proposal.
 |---|---|
 | `flypet/public/items/hat_honey.png` | golden honey cap, drip hanging off the brim |
 | `flypet/public/items/trail_honey.png` | golden honey drips drifting diagonally, white sparkles |
-| `flypet/public/items/bubble_honey.png` | round golden honey bubble, dark specks, pale highlight |
+| `flypet/public/items/bubble_honey.png` | hexagonal honeycomb bubble, dark specks, pale highlight |
 | `flypet/public/items/acc_dipper.png` | wooden honey dipper, grooved bulb head, stick handle |
-| `flypet/public/items/wings_honey.png` | amber honey wings, two lobes |
+| `flypet/public/items/wings_honey.png` | amber bee wings, four tapered wings |
 
 All five are 32x32 RGBA, drawn on a 16x16 grid and scaled 2x, dark
 `#1b1b1b` outline, no semi-transparent pixels — the same grid as the
@@ -174,15 +179,15 @@ Copy-paste, in the same shape as the existing places and items:
 
 ```ts
 // PLACES — add after flower-pot:
-{ id: "honey-jar", level: 18, lengths: [720, 1440], risk: 0.22, weights: { common: 30, uncommon: 35, rare: 25, legendary: 10 },
+{ id: "honey-jar", level: 18, lengths: [480, 720], risk: 0.22, weights: { common: 30, uncommon: 35, rare: 25, legendary: 10 },
   names: ["Honey Jar", "蜂蜜罐", "蜂蜜罐", "꿀 단지", "Bal kavanozu", "Tarro de miel"] },
 
 // ITEMS — add after the Flower Pot items:
-{ id: "hat_honey", slot: "hat", rarity: "uncommon", places: ["honey-jar"], set: "honey", glyph: "🍯",
+{ id: "hat_honey", slot: "hat", rarity: "uncommon", places: ["honey-jar"], set: "honey", glyph: "🧢",
   names: ["Honey hat", "蜂蜜帽", "蜂蜜帽", "꿀 모자", "Ballı şapka", "Sombrero de miel"] },
-{ id: "trail_honey", slot: "trail", rarity: "rare", places: ["honey-jar"], set: "honey", glyph: "💧",
+{ id: "trail_honey", slot: "trail", rarity: "rare", places: ["honey-jar"], set: "honey", glyph: "💦",
   names: ["Honey drips", "蜂蜜滴", "蜂蜜滴", "꿀 방울", "Bal damlaları", "Gotas de miel"] },
-{ id: "bubble_honey", slot: "bubble", rarity: "rare", places: ["honey-jar"], set: "honey", glyph: "🫧",
+{ id: "bubble_honey", slot: "bubble", rarity: "rare", places: ["honey-jar"], set: "honey", glyph: "🍯",
   colors: { bg: "#f2b705", ink: "#3d2500" },
   names: ["Honey bubble", "蜂蜜气泡", "蜂蜜氣泡", "꿀 말풍선", "Bal balonu", "Burbuja de miel"] },
 { id: "acc_dipper", slot: "acc", rarity: "common", places: ["honey-jar"], glyph: "🥄",
@@ -211,6 +216,6 @@ native-quality. Turkish follows the possessive-suffix rule from
 - [x] `bubble_honey` carries `colors {bg, ink}` like every other bubble skin
 - [x] Art: a 32x32 PNG per item in `flypet/public/items/`, named by id, drawn on a 16x16 grid and scaled 2x, dark `#1b1b1b` outline, no semi-transparent pixels
 - [x] Wire-in data block with the exact `Place` / `Item` / set entries for `expeditionsdata.ts`
-- [x] No overlap with the open Flower Pot (#75) or Bin set (#76) proposals: different place, different items, different ids
+- [x] Builds on the merged Flower Pot (#75): next step after Flower Pot, items sit after the pollen items; no overlap with the Bin set (#76) proposal: different place, different items, different ids
 - [x] Fly-themed, nothing branded, nothing copied from another game
 - [x] New files only — no code touched, no existing file changed
