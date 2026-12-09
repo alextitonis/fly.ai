@@ -295,7 +295,11 @@ class Sleeper:
             d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
             out["recent"] = d
             if d["p_worse"] is None:
-                if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
+                mc, mu = self.metric(yv, candidate_pred), self.metric(yv, current_pred)
+                # A metric the gate cannot score (NaN: r2 on held-out targets that
+                # never vary, NaN in the labels) must not silently pass the gate:
+                # NaN never compares `<`, so without this any candidate is accepted.
+                if not np.isfinite(mc) or mc < mu:
                     why.append("worse on tonight's held-out rows")
             elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
@@ -307,7 +311,7 @@ class Sleeper:
                 continue
             sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))
             out["old"][str(c)] = {"candidate": sc, "current": so}
-            if sc < so - self.old_tol:
+            if not np.isfinite(sc) or sc < so - self.old_tol:
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
         out["accepted"], out["why"] = not why, why
         if not why:
