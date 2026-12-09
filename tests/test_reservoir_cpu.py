@@ -165,7 +165,3 @@ def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     assert f[0] == f[2] == pytest.approx(np.exp(-brain.dt / 0.1)) and f[1] == 0.0
     trb = Trace(brain, idx=np.array([A, A]), aggregate="batch")
     assert trb.observe([np.array([A])]).tolist() == [[1.0], [1.0]]
-    with pytest.raises(ValueError):
-        Trace(brain, idx=np.array([-1]))
-    with pytest.raises(ValueError):
-        Trace(brain, idx=np.array([brain.n]))

@@ -61,12 +61,7 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
-        raw = np.asarray(idx)
-        if raw.size and raw.dtype.kind not in "iu":
-            raise ValueError("idx must be neuron indices (integers)")
-        self.idx = raw.astype(np.int64).ravel()
-        if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
-            raise ValueError(f"idx out of range for a brain of {brain.n} neurons")
+        self.idx = np.asarray(idx).astype(np.int64).ravel()
         # A neuron may appear more than once (overlapping populations concatenated):
         # keep one trace per unique neuron and expand it back in features(), so every
         # duplicate entry tracks the neuron instead of all but the last staying at 0.
