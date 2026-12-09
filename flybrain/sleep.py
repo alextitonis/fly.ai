@@ -44,12 +44,20 @@ __all__ = ["Sleeper", "RidgeHeads", "LightGBMLearner", "Memory", "dream", "r2", 
 
 # ---- metrics: higher is better ----------------------------------------------------------------
 
+def _metric_pair(y: np.ndarray, p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    if y.shape != p.shape:      # (n, 1) vs (n,) would broadcast to (n, n) and score the wrong pairs
+        raise ValueError(f"y and p must have the same shape, not {y.shape} and {p.shape}")
+    return y, p
+
+
 def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
-    return -float(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2))
+    y, p = _metric_pair(y, p)
+    return -float(np.mean((y - p) ** 2))
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
-    y, p = np.asarray(y, float), np.asarray(p, float)
+    y, p = _metric_pair(y, p)
     v = float(np.var(y))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 

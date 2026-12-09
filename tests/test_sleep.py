@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from flybrain.reservoir import fit_ridge
-from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
+from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, neg_mse, r2
 
 D = 20
 
@@ -32,6 +32,23 @@ def test_experts_remember_a_season_that_plain_retraining_forgets():
     assert r2(test["summer"][1], test["summer"][0] @ w + b) < 0.2
     for season, (Xt, yt) in test.items():
         assert r2(yt, s.predict(Xt, season)) > 0.9, season
+
+
+def test_metrics_refuse_shapes_that_would_broadcast():
+    # y as a column (n, 1) against p as a row (n,) used to broadcast to an
+    # (n, n) error matrix and silently return the wrong metric
+    y = np.array([1.0, 2.0, 3.0])
+    p = np.array([1.0, 2.0, 4.0])
+    assert neg_mse(y, p) == pytest.approx(-1 / 3)
+    assert r2(y, p) == pytest.approx(0.5)
+    with pytest.raises(ValueError):
+        neg_mse(y[:, None], p)
+    with pytest.raises(ValueError):
+        r2(y[:, None], p)
+    with pytest.raises(ValueError):
+        neg_mse(y, 2.0)
+    Y = np.column_stack([y, y])                      # multi-output, same shape: still fine
+    assert neg_mse(Y, Y) == 0.0 and r2(Y, Y) == 1.0
 
 
 def test_heads_grow_and_old_heads_stay():
