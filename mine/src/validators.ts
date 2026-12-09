@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_READS_V3, leafFormatOf, messageLeaf, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, leafFormatOf, messageLeaf, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -96,15 +96,28 @@ export function countedTransfers(logs: { transactionHash?: string; topics?: stri
   }
   return [...out];
 }
+const TOPIC_ADDR = /^0x0{24}[0-9a-f]{40}$/i;
 /** Who moved tokens to whom in these Transfer logs (non-zero amounts, or an NFT): the counterparties a disown is checked
- *  against (ERC-8547 resolutions, 12-09: a wallet that traded value with the signed set that day can't be disowned). */
-export function transferFlows(logs: { transactionHash?: string; topics?: string[]; data?: string }[]): { from: string; to: string; tx: string }[] {
+ *  against (ERC-8547 resolutions, 12-09: a wallet that traded value with the signed set that day can't be disowned).
+ *  When `senders` is passed (walletActivity), only transfers in transactions sent by `from`, `to` (transferFrom), or
+ *  one of `wallets` count so a stranger's spoofed Transfer event can't block a disown; returns null if a sender couldn't be read. */
+export function transferFlows(logs: { transactionHash?: string; topics?: string[]; data?: string }[],
+  senders?: Map<string, string | null>, wallets?: string[]): { from: string; to: string; tx: string }[] | null {
+  const own = wallets ? new Set(wallets.map((w) => w.toLowerCase())) : null;
   const out: { from: string; to: string; tx: string }[] = [];
   for (const l of logs) {
     const t = l.topics ?? [], h = l.transactionHash?.toLowerCase();
-    if (!h || t.length < 3) continue;
+    if (!h || t.length < 3 || !TOPIC_ADDR.test(t[1] ?? "") || !TOPIC_ADDR.test(t[2] ?? "")) continue;
     if (t.length !== 4 && !/[1-9a-f]/i.test((l.data ?? "0x").slice(2))) continue;
-    out.push({ from: `0x${t[1].slice(-40)}`.toLowerCase(), to: `0x${t[2].slice(-40)}`.toLowerCase(), tx: h });
+    const from = `0x${t[1].slice(-40)}`.toLowerCase(), to = `0x${t[2].slice(-40)}`.toLowerCase();
+    if (senders) {
+      if (!senders.has(h)) return null;
+      const txFrom = senders.get(h);
+      if (txFrom == null) return null;
+      const s = txFrom.toLowerCase();
+      if (s !== from && s !== to && !own?.has(s)) continue;
+    }
+    out.push({ from, to, tx: h });
   }
   return out;
 }
@@ -824,11 +837,15 @@ export function createValidate(d: {
     if (!a) throw new d.HttpError(404, "this agent isn't registered here: POST /api/validate/agents {agent_id}");
     const marks = await d.pg.all<{ day: number | null; kind: string; reason: string; slashed_wei: string; paid: unknown; tx: string | null; made_at: Date }>(
       "select day, kind, reason, slashed_wei, paid, tx, made_at from mine.agent_marks where agent_id = ? order by made_at desc limit 100", id);
-    const days = await d.pg.all<{ day: number; trades: number; fee_wei: string; status: string | null; tx: string | null; reason: string | null; incomplete: any }>(`select a.day,
+    const rawDays = await d.pg.all<{ day: number; trades: number; fee_wei: string; status: string | null; tx: string | null; reason: string | null; incomplete: any }>(`select a.day,
         jsonb_array_length(a.trades) as trades, a.fee_wei, t.status, v.tx, t.reason, t.incomplete
       from mine.agent_days a left join mine.validation_tasks t on t.kind = 'agent' and t.subject = a.agent_id and t.day = a.day
         left join mine.validated_days v on v.day = a.day
       where a.agent_id = ? order by a.day desc limit 60`, id);
+    const days = await Promise.all(rawDays.map(async (x) => ({
+      ...x,
+      incomplete: (await resolvedCompleteness(id, x.day, x.incomplete)).c,
+    })));
     return {
       agent_id: id, owner: a.owner, public_key: a.public_key, uri: a.uri, registered_at: a.registered_at, free_until: a.free_until,
       fee_flyai_per_day: d.fee ? Number(d.fee.wei / 10n ** 15n) / 1000 : 0,
@@ -920,19 +937,21 @@ export function createValidate(d: {
     if (!reporter) throw new d.HttpError(401, "sign in with the wallet that should receive the bond");
     const day = dayNum(String(body?.day ?? ""));
     if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD (UTC)");
-    const kept = await d.pg.one<{ root: string; public_key: string }>("select root, public_key from mine.agent_days where agent_id = ? and day = ?", id, day);
+    const kept = await d.pg.one<{ root: string; public_key: string; message: string }>("select root, public_key, message from mine.agent_days where agent_id = ? and day = ?", id, day);
     if (!kept) throw new d.HttpError(404, "this agent sent no log here for that day");
     const trades = Array.isArray(body?.trades) ? body.trades.map(String).slice(0, 5000) : null;
     if (!trades) throw new d.HttpError(400, "trades: the other log's lines");
     const b: Bundle = { agent: id, day: dayText(day), public_key: kept.public_key, trades, root: String(body?.root ?? "").toLowerCase(),
-      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase() };
-    if (b.root === kept.root.toLowerCase()) throw new d.HttpError(400, "that's the same log (same root)");
+      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase(),
+      ...(body?.wallets != null ? { signed_wallets: body.wallets } : {}),
+      ...(body?.resolutions != null ? { resolutions: body.resolutions } : {}) };
+    if (b.message === kept.message) throw new d.HttpError(400, "that's the same log");
     const v = await checkBundle(b, null);
-    if (!v.ok || b.message !== canonicalMessage({ agent: id, day: b.day, trades: b.trades.length, root: b.root }))
-      throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
+    if (!v.ok) throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
     if (await d.pg.one("select 1 from mine.agent_marks where agent_id = ? and day = ? and kind = 'fraud'", id, day))
       throw new d.HttpError(409, "this day's fraud is already proven");
-    await slash(id, day, `signed two different logs for ${b.day} (roots ${kept.root} and ${b.root})`, [reporter]);
+    const diff = b.root !== kept.root.toLowerCase() ? `roots ${kept.root} and ${b.root}` : `same root ${b.root}, different signed message`;
+    await slash(id, day, `signed two different logs for ${b.day} (${diff})`, [reporter]);
     return { status: "proven", agent_id: id, day: b.day };
   }
 
@@ -998,7 +1017,7 @@ export function createValidate(d: {
     return {
       ...b,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
-        incomplete: t?.incomplete?.missing ? t.incomplete : null },
+        incomplete: rc.c?.missing ? rc.c : null },
       // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
       // and the key in force now (current authority)
       completeness: completenessChecked(rc.c)

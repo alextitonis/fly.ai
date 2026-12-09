@@ -53,9 +53,31 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
     { transactionHash: "0xbb", topics: [T, pad(A), pad(B)], data: "0x00" },                 // zero amount: not a move
     { transactionHash: "0xcc", topics: [T, pad(B), pad(A), "0x07"], data: "0x" },           // an NFT
     { transactionHash: "0xdd", topics: [T, pad(A)], data: "0x05" },                         // malformed
+    { transactionHash: "0xee", topics: [T, "0x1234", pad(B)], data: "0x05" },               // non-32-byte address topic
+    { transactionHash: "0xff", topics: [T, `0x${"1".repeat(24)}${A.slice(2)}`, pad(B)], data: "0x05" }, // non-zero upper 12 bytes
   ]);
   check("transferFlows: non-zero tokens and NFTs, lowercase, malformed and zero dropped",
     JSON.stringify(f) === JSON.stringify([{ from: A, to: B.toLowerCase(), tx: "0xaa" }, { from: B.toLowerCase(), to: A, tx: "0xcc" }]), JSON.stringify(f));
+  // With tx senders (walletActivity): a stranger's spoofed Transfer(A, B, 1) must not link A to B and block a disown;
+  // transfers sent by from, to (transferFrom), or another wallet in the checked set count; an unreadable sender returns null.
+  const C = "0x00000000000000000000000000000000000000c3", X = "0x0000000000000000000000000000000000000099";
+  const flowLogs = [
+    { transactionHash: "0x11", topics: [T, pad(A), pad(B)], data: "0x01" },                 // sent by A (from)
+    { transactionHash: "0x22", topics: [T, pad(A), pad(B)], data: "0x01" },                 // sent by B (to, transferFrom)
+    { transactionHash: "0x33", topics: [T, pad(C), pad(B)], data: "0x01" },                 // sent by A (in wallets)
+    { transactionHash: "0x44", topics: [T, pad(A), pad(B)], data: "0x01" },                 // spoofed by stranger X
+  ];
+  const senders = new Map<string, string | null>([["0x11", A], ["0x22", B], ["0x33", A], ["0x44", X]]);
+  const filtered = transferFlows(flowLogs, senders, [A, C]);
+  check("transferFlows with senders drops stranger-spoofed Transfer events and keeps from/to/wallet-sent flows",
+    JSON.stringify(filtered) === JSON.stringify([
+      { from: A, to: B.toLowerCase(), tx: "0x11" },
+      { from: A, to: B.toLowerCase(), tx: "0x22" },
+      { from: C, to: B.toLowerCase(), tx: "0x33" },
+    ]), JSON.stringify(filtered));
+  const missingSender = new Map<string, string | null>([["0x11", A], ["0x22", null], ["0x33", A], ["0x44", X]]);
+  check("transferFlows with senders returns null when a non-zero transfer sender is unreadable",
+    transferFlows(flowLogs, missingSender, [A, C]) === null && transferFlows(flowLogs, new Map([["0x11", A]]), [A, C]) === null);
 }
 
 // ---- version 3 messages: resolutions of earlier days' unsigned wallets (ERC-8547, 2026-12-09) ----
@@ -615,7 +637,12 @@ try {
         && repA.completeness?.disputed === null && repA.completeness?.resolved?.[0]?.as === "adopt" && repA.completeness.resolved[0].by === D2
         && /^0x[0-9a-f]{64}$/.test(repA.completeness.resolved[0].messageHash) && repA.results.completeness === "false", JSON.stringify(repA.completeness));
       const dvA = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
-      check("the day view shows the same resolution", dvA.completeness?.resolved?.[0]?.wallet === MULTI.toLowerCase() && dvA.completeness.missing === 2, JSON.stringify(dvA.completeness));
+      check("the day view shows the same resolution", dvA.completeness?.resolved?.[0]?.wallet === MULTI.toLowerCase() && dvA.completeness.missing === 2
+        && dvA.validation?.incomplete?.missing === 2, JSON.stringify({ c: dvA.completeness, vi: dvA.validation?.incomplete }));
+      const avA = await v2.agentView(601);
+      const avDay = avA.days.find((x: any) => x.day === D);
+      check("agentView reflects adopted unsigned wallet actions in day incomplete count",
+        avDay?.incomplete?.missing === 2 && avDay?.incomplete?.missing_all?.includes(DISPUTED_TX), JSON.stringify({ avDay, rec: avA.record }));
       check("day D's own record is untouched (same message, same leaf)", dvA.message === dv6.message && dvA.leaf === dv6.leaf);
       const dv62 = (await call2(`/api/validate/agents/601/days/${D2}`, "", {}, "GET")).body;
       check("the resolving day's bundle carries its resolutions and passes the check", JSON.stringify(dv62.resolutions) === JSON.stringify([{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }])
@@ -725,6 +752,42 @@ try {
     check("report bytes are RFC 8785: keys sorted at every level, no whitespace",
       rep.body.startsWith('{"agentId":601,"agentRegistry":') && rep.body === jcs(JSON.parse(rep.body)) && !/\s"|":\s/.test(rep.body)
       && Object.keys(rj.results).join() === [...Object.keys(rj.results)].sort().join(), rep.body.slice(0, 80));
+    // ERC-8547 v2/v3 equivocation proofs: evidence() must verify v2 (wallets) and v3 (wallets + resolutions) second logs,
+    // including two signed logs for the same day that share a trade root but disagree on wallets or resolutions
+    {
+      const savedNowEv = now;
+      now = (day + 1) * DAY + 3 * 3_600_000;
+      const evReporter = "0x00000000000000000000000000000000000000cd";
+      signedIn = evReporter;
+      for (const id of [606, 607, 608]) {
+        owners2[id] = O6;
+        files2[`https://agents.example/${id}.json`] = { postQuantum: { alg: "ML-DSA-65", publicKey: hex(A6.publicKey) } };
+        await call2("/api/validate/agents", "", { agent_id: id });
+      }
+      const evLines1 = [`${at(day, 4)}|NVDA|buy|1|10|10|order:606a|x`];
+      const evLines2 = [`${at(day, 5)}|NVDA|buy|2|20|10|order:606b|x`];
+      // 606: v2 second log with a different trade root
+      await call2("/api/validate/agents/606/days", "", agentDay(606, D, evLines1, A6.secretKey, [O6, W6]));
+      check("v2 same log is still refused as evidence",
+        (await call2("/api/validate/agents/606/evidence", "", agentDay(606, D, evLines1, A6.secretKey, [O6, W6]))).status === 400);
+      const ev606 = await call2("/api/validate/agents/606/evidence", "", agentDay(606, D, evLines2, A6.secretKey, [O6, W6]));
+      check("v2 second signed log with different root proves fraud",
+        ev606.status === 200 && !!(await pg.one("select 1 from mine.outside_agents where agent_id = 606 and banned_until is not null")), JSON.stringify(ev606));
+      // 607: v2 second log with the SAME trade root but a different signed wallet set
+      await call2("/api/validate/agents/607/days", "", agentDay(607, D, evLines1, A6.secretKey, [O6, W6]));
+      const ev607 = await call2("/api/validate/agents/607/evidence", "", agentDay(607, D, evLines1, A6.secretKey, [O6]));
+      check("v2 second signed log with same root but different wallet set proves fraud",
+        ev607.status === 200 && !!(await pg.one("select 1 from mine.outside_agents where agent_id = 607 and banned_until is not null")), JSON.stringify(ev607));
+      // 608: v3 second log with the SAME trade root and wallet set but different resolutions
+      await call2("/api/validate/agents/608/days", "", agentDay(608, D, evLines1, A6.secretKey, [O6, W6]));
+      now = (day + 2) * DAY + 3 * 3_600_000;
+      const D1 = dayText(day + 1), l608 = [`${at(day + 1, 4)}|NVDA|buy|1|10|10|order:608|x`];
+      await call2("/api/validate/agents/608/days", "", agentDay(608, D1, l608, A6.secretKey, [O6, W6], [{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }]));
+      const ev608 = await call2("/api/validate/agents/608/evidence", "", agentDay(608, D1, l608, A6.secretKey, [O6, W6], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
+      check("v3 second signed log with conflicting resolution proves fraud",
+        ev608.status === 200 && !!(await pg.one("select 1 from mine.outside_agents where agent_id = 608 and banned_until is not null")), JSON.stringify(ev608));
+      now = savedNowEv;
+    }
     // ERC-8547 pq-leaf-v2 from 2026-12-06 (day 20793): the leaf commits to the signature; earlier days keep pq-leaf-v1
     const ercV = JSON.parse(readFileSync(new URL("../../flytrade/erc/assets/test-vectors.json", import.meta.url), "utf8"));
     check("pq-leaf-v2 reproduces the ERC vector", attestationLeaf(ercV.message, ercV.signature) === ercV.attestationLeafV2);
