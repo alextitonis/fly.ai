@@ -127,6 +127,12 @@ class FlyBrain:
             device = "cuda" if cuda_available() else "cpu"
         if device not in ("cpu", "cuda"):
             raise ValueError(f"device must be cpu, cuda or auto, not {device!r}")
+        if dt is not None and not (np.isfinite(dt) and dt > 0):
+            raise ValueError(f"dt must be positive and finite, got {dt!r}")
+        if not batch >= 1:
+            raise ValueError(f"batch must be at least 1, got {batch!r}")
+        if not (np.isfinite(refractory) and refractory >= 0):
+            raise ValueError(f"refractory must be finite and >= 0, got {refractory!r}")
         self.device = device
         self.deterministic = bool(deterministic)
         self.batch = int(batch)
