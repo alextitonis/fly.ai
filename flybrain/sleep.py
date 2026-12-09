@@ -212,6 +212,13 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        # gate thresholds outside their meaningful range silently disable a gate:
+        # p_worse is compared to a probability in [0, 1], and a non-finite old_tol
+        # makes the forgetting comparison always False
+        if isinstance(self.p_worse, bool) or not 0.0 <= self.p_worse <= 1.0:
+            raise ValueError(f"p_worse must be in [0, 1], got {self.p_worse!r}")
+        if isinstance(self.old_tol, bool) or not np.isfinite(self.old_tol):
+            raise ValueError(f"old_tol must be finite, got {self.old_tol!r}")
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:

@@ -175,3 +175,15 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+@pytest.mark.parametrize("kwargs", [{"p_worse": 1.5}, {"p_worse": -0.1}, {"p_worse": float("nan")},
+                                    {"old_tol": float("nan")}, {"old_tol": float("inf")}])
+def test_sleeper_rejects_gate_thresholds_that_silently_disable_the_gates(kwargs):
+    # p_worse is compared against a probability in [0, 1]: above 1 (or NaN)
+    # the recent gate could never refuse, below 0 it always refused.
+    # old_tol=nan/inf made `sc < so - old_tol` always False, so the
+    # forgetting gate never refused either.
+    with pytest.raises(ValueError, match="p_worse|old_tol"):
+        Sleeper(RidgeHeads(1e-2), **kwargs)
+    Sleeper(RidgeHeads(1e-2), p_worse=1.0, old_tol=0.0)   # the valid edges still construct
