@@ -18,8 +18,9 @@ from autonomy.localize import FusedLocalizer  # noqa: E402
 from autonomy.mission import Mission, MissionConfig  # noqa: E402
 from autonomy.report import Reporter  # noqa: E402
 from autonomy.steer import PlainSteer  # noqa: E402
-from autonomy.team import (LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
+from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
                            affords_detour)
+from autonomy.udp_link import DEFAULT_MAX_BYTES, UdpLink, pick_free_udp_port  # noqa: E402
 
 
 class Clock:
@@ -89,10 +90,12 @@ def exchange(links: list[Link]) -> None:
                 lk.inbox.append(dict(msg))
 
 
-def make_agent(me: int, xy, link: Link, clock: Clock, battery: float = 0.95, handoff: bool = True) -> TeamAgent:
+def make_agent(me: int, xy, link: Link, clock: Clock, battery: float = 0.95, handoff: bool = True,
+               row_keep: bool = False) -> TeamAgent:
     route = TeamRoute(me, 0.0, 0.0, 28.0, 28.0, 4.0, np.zeros(2), cruise=1.2)
     rep = TeamReporter(Reporter(None), np.zeros(2))
-    return TeamAgent(me, MissionShim(xy, battery), link, route, Veh(clock), np.zeros(2), rep, handoff=handoff)
+    return TeamAgent(me, MissionShim(xy, battery), link, route, Veh(clock), np.zeros(2), rep, handoff=handoff,
+                     row_keep=row_keep)
 
 
 def fleet(n: int, xys, batteries=None, handoff: bool = True):
@@ -397,25 +400,130 @@ def _dist_to_seg(a, b, p) -> float:
 
 
 def test_row_and_detour_stay_clear_of_another_pad():
-    """A landing drone sits on its pad and passes through every layer. The path must not cut that circle, and with
-    nothing to avoid the same goal is left exactly where it was."""
-    pad = np.array([10.0, 2.0])
+    """Rows are left where they were. Only the detour bends around another drone's pad, and with nothing to avoid
+    that goal is the point itself."""
+    pad = np.array([8.0, 2.0])
     route = TeamRoute(1, 0.0, 0.0, 28.0, 28.0, 4.0, np.zeros(2), cruise=1.2)
     route.avoid = [pad]
     route.here = np.array([0.0, 2.0])
     route.row, route.i = 0, 0
     route.points = [np.array([20.0, 2.0])]
-    goal = np.asarray(route.goal(), float)
-    assert _dist_to_seg(route.here, goal, pad) >= PAD_KEEP - 0.02
+    assert np.allclose(route.goal(), [20.0, 2.0])     # a row is not bent
     route.row = None
-    route.advance(np.array([0.0, 2.0]), 1.5)          # picks a row and drops points that sit on the pad
+    route.advance(np.array([0.0, 2.0]), 1.5)          # picking a row keeps points that sit on the pad
     assert route.points
-    assert all(np.hypot(*(p - pad)) >= PAD_KEEP - 1e-6 for p in route.points)
+    assert any(np.hypot(*(p - pad)) < PAD_KEEP for p in route.points)
     route.set_detour(np.array([20.0, 2.0]))
     bent = np.asarray(route.goal(), float)
     assert _dist_to_seg(route.here, bent, pad) >= PAD_KEEP - 0.02
     route.avoid = []
     assert np.allclose(route.goal(), [20.0, 2.0])
+
+
+def test_avoid_appearing_after_pick_does_not_stall_the_row():
+    """avoid shows up after the row was picked (the link went quiet). The point already in the list is still the goal,
+    so a drone sitting on it steps past instead of being sent to the rim and hovering there."""
+    pad = np.array([10.0, 2.0])
+    route = TeamRoute(1, 0.0, 0.0, 28.0, 28.0, 4.0, np.zeros(2), cruise=1.2)
+    route.row, route.i = 0, 0
+    route.points = [np.array([10.0, 2.0]), np.array([20.0, 2.0])]
+    route.here = np.array([0.0, 2.0])
+    route.avoid = [pad]
+    assert np.allclose(route.goal(), [10.0, 2.0])
+    route.advance(np.array([10.0, 2.0]), 1.5)         # on the point, which is inside the pad
+    assert route.i == 1
+    assert np.allclose(route.goal(), [20.0, 2.0])
+
+
+def test_row_keep_skips_a_pad_point_when_avoid_appears_after_pick():
+    """The measurement path still keeps rows off pads. A point already chosen when avoid appears is skipped, not flown
+    to the rim (the rim is farther than reach, so advance would otherwise stay there)."""
+    pad = np.array([10.0, 2.0])
+    route = TeamRoute(1, 0.0, 0.0, 28.0, 28.0, 4.0, np.zeros(2), cruise=1.2)
+    route.row_keep = True
+    route.now = 3.0
+    route.row, route.i = 0, 0
+    route.points = [np.array([10.0, 2.0]), np.array([20.0, 2.0])]
+    route.here = np.array([8.0, 2.0])                 # the rim, where a bent goal would have left the drone
+    route.avoid = [pad]
+    route.advance(np.array([8.0, 2.0]), 1.5)
+    assert route.i == 1
+    assert np.allclose(route.points[route.i], [20.0, 2.0])
+    goal = np.asarray(route.goal(), float)
+    assert _dist_to_seg(np.array([8.0, 2.0]), goal, pad) >= PAD_KEEP - 0.02
+
+
+def _keepalive(t: float, sights) -> dict:
+    return {"id": 0, "t": t, "xy": [0.0, 0.0], "z": 6.5, "state": "PATROL", "battery": 0.9,
+            "home": [0.0, 0.0], "row": 0, "done": [], "finds": [], "sights": sights, "claim": None, "looked": []}
+
+
+def test_detour_deadline_releases_a_claim_the_drone_cannot_reach():
+    """A held claim ends DETOUR_S after it was taken if the drone is still outside reach, and that drone does not take
+    it again. The link stays up, so this is not the link-quiet timeout. Covers a goal the fence clipped, and a drone
+    held short of the point."""
+    clock, links, agents = fleet(3, [(0.0, 0.0), (40.0, 0.0), (8.0, 0.0)], batteries=[0.95, 0.05, 0.95])
+    sights = [["person", 20.0, 0.0, 0.9, "0:1"]]
+    tick(agents)
+    exchange(links)
+    agents[0].rep.r.add(Detection("person", 20.0, 0.0, 0.9, clock.t, "test"))
+    clock.t = 0.5
+    tick(agents)
+    exchange(links)
+    tick(agents)
+    assert agents[2].hf.holding == "0:1"
+    assert float(np.hypot(*(agents[2].m.pose.xy - np.array([20.0, 0.0])))) > agents[2].m.cfg.reach
+    claim_t = clock.t
+    clock.t = claim_t + DETOUR_S - 0.05
+    links[2].inbox.append(_keepalive(clock.t, sights))
+    tick(agents)
+    assert agents[2].hf.holding == "0:1"
+    assert agents[2].route.detour is not None
+    clock.t = claim_t + DETOUR_S
+    links[2].inbox.append(_keepalive(clock.t, sights))
+    tick(agents)
+    assert agents[2].hf.holding is None
+    assert agents[2].route.detour is None
+    assert "0:1" in agents[2].hf.passed
+    assert agents[2].hf.claim_spans[-1][0] == claim_t
+    clock.t += 0.5
+    links[2].inbox.append(_keepalive(clock.t, sights))
+    tick(agents)                              # still the nearest drone that can afford it, and it does not take it again
+    assert agents[2].hf.holding is None
+    assert agents[2].route.detour is None
+
+
+def test_handoff_broadcast_fits_the_udp_limit():
+    """A full hand-off broadcast (sights, claim, looked, finds, done) stays inside UdpLink's 1400-byte packet."""
+    clock = Clock(12.0)
+    link = Link()
+    agent = make_agent(1, (5.0, 5.0), link, clock)
+    for i in range(12):
+        x = float(i * 10)
+        for _ in range(3):
+            agent.rep.r.add(Detection("person", x, 1.0, 0.99, clock.t, "test"))
+        agent.rep.r.add(Detection("animal", x, 40.0, 0.999, clock.t, "test"))
+    agent.hf.looked = [[f"0:{i}", i % 2] for i in range(8)]
+    agent.hf.holding = "0:99"
+    agent.hf.job = {"sid": "0:99", "kind": "person", "xy": np.array([12.0, 5.0]), "src": 0}
+    agent.hf.held_from = clock.t
+    agent.hf.claims.setdefault("0:99", {})[1] = clock.t
+    agent.route.just_done = [(i, 1000.0 + i) for i in range(8)]
+    agent.route.advance(np.array([5.0, 5.0]), 1.5)
+    link.inbox.append(_keepalive(clock.t, []))
+    agent.tick()
+    assert link.sent, "the broadcast was not sent"
+    msg = link.sent[-1]
+    assert msg["sights"] and msg["finds"] and msg["looked"] and msg["done"] and msg["claim"]
+    udp = UdpLink(port=pick_free_udp_port(), origin="drone-1", clock=lambda: clock.t, max_bytes=DEFAULT_MAX_BYTES,
+                  where=lambda: (5.0, 5.0))
+    try:
+        raw = udp._encode(msg)
+        assert raw is not None
+        assert udp.oversize_dropped == 0
+        assert len(raw) <= DEFAULT_MAX_BYTES
+    finally:
+        udp.close()
 
 
 def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():

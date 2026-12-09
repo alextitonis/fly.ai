@@ -11,11 +11,13 @@ What they do with it:
   finds     a find a teammate already reported (same kind, within report.Reporter.MERGE) is not reported again.
   handoff   an unconfirmed sighting (kind, where, how sure) goes out on the same broadcast. The nearest other drone that
             is on patrol and can afford the trip there and home (EnergyPolicy) claims it, flies there at its own layer
-            height, looks, says whether it confirmed, and resumes its row. While another drone may be climbing or landing
-            through this layer (the link is quiet, or that drone is taking off or landing), the detour and the rows stay
-            PAD_KEEP m clear of its pad: the height layers do not separate anyone there. One drone holds a sighting; the
-            hold lapses SIGHT_CLAIM_S after the claimer goes home or the link goes quiet. TeamAgent(..., handoff=False) —
-            the default — leaves the broadcast and the rows as they were.
+            height, looks, says whether it confirmed, and resumes its row. Separation stays as it is (height layers and
+            holds). Pad keep-out applies only on the detour: while another drone may be climbing or landing through this
+            layer, that leg stays PAD_KEEP m clear of its pad. Rows are not reshaped. One drone holds a sighting. The hold
+            lapses SIGHT_CLAIM_S after the claimer goes home or the link goes quiet, and DETOUR_S after the claim if the
+            drone is still outside reach (the goal was clipped at the fence, or holds kept it short). It does not take
+            that sighting again. TeamAgent(..., handoff=False) — the default — leaves the broadcast and the rows as they
+            were. TeamAgent(..., row_keep=True) also bends rows around those pads and is only for measuring that cost.
   launches  a fleet takes off staggered by (flight + charge) / n so someone is usually out.
 Each drone has its own pad on a dock station (pads PAD_GAP m apart). One pad shared in turns would keep three drones
 waiting on one charger, so it was dropped.
@@ -36,6 +38,9 @@ CLAIM_S = 8.0       # s: a teammate's row claim lapses this long after it was la
 SIGHT_CLAIM_S = CLAIM_S   # s: a sighting claim lapses this long after it was last heard, and this long after the link goes quiet
 SIGHT_TTL = 30.0    # s: an unconfirmed sighting is offered only while it is still fresh
 LOOK_S = 6.0        # s: hover over a claimed sighting this long, unless it is confirmed sooner
+DETOUR_S = 60.0     # s: release a held claim this long after taking it if still outside reach.
+                    # a crossing of the patrol area at cruise is shorter, so a normal trip arrives;
+                    # a goal clipped at the fence, or a string of holds, does not. This drone will not take it again.
 APART = 3.0         # m across: closer than this, at a similar height, one of the two holds
 LAYER_GAP = 1.2     # m up or down that counts as a similar height
 PAD_GAP = 2.0       # m between pads on the dock station
@@ -176,7 +181,8 @@ class TeamRoute(Route):
         self.now = 0.0
         self.just_done: list[tuple[int, float]] = []
         self.detour: np.ndarray | None = None          # station frame: fly here before the next row point
-        self.avoid: list[np.ndarray] = []              # pads (station frame) the path must stay PAD_KEEP m clear of
+        self.avoid: list[np.ndarray] = []              # pads (station frame) a detour must stay PAD_KEEP m clear of
+        self.row_keep = False                          # measurement only: also keep rows off those pads
         self.here: np.ndarray | None = None            # last position advance() saw, station frame
 
     def set_detour(self, xy: np.ndarray | None) -> None:
@@ -212,7 +218,7 @@ class TeamRoute(Route):
         xs = np.arange(a, b + (1e-6 if b > a else -1e-6), self.step if b > a else -self.step)
         xs = np.append(xs, b) if abs(xs[-1] - b) > 1e-6 else xs
         pts = [np.array([x, y]) for x in xs]
-        if self.avoid:                                  # a point on someone else's pad is where they climb through our layer
+        if self.row_keep and self.avoid:                 # measurement only: a point on someone else's pad is dropped
             kept = [p for p in pts if not self._on_pad(p)]
             if kept:
                 pts = kept
@@ -240,14 +246,32 @@ class TeamRoute(Route):
 
     def goal(self) -> np.ndarray | None:
         if self.detour is not None:
-            raw = self.detour
+            raw = self._clear(self.detour)               # keep-out is the detour leg only
         elif self.row is None:
             raw = None if not self.rows else np.array([self.x0, self.rows[0]])
         else:
-            raw = self.points[self.i]
+            raw = self._clear(self.points[self.i]) if self.row_keep else self.points[self.i]
         if raw is None:
             return None
-        return self.offset_goal(self._clear(raw))
+        return self.offset_goal(raw)
+
+    def _skip_pads(self, here: np.ndarray) -> None:
+        """Drop a row point that sits on a pad once avoid appears, including one already chosen.
+
+        goal() would otherwise bend that point out to the rim. The rim is farther than reach from the point, so
+        advance() never steps past it and the drone hovers there. Skipping is what _pick does for a new row.
+        """
+        guard = 0
+        while self.row is not None and self.points and self.i < len(self.points) and self._on_pad(self.points[self.i]):
+            self.i += 1
+            if self.i >= len(self.points):
+                self.last_done[self.row] = self.now
+                self.just_done.append((self.row, self.now))
+                self.done_rows += 1
+                self._pick(here)
+            guard += 1
+            if guard > len(self.rows) + 2:
+                break
 
     def offset_goal(self, g: np.ndarray) -> np.ndarray:
         return g - self.offset
@@ -260,6 +284,10 @@ class TeamRoute(Route):
         if self.row is None:
             self._pick(here)
             return
+        if self.row_keep and self.avoid:
+            self._skip_pads(here)
+            if self.row is None or self.i >= len(self.points):
+                return
         if np.hypot(*(self.points[self.i] - here)) < reach:
             self.i += 1
             if self.i >= len(self.points):
@@ -357,6 +385,9 @@ class SightingHandoff:
         self.last_rx: float | None = None
         self.msg_t: dict[int, float] = {}                  # newest sender-timestamp applied per drone
         self.took = self.confirmed_n = self.denied_n = 0
+        self.held_from: float | None = None            # sim time the current claim was taken
+        self.passed: set[str] = set()                  # sightings this drone gave up on after DETOUR_S: not taken again
+        self.claim_spans: list[tuple[float, float]] = []   # (taken at, released at) for claims that have ended
 
     def hear(self, msg: dict, t: float) -> None:
         self.last_rx = t
@@ -392,7 +423,7 @@ class SightingHandoff:
             self.open.pop(sid, None)
             self.claims.pop(sid, None)
             if self.holding == sid:
-                self._release()
+                self._release(t)
 
     def _live(self, heard_t: float, now: float) -> bool:
         return now - heard_t < SIGHT_CLAIM_S
@@ -400,14 +431,21 @@ class SightingHandoff:
     def _link_fresh(self, t: float) -> bool:
         return self.last_rx is not None and self._live(self.last_rx, t)
 
-    def _release(self) -> None:
+    def _close_span(self, t: float | None) -> None:
+        if self.held_from is not None and t is not None:
+            self.claim_spans.append((float(self.held_from), float(t)))
+        self.held_from = None
+
+    def _release(self, t: float | None = None) -> None:
         """Drop the claim without a verdict, so someone else may take it once it lapses."""
+        self._close_span(t)
         if self.holding is not None:
             self.claims.get(self.holding, {}).pop(self.me, None)
         self.holding = self.job = self.detour = self.look_from = None
         self.looking = False
 
-    def _finish(self, confirmed: bool) -> None:
+    def _finish(self, confirmed: bool, t: float | None = None) -> None:
+        self._close_span(t)
         if self.holding is not None:
             self.closed.add(self.holding)
             self.looked.append([self.holding, 1 if confirmed else 0])
@@ -477,27 +515,27 @@ class SightingHandoff:
         `avoid` is pads the detour must not enter: the drone there may be climbing or landing through this layer."""
         self._expire(t)
         if me["state"] != "PATROL":
-            self._release()                        # going home (or not out): the claim stops here, and lapses for the others
+            self._release(t)                       # going home (or not out): the claim stops here, and lapses for the others
             return
         if self.holding is not None and not self._link_fresh(t):
-            self._release()                        # link quiet for SIGHT_CLAIM_S: the claim has timed out
+            self._release(t)                       # link quiet for SIGHT_CLAIM_S: the claim has timed out
             return
         if self.holding is not None:
             if self.job is None or self.holding in self.closed:
-                self._release()
+                self._release(t)
                 return
             if _near_pad(self.job["xy"], avoid):
-                self._release()                    # the sighting is on a pad we have to stay clear of
+                self._release(t)                   # the sighting is on a pad we have to stay clear of
                 return
             self.claims.setdefault(self.holding, {})[self.me] = t
             holder = self._holder(self.holding, self.job, me, peers, t)
             winner = self._winner(self.job, me, peers, t, energy)
             if (holder is not None and holder != self.me) or winner != self.me:
-                self._release()                    # the nearer claimer keeps it; this drone does not
+                self._release(t)                   # the nearer claimer keeps it; this drone does not
                 return
             kind, xy = self.job["kind"], self.job["xy"]
             if confirmed(kind, xy):
-                self._finish(True)
+                self._finish(True, t)
                 return
             dist = float(np.hypot(*(me["xy"] - xy)))
             if dist <= reach:
@@ -505,9 +543,14 @@ class SightingHandoff:
                     self.look_from = t
                 self.looking = True
                 if t - self.look_from >= LOOK_S:
-                    self._finish(False)
+                    self._finish(False, t)
                     return
             else:
+                # fence-clipped goal, or held short of the point: stop spending the flight on it
+                if self.held_from is not None and t - self.held_from >= DETOUR_S:
+                    self.passed.add(self.holding)
+                    self._release(t)
+                    return
                 self.look_from = None
                 self.looking = False
             self.detour = np.asarray(xy, float)
@@ -518,7 +561,7 @@ class SightingHandoff:
             return
         best: tuple[float, str, dict] | None = None
         for sid, sight in self.open.items():
-            if sight["src"] == self.me or sid in self.closed or _near_pad(sight["xy"], avoid):
+            if sight["src"] == self.me or sid in self.closed or sid in self.passed or _near_pad(sight["xy"], avoid):
                 continue
             holder = self._holder(sid, sight, me, peers, t)
             if holder is not None and holder != self.me:
@@ -537,6 +580,7 @@ class SightingHandoff:
         self.claims.setdefault(sid, {})[self.me] = t
         self.detour = np.array(self.job["xy"], float)
         self.look_from = None
+        self.held_from = t
         self.took += 1
 
 
@@ -573,10 +617,13 @@ class TeamAgent:
     decide whether to hold, and say its own news twice a second."""
 
     def __init__(self, me: int, mission, link: Link | None, route: TeamRoute | None, vehicle: TeamVehicle, offset: np.ndarray,
-                 reporter: TeamReporter | None, every: float = 0.5, handoff: bool = False, pads=None):
+                 reporter: TeamReporter | None, every: float = 0.5, handoff: bool = False, pads=None, row_keep: bool = False):
         self.me, self.m, self.link, self.route, self.v = me, mission, link, route, vehicle
         self.offset, self.rep, self.every = np.asarray(offset, float), reporter, every
+        self.row_keep = bool(row_keep)
         self.pads = [] if pads is None else [np.asarray(p, float) for p in pads]
+        if self.route is not None:
+            self.route.row_keep = self.row_keep
         self.next = 0.0
         self.peers: dict[int, dict] = {}                    # id -> last message, with "heard" time
         self.sent_finds = 0
@@ -627,13 +674,17 @@ class TeamAgent:
             self.v.holds += 1
         self._separating = hold
         looking = False
+        avoid: list = []
+        if self.route is not None and (self.hf is not None or self.row_keep):
+            avoid = self._pads_to_clear(t, p.z)
+            self.route.avoid = avoid
+        elif self.route is not None:
+            self.route.avoid = []
         if self.hf is not None and self.route is not None:
             if self.m.state != "PATROL" and self.route.row is not None:
                 self.route.leave()
             home_xy = self.offset + np.asarray(self.m.home, float)
             lvl = self.m.hw.battery.level()
-            avoid = self._pads_to_clear(t, p.z)
-            self.route.avoid = avoid
             me = {"state": self.m.state, "xy": me_xy, "z": p.z, "battery": lvl, "home": home_xy, "sigma": p.sigma}
             self.hf.step(t, me, self.peers, self.m.energy, self.m.cfg.reach,
                          lambda kind, xy, rep=self.rep, off=self.offset: sight_confirmed(rep, off, kind, xy),
@@ -652,7 +703,9 @@ class TeamAgent:
                 msg["row"] = self.route.row if self.m.state == "PATROL" else None
                 msg["done"] = [[r, round(w, 1)] for r, w in self.route.just_done[-6:]]
             if self.rep is not None:
-                msg["finds"] = [list(f) for f in self.rep.mine[-10:]]
+                # plain floats, centimetres: a numpy scalar does not survive UdpLink's JSON envelope, and the
+                # duplicate check only cares about metres
+                msg["finds"] = [[f[0], round(float(f[1]), 2), round(float(f[2]), 2)] for f in self.rep.mine[-10:]]
             if self.hf is not None:
                 home_xy = self.offset + np.asarray(self.m.home, float)
                 msg["home"] = [round(float(home_xy[0]), 2), round(float(home_xy[1]), 2)]

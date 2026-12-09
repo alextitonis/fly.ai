@@ -31,8 +31,11 @@ Reported, no rule: per-seed age ratios, closest approach alone, repeat reports, 
 
 Hand-off (`--handoff`, dev seeds 10001 and up only): the same team, plus a second look at an unconfirmed sighting by the
 nearest drone that can afford it (team.py). `handoff` prints confirmed finds, false finds, seconds from the first sighting
-of a real target to a confirmation, area watched (mean cell age, s), closest approach and failures, each with the link up
-and with `--down 300 600` on a 15 min run. Seeds 9900-9998 stay the finished tests.
+of a real target to a confirmation, area watched (mean cell age, s), closest approach and failures, and whether a claim
+or a look actually happened: claims, looks_confirmed, looks_denied, claimer_confirms (targets whose first confirmation
+came from the drone holding that claim), claims_in_down (claims active during the link-down window) and confirms_in_down.
+`keep` is the same runs with pad keep-out on the rows and no claims, so that cost can be told from the detours. Link up
+and `--down 300 600` on a 15 min run. Seeds 9900-9998 stay the finished tests.
 
 RESULT test 7 (12-03): PASSED 5 of 5. SAFE: 24 runs, no failures; closest team 1.39 m, down 1.51 m (alone 0.76 m).
 CYCLE: every team drone charged 2-3 times. COVERS: age 0.912 x alone. DROP: 0.959 x. FINDS: 100%.
@@ -106,7 +109,8 @@ def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
     m = Mission(hw, FusedLocalizer(), route, PlainSteer(speed=a.speed), EnergyPolicy(flight_time=a.flight_time, cruise=a.speed),
                 [SimTruthDetector(world, v, cam, s)], SimPadFinder(world, cam, s), rep, cfg)
     agent = TeamAgent(i, m, link, route if a.mode == "team" else None, tv, o, trep,
-                      handoff=bool(getattr(a, "handoff", False)) and a.mode == "team", pads=offsets)
+                      handoff=bool(getattr(a, "handoff", False)) and a.mode == "team", pads=offsets,
+                      row_keep=bool(getattr(a, "row_keep", False)) and a.mode == "team")
     return {"world": world, "v": v, "tv": tv, "hw": hw, "m": m, "rep": rep, "trep": trep, "agent": agent, "cfg": cfg, "route": route}
 
 
@@ -116,13 +120,19 @@ def fleet_name(a) -> str:
         tag += "_udp"
     if getattr(a, "handoff", False):
         tag += "_handoff"
+    if getattr(a, "row_keep", False):
+        tag += "_keep"
     if getattr(a, "down", None):
         tag += "_down"
     return f"{tag}{a.drones}_{a.seed}"
 
 
-def _note_confirms(fleet, seen: set, target_first: dict, target_conf: dict) -> None:
-    """First sighting and confirmation of each real target, from the reporters. The drones never see the match."""
+def _note_confirms(fleet, seen: set, target_first: dict, target_conf: dict, claimer_conf: dict) -> None:
+    """First sighting and confirmation of each real target, from the reporters. The drones never see the match.
+
+    `claimer_conf[target]` is True when the earliest confirmation of that target came from a drone that was holding
+    a claim on it at that moment.
+    """
     for di, d in enumerate(fleet):
         rep, home = d["rep"], d["world"].home
         for f in rep.finds:
@@ -139,7 +149,17 @@ def _note_confirms(fleet, seen: set, target_first: dict, target_conf: dict) -> N
             target_first[best_i] = min(target_first.get(best_i, 1e18), float(f["first_t"]))
             if f["sightings"] >= rep.confirm and (di, f["id"]) not in seen:
                 seen.add((di, f["id"]))
-                target_conf[best_i] = min(target_conf.get(best_i, 1e18), float(f["last_t"]))
+                tconf = float(f["last_t"])
+                if tconf < target_conf.get(best_i, 1e18):
+                    target_conf[best_i] = tconf
+                    from_claimer = False
+                    hf = d["agent"].hf
+                    # Compare the claim to this find, not to the truth position: an animal may have moved.
+                    if hf is not None and hf.holding is not None and hf.job is not None and hf.job.get("kind") == f["kind"]:
+                        find_st = pos + d["agent"].offset
+                        if float(np.hypot(*(np.asarray(hf.job["xy"], float) - find_st))) < MATCH[f["kind"]]:
+                            from_claimer = True
+                    claimer_conf[best_i] = from_claimer
 
 
 def run(a) -> dict:
@@ -157,13 +177,14 @@ def run(a) -> dict:
     seen_conf: set = set()
     target_first: dict[int, float] = {}
     target_conf: dict[int, float] = {}
+    claimer_conf: dict[int, bool] = {}
     wall0, next_print = time.time(), 60.0
     t = 0.0
     while t < a.minutes * 60:
         for d in fleet:
             d["agent"].tick()
             d["m"].tick()
-        _note_confirms(fleet, seen_conf, target_first, target_conf)
+        _note_confirms(fleet, seen_conf, target_first, target_conf, claimer_conf)
         t = fleet[0]["v"].t
         for i, d in enumerate(fleet):
             w, m, hw, cfg = d["world"], d["m"], d["hw"], d["cfg"]
@@ -211,7 +232,26 @@ def run(a) -> dict:
     hits = sum(s["target"] is not None for d in fleet for s in d["rep"].scored)
     lags = [target_conf[i] - target_first[i] for i in target_conf if i in target_first and target_conf[i] >= target_first[i]]
     hf = [d["agent"].hf for d in fleet]
-    return {"seed": a.seed, "mode": a.mode, "link": "sim", "drones": a.drones, "handoff": bool(getattr(a, "handoff", False)), "down": a.down,
+    spans: list[tuple[float, float]] = []
+    for h in hf:
+        if h is None:
+            continue
+        spans.extend(h.claim_spans)
+        if h.held_from is not None:
+            spans.append((float(h.held_from), float(t)))
+    down_w = tuple(a.down) if a.down else None
+    if down_w:
+        d0, d1 = float(down_w[0]), float(down_w[1])
+        claims_in_down = sum(1 for a0, a1 in spans if a0 < d1 and a1 > d0)
+        claims_started_in_down = sum(1 for a0, _a1 in spans if d0 <= a0 < d1)
+    else:
+        claims_in_down = claims_started_in_down = 0
+    confirm_ts = [float(v) for v in target_conf.values()]
+    confirms_in_down = sum(1 for ct in confirm_ts if down_w and float(down_w[0]) <= ct < float(down_w[1]))
+    # confirmations at or after the window opens: only these can differ between link up and link down
+    confirms_from_down = sum(1 for ct in confirm_ts if down_w and ct >= float(down_w[0]))
+    return {"seed": a.seed, "mode": a.mode, "link": "sim", "drones": a.drones,
+            "handoff": bool(getattr(a, "handoff", False)), "row_keep": bool(getattr(a, "row_keep", False)), "down": a.down,
             "sim_s": round(t, 1), "wall_s": round(time.time() - wall0, 1),
             "failed": failed, "min_sep": round(min_sep, 2) if min_sep < 1e9 else None, "close": int(close),
             "charges": [d["m"].log.charges for d in fleet], "mean_age": round(float(np.mean(ages)), 2) if ages else None,
@@ -224,6 +264,10 @@ def run(a) -> dict:
             "claims": sum(h.took for h in hf if h is not None),
             "looks_confirmed": sum(h.confirmed_n for h in hf if h is not None),
             "looks_denied": sum(h.denied_n for h in hf if h is not None),
+            "claimer_confirms": sum(1 for i in target_conf if claimer_conf.get(i)),
+            "claims_in_down": claims_in_down, "claims_started_in_down": claims_started_in_down,
+            "confirms_in_down": confirms_in_down, "confirms_from_down": confirms_from_down,
+            "confirm_t_max": round(max(confirm_ts), 2) if confirm_ts else None,
             "events": [d["m"].log.events for d in fleet]}
 
 
@@ -234,7 +278,8 @@ def _worker_error(i: int, exc: BaseException) -> dict:
         "failed": [{"drone": i, "t": 0.0, "why": f"worker error: {type(exc).__name__}"}],
         "charges": [], "scored": [], "targets": None, "suppressed": 0, "holds": 0, "hold_s": 0.0,
         "rows_done": None, "laps": None, "link_sent": 0, "link_lost": 0, "link_received": 0,
-        "link_echo_dropped": 0, "link_age_dropped": 0, "events": [],
+        "link_echo_dropped": 0, "link_age_dropped": 0, "link_oversize_dropped": 0,
+        "claims": 0, "looks_confirmed": 0, "looks_denied": 0, "events": [],
         "t": np.empty(0, dtype=np.float64), "pos": np.empty((0, 3), dtype=np.float64),
         "air": np.empty(0, dtype=bool), "patrol": np.empty(0, dtype=bool),
     }
@@ -317,6 +362,7 @@ def _udp_worker(i: int, cfg_dict: dict, port: int, barrier, out_q) -> None:
                     break
 
         lk = link_holder[0] if link_holder else None
+        hf = d["agent"].hf
         result = {
             "i": i,
             "sim_s": round(d["v"].t, 1),
@@ -334,6 +380,10 @@ def _udp_worker(i: int, cfg_dict: dict, port: int, barrier, out_q) -> None:
             "link_received": lk.received if lk else 0,
             "link_echo_dropped": lk.echo_dropped if lk else 0,
             "link_age_dropped": lk.age_dropped if lk else 0,
+            "link_oversize_dropped": lk.oversize_dropped if lk else 0,
+            "claims": hf.took if hf else 0,
+            "looks_confirmed": hf.confirmed_n if hf else 0,
+            "looks_denied": hf.denied_n if hf else 0,
             "events": d["m"].log.events,
             "t": np.asarray(t_log, dtype=np.float64),
             "pos": np.asarray(pos_log, dtype=np.float64).reshape(-1, 3),
@@ -493,6 +543,11 @@ def run_udp(a, *, timeout: float | None = None, worker=_udp_worker) -> dict:
         "link_received": sum(r["link_received"] for r in results),
         "link_echo_dropped": sum(r["link_echo_dropped"] for r in results),
         "link_age_dropped": sum(r["link_age_dropped"] for r in results),
+        "link_oversize_dropped": sum(r.get("link_oversize_dropped", 0) for r in results),
+        "handoff": bool(getattr(a, "handoff", False)),
+        "claims": sum(r.get("claims", 0) for r in results),
+        "looks_confirmed": sum(r.get("looks_confirmed", 0) for r in results),
+        "looks_denied": sum(r.get("looks_denied", 0) for r in results),
         "events": [r["events"] for r in results],
     }
 
@@ -526,7 +581,14 @@ def _summarise(rows: list[dict]) -> dict:
             "failures": sum(len(r["failed"]) for r in rows), "close": sum(r["close"] for r in rows),
             "claims": sum(r.get("claims", 0) for r in rows),
             "looks_confirmed": sum(r.get("looks_confirmed", 0) for r in rows),
-            "looks_denied": sum(r.get("looks_denied", 0) for r in rows)}
+            "looks_denied": sum(r.get("looks_denied", 0) for r in rows),
+            "claimer_confirms": sum(r.get("claimer_confirms", 0) for r in rows),
+            "claims_in_down": sum(r.get("claims_in_down", 0) for r in rows),
+            "claims_started_in_down": sum(r.get("claims_started_in_down", 0) for r in rows),
+            "confirms_in_down": sum(r.get("confirms_in_down", 0) for r in rows),
+            "confirms_from_down": sum(r.get("confirms_from_down", 0) for r in rows),
+            "confirm_t_max": (round(max(r["confirm_t_max"] for r in rows if r.get("confirm_t_max") is not None), 2)
+                              if any(r.get("confirm_t_max") is not None for r in rows) else None)}
 
 
 def handoff_report(argv: list[str]) -> None:
@@ -545,36 +607,43 @@ def handoff_report(argv: list[str]) -> None:
     if min(seeds) < 10001:
         raise SystemExit("handoff comparison uses dev seeds 10001 and up; 9900-9998 are finished tests")
     down = _down_window(a.minutes)
+    # (handoff, row_keep). "keep" is pad keep-out on the rows with no claims, so that cost can be told from the detours.
+    modes = ((False, False), (False, True), (True, False))
     specs = []
     for seed in seeds:
-        for handoff in (False, True):
+        for handoff, row_keep in modes:
             for link_down in (None, list(down)):
                 specs.append({"seed": seed, "mode": "team", "drones": a.drones, "minutes": a.minutes, "down": link_down,
                               "height": 6.5, "speed": 1.2, "size": 28.0, "fence": 8.0, "flight_time": 240.0,
-                              "charge_time": 120.0, "name": None, "handoff": handoff})
+                              "charge_time": 120.0, "name": None, "handoff": handoff, "row_keep": row_keep, "link": "sim"})
     if a.workers <= 1:
         rows = [_run_spec(s) for s in specs]
     else:
-        import multiprocessing as mp
-        with mp.get_context("fork").Pool(a.workers) as pool:
+        with mp.get_context("spawn").Pool(a.workers) as pool:
             rows = pool.map(_run_spec, specs)
-    groups = {(False, False): [], (False, True): [], (True, False): [], (True, True): []}
+    order = ((False, False, False), (False, False, True), (False, True, False), (False, True, True),
+             (True, False, False), (True, False, True))
+    groups = {key: [] for key in order}
     for r in rows:
-        groups[(bool(r["handoff"]), bool(r["down"]))].append(r)
-    labels = {(False, False): ("off", "up"), (False, True): ("off", "down"),
-              (True, False): ("on", "up"), (True, True): ("on", "down")}
+        groups[(bool(r["handoff"]), bool(r.get("row_keep", False)), bool(r["down"]))].append(r)
+    labels = {(False, False, False): ("off", "up"), (False, False, True): ("off", "down"),
+              (False, True, False): ("keep", "up"), (False, True, True): ("keep", "down"),
+              (True, False, False): ("on", "up"), (True, False, True): ("on", "down")}
     summary = []
-    for key in ((False, False), (False, True), (True, False), (True, True)):
+    for key in order:
         cell = _summarise(groups[key])
         cell["handoff"], cell["link"] = labels[key]
         cell["seeds"] = [r["seed"] for r in groups[key]]
         summary.append(cell)
-    header = ("handoff", "link", "runs", "confirmed", "false", "t_confirm_s", "mean_age_s", "min_sep_m", "failures", "close")
-    print(" ".join(f"{h:>12s}" for h in header))
+    header = ("handoff", "link", "runs", "confirmed", "false", "t_confirm_s", "mean_age_s", "min_sep_m", "failures",
+              "close", "claims", "looks_confirmed", "looks_denied", "claimer_confirms", "claims_in_down", "confirms_in_down")
+    print(" ".join(f"{h:>16s}" for h in header))
     for cell in summary:
         vals = [cell["handoff"], cell["link"], cell["runs"], f"{cell['confirmed']}/{cell['targets']}", cell["false"],
-                cell["t_confirm_s"], cell["mean_age_s"], cell["min_sep_m"], cell["failures"], cell["close"]]
-        print(" ".join(f"{str(v):>12s}" for v in vals))
+                cell["t_confirm_s"], cell["mean_age_s"], cell["min_sep_m"], cell["failures"], cell["close"],
+                cell["claims"], cell["looks_confirmed"], cell["looks_denied"], cell["claimer_confirms"],
+                cell["claims_in_down"], cell["confirms_in_down"]]
+        print(" ".join(f"{str(v):>16s}" for v in vals))
     out = {"seeds": seeds, "minutes": a.minutes, "drones": a.drones, "down": list(down), "summary": summary, "runs": rows}
     dest = OUT / "handoff" / f"compare_{seeds[0]}_{seeds[-1]}.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
