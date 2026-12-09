@@ -5,6 +5,8 @@ the build time), so a mismatch must warn, not overwrite.
 """
 import hashlib
 
+import pytest
+
 from flybrain import data as data_mod
 
 
@@ -43,6 +45,24 @@ def test_ensure_data_keeps_existing_files_without_downloading(tmp_path, monkeypa
 
     assert data_mod.ensure_data(target) == target
     assert (target / "brain.npz").read_bytes() == b"a local build"
+
+
+def test_download_malformed_url_raises_runtime_error(tmp_path):
+    # urlopen rejects a malformed URL with a bare ValueError ("unknown url
+    # type") before any socket is opened; download() promises RuntimeError
+    # for every failure, and ensure_data() only catches RuntimeError.
+    with pytest.raises(RuntimeError, match="could not download brain.npz"):
+        data_mod.download(tmp_path / "data", url="not a url")
+
+
+def test_ensure_data_malformed_url_gives_friendly_error(tmp_path, monkeypatch):
+    # NOTE: patching RELEASE_URL alone does nothing — download() binds it as
+    # a default at import — so force the bad URL through a wrapper instead.
+    # No network is touched: urlopen rejects the malformed URL immediately.
+    orig = data_mod.download
+    monkeypatch.setattr(data_mod, "download", lambda data, **kw: orig(data, url="not a url"))
+    with pytest.raises(FileNotFoundError, match="Build them from the MaleCNS release"):
+        data_mod.ensure_data(tmp_path / "data")
 
 
 def test_download_survives_another_download_publishing_first(tmp_path, monkeypatch):

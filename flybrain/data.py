@@ -73,7 +73,11 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
             if digest.hexdigest() != expected:
                 raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
             partial.replace(target)
-        except OSError as e:
+        except (OSError, ValueError) as e:
+            # ValueError: urlopen rejects a malformed URL ("unknown url type")
+            # before any socket is opened; that is a download failure too, and
+            # ensure_data() only catches RuntimeError, so it must be wrapped
+            # like the network errors or the friendly FileNotFoundError never fires.
             raise RuntimeError(f"could not download {name} from {url}: {e}") from e
         finally:
             if partial is not None:
