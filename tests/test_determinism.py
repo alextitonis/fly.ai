@@ -148,3 +148,35 @@ def test_same_seed_same_spikes_across_processes(brain_dir, threads):
         )
         runs.append(out.stdout.strip().splitlines()[-1])
     assert runs[0] == runs[1], f"spikes differ between 1 and {threads} threads"
+
+
+def test_rewire_reaches_a_deterministic_brain(brain_dir):
+    """rewire() shuffles the CSC wiring; the deterministic path sums from a CSR
+    snapshot taken at construction, so without a refresh the rewired control
+    silently stays the real connectome."""
+    from flybrain import FlyBrain
+    from flytalk import rewire
+
+    fired = np.arange(60, dtype=np.int64)
+    det = FlyBrain(data=brain_dir, device="cpu", deterministic=True)
+    before = det.synaptic_input(fired).copy()
+    rewire(det, seed=3)
+    after = det.synaptic_input(fired)
+    assert not np.array_equal(before, after), "rewire did not change the deterministic input"
+
+    default = FlyBrain(data=brain_dir, device="cpu")
+    rewire(default, seed=3)
+    np.testing.assert_allclose(after, default.synaptic_input(fired), atol=1e-6)
+
+
+def test_refresh_csr_picks_up_manual_weight_edits(brain_dir):
+    """Plasticity-style edits to brain.weights need the same refresh rewire does."""
+    from conftest import A, B
+    from flybrain import FlyBrain
+
+    brain = FlyBrain(data=brain_dir, device="cpu", deterministic=True)
+    fired = np.array([A], dtype=np.int64)
+    assert brain.synaptic_input(fired)[B, 0] == 0.5
+    brain.weights[:] = 0
+    brain.refresh_csr()
+    assert brain.synaptic_input(fired)[B, 0] == 0.0
