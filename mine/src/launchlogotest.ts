@@ -64,6 +64,17 @@ const off = createLaunchLogo({ pin: null, sessionWallet: async () => W, HttpErro
 check("no Pinata key: 503", (await status(off.upload(req(PNG, W)))) === 503);
 const failing = createLaunchLogo({ pin: async () => { throw new Error("down"); }, sessionWallet: async () => W, HttpError, send: () => {} });
 check("Pinata down: 502", (await status(failing.upload(req(PNG, W)))) === 502);
+// the daily limit holds under parallel uploads too: pinning is slow, so a check-then-pin
+// sequence must not let every concurrent upload through before any of them is counted
+let slowPins = 0;
+const slow = createLaunchLogo({
+  pin: async () => { await new Promise((r) => setTimeout(r, 20)); return `cid${++slowPins}`; },
+  sessionWallet: async () => W, HttpError, send: () => {}, now: () => clock,
+});
+const parallel = await Promise.all(Array.from({ length: LOGOS_PER_WALLET + 5 }, () => status(slow.upload(req(PNG, W)))));
+check("parallel uploads still stop at the daily limit",
+  parallel.filter((s) => s === 200).length === LOGOS_PER_WALLET && parallel.filter((s) => s === 429).length === 5 && slowPins === LOGOS_PER_WALLET,
+  JSON.stringify(parallel));
 check("GET is not ours", !(await logo.route({ method: "GET" } as any, {} as any, new URL("http://x/api/launchpad/logo"))));
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

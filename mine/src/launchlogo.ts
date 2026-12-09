@@ -74,16 +74,31 @@ export function createLaunchLogo(d: {
     all = recent(all);
     if (mine.length >= LOGOS_PER_WALLET) throw new HttpError(429, "that's a lot of logos today: try again tomorrow");
     if (all.length >= LOGOS_PER_DAY) throw new HttpError(429, "logo uploads are busy: try again later");
-    const bytes = await body(req);
-    const kind = imageKind(bytes);
-    if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
-    const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
-      console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
-      throw new HttpError(502, "the upload didn't go through: try again");
-    });
-    byWallet.set(wallet, [...mine, now()]);
-    all.push(now());
-    return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
+    // reserve the slot before the slow body read and pin, or parallel uploads would each pass
+    // the check above before any of them is counted; a failed upload gives its slot back
+    const at = now();
+    mine.push(at);
+    byWallet.set(wallet, mine);
+    all.push(at);
+    try {
+      const bytes = await body(req);
+      const kind = imageKind(bytes);
+      if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
+      const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
+        console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
+        throw new HttpError(502, "the upload didn't go through: try again");
+      });
+      return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
+    } catch (err) {
+      // give the slot back wherever the live lists are now (a concurrent upload may have
+      // replaced them with pruned copies while this one was pinning)
+      const release = (xs: number[]) => { const i = xs.indexOf(at); if (i >= 0) xs.splice(i, 1); };
+      release(mine);
+      const current = byWallet.get(wallet);
+      if (current && current !== mine) release(current);
+      release(all);
+      throw err;
+    }
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
