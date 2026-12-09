@@ -266,11 +266,13 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     Tested on the CPU path; on CUDA the noise generator is copied with copy.deepcopy, which is untested.
     """
     seeds = np.asarray(list(seeds), dtype=np.int64)
+    if seeds.size == 0:
+        raise ValueError("seeds is empty: paired_runs needs at least one seed (the unit of replication)")
     steps = int(steps)
     if steps < 3:
         raise ValueError("steps must be at least 3 (the settled rule compares thirds of the run)")
-    if settle_s < 0:
-        raise ValueError(f"settle_s must be >= 0, not {settle_s}")
+    if isinstance(settle_s, bool) or not np.isfinite(settle_s) or settle_s < 0:
+        raise ValueError(f"settle_s must be finite and >= 0, not {settle_s}")
     settle_steps = int(round(settle_s / brain.dt))
     all_cells = cells is None
     cells = np.arange(brain.n) if all_cells else np.asarray(cells, dtype=np.int64).ravel()

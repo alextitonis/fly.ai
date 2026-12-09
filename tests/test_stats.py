@@ -258,6 +258,19 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
 
 
+def test_paired_runs_rejects_no_seeds_or_a_non_finite_settle(make_brain):
+    # seeds=[] used to return empty (0, n_cells) rates with no run at all, and
+    # settle_s=nan/inf died converting NaN/inf to int without naming settle_s
+    brain = make_brain(batch=1)
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[], steps=9, settle_s=0.0)
+    for settle_s in (float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=settle_s)
+    r = paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=0.0)
+    assert r.stim.shape[0] == 1 and r.settle_steps == 0
+
+
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
     from conftest import A, B
     brain = make_brain(batch=2)
