@@ -176,9 +176,22 @@ def wilson(k, n, z: float = 1.96) -> tuple:
 
 
 def settled(first, last, mean, tol: tuple[float, float] = SETTLED_TOL):
-    """The #103 settled rule: |last third - first third| <= max(tol[0] Hz, tol[1] * mean)."""
+    """The #103 settled rule: |last third - first third| <= max(tol[0] Hz, tol[1] * mean).
+
+    tol is an (absolute Hz, fraction of the mean) pair, both finite and >= 0: a negative or NaN
+    entry would report even identical thirds as not settled, an infinite one any drift as settled.
+    """
+    try:
+        entries = tuple(tol)
+        if any(isinstance(t, bool) for t in entries):
+            raise ValueError
+        abs_tol, frac_tol = (float(t) for t in entries)
+    except (TypeError, ValueError):
+        raise ValueError(f"tol must be an (absolute Hz, fraction of mean) pair, not {tol!r}") from None
+    if not (np.isfinite(abs_tol) and np.isfinite(frac_tol)) or abs_tol < 0 or frac_tol < 0:
+        raise ValueError(f"tol entries must be finite and >= 0, not {tol!r}")
     first, last, mean = (np.asarray(x, dtype=float) for x in (first, last, mean))
-    return np.abs(last - first) <= np.maximum(tol[0], tol[1] * mean)
+    return np.abs(last - first) <= np.maximum(abs_tol, frac_tol * mean)
 
 
 @dataclass(frozen=True)
