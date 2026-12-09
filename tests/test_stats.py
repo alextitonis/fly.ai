@@ -180,6 +180,19 @@ def test_wilson_edges_and_arrays():
         wilson(1, 4, z=0)
 
 
+def test_wilson_rejects_non_finite_inputs_instead_of_a_nan_interval():
+    # z=inf used to return (nan, nan) -- the same answer as the documented
+    # n=0 case -- and NaN/inf k or n slipped past the 0 <= k <= n check
+    # (every comparison with NaN is False), also returning NaN bounds
+    for k, n, z in [(5, 10, float("inf")), (5, 10, True), (float("nan"), 10, 1.96),
+                    (float("inf"), float("inf"), 1.96), (5, float("nan"), 1.96)]:
+        with pytest.raises(ValueError):
+            wilson(k, n, z=z)
+    assert all(np.isnan(wilson(0, 0)))          # n=0 stays the documented NaN case
+    lo, hi = wilson(5, 10)
+    assert 0.0 < lo < 0.5 < hi < 1.0
+
+
 def test_settled_rule():
     # |last - first| <= max(0.25 Hz, 20% of the mean)
     assert settled(1.0, 1.2, 1.1) and not settled(1.0, 1.3, 1.1)
