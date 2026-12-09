@@ -3267,8 +3267,8 @@
     }
   },
   "quantum": {
-    "title": "Kuantum Kasası",
-    "lede": "Cüzdanını kuantum bilgisayarlara karşı koru. $FLYAI, ETH, USDG, hisse tokenları ya da herhangi bir tokenı kuantum sonrası bir anahtarın arkasına kilitle: bir şeyi çıkarmak için cüzdanın ve kuantum bilgisayarların kıramadığı bilinen bir imza gerekir.",
+    "title": "Kuantum Hesabı ve Kasası",
+    "lede": "Token ve NFT'lerini ikinci, kuantum sonrası bir anahtarın arkasında tut: bir şeyi hareket ettirmek cüzdanını VE kuantum bilgisayarların kırabildiği bilinmeyen tek kullanımlık bir imzayı ister.",
     "stats": "{wallets} cüzdan tarafından {flyai} $FLYAI kilitlendi",
     "how": {
       "1t": "1. Kuantum ifadeni oluştur",
@@ -3464,6 +3464,75 @@
       "show": "24 kelimemi göster",
       "wrote": "Yazdım",
       "shown": "Kelimeleri sırayla yaz, sonra onayla."
+    },
+    "acct": {
+      "title": "Kuantum Hesabın",
+      "lede": "Robinhood Chain'de sana ait bir cüzdan: her işlem iki anahtar ister, cüzdanın VE 24 kelimenden gelen kuantum sonrası tek kullanımlık bir anahtar. Cüzdanının anahtarını çalan biri yine de hiçbir şeyi hareket ettiremez.",
+      "does": {
+        "1": "Her token, ETH veya NFT doğrudan adresine gelir. Yatırma adımı yok.",
+        "2": "Buradan gönder, takas et ve NFT taşı: tek imza, tek işlem.",
+        "3": "Kelimelerini mi kaybettin? Cüzdanın 30 gün sonra yenilerini koyabilir, mevcut kelimelerin bunu durdurabilir."
+      },
+      "address": "Adresi (oluşturmadan önce de çalışır):",
+      "create": {
+        "saved": "Bu cihazdaki Kuantum Kasanla aynı 24 kelimeyi kullanır. Oluşturmak için şifreni gir.",
+        "cta": "Kuantum Hesabımı oluştur",
+        "new": "Önce 24 kelimen: yeni kelimeler ya da zaten sahip oldukların (bir Kuantum Kasası'nın kelimeleri de olur).",
+        "pass": "Bir şifre seç. Kelimelerin, bir şey gönderilmeden önce bu cihazda bu şifreyle kilitli saklanır."
+      },
+      "gas": "Her işlemi cüzdanın gönderir, ağ ücretini de o öder (Robinhood Chain'de birkaç sentlik ETH).",
+      "tab": {
+        "home": "Hesap",
+        "send": "Gönder",
+        "swap": "Takas",
+        "nfts": "NFT'ler",
+        "safety": "Güvenlik"
+      },
+      "receive": "Robinhood Chain'de bu adrese token, ETH veya NFT gönder. Doğrudan hesabına gelir.",
+      "copy": "Adresi kopyala",
+      "copied": "Adres kopyalandı.",
+      "explorer": "Explorer'da",
+      "network": "Yalnızca Robinhood Chain: bu adrese başka zincirlerden gönderme.",
+      "send": {
+        "cta": "Gönder"
+      },
+      "swap": {
+        "lede": "Hesabının içinde Relay ile takas et. Rota imzalamadan önce kontrol edilir ve tek işlemde çalışır.",
+        "quote": "Fiyat al",
+        "cta": "Takas et",
+        "same": "İki farklı token seç.",
+        "moved": "Fiyat değişti: şimdi {now} alırsın. Yeni fiyat al."
+      },
+      "nfts": {
+        "lede": "Hesabındaki NFT'ler. Birini göndermek, her şey gibi cüzdanını ve tek kullanımlık anahtarını ister.",
+        "none": "Henüz NFT yok. Burada saklamak için hesabının adresine bir tane gönder."
+      },
+      "safety": {
+        "lede": "Hesabının anahtarları 24 kelimenden gelir. Onları yaz ve çevrimdışı sakla: onlar ve cüzdanınla hesabını her cihazdan kullanabilirsin."
+      },
+      "recovery": {
+        "pendingTitle": "Hesabında bekleyen bir kurtarma var",
+        "confirm": "Yeni kelimelerle 30 günlük bir kurtarma başlatılsın mı? Bitene kadar hesabın bir şey gönderemez, mevcut kelimelerin onu iptal edebilir.",
+        "resendCancels": "Bu anahtar için imzalı bir işlem bekliyor: önce onu tekrar gönder."
+      },
+      "confirm": "Kuantum sonrası anahtar #{n} ile imzala: {what}\n\nHer anahtar bir kez imzalar. Bundan sonra, bu anahtarla sonraki bir saat boyunca, cihazlarının herhangi birinden yalnızca bu işlem gönderilebilir. Devam edilsin mi?",
+      "toAcct": "Kuantum Hesabım",
+      "vaultHeading": "Kuantum Kasası",
+      "viewTx": "İşlemi gör",
+      "err": {
+        "notOwner": "Bunu yalnızca hesabın sahibi olan cüzdan yapabilir.",
+        "noRecovery": "Bekleyen bir kurtarma yok.",
+        "outOfGas": "Bu çağrılar için gaz yetmedi. Tekrar dene; cüzdanın daha fazla tahmin eder.",
+        "phraseWrong": "Bu kelimeler hesabının şu anki anahtarı değil.",
+        "callsFailed": "İşlem geçti ama çağrıları başarısız oldu, hiçbir şey hareket etmedi. Tek kullanımlık anahtarın ilerledi: tekrar deneyebilirsin.",
+        "late": "İmza 1 saatlik süresinden sonra geldi, hiçbir şey çalışmadı. Tek kullanımlık anahtarın ilerledi: tekrar deneyebilirsin.",
+        "digest": "Hesap bu sayfadan farklı bir mesaj hesaplıyor. Hiçbir şey imzalanmadı."
+      },
+      "done": {
+        "created": "Kuantum Hesabın hazır. Adresine dilediğini gönder.",
+        "sent": "Kuantum Hesabından gönderildi.",
+        "swapped": "Kuantum Hesabının içinde takas edildi."
+      }
     }
   }
 }

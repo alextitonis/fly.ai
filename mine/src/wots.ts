@@ -71,3 +71,29 @@ export function cancelDigest(a: { chainId: number; vault: string; owner: string;
   return hex(k(cat([tag("QuantumVault.cancelRecovery"), word(a.chainId), word(a.vault), word(a.owner), word(a.index), bytes(a.key),
     word(a.deadline), bytes(a.nextKey)])));
 }
+
+// ---- Quantum Accounts (2026-12-09, flytrade/QUANTUM-ACCOUNT-PLAN.md, contracts/src/QuantumAccount.sol) ----
+// The account is both verifier and owner in its key context: keyContext(chainId, account, account, index).
+
+const pad32 = (b: Uint8Array) => cat([b, new Uint8Array((32 - (b.length % 32)) % 32)]);
+/** abi.encode of a (address to, uint256 value, bytes data)[] body: length, offsets, then each element. */
+function callsBody(calls: { to: string; value: bigint; data: string }[]): Uint8Array {
+  const elems = calls.map((c) => { const d = bytes(c.data || "0x"); return cat([word(c.to), word(c.value), word(96), word(d.length), pad32(d)]); });
+  let off = 32 * calls.length;
+  const offsets = elems.map((e) => { const o = word(off); off += e.length; return o; });
+  return cat([word(calls.length), ...offsets, ...elems]);
+}
+/** keccak256(abi.encode(calls)), as QuantumAccount computes it. */
+export const callsHash = (calls: { to: string; value: bigint; data: string }[]) => k(cat([word(32), callsBody(calls)]));
+
+/** QuantumAccount.executeDigest: keccak256(abi.encode(EXECUTE, chainid, this, this, index, key, callsHash, deadline, nextKey)) */
+export function executeDigest(a: { chainId: number; account: string; index: bigint; key: string;
+  calls: { to: string; value: bigint; data: string }[]; deadline: bigint; nextKey: string }): string {
+  return hex(k(cat([tag("QuantumAccount.execute"), word(a.chainId), word(a.account), word(a.account), word(a.index), bytes(a.key),
+    callsHash(a.calls), word(a.deadline), bytes(a.nextKey)])));
+}
+/** QuantumAccount.cancelDigest: keccak256(abi.encode(CANCEL, chainid, this, this, index, key, deadline, nextKey)) */
+export function accountCancelDigest(a: { chainId: number; account: string; index: bigint; key: string; deadline: bigint; nextKey: string }): string {
+  return hex(k(cat([tag("QuantumAccount.cancelRecovery"), word(a.chainId), word(a.account), word(a.account), word(a.index), bytes(a.key),
+    word(a.deadline), bytes(a.nextKey)])));
+}

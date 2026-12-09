@@ -3345,8 +3345,8 @@
     }
   },
   "quantum": {
-    "title": "Quantum Vault",
-    "lede": "Secure your wallet against quantum computers. Lock $FLYAI, ETH, USDG, stock tokens or any token behind a post-quantum key: getting anything out needs your wallet and a signature that quantum computers aren't known to break.",
+    "title": "Quantum Account & Vault",
+    "lede": "Keep your tokens and NFTs behind a second, post-quantum key: moving anything needs your wallet AND a one-time signature that quantum computers aren't known to break.",
     "stats": "{flyai} $FLYAI locked by {wallets} wallets",
     "how": {
       "1t": "1. Make your quantum phrase",
@@ -3542,6 +3542,75 @@
       "show": "Show my 24 words",
       "wrote": "I wrote them down",
       "shown": "Write the words down in order, then confirm."
+    },
+    "acct": {
+      "title": "Your Quantum Account",
+      "lede": "A wallet of your own on Robinhood Chain where every transaction needs two keys: your wallet AND a post-quantum one-time key from your 24 words. Someone who steals your wallet's key still can't move anything.",
+      "does": {
+        "1": "Receive any token, ETH or NFT straight to its address. No deposit step.",
+        "2": "Send, swap and move NFTs from it: one signature, one transaction.",
+        "3": "Lost your words? Your wallet can set new ones after 30 days, and your old words can stop it."
+      },
+      "address": "Its address (works already, before you create it):",
+      "create": {
+        "saved": "It uses the same 24 words as your Quantum Vault on this device. Enter your passcode to create it.",
+        "cta": "Create my Quantum Account",
+        "new": "First, your 24 words: new ones, or ones you already have (the same words as a Quantum Vault work).",
+        "pass": "Pick a passcode. Your words are kept on this device, locked with it, before anything is sent."
+      },
+      "gas": "Your wallet sends each transaction, so it pays the network fee (a few cents of ETH on Robinhood Chain).",
+      "tab": {
+        "home": "Account",
+        "send": "Send",
+        "swap": "Swap",
+        "nfts": "NFTs",
+        "safety": "Safety"
+      },
+      "receive": "Send anything to this address on Robinhood Chain: tokens, ETH or NFTs. It lands in your account directly.",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "explorer": "On the explorer",
+      "network": "Robinhood Chain only: don't send from other chains to this address.",
+      "send": {
+        "cta": "Send"
+      },
+      "swap": {
+        "lede": "Swap inside your account through Relay. The route is checked before you sign, and runs as one transaction.",
+        "quote": "Get a price",
+        "cta": "Swap",
+        "same": "Pick two different tokens.",
+        "moved": "The price moved: you'd now get {now}. Get a new price."
+      },
+      "nfts": {
+        "lede": "NFTs held by your account. Sending one takes your wallet and your one-time key, like everything else.",
+        "none": "No NFTs here yet. Send one to your account's address to keep it here."
+      },
+      "safety": {
+        "lede": "Your account's keys come from your 24 words. Write them down and keep them offline: with them and your wallet you can use your account from any device."
+      },
+      "recovery": {
+        "pendingTitle": "A recovery is waiting on your account",
+        "confirm": "Start a 30-day recovery with new words? Your account can't send anything until it finishes, and your current words can cancel it.",
+        "resendCancels": "A signed transaction is waiting for this key: send it again first."
+      },
+      "confirm": "Sign with post-quantum key #{n}: {what}\n\nEach key signs once. After this, only this exact transaction can be sent with this key, from any of your devices, for the next hour. Continue?",
+      "toAcct": "My Quantum Account",
+      "vaultHeading": "Quantum Vault",
+      "viewTx": "View transaction",
+      "err": {
+        "notOwner": "Only the account's owner wallet can do this.",
+        "noRecovery": "No recovery is waiting.",
+        "outOfGas": "Not enough gas for these calls. Try again; your wallet will estimate more.",
+        "phraseWrong": "These words aren't your account's current key.",
+        "callsFailed": "The transaction went through but its calls failed, so nothing moved. Your one-time key moved on: you can try again.",
+        "late": "The signature arrived after its 1-hour deadline, so nothing ran. Your one-time key moved on: you can try again.",
+        "digest": "The account computes a different message than this page. Nothing was signed."
+      },
+      "done": {
+        "created": "Your Quantum Account is ready. Send anything to its address.",
+        "sent": "Sent from your Quantum Account.",
+        "swapped": "Swapped inside your Quantum Account."
+      }
     }
   }
 }

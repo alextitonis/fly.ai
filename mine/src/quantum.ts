@@ -26,7 +26,7 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import type { Pg } from "./pg.ts";
 import type { Log as RawLog } from "./gta.ts";
 import { selector } from "./staking.ts";
-import { cancelDigest, keyContext, verifyKeyHash, withdrawDigest } from "./wots.ts";
+import { cancelDigest, keyContext, verifyKeyHash, withdrawDigest, accountCancelDigest, executeDigest } from "./wots.ts";
 import { canonicalMessage, walletSet } from "./bundlecheck.ts";
 
 export const ALG = "ML-DSA-65";
@@ -129,6 +129,8 @@ export function createQuantum(d: {
   /** the Quantum Vault, to check a waiting signature before it is stored: its address, chain id and an owner's
    *  current one-time key on chain (QuantumVault.accounts) */
   vault?: { address: string; chainId: number; account(owner: string): Promise<{ key: string; index: bigint }> } | null;
+  /** Quantum Accounts (2026-12-09): the owner's account address (CREATE2, from the factory) and its current key */
+  accounts?: { chainId: number; state(owner: string): Promise<{ account: string; exists: boolean; key: string; index: bigint }> } | null;
   /** RecoveryStarted on the Quantum Vault: a bell notice to the owner (review 2026-12-05). */
   recoveries?: { vault: string; fromBlock: number; head(): Promise<number>; logs(from: number, to: number): Promise<RawLog[]> } | null;
   now?: () => number;
@@ -295,6 +297,7 @@ export function createQuantum(d: {
   const isB32 = (v: any) => typeof v === "string" && /^0x[0-9a-fA-F]{64}$/.test(v);
   /** null = genuine for this owner's current key; else why not */
   async function checkRecord(owner: string, idx: bigint, key: string, fn: string, args: any): Promise<string | null> {
+    if (fn === "execute" || fn === "accountCancel") return checkAccountRecord(owner, idx, key, fn, args);
     if (!d.vault) return "the vault isn't set up here";
     const cur = await d.vault.account(owner);
     if (cur.index !== idx || cur.key.toLowerCase() !== key) return "not the vault's current key";
@@ -319,6 +322,35 @@ export function createQuantum(d: {
     } catch { return "bad call"; }
   }
 
+  /** The same check for a Quantum Account's signed execute / cancelRecovery: the owner's account, its current key,
+   *  the account's own digest (args = [calls, deadline, sig, nextKey] or [deadline, sig, nextKey]). */
+  async function checkAccountRecord(owner: string, idx: bigint, key: string, fn: string, args: any): Promise<string | null> {
+    if (!d.accounts) return "accounts aren't set up here";
+    const st = await d.accounts.state(owner);
+    if (!st.exists || st.index !== idx || st.key.toLowerCase() !== key) return "not the account's current key";
+    const c = d.accounts.chainId;
+    try {
+      let digest: string, sig: string[];
+      if (fn === "execute") {
+        const [calls, dl, s, next] = args;
+        if (!Array.isArray(calls) || calls.length < 1 || calls.length > 16 || !isB32(next)) return "bad call";
+        const norm = calls.map((x: any) => {
+          if (!x || !isAddr(x.to) || typeof x.data !== "string" || !/^0x([0-9a-fA-F]{2})*$/.test(x.data)) throw new Error("bad call");
+          return { to: x.to, value: big(x.value ?? 0), data: x.data };
+        });
+        digest = executeDigest({ chainId: c, account: st.account, index: idx, key, calls: norm, deadline: big(dl), nextKey: next });
+        sig = s;
+      } else {
+        const [dl, s, next] = args;
+        if (!isB32(next)) return "bad call";
+        digest = accountCancelDigest({ chainId: c, account: st.account, index: idx, key, deadline: big(dl), nextKey: next });
+        sig = s;
+      }
+      if (!Array.isArray(sig) || sig.length !== 67 || !sig.every(isB32)) return "bad signature";
+      return verifyKeyHash(keyContext(c, st.account, st.account, idx), digest, sig) === key ? null : "the signature doesn't match the key";
+    } catch { return "bad call"; }
+  }
+
   async function pendingRoute(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     if (url.pathname !== "/api/qvault/pending") return false;
     const who = d.session ? await d.session(req) : null;
@@ -337,11 +369,12 @@ export function createQuantum(d: {
     if (req.method !== "POST" || !d.readJson) return false;
     const body = await d.readJson(req);
     const idx = String(body?.index ?? ""), key = String(body?.key ?? "").toLowerCase(), fn = String(body?.fn ?? "");
-    if (!/^\d{1,19}$/.test(idx) || !/^0x[0-9a-f]{64}$/.test(key) || (fn !== "withdraw" && fn !== "cancelRecovery")) {
+    if (!/^\d{1,19}$/.test(idx) || !/^0x[0-9a-f]{64}$/.test(key) || !["withdraw", "cancelRecovery", "execute", "accountCancel"].includes(fn)) {
       d.send(res, 400, { error: "index, key and fn" }); return true;
     }
     const args = JSON.stringify(body?.args ?? null);
-    if (args.length > 12_000) { d.send(res, 400, { error: "too big" }); return true; }
+    // an account's swap carries Relay's calldata: more room than a vault withdrawal
+    if (args.length > 64_000) { d.send(res, 400, { error: "too big" }); return true; }
     const why = await checkRecord(owner, BigInt(idx), key, fn, body?.args).catch(() => "couldn't read the vault");
     if (why) { d.send(res, why === "couldn't read the vault" ? 503 : 400, { error: why }); return true; }
     const n = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ?",

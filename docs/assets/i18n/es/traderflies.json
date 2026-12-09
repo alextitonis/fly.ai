@@ -3345,8 +3345,8 @@
     }
   },
   "quantum": {
-    "title": "Bóveda Cuántica",
-    "lede": "Protege tu wallet frente a los ordenadores cuánticos. Bloquea $FLYAI, ETH, USDG, tokens de acciones o cualquier token tras una clave poscuántica: para sacar algo hace falta tu wallet y una firma que los ordenadores cuánticos no saben romper.",
+    "title": "Cuenta y Bóveda Cuántica",
+    "lede": "Guarda tus tokens y NFTs tras una segunda clave poscuántica: mover cualquier cosa requiere tu wallet Y una firma de un solo uso que los ordenadores cuánticos no saben romper.",
     "stats": "{flyai} $FLYAI bloqueados por {wallets} wallets",
     "how": {
       "1t": "1. Crea tu frase cuántica",
@@ -3542,6 +3542,75 @@
       "show": "Mostrar mis 24 palabras",
       "wrote": "Ya las anoté",
       "shown": "Anota las palabras en orden y luego confirma."
+    },
+    "acct": {
+      "title": "Tu Cuenta Cuántica",
+      "lede": "Una wallet propia en Robinhood Chain donde cada transacción necesita dos claves: tu wallet Y una clave poscuántica de un solo uso de tus 24 palabras. Quien robe la clave de tu wallet aún no puede mover nada.",
+      "does": {
+        "1": "Recibe cualquier token, ETH o NFT directamente en su dirección. Sin paso de depósito.",
+        "2": "Envía, intercambia y mueve NFTs desde ella: una firma, una transacción.",
+        "3": "¿Perdiste tus palabras? Tu wallet puede poner unas nuevas tras 30 días, y tus palabras actuales pueden detenerlo."
+      },
+      "address": "Su dirección (ya funciona, antes de crearla):",
+      "create": {
+        "saved": "Usa las mismas 24 palabras que tu Bóveda Cuántica en este dispositivo. Introduce tu código para crearla.",
+        "cta": "Crear mi Cuenta Cuántica",
+        "new": "Primero, tus 24 palabras: nuevas, o unas que ya tengas (sirven las mismas de un Bóveda Cuántica).",
+        "pass": "Elige un código. Tus palabras se guardan en este dispositivo, cifradas con él, antes de enviar nada."
+      },
+      "gas": "Tu wallet envía cada transacción, así que paga la comisión de red (unos céntimos de ETH en Robinhood Chain).",
+      "tab": {
+        "home": "Cuenta",
+        "send": "Enviar",
+        "swap": "Intercambiar",
+        "nfts": "NFTs",
+        "safety": "Seguridad"
+      },
+      "receive": "Envía lo que quieras a esta dirección en Robinhood Chain: tokens, ETH o NFTs. Llega directamente a tu cuenta.",
+      "copy": "Copiar dirección",
+      "copied": "Dirección copiada.",
+      "explorer": "En el explorador",
+      "network": "Solo Robinhood Chain: no envíes a esta dirección desde otras cadenas.",
+      "send": {
+        "cta": "Enviar"
+      },
+      "swap": {
+        "lede": "Intercambia dentro de tu cuenta a través de Relay. La ruta se revisa antes de firmar y se ejecuta en una sola transacción.",
+        "quote": "Ver precio",
+        "cta": "Intercambiar",
+        "same": "Elige dos tokens distintos.",
+        "moved": "El precio cambió: ahora recibirías {now}. Pide un precio nuevo."
+      },
+      "nfts": {
+        "lede": "NFTs que guarda tu cuenta. Enviar uno requiere tu wallet y tu clave de un solo uso, como todo lo demás.",
+        "none": "Aún no hay NFTs. Envía uno a la dirección de tu cuenta para guardarlo aquí."
+      },
+      "safety": {
+        "lede": "Las claves de tu cuenta salen de tus 24 palabras. Escríbelas y guárdalas sin conexión: con ellas y tu wallet puedes usar tu cuenta desde cualquier dispositivo."
+      },
+      "recovery": {
+        "pendingTitle": "Hay una recuperación pendiente en tu cuenta",
+        "confirm": "¿Iniciar una recuperación de 30 días con palabras nuevas? Tu cuenta no puede enviar nada hasta que termine, y tus palabras actuales pueden cancelarla.",
+        "resendCancels": "Hay una transacción firmada esperando para esta clave: envíala de nuevo primero."
+      },
+      "confirm": "Firmar con la clave poscuántica #{n}: {what}\n\nCada clave firma una vez. Después, solo esta transacción exacta puede enviarse con esta clave, desde cualquiera de tus dispositivos, durante la próxima hora. ¿Continuar?",
+      "toAcct": "Mi Cuenta Cuántica",
+      "vaultHeading": "Bóveda Cuántica",
+      "viewTx": "Ver transacción",
+      "err": {
+        "notOwner": "Solo la wallet dueña de la cuenta puede hacer esto.",
+        "noRecovery": "No hay ninguna recuperación pendiente.",
+        "outOfGas": "No hay gas suficiente para estas llamadas. Inténtalo de nuevo; tu wallet estimará más.",
+        "phraseWrong": "Estas palabras no son la clave actual de tu cuenta.",
+        "callsFailed": "La transacción entró pero sus llamadas fallaron, así que no se movió nada. Tu clave de un solo uso avanzó: puedes intentarlo de nuevo.",
+        "late": "La firma llegó después de su plazo de 1 hora, así que no se ejecutó nada. Tu clave de un solo uso avanzó: puedes intentarlo de nuevo.",
+        "digest": "La cuenta calcula un mensaje distinto al de esta página. No se firmó nada."
+      },
+      "done": {
+        "created": "Tu Cuenta Cuántica está lista. Envía lo que quieras a su dirección.",
+        "sent": "Enviado desde tu Cuenta Cuántica.",
+        "swapped": "Intercambio hecho dentro de tu Cuenta Cuántica."
+      }
     }
   }
 }

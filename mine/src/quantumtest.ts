@@ -8,7 +8,7 @@ import type { ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { ALG, RECOVERY_STARTED, createQuantum, dayText, flyKeys, leafHash, merkle, message, postData, rootFromProof, tradeLine, verifyMessage } from "./quantum.ts";
 import { registration } from "./agents.ts";
-import { cancelDigest, digits, keyContext, withdrawDigest } from "./wots.ts";
+import { accountCancelDigest, cancelDigest, digits, executeDigest, keyContext, withdrawDigest } from "./wots.ts";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { startPg } from "./pgtest.ts";
 import { checkBundle, walletSetHash } from "./bundlecheck.ts";
@@ -269,6 +269,36 @@ try {
   check("bad input: 400", (await call("POST", "/api/qvault/pending", { index: "x", key: KEY, fn: "withdraw", args: [] }))!.status === 400);
   readFails = true;
   check("the vault can't be read: 503, nothing stored", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(10n) }))!.status === 503);
+
+  readFails = false;
+
+  // Quantum Accounts (2026-12-09): the same store for an account's signed execute / cancel, checked against the
+  // owner's account and ITS current key (key context: the account is both verifier and owner)
+  const ACC = "0x00000000000000000000000000000000000000c9";
+  const aKeyOf = (i: bigint) => { const ctx = keyContext(4663, ACC, ACC, i); const e = new Uint8Array(67 * 32);
+    for (let j = 0; j < 67; j++) e.set(walkC(ctx, j, chainStart(i, j), 0, 15), j * 32); return hex(keccak_256(e)); };
+  const aSign = (i: bigint, digest: string) => { const ctx = keyContext(4663, ACC, ACC, i);
+    return digits(digest).map((dg, j) => hex(walkC(ctx, j, chainStart(i, j), 0, dg))); };
+  const AIDX = 2n, AKEY = aKeyOf(AIDX), ANEXT = aKeyOf(AIDX + 1n);
+  const accounts = { chainId: 4663, state: async (o: string) => (o === ME
+    ? { account: ACC, exists: true, key: AKEY, index: AIDX } : { account: ACC, exists: false, key: `0x${"0".repeat(64)}`, index: 0n }) };
+  const q8 = createQuantum({ pg, send, secret: null, vault, accounts, session: async () => (who ? { wallet: who } : null), readJson: async () => body });
+  const call8 = async (b: unknown) => { body = b; await q8.route({ method: "POST" } as any, {} as any, new URL("https://x/api/qvault/pending")); return out; };
+  const calls = [{ to: "0x00000000000000000000000000000000000000aa", value: { $b: "0" }, data: `0xa9059cbb${"0".repeat(62)}bb${"0".repeat(63)}5` }];
+  const eDig = executeDigest({ chainId: 4663, account: ACC, index: AIDX, key: AKEY, calls: calls.map((c) => ({ ...c, value: 0n })), deadline: 777n, nextKey: ANEXT });
+  const exec = { index: "2", key: AKEY, fn: "execute", args: [calls, { $b: "777" }, aSign(AIDX, eDig), ANEXT] };
+  who = ME;
+  check("account: a genuine signed execute for its current key is kept", (await call8(exec)).status === 200, JSON.stringify(out.body));
+  const changed = { ...exec, args: [[{ ...calls[0], data: calls[0].data.slice(0, -1) + "6" }], ...exec.args.slice(1)] };
+  check("account: the calls changed, the signature not: refused", (await call8(changed)).status === 400, JSON.stringify(out.body));
+  check("account: signed under the vault's context instead: refused",
+    (await call8({ ...exec, args: [calls, { $b: "777" }, signW(AIDX, eDig), ANEXT] })).status === 400);
+  const cDig = accountCancelDigest({ chainId: 4663, account: ACC, index: AIDX, key: AKEY, deadline: 55n, nextKey: ANEXT });
+  check("account: a genuine cancel is kept", (await call8({ index: "2", key: AKEY, fn: "accountCancel", args: [{ $b: "55" }, aSign(AIDX, cDig), ANEXT] })).status === 200);
+  who = "0x00000000000000000000000000000000000000e2";
+  check("account: another wallet (no account) can't store it", (await call8(exec)).status === 400);
+  who = ME;
+  check("account: read back by index and key", (await call("GET", `/api/qvault/pending?index=2&key=${AKEY}`))!.body.pending.length === 2);
 
   const off = createQuantum({ pg, send, secret: null });
   check("without the secret: off", (await off.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/1/quantum"))) && out.status === 503

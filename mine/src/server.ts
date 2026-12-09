@@ -4911,6 +4911,8 @@ if (USER) dcLink.start();
 const LOGROOTS = /^0x[0-9a-fA-F]{40}$/.test(process.env.LOGROOTS_CONTRACT ?? "") ? process.env.LOGROOTS_CONTRACT! : null;
 const QVAULT = /^0x[0-9a-fA-F]{40}$/.test(process.env.QVAULT_CONTRACT ?? "") ? process.env.QVAULT_CONTRACT!.toLowerCase() : null;
 const qChain = robinhoodChain(CLAIMS.rpc, null);
+/** QuantumAccountFactory on Robinhood Chain (deployed 2026-12-09, flytrade/QUANTUM-ACCOUNT-PLAN.md) */
+const QACCOUNT_FACTORY = "0x29eb567e01fA5b0b769a350a89ed1203dE552B99";
 // LINE_V2_FROM=YYYY-MM-DD: from that UTC day on, fly log lines also name chain and token (ERC-8547). Set it to the first
 // full day after the vaults deploy that records them, so no line of that day is missing its token.
 const LINE_V2_FROM = (() => { const t = Date.parse(`${process.env.LINE_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
@@ -4943,6 +4945,19 @@ const quantum = createQuantum({
     if (typeof r.result !== "string" || r.result.length < 2 + 64 * 2) throw new Error("accounts read failed");
     return { key: `0x${r.result.slice(2, 66)}`, index: BigInt(`0x${r.result.slice(66, 130)}`) };
   } } : null,
+  // Quantum Accounts (2026-12-09): the owner's account (CREATE2 from QuantumAccountFactory) and its current key
+  accounts: { chainId: 4663, state: async (owner: string) => {
+    const call = async (to: string, data: string) => {
+      const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] });
+      if (typeof r.result !== "string" || r.result.length < 66) throw new Error("account read failed");
+      return r.result as string;
+    };
+    const account = `0x${(await call(QACCOUNT_FACTORY, `${selector("accountOf(address)")}${owner.slice(2).toLowerCase().padStart(64, "0")}`)).slice(-40)}`;
+    const code = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getCode", params: [account, "latest"] });
+    if (typeof code.result !== "string" || code.result === "0x") return { account, exists: false, key: `0x${"0".repeat(64)}`, index: 0n };
+    const [key, idx] = await Promise.all([call(account, selector("key()")), call(account, selector("index()"))]);
+    return { account, exists: true, key: `0x${key.slice(2, 66)}`, index: BigInt(`0x${idx.slice(2, 66)}`) };
+  } },
   // the recovery alerts start at the vault's deploy block: QVAULT_FROM_BLOCK is required (no scan from block 0)
   recoveries: QVAULT && /^\d+$/.test(process.env.QVAULT_FROM_BLOCK ?? "") ? {
     vault: QVAULT, fromBlock: Number(process.env.QVAULT_FROM_BLOCK), head: () => qChain.head(),
