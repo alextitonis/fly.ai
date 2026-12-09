@@ -138,7 +138,7 @@ def buy(coin: dict, eth_in: float) -> float:
     coin["pool_eth"] += eth_in * (1 - FEE)
     out = coin["pool_tokens"] - k / coin["pool_eth"]
     coin["pool_tokens"] -= out
-  coin["pool_eth"] += eth_in * FEE      # the fee stays in the pool, like sell() keeps it (it used to vanish)
+    coin["pool_eth"] += eth_in * FEE      # the fee stays in the pool, like sell() keeps it (it used to vanish)
     coin["price"] = pool_price(coin)
     return max(0.0, out)
 
