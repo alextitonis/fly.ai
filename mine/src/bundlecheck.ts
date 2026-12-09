@@ -25,7 +25,15 @@ export type Bundle = { fly?: number; agent?: number; day: string; public_key: st
   /** lowercase addresses the logged transactions must involve (not signed: the server's record of the agent) */
   wallets?: string[];
   /** a version 2 message's wallet set, as the agent signed it (its keccak256 is in the message): lowercase, unique, sorted */
-  signed_wallets?: string[] };
+  signed_wallets?: string[];
+  /** a version 3 message's resolutions of earlier days' unsigned wallets (its keccak256 is in the message) */
+  resolutions?: Resolution[] };
+/**
+ * ERC-8547 resolution (2026-12-09, after a LinkedIn review: "disputed" must not be terminal). A later day's signed
+ * message settles a wallet that an earlier day's registry record named but its signed set didn't: "adopt" (it was the
+ * agent's that day: its unlogged actions count as missing) or "disown" (it never was: it leaves that day's comparison).
+ */
+export type Resolution = { day: string; wallet: string; as: "adopt" | "disown" };
 export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number; fraud?: boolean };
 /**
  * A receipt: its status and every address it involves (from, to, log addresses and address-shaped indexed topics), plus
@@ -36,8 +44,11 @@ export type Receipt = { status: "success" | "reverted"; parties: string[]; from?
 /** A tx hash's receipt, or null if not found / unknown (the caller tries every chain). A bare status (an older
  *  lookup) is taken as a receipt with no parties: the wallet check is then skipped for it. */
 export type ReceiptLookup = (hash: string) => Promise<Receipt | "success" | "reverted" | null>;
-/** The checker's version, sent with each verdict (2: checks who a transaction involves; 3: no bare address topics). */
-export const CHECKER_VERSION = 3;
+/** The checker's version, sent with each verdict (2: checks who a transaction involves; 3: no bare address topics;
+ *  4: reads version 3 messages, with resolutions). */
+export const CHECKER_VERSION = 4;
+/** The first checker that reads version 3 messages: an older page rejecting one is excused, not counted wrong. */
+export const CHECKER_READS_V3 = 4;
 
 const bytes = (h: string) => { const s = h.replace(/^0x/, ""); const out = new Uint8Array(s.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16); return out; };
 const hex = (b: Uint8Array) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -91,6 +102,18 @@ export const walletSet = (ws: string[]) => [...new Set(ws.map((w) => String(w).t
 /** keccak256(utf8(W)), W = the wallet set as a JSON array with no whitespace (ERC-8547 version 2 `wallets`). */
 export const walletSetHash = (ws: string[]) => hex(keccak_256(utf8(JSON.stringify(walletSet(ws)))));
 const ADDR = /^0x[0-9a-f]{40}$/;
+/** Resolutions as version 3 signs them: lowercase wallets, sorted by day then wallet, one per (day, wallet). */
+export const resolutionList = (rs: Resolution[]) => [...rs].map((r) => ({ day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as }))
+  .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0));
+/** keccak256(utf8(R)), R = the resolutions as a JSON array of {day, wallet, as}, keys in that order, no whitespace. */
+export const resolutionsHash = (rs: Resolution[]) => hex(keccak_256(utf8(JSON.stringify(resolutionList(rs)))));
+/** Exactly a signed resolution list: 1..64 entries, each an earlier day, a lowercase wallet, adopt|disown; sorted; unique. */
+export const isResolutionList = (rs: unknown, day: string): rs is Resolution[] => Array.isArray(rs) && rs.length > 0 && rs.length <= 64
+  && rs.every((r: any) => r && Object.keys(r).sort().join() === "as,day,wallet" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) && r.day < day
+    && typeof r.wallet === "string" && ADDR.test(r.wallet) && (r.as === "adopt" || r.as === "disown"))
+  // in signing order already (key order doesn't matter: the hash is over resolutionList, which fixes it)
+  && JSON.stringify(rs.map((r: any) => [r.day, r.wallet])) === JSON.stringify(resolutionList(rs as Resolution[]).map((r) => [r.day, r.wallet]))
+  && new Set((rs as Resolution[]).map((r) => `${r.day}:${r.wallet}`)).size === rs.length;
 /** Is this exactly a signed wallet set: 1..64 lowercase addresses, unique, already sorted? */
 export const isWalletSet = (ws: unknown): ws is string[] => Array.isArray(ws) && ws.length > 0 && ws.length <= 64
   && ws.every((w) => typeof w === "string" && ADDR.test(w)) && JSON.stringify(ws) === JSON.stringify(walletSet(ws as string[]));
@@ -100,11 +123,14 @@ export const isWalletSet = (ws: unknown): ws is string[] => Array.isArray(ws) &&
  * (flyai-agent-log SDK): {v, kind "erc8004 trade log", chain, registry, agent, day, trades, root}, so a signature
  * can't be replayed for another agent, registry or chain. Version 2 (ERC-8547, 2026-12-08, after a LinkedIn review: a
  * forged classical signature could shrink the agent file's wallet list) also signs the day's wallet set: "wallets" =
- * walletSetHash(set), after "day". So changing who the agent is takes the post-quantum key.
+ * walletSetHash(set), after "day". So changing who the agent is takes the post-quantum key. Version 3 (12-09) is version 2
+ * plus "resolves" = resolutionsHash(resolutions) after "wallets": a later day settling earlier days' unsigned wallets.
  */
-export function canonicalMessage(b: { fly?: number; agent?: number; day: string; trades: number; root: string; wallets?: string[] | null }): string {
-  const w = b.wallets ? { wallets: walletSetHash(b.wallets) } : {};
-  const v = b.wallets ? 2 : 1;
+export function canonicalMessage(b: { fly?: number; agent?: number; day: string; trades: number; root: string; wallets?: string[] | null;
+  resolutions?: Resolution[] | null }): string {
+  const res = b.wallets && b.resolutions?.length ? { resolves: resolutionsHash(b.resolutions) } : {};
+  const w = b.wallets ? { wallets: walletSetHash(b.wallets), ...res } : {};
+  const v = b.wallets ? (b.resolutions?.length ? 3 : 2) : 1;
   return b.agent != null
     ? JSON.stringify({ v, kind: "erc8004 trade log", chain: AGENT_CHAIN, registry: AGENT_REGISTRY, agent: b.agent, day: b.day, ...w, trades: b.trades, root: b.root })
     : JSON.stringify({ v, kind: "fly.ai trade log", fly: b.fly, day: b.day, ...w, trades: b.trades, root: b.root });
@@ -142,10 +168,13 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
   if ((b.fly == null) === (b.agent == null)) return bad("a bundle is a fly's or an agent's");
   if (!Array.isArray(b.trades) || (b.agent != null && !b.trades.every(lineOk))) return bad("trade lines malformed");
   // version 2 signs the wallet set: the bundle must carry exactly that set (lowercase, unique, sorted), version 1 none
-  const v2 = m?.v === 2;
-  if (v2 && !isWalletSet(b.signed_wallets)) return bad("a version 2 message needs its signed wallet set (lowercase, unique, sorted)");
-  if (!v2 && b.signed_wallets != null) return bad("a signed wallet set comes only with a version 2 message");
-  const canonical = canonicalMessage({ fly: b.fly, agent: b.agent, day: b.day, trades: b.trades.length, root: b.root, wallets: v2 ? b.signed_wallets : null });
+  const v2 = m?.v === 2 || m?.v === 3, v3 = m?.v === 3;
+  if (v2 && !isWalletSet(b.signed_wallets)) return bad("a version 2 or 3 message needs its signed wallet set (lowercase, unique, sorted)");
+  if (!v2 && b.signed_wallets != null) return bad("a signed wallet set comes only with a version 2 or 3 message");
+  if (v3 && !isResolutionList(b.resolutions, b.day)) return bad("a version 3 message needs its resolutions (earlier days, sorted, unique, adopt or disown)");
+  if (!v3 && b.resolutions != null) return bad("resolutions come only with a version 3 message");
+  const canonical = canonicalMessage({ fly: b.fly, agent: b.agent, day: b.day, trades: b.trades.length, root: b.root, wallets: v2 ? b.signed_wallets : null,
+    resolutions: v3 ? b.resolutions : null });
   if (b.message !== canonical || m.root !== b.root) return bad("message isn't the canonical one for this agent, day and log");
   if (merkleRoot(b.trades.map((l) => leaf(utf8(l)))) !== b.root) return bad("trade lines don't hash to the signed root");
   let checked = 0, unverified = 0;

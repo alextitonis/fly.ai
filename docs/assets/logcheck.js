@@ -46,13 +46,20 @@ async function check(log) {
   try { sig = ml_dsa65.verify(unhex(log.signature), utf8(log.message), unhex(log.public_key)); } catch { /* malformed */ }
   add("signature", sig);
   // version 2 (ERC-8547, 2026-12-08) also signs the day's wallet set: "wallets" = keccak256 of the sorted JSON array
-  let v2 = false;
-  try { v2 = JSON.parse(log.message).v === 2; } catch { /* not JSON: the message check fails below */ }
+  // version 3 (12-09) also signs resolutions of earlier days' unsigned wallets: "resolves" = keccak256 of the sorted list
+  let mv = 1;
+  try { mv = JSON.parse(log.message).v; } catch { /* not JSON: the message check fails below */ }
+  const v2 = mv === 2 || mv === 3, v3 = mv === 3;
   const sw = Array.isArray(log.signed_wallets) ? log.signed_wallets : null;
   const setOk = !!sw && sw.length > 0 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
-  const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))) } : {};
-  const v = v2 ? 2 : 1;
-  const canonical = v2 && !setOk ? null : isFly
+  const rs = Array.isArray(log.resolutions)
+    ? log.resolutions.map((r) => ({ day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as }))
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0))
+    : null;
+  const resOk = !v3 || (!!rs && rs.length > 0);
+  const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(v3 && rs ? { resolves: hex(keccak_256(utf8(JSON.stringify(rs)))) } : {}) } : {};
+  const v = v3 ? 3 : v2 ? 2 : 1;
+  const canonical = (v2 && !setOk) || !resOk ? null : isFly
     ? JSON.stringify({ v, kind: "fly.ai trade log", fly: log.fly, day: log.day, ...w, trades: log.trades.length, root: log.root })
     : JSON.stringify({ v, kind: "erc8004 trade log", chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: log.agent, day: log.day, ...w, trades: log.trades.length, root: log.root });
   add("message", log.message === canonical, { who: isFly ? `Trader Fly #${log.fly}` : `ERC-8004 #${log.agent}`, day: log.day, n: String(log.trades.length) });

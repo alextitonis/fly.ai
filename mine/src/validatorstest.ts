@@ -14,7 +14,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
-import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, leafFormatOf, lineOk, merkleRoot, receiptOf, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup } from "./bundlecheck.ts";
+import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -36,12 +36,35 @@ const signDigest = (priv: Uint8Array, digest: string) => {
   return hex(new Uint8Array([...s.subarray(1), 27 + s[0]]));      // r || s || v
 };
 /** What the SDK does: lines -> root -> canonical message -> ML-DSA-65 signature. */
-const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8Array, wallets?: string[]) => {
+const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8Array, wallets?: string[], resolutions?: Resolution[]) => {
   const root = merkleRoot(lines.map((l) => { const d = utf8(l); const b = new Uint8Array(d.length + 1); b.set(d, 1); return keccak_256(b); }));
   const ws = wallets ? walletSet(wallets) : null;     // version 2: the message signs the wallet set (ERC-8547)
-  const message = canonicalMessage({ agent, day, trades: lines.length, root, wallets: ws });
-  return { day, trades: lines, root, message, signature: hex(ml_dsa65.sign(utf8(message), secretKey)), ...(ws ? { wallets: ws } : {}) };
+  const rs = resolutions ? resolutionList(resolutions) : null;     // version 3: and resolutions of earlier days
+  const message = canonicalMessage({ agent, day, trades: lines.length, root, wallets: ws, resolutions: rs });
+  return { day, trades: lines, root, message, signature: hex(ml_dsa65.sign(utf8(message), secretKey)), ...(ws ? { wallets: ws } : {}), ...(rs ? { resolutions: rs } : {}) };
 };
+
+// ---- version 3 messages: resolutions of earlier days' unsigned wallets (ERC-8547, 2026-12-09) ----
+{
+  const K = ml_dsa65.keygen(new Uint8Array(32).fill(4));
+  const WA = "0x00000000000000000000000000000000000000a1", WX = "0x00000000000000000000000000000000000000c3", WY = "0x00000000000000000000000000000000000000b4";
+  const rs: Resolution[] = [{ day: "2026-12-06", wallet: WX.toUpperCase().replace("0X", "0x"), as: "disown" }, { day: "2026-12-05", wallet: WY, as: "adopt" }];
+  const sent = agentDay(701, "2026-12-08", ["2026-12-08T01:00:00.000Z|NVDA|buy|1|10|10|order:1|x"], K.secretKey, [WA], rs);
+  const m = JSON.parse(sent.message);
+  check("v3: resolutions lowercased and sorted by day then wallet; the message signs their hash after the wallet set",
+    m.v === 3 && JSON.stringify(sent.resolutions) === JSON.stringify([{ day: "2026-12-05", wallet: WY, as: "adopt" }, { day: "2026-12-06", wallet: WX, as: "disown" }])
+    && m.resolves === resolutionsHash(rs) && Object.keys(m).join() === "v,kind,chain,registry,agent,day,wallets,resolves,trades,root", sent.message);
+  check("v3: the hash is keccak256 of the JSON array", resolutionsHash(rs) === hex(keccak_256(utf8(JSON.stringify(resolutionList(rs))))));
+  const b = (extra: object) => ({ agent: 701, day: "2026-12-08", public_key: hex(K.publicKey), trades: sent.trades, root: sent.root,
+    message: sent.message, signature: sent.signature, signed_wallets: [WA], ...extra });
+  check("v3: passes with exactly its resolutions", (await checkBundle(b({ resolutions: sent.resolutions }) as any, null)).ok);
+  check("v3: refused without them", !(await checkBundle(b({}) as any, null)).ok);
+  check("v3: refused with one changed (adopt for disown)", !(await checkBundle(b({ resolutions: sent.resolutions!.map((r, i) => (i ? { ...r, as: "adopt" } : r)) }) as any, null)).ok);
+  check("v3: a resolution must name an earlier day", !isResolutionList([{ day: "2026-12-08", wallet: WX, as: "adopt" }], "2026-12-08"));
+  check("v3: unsorted, duplicated or unknown entries are refused", !isResolutionList([...resolutionList(rs)].reverse(), "2026-12-08")
+    && !isResolutionList([{ day: "2026-12-05", wallet: WY, as: "adopt" }, { day: "2026-12-05", wallet: WY, as: "disown" }], "2026-12-08")
+    && !isResolutionList([{ day: "2026-12-05", wallet: WY, as: "keep" }], "2026-12-08"));
+}
 
 // ---- version 2 messages: the signed wallet set (ERC-8547, 2026-12-08) ----
 {
@@ -546,6 +569,41 @@ try {
     check("a wallet only the agent file names: listed in unsignedWallets, its unlogged transfer disputed, not missing",
       JSON.stringify(rep6.completeness?.unsignedWallets) === JSON.stringify([MULTI.toLowerCase()]) && JSON.stringify(rep6.completeness?.disputed) === JSON.stringify([DISPUTED_TX])
       && JSON.stringify(rep6.completeness?.missing) === JSON.stringify([LEFT_OUT]) && rep6.results.completeness === "false", JSON.stringify(rep6.completeness));
+
+    // resolutions (ERC-8547, 12-09): a later signed day settles the disputed wallet by reference, never by editing day D
+    {
+      const real = now;
+      now = (day + 2) * DAY + 3 * 3_600_000;                // the next day, D+1, can be sent now
+      const D1 = dayText(day + 1), l61 = [`${at(day + 1, 4)}|NVDA|buy|1|10|10|order:61|x`];
+      const bad1 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6], [{ day: D, wallet: W6.toLowerCase(), as: "adopt" }]));
+      check("a resolution can't name a wallet the day already signed", bad1.status === 400 && /already in that day's signed set/.test(bad1.body), JSON.stringify(bad1));
+      const bad2 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6], [{ day: dayText(day - 2), wallet: MULTI.toLowerCase(), as: "adopt" }]));
+      check("a resolution must name a day the agent sent", bad2.status === 400 && /sent no log that day/.test(bad2.body), JSON.stringify(bad2));
+      const ok61 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }]));
+      check("a version 3 day adopting the earlier day's unsigned wallet is taken", ok61.status === 200, JSON.stringify(ok61));
+      const repA = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("adopt: the disputed transfer becomes missing, the wallet is no longer unsigned, the report names the resolving day",
+        JSON.stringify(repA.completeness?.missing) === JSON.stringify([DISPUTED_TX, LEFT_OUT].sort()) && repA.completeness?.unsignedWallets === null
+        && repA.completeness?.disputed === null && repA.completeness?.resolved?.[0]?.as === "adopt" && repA.completeness.resolved[0].by === D1
+        && /^0x[0-9a-f]{64}$/.test(repA.completeness.resolved[0].messageHash) && repA.results.completeness === "false", JSON.stringify(repA.completeness));
+      const dvA = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
+      check("the day view shows the same resolution", dvA.completeness?.resolved?.[0]?.wallet === MULTI.toLowerCase() && dvA.completeness.missing === 2, JSON.stringify(dvA.completeness));
+      check("day D's own record is untouched (same message, same leaf)", dvA.message === dv6.message && dvA.leaf === dv6.leaf);
+      const dv61 = (await call2(`/api/validate/agents/601/days/${D1}`, "", {}, "GET")).body;
+      check("the resolving day's bundle carries its resolutions and passes the check", JSON.stringify(dv61.resolutions) === JSON.stringify([{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }])
+        && (await checkBundle(dv61, null)).ok, JSON.stringify(dv61.resolutions));
+      // a later, conflicting resolution doesn't change it: the first one is final
+      now = (day + 3) * DAY + 3 * 3_600_000;
+      const ok62 = await call2("/api/validate/agents/601/days", "", agentDay(601, dayText(day + 2), [`${at(day + 2, 4)}|NVDA|buy|1|10|10|order:62|x`], A6.secretKey,
+        [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
+      const repB = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("the first resolution of a (day, wallet) is final", ok62.status === 200 && repB.completeness?.resolved?.[0]?.as === "adopt" && repB.completeness.resolved[0].by === D1,
+        JSON.stringify({ ok62, r: repB.completeness?.resolved }));
+      // leave 601 as the tests below expect it: only day D (the two later days were only needed for their resolutions)
+      await pg.run("delete from mine.validation_tasks where kind = 'agent' and subject = 601 and day > ?", day);
+      await pg.run("delete from mine.agent_days where agent_id = 601 and day > ?", day);
+      now = real;
+    }
 
     // 603: a second signed log for the same day is proof: the bond goes to the wallet that sent it
     const other = agentDay(603, D, [`${at(day, 6)}|NVDA|buy|9|90|10|order:2|x`], A8.secretKey);
