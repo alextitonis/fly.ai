@@ -256,6 +256,10 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=-1)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=[-1])
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=[brain.n])
 
 
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
