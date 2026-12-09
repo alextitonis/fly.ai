@@ -403,7 +403,7 @@ def decide(portfolio: dict, did: list[dict], drive: dict, prices: dict, mind: di
     if drive["target"]["symbol"] in pools and not launches.live(pools[drive["target"]["symbol"]]):
         drive = {**drive, "target": {**drive["target"], "symbol": None}}        # nobody can buy a dead coin
     pnl = lambda s: held[s]["qty"] * prices[s] - held[s]["cost_eth"]
-               tradeable = {s: h for s, h in held.items() if s not in pools or launches.live(pools[s])}
+    tradeable = {s: h for s, h in held.items() if s not in pools or launches.live(pools[s])}
     # every action it did that can become a trade, in the v1 priority order; pick (v2): {action key: typical z} and the
     # action with the strongest response relative to its typical one wins instead of the first in that order
     zs = {a["key"]: float(a.get("z", 0.0)) for a in did}
