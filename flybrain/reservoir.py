@@ -272,10 +272,15 @@ class Readout:
     @classmethod
     def load(cls, path: str | Path) -> "Readout":
         path = Path(path)
-        if not path.exists() and path.with_suffix(".npz").exists():
+        if not path.exists() and not path.name.endswith(".npz"):
             # np.savez() appends .npz when saving, so a readout saved to
-            # "model" lives at "model.npz": load the file save() wrote.
-            path = path.with_suffix(".npz")
+            # "model" lives at "model.npz" — and one saved to "readout.v2"
+            # lives at "readout.v2.npz". Append the suffix instead of
+            # replacing it: with_suffix("readout.v2") would look for
+            # "readout.npz" and miss the file save() wrote.
+            candidate = path.with_name(path.name + ".npz")
+            if candidate.exists():
+                path = candidate
         d = np.load(path, allow_pickle=False)
         basis = (d["mu"], d["P"], d["sd"])
         b = d["b"]

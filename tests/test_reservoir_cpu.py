@@ -129,6 +129,18 @@ def test_readout_save_load_round_trip_without_suffix(tmp_path):
     assert np.allclose(back.predict(X), r.predict(X))
 
 
+def test_readout_save_load_round_trip_with_dotted_name(tmp_path):
+    # save() appends .npz after the whole dotted name: "readout.v2" lives at
+    # "readout.v2.npz". load() used to replace the suffix instead of
+    # appending, so it looked for "readout.npz" and died FileNotFoundError.
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    r.save(tmp_path / "readout.v2")
+    assert (tmp_path / "readout.v2.npz").exists()
+    back = Readout.load(tmp_path / "readout.v2")
+    assert np.allclose(back.predict(X), r.predict(X))
+
+
 def test_readout_rejects_unknown_kind():
     with pytest.raises(ValueError):
         Readout.fit(np.zeros((10, 2)), np.zeros(10), kind="svm")
