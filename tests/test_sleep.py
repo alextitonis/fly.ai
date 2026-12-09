@@ -64,6 +64,23 @@ def test_memory_samples_contexts_evenly_and_dream():
     assert dream(np.full(10, -1.0))["p_worse"] == 1.0
 
 
+def test_memory_rejects_a_cap_or_hold_out_that_stores_nothing_useful():
+    for cap in (0, -5):
+        with pytest.raises(ValueError, match="cap"):
+            Memory(cap=cap)
+    for hold_out in (-0.5, 1.0, 1.5, float("nan")):
+        with pytest.raises(ValueError, match="hold_out"):
+            Memory(hold_out=hold_out)
+    # the Sleeper forwards memory_cap/hold_out, so it refuses them too
+    with pytest.raises(ValueError, match="cap"):
+        Sleeper(RidgeHeads(1e-2), memory_cap=0)
+    with pytest.raises(ValueError, match="hold_out"):
+        Sleeper(RidgeHeads(1e-2), hold_out=1.5)
+    m = Memory(cap=1, hold_out=0.0)   # smallest legal cap still stores
+    m.add(np.zeros((3, 2)), np.zeros(3), ["a"] * 3)
+    assert m.rows("a") == 1
+
+
 def test_experts_predict_multi_output_and_empty_batches():
     day = _world(seed=1)
     s = Sleeper(RidgeHeads(1e-2), experts=True)

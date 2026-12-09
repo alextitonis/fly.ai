@@ -112,6 +112,11 @@ class Memory:
     context), plus a held-out share per context that is only ever used to check for forgetting."""
 
     def __init__(self, cap: int = 20_000, hold_out: float = 0.1, seed: int = 0):
+        if cap < 1:
+            raise ValueError(f"cap must be >= 1, got {cap!r}: a memory that stores nothing "
+                             "cannot rehearse or check forgetting")
+        if not 0.0 <= hold_out < 1.0:
+            raise ValueError(f"hold_out must be in [0, 1), got {hold_out!r}")
         self.cap, self.hold_out = cap, hold_out
         self.rng = np.random.default_rng(seed)
         self.train: dict = {}      # context -> [X, y, seen]
