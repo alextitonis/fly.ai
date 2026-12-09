@@ -212,6 +212,10 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        if not 0.0 <= self.val_share < 1.0:
+            raise ValueError(f"val_share must be in [0, 1), got {self.val_share!r}")
+        if self.prune_every < 1:
+            raise ValueError(f"prune_every must be >= 1, got {self.prune_every!r}")
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:

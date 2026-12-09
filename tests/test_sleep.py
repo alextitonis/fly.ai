@@ -175,3 +175,14 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+@pytest.mark.parametrize("kwargs", [{"val_share": -0.25}, {"val_share": 1.0}, {"val_share": 1.5},
+                                    {"prune_every": 0}, {"prune_every": -7}])
+def test_sleeper_rejects_a_val_share_or_prune_cadence_that_breaks_the_gate(kwargs):
+    # val_share < 0 made n_val negative: the "held-out" slice was empty, its
+    # metric NaN, and the recent gate accepted anything; val_share >= 1 left
+    # no (or overlapping) training rows. prune_every=0 died on nights % 0.
+    with pytest.raises(ValueError, match="val_share|prune_every"):
+        Sleeper(RidgeHeads(1e-2), **kwargs)
+    Sleeper(RidgeHeads(1e-2), val_share=0.0, prune_every=1)   # the valid edges still construct
