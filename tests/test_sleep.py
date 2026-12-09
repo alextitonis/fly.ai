@@ -175,3 +175,20 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+@pytest.mark.parametrize("kw", [
+    {"rehearsal_ratio": -1.0}, {"rehearsal_ratio": float("nan")}, {"rehearsal_ratio": float("inf")},
+    {"rehearsal_ratio": True}, {"rehearsal_cap": -5}, {"rehearsal_cap": 2.5}, {"rehearsal_cap": True},
+    {"blocks": 0}, {"blocks": 2}, {"blocks": -3}, {"blocks": 2.5}, {"blocks": True},
+])
+def test_sleeper_rejects_rehearsal_and_block_settings_that_silently_disable_them(kw):
+    # rehearsal_ratio < 0 / rehearsal_cap < 0 sampled zero rehearsal rows (the
+    # anti-forgetting rehearsal silently off); NaN/inf ratio crashed every
+    # sleep() in int(); a fractional cap crashed the second night; blocks < 3
+    # made dream() return p_worse=None so the recent gate fell back to a raw
+    # metric comparison with no bootstrap.
+    with pytest.raises(ValueError):
+        Sleeper(RidgeHeads(1e-2), **kw)
+    # deliberate edges still construct: no rehearsal, smallest usable block count
+    Sleeper(RidgeHeads(1e-2), rehearsal_ratio=0.0, rehearsal_cap=0, blocks=3)

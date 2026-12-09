@@ -212,6 +212,23 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        # A negative rehearsal_ratio/cap sampled zero rehearsal rows -- the
+        # anti-forgetting rehearsal silently off, indistinguishable from a
+        # deliberate 0 -- NaN/inf crashed every sleep() in int(), and a
+        # fractional cap crashed the second night. blocks < 3 made dream()
+        # return p_worse=None, so the recent gate silently fell back to a raw
+        # metric comparison with no bootstrap. Refuse all of these up front;
+        # rehearsal_ratio=0 / rehearsal_cap=0 (no rehearsal, deliberately)
+        # and blocks=3 (the smallest count dream() can judge) still construct.
+        ratio = self.rehearsal_ratio
+        if isinstance(ratio, (bool, np.bool_)) or not isinstance(ratio, (int, float, np.integer, np.floating)) \
+                or (isinstance(ratio, (float, np.floating)) and not np.isfinite(ratio)) or ratio < 0:
+            raise ValueError(f"rehearsal_ratio must be finite and >= 0, not {ratio!r}")
+        for name, value, low in (("rehearsal_cap", self.rehearsal_cap, 0), ("blocks", self.blocks, 3)):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)) \
+                    or (isinstance(value, (float, np.floating)) and not float(value).is_integer()) or value < low:
+                raise ValueError(f"{name} must be an integer >= {low}, not {value!r}")
+            setattr(self, name, int(value))
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:
