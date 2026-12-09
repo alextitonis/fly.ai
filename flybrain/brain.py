@@ -212,7 +212,7 @@ class FlyBrain:
             raise ValueError(f"idx out of range for a brain of {self.n} neurons")
         return arr
 
-        def stimulate(self, idx: np.ndarray, amount) -> None:
+    def stimulate(self, idx: np.ndarray, amount) -> None:
         """Add voltage to these neurons right now (before the next step)."""
         self.v[self.xp.asarray(self._check_idx(idx))] += self._amount(amount)
 
