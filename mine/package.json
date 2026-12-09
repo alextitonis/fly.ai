@@ -83,6 +83,7 @@
     "pay:feedrop": "node --disable-warning=ExperimentalWarning scripts/pay-feedrop.ts",
     "fund:month": "node --disable-warning=ExperimentalWarning scripts/fund-month.ts",
     "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts",
+    "test:rpcpool": "node --disable-warning=ExperimentalWarning src/rpcpooltest.ts",
     "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts",
     "test:vaultrecord": "node --disable-warning=ExperimentalWarning src/vaultrecordtest.ts"
   },
