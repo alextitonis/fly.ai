@@ -54,6 +54,7 @@ import { createActivations } from "./activations.ts";
 import { CHAINS as BOX_CHAINS, createBoxPrizes, rpcOn } from "./boxprizes.ts";
 import { createBounties } from "./bounties.ts";
 import { createTeam } from "./team.ts";
+import { createVaultRecord } from "./vaultrecord.ts";
 import { blockscoutTransfers, createDeskChat, TEAM as CHAT_TEAM_WALLETS } from "./deskchat.ts";
 import { buyWeekConfig, createBuyWeek } from "./buyweek.ts";
 import { boxDropConfig, createBoxDrop } from "./boxdrop.ts";
@@ -4296,6 +4297,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     if (p.startsWith("/api/validate/btc") && await btcStamps.route(req, res, url)) return;
     if (await validate.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && p.startsWith("/api/vault/record/")) {
+    if (await vaultRecord.route(req, res, url)) return;
+  }
   if (req.method !== "OPTIONS" && (p === "/api/agents" || p.startsWith("/api/agents/") || p.startsWith("/api/qvault/"))) {
     if (await quantum.route(req, res, url)) return;
     if (await agents.route(req, res, url)) return;
@@ -4733,6 +4737,9 @@ const team = createTeam({
   pg, HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
   admins: (process.env.TEAM_ADMINS ?? "0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea").split(","),
 });
+// Quantum Vault signing records (src/vaultrecord.ts, 2026-12-09): the SDK's sealed record of what a device signed, so a
+// vault restored on another device knows whether its current one-time key is unused (ERC-8553 "Lost signer state")
+const vaultRecord = createVaultRecord({ pg, HttpError, send, readJson: (req) => readJson(req, 100_000), ip: (req) => clientIp(req) });
 // bounties (src/bounties.ts): the team posts them on /bounties, signed-in wallets enter; admins = BOUNTY_ADMINS wallets
 const bounties = createBounties({
   pg, HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,

@@ -83,7 +83,8 @@
     "pay:feedrop": "node --disable-warning=ExperimentalWarning scripts/pay-feedrop.ts",
     "fund:month": "node --disable-warning=ExperimentalWarning scripts/fund-month.ts",
     "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts",
-    "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts"
+    "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts",
+    "test:vaultrecord": "node --disable-warning=ExperimentalWarning src/vaultrecordtest.ts"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "^5.6.1",
