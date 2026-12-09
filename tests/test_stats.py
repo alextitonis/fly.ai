@@ -189,7 +189,7 @@ def test_settled_rule():
 def test_settled_rejects_a_tolerance_that_inverts_the_rule():
     # a negative/NaN tol used to report even identical thirds as not settled,
     # and an infinite tol reported any drift as settled
-    for tol in [(-0.25, 0.2), (0.25, -0.2), (float("nan"), 0.2), (0.25, float("inf")), 0.25, (0.25,)]:
+    for tol in [(-0.25, 0.2), (0.25, -0.2), (float("nan"), 0.2), (0.25, float("inf")), 0.25, (0.25,), "12", b"\x01\x02", (10**400, 0.2)]:
         with pytest.raises(ValueError):
             settled(2.0, 2.0, 2.0, tol=tol)
     assert settled(2.0, 2.0, 2.0, tol=(0.0, 0.0))

@@ -182,11 +182,13 @@ def settled(first, last, mean, tol: tuple[float, float] = SETTLED_TOL):
     entry would report even identical thirds as not settled, an infinite one any drift as settled.
     """
     try:
+        if isinstance(tol, (str, bytes)):
+            raise ValueError
         entries = tuple(tol)
         if any(isinstance(t, bool) for t in entries):
             raise ValueError
         abs_tol, frac_tol = (float(t) for t in entries)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"tol must be an (absolute Hz, fraction of mean) pair, not {tol!r}") from None
     if not (np.isfinite(abs_tol) and np.isfinite(frac_tol)) or abs_tol < 0 or frac_tol < 0:
         raise ValueError(f"tol entries must be finite and >= 0, not {tol!r}")
