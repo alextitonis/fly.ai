@@ -73,7 +73,7 @@ import { createDcLink } from "./dclink.ts";
 import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
 import { createBtcStamps } from "./btcstamps.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
-import { countedTransfers, createValidate, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, transferFlows, type AgentRegistry } from "./validators.ts";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { AGENT_REGISTRY, FLY_CHAIN_RPCS, rpcLookup } from "./bundlecheck.ts";
@@ -5044,9 +5044,9 @@ async function blockAt(ts: number): Promise<number> {
   dayBlocks.set(ts, lo);
   return lo;
 }
-async function walletActivity(wallets: string[], day: number): Promise<{ sent: string[]; contracts: string[] } | null> {
+async function walletActivity(wallets: string[], day: number): Promise<{ sent: string[]; contracts: string[]; flows: { from: string; to: string; tx: string }[] } | null> {
   const from = await blockAt(day * 86_400), to = (await blockAt((day + 1) * 86_400)) - 1;
-  if (to < from) return { sent: [], contracts: [] };
+  if (to < from) return { sent: [], contracts: [], flows: [] };
   // which wallets have code: their own moves can be in transactions others send (ERC-8547). Read at the latest block
   // (public RPCs may not serve old state); the check runs right after the day closes
   const code = await postRpc(CLAIMS.rpc, wallets.map((w, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getCode", params: [w, "latest"] }))).catch(() => null);
@@ -5076,7 +5076,7 @@ async function walletActivity(wallets: string[], day: number): Promise<{ sent: s
     for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
   }
   const sent = countedTransfers(logs, senders, wallets);
-  return sent ? { sent, contracts } : null;
+  return sent ? { sent, contracts, flows: transferFlows(logs).slice(0, 5_000) } : null;
 }
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");

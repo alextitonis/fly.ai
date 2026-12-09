@@ -13,7 +13,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
-import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, transferFlows, type AgentRegistry } from "./validators.ts";
 import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
@@ -43,6 +43,20 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   const message = canonicalMessage({ agent, day, trades: lines.length, root, wallets: ws, resolutions: rs });
   return { day, trades: lines, root, message, signature: hex(ml_dsa65.sign(utf8(message), secretKey)), ...(ws ? { wallets: ws } : {}), ...(rs ? { resolutions: rs } : {}) };
 };
+
+// ---- who moved tokens to whom (a disown is refused for a wallet that traded with the signed set that day) ----
+{
+  const T = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`;
+  const A = "0x00000000000000000000000000000000000000a1", B = "0x00000000000000000000000000000000000000B2";
+  const f = transferFlows([
+    { transactionHash: "0xAA", topics: [T, pad(A), pad(B)], data: "0x01" },
+    { transactionHash: "0xbb", topics: [T, pad(A), pad(B)], data: "0x00" },                 // zero amount: not a move
+    { transactionHash: "0xcc", topics: [T, pad(B), pad(A), "0x07"], data: "0x" },           // an NFT
+    { transactionHash: "0xdd", topics: [T, pad(A)], data: "0x05" },                         // malformed
+  ]);
+  check("transferFlows: non-zero tokens and NFTs, lowercase, malformed and zero dropped",
+    JSON.stringify(f) === JSON.stringify([{ from: A, to: B.toLowerCase(), tx: "0xaa" }, { from: B.toLowerCase(), to: A, tx: "0xcc" }]), JSON.stringify(f));
+}
 
 // ---- version 3 messages: resolutions of earlier days' unsigned wallets (ERC-8547, 2026-12-09) ----
 {
@@ -481,7 +495,8 @@ try {
       } },
       session: async () => signedIn,
       // W6 is signed by 601; MULTI is only in its agent file: its unlogged transfer is "disputed", not "missing"
-      activity: async (ws, _dd) => [...(ws.includes(W6.toLowerCase()) ? [OWN_TX, LEFT_OUT] : []), ...(ws.includes(MULTI.toLowerCase()) ? [DISPUTED_TX] : [])],
+      activity: async (ws, _dd) => ({ sent: [...(ws.includes(W6.toLowerCase()) ? [OWN_TX, LEFT_OUT] : []), ...(ws.includes(MULTI.toLowerCase()) ? [DISPUTED_TX] : [])],
+        contracts: [], flows: [] }),     // no transfers between MULTI and the signed set (a link is set by hand below)
       reputation: "0x8004baa17c55a88189ae136b182e5fda19de9b63", publicUrl: "https://mine.example",
       anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async () => `0x${"0".repeat(64)}`, walletOfValidator: async () => null,
         send: async (to, data) => { feedback.push({ to, data }); return `0x${"8".repeat(64)}`; } },
@@ -579,26 +594,76 @@ try {
       check("a resolution can't name a wallet the day already signed", bad1.status === 400 && /already in that day's signed set/.test(bad1.body), JSON.stringify(bad1));
       const bad2 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6], [{ day: dayText(day - 2), wallet: MULTI.toLowerCase(), as: "adopt" }]));
       check("a resolution must name a day the agent sent", bad2.status === 400 && /sent no log that day/.test(bad2.body), JSON.stringify(bad2));
-      const ok61 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }]));
-      check("a version 3 day adopting the earlier day's unsigned wallet is taken", ok61.status === 200, JSON.stringify(ok61));
+      // disown is admitted only on evidence (ERC-8547, 12-09, LinkedIn review): MULTI was in the agent file when it
+      // registered (after day D), and nothing shows it was added after D, so a disown is refused and MULTI stays disputed
+      const ok61 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
+      const rep0 = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("disown refused when nothing shows the wallet was added after the day; it stays disputed, the refusal is reported",
+        ok61.status === 200 && !rep0.completeness?.resolved && rep0.completeness?.refusedResolutions?.[0]?.as === "disown"
+        && /no look at the agent's wallets/.test(rep0.completeness.refusedResolutions[0].reason) && rep0.completeness.refusedResolutions[0].by === D1
+        && JSON.stringify(rep0.completeness?.disputed) === JSON.stringify([DISPUTED_TX]) && JSON.stringify(rep0.completeness?.unsignedWallets) === JSON.stringify([MULTI.toLowerCase()]),
+        JSON.stringify(rep0.completeness));
+      // a refused disown doesn't block a later adopt
+      now = (day + 3) * DAY + 3 * 3_600_000;
+      const D2 = dayText(day + 2);
+      const ok62 = await call2("/api/validate/agents/601/days", "", agentDay(601, D2, [`${at(day + 2, 4)}|NVDA|buy|1|10|10|order:62|x`], A6.secretKey,
+        [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }]));
+      check("a version 3 day adopting the earlier day's unsigned wallet is taken", ok62.status === 200, JSON.stringify(ok62));
       const repA = JSON.parse((await v2.report("agent", 601, day)).body);
-      check("adopt: the disputed transfer becomes missing, the wallet is no longer unsigned, the report names the resolving day",
+      check("adopt after a refused disown: the disputed transfer becomes missing, the wallet is no longer unsigned, the report names the resolving day",
         JSON.stringify(repA.completeness?.missing) === JSON.stringify([DISPUTED_TX, LEFT_OUT].sort()) && repA.completeness?.unsignedWallets === null
-        && repA.completeness?.disputed === null && repA.completeness?.resolved?.[0]?.as === "adopt" && repA.completeness.resolved[0].by === D1
+        && repA.completeness?.disputed === null && repA.completeness?.resolved?.[0]?.as === "adopt" && repA.completeness.resolved[0].by === D2
         && /^0x[0-9a-f]{64}$/.test(repA.completeness.resolved[0].messageHash) && repA.results.completeness === "false", JSON.stringify(repA.completeness));
       const dvA = (await call2(`/api/validate/agents/601/days/${D}`, "", {}, "GET")).body;
       check("the day view shows the same resolution", dvA.completeness?.resolved?.[0]?.wallet === MULTI.toLowerCase() && dvA.completeness.missing === 2, JSON.stringify(dvA.completeness));
       check("day D's own record is untouched (same message, same leaf)", dvA.message === dv6.message && dvA.leaf === dv6.leaf);
-      const dv61 = (await call2(`/api/validate/agents/601/days/${D1}`, "", {}, "GET")).body;
-      check("the resolving day's bundle carries its resolutions and passes the check", JSON.stringify(dv61.resolutions) === JSON.stringify([{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }])
-        && (await checkBundle(dv61, null)).ok, JSON.stringify(dv61.resolutions));
-      // a later, conflicting resolution doesn't change it: the first one is final
-      now = (day + 3) * DAY + 3 * 3_600_000;
-      const ok62 = await call2("/api/validate/agents/601/days", "", agentDay(601, dayText(day + 2), [`${at(day + 2, 4)}|NVDA|buy|1|10|10|order:62|x`], A6.secretKey,
+      const dv62 = (await call2(`/api/validate/agents/601/days/${D2}`, "", {}, "GET")).body;
+      check("the resolving day's bundle carries its resolutions and passes the check", JSON.stringify(dv62.resolutions) === JSON.stringify([{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }])
+        && (await checkBundle(dv62, null)).ok, JSON.stringify(dv62.resolutions));
+      // a later, conflicting resolution doesn't change it: the first admitted one is final
+      now = (day + 4) * DAY + 3 * 3_600_000;
+      const ok63 = await call2("/api/validate/agents/601/days", "", agentDay(601, dayText(day + 3), [`${at(day + 3, 4)}|NVDA|buy|1|10|10|order:63|x`], A6.secretKey,
         [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
       const repB = JSON.parse((await v2.report("agent", 601, day)).body);
-      check("the first resolution of a (day, wallet) is final", ok62.status === 200 && repB.completeness?.resolved?.[0]?.as === "adopt" && repB.completeness.resolved[0].by === D1,
-        JSON.stringify({ ok62, r: repB.completeness?.resolved }));
+      check("the first admitted resolution of a (day, wallet) is final", ok63.status === 200 && repB.completeness?.resolved?.[0]?.as === "adopt" && repB.completeness.resolved[0].by === D2,
+        JSON.stringify({ ok63, r: repB.completeness?.resolved }));
+
+      // an admissible disown: the server looked during day D and MULTI wasn't listed; it first appeared after D ended,
+      // and it moved no tokens with the signed wallets that day
+      await pg.run("delete from mine.validation_tasks where kind = 'agent' and subject = 601 and day > ?", day);
+      await pg.run("delete from mine.agent_days where agent_id = 601 and day > ?", day);
+      await pg.run("delete from mine.agent_wallet_obs where agent_id = 601");
+      const look = (t: number, ws: string[]) => pg.run("insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (601, ?, ?::text::jsonb, '{}'::jsonb)",
+        new Date(t).toISOString(), JSON.stringify(ws.map((w) => w.toLowerCase())));
+      await look(day * DAY + 3_600_000, [O6, W6]);
+      await look((day + 1) * DAY + 3_600_000, [O6, W6, MULTI]);
+      now = (day + 2) * DAY + 3 * 3_600_000;
+      const ok64 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
+      const repC = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("disown admitted on evidence: added after the day, no transfers with the signed set; its disputed action is dropped",
+        ok64.status === 200 && repC.completeness?.resolved?.[0]?.as === "disown" && !repC.completeness?.refusedResolutions
+        && repC.completeness?.unsignedWallets === null && repC.completeness?.disputed === null
+        && JSON.stringify(repC.completeness?.missing) === JSON.stringify([LEFT_OUT]), JSON.stringify(repC.completeness));
+      // the same disown, if MULTI had moved tokens to or from the signed wallets that day: refused
+      await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{linked_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
+        JSON.stringify({ [MULTI.toLowerCase()]: [DISPUTED_TX] }), day);
+      const repD = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("disown refused: the wallet moved tokens to or from the signed wallets that day",
+        !repD.completeness?.resolved && /moved tokens to or from the signed wallets/.test(repD.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repD.completeness));
+      await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{linked_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
+        JSON.stringify({ [MULTI.toLowerCase()]: [] }), day);
+      // ...and if no look during or after the day shows it was added later: refused
+      await pg.run("delete from mine.agent_wallet_obs where agent_id = 601 and not (wallets @> ?::text::jsonb)", JSON.stringify([MULTI.toLowerCase()]));
+      const repE = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("disown refused: nothing shows the wallet was added after the day",
+        !repE.completeness?.resolved && /no look at the agent's wallets/.test(repE.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repE.completeness));
+      // ...and if a look before the day ended already listed it: refused (the agent had it then)
+      await look(day * DAY + 7_200_000, [O6, W6, MULTI]);
+      const repF = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("disown refused: the wallet was among the agent's wallets by that day's end",
+        !repF.completeness?.resolved && /by that day's end/.test(repF.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repF.completeness));
+      check("the server keeps a look at the agent's records with every day it sends",
+        ((await pg.one<{ n: number }>("select count(*)::int as n from mine.agent_wallet_obs where agent_id = 601"))?.n ?? 0) >= 1);
       // leave 601 as the tests below expect it: only day D (the two later days were only needed for their resolutions)
       await pg.run("delete from mine.validation_tasks where kind = 'agent' and subject = 601 and day > ?", day);
       await pg.run("delete from mine.agent_days where agent_id = 601 and day > ?", day);

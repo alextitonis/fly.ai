@@ -96,6 +96,18 @@ export function countedTransfers(logs: { transactionHash?: string; topics?: stri
   }
   return [...out];
 }
+/** Who moved tokens to whom in these Transfer logs (non-zero amounts, or an NFT): the counterparties a disown is checked
+ *  against (ERC-8547 resolutions, 12-09: a wallet that traded value with the signed set that day can't be disowned). */
+export function transferFlows(logs: { transactionHash?: string; topics?: string[]; data?: string }[]): { from: string; to: string; tx: string }[] {
+  const out: { from: string; to: string; tx: string }[] = [];
+  for (const l of logs) {
+    const t = l.topics ?? [], h = l.transactionHash?.toLowerCase();
+    if (!h || t.length < 3) continue;
+    if (t.length !== 4 && !/[1-9a-f]/i.test((l.data ?? "0x").slice(2))) continue;
+    out.push({ from: `0x${t[1].slice(-40)}`.toLowerCase(), to: `0x${t[2].slice(-40)}`.toLowerCase(), tx: h });
+  }
+  return out;
+}
 /** completeness as stored: checked with the evidence available (older rows have no evidence field and were all available) */
 const completenessChecked = (c: any) => !!c && c.evidence !== "unavailable" && typeof c.missing === "number";
 
@@ -120,7 +132,8 @@ export function reportJson(r: {
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
   completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[];
     removedWallets?: string[] | null; unsignedWallets?: string[] | null; disputed?: string[] | null;
-    resolved?: { wallet: string; as: string; by: string; messageHash: string }[] };
+    resolved?: { wallet: string; as: string; by: string; messageHash: string }[];
+    refusedResolutions?: { wallet: string; as: string; by: string; messageHash: string; reason: string }[] };
   validation: { status: string; reason: string | null };
 }): string {
   const c = r.completeness;
@@ -137,7 +150,10 @@ export function reportJson(r: {
       unsignedWallets: c.unsignedWallets ? sortedUnique(c.unsignedWallets) : null, disputed: c.disputed ? sortedUnique(c.disputed) : null,
       // later signed days that settled an unsigned wallet of this one (only when there are any: older reports keep their bytes)
       ...(c.resolved?.length ? { resolved: [...c.resolved].sort((a, b) => (a.wallet < b.wallet ? -1 : 1))
-        .map((x) => ({ wallet: x.wallet, as: x.as, by: x.by, messageHash: x.messageHash })) } : {}) } : null,
+        .map((x) => ({ wallet: x.wallet, as: x.as, by: x.by, messageHash: x.messageHash })) } : {}),
+      // disowns that weren't admitted (the wallet stays disputed), with why (only when there are any)
+      ...(c.refusedResolutions?.length ? { refusedResolutions: [...c.refusedResolutions].sort((a, b) => (a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : a.by < b.by ? -1 : 1))
+        .map((x) => ({ wallet: x.wallet, as: x.as, by: x.by, messageHash: x.messageHash, reason: x.reason })) } : {}) } : null,
     validation: { status: r.validation.status, reason: r.validation.reason },
   });
 }
@@ -239,7 +255,7 @@ export function createValidate(d: {
   /** the signed-in wallet (evidence reporters get the slashed bond, the owner takes the bond back) */
   session?: (req: IncomingMessage) => Promise<string | null>;
   /** tx hashes of the wallets' own token transfers on Robinhood Chain that day, as countedTransfers decides (null: couldn't tell) */
-  activity?: (wallets: string[], day: number) => Promise<string[] | { sent: string[]; contracts: string[] } | null>;
+  activity?: (wallets: string[], day: number) => Promise<string[] | { sent: string[]; contracts: string[]; flows?: { from: string; to: string; tx: string }[] } | null>;
   /** the ERC-8004 Reputation Registry: marks are written there as giveFeedback by the anchor keeper */
   reputation?: string | null;
   /** the public URL of this server, for the feedback's endpoint */
@@ -481,15 +497,16 @@ export function createValidate(d: {
     // one, so its unlogged actions are "disputed", reported apart, and never make completeness false on their own.
     const signed = b.signed_wallets ? walletSet(b.signed_wallets) : null;
     const unsigned = signed ? wallets.filter((w) => !signed.includes(w)) : null;
-    const read = async (ws: string[]) => {
-      if (!ws.length) return { sent: [] as string[], contracts: [] as string[] };
+    type Got = { sent: string[]; contracts: string[]; flows?: { from: string; to: string; tx: string }[] };
+    const read = async (ws: string[]): Promise<Got | null> => {
+      if (!ws.length) return { sent: [] as string[], contracts: [] as string[], flows: [] };
       const got = await d.activity!(ws, day);
       if (!got) return null;
       return Array.isArray(got) ? { sent: got, contracts: [] as string[] } : got;
     };
     const own = await read(signed ?? wallets);
     // each unsigned wallet on its own, so a later day's resolution (adopt / disown) can settle it alone (ERC-8547)
-    const perWallet: Record<string, { sent: string[]; contracts: string[] } | null> = {};
+    const perWallet: Record<string, Got | null> = {};
     for (const w of unsigned ?? []) perWallet[w] = await read([w]);
     const other = unsigned
       ? (Object.values(perWallet).some((x) => !x) ? null
@@ -505,13 +522,25 @@ export function createValidate(d: {
     const disputedBy: Record<string, string[]> = {};
     for (const [w, x] of Object.entries(perWallet))
       disputedBy[w] = x ? [...new Set(x.sent.map((h) => h.toLowerCase()))].filter((h) => disputed.includes(h)).slice(0, 1000) : [];
+    // token transfers between each unsigned wallet and the signed set that day: such a wallet can't be disowned later
+    // (ERC-8547 resolutions, 12-09). Known only when the source returned its transfers (null: not known)
+    let linkedBy: Record<string, string[]> | null = null;
+    if (unsigned && signed && own?.flows && Object.values(perWallet).every((x) => x?.flows)) {
+      linkedBy = {};
+      for (const w of unsigned) {
+        const tx = [...(perWallet[w]!.flows!.filter((f) => f.from === w && signed.includes(f.to))),
+          ...own.flows.filter((f) => f.to === w && signed.includes(f.from))].map((f) => f.tx);
+        linkedBy[w] = [...new Set(tx)].sort().slice(0, 100);
+      }
+    }
     // wallets the agent signed for its previous sent day and dropped from this one: reported, never silently missed
     const prev = await d.pg.one<{ wallets: string[] | null }>(
       "select wallets from mine.agent_days where agent_id = ? and day < ? and wallets is not null order by day desc limit 1", agent, day);
     const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
     const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
       wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[], removed_wallets: removed,
-      unsigned_wallets: unsigned, ...(unsigned ? { disputed: disputed.length, disputed_all: disputed.slice(0, 1000), disputed_by: disputedBy } : {}) };
+      unsigned_wallets: unsigned, ...(unsigned ? { disputed: disputed.length, disputed_all: disputed.slice(0, 1000), disputed_by: disputedBy,
+        linked_by: linkedBy } : {}) };
     const row = sent
       ? { ...scope, evidence: contracts.length ? "partial" : "available", ...(contracts.length ? { contract_wallets: contracts } : {}), missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
       : { ...scope, evidence: "unavailable" };
@@ -524,15 +553,44 @@ export function createValidate(d: {
    * later day naming (this day, wallet) decides, and is final: "adopt" moves that wallet's disputed actions to missing,
    * "disown" drops them. The earlier day's record is never edited; the report names the resolving day by reference.
    */
+  /**
+   * Whether "disown (day, wallet)" can be admitted (ERC-8547, 12-09, after a LinkedIn review: adopt only adds
+   * accountability, disown removes it, and the signature alone can't tell a forged addition from an agent walking away).
+   * Admitted only on evidence the agent can't make up: the wallet shows in none of this server's looks at the agent's
+   * classical records up to the day's end, a look during or after the day, before it first appeared, didn't list it, and it
+   * moved no tokens to or from the signed wallets that day. null = admitted; else why not.
+   */
+  async function disownRefusal(agent: number, day: number, wallet: string, c: any): Promise<string | null> {
+    const start = day * DAY_MS, end = (day + 1) * DAY_MS;
+    const obs = await d.pg.all<{ at: Date; wallets: string[] }>("select at, wallets from mine.agent_wallet_obs where agent_id = ? order by at, id", agent);
+    const has = (o: { wallets: string[] }) => (o.wallets ?? []).map((w) => w.toLowerCase()).includes(wallet);
+    const early = obs.find((o) => new Date(o.at).getTime() <= end && has(o));
+    if (early) return `it was among the agent's wallets by that day's end (seen ${new Date(early.at).toISOString()})`;
+    const first = obs.find(has);
+    if (!first) return "there is no record of when it was added to the agent's wallets";
+    const firstAt = new Date(first.at).getTime();
+    if (!obs.some((o) => { const t = new Date(o.at).getTime(); return t >= start && t < firstAt && !has(o); }))
+      return "no look at the agent's wallets during or after that day shows it was added later";
+    if (!c.linked_by) return "that day's check didn't record transfers with the signed wallets";
+    const linked = c.linked_by[wallet] ?? [];
+    if (linked.length) return `it moved tokens to or from the signed wallets that day (${linked[0]})`;
+    return null;
+  }
+
   async function resolvedCompleteness(agent: number, day: number, c: any) {
-    if (!c || !Array.isArray(c.unsigned_wallets) || !c.unsigned_wallets.length) return { c, resolved: [] as any[] };
+    if (!c || !Array.isArray(c.unsigned_wallets) || !c.unsigned_wallets.length) return { c, resolved: [] as any[], refused: [] as any[] };
     const later = await d.pg.all<{ day: number; message: string; resolutions: Resolution[] }>(
       "select day, message, resolutions from mine.agent_days where agent_id = ? and day > ? and resolutions is not null order by day", agent, day);
-    const want = dayText(day), byWallet = new Map<string, { as: string; by: string; messageHash: string }>();
-    for (const l of later) for (const r of l.resolutions ?? [])
-      if (r.day === want && c.unsigned_wallets.includes(r.wallet) && !byWallet.has(r.wallet))
-        byWallet.set(r.wallet, { as: r.as, by: dayText(l.day), messageHash: hex(keccak_256(new TextEncoder().encode(l.message))) });
-    if (!byWallet.size) return { c, resolved: [] as any[] };
+    const want = dayText(day), byWallet = new Map<string, { as: string; by: string; messageHash: string }>(), refused: any[] = [];
+    // the first ADMITTED resolution of (day, wallet) decides; a refused disown is reported and doesn't block a later adopt
+    for (const l of later) for (const r of l.resolutions ?? []) {
+      if (r.day !== want || !c.unsigned_wallets.includes(r.wallet) || byWallet.has(r.wallet)) continue;
+      const messageHash = hex(keccak_256(new TextEncoder().encode(l.message)));
+      const why = r.as === "disown" ? await disownRefusal(agent, day, r.wallet, c) : null;
+      if (why) { refused.push({ wallet: r.wallet, as: r.as, by: dayText(l.day), messageHash, reason: why }); continue; }
+      byWallet.set(r.wallet, { as: r.as, by: dayText(l.day), messageHash });
+    }
+    if (!byWallet.size) return { c, resolved: [] as any[], refused };
     // which disputed actions belong to which wallet (rows from before per-wallet counting: only a lone wallet is known)
     const by: Record<string, string[]> | null = c.disputed_by ?? (c.unsigned_wallets.length === 1 ? { [c.unsigned_wallets[0]]: c.disputed_all ?? [] } : null);
     let missing: string[] = [...(c.missing_all ?? c.examples ?? [])], disputed: string[] = [...(c.disputed_all ?? [])];
@@ -546,7 +604,7 @@ export function createValidate(d: {
       resolved.push({ wallet: w, as: r.as, by: r.by, messageHash: r.messageHash, actions: [...mine].sort() });
     }
     return { c: { ...c, missing: missing.length, missing_all: missing, examples: missing.slice(0, 10), unsigned_wallets: unsigned.length ? unsigned : null,
-      disputed: unsigned.length ? disputed.length : 0, disputed_all: unsigned.length ? disputed : [] }, resolved };
+      disputed: unsigned.length ? disputed.length : 0, disputed_all: unsigned.length ? disputed : [] }, resolved, refused };
   }
 
   /** Marks not yet on chain: giveFeedback(agentId, 0, 0, "pq-log-v1", kind, endpoint, uri, hash) from the keeper. */
@@ -709,6 +767,27 @@ export function createValidate(d: {
     return n;
   };
 
+  /** One look at an agent's classical records (registry owner, agentWallet, the file's list), kept with its time: the
+   *  history a disown is checked against (ERC-8547 resolutions, 12-09). Append-only. */
+  async function keepLook(id: number, owner: string, agentWallet: string | null, listed: string[]) {
+    const lower = (w: string) => w.toLowerCase();
+    const wallets = [...new Set([owner, agentWallet, ...listed].filter((w): w is string => !!w && !/^0x0{40}$/i.test(w)).map(lower))].sort();
+    await d.pg.run("insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (?, ?, ?::text::jsonb, ?::text::jsonb)", id,
+      new Date(now()).toISOString(), JSON.stringify(wallets), JSON.stringify({ owner: lower(owner), agentWallet: agentWallet ? lower(agentWallet) : null, file: listed.map(lower).sort() }));
+  }
+  /** A fresh look, read from the registry and the file now (best effort: a failed read records nothing). */
+  async function lookAt(id: number) {
+    if (!d.registry) return;
+    const owner = await d.registry.owner(id).catch(() => null);
+    const uri = owner ? await d.registry.uri(id).catch(() => null) : null;
+    const file = uri ? await d.registry.file(uri).catch(() => null) : null;
+    if (!owner || !file) return;
+    const q = file?.postQuantum ?? file?.quantum;
+    const listed = Array.isArray(q?.wallets) ? q.wallets.filter((w: unknown) => typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w)) : [];
+    const aw = await d.registry.agentWallet?.(id).catch(() => null);
+    await keepLook(id, owner, aw ?? null, listed);
+  }
+
   /** Registers an outside agent (or refreshes its key): owner and file from the Identity Registry, key from the file. */
   async function registerAgent(req: IncomingMessage, body: any) {
     if (!d.registry) throw new d.HttpError(503, "outside agents aren't switched on");
@@ -734,6 +813,7 @@ export function createValidate(d: {
       on conflict (agent_id) do update set owner = excluded.owner, public_key = excluded.public_key, uri = excluded.uri,
         wallets = excluded.wallets, refreshed_at = now()`,
       id, owner, pk, uri.slice(0, 2000), freeUntil, JSON.stringify(wallets));
+    await keepLook(id, owner, aw ?? null, listed);
     return agentView(id);
   }
 
@@ -825,6 +905,8 @@ export function createValidate(d: {
         fee.toString(), b.signed_wallets ? JSON.stringify(b.signed_wallets) : null, b.resolutions ? JSON.stringify(b.resolutions) : null);
       await q.run("insert into mine.validation_tasks (kind, subject, day) values ('agent', ?, ?) on conflict do nothing", id, day);
     });
+    // a look at its classical records with every day it sends: when a wallet first appeared (ERC-8547 resolutions)
+    await lookAt(id).catch(() => {});
     return { status: "received", day: b.day, leaf, fee_wei: fee.toString() };
   }
 
@@ -884,7 +966,7 @@ export function createValidate(d: {
     if (!b) throw new d.HttpError(404, "no signed log for that day");
     const t = await d.pg.one<{ id: number; status: string; reason: string | null; incomplete: any }>("select id, status, reason, incomplete from mine.validation_tasks where kind = ? and subject = ? and day = ?", kind, id, day);
     // ERC-8547 resolutions from the agent's later signed days, applied by reference (the day's own record is unchanged)
-    const rc = kind === "agent" ? await resolvedCompleteness(id, day, t?.incomplete ?? null) : { c: t?.incomplete ?? null, resolved: [] as any[] };
+    const rc = kind === "agent" ? await resolvedCompleteness(id, day, t?.incomplete ?? null) : { c: t?.incomplete ?? null, resolved: [] as any[], refused: [] as any[] };
     // the key that signs for this agent today (a fly's key is fixed; an agent's comes from its file, as last registered)
     const keyNow = kind === "agent"
       ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
@@ -923,7 +1005,7 @@ export function createValidate(d: {
         ? { missing: rc.c.missing, examples: rc.c.examples ?? [], checked_transfers: rc.c.checked_transfers ?? 0,
             evidence: rc.c.evidence ?? "available", contract_wallets: rc.c.contract_wallets ?? [],
             removed_wallets: rc.c.removed_wallets ?? null, unsigned_wallets: rc.c.unsigned_wallets ?? null,
-            disputed: rc.c.disputed ?? null, resolved: rc.resolved.length ? rc.resolved : null } : null,
+            disputed: rc.c.disputed ?? null, resolved: rc.resolved.length ? rc.resolved : null, refused_resolutions: rc.refused.length ? rc.refused : null } : null,
       key_now: keyNow,
       report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
       ...top,
@@ -946,7 +1028,8 @@ export function createValidate(d: {
     const keyNow = kind === "agent"
       ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
       : b.public_key;
-    const { c, resolved } = kind === "agent" ? await resolvedCompleteness(id, day, t?.incomplete ?? null) : { c: t?.incomplete ?? null, resolved: [] as any[] };
+    const { c, resolved, refused } = kind === "agent" ? await resolvedCompleteness(id, day, t?.incomplete ?? null)
+      : { c: t?.incomplete ?? null, resolved: [] as any[], refused: [] as any[] };
     const checked = completenessChecked(c);
     const body = reportJson({
       agentRegistry: kind === "agent" ? `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}` : null, agentId: kind === "agent" ? id : null,
@@ -961,7 +1044,8 @@ export function createValidate(d: {
       completeness: c && c.source ? { source: COMPLETENESS_SOURCE, from: c.from, to: c.to, wallets: c.wallets ?? [], rules: c.rules, exclusions: c.exclusions ?? [],
         evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [], removedWallets: c.removed_wallets ?? null,
         unsignedWallets: c.unsigned_wallets ?? null, disputed: c.unsigned_wallets ? c.disputed_all ?? [] : null,
-        ...(resolved.length ? { resolved: resolved.map((r) => ({ wallet: r.wallet, as: r.as, by: r.by, messageHash: r.messageHash })) } : {}) } : null,
+        ...(resolved.length ? { resolved: resolved.map((r) => ({ wallet: r.wallet, as: r.as, by: r.by, messageHash: r.messageHash })) } : {}),
+        ...(refused.length ? { refusedResolutions: refused.map((r) => ({ wallet: r.wallet, as: r.as, by: r.by, messageHash: r.messageHash, reason: r.reason })) } : {}) } : null,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
