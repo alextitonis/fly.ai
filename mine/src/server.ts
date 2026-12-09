@@ -5308,7 +5308,13 @@ const server = createServer(async (req, res) => {
 void startFlyverse({
   sessionWallet, key: () => flyChatKey, isAmbassador: (w) => ambassadors.isAmbassador(w),
   // creators hear about plays, likes, reviews and tips in the site's 🔔 (mine.notices)
-  notify: async (wallet, text, href) => { await pg.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", wallet.toLowerCase(), text.slice(0, 240), href); },
+  // the same note to the same wallet at most once a day (12-09: the daily-challenge note's in-memory guard reset on
+  // every restart and on each machine, so owners got it two or three times)
+  notify: async (wallet, text, href) => {
+    await pg.run(`insert into mine.notices (wallet, text, href) select ?, ?, ? where not exists (select 1 from mine.notices
+        where wallet = ? and text = ? and at > now() - interval '20 hours')`,
+      wallet.toLowerCase(), text.slice(0, 240), href, wallet.toLowerCase(), text.slice(0, 240));
+  },
   // Flyverse quests + milestones book XP like the site's quests (source 'quest', refs "fv:..."), once per ref
   awardXp: async (wallet, xp, ref) => { await pg.run("insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, now()) on conflict (ref) do nothing", wallet.toLowerCase(), ref.slice(0, 200), xp); },
   // only wallets that can earn XP elsewhere on fly.ai (10k FLYAI or a fly) earn it in Flyverse and count in jams

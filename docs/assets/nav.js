@@ -1470,7 +1470,8 @@
       }
       if (!li) return;
       // the account's own news and the followed flies' trades, newest first (one row per trade)
-      const key = (f) => `${f.kind}:${f.fly}:${f.at}:${f.id || f.symbol}`;
+      // a note with the same words shows once (the newest), so a note the server sent twice doesn't double up (12-09)
+      const key = (f) => (f.kind === "notice" ? `notice:${f.text}:${f.href}` : `${f.kind}:${f.fly}:${f.at}:${f.id || f.symbol}`);
       const feed = [...new Map([...((v && v.feed) || []), ...followed, ...news].map((f) => [key(f), f])).values()]
         .sort((a, b) => (b.kind === "claim") - (a.kind === "claim") || b.at - a.at).slice(0, 30);   // an open claim stays on top
       let seen = 0;
