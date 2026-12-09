@@ -3453,9 +3453,10 @@
       "badTo": "That isn't a wallet address.",
       "empty": "Your vault is empty.",
       "passWrong": "Wrong passcode.",
-      "cantCheck": "Couldn't check your other devices for a waiting signature. Try again in a moment: nothing was signed.",
+      "cantCheck": "Couldn't check fly.ai for a signature your other devices may be waiting on (it needs your wallet's sign-in and the server), so nothing was signed. Try again in a moment. If fly.ai stays down, the 30-day recovery is the safe way out.",
       "cantCheckGo": "Couldn't reach fly.ai to check your other devices for a waiting signature.\n\nSign on this device anyway? Only do this if no other device of yours has a withdrawal or cancel waiting: signing twice with one key weakens it.",
-      "cantSaveGo": "Couldn't save this signature to fly.ai for your other devices (it is kept on this device).\n\nSend it anyway? Then don't sign anything on another device until this one is on chain."
+      "cantSaveGo": "Couldn't save this signature to fly.ai for your other devices (it is kept on this device).\n\nSend it anyway? Then don't sign anything on another device until this one is on chain.",
+      "cantSave": "Couldn't save this signature to fly.ai for your other devices, so it wasn't sent (it's kept on this device). Try again in a moment: it will send the same call."
     },
     "pending": {
       "title": "A signed transaction is waiting",

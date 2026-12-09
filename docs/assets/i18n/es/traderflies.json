@@ -3453,9 +3453,10 @@
       "badTo": "Eso no es una dirección de wallet.",
       "empty": "Tu bóveda está vacía.",
       "passWrong": "Código incorrecto.",
-      "cantCheck": "No se pudo comprobar si tus otros dispositivos tienen una firma pendiente. Inténtalo en un momento: no se firmó nada.",
+      "cantCheck": "No se pudo comprobar en fly.ai si otro de tus dispositivos tiene una firma esperando (hace falta iniciar sesión con tu wallet y que el servidor responda), así que no se firmó nada. Inténtalo de nuevo en un momento. Si fly.ai sigue caído, la recuperación de 30 días es la salida segura.",
       "cantCheckGo": "No se pudo conectar con fly.ai para comprobar si tus otros dispositivos tienen una firma pendiente.\n\n¿Firmar en este dispositivo de todos modos? Hazlo solo si ningún otro dispositivo tuyo tiene un retiro o una cancelación pendiente: firmar dos veces con una clave la debilita.",
-      "cantSaveGo": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos (queda guardada en este).\n\n¿Enviarla de todos modos? Entonces no firmes nada en otro dispositivo hasta que esta esté en la cadena."
+      "cantSaveGo": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos (queda guardada en este).\n\n¿Enviarla de todos modos? Entonces no firmes nada en otro dispositivo hasta que esta esté en la cadena.",
+      "cantSave": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos, así que no se envió (queda en este dispositivo). Inténtalo de nuevo en un momento: enviará la misma llamada."
     },
     "pending": {
       "title": "Hay una transacción firmada pendiente",

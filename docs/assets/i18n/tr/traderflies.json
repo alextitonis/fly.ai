@@ -3375,9 +3375,10 @@
       "badTo": "Bu bir cüzdan adresi değil.",
       "empty": "Kasan boş.",
       "passWrong": "Yanlış şifre.",
-      "cantCheck": "Diğer cihazlarında bekleyen bir imza olup olmadığı kontrol edilemedi. Birazdan tekrar dene: hiçbir şey imzalanmadı.",
+      "cantCheck": "Diğer cihazlarının bekleyen bir imzası olup olmadığı fly.ai'de kontrol edilemedi (cüzdanınla giriş ve sunucu gerekiyor), bu yüzden hiçbir şey imzalanmadı. Birazdan tekrar dene. fly.ai erişilemez kalırsa güvenli çıkış 30 günlük kurtarmadır.",
       "cantCheckGo": "Diğer cihazlarında bekleyen bir imza olup olmadığını kontrol etmek için fly.ai'ye ulaşılamadı.\n\nYine de bu cihazda imzalansın mı? Bunu yalnızca başka hiçbir cihazında bekleyen bir çekim ya da iptal yoksa yap: bir anahtarla iki kez imzalamak onu zayıflatır.",
-      "cantSaveGo": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi (bu cihazda saklanıyor).\n\nYine de gönderilsin mi? O zaman bu zincire girene kadar başka bir cihazda hiçbir şey imzalama."
+      "cantSaveGo": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi (bu cihazda saklanıyor).\n\nYine de gönderilsin mi? O zaman bu zincire girene kadar başka bir cihazda hiçbir şey imzalama.",
+      "cantSave": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi, bu yüzden gönderilmedi (bu cihazda saklanıyor). Birazdan tekrar dene: aynı işlemi gönderecek."
     },
     "pending": {
       "title": "İmzalanmış bir işlem bekliyor",
