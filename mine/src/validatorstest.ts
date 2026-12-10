@@ -708,6 +708,14 @@ try {
       const repF = JSON.parse((await v2.report("agent", 601, day)).body);
       check("disown refused: the wallet was among the agent's wallets by that day's end",
         !repF.completeness?.resolved && /by that day's end/.test(repF.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repF.completeness));
+      // a binding the file declares under a profile this server doesn't implement: "unevaluated", not "never bound" (12-10)
+      check("no binding declared: the report has no unevaluated field", repF.unevaluated === undefined, JSON.stringify(repF.unevaluated));
+      await pg.run("insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (601, ?, '[]'::jsonb, ?::text::jsonb)",
+        new Date(day * DAY + 10_800_000).toISOString(), JSON.stringify({ binding: { profile: "pq_key_binding.v2" } }));
+      const repU = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("a declared binding this server can't evaluate is reported as unevaluated (unknown_profile), authority stays unknown",
+        JSON.stringify(repU.unevaluated) === JSON.stringify([{ reason: "unknown_profile", value: "pq_key_binding.v2", what: "binding" }])   // RFC 8785 key order
+        && repU.results.actionTimeAuthority === "unknown" && repU.results.anchorTimeAuthority === "unknown", JSON.stringify(repU.unevaluated));
       check("the server keeps a look at the agent's records with every day it sends",
         ((await pg.one<{ n: number }>("select count(*)::int as n from mine.agent_wallet_obs where agent_id = 601"))?.n ?? 0) >= 1);
       // leave 601 as the tests below expect it: only day D (the two later days were only needed for their resolutions)

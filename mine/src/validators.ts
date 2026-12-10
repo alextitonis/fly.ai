@@ -165,6 +165,7 @@ export function reportJson(r: {
     refusedResolutions?: { wallet: string; as: string; by: string; messageHash: string; reason: string }[];
     txFrom?: { source: string; rules: string; evidence: string; executed: number | null; missing: string[]; uncoveredWallets: string[] | null } };
   validation: { status: string; reason: string | null };
+  unevaluated?: { what: string; value: string; reason: string }[];
 }): string {
   const c = r.completeness;
   return jcs({
@@ -188,6 +189,10 @@ export function reportJson(r: {
       ...(c.txFrom ? { txFrom: { source: c.txFrom.source, rules: c.txFrom.rules, evidence: c.txFrom.evidence, executed: c.txFrom.executed,
         missing: sortedUnique(c.txFrom.missing), uncoveredWallets: c.txFrom.uncoveredWallets ? sortedUnique(c.txFrom.uncoveredWallets) : null } } : {}) } : null,
     validation: { status: r.validation.status, reason: r.validation.reason },
+    // what this verifier doesn't implement (an alg, a binding profile): a fact about the verifier, not the agent. Only
+    // when non-empty, so other reports keep their bytes (ERC-8547)
+    ...(r.unevaluated?.length ? { unevaluated: [...r.unevaluated].sort((a, b) => (a.what < b.what ? -1 : a.what > b.what ? 1 : 0))
+      .map((x) => ({ what: x.what, value: x.value, reason: x.reason })) } : {}),
   });
 }
 const KIND_ORDER = "case t.kind when 'fly' then 0 else 1 end, t.subject";
@@ -836,7 +841,24 @@ export function createValidate(d: {
     const fileHash = file == null ? null : hex(keccak_256(new TextEncoder().encode(jcs(file))));
     await d.pg.run("insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (?, ?, ?::text::jsonb, ?::text::jsonb)", id,
       new Date(now()).toISOString(), JSON.stringify(wallets), JSON.stringify({ owner: lower(owner), agentWallet: agentWallet ? lower(agentWallet) : null,
-        file: listed.map(lower).sort(), fileHash }));
+        file: listed.map(lower).sort(), fileHash, binding: bindingOf(file) }));
+  }
+  /** postQuantum.binding as the file declares it (only its profile is kept: this server evaluates no profile yet). */
+  function bindingOf(file: unknown): { profile: string } | null {
+    const b = (file as any)?.postQuantum?.binding;
+    return b && typeof b === "object" ? { profile: typeof b.profile === "string" ? b.profile.slice(0, 200) : "" } : null;
+  }
+  /**
+   * What this server couldn't evaluate for an agent's day (ERC-8547, 12-10, from TMerlini on Magicians #36): an ERC-8373
+   * binding the file declared, under a profile this server doesn't implement (none yet), is not "never bound". Read
+   * from the last look before the day ended (else the first one).
+   */
+  async function unevaluatedFor(agent: number, day: number): Promise<{ what: string; value: string; reason: string }[]> {
+    const look = await d.pg.one<{ sources: any }>(`select sources from mine.agent_wallet_obs where agent_id = ?
+      order by (at < ?) desc, case when at < ? then at end desc nulls last, at, id limit 1`, agent,
+      new Date((day + 1) * DAY_MS).toISOString(), new Date((day + 1) * DAY_MS).toISOString());
+    const b = look?.sources?.binding;
+    return b ? [{ what: "binding", value: String(b.profile ?? ""), reason: "unknown_profile" }] : [];
   }
   /** The looks taken during a UTC day, in the form the day's root commits to. */
   async function dayLooks(day: number): Promise<WalletLook[]> {
@@ -1104,6 +1126,7 @@ export function createValidate(d: {
     const { c, resolved, refused } = kind === "agent" ? await resolvedCompleteness(id, day, t?.incomplete ?? null)
       : { c: t?.incomplete ?? null, resolved: [] as any[], refused: [] as any[] };
     const checked = completenessChecked(c);
+    const unevaluated = kind === "agent" ? await unevaluatedFor(id, day) : [];
     const body = reportJson({
       agentRegistry: kind === "agent" ? `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}` : null, agentId: kind === "agent" ? id : null,
       fly: kind === "fly" ? id : null, day: dayText(day), leafFormat: leafFormatOf(day), messageHash: hex(keccak_256(new TextEncoder().encode(b.message))),
@@ -1123,6 +1146,7 @@ export function createValidate(d: {
         ...(c.tx_from ? { txFrom: { source: c.tx_from.source, rules: c.tx_from.rules, evidence: c.tx_from.evidence, executed: c.tx_from.executed ?? null,
           missing: c.tx_from.missing_all ?? [], uncoveredWallets: c.tx_from.uncovered_wallets ?? null } } : {}) } : null,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
+      unevaluated,
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
   }
