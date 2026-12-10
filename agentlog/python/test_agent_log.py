@@ -43,6 +43,15 @@ def test_sign_and_tamper():
         pass
 
 
+def test_small_numbers_written_as_javascript():
+    # String(v) in the JS package: decimal down to 1e-6, then an exponent with no leading zero.
+    # Python's repr switches to an exponent below 1e-4 and pads it (1e-05), so the two packages
+    # made different lines (and roots) for the same small qty/price.
+    for v, want in [(0.0001, "0.0001"), (0.00001, "0.00001"), (1e-6, "0.000001"), (1e-7, "1e-7"),
+                    (1.23e-10, "1.23e-10"), (-0.00001, "-0.00001"), (10.0, "10"), (1e21, "1e+21")]:
+        assert trade_line("t", "X", "buy", qty=v).split("|")[3] == want, v
+
+
 def test_check_log():
     """A real published fly day (fly #615, 2026-12-04), checked offline: genuine, and each wrong copy fails where it should."""
     fx = json.loads((pathlib.Path(__file__).parent.parent / "log-fixture.json").read_text())
@@ -67,5 +76,6 @@ def test_check_log():
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
+    test_small_numbers_written_as_javascript()
     test_check_log()
     print("all ok")
