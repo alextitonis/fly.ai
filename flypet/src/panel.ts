@@ -171,6 +171,9 @@ async function fillMemory() {
   $<HTMLInputElement>("coachSlot").value = slotNow() === "main" ? "" : slotNow();
   $<HTMLInputElement>("coachSlot").placeholder = t("c.slotMain");
   $<HTMLSelectElement>("coachSpoil").value = prefs().coachSpoil ?? "hints";
+  $<HTMLInputElement>("coachVoice").checked = prefs().coachVoice === true;
+  $<HTMLInputElement>("coachVoiceWatch").checked = prefs().coachVoiceWatch === true;
+  $<HTMLInputElement>("coachVoiceVol").value = String(prefs().coachVoiceVol ?? 0.8);
   $("coachMemGame").textContent = game ? t("c.memGame", { game: game.replace(/^web:(title:)?/, "") }) : "";
   box.replaceChildren();
   $("coachNewRun").hidden = $("coachMemForget").hidden = !game;
@@ -194,6 +197,9 @@ $<HTMLSelectElement>("coachSpoil").addEventListener("change", (e) => {
   const v = (e.target as HTMLSelectElement).value;
   setPrefs({ coachSpoil: v === "none" || v === "full" ? v : "hints" });
 });
+$<HTMLInputElement>("coachVoice").addEventListener("change", (e) => setPrefs({ coachVoice: (e.target as HTMLInputElement).checked }));
+$<HTMLInputElement>("coachVoiceWatch").addEventListener("change", (e) => setPrefs({ coachVoiceWatch: (e.target as HTMLInputElement).checked }));
+$<HTMLInputElement>("coachVoiceVol").addEventListener("change", (e) => setPrefs({ coachVoiceVol: Math.max(0, Math.min(1, Number((e.target as HTMLInputElement).value) || 0)) }));
 async function forgetMemory(keepNotes: boolean) {
   const game = prefs().coachMemGame, msg = $("coachMemMsg");
   if (!game) return;

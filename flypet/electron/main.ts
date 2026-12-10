@@ -42,6 +42,7 @@ async function checkUpdate() {
   } catch { /* offline: the next check */ }
 }
 function getUpdate() { void shell.openExternal(process.windowsStore ? STORE_PAGE : UPDATE_PAGE); }
+const COACH_VOICE_KEY = "Alt+Shift+V";   // ask the coach by voice (2026-12-10): press, speak, it stops when you go quiet
 const COACH_KEY = "Alt+Shift+C";   // the coach's hotkey (one hint); not Ctrl+Alt, which is AltGr on Turkish and Spanish keyboards
 const ROUND_KEY = "Escape";        // ends a running mini-game; held only while one runs, see ipcMain.on("round")
 const ROUND_MAX_MS = 20_000;       // the longest a round may hold the key; matches SWAT_MS in src/logic.ts
@@ -149,6 +150,7 @@ function menu() {
     { type: "separator" },
     { label: t("menu.coach"), type: "checkbox", checked: coachOn, click: () => pet.webContents.send("coach", "toggle") },
     { label: t("menu.coachAsk"), accelerator: COACH_KEY, registerAccelerator: false, click: () => pet.webContents.send("coach", "hint") },
+    { label: t("menu.coachVoice"), accelerator: COACH_VOICE_KEY, registerAccelerator: false, click: () => pet.webContents.send("coach", "voice") },
     { label: t("menu.coachPick"), click: () => showPanel("coach") },
     { type: "separator" },
     { label: t("menu.feed"), click: () => pet.webContents.send("feed") },
@@ -362,6 +364,7 @@ else {
     watchCursor();
     setInterval(computeTick, COMPUTE_MS);
     globalShortcut.register(COACH_KEY, () => pet.webContents.send("coach", "hint"));   // false if another app holds it
+    globalShortcut.register(COACH_VOICE_KEY, () => pet.webContents.send("coach", "voice"));
   });
   app.on("will-quit", () => { globalShortcut.unregisterAll(); perchWatch(false); });
 }

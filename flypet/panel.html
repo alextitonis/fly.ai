@@ -105,6 +105,13 @@
         <label class="mute"><span data-t="c.spoil"></span>
           <select id="coachSpoil"><option value="none" data-t="c.spoilNone"></option><option value="hints" data-t="c.spoilHints"></option><option value="full" data-t="c.spoilFull"></option></select></label>
       </div>
+      <!-- voice (2026-12-10): ask by voice (Alt+Shift+V / 🎤) and hear the answers -->
+      <div class="coachopts">
+        <label class="mute"><input type="checkbox" id="coachVoice" /> <span data-t="c.voiceOn"></span></label>
+        <label class="mute"><input type="checkbox" id="coachVoiceWatch" /> <span data-t="c.voiceWatch"></span></label>
+        <label class="mute"><span data-t="c.voiceVol"></span> <input type="range" id="coachVoiceVol" min="0" max="1" step="0.1" style="width:90px" /></label>
+      </div>
+      <p class="mute" data-t="c.voiceText"></p>
       <p class="mute" id="coachMemGame"></p>
       <div class="mem" id="coachMem"></div>
       <p class="mute" id="coachMemMsg"></p>

@@ -29,12 +29,15 @@ export interface Prefs {
   coachSlot: string;           // coach memory (2026-12-10): which character / save / world the coach remembers for
   coachSpoil: CoachSpoil;      // spoilers in the coach's answers: none / hints / full
   coachMemGame: string | null; // the game the coach last remembered things for (the memory panel shows it)
+  coachVoice: boolean;         // read the coach's answers aloud (2026-12-10; the computer's own voice) - off until turned on
+  coachVoiceWatch: boolean;    // also read Coach mode's own tips aloud, not only answers to what was asked
+  coachVoiceVol: number;       // 0..1
   perch: boolean;              // sit on the window in front now and then (Windows; 2026-11-18)
   lessMotion: boolean;         // calm the pet down: no trail, no take-off/landing animation (issue #58)
 }
 export interface CoachSource { id: string; name: string; process: string | null }
 export type CoachSpoil = "none" | "hints" | "full";
-const DEFAULTS = (): Prefs => ({ name: "Fly", born: Date.now(), wallet: null, flies: null, bubbles: true, notifications: true, minUsd: 0, quiet: false, homeX: null, lang: null, mineOn: false, mineAnyTime: false, minerToken: null, petToken: null, petTokenUntil: 0, fly: null, coachSource: null, coachNote: "", coachShare: false, coachSlot: "main", coachSpoil: "hints", coachMemGame: null, perch: true, lessMotion: false });
+const DEFAULTS = (): Prefs => ({ name: "Fly", born: Date.now(), wallet: null, flies: null, bubbles: true, notifications: true, minUsd: 0, quiet: false, homeX: null, lang: null, mineOn: false, mineAnyTime: false, minerToken: null, petToken: null, petTokenUntil: 0, fly: null, coachSource: null, coachNote: "", coachShare: false, coachSlot: "main", coachSpoil: "hints", coachMemGame: null, coachVoice: false, coachVoiceWatch: false, coachVoiceVol: 0.8, perch: true, lessMotion: false });
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -168,7 +171,7 @@ export const COACH_SERVER: string = (import.meta.env?.VITE_FLYPET_COACH as strin
 export interface CoachMe { wallet: string; pass: boolean; open: boolean; free_left: number | null; watch_ok: boolean }
 export interface CoachAnswer { say: string | null; options?: { text: string; why: string; p: number | null }[]; by?: string | null;
   game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string;
-  memory?: { game: string; slot: string; saved: number } | null }
+  memory?: { game: string; slot: string; saved: number } | null; heard?: string | null }
 export class CoachRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
 async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const token = prefs().petToken;
@@ -189,7 +192,8 @@ async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Pr
 }
 export const coachMe = () => coachCall<CoachMe>("/me");
 export const coachHint = (body: { image: string; mode: "hint" | "watch"; process?: string | null; title?: string; question?: string;
-  note?: string; lang?: string; session?: string; session_s?: number; share?: boolean; slot?: string; spoil?: CoachSpoil }) =>
+  note?: string; lang?: string; session?: string; session_s?: number; share?: boolean; slot?: string; spoil?: CoachSpoil;
+  audio?: string; audio_format?: "wav" }) =>
   coachCall<CoachAnswer>("/hint", body);
 // ---- coach memory (2026-12-10, flytrade/COACH-PLAN.md): what the coach remembers from the pass holder's own screens -----
 export interface CoachFact { id: number; slot: string; kind: string; value: string; area: string | null; first_at: string; seen_at: string }

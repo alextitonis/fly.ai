@@ -10,7 +10,8 @@
 // grey and compared with the last (microseconds); a full JPEG is made only when the screen changed a lot and then settled,
 // in a worker (coachworker.ts); nothing runs while the user is away; the app reads its own CPU and slows the looking down
 // (1 s → 2 s → 5 s) when it works too hard. Frames go to the coach server only, and it doesn't keep them.
-import { t } from "./i18n.ts";
+import { currentLang, t } from "./i18n.ts";
+import { recordQuestion, speak, stopSpeaking, type Recording } from "./voice.ts";
 import { CoachRefused, coachGames, coachHint, prefs, setPrefs, SignedOut, type CoachAnswer, type CoachGames, type CoachSource } from "./store.ts";
 
 const native = window.flyNative;
@@ -55,7 +56,7 @@ export function pickGame(wins: Win[], list: CoachGames): { win: Win; name: strin
   }
   return best ? { win: best.win, name: best.name } : null;
 }
-export interface Coach { toggle(): void; hint(question?: string): void; isOn(): boolean; picked(): boolean }
+export interface Coach { toggle(): void; hint(question?: string): void; voice(): void; listening(): boolean; isOn(): boolean; picked(): boolean }
 
 export function setupCoach(hooks: CoachHooks): Coach {
   let on = false, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
@@ -174,7 +175,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
       worker!.postMessage({ id, bitmap }, [bitmap]);
     });
   }
-  async function send(mode: "hint" | "watch", question?: string): Promise<CoachAnswer | null> {
+  async function send(mode: "hint" | "watch", question?: string, audio?: string): Promise<CoachAnswer | null> {
     if (!frameReady()) return null;
     inFlight = true;
     lastSent = Date.now();
@@ -184,10 +185,16 @@ export function setupCoach(hooks: CoachHooks): Coach {
       const src = prefs().coachSource;
       const r = await coachHint({ image: jpeg, mode, process: src?.process, title: src?.name, question, note: prefs().coachNote || undefined,
         lang: prefs().lang ?? navigator.language, share: prefs().coachShare === true, slot: prefs().coachSlot || "main",
-        spoil: prefs().coachSpoil ?? "hints", ...(mode === "watch" ? { session, session_s: Math.round((Date.now() - sessionAt) / 1000) } : {}) });
+        spoil: prefs().coachSpoil ?? "hints", ...(audio ? { audio, audio_format: "wav" as const } : {}), ...(mode === "watch" ? { session, session_s: Math.round((Date.now() - sessionAt) / 1000) } : {}) });
       // the game the coach remembers things for (pass holders): the memory panel in the pet's window shows it
       if (r.memory?.game && r.memory.game !== prefs().coachMemGame) setPrefs({ coachMemGame: r.memory.game });
-      if (r.say) { hooks.say(r.say); hooks.note(`🎮 ${r.say}`); }
+      if (r.heard) hooks.note(`🎤 “${r.heard}”`);
+      if (r.say) {
+        hooks.say(r.say); hooks.note(`🎮 ${r.say}`);
+        // read aloud (2026-12-10): answers to what was asked; Coach mode's own tips only if the player wants those too
+        const p = prefs();
+        if (p.coachVoice && (mode === "hint" || p.coachVoiceWatch)) speak(r.say, currentLang(), p.coachVoiceVol ?? 0.8);
+      }
       else if (mode === "hint") hooks.say(t("c.nothing"));
       if (mode === "hint" && r.free_left != null) hooks.note(`🎮 ${t("c.freeLeft", { n: r.free_left })}`);
       return r;
@@ -251,13 +258,29 @@ export function setupCoach(hooks: CoachHooks): Coach {
     hooks.state?.(false);
     if (was && !quiet) hooks.say(t("c.off"));
   }
-  async function hint(question?: string) {
+  async function hint(question?: string, audio?: string) {
     if (inFlight) return;
     if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
     const had = !!stream;
     if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; native?.openPanel("coach"); return; }
-    await send("hint", question);
+    await send("hint", question, audio);
     if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
+  }
+
+  // ---- asking by voice (2026-12-10): press once, speak; it stops when you go quiet (or press again) ------------------
+  let rec: Recording | null = null;
+  async function voice() {
+    if (rec) { rec.stop(); return; }
+    if (inFlight) return;
+    stopSpeaking();
+    try { rec = await recordQuestion(); }
+    catch (e) { console.error("coach mic:", e); hooks.say(t("c.micDenied")); return; }
+    hooks.say(t("c.listening"));
+    try {
+      const clip = await rec.done;
+      if (!clip) { hooks.say(t("c.heardNothing")); return; }
+      await hint(undefined, clip);
+    } finally { rec = null; }
   }
 
   // picked in the pet's window (panel.ts): carry on with what was asked
@@ -275,6 +298,8 @@ export function setupCoach(hooks: CoachHooks): Coach {
   return {
     toggle: () => { if (on) stop(); else void start(); },
     hint: (q?: string) => void hint(q),
+    voice: () => void voice(),
+    listening: () => !!rec,
     isOn: () => on,
     picked: () => !!prefs().coachSource,
   };

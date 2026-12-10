@@ -94,7 +94,8 @@
       .tk-btn.sm { padding: 5px 10px; font-size: 11px; }
       .tk-btn.plain { background: #1c1c1c; color: #fff; border: 1px solid #2a2a2a; }
       .tk-btn:disabled { opacity: .5; cursor: default; }
-      .tk-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px 0; scrollbar-width: none; }
+      /* the buttons wrap onto more lines (12-10: in one sideways-scrolling row the last ones were out of view) */
+      .tk-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; max-height: 96px; overflow-y: auto; scrollbar-width: thin; }
       .tk-chip { flex: none; padding: 5px 10px; border-radius: 999px; border: 1px solid #2a2a2a; background: none; color: #ddd; font: 500 11px inherit; cursor: pointer; }
       .tk-chip:hover { border-color: #7cf5c4; }
       .tk-chip.on { border-color: #7cf5c4; background: #7cf5c4; color: #06140e; }

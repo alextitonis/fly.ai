@@ -473,7 +473,7 @@ const expeditions = setupExpeditions({
 // the countdown on the pill, and the moment it's back
 setInterval(() => { if (expeditions.view()?.me.trip && !look.classList.contains("leaving")) syncTrip(expeditions.view()); }, 1000);
 const talk = setupTalk(talkBox, { onClose: () => closeTalk(), onSignedOut: () => { closeTalk(); native?.openPanel(); },
-  coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), exp: expeditions });
+  coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), coachVoice: () => coach.voice(), exp: expeditions });
 // the game coach (src/coach.ts): looks at the picked game window, suggests in the bubble and in the chat
 const coach = setupCoach({
   say: (text) => {
@@ -580,7 +580,7 @@ async function start() {
   const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; comeDown(); } } };
   perchSync();
   window.addEventListener("storage", perchSync);
-  native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });
+  native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else if (what === "voice") coach.voice(); else coach.hint(); });
   native?.onEscape?.(() => endGame());     // only arrives while a round runs; otherwise a no-op
 
   // in a dev browser: flypet.react("rugged", "...") acts anything out
