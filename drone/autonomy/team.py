@@ -103,8 +103,13 @@ class TeamRoute(Route):
         self.x0, self.x1 = x0, x1
         hi = max(y0, y1)
         self.rows = list(np.arange(min(y0, y1) + swath / 2, hi, swath))
-        if self.rows and self.rows[-1] + swath / 2 < hi - 1e-9:   # the far-edge strip no row reaches, as in Lawnmower (#380)
-            self.rows.append(hi - swath / 2)
+        if not self.rows:                              # narrower than half a swath: one centred row covers it (#380)
+            self.rows = [(min(y0, y1) + hi) / 2]
+        elif self.rows[-1] + swath / 2 < hi - 1e-9:    # the far-edge strip no row reaches, as in Lawnmower (#380)
+            if hi - (self.rows[-1] + swath / 2) < swath / 4:   # a sliver strip: move the last row to the far edge
+                self.rows[-1] = hi - swath / 2                 # instead of flying a near-duplicate row for it
+            else:
+                self.rows.append(hi - swath / 2)
         self.last_done = np.full(len(self.rows), -1e9)
         self.claims: dict[int, tuple[int, float]] = {}      # row -> (drone, heard at)
         self.row: int | None = None
@@ -193,7 +198,7 @@ class TeamVehicle(Vehicle):
     def tick(self, cmd: Command) -> None:
         if self.hold and cmd.forward != 0.0:
             cmd = Command(0.0, cmd.climb, cmd.yaw_rate)
-            self.hold_s += self.inner.period
+        self.hold_s += self.inner.period
         self.inner.tick(cmd)
 
     def land_on_dock(self) -> None:
