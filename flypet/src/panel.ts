@@ -14,6 +14,7 @@ import {
 const native = window.flyNative;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SITE = "https://www.flyaiworld.com";
+const LINK_TTL_MS = 10 * 60_000;     // mine src/pet.ts LINK_TTL_MS
 const LINK_POLL_MS = 3000, FLY_MS = 60_000, CHAT_MS = 20_000, ALPHA_MS = 120_000;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
@@ -71,16 +72,20 @@ $("connect").addEventListener("click", async () => {
   btn.disabled = true;
   note.classList.remove("error");
   try {
+    const asked = Date.now();
     const link = await newLink();
+    // the server's times are on the server's clock: a PC clock that is off (12-10: a holder's clock ran ahead, so the pet
+    // gave up before the site approved, every time) shifts them by this much. The server makes a link LINK_TTL_MS long.
+    const skew = link.expires_at - LINK_TTL_MS - asked;
     await open(link.url);
     note.textContent = t("set.waiting");
-    while (Date.now() < link.expires_at) {
+    while (Date.now() < link.expires_at - skew) {
       await new Promise((r) => setTimeout(r, LINK_POLL_MS));
       const got = await claimLink(link.code, link.secret);
       if (got.status === "linked" && got.wallet) {
         if (!got.token) throw new Error(t("set.failed"));
         const changed = prefs().wallet?.toLowerCase() !== got.wallet.toLowerCase();
-        setPrefs({ wallet: got.wallet, petToken: got.token, petTokenUntil: got.token_expires_at ?? 0, ...(changed ? { fly: null, flies: null } : {}) });
+        setPrefs({ wallet: got.wallet, petToken: got.token, petTokenUntil: got.token_expires_at ? got.token_expires_at - skew : 0, ...(changed ? { fly: null, flies: null } : {}) });
         note.textContent = "";
         route();
         return;
