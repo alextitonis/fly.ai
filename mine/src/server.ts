@@ -5122,6 +5122,9 @@ const validate = createValidate({
   flyWallet: async (fly) => (await pg.one<{ address: string }>("select address from mine.vault_wallets where fly_id = ?", fly))?.address ?? null,
   lookup: rpcLookup(FLY_CHAIN_RPCS),
   registry: agentRegistry,
+  // flies whose days also get the outside agents' checks (12-10): FLY_CHECKS="fly:agentId,..."; the three that log daily
+  flyChecks: new Map((process.env.FLY_CHECKS ?? "34:25918,483:20801,849:20844").split(",").map((x) => x.split(":").map(Number))
+    .filter(([f, a]) => Number.isInteger(f) && Number.isInteger(a) && f > 0 && a > 0) as [number, number][]),
   bond: AGENT_BOND_WEI > 0n ? { wei: AGENT_BOND_WEI, charge: chargeMine } : null,
   session: async (req) => (await sessionWallet(req))?.wallet ?? null,
   activity: walletActivity,

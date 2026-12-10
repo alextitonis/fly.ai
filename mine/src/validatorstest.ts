@@ -721,6 +721,32 @@ try {
       // leave 601 as the tests below expect it: only day D (the two later days were only needed for their resolutions)
       await pg.run("delete from mine.validation_tasks where kind = 'agent' and subject = 601 and day > ?", day);
       await pg.run("delete from mine.agent_days where agent_id = 601 and day > ?", day);
+
+      // ---- a few flies get the outside agents' checks too (12-10): looks at their ERC-8004 records, completeness ----
+      {
+        const FLY_AGENT = 7001;
+        const vf = createValidate({
+          pg, HttpError, lookup: lookup2, now: () => now, send: () => {}, readJson: async (req: any) => req.body, miner: (req: any) => req.miner, ip: () => "3.3.3.3",
+          walletOf: () => null, credit: () => {}, flyBundle: (fly, dd) => quantum.attest(fly, dd), flyWallet: async (f) => (f === 1 ? F1 : null),
+          registry: { owner: async (id) => (id === FLY_AGENT ? F1 : null), uri: async () => "https://mine.example/api/agents/fly/1.json",
+            file: async () => ({ quantum: { wallets: [F1] } }), agentWallet: async () => F1 },
+          activity: async (ws) => ({ sent: [], contracts: [], flows: [], executed: { covered: ws.map((w) => w.toLowerCase()), txs: [] } }),
+          flyChecks: new Map([[1, FLY_AGENT]]),
+        });
+        await vf.lookFlies(); await vf.lookFlies();
+        const fl = await pg.all<{ sources: any }>("select sources from mine.agent_wallet_obs where agent_id = ?", FLY_AGENT);
+        check("a checked fly gets a look at its ERC-8004 records, once per 6 hours (it has no outside-agent row)",
+          fl.length === 1 && fl[0].sources.owner === F1.toLowerCase() && /^0x[0-9a-f]{64}$/.test(fl[0].sources.fileHash), JSON.stringify(fl));
+        const ft = await pg.one<{ id: number }>("select id from mine.validation_tasks where kind = 'fly' and subject = 1 and day = ?", day);
+        await pg.run("update mine.validation_tasks set status = 'open', incomplete = null where id = ?", ft!.id);
+        await vf.settle(ft!.id, true);
+        const fi = (await pg.one<{ status: string; incomplete: any }>("select status, incomplete from mine.validation_tasks where id = ?", ft!.id))!;
+        check("a checked fly's valid day gets completeness (transfer-from and tx-from), marked as checked by its own operator",
+          fi.status === "valid" && fi.incomplete?.source === "eip155:4663/transfer-from" && fi.incomplete.missing === 0 && fi.incomplete.tx_from?.evidence === "available"
+          && /both run by fly.ai/.test(fi.incomplete.same_operator ?? ""), JSON.stringify(fi).slice(0, 400));
+        await pg.run("update mine.validation_tasks set incomplete = null where id = ?", ft!.id);
+        await pg.run("delete from mine.agent_wallet_obs where agent_id = ?", FLY_AGENT);
+      }
       now = real;
     }
 

@@ -71,6 +71,7 @@ export const dayNum = (text: string): number | null => {
 };
 type Kind = "fly" | "agent";
 const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
+const FLY_CHECK_NOTE = "this fly's log and this check are both run by fly.ai: a check by the log's own operator, weaker than one by an outside validator";
 const TX_FROM_SOURCE = `eip155:${AGENT_CHAIN}/tx-from`;
 const TX_FROM_RULES = "every transaction a signed wallet executed (its nonce moved) during the day is an action and must match an entry's tx hash; a wallet the server didn't watch all day, or with code, makes the evidence partial";
 const COMPLETENESS_RULES = "every Transfer event with a non-zero amount whose from is one of the wallets, in a transaction one of the wallets sent, between from and to, is an action; each must match an entry's tx hash; a wallet with code makes the evidence partial";
@@ -283,6 +284,12 @@ export function createValidate(d: {
   fee?: { wei: bigint; freeDays: number; charge(owner: string, wei: bigint, ref: string, month: string): Promise<boolean> } | null;
   /** VALIDATE_ONLY: validating is the only mining job (miners load no connectome) */
   only?: boolean;
+  /**
+   * Flies whose days also get the outside agents' checks (12-10): looks at their ERC-8004 records anchored with the day,
+   * transfer-from and tx-from completeness, and the transaction watch. fly id -> its ERC-8004 agent id. A fly's log and
+   * these checks are run by the same operator (fly.ai), which the day view says.
+   */
+  flyChecks?: Map<number, number>;
   now?: () => number;
   caps?: { wallet: number; ip: number };
   units?: { bundle: number; sign: number };
@@ -464,6 +471,8 @@ export function createValidate(d: {
       if (correct && !v.ok) caught.push(x.wallet);
     }
     inflight.delete(task);
+    if (t.kind === "fly" && b && v.ok && d.flyChecks?.has(t.subject))
+      await completeness(t.subject, t.day, b, "fly").catch((e) => console.error("validate completeness:", e instanceof Error ? e.message : e));
     if (t.kind !== "agent" || !b) return;
     if (!v.ok) {
       await mark(t.subject, t.day, v.fraud ? "fraud" : "invalid", v.reason);
@@ -527,7 +536,7 @@ export function createValidate(d: {
    * What was checked is kept with the result (ERC-8547 completeness report: source, interval, wallets, rules,
    * exclusions, evidence, missing); a source that couldn't be read is kept as evidence "unavailable" (completeness unknown).
    */
-  async function completeness(agent: number, day: number, b: Bundle) {
+  async function completeness(agent: number, day: number, b: Bundle, kind: Kind = "agent") {
     // the day's wallet set (ERC-8547): the registry's record plus the set the agent signed; a later edit never shrinks it
     const wallets = walletSet([...(b.wallets ?? []), ...(b.signed_wallets ?? [])]);
     if (!d.activity || !wallets.length) return;
@@ -577,8 +586,8 @@ export function createValidate(d: {
       }
     }
     // wallets the agent signed for its previous sent day and dropped from this one: reported, never silently missed
-    const prev = await d.pg.one<{ wallets: string[] | null }>(
-      "select wallets from mine.agent_days where agent_id = ? and day < ? and wallets is not null order by day desc limit 1", agent, day);
+    const prev = kind === "agent" ? await d.pg.one<{ wallets: string[] | null }>(
+      "select wallets from mine.agent_days where agent_id = ? and day < ? and wallets is not null order by day desc limit 1", agent, day) : null;
     const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
     // the tx-from source beside it (12-10): every transaction the signed wallets executed that day must be an entry.
     // "available" only when every signed wallet was watched all day with no gap and none has code
@@ -601,8 +610,8 @@ export function createValidate(d: {
     const row = sent
       ? { ...scope, evidence: contracts.length ? "partial" : "available", ...(contracts.length ? { contract_wallets: contracts } : {}), missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
       : { ...scope, evidence: "unavailable" };
-    await d.pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = 'agent' and subject = ? and day = ?",
-      JSON.stringify(row), agent, day);
+    await d.pg.run("update mine.validation_tasks set incomplete = ?::text::jsonb where kind = ? and subject = ? and day = ?",
+      JSON.stringify(kind === "fly" ? { ...row, same_operator: FLY_CHECK_NOTE } : row), kind, agent, day);
   }
 
   /**
@@ -1100,7 +1109,8 @@ export function createValidate(d: {
         ? { missing: rc.c.missing, examples: rc.c.examples ?? [], checked_transfers: rc.c.checked_transfers ?? 0,
             evidence: rc.c.evidence ?? "available", contract_wallets: rc.c.contract_wallets ?? [],
             removed_wallets: rc.c.removed_wallets ?? null, unsigned_wallets: rc.c.unsigned_wallets ?? null,
-            disputed: rc.c.disputed ?? null, resolved: rc.resolved.length ? rc.resolved : null, refused_resolutions: rc.refused.length ? rc.refused : null } : null,
+            disputed: rc.c.disputed ?? null, resolved: rc.resolved.length ? rc.resolved : null, refused_resolutions: rc.refused.length ? rc.refused : null,
+            tx_from: rc.c.tx_from ?? null, ...(rc.c.same_operator ? { same_operator: rc.c.same_operator } : {}) } : null,
       key_now: keyNow,
       report: `/api/validate/${kind === "fly" ? "fly" : "agents"}/${id}/days/${dayText(day)}/report`,
       ...top,
@@ -1292,7 +1302,16 @@ export function createValidate(d: {
     return false;
   }
 
+  /** A look at each checked fly's ERC-8004 records every 6 hours, so each day's root holds some (12-10). */
+  async function lookFlies() {
+    for (const [, agentId] of d.flyChecks ?? []) {
+      const last = await d.pg.one<{ at: Date }>("select max(at) as at from mine.agent_wallet_obs where agent_id = ?", agentId);
+      if (!last?.at || now() - new Date(last.at).getTime() >= 6 * 3_600_000) await lookAt(agentId).catch(() => {});
+    }
+  }
+
   async function tick() {
+    await lookFlies().catch((e) => console.error("validate looks:", e instanceof Error ? e.message : e));
     await makeTasks();
     await settleStale();
     await closeDays();
@@ -1305,7 +1324,7 @@ export function createValidate(d: {
 
   let timer: NodeJS.Timeout | null = null;
   return {
-    route, tick, makeTasks, settle, closeDays, stats, claim, submit, sign, registerAgent, submitDay, dayView, report, evidence, unbond, postMarks, agentView,
+    route, tick, lookFlies, makeTasks, settle, closeDays, stats, claim, submit, sign, registerAgent, submitDay, dayView, report, evidence, unbond, postMarks, agentView,
     start() {
       if (timer) return;
       const run = () => tick().catch((e) => console.error("validate:", e instanceof Error ? e.message : e));
