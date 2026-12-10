@@ -12,7 +12,7 @@
 // (1 s → 2 s → 5 s) when it works too hard. Frames go to the coach server only, and it doesn't keep them.
 import { currentLang, t } from "./i18n.ts";
 import { recordQuestion, speak, stopSpeaking, type Recording } from "./voice.ts";
-import { CoachRefused, coachGames, coachHint, prefs, setPrefs, SignedOut, type CoachAnswer, type CoachGames, type CoachSource } from "./store.ts";
+import { CoachRefused, coachFeedback, coachGames, coachHint, prefs, setPrefs, SignedOut, type CoachAnswer, type CoachGames, type CoachSource } from "./store.ts";
 
 const native = window.flyNative;
 const TINY_W = 64, TINY_H = 36, SEND_MAX = 1280;
@@ -56,7 +56,23 @@ export function pickGame(wins: Win[], list: CoachGames): { win: Win; name: strin
   }
   return best ? { win: best.win, name: best.name } : null;
 }
-export interface Coach { toggle(): void; hint(question?: string): void; voice(): void; listening(): boolean; isOn(): boolean; picked(): boolean }
+export interface Coach { toggle(): void; hint(question?: string): void; voice(): void; listening(): boolean; isOn(): boolean; picked(): boolean;
+  canRate(): boolean; rate(good: boolean, why?: string): Promise<void> }
+
+/** how to leave exclusive full screen in the picked game (games.json "borderless"), for the black-frame message */
+async function borderlessSteps(): Promise<{ game: string; steps: string } | null> {
+  const src = prefs().coachSource;
+  if (!src) return null;
+  try {
+    const list = await coachGames(), proc = (src.process ?? "").toLowerCase(), title = src.name.toLowerCase();
+    for (const g of list.games) {
+      let hit = !!proc && g.process.includes(proc);
+      if (!hit && g.title) { try { hit = new RegExp(g.title).test(title); } catch { /* a bad pattern */ } }
+      if (hit && g.borderless) return { game: g.name ?? src.name, steps: g.borderless };
+    }
+  } catch { /* offline: the plain message */ }
+  return null;
+}
 
 export function setupCoach(hooks: CoachHooks): Coach {
   let on = false, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
@@ -150,7 +166,14 @@ export function setupCoach(hooks: CoachHooks): Coach {
       const g = await tinyFrame();
       if (!g) return;
       // exclusive full screen hands window capture a black picture
-      if (mean(g) < BLACK) { if (++blackRun === 5 && !toldBlack) { toldBlack = true; hooks.say(t("c.black")); } return; }
+      if (mean(g) < BLACK) {
+        if (++blackRun === 5 && !toldBlack) {
+          toldBlack = true;
+          // the exact menu for this game when we know it (2026-12-10)
+          void borderlessSteps().then((b) => { hooks.say(t("c.black")); if (b) hooks.note(`🖥️ ${t("c.blackSteps", { game: b.game })} ${b.steps}`); });
+        }
+        return;
+      }
       blackRun = 0;
       const settled = prev ? meanDiff(g, prev) < SETTLED : false;
       prev = g;
@@ -190,10 +213,12 @@ export function setupCoach(hooks: CoachHooks): Coach {
       if (r.memory?.game && r.memory.game !== prefs().coachMemGame) setPrefs({ coachMemGame: r.memory.game });
       if (r.heard) hooks.note(`🎤 “${r.heard}”`);
       if (r.say) {
-        hooks.say(r.say); hooks.note(`🎮 ${r.say}`);
-        // read aloud (2026-12-10): answers to what was asked; Coach mode's own tips only if the player wants those too
+        hooks.say(r.say); hooks.note(`${r.review ? "🏁" : r.alert ? "" : "🎮"} ${r.say}`.trim());
+        lastTip = r.tip ?? null;
+        // read aloud (2026-12-10): answers to what was asked and danger alerts; Coach mode's own tips only if wanted too
         const p = prefs();
-        if (p.coachVoice && (mode === "hint" || p.coachVoiceWatch)) speak(r.say, currentLang(), p.coachVoiceVol ?? 0.8);
+        if (p.coachVoice && (mode === "hint" || r.alert || r.review || p.coachVoiceWatch)) speak(r.say, currentLang(), p.coachVoiceVol ?? 0.8);
+        if (p.coachTipBox) native?.coachTip?.(r.say, p.coachTipCorner ?? "tr");
       }
       else if (mode === "hint") hooks.say(t("c.nothing"));
       if (mode === "hint" && r.free_left != null) hooks.note(`🎮 ${t("c.freeLeft", { n: r.free_left })}`);
@@ -267,6 +292,16 @@ export function setupCoach(hooks: CoachHooks): Coach {
     if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
   }
 
+  // ---- 👍 / 👎 on the last tip (2026-12-10) ------------------------------------------------------------------------
+  let lastTip: string | null = null;
+  async function rate(good: boolean, why?: string) {
+    const tip = lastTip;
+    if (!tip) return;
+    lastTip = null;
+    try { await coachFeedback(tip, good, why?.trim().slice(0, 300) || undefined); hooks.note(t("c.rated")); }
+    catch (e) { console.error("coach feedback:", e); }
+  }
+
   // ---- asking by voice (2026-12-10): press once, speak; it stops when you go quiet (or press again) ------------------
   let rec: Recording | null = null;
   async function voice() {
@@ -299,6 +334,8 @@ export function setupCoach(hooks: CoachHooks): Coach {
     toggle: () => { if (on) stop(); else void start(); },
     hint: (q?: string) => void hint(q),
     voice: () => void voice(),
+    canRate: () => !!lastTip,
+    rate,
     listening: () => !!rec,
     isOn: () => on,
     picked: () => !!prefs().coachSource,

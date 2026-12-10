@@ -112,6 +112,12 @@
         <label class="mute"><span data-t="c.voiceVol"></span> <input type="range" id="coachVoiceVol" min="0" max="1" step="0.1" style="width:90px" /></label>
       </div>
       <p class="mute" data-t="c.voiceText"></p>
+      <!-- the tip box on top of the game (2026-12-10) -->
+      <div class="coachopts">
+        <label class="mute"><input type="checkbox" id="coachTipBox" /> <span data-t="c.tipBox"></span></label>
+        <label class="mute"><span data-t="c.tipCorner"></span>
+          <select id="coachTipCorner"><option value="tl" data-t="c.cornerTL"></option><option value="tr" data-t="c.cornerTR"></option><option value="bl" data-t="c.cornerBL"></option><option value="br" data-t="c.cornerBR"></option></select></label>
+      </div>
       <p class="mute" id="coachMemGame"></p>
       <div class="mem" id="coachMem"></div>
       <p class="mute" id="coachMemMsg"></p>

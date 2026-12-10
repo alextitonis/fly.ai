@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld("flyNative", {
   coachDetect: () => ipcRenderer.invoke("coach-detect"),
   coachLoad: () => ipcRenderer.invoke("coach-load"),
   coachState: (on: boolean) => ipcRenderer.send("coach-state", on),
+  coachTip: (text: string, corner: string) => ipcRenderer.send("coach-tip", text, corner),
   onCoach: (fn: (what: string) => void) => ipcRenderer.on("coach", (_e, what) => fn(String(what ?? ""))),
   // sitting on your windows (Windows only): start / stop the watcher, and the box of the window in front (or null)
   perch: (on: boolean) => ipcRenderer.send("perch", on),

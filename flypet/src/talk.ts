@@ -37,7 +37,8 @@ const open = (url: string) => (native ? native.openUrl(url) : (window.open(url),
 export interface Talk { open(what?: string): void; close(): void; isOpen(): boolean; refresh(): void }
 
 export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSignedOut: () => void; coach?: (question?: string) => void;
-  coachMode?: () => void; coachOn?: () => boolean; coachVoice?: () => void; exp?: Expeditions }): Talk {
+  coachMode?: () => void; coachOn?: () => boolean; coachVoice?: () => void;
+  coachCanRate?: () => boolean; coachRate?: (good: boolean, why?: string) => Promise<void>; exp?: Expeditions }): Talk {
   let feed: FlyFeed | null = null, calls: AlphaCall[] = [], msgs: ChatMsg[] = [], me: ChatMe | null = null;
   let wait = 0, busy = false, localId = -1, isOpen = false, timer = 0, deskTimer = 0, expOpen = false;
 
@@ -288,6 +289,13 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       // the game coach (src/coach.ts): what's typed is the question about the game on screen; empty = "what should I do?"
       ...(hooks.coach ? [el("button", { class: "tk-chip", type: "button", title: t("c.chipHint"),
         onclick: () => { const q = input.value.trim(); input.value = ""; hooks.coach!(q || undefined); } }, t("c.chip"))] : []),
+      // 👍 / 👎 on the coach's last tip (2026-12-10); 👎 sends what's typed as the reason
+      ...(hooks.coachRate && hooks.coachCanRate?.() ? [
+        el("button", { class: "tk-chip", type: "button", title: t("c.rateHint"), onclick: () => void hooks.coachRate!(true).then(() => refresh()) }, t("c.rateGood")),
+        el("button", { class: "tk-chip", type: "button", title: t("c.rateHint"), onclick: () => {
+          const why = input.value.trim(); input.value = "";
+          void hooks.coachRate!(false, why || undefined).then(() => refresh());
+        } }, t("c.rateBad"))] : []),
       // ask the coach by voice (2026-12-10): one press, speak, it stops when you go quiet (Alt+Shift+V works too)
       ...(hooks.coachVoice ? [el("button", { class: "tk-chip", type: "button", title: t("c.voiceHint"), onclick: () => hooks.coachVoice!() }, t("c.voiceChip"))] : []),
       // Coach mode on / off right here (2026-11-14, the user: "which should be a button also in chat for easier use")

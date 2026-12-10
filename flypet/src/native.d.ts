@@ -36,6 +36,7 @@ interface Window {
     coachDetect(): Promise<{ id: string; name: string; process: string | null; path: string | null }[]>;
     coachLoad(): Promise<{ cpu: number; idle: number }>;
     coachState(on: boolean): void;
+    coachTip?(text: string, corner: string): void;
     onCoach(fn: (what: string) => void): void;
     perch?(on: boolean): void;
     onPerch?(fn: (w: { id: string; x: number; y: number; width: number; height: number } | null) => void): void;

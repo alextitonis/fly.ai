@@ -473,7 +473,8 @@ const expeditions = setupExpeditions({
 // the countdown on the pill, and the moment it's back
 setInterval(() => { if (expeditions.view()?.me.trip && !look.classList.contains("leaving")) syncTrip(expeditions.view()); }, 1000);
 const talk = setupTalk(talkBox, { onClose: () => closeTalk(), onSignedOut: () => { closeTalk(); native?.openPanel(); },
-  coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), coachVoice: () => coach.voice(), exp: expeditions });
+  coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), coachVoice: () => coach.voice(),
+  coachCanRate: () => coach.canRate(), coachRate: (good: boolean, why?: string) => coach.rate(good, why), exp: expeditions });
 // the game coach (src/coach.ts): looks at the picked game window, suggests in the bubble and in the chat
 const coach = setupCoach({
   say: (text) => {

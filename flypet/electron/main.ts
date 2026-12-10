@@ -102,6 +102,36 @@ function createPet() {
   void pet.loadURL("app://fly/index.html");
 }
 
+// ---- the coach's tip box (2026-12-10): a small click-through box on top of the game, in the corner the player picked, so a
+// tip shows where the eyes are in a full-screen game. No input, no focus, gone after a few seconds.
+let tipWin: BrowserWindow | null = null, tipTimer: ReturnType<typeof setTimeout> | null = null;
+const TIP_W = 380, TIP_H = 120;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+function showTip(text: string, corner: string) {
+  const say = String(text ?? "").slice(0, 400);
+  if (!say) return;
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const m = 16, right = corner.endsWith("r"), bottom = corner.startsWith("b");
+  const x = right ? area.x + area.width - TIP_W - m : area.x + m, y = bottom ? area.y + area.height - TIP_H - m : area.y + m;
+  if (!tipWin || tipWin.isDestroyed()) {
+    tipWin = new BrowserWindow({ width: TIP_W, height: TIP_H, frame: false, transparent: true, resizable: false, movable: false,
+      focusable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, fullscreenable: false,
+      webPreferences: { contextIsolation: true, sandbox: true, javascript: false } });
+    tipWin.setIgnoreMouseEvents(true);
+    tipWin.setAlwaysOnTop(true, "screen-saver");
+    tipWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    lockDown(tipWin);
+  }
+  tipWin.setBounds({ x, y, width: TIP_W, height: TIP_H });
+  const html = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}
+div{box-sizing:border-box;max-height:${TIP_H}px;margin:0;padding:12px 14px;border-radius:14px;background:rgba(10,10,10,.88);
+border:1px solid #7cf5c4;color:#fff;font:600 14px/1.35 system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+b{color:#7cf5c4}</style><div><b>🪰 </b>${esc(say)}</div>`;
+  void tipWin.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html)).then(() => tipWin?.showInactive());
+  if (tipTimer) clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => tipWin?.hide(), Math.min(14_000, 5_000 + say.length * 55));
+}
+
 function keepOnTop() {
   if (!pet || pet.isDestroyed() || !pet.isVisible()) return;
   pet.setAlwaysOnTop(true, "screen-saver");
@@ -303,6 +333,7 @@ function handleCalls() {
     cpu: app.getAppMetrics().reduce((s, m) => s + (m.cpu?.percentCPUUsage ?? 0), 0),
     idle: powerMonitor.getSystemIdleTime(),
   }));
+  ipcMain.on("coach-tip", (_e, text: string, corner: string) => showTip(String(text ?? ""), ["tl", "tr", "bl", "br"].includes(corner) ? corner : "tr"));
   ipcMain.on("coach-state", (_e, on: boolean) => {
     coachOn = !!on;
     tray?.setContextMenu(menu());
