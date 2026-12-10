@@ -3393,7 +3393,8 @@
       "confirm": "Firmar con la clave poscuántica n.º {n}: {what}\n\nCada clave firma una vez. Después, con esta clave solo se podrá enviar esta misma transacción, desde cualquiera de tus dispositivos. ¿Continuar?",
       "stopped": "Detenido: no se firmó nada.",
       "keptHere": "No enviada. La firma queda guardada en este dispositivo: vuelve a enviarla desde aquí.",
-      "finishReserved": "La clave #{n} ya está reservada en la cadena para una transacción iniciada en otro dispositivo (o en un intento anterior aquí). Con esta clave solo se puede firmar esa transacción. ¿Firmarla y enviarla ahora?"
+      "finishReserved": "La clave #{n} está reservada en la cadena, de forma definitiva, para esta transacción (iniciada aquí o en otro dispositivo). Con esta clave solo se puede firmar esa. ¿Firmarla y enviarla ahora?",
+      "waitFinal": "Reservado en la cadena. Por seguridad, la página firma solo cuando la reserva es definitiva en Robinhood Chain, unos 15 a 20 minutos, para que no pueda deshacerse. Todavía no se ha firmado nada. Puedes cerrar esta página: vuelve y pulsa el mismo botón (en cualquiera de tus dispositivos) para firmarla y enviarla."
     },
     "setup": {
       "title": "Configura tu bóveda",

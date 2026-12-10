@@ -3315,7 +3315,8 @@
       "confirm": "{n}. kuantum sonrası anahtarla imzala: {what}\n\nHer anahtar bir kez imzalar. Bundan sonra bu anahtarla, cihazlarının herhangi birinden yalnızca bu aynı işlem gönderilebilir. Devam edilsin mi?",
       "stopped": "Durduruldu: hiçbir şey imzalanmadı.",
       "keptHere": "Gönderilmedi. İmza bu cihazda saklanıyor: buradan tekrar gönder.",
-      "finishReserved": "#{n} numaralı anahtar, başka bir cihazda (ya da burada daha önceki bir denemede) başlatılan bir işlem için zincirde zaten ayrılmış. Bu anahtarla yalnızca o işlem imzalanabilir. Şimdi imzalayıp gönderelim mi?"
+      "finishReserved": "#{n} numaralı anahtar bu işlem için (burada ya da başka bir cihazda başlatılan) zincirde kesin olarak ayrıldı. Bu anahtarla yalnızca o imzalanabilir. Şimdi imzalayıp gönderelim mi?",
+      "waitFinal": "Zincirde ayrıldı. Güvenlik için sayfa, ayırma Robinhood Chain'de kesinleştikten sonra (yaklaşık 15-20 dakika) imzalar; böylece geri alınamaz. Henüz hiçbir şey imzalanmadı. Bu sayfayı kapatabilirsin: imzalayıp göndermek için geri gelip aynı düğmeye (herhangi bir cihazından) tekrar bas."
     },
     "setup": {
       "title": "Kasanı kur",

@@ -3393,7 +3393,8 @@
       "confirm": "Sign with post-quantum key #{n}: {what}\n\nEach key signs once. After this, only this exact transaction can be sent with this key, from any of your devices. Continue?",
       "stopped": "Stopped: nothing was signed.",
       "keptHere": "Not sent. The signature is kept on this device: send it again from here.",
-      "finishReserved": "Key #{n} is already reserved on chain for a transaction started on another device (or an earlier try here). Only that transaction can be signed with this key. Sign and send it now?"
+      "finishReserved": "Key #{n} is reserved on chain, and final, for this transaction (started here or on another device). Only it can be signed with this key. Sign and send it now?",
+      "waitFinal": "Reserved on chain. For safety the page signs only once the reservation is final on Robinhood Chain, about 15 to 20 minutes, so it can't be undone. Nothing is signed yet. You can close this page: come back and press the same button again (on any of your devices) to sign and send it."
     },
     "setup": {
       "title": "Set up your vault",
