@@ -5,7 +5,7 @@
     python -m autonomy.run_team --seed 9900 --mode team --down 300 600   # link dead from 300 s to 600 s
     python -m autonomy.run_team score --test 7
 
-Both modes: own pad each on one station (team.PAD_GAP apart, trees kept CLEAR_STATION m off), own height layer, the same
+Both modes: own pad each on one station (team.PAD_GAP apart, trees kept team.station_clear() m off), own height layer, the same
 staggered launches, GPS on, the stand-in pad finder and detector. A drone's sensors use seed + 7919 x its number (drone 0
 = a solo run's). The trees are not a solo run's: the wider clearing moves some.
 
@@ -58,19 +58,17 @@ from .run_sim import MATCH, ScoredReporter  # noqa: E402
 from .sim_backend import (HERE, PatrolWorld, SimBattery, SimBeacon, SimDock, SimDownCamera, SimGps, SimMotion, SimPadFinder,  # noqa: E402
                           SimTruthDetector, SimVehicle, _footprint)
 from .steer import PlainSteer  # noqa: E402
-from .team import LAYER, PAD_GAP, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets  # noqa: E402
+from .team import LAYER, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets, station_clear  # noqa: E402
 from .udp_link import DEFAULT_GROUP, UdpLink, pick_free_udp_port  # noqa: E402
 
 OUT = HERE / "runs" / "autonomy" / "team"
-CLEAR_STATION = 4.0
 WARM = 120.0
 TOO_CLOSE = 1.0
 
 
 def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
     forest = sim_backend.forest
-    far = max(float(np.hypot(*o)) for o in offsets)
-    forest.CLEAR = CLEAR_STATION if len(offsets) <= 6 else far + PAD_GAP     # 7+ pads reach past the 4 m clearing
+    forest.CLEAR = station_clear(offsets)     # every pad at least PAD_GAP inside the clearing
     world = PatrolWorld(a.seed)
     world.home = forest.START + offsets[i]
     v = SimVehicle(world)

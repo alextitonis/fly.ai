@@ -29,6 +29,7 @@ APART = 3.0         # m across: closer than this, at a similar height, one of th
 LAYER_GAP = 1.2     # m up or down that counts as a similar height
 PAD_GAP = 2.0       # m between pads on the dock station
 LAYER = 1.5         # m between drones' patrol heights
+CLEAR_STATION = 4.0 # m: the sim keeps trees at least this far off the station's first pad (run_team.py)
 
 
 def pad_offsets(n: int) -> list[np.ndarray]:
@@ -42,6 +43,12 @@ def pad_offsets(n: int) -> list[np.ndarray]:
         grid += [(m, 0), (0, m)] + [p for i in range(1, m) for p in ((m, i), (i, m))] + [(m, m)]
         m += 1
     return [PAD_GAP * np.array(grid[i], float) for i in range(n)]
+
+
+def station_clear(offsets: list[np.ndarray]) -> float:
+    """How far the sim keeps trees off the station's first pad: CLEAR_STATION, or PAD_GAP past the farthest pad, whichever is
+    more, so every pad has at least a solo pad's clearing (5-6 pads sit 4 m out, on the edge of the old 4 m clearing, #387)."""
+    return max(CLEAR_STATION, max(float(np.hypot(*o)) for o in offsets) + PAD_GAP)
 
 
 class SimBus:
@@ -94,7 +101,10 @@ class TeamRoute(Route):
     def __init__(self, me: int, x0: float, y0: float, x1: float, y1: float, swath: float, offset: np.ndarray, step: float = 4.0, cruise: float = 1.2):
         self.me, self.offset, self.step, self.cruise = me, np.asarray(offset, float), step, cruise
         self.x0, self.x1 = x0, x1
-        self.rows = list(np.arange(min(y0, y1) + swath / 2, max(y0, y1), swath))
+        hi = max(y0, y1)
+        self.rows = list(np.arange(min(y0, y1) + swath / 2, hi, swath))
+        if self.rows and self.rows[-1] + swath / 2 < hi - 1e-9:   # the far-edge strip no row reaches, as in Lawnmower (#380)
+            self.rows.append(hi - swath / 2)
         self.last_done = np.full(len(self.rows), -1e9)
         self.claims: dict[int, tuple[int, float]] = {}      # row -> (drone, heard at)
         self.row: int | None = None
