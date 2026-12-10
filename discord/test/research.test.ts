@@ -26,3 +26,13 @@ test("the real hosts still match, bare, www and subdomain", () => {
     { kind: "token", value: "0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C" },
   );
 });
+
+test("hosts wrapped in message punctuation, and protocol-relative links, still match", () => {
+  assert.deepEqual(exactTarget("check `x.com/someproject`"), { kind: "x", value: "someproject" });
+  assert.deepEqual(exactTarget("check [x.com/someproject]"), { kind: "x", value: "someproject" });
+  assert.deepEqual(exactTarget("check,x.com/someproject"), { kind: "x", value: "someproject" });
+  assert.deepEqual(exactTarget("check `opensea.io/collection/foo`"), { kind: "nft", value: "foo" });
+  assert.deepEqual(exactTarget("//x.com/someproject"), { kind: "x", value: "someproject" });
+  assert.notEqual(exactTarget("check https://evil-x.com/someproject")?.kind, "x");
+  assert.notEqual(exactTarget("check https://evil.com/x.com/someproject")?.kind, "x");
+});
