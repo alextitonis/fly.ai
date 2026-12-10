@@ -71,11 +71,14 @@ export function historyOf(rows: number[][], now = Date.now()): PriceHistory | nu
   const days = [...rows].filter((r) => Number.isFinite(r[4]) && r[4]! > 0).sort((a, b) => a[0]! - b[0]!);
   if (days.length < 2) return null;
   const last = days[days.length - 1]!, top = days.reduce((m, r) => (r[4]! > m[4]! ? r : m));
-  const ago30 = days[days.length - 31];
-  const avg = (xs: number[][]) => xs.reduce((s, r) => s + (r[5] ?? 0), 0) / (xs.length || 1);
-  const before = days.slice(-37, -7);
-  return { days: days.length, peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY), fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
-    vol7: avg(days.slice(-7)), volBefore: before.length >= 7 ? avg(before) : null };
+  // windows are calendar windows, not row counts: a pool that didn't trade some days has no row for them,
+  // so the 31st row back can be months old and is not "30 days ago"
+  const dayS = DAY / 1000, span = Math.round((last[0]! - days[0]![0]!) / dayS) + 1;
+  const ago30 = [...days].reverse().find((r) => r[0]! <= last[0]! - 30 * dayS);
+  const vol = (from: number, to: number) => days.filter((r) => r[0]! >= from && r[0]! <= to).reduce((s, r) => s + (r[5] ?? 0), 0);
+  return { days: span, peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY), fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
+    vol7: vol(last[0]! - 6 * dayS, last[0]!) / Math.min(7, span),
+    volBefore: span > 36 ? vol(last[0]! - 36 * dayS, last[0]! - 7 * dayS) / 30 : null };
 }
 
 export const priceHistory = async (chain: string, pool: string) => historyOf((await gt(`/${NET[chain]}/pools/${pool}/ohlcv/day?limit=180`)).data?.attributes?.ohlcv_list ?? []);
