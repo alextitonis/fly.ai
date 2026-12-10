@@ -3047,7 +3047,10 @@
       "mMaxNow": "這是你現在最多能買的數量（{n}）。",
       "newTag": "新",
       "errNotYet": "這個盒子是在抽獎之後買的：正在抽取它在獎品中的位置，約 30 分鐘內可以打開。",
-      "errUnderfunded": "這個盒子的獎品正在補充。請稍後再試。"
+      "errUnderfunded": "這個盒子的獎品正在補充。請稍後再試。",
+      "eNoUsdg": "這個錢包的 USDG 不夠：需要 {need}，現有 {have}。可以改用 ETH 或從其他鏈支付。",
+      "eNoUsdgShort": "這個錢包的 USDG 不夠。可以改用 ETH 或從其他鏈支付。",
+      "eAllowance": "USDG 授權沒有完成。請重試，並在錢包裡確認授權這一步。"
     },
     "tier": {
       "Jackpot": "頭獎",

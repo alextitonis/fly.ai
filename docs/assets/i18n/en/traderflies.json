@@ -3071,7 +3071,10 @@
       "mMaxNow": "That's the most you can buy right now ({n}).",
       "newTag": "New",
       "errNotYet": "This box was bought after the draw: its place among the prizes is being drawn, ready to open within ~30 minutes.",
-      "errUnderfunded": "The prize for this box is being topped up. Try again in a little while."
+      "errUnderfunded": "The prize for this box is being topped up. Try again in a little while.",
+      "eNoUsdg": "Not enough USDG in this wallet: {need} needed, it has {have}. Pay with ETH or from another chain instead.",
+      "eNoUsdgShort": "Not enough USDG in this wallet. Pay with ETH or from another chain instead.",
+      "eAllowance": "The USDG approval didn't go through. Try again and confirm the approval step in your wallet."
     },
     "tier": {
       "Jackpot": "Jackpot",

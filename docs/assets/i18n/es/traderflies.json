@@ -3049,7 +3049,10 @@
       "mMaxNow": "Es lo máximo que puedes comprar ahora ({n}).",
       "newTag": "Nuevo",
       "errNotYet": "Esta caja se compró después del sorteo: se está sorteando su lugar entre los premios, lista para abrir en ~30 minutos.",
-      "errUnderfunded": "El premio de esta caja se está recargando. Inténtalo de nuevo en un rato."
+      "errUnderfunded": "El premio de esta caja se está recargando. Inténtalo de nuevo en un rato.",
+      "eNoUsdg": "No hay suficiente USDG en esta wallet: se necesitan {need}, tiene {have}. Paga con ETH o desde otra cadena.",
+      "eNoUsdgShort": "No hay suficiente USDG en esta wallet. Paga con ETH o desde otra cadena.",
+      "eAllowance": "La aprobación de USDG no se completó. Inténtalo de nuevo y confirma el paso de aprobación en tu wallet."
     },
     "tier": {
       "Jackpot": "Premio mayor",

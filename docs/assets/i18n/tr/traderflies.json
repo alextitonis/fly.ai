@@ -3049,7 +3049,10 @@
       "mMaxNow": "Şu an alabileceğin en fazla bu ({n}).",
       "newTag": "Yeni",
       "errNotYet": "Bu kutu çekilişten sonra alındı: ödüller arasındaki yeri çekiliyor, ~30 dakika içinde açılabilir.",
-      "errUnderfunded": "Bu kutunun ödülü dolduruluyor. Biraz sonra tekrar dene."
+      "errUnderfunded": "Bu kutunun ödülü dolduruluyor. Biraz sonra tekrar dene.",
+      "eNoUsdg": "Bu cüzdanda yeterli USDG yok: {need} gerekli, {have} var. Bunun yerine ETH ile veya başka bir ağdan öde.",
+      "eNoUsdgShort": "Bu cüzdanda yeterli USDG yok. Bunun yerine ETH ile veya başka bir ağdan öde.",
+      "eAllowance": "USDG onayı tamamlanmadı. Tekrar dene ve cüzdanında onay adımını onayla."
     },
     "tier": {
       "Jackpot": "Büyük ikramiye",
