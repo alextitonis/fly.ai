@@ -3392,7 +3392,8 @@
       "useSaved": "Usar la clave guardada en este dispositivo",
       "confirm": "Firmar con la clave poscuántica n.º {n}: {what}\n\nCada clave firma una vez. Después, con esta clave solo se podrá enviar esta misma transacción, desde cualquiera de tus dispositivos. ¿Continuar?",
       "stopped": "Detenido: no se firmó nada.",
-      "keptHere": "No enviada. La firma queda guardada en este dispositivo: vuelve a enviarla desde aquí."
+      "keptHere": "No enviada. La firma queda guardada en este dispositivo: vuelve a enviarla desde aquí.",
+      "finishReserved": "La clave #{n} ya está reservada en la cadena para una transacción iniciada en otro dispositivo (o en un intento anterior aquí). Con esta clave solo se puede firmar esa transacción. ¿Firmarla y enviarla ahora?"
     },
     "setup": {
       "title": "Configura tu bóveda",
@@ -3428,9 +3429,7 @@
       "pending": "Una frase nueva toma el control el {date}. Si no la empezaste tú, cancélala ahora con tu frase.",
       "cancel": "Cancelarla con mi frase",
       "finish": "Terminar la recuperación",
-      "resendCancels": "Hay una transacción firmada pendiente para esta clave. Enviarla también cancela la recuperación.",
-      "anyway": "Cancelar de todos modos",
-      "anywayConfirm": "Ya hay una transacción pendiente firmada con esta clave. Cancelar ahora firma un SEGUNDO mensaje con la misma clave de un solo uso, lo que la debilita. Hazlo solo si la pendiente no puede salir. ¿Continuar?"
+      "resendCancels": "Hay una transacción firmada pendiente para esta clave. Enviarla también cancela la recuperación."
     },
     "done": {
       "setup": "Tu bóveda está lista. Bloquea $FLYAI para empezar.",
@@ -3438,7 +3437,8 @@
       "withdraw": "Hecho: tus tokens van de camino.",
       "cancel": "Recuperación cancelada. Tu frase sigue siendo la única llave.",
       "recovery": "Recuperación iniciada: la frase nueva toma el control en 30 días.",
-      "finish": "Tu frase nueva ya es la llave de la bóveda."
+      "finish": "Tu frase nueva ya es la llave de la bóveda.",
+      "skip": "Omitida. La clave avanzó sin enviar nada."
     },
     "err": {
       "needFlyai": "Bloquea primero 200k $FLYAI en la bóveda para proteger otros tokens.",
@@ -3460,13 +3460,16 @@
       "cantCheck": "No se pudo comprobar en fly.ai si otro de tus dispositivos tiene una firma esperando (hace falta iniciar sesión con tu wallet y que el servidor responda), así que no se firmó nada. Inténtalo de nuevo en un momento. Si fly.ai sigue caído, la recuperación de 30 días es la salida segura.",
       "cantCheckGo": "No se pudo conectar con fly.ai para comprobar si tus otros dispositivos tienen una firma pendiente.\n\n¿Firmar en este dispositivo de todos modos? Hazlo solo si ningún otro dispositivo tuyo tiene un retiro o una cancelación pendiente: firmar dos veces con una clave la debilita.",
       "cantSaveGo": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos (queda guardada en este).\n\n¿Enviarla de todos modos? Entonces no firmes nada en otro dispositivo hasta que esta esté en la cadena.",
-      "cantSave": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos, así que no se envió (queda en este dispositivo). Inténtalo de nuevo en un momento: enviará la misma llamada."
+      "cantSave": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos, así que no se envió (queda en este dispositivo). Inténtalo de nuevo en un momento: enviará la misma llamada.",
+      "reservedElsewhere": "Otro dispositivo reservó una transacción distinta para esta clave y fly.ai no tiene sus detalles, así que no se firmó nada. Termínala en ese dispositivo. Si ya no lo tienes, la salida es una recuperación de 30 días con una frase nueva."
     },
     "pending": {
       "title": "Hay una transacción firmada pendiente",
       "body": "La clave n.º {n} ya firmó una transacción que aún no está en la cadena (en este u otro de tus dispositivos). Cada clave solo puede firmar una vez, así que solo se puede enviar esa misma transacción: vuelve a enviarla abajo.",
       "resend": "Enviarla de nuevo",
-      "stuck": "Esta transacción pendiente no puede salir ({reason}). La clave n.º {n} ya la firmó, así que la página no firmará nada más con esa clave. La salida es una recuperación de 30 días con una frase nueva (abajo); si ya hay una recuperación en curso, usa 'Cancelar de todos modos'."
+      "stuck": "Esta transacción pendiente no puede salir ({reason}). La clave n.º {n} ya la firmó, así que la página no firmará nada más con esa clave. La salida es una recuperación de 30 días con una frase nueva (abajo); si ya hay una recuperación en curso, usa 'Cancelar de todos modos'.",
+      "skip": "Omitirla",
+      "skipConfirm": "¿Omitir la transacción en espera? Usa esta clave con la firma que ya tiene, no mueve nada y cancela cualquier recuperación. No se firma nada nuevo."
     },
     "save": {
       "title": "¿Guardar tu clave en este dispositivo?",

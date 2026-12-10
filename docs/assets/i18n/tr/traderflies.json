@@ -3314,7 +3314,8 @@
       "useSaved": "Bu cihazdaki kayıtlı anahtarı kullan",
       "confirm": "{n}. kuantum sonrası anahtarla imzala: {what}\n\nHer anahtar bir kez imzalar. Bundan sonra bu anahtarla, cihazlarının herhangi birinden yalnızca bu aynı işlem gönderilebilir. Devam edilsin mi?",
       "stopped": "Durduruldu: hiçbir şey imzalanmadı.",
-      "keptHere": "Gönderilmedi. İmza bu cihazda saklanıyor: buradan tekrar gönder."
+      "keptHere": "Gönderilmedi. İmza bu cihazda saklanıyor: buradan tekrar gönder.",
+      "finishReserved": "#{n} numaralı anahtar, başka bir cihazda (ya da burada daha önceki bir denemede) başlatılan bir işlem için zincirde zaten ayrılmış. Bu anahtarla yalnızca o işlem imzalanabilir. Şimdi imzalayıp gönderelim mi?"
     },
     "setup": {
       "title": "Kasanı kur",
@@ -3350,9 +3351,7 @@
       "pending": "{date} tarihinde yeni bir ifade devralacak. Bunu sen başlatmadıysan şimdi ifadenle iptal et.",
       "cancel": "İfademle iptal et",
       "finish": "Kurtarmayı bitir",
-      "resendCancels": "Bu anahtar için imzalanmış bir işlem bekliyor. Onu göndermek kurtarmayı da iptal eder.",
-      "anyway": "Yine de iptal et",
-      "anywayConfirm": "Bu anahtarla imzalanmış bir işlem zaten bekliyor. Şimdi iptal etmek aynı tek kullanımlık anahtarla İKİNCİ bir mesaj imzalar ve onu zayıflatır. Bunu yalnızca bekleyen işlem gerçekleşemiyorsa yap. Devam edilsin mi?"
+      "resendCancels": "Bu anahtar için imzalanmış bir işlem bekliyor. Onu göndermek kurtarmayı da iptal eder."
     },
     "done": {
       "setup": "Kasan hazır. Başlamak için $FLYAI kilitle.",
@@ -3360,7 +3359,8 @@
       "withdraw": "Tamam: tokenların yolda.",
       "cancel": "Kurtarma iptal edildi. Tek anahtar hâlâ senin ifaden.",
       "recovery": "Kurtarma başladı: yeni ifade 30 gün sonra devralacak.",
-      "finish": "Yeni ifaden artık kasanın anahtarı."
+      "finish": "Yeni ifaden artık kasanın anahtarı.",
+      "skip": "Atlandı. Anahtar hiçbir şey göndermeden bir sonrakine geçti."
     },
     "err": {
       "needFlyai": "Diğer tokenları korumak için önce kasaya 200k $FLYAI kilitle.",
@@ -3382,13 +3382,16 @@
       "cantCheck": "Diğer cihazlarının bekleyen bir imzası olup olmadığı fly.ai'de kontrol edilemedi (cüzdanınla giriş ve sunucu gerekiyor), bu yüzden hiçbir şey imzalanmadı. Birazdan tekrar dene. fly.ai erişilemez kalırsa güvenli çıkış 30 günlük kurtarmadır.",
       "cantCheckGo": "Diğer cihazlarında bekleyen bir imza olup olmadığını kontrol etmek için fly.ai'ye ulaşılamadı.\n\nYine de bu cihazda imzalansın mı? Bunu yalnızca başka hiçbir cihazında bekleyen bir çekim ya da iptal yoksa yap: bir anahtarla iki kez imzalamak onu zayıflatır.",
       "cantSaveGo": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi (bu cihazda saklanıyor).\n\nYine de gönderilsin mi? O zaman bu zincire girene kadar başka bir cihazda hiçbir şey imzalama.",
-      "cantSave": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi, bu yüzden gönderilmedi (bu cihazda saklanıyor). Birazdan tekrar dene: aynı işlemi gönderecek."
+      "cantSave": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi, bu yüzden gönderilmedi (bu cihazda saklanıyor). Birazdan tekrar dene: aynı işlemi gönderecek.",
+      "reservedElsewhere": "Başka bir cihaz bu anahtar için farklı bir işlem ayırdı ve fly.ai'de ayrıntıları yok, bu yüzden hiçbir şey imzalanmadı. İşlemi o cihazda tamamla. O cihaz artık yoksa çıkış yolu yeni bir ifadeyle 30 günlük kurtarmadır."
     },
     "pending": {
       "title": "İmzalanmış bir işlem bekliyor",
       "body": "{n}. anahtar, henüz zincire girmemiş bir işlemi zaten imzaladı (bu ya da başka bir cihazında). Her anahtar yalnızca bir kez imzalayabilir; bu yüzden yalnızca o aynı işlem gönderilebilir: aşağıdan tekrar gönder.",
       "resend": "Tekrar gönder",
-      "stuck": "Bu bekleyen işlem gerçekleşemiyor ({reason}). {n}. anahtar onu zaten imzaladı; bu yüzden sayfa o anahtarla başka bir şey imzalamayacak. Çıkış yolu yeni bir ifadeyle 30 günlük kurtarmadır (aşağıda); bir kurtarma zaten sürüyorsa 'Yine de iptal et'i kullan."
+      "stuck": "Bu bekleyen işlem gerçekleşemiyor ({reason}). {n}. anahtar onu zaten imzaladı; bu yüzden sayfa o anahtarla başka bir şey imzalamayacak. Çıkış yolu yeni bir ifadeyle 30 günlük kurtarmadır (aşağıda); bir kurtarma zaten sürüyorsa 'Yine de iptal et'i kullan.",
+      "skip": "Atla",
+      "skipConfirm": "Bekleyen işlem atlansın mı? Bu anahtarı zaten sahip olduğu imzayla kullanır, hiçbir şey taşımaz ve süren kurtarmayı iptal eder. Yeni bir şey imzalanmaz."
     },
     "save": {
       "title": "Anahtarın bu cihazda saklansın mı?",

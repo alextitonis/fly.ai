@@ -3392,7 +3392,8 @@
       "useSaved": "Use the key saved on this device",
       "confirm": "Sign with post-quantum key #{n}: {what}\n\nEach key signs once. After this, only this exact transaction can be sent with this key, from any of your devices. Continue?",
       "stopped": "Stopped: nothing was signed.",
-      "keptHere": "Not sent. The signature is kept on this device: send it again from here."
+      "keptHere": "Not sent. The signature is kept on this device: send it again from here.",
+      "finishReserved": "Key #{n} is already reserved on chain for a transaction started on another device (or an earlier try here). Only that transaction can be signed with this key. Sign and send it now?"
     },
     "setup": {
       "title": "Set up your vault",
@@ -3428,9 +3429,7 @@
       "pending": "A new phrase takes over on {date}. If you didn't start this, cancel it now with your phrase.",
       "cancel": "Cancel it with my phrase",
       "finish": "Finish recovery",
-      "resendCancels": "A signed transaction is waiting for this key. Sending it also cancels the recovery.",
-      "anyway": "Cancel anyway",
-      "anywayConfirm": "A transaction signed with this key is already waiting. Cancelling now signs a SECOND message with the same one-time key, which weakens it. Do this only if the waiting one can't go through. Continue?"
+      "resendCancels": "A signed transaction is waiting for this key. Sending it also cancels the recovery."
     },
     "done": {
       "setup": "Your vault is ready. Lock $FLYAI to start.",
@@ -3438,7 +3437,8 @@
       "withdraw": "Done: your tokens are on their way.",
       "cancel": "Recovery cancelled. Your phrase is still the only key.",
       "recovery": "Recovery started: the new phrase takes over in 30 days.",
-      "finish": "Your new phrase is now the vault's key."
+      "finish": "Your new phrase is now the vault's key.",
+      "skip": "Skipped. The key moved on without sending anything."
     },
     "err": {
       "needFlyai": "Lock 200k $FLYAI in the vault first to protect other tokens.",
@@ -3460,13 +3460,16 @@
       "cantCheck": "Couldn't check fly.ai for a signature your other devices may be waiting on (it needs your wallet's sign-in and the server), so nothing was signed. Try again in a moment. If fly.ai stays down, the 30-day recovery is the safe way out.",
       "cantCheckGo": "Couldn't reach fly.ai to check your other devices for a waiting signature.\n\nSign on this device anyway? Only do this if no other device of yours has a withdrawal or cancel waiting: signing twice with one key weakens it.",
       "cantSaveGo": "Couldn't save this signature to fly.ai for your other devices (it is kept on this device).\n\nSend it anyway? Then don't sign anything on another device until this one is on chain.",
-      "cantSave": "Couldn't save this signature to fly.ai for your other devices, so it wasn't sent (it's kept on this device). Try again in a moment: it will send the same call."
+      "cantSave": "Couldn't save this signature to fly.ai for your other devices, so it wasn't sent (it's kept on this device). Try again in a moment: it will send the same call.",
+      "reservedElsewhere": "Another device reserved a different transaction for this key, and fly.ai doesn't have its details, so nothing was signed. Finish it on that device. If that device is gone, the way out is a 30-day recovery with a new phrase."
     },
     "pending": {
       "title": "A signed transaction is waiting",
       "body": "Key #{n} has already signed a transaction that isn't on chain yet (on this or another of your devices). Each key may sign only once, so only that exact transaction can be sent: send it again below.",
       "resend": "Send it again",
-      "stuck": "This waiting transaction can't go through ({reason}). Key #{n} has already signed it, so the page won't sign anything else with that key. The way out is a 30-day recovery with a new phrase (below); if a recovery is already running, use 'Cancel anyway'."
+      "stuck": "This waiting transaction can't go through ({reason}). Key #{n} has already signed it, so the page won't sign anything else with that key. The way out is a 30-day recovery with a new phrase (below); if a recovery is already running, use 'Cancel anyway'.",
+      "skip": "Skip it",
+      "skipConfirm": "Skip the waiting transaction? It uses up this key with the signature it already has, moves nothing, and cancels any recovery. Nothing new is signed."
     },
     "save": {
       "title": "Keep your key on this device?",

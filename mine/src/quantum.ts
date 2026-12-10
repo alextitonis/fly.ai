@@ -317,6 +317,7 @@ export function createQuantum(d: {
         digest = cancelDigest({ chainId: v.chainId, vault: v.address, owner, index: idx, key, deadline: big(dl), nextKey: next });
         sig = s;
       }
+      if (Array.isArray(sig) && sig.length === 0) return null;     // an intent: the call before it is reserved and signed (12-10)
       if (!Array.isArray(sig) || sig.length !== 67 || !sig.every(isB32)) return "bad signature";
       return verifyKeyHash(keyContext(v.chainId, v.address, owner, idx), digest, sig) === key ? null : "the signature doesn't match the key";
     } catch { return "bad call"; }
@@ -346,6 +347,7 @@ export function createQuantum(d: {
         digest = accountCancelDigest({ chainId: c, account: st.account, index: idx, key, deadline: big(dl), nextKey: next });
         sig = s;
       }
+      if (Array.isArray(sig) && sig.length === 0) return null;     // an intent: the call before it is reserved and signed (12-10)
       if (!Array.isArray(sig) || sig.length !== 67 || !sig.every(isB32)) return "bad signature";
       return verifyKeyHash(keyContext(c, st.account, st.account, idx), digest, sig) === key ? null : "the signature doesn't match the key";
     } catch { return "bad call"; }
@@ -360,7 +362,7 @@ export function createQuantum(d: {
       const qi = url.searchParams.get("index"), qk = (url.searchParams.get("key") ?? "").toLowerCase();
       const rows = qi !== null && /^\d{1,19}$/.test(qi) && /^0x[0-9a-f]{64}$/.test(qk)
         ? await d.pg.all<{ idx: string; key: string; fn: string; args: unknown }>(
-          "select idx::text as idx, key, fn, args from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ? order by at asc limit 3", owner, qi, qk)
+          "select idx::text as idx, key, fn, args from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ? order by at asc limit 6", owner, qi, qk)
         : await d.pg.all<{ idx: string; key: string; fn: string; args: unknown }>(
           "select idx::text as idx, key, fn, args from mine.qvault_pending where owner = ? order by idx desc, at asc limit 10", owner);
       d.send(res, 200, { pending: rows.map((r) => ({ index: r.idx, key: r.key, fn: r.fn, args: r.args })) });
@@ -382,11 +384,15 @@ export function createQuantum(d: {
     // page re-saves a call before resending it (from #377)
     if (await d.pg.one("select 1 from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ? and (h = ? or args = ?::text::jsonb)",
       owner, idx, key, h, args)) { d.send(res, 200, { ok: true }); return true; }
-    const n = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ?",
-      owner, idx, key))?.n ?? 0;
-    if (n >= 3) { d.send(res, 429, { error: "this key already has signed calls kept" }); return true; }
-    await d.pg.run(`insert into mine.qvault_pending (owner, idx, key, h, fn, args) values (?, ?::numeric, ?, ?, ?, ?::text::jsonb)
-      on conflict do nothing`, owner, idx, key, h, fn, args);
+    // signed calls and intents (unsigned, kept before the on-chain reservation, 12-10) each have their own cap of 3, so
+    // junk intents from a stolen sign-in can't keep a real signed call out
+    const sigAt = ({ withdraw: 4, cancelRecovery: 2, execute: 2, accountCancel: 1 } as Record<string, number>)[fn];
+    const signed = !(Array.isArray(body?.args?.[sigAt]) && body.args[sigAt].length === 0);
+    const n = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ? and signed = ?",
+      owner, idx, key, signed))?.n ?? 0;
+    if (n >= 3) { d.send(res, 429, { error: signed ? "this key already has signed calls kept" : "this key already has calls waiting to be signed" }); return true; }
+    await d.pg.run(`insert into mine.qvault_pending (owner, idx, key, h, fn, args, signed) values (?, ?::numeric, ?, ?, ?, ?::text::jsonb, ?)
+      on conflict do nothing`, owner, idx, key, h, fn, args, signed);
     d.send(res, 200, { ok: true });
     return true;
   }

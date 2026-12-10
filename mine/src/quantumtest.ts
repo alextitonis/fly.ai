@@ -268,6 +268,16 @@ try {
   check("there is no delete: a stolen sign-in can't erase a record", (await call("POST", "/api/qvault/pending/drop", { index: "3", key: KEY })) === null
     && (await call("GET", `/api/qvault/pending?index=3&key=${KEY}`))!.body.pending.length === 3);
   check("bad input: 400", (await call("POST", "/api/qvault/pending", { index: "x", key: KEY, fn: "withdraw", args: [] }))!.status === 400);
+  // intents (12-10): the unsigned call, kept before its on-chain reservation; their own cap, never blocking a signed call
+  const intent = (amt: bigint) => { const a = wArgs(amt); a[4] = []; return { ...rec, args: a }; };
+  check("an intent (sig = []) for the current key is kept, even with the signed cap full", (await call("POST", "/api/qvault/pending", intent(20n)))!.status === 200, JSON.stringify(out.body));
+  const badIntent = intent(21n); badIntent.args[2] = "not an address";
+  check("a malformed intent: refused", (await call("POST", "/api/qvault/pending", badIntent))!.status === 400);
+  check("an intent under a made-up key: refused", (await call("POST", "/api/qvault/pending", { ...intent(22n), index: "999999", key: `0x${"9".repeat(64)}` }))!.status === 400);
+  await call("POST", "/api/qvault/pending", intent(23n)); await call("POST", "/api/qvault/pending", intent(24n));
+  check("a fourth intent: capped", (await call("POST", "/api/qvault/pending", intent(25n)))!.status === 429);
+  const both = (await call("GET", `/api/qvault/pending?index=3&key=${KEY}`))!.body.pending;
+  check("another device reads back the signed calls and the intents", both.length === 6 && both.filter((p: any) => p.args[4].length === 0).length === 3, String(both.length));
   readFails = true;
   check("the vault can't be read: 503, nothing stored", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(10n) }))!.status === 503);
 
