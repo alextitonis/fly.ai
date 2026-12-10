@@ -58,3 +58,18 @@ def test_sliver_strip_spreads_rows_instead_of_adding_one():
     for rows in _both(30.0, SWATH):
         assert len(rows) == 5 and abs(rows[0] - SWATH / 2) < 1e-9 and abs(rows[-1] - (30.0 - SWATH / 2)) < 1e-9
         assert max(np.diff(rows)) <= 1.125 * SWATH + 1e-9
+
+
+def test_narrow_area_gets_one_row_down_the_middle():
+    for rows in _both(2.0, SWATH):
+        assert len(rows) == 1 and abs(rows[0] - 1.0) < 1e-9
+    lm = Lawnmower(0.0, 0.0, 10.0, 2.0, SWATH)
+    assert lm.goal() is not None and lm.progress == 0.0
+    tr = TeamRoute(0, 0.0, 0.0, 10.0, 2.0, SWATH, np.zeros(2))
+    tr.advance(np.array([0.0, 0.0]), 1.0)
+    assert tr.row == 0
+
+
+def test_single_row_covers_a_sliver_strip():
+    for rows in _both(5.95, SWATH):
+        assert len(rows) == 1 and abs(rows[0] - SWATH / 2) < 1e-9
