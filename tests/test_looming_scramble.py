@@ -46,3 +46,33 @@ def test_apply_scramble_reaches_a_deterministic_brain(make_brain):
     default = make_brain()
     apply_scramble(default, seed=7)
     np.testing.assert_allclose(after, default.synaptic_input(fired), atol=1e-6)
+
+
+def test_apply_scramble_reaches_a_cuda_brain(make_brain, monkeypatch):
+    """A CUDA brain sums from the _W snapshot uploaded at construction, not the
+    CSC arrays apply_scramble replaces -- refresh_csr must rebuild that too,
+    or the scrambled control silently stays the real connectome on GPU."""
+    import types
+
+    captured = {}
+
+    def fake_csr_matrix(W):
+        captured["W"] = W
+        return ("cuda-csr", W)
+
+    sparse_mod = types.SimpleNamespace(csr_matrix=fake_csr_matrix)
+    scipy_mod = types.SimpleNamespace(sparse=sparse_mod)
+    cupyx_mod = types.SimpleNamespace(scipy=scipy_mod)
+    monkeypatch.setitem(sys.modules, "cupyx", cupyx_mod)
+    monkeypatch.setitem(sys.modules, "cupyx.scipy", scipy_mod)
+    monkeypatch.setitem(sys.modules, "cupyx.scipy.sparse", sparse_mod)
+
+    brain = make_brain()
+    brain.device = "cuda"
+    brain._W = ("cuda-csr", "construction-time wiring")
+    apply_scramble(brain, seed=7)
+    assert brain._W[1] is captured["W"]
+    from scipy import sparse as sp
+    expected = sp.csc_matrix((brain.weights, brain.indices, brain.indptr),
+                             shape=(brain.n, brain.n)).tocsr()
+    np.testing.assert_array_equal(captured["W"].toarray(), expected.toarray())
