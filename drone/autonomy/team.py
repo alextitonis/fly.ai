@@ -106,7 +106,8 @@ class TeamRoute(Route):
 
     # teammates' news
     def heard(self, msg: dict, t: float) -> None:
-        if msg.get("row") is not None:
+        if "id" in msg: self.claims = {r: c for r, c in self.claims.items() if c[0] != int(msg["id"])}
+  if msg.get("row") is not None:
             self.claims[int(msg["row"])] = (int(msg["id"]), t)
         for r, when in msg.get("done", []):
             self.last_done[int(r)] = max(self.last_done[int(r)], float(when))
