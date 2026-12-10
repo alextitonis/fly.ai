@@ -88,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
                 p.error(f"{a.key} exists (use --force to replace it: the old key stops working)")
             k = generate_key()
             fd = os.open(a.key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            if hasattr(os, "fchmod"):   # the mode above only applies to a newly created file (--force reuses the old one)
+                os.fchmod(fd, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(json.dumps({"seed": k["seed"]}) + "\n")
             print(f"key saved to {a.key} (keep it secret). Add this to your agent's registration file:", file=sys.stderr)
