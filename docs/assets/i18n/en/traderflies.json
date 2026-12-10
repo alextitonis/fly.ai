@@ -2107,7 +2107,7 @@
     "hint": "Get its trades in your 🔔 and as notifications",
     "unfollowHint": "Stop following",
     "copy": "Copy this fly",
-    "copyHint": "Your own fly copies this fly's trades (Track)"
+    "copyHint": "Your fly mirrors this fly's trades; its owner gets a share of the copied profit"
   },
   "promo": {
     "banner": "🎁 Deposit competition: the next {left} of {slots} wallets to deposit {min}+ get +{bonus} in $FLYAI. The bonus trades with your fly and becomes yours after {days} days - withdrawing your own money before then sends it back.",
@@ -2686,24 +2686,20 @@
     "buy": "Buy $FLYAI"
   },
   "followPass": {
-    "title": "Follow this fly",
-    "text": "One of your wallet NFTs copies this fly's trades for {days} days: {flyai} $FLYAI, {owner} to this fly's owner and {burn} burned.",
-    "followers": "Followers now: {n}.",
-    "tier": "Following needs {tier} $FLYAI held.",
-    "on": "Fly #{mine} follows it until {date}.",
-    "connect": "Connect your wallet to follow it.",
-    "noFly": "Set up a Trader Fly or partner NFT wallet to follow it.",
-    "market": "Get one",
+    "title": "Copy this fly",
+    "text": "Your fly mirrors this fly's trades within a minute. Free to start and stop. When your fly's money leaves, this fly's owner gets {pct}% of the profit the copied trades made ({top}% once it has {at} funded copiers), on top of the usual fee. Nothing if the copied trades lost.",
+    "followers": "Copying it now: {n}.",
+    "on": "Fly #{mine} copies it.",
+    "stop": "Stop",
+    "connect": "Connect your wallet to copy it, or",
+    "getOne": "get a fly that copies it",
+    "noFly": "You don't have a fly yet:",
     "pick": "Your fly",
-    "go": "Follow for {days} days",
-    "extend": "Add {days} days",
-    "confirm": "Fly #{mine} follows fly #{fly} for {days} days. You send {owner} $FLYAI to its owner and burn {burn} $FLYAI (two confirmations in your wallet).",
-    "step1": "1 of 2: confirm the owner's part in your wallet…",
-    "step2": "2 of 2: confirm the burn in your wallet…",
-    "step3": "Checking the payments…",
-    "done": "Fly #{mine} follows fly #{fly} until {date}.",
-    "slow": "Paid, but the check is slow. Keep these and try again: {a} {b}",
-    "ownerText": "Your fly has {n} followers. Each week a follower pays you {flyai} $FLYAI."
+    "go": "Copy",
+    "confirm": "Fly #{mine} copies fly #{fly}'s trades. When fly #{mine}'s money leaves, fly #{fly}'s owner gets {pct}% of the profit the copied trades made ({top}% once it has {at} funded copiers). Stop any time.",
+    "done": "Fly #{mine} now copies fly #{fly}.",
+    "stopped": "Fly #{mine} stopped copying fly #{fly}.",
+    "ownerText": "{n} flies copy yours. You get {pct}% of the profit their copied trades make ({top}% from {at} copiers with ${usd}+ in), paid when their money leaves."
   },
   "feedrop": {
     "title": "Fee drop",
@@ -3346,7 +3342,11 @@
       "withdrawn": "{usd} of profit taken out so far.",
       "note": "Past results, not a promise: flies lose too.",
       "board": "Every wallet, live"
-    }
+    },
+    "copyOf": "Your new fly will copy fly #{id}'s trades ({pct}% of the copied profit to its owner when your money leaves).",
+    "copyOn": "Fly #{id} now copies fly #{fly}.",
+    "copyLater": "Fly #{id} is ready. Switch copying on for fly #{fly}:",
+    "copyLaterLink": "open its page"
   },
   "quantum": {
     "title": "Quantum Account & Vault",

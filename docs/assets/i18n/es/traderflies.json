@@ -2107,7 +2107,7 @@
     "hint": "Recibe sus operaciones en tu 🔔 y como notificaciones",
     "unfollowHint": "Dejar de seguir",
     "copy": "Copiar esta mosca",
-    "copyHint": "Tu propia mosca copia las operaciones de esta (Track)"
+    "copyHint": "Tu mosca replica las operaciones de esta mosca; su dueño recibe una parte de la ganancia copiada"
   },
   "promo": {
     "banner": "🎁 Competencia de depósitos: las próximas {left} de {slots} wallets que depositen {min}+ reciben +{bonus} en $FLYAI. El bono opera con tu mosca y pasa a ser tuyo después de {days} días - si retiras tu propio dinero antes, el bono se devuelve.",
@@ -2686,24 +2686,20 @@
     "buy": "Comprar $FLYAI"
   },
   "followPass": {
-    "title": "Seguir esta mosca",
-    "text": "Una de tus moscas copia las operaciones de esta mosca durante {days} días: {flyai} $FLYAI, {owner} para su dueño y {burn} quemados.",
-    "followers": "Seguidores ahora: {n}.",
-    "tier": "Seguir requiere tener {tier} $FLYAI.",
-    "on": "La mosca #{mine} la sigue hasta el {date}.",
-    "connect": "Conecta tu billetera para seguirla.",
-    "noFly": "Necesitas una Trader Fly propia para seguirla.",
-    "market": "Consigue una",
+    "title": "Copiar esta mosca",
+    "text": "Tu mosca replica las operaciones de esta mosca en menos de un minuto. Empezar y parar es gratis. Cuando sale el dinero de tu mosca, el dueño de esta mosca recibe el {pct}% de la ganancia de las operaciones copiadas ({top}% cuando tenga {at} copiadores con fondos), además de la comisión habitual. Nada si las operaciones copiadas perdieron.",
+    "followers": "La copian ahora: {n}.",
+    "on": "La mosca #{mine} la copia.",
+    "stop": "Parar",
+    "connect": "Conecta tu wallet para copiarla, o",
+    "getOne": "consigue una mosca que la copie",
+    "noFly": "Aún no tienes una mosca:",
     "pick": "Tu mosca",
-    "go": "Seguir {days} días",
-    "extend": "Añadir {days} días",
-    "confirm": "La mosca #{mine} seguirá a la mosca #{fly} durante {days} días. Envías {owner} $FLYAI a su dueño y quemas {burn} $FLYAI (dos confirmaciones en tu billetera).",
-    "step1": "1 de 2: confirma la parte del dueño en tu billetera…",
-    "step2": "2 de 2: confirma la quema en tu billetera…",
-    "step3": "Comprobando los pagos…",
-    "done": "La mosca #{mine} sigue a la mosca #{fly} hasta el {date}.",
-    "slow": "Pagado, pero la comprobación tarda. Guarda esto y reintenta: {a} {b}",
-    "ownerText": "Tu mosca tiene {n} seguidores. Cada seguidor te paga {flyai} $FLYAI por semana."
+    "go": "Copiar",
+    "confirm": "La mosca #{mine} copia las operaciones de la mosca #{fly}. Cuando salga el dinero de la mosca #{mine}, el dueño de la mosca #{fly} recibe el {pct}% de la ganancia de las operaciones copiadas ({top}% cuando tenga {at} copiadores con fondos). Puedes parar cuando quieras.",
+    "done": "La mosca #{mine} ahora copia a la mosca #{fly}.",
+    "stopped": "La mosca #{mine} dejó de copiar a la mosca #{fly}.",
+    "ownerText": "{n} moscas copian la tuya. Recibes el {pct}% de la ganancia de sus operaciones copiadas ({top}% desde {at} copiadores con ${usd}+), pagado cuando sale su dinero."
   },
   "feedrop": {
     "title": "Reparto de comisiones",
@@ -3346,7 +3342,11 @@
       "withdrawn": "{usd} de beneficio retirados hasta ahora.",
       "note": "Resultados pasados, no una promesa: las moscas también pierden.",
       "board": "Todas las wallets, en vivo"
-    }
+    },
+    "copyOf": "Tu nueva mosca copiará las operaciones de la mosca #{id} ({pct}% de la ganancia copiada para su dueño cuando salga tu dinero).",
+    "copyOn": "La mosca #{id} ahora copia a la mosca #{fly}.",
+    "copyLater": "La mosca #{id} está lista. Activa la copia de la mosca #{fly}:",
+    "copyLaterLink": "abre su página"
   },
   "quantum": {
     "title": "Cuenta y Bóveda Cuántica",

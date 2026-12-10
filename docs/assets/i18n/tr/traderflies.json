@@ -2107,7 +2107,7 @@
     "hint": "İşlemlerini 🔔 ve bildirim olarak al",
     "unfollowHint": "Takibi bırak",
     "copy": "Bu sineği kopyala",
-    "copyHint": "Kendi sineğin bu sineğin işlemlerini kopyalar (Track)"
+    "copyHint": "Sineğin bu sineğin işlemlerini aynen yapar; sahibi kopyalanan kârdan pay alır"
   },
   "promo": {
     "banner": "🎁 Yatırma yarışması: {min}+ yatıran sıradaki {left} cüzdan ({slots} kişilik) $FLYAI olarak +{bonus} alır. Bonus sineğinle birlikte işlem yapar ve {days} gün sonra senin olur - bundan önce kendi paranı çekersen bonus geri gider.",
@@ -2686,24 +2686,20 @@
     "buy": "$FLYAI al"
   },
   "followPass": {
-    "title": "Bu sineği takip et",
-    "text": "Sineklerinden biri {days} gün boyunca bu sineğin işlemlerini kopyalar: {flyai} $FLYAI, {owner} bu sineğin sahibine, {burn} yakılır.",
-    "followers": "Şu anki takipçi: {n}.",
-    "tier": "Takip için {tier} $FLYAI tutmak gerekir.",
-    "on": "Sinek #{mine} onu {date} tarihine kadar takip ediyor.",
-    "connect": "Takip etmek için cüzdanını bağla.",
-    "noFly": "Takip için kendi Trader Fly'ın olmalı.",
-    "market": "Bir tane al",
+    "title": "Bu sineği kopyala",
+    "text": "Sineğin bu sineğin işlemlerini bir dakika içinde aynen yapar. Başlatmak ve durdurmak ücretsiz. Sineğinden para çıktığında, kopyalanan işlemlerin kârının %{pct}'i bu sineğin sahibine gider ({at} fonlu kopyalayıcısı olunca %{top}), normal ücretin üstüne. Kopyalanan işlemler zarar ettiyse hiçbir şey.",
+    "followers": "Şu an kopyalayan: {n}.",
+    "on": "Sinek #{mine} bunu kopyalıyor.",
+    "stop": "Durdur",
+    "connect": "Kopyalamak için cüzdanını bağla ya da",
+    "getOne": "bunu kopyalayan bir sinek al",
+    "noFly": "Henüz sineğin yok:",
     "pick": "Sineğin",
-    "go": "{days} gün takip et",
-    "extend": "{days} gün ekle",
-    "confirm": "Sinek #{mine}, sinek #{fly}'ı {days} gün takip edecek. Sahibine {owner} $FLYAI gönderip {burn} $FLYAI yakacaksın (cüzdanda iki onay).",
-    "step1": "1/2: sahibin payını cüzdanında onayla…",
-    "step2": "2/2: yakmayı cüzdanında onayla…",
-    "step3": "Ödemeler kontrol ediliyor…",
-    "done": "Sinek #{mine}, sinek #{fly}'ı {date} tarihine kadar takip ediyor.",
-    "slow": "Ödendi ama kontrol yavaş. Bunları sakla ve tekrar dene: {a} {b}",
-    "ownerText": "Sineğinin {n} takipçisi var. Her takipçi sana her hafta {flyai} $FLYAI öder."
+    "go": "Kopyala",
+    "confirm": "Sinek #{mine}, sinek #{fly}'in işlemlerini kopyalar. Sinek #{mine}'den para çıktığında, kopyalanan işlemlerin kârının %{pct}'i sinek #{fly}'in sahibine gider ({at} fonlu kopyalayıcısı olunca %{top}). İstediğin zaman durdurabilirsin.",
+    "done": "Sinek #{mine} artık sinek #{fly}'i kopyalıyor.",
+    "stopped": "Sinek #{mine}, sinek #{fly}'i kopyalamayı bıraktı.",
+    "ownerText": "{n} sinek seninkini kopyalıyor. Kopyalanan işlemlerinin kârının %{pct}'ini alırsın (${usd}+ yatırmış {at} kopyalayıcıdan itibaren %{top}), paraları çıktığında ödenir."
   },
   "feedrop": {
     "title": "Ücret dağıtımı",
@@ -3268,7 +3264,11 @@
       "withdrawn": "Şu ana kadar {usd} kâr çekildi.",
       "note": "Geçmiş sonuçlar, söz değil: sinekler de kaybeder.",
       "board": "Tüm cüzdanlar, canlı"
-    }
+    },
+    "copyOf": "Yeni sineğin sinek #{id}'in işlemlerini kopyalayacak (paran çıktığında kopyalanan kârın %{pct}'i sahibine).",
+    "copyOn": "Sinek #{id} artık sinek #{fly}'i kopyalıyor.",
+    "copyLater": "Sinek #{id} hazır. Sinek #{fly} için kopyalamayı aç:",
+    "copyLaterLink": "sayfasını aç"
   },
   "quantum": {
     "title": "Kuantum Hesabı ve Kasası",
