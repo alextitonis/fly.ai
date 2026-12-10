@@ -178,6 +178,22 @@ class FlyBrain:
         self.decay = np.float32(np.exp(-self.dt / self.tau))
         self.reset(seed)
 
+    def refresh_csr(self) -> None:
+        """Rebuild the deterministic path's CSR snapshot from the current CSC wiring
+        (indptr/indices/weights). Call after mutating the wiring in place -- a lesion,
+        plasticity, flytalk.rewire -- or a deterministic brain keeps summing the
+        connectome as it was at construction. No-op when not deterministic, since the
+        default path reads the CSC arrays live."""
+        if not self.deterministic:
+            return
+        W = sparse.csc_matrix((self.weights, self.indices, self.indptr),
+                              shape=(self.n, self.n)).tocsr()
+        W.sum_duplicates()
+        W.sort_indices()
+        self.csr_indptr = np.ascontiguousarray(W.indptr, np.int64)
+        self.csr_indices = np.ascontiguousarray(W.indices, np.int64)
+        self.csr_weights = np.ascontiguousarray(W.data, np.float32)
+
     def reset(self, seed: int | None = None) -> None:
         """Silence the network (all voltages 0, no spikes) and restart the noise."""
         xp = self.xp

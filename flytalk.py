@@ -97,6 +97,9 @@ def rewire(brain, seed: int) -> None:
         W = sparse.csc_matrix((brain.weights, brain.indices, brain.indptr), shape=(brain.n, brain.n))
         W.sum_duplicates()
         brain._W = cusparse.csr_matrix(W.tocsr().astype(np.float32))
+    # a deterministic brain sums from a CSR snapshot, not the CSC arrays just
+    # shuffled -- refresh it or the rewired control stays the real connectome
+    brain.refresh_csr()
 
 
 class Counter:
