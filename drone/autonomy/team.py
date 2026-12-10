@@ -12,10 +12,13 @@ What they do with it:
   handoff   an unconfirmed sighting (kind, where, how sure) goes out on the same broadcast. The nearest other drone that
             is on patrol and can afford the trip there and home (EnergyPolicy) claims it, flies there at its own layer
             height, looks, says whether it confirmed, and resumes its row. Separation stays as it is (height layers and
-            holds). Pad keep-out applies only on the detour: while another drone may be climbing or landing through this
-            layer, that leg stays PAD_KEEP m clear of its pad. Rows are not reshaped. One drone holds a sighting. The hold
-            lapses SIGHT_CLAIM_S after the claimer goes home or the link goes quiet, and DETOUR_S after the claim if the
-            drone is still outside reach (the goal was clipped at the fence, or holds kept it short). It does not take
+            holds). Pad keep-out applies on the detour, and on the patrol row while a pad is in `avoid`: the link is quiet,
+            or that drone may be climbing or landing through this layer. The stored row is not rewritten; the leg bends
+            around the pad, and a point sitting on the pad is skipped so the drone does not hover on the rim. With the
+            link up and every teammate parked or on its own layer, `avoid` is empty and the row is unchanged. One drone
+            holds a sighting. The hold lapses SIGHT_CLAIM_S after the claimer goes home or the link goes quiet, and
+            DETOUR_S after the claim if the drone is still outside reach (the goal was clipped at the fence, or holds
+            kept it short). It does not take
             that sighting again. TeamAgent(..., handoff=False) — the default — leaves the broadcast and the rows as they
             were. TeamAgent(..., row_keep=True) also bends rows around those pads and is only for measuring that cost.
   launches  a fleet takes off staggered by (flight + charge) / n so someone is usually out.
@@ -181,8 +184,9 @@ class TeamRoute(Route):
         self.now = 0.0
         self.just_done: list[tuple[int, float]] = []
         self.detour: np.ndarray | None = None          # station frame: fly here before the next row point
-        self.avoid: list[np.ndarray] = []              # pads (station frame) a detour must stay PAD_KEEP m clear of
+        self.avoid: list[np.ndarray] = []              # pads (station frame) a leg must stay PAD_KEEP m clear of
         self.row_keep = False                          # measurement only: also keep rows off those pads
+        self.row_avoid = False                         # hand-off: while `avoid` is set, a row leg stays clear of those pads too
         self.here: np.ndarray | None = None            # last position advance() saw, station frame
 
     def set_detour(self, xy: np.ndarray | None) -> None:
@@ -244,13 +248,17 @@ class TeamRoute(Route):
                 break
         return g
 
+    def _row_clears(self) -> bool:
+        """Bend this row leg around `avoid`. Measurement keep-out always does. Hand-off does while a pad may be occupied."""
+        return self.row_keep or (self.row_avoid and bool(self.avoid))
+
     def goal(self) -> np.ndarray | None:
         if self.detour is not None:
-            raw = self._clear(self.detour)               # keep-out is the detour leg only
+            raw = self._clear(self.detour)               # the detour leg always keeps off avoided pads
         elif self.row is None:
             raw = None if not self.rows else np.array([self.x0, self.rows[0]])
         else:
-            raw = self._clear(self.points[self.i]) if self.row_keep else self.points[self.i]
+            raw = self._clear(self.points[self.i]) if self._row_clears() else self.points[self.i]
         if raw is None:
             return None
         return self.offset_goal(raw)
@@ -283,8 +291,10 @@ class TeamRoute(Route):
             return
         if self.row is None:
             self._pick(here)
+            if self._row_clears():
+                self._skip_pads(here)
             return
-        if self.row_keep and self.avoid:
+        if self._row_clears():
             self._skip_pads(here)
             if self.row is None or self.i >= len(self.points):
                 return
@@ -295,6 +305,8 @@ class TeamRoute(Route):
                 self.just_done.append((self.row, self.now))
                 self.done_rows += 1
                 self._pick(here)
+                if self._row_clears():
+                    self._skip_pads(here)
 
     def leave(self) -> None:
         """Going home: stop claiming the row (it stays half done; whoever takes it flies it whole)."""
@@ -624,6 +636,9 @@ class TeamAgent:
         self.pads = [] if pads is None else [np.asarray(p, float) for p in pads]
         if self.route is not None:
             self.route.row_keep = self.row_keep
+            # a row over a pad meets a drone landing through this layer. The detour already bends; the row must too
+            # while that pad is in `avoid` (link quiet, or the drone there is not known to be on its own layer).
+            self.route.row_avoid = bool(handoff)
         self.next = 0.0
         self.peers: dict[int, dict] = {}                    # id -> last message, with "heard" time
         self.sent_finds = 0

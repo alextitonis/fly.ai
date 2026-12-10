@@ -5,6 +5,7 @@
     python -m autonomy.run_team --seed 9900 --mode team --down 300 600   # link dead from 300 s to 600 s
     python -m autonomy.run_team --seed 10001 --mode team --handoff      # hand an unconfirmed sighting to the nearest drone
     python -m autonomy.run_team handoff --from-seed 10001 --runs 8      # with/without hand-off, link up and down
+    python -m autonomy.run_team handoff --from-seed 10001 --runs 8 --down 60 360   # link down from 60 s to 360 s
     python -m autonomy.run_team score --test 7
 
 Both modes: own pad each on one station (team.PAD_GAP apart, trees kept CLEAR_STATION m off), own height layer, the same
@@ -34,8 +35,10 @@ nearest drone that can afford it (team.py). `handoff` prints confirmed finds, fa
 of a real target to a confirmation, area watched (mean cell age, s), closest approach and failures, and whether a claim
 or a look actually happened: claims, looks_confirmed, looks_denied, claimer_confirms (targets whose first confirmation
 came from the drone holding that claim), claims_in_down (claims active during the link-down window) and confirms_in_down.
-`keep` is the same runs with pad keep-out on the rows and no claims, so that cost can be told from the detours. Link up
-and `--down 300 600` on a 15 min run. Seeds 9900-9998 stay the finished tests.
+`keep` is the same runs with pad keep-out on the rows all the time and no claims, so that cost can be told from the detours.
+Hand-off itself keeps a row clear of a pad only while that pad is in `avoid` (the link is quiet, or that drone may be
+crossing this layer). Link up and link down (default `--down 300 600` on a 15 min run; pass `--down` to move the window).
+Seeds 9900-9998 stay the finished tests.
 
 RESULT test 7 (12-03): PASSED 5 of 5. SAFE: 24 runs, no failures; closest team 1.39 m, down 1.51 m (alone 0.76 m).
 CYCLE: every team drone charged 2-3 times. COVERS: age 0.912 x alone. DROP: 0.959 x. FINDS: 100%.
@@ -600,13 +603,17 @@ def handoff_report(argv: list[str]) -> None:
     ap.add_argument("--minutes", type=float, default=15.0)
     ap.add_argument("--drones", type=int, default=3)
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--down", type=float, nargs=2, default=None, metavar=("START", "END"),
+                    help="link-down window in seconds (default 300 600 on a 15 min run, else the middle third)")
     a = ap.parse_args(argv)
     if a.runs < 1 or a.drones < 1:
         ap.error("--runs and --drones must be at least 1")
     seeds = list(range(a.from_seed, a.from_seed + a.runs))
     if min(seeds) < 10001:
         raise SystemExit("handoff comparison uses dev seeds 10001 and up; 9900-9998 are finished tests")
-    down = _down_window(a.minutes)
+    if a.down is not None and not (a.down[1] > a.down[0] >= 0):
+        ap.error("--down needs 0 <= start < end")
+    down = (float(a.down[0]), float(a.down[1])) if a.down is not None else _down_window(a.minutes)
     # (handoff, row_keep). "keep" is pad keep-out on the rows with no claims, so that cost can be told from the detours.
     modes = ((False, False), (False, True), (True, False))
     specs = []

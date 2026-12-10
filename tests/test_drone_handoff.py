@@ -526,6 +526,60 @@ def test_handoff_broadcast_fits_the_udp_limit():
         udp.close()
 
 
+def test_row_stays_clear_of_a_pad_while_the_link_is_down():
+    """Link quiet: a patrol row uses the same pad clearance a detour already does.
+
+    Seed 10002 with hand-off on and the link down from 300 s to 600 s came to 0.74 m at 436 s: drone 1 was on its row
+    over drone 2's pad while drone 2 landed through that layer. Neither was on a detour, so the detour's keep-out never
+    applied, and the hold did not either (the link was quiet). A drone on the pad, at any height, stays at least 1 m
+    from this leg. With the other drone heard on its own layer, the row is not bent.
+    """
+    pad = np.array([10.0, 2.0])
+    pads = [np.zeros(2), pad]
+    here = np.array([0.0, 2.0])
+    clock = Clock(400.0)
+    link = Link()
+    agent = make_agent(0, here, link, clock, handoff=True)
+    agent.pads = [p.copy() for p in pads]
+    agent.route.row, agent.route.i = 0, 0
+    agent.route.points = [np.array([20.0, 2.0])]
+    agent.tick()                                          # no message: every other pad may have someone climbing through
+    assert agent.route.avoid
+    assert agent.route.detour is None
+    agent.route.advance(here, 1.5)
+    goal = np.asarray(agent.route.goal(), float)
+    assert _dist_to_seg(here, goal, pad) >= PAD_KEEP - 0.02
+    assert _dist_to_seg(here, goal, pad) >= 1.0
+
+    # the point itself is on the pad: skip it, or the bend stops on the rim and the row never advances
+    agent.route.row, agent.route.i = 0, 0
+    agent.route.points = [pad.copy(), np.array([20.0, 2.0])]
+    agent.route.here = np.array([8.0, 2.0])
+    agent.route.advance(np.array([8.0, 2.0]), 1.5)
+    assert agent.route.i == 1
+    goal = np.asarray(agent.route.goal(), float)
+    assert _dist_to_seg(np.array([8.0, 2.0]), goal, pad) >= PAD_KEEP - 0.02
+
+    # a detour across the same pad, link still quiet, stays clear too
+    agent.route.set_detour(np.array([20.0, 2.0]))
+    bent = np.asarray(agent.route.goal(), float)
+    assert _dist_to_seg(agent.route.here, bent, pad) >= PAD_KEEP - 0.02
+
+    # the other drone is on its own layer: the pad is empty at this height, and the row is the row
+    clock2 = Clock(10.0)
+    link2 = Link()
+    agent2 = make_agent(0, here, link2, clock2, handoff=True)
+    agent2.pads = [p.copy() for p in pads]
+    agent2.route.row, agent2.route.i = 0, 0
+    agent2.route.points = [np.array([20.0, 2.0])]
+    link2.inbox.append({"id": 1, "t": 10.0, "xy": [10.0, 14.0], "z": 9.5, "state": "PATROL", "battery": 0.8,
+                        "home": [10.0, 2.0], "row": 3, "done": [], "finds": []})
+    agent2.tick()
+    assert agent2.route.avoid == []
+    agent2.route.advance(here, 1.5)
+    assert np.allclose(agent2.route.goal(), [20.0, 2.0])
+
+
 def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():
     pads = [np.array([0.0, 0.0]), np.array([2.0, 0.0])]
     clock, links, agents = fleet(2, [(0.0, 0.0), (6.0, 0.0)])
