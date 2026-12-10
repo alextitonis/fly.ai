@@ -1,6 +1,8 @@
 """python -m pytest agentlog/python  (or: python agentlog/python/test_agent_log.py)"""
 import json
+import os
 import pathlib
+import stat
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -63,6 +65,18 @@ def test_check_log():
     assert next(c for c in check_log(with_v, on_chain=False)["checks"] if c["id"] == "proof:validated")["ok"] is True
     assert fails(tamper(with_v, "signature")) == "signature,proof:validated"
 
+
+def test_keygen_force_tightens_an_existing_key_files_permissions():
+    if os.name != "posix":
+        return
+    import tempfile
+    from flyai_agent_log.__main__ import main
+    with tempfile.TemporaryDirectory() as d:
+        key = pathlib.Path(d) / "agent-key.json"
+        key.write_text("old key\n")
+        os.chmod(key, 0o644)
+        assert main(["keygen", "--key", str(key), "--force"]) == 0
+        assert stat.S_IMODE(key.stat().st_mode) == 0o600
 
 if __name__ == "__main__":
     test_vector()
