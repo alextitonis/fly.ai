@@ -103,7 +103,7 @@ class TeamRoute(Route):
         self.x0, self.x1 = x0, x1
         lo, hi = min(y0, y1), max(y0, y1)
         self.rows = list(np.arange(lo + swath / 2, hi, swath))
-      if not self.rows:
+        if not self.rows:
             self.rows = [(lo + hi) / 2]
         if self.rows and self.rows[-1] + swath / 2 < hi - 1e-9:   # the far-edge strip no row reaches, as in Lawnmower (#380)
             n = len(self.rows)
