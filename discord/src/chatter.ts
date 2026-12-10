@@ -117,11 +117,14 @@ const medianLikes = (posts: Post[]) => medianOf(posts.map((p) => p.likes));
 /** A short or common name finds everything ("AI"): with a ticker, handle or contract to search for, the name alone isn't enough. */
 const weakName = (name: string) => name.trim().length <= 5 || /^(the |token|coin|ai\b|fly\b)/i.test(name.trim());
 
+const esc = (s: string) => s.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Whether a post found by name is really about this one: it has to carry one of the strong terms, or the whole name if that's specific. */
 export function relevant(p: Post, name: string, strong: string[]): boolean {
   const t = p.text.toLowerCase();
-  if (strong.some((s) => t.includes(s.toLowerCase()))) return true;
-  return !strong.length || !weakName(name) && new RegExp(`(^|[^a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t);
+  // whole terms only: "$FLY" is not in a post about "$FLYAI", nor "@fly" in one about "@flyai"
+  if (strong.some((s) => new RegExp(`(?<![a-z0-9])${esc(s)}(?![a-z0-9_])`).test(t))) return true;
+  return !strong.length || !weakName(name) && new RegExp(`(^|[^a-z0-9])${esc(name)}([^a-z0-9]|$)`).test(t);
 }
 
 const skeleton = (s: string) => s.toLowerCase().replace(/https?:\/\/\S+|[@$#]\w+|0x[0-9a-f]+/g, " ").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
