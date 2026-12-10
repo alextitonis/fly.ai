@@ -94,7 +94,13 @@ class TeamRoute(Route):
     def __init__(self, me: int, x0: float, y0: float, x1: float, y1: float, swath: float, offset: np.ndarray, step: float = 4.0, cruise: float = 1.2):
         self.me, self.offset, self.step, self.cruise = me, np.asarray(offset, float), step, cruise
         self.x0, self.x1 = x0, x1
-        self.rows = list(np.arange(min(y0, y1) + swath / 2, max(y0, y1), swath))
+        lo, hi = min(y0, y1), max(y0, y1)
+        self.rows = list(np.arange(lo + swath / 2, hi, swath))
+        if self.rows and self.rows[-1] + swath / 2 < hi:
+            # The height is not a swath multiple, so the last row's footprint stops short of the far edge and
+            # that strip is assigned to no drone. A final row half a swath inside the edge covers it (the
+            # fleet counterpart of the Lawnmower rows in patrol.py). Exact multiples keep the original rows.
+            self.rows.append(hi - swath / 2)
         self.last_done = np.full(len(self.rows), -1e9)
         self.claims: dict[int, tuple[int, float]] = {}      # row -> (drone, heard at)
         self.row: int | None = None
