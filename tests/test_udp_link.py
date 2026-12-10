@@ -102,9 +102,13 @@ def test_udp_age_drop_and_version_check() -> None:
             # NaN / Infinity parse as floats but are not valid wall-clock stamps (they defeat max_age).
             raw_sock.sendto(b'{"v": 1, "origin": "x", "t": NaN, "msg": {"id": 10}}', (b.group, port))
             raw_sock.sendto(b'{"v": 1, "origin": "x", "t": Infinity, "msg": {"id": 11}}', (b.group, port))
+            # An integer too big for a float would raise OverflowError out of receive().
+            huge = b"9" * 400
+            raw_sock.sendto(b'{"v": 1, "origin": "x", "t": ' + huge + b', "msg": {"id": 12}}', (b.group, port))
+            raw_sock.sendto(b'{"v": 1, "origin": "x", "t": 100.0, "msg": {"id": 13}, "xy": [' + huge + b', 0]}', (b.group, port))
         time.sleep(0.03)
         assert b.receive() == []
-        assert b.malformed_dropped >= 4
+        assert b.malformed_dropped >= 6
 
 
 def test_udp_non_blocking_delay_loss_and_down_knobs() -> None:
