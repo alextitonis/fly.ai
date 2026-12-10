@@ -234,26 +234,48 @@ class Readout:
         from the same episode landing in both train and test.
 
         Every (k, lambda) in the grid is scored by cross-validated held-out AUC
-        (logistic) or negative MSE (ridge); the best is refit on all of X, y.
+        (logistic) or negative MSE (ridge), averaged over folds; the best is
+        refit on all of X, y. One exception: when a held-out fold carries a
+        single logistic class -- grouped CV where each episode has one label,
+        say its outcome -- that fold's AUC is undefined, so the score instead
+        pools every fold's out-of-fold predictions and scores them once.
+        (Scoring fold by fold there used to skip every fold, leave all scores
+        at -inf, and silently pick the first grid point.)
         """
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
         grid = [(k, lam) for k in components for lam in lambdas]
+        y = np.asarray(y)
         scores = {g: [] for g in grid}
+        oof = {g: np.full((len(X),) + y.shape[1:], np.nan) for g in grid}
+        pool = False
         for train, test in folds(len(X), groups):
             Xtr, ytr, Xte, yte = X[train], y[train], X[test], y[test]
-            if kind == "logistic" and (ytr.min() == ytr.max() or yte.min() == yte.max()):
-                continue
+            if kind == "logistic" and ytr.min() == ytr.max():
+                continue                    # nothing to learn a boundary from in this fold
+            pool |= kind == "logistic" and yte.min() == yte.max()
             bases = bases_for(Xtr, components)
             for k, lam in grid:
                 w, b = fit_fn(project(bases[k], Xtr), ytr, lam)
                 pred = project(bases[k], Xte) @ w.T + b if w.ndim > 1 else project(bases[k], Xte) @ w + b
-                score = auc(yte, expit(pred)) if kind == "logistic" else -np.mean((pred - yte) ** 2)
-                if not np.isnan(score):
-                    scores[(k, lam)].append(score)
-        avg = {g: (float(np.mean(s)) if s else float("-inf")) for g, s in scores.items()}
+                oof[(k, lam)][test] = expit(pred) if kind == "logistic" else pred
+                if not pool:
+                    score = auc(yte, expit(pred)) if kind == "logistic" else -np.mean((pred - yte) ** 2)
+                    if not np.isnan(score):
+                        scores[(k, lam)].append(score)
+        avg = {}
+        for g in grid:
+            if pool:
+                ok = np.isfinite(oof[g]).reshape(len(X), -1).all(axis=1)
+                score = auc(y[ok], oof[g][ok]) if ok.any() else float("nan")
+                avg[g] = float(score) if np.isfinite(score) else float("-inf")
+            else:
+                avg[g] = float(np.mean(scores[g])) if scores[g] else float("-inf")
         k, lam = max(avg, key=avg.get)
+        if avg[(k, lam)] == float("-inf"):
+            raise ValueError("cross-validation produced no score (too few samples or groups, "
+                             "or a single logistic class); cannot pick components/lambda")
         basis = bases_for(X, [k])[k]
         w, b = fit_fn(project(basis, X), y, lam)
         if verbose:
