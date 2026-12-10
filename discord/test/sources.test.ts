@@ -27,3 +27,12 @@ test("a pool younger than 30 days has no 30-day change, however many rows", () =
   assert.equal(h.change30d, null);
   assert.equal(h.volBefore, null);
 });
+
+test("a close far older than 30 days is not a 30-day change", () => {
+  // Traded 90 days ago, then only in the last week: no row near day -30,
+  // so there is no 30-day change to report, not a 90-day move relabelled.
+  const rows = [row(90, 1, 100)];
+  for (let d = 6; d >= 0; d--) rows.push(row(d, 4, 100));
+  const h = historyOf(rows, 1_800_000_000_000)!;
+  assert.equal(h.change30d, null);
+});

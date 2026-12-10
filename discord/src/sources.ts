@@ -74,7 +74,10 @@ export function historyOf(rows: number[][], now = Date.now()): PriceHistory | nu
   // windows are calendar windows, not row counts: a pool that didn't trade some days has no row for them,
   // so the 31st row back can be months old and is not "30 days ago"
   const dayS = DAY / 1000, span = Math.round((last[0]! - days[0]![0]!) / dayS) + 1;
-  const ago30 = [...days].reverse().find((r) => r[0]! <= last[0]! - 30 * dayS);
+  // the comparison close must sit near day -30 (a day of bucket drift allowed):
+  // the latest row at-or-before -30d can be months old after a quiet spell,
+  // and that move is not a 30-day change
+  const ago30 = [...days].reverse().find((r) => r[0]! <= last[0]! - 30 * dayS && r[0]! >= last[0]! - 31 * dayS);
   const vol = (from: number, to: number) => days.filter((r) => r[0]! >= from && r[0]! <= to).reduce((s, r) => s + (r[5] ?? 0), 0);
   return { days: span, peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY), fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
     vol7: vol(last[0]! - 6 * dayS, last[0]!) / Math.min(7, span),
