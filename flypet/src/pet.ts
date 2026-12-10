@@ -285,7 +285,7 @@ const focusTag = document.getElementById("focus") as HTMLDivElement;
 function focusStart() {
   if (away || game) return;
   closeTalk();
-  perched = null;
+  comeDown();
   focusUntil = Date.now() + FOCUS_MS;
   if (state === "walking") { state = "idle"; play("idle"); }
   sayCoach(t("f.on"), 4000);
@@ -336,6 +336,13 @@ function onFront(w: Win | null) {
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
     else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); wake(); }
   }
+}
+/** a perch cancelled by focus time or the perch/quiet setting: back on the ground, not left at window height (from #386) */
+function comeDown() {
+  if (!perched) return;
+  perched = null;
+  vx = vy = 0; y = groundY(); setHome(x);
+  if (!talking) place();      // closeTalk() re-places the small window at the grounded y itself
 }
 
 // A transparent window still catches clicks, so it lets them through except over the fly's own pixels. The native side
@@ -570,7 +577,7 @@ async function start() {
   // sitting on your windows: the native watcher runs only while the setting is on (Windows)
   native?.onPerch?.((w) => onFront(w));
   let perchOn: boolean | null = null;
-  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; perched = null; } } };
+  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; comeDown(); } } };
   perchSync();
   window.addEventListener("storage", perchSync);
   native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });
