@@ -108,6 +108,23 @@ export type Launches = { creator: string; count: number; last7d: number; dead: n
 const topicOf = (addr: string) => `0x${addr.slice(2).toLowerCase().padStart(64, "0")}`;
 const addrOf = (topic: string) => `0x${topic.slice(26).toLowerCase()}`;
 
+/** How each of `tokens` is doing now, from its DexScreener pairs: a launch can sit on either side of a
+ *  pool (screen.ts's judge reads the quote side too, #273), so both sides are matched, and the age is
+ *  the oldest pool's. A token with no pair read is left out. */
+export function pastLaunches(pairs: any[], tokens: string[], now = Date.now()): Map<string, PastLaunch> {
+  const want = new Set(tokens), out = new Map<string, PastLaunch>();
+  for (const p of pairs) {
+    for (const side of [p.baseToken, p.quoteToken]) {
+      const ca = String(side?.address ?? "").toLowerCase();
+      if (!want.has(ca)) continue;
+      const had = out.get(ca), age = p.pairCreatedAt ? (now - p.pairCreatedAt) / DAY : null;
+      out.set(ca, { symbol: side?.symbol ?? had?.symbol ?? "?", ca, liq: (had?.liq ?? 0) + (p.liquidity?.usd ?? 0),
+        vol24: (had?.vol24 ?? 0) + (p.volume?.h24 ?? 0), ageDays: age == null ? had?.ageDays ?? null : Math.max(age, had?.ageDays ?? age) });
+    }
+  }
+  return out;
+}
+
 /** The launches on Pons (Robinhood's launchpad) by one wallet, and how each is doing now. Other launchpads and plain deploys aren't seen. */
 export async function launchesBy(creator: string, skip: string, now = Date.now()): Promise<Launches> {
   let to = parseInt(await call<string>("eth_blockNumber", []), 16);
@@ -123,13 +140,7 @@ export async function launchesBy(creator: string, skip: string, now = Date.now()
   const others = seen.filter((s) => s.token !== skip.toLowerCase()).sort((a, b) => b.block - a.block);
   const week = head - (7 * DAY / 1000) / 0.105;     // Robinhood's block time (memegate.py)
   const pairs: any[] = others.length ? await json(`https://api.dexscreener.com/tokens/v1/robinhood/${others.slice(0, 30).map((s) => s.token).join(",")}`) : [];   // a failed read throws to the caller, which leaves the creator check out instead of calling every launch dead (#316)
-  const now_ = new Map<string, PastLaunch>();
-  for (const p of pairs) {
-    const ca = String(p.baseToken?.address ?? "").toLowerCase();
-    if (!others.some((o) => o.token === ca)) continue;
-    const had = now_.get(ca);
-    now_.set(ca, { symbol: p.baseToken?.symbol ?? "?", ca, liq: (had?.liq ?? 0) + (p.liquidity?.usd ?? 0), vol24: (had?.vol24 ?? 0) + (p.volume?.h24 ?? 0), ageDays: p.pairCreatedAt ? (now - p.pairCreatedAt) / DAY : had?.ageDays ?? null });
-  }
+  const now_ = pastLaunches(pairs, others.slice(0, 30).map((o) => o.token), now);
   const read = others.slice(0, 30).map((o) => now_.get(o.token) ?? { symbol: "?", ca: o.token, liq: 0, vol24: 0, ageDays: null });
   return { creator, count: others.length, last7d: others.filter((o) => o.block >= week).length, dead: read.filter((r) => r.liq < DEAD_LIQ_USD).length, others: read.sort((a, b) => b.liq - a.liq).slice(0, 5) };
 }
