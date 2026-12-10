@@ -31,3 +31,12 @@ def test_far_edge_strip_is_covered_when_height_is_not_a_swath_multiple() -> None
 def test_exact_swath_multiple_keeps_the_original_rows() -> None:
     route = TeamRoute(0, 0.0, 0.0, 28.0, 24.0, 8.0, np.zeros(2))
     assert route.rows == [4.0, 12.0, 20.0]
+
+
+def test_sub_swath_area_gets_one_midpoint_row() -> None:
+    # Height 4 with an 8 m swath: arange(lo + 4, hi, 8) is empty, so without
+    # a seeded row the whole area is assigned to no drone.
+    route = TeamRoute(0, 0.0, 0.0, 28.0, 4.0, 8.0, np.zeros(2))
+    assert route.rows == [2.0]
+    # A zero-height area still gets no row.
+    assert TeamRoute(0, 0.0, 3.0, 28.0, 3.0, 8.0, np.zeros(2)).rows == []

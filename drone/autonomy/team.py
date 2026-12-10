@@ -96,7 +96,11 @@ class TeamRoute(Route):
         self.x0, self.x1 = x0, x1
         lo, hi = min(y0, y1), max(y0, y1)
         self.rows = list(np.arange(lo + swath / 2, hi, swath))
-        if self.rows and self.rows[-1] + swath / 2 < hi:
+        if not self.rows and hi > lo:
+            # No taller than half a swath, so the arange above is empty and the whole area would be
+            # assigned to no drone. One midpoint row covers it.
+            self.rows.append((lo + hi) / 2)
+        elif self.rows and self.rows[-1] + swath / 2 < hi:
             # The height is not a swath multiple, so the last row's footprint stops short of the far edge and
             # that strip is assigned to no drone. A final row half a swath inside the edge covers it (the
             # fleet counterpart of the Lawnmower rows in patrol.py). Exact multiples keep the original rows.
