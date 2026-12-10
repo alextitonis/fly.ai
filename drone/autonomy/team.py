@@ -103,11 +103,13 @@ class TeamRoute(Route):
         self.x0, self.x1 = x0, x1
         lo, hi = min(y0, y1), max(y0, y1)
         self.rows = list(np.arange(lo + swath / 2, hi, swath))
+      if not self.rows:
+            self.rows = [(lo + hi) / 2]
         if self.rows and self.rows[-1] + swath / 2 < hi - 1e-9:   # the far-edge strip no row reaches, as in Lawnmower (#380)
             n = len(self.rows)
             if n > 1 and (hi - lo - swath) / (n - 1) <= 1.125 * swath:
                 self.rows = list(np.linspace(lo + swath / 2, hi - swath / 2, n))   # a sliver: spread the rows (#389)
-            else:
+            elif n > 1 or hi - lo > 1.125 * swath:
                 self.rows.append(hi - swath / 2)
         self.last_done = np.full(len(self.rows), -1e9)
         self.claims: dict[int, tuple[int, float]] = {}      # row -> (drone, heard at)
