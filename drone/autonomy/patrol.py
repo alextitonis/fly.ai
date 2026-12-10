@@ -29,8 +29,13 @@ class Lawnmower(Route):
         pts = []
         hi = max(y0, y1)
         ys = np.arange(min(y0, y1) + swath / 2, hi, swath)
-        if len(ys) and ys[-1] + swath / 2 < hi - 1e-9:      # the far-edge strip no row reaches (size not a swath multiple, #379)
-            ys = np.append(ys, hi - swath / 2)
+        if not len(ys):                                # narrower than half a swath: one centred row covers it (#380)
+            ys = np.array([(min(y0, y1) + hi) / 2])
+        elif ys[-1] + swath / 2 < hi - 1e-9:           # the far-edge strip no row reaches (size not a swath multiple, #379)
+            if hi - (ys[-1] + swath / 2) < swath / 4:  # a sliver strip: move the last row to the far edge instead
+                ys[-1] = hi - swath / 2                # of flying a near-duplicate row for it
+            else:
+                ys = np.append(ys, hi - swath / 2)
         for i, y in enumerate(ys):
             xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
             xs = np.append(xs, x1) if abs(xs[-1] - x1) > 1e-6 else xs
