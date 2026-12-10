@@ -68,6 +68,9 @@ export function perchSpot(w: Win, f: Floor, r: number): { x: number; y: number }
 }
 /** when it hops down by itself: 45 to 120 s after it landed (r in [0, 1)) */
 export const perchUntil = (now: number, r: number) => now + 45_000 + r * 75_000;
+/** where cancelling a perch puts it (focus time starts, perching is switched off): back on the ground,
+ * not left pacing at window height; null when it was not perched, so nothing moves */
+export const perchLanding = (perched: Win | null, f: Floor): number | null => (perched ? groundY(f) : null);
 /** whether a new front window means it falls off: its window went away, or moved more than 3 px, or another came in
  * front after its own was reported (a 1-2 px jitter keeps it sitting) */
 export function fallsOff(perched: Win, was: Win | null, w: Win | null): boolean {

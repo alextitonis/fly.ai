@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setLang } from "./i18n.ts";
 import {
   FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
-  ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
+  ROUND_ENDS, holdsEscape, nameIn, perchLanding, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
 import { addWatch, applySettingsCard, toggleFly } from "./logic.ts";
 import type { Names6 } from "./store.ts";
@@ -107,6 +107,10 @@ assert.equal(fallsOff(sat, sat, win(10, 10, 800, "b")), true);
 assert.equal(fallsOff(sat, win(10, 10, 800, "b"), win(20, 20, 800, "c")), false);
 // its own window back in front, unmoved
 assert.equal(fallsOff(sat, win(10, 10, 800, "b"), win(400, 500)), false);
+// cancelling a perch (focus time, perching switched off) lands on the ground, not at window height;
+// with no perch there is nothing to land from
+assert.equal(perchLanding(sat, floor), groundY(floor));
+assert.equal(perchLanding(null, floor), null);
 
 // ---- the expeditions card ----
 const names: Names6 = ["Garden", "花园", "花園", "정원", "Bahçe", "Jardín"];

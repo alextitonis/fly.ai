@@ -6,7 +6,7 @@ import { addNote, applyLang, flyFeed, prefs, priceSamples, publicFeed, seenOf, s
 import { setupTalk } from "./talk.ts";
 import { setupCoach } from "./coach.ts";
 import { itemArt, setupExpeditions } from "./expeditions.ts";
-import { FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
+import { FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchLanding, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
 import type { ExpView } from "./store.ts";
 
 const native = window.flyNative;                    // vite in a plain browser has no window to move
@@ -285,7 +285,7 @@ const focusTag = document.getElementById("focus") as HTMLDivElement;
 function focusStart() {
   if (away || game) return;
   closeTalk();
-  perched = null;
+  comeDown();                     // focus time is sat out on the ground, not left floating at window height
   focusUntil = Date.now() + FOCUS_MS;
   if (state === "walking") { state = "idle"; play("idle"); }
   sayCoach(t("f.on"), 4000);
@@ -336,6 +336,16 @@ function onFront(w: Win | null) {
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
     else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); wake(); }
   }
+}
+/** a perch cancelled from the settings/focus side (not by the window moving): back on the ground at once,
+ * like the less-motion exits above, instead of pacing at window height. While the chat is open its frame
+ * stays put; closeTalk() places the small window at the grounded y. */
+function comeDown() {
+  const landY = perchLanding(perched, floor);
+  if (landY == null) return;
+  perched = null;
+  vx = vy = 0; y = landY; setHome(x);
+  if (!talking) place();
 }
 
 // A transparent window still catches clicks, so it lets them through except over the fly's own pixels. The native side
@@ -570,7 +580,7 @@ async function start() {
   // sitting on your windows: the native watcher runs only while the setting is on (Windows)
   native?.onPerch?.((w) => onFront(w));
   let perchOn: boolean | null = null;
-  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; perched = null; } } };
+  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; comeDown(); } } };
   perchSync();
   window.addEventListener("storage", perchSync);
   native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });
