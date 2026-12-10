@@ -27,7 +27,13 @@ class Lawnmower(Route):
 
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
         pts = []
-        ys = np.arange(min(y0, y1) + swath / 2, max(y0, y1), swath)
+        lo, hi = min(y0, y1), max(y0, y1)
+        if hi - lo <= swath:
+            ys = np.array([(lo + hi) / 2])          # one centred row covers the whole strip
+        else:
+            ys = np.arange(lo + swath / 2, hi, swath)
+            if ys[-1] + swath / 2 < hi - 1e-9:      # far-edge strip no row reaches: add a last row against it
+                ys = np.append(ys, hi - swath / 2)
         for i, y in enumerate(ys):
             xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
             xs = np.append(xs, x1) if abs(xs[-1] - x1) > 1e-6 else xs
