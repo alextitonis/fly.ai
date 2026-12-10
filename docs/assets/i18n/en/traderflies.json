@@ -2794,6 +2794,7 @@
   "coach": {
     "title": "Fly Pet Coach",
     "lede": "Coach mode: your fly watches your game all session and speaks up when there's a choice to make, with its odds. It only suggests: you make every move. Free hints (3 a day) need nothing.",
+    "memory": "With the pass, the coach also remembers what it saw in your game: places, goals, what you finished and anything you tell it to remember, so you can ask \"where am I?\" or \"what did I miss?\". One memory per game and character; only text, never the picture; you can clear it in Fly Pet any time.",
     "getPet": "Get Fly Pet (Windows, Mac, Linux) →",
     "yours": "Your Coach pass",
     "none": "No pass",

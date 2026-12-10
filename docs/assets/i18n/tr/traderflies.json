@@ -2794,6 +2794,7 @@
   "coach": {
     "title": "Fly Pet Koçu",
     "lede": "Koç modu: sineğin tüm oturum boyunca oyununu izler ve bir seçim olduğunda olasılığıyla söyler. Sadece önerir: her hamleyi sen yaparsın. Ücretsiz ipuçları (günde 3) için bir şey gerekmez.",
+    "memory": "Pasla koç oyununda gördüklerini de hatırlar: yerler, hedefler, bitirdiklerin ve hatırlamasını istediğin her şey; böylece \"neredeyim?\" ya da \"neyi kaçırdım?\" diye sorabilirsin. Her oyun ve karakter için ayrı hafıza; sadece yazı, asla görüntü; Fly Pet'te istediğin zaman silebilirsin.",
     "getPet": "Fly Pet'i edin (Windows, Mac, Linux) →",
     "yours": "Koç pasın",
     "none": "Pas yok",
