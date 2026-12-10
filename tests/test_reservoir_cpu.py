@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, bases_for, folds, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -204,3 +204,14 @@ def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     assert f[0] == f[2] == pytest.approx(np.exp(-brain.dt / 0.1)) and f[1] == 0.0
     trb = Trace(brain, idx=np.array([A, A]), aggregate="batch")
     assert trb.observe([np.array([A])]).tolist() == [[1.0], [1.0]]
+
+
+def test_bases_for_rejects_non_positive_component_counts():
+    X = np.arange(20.0).reshape(5, 4)
+    # -1 used to slice vt[:-1] and silently return all but the last
+    # component; 0 returned an empty projection.
+    for bad in (-1, 0, 2.5):
+        with pytest.raises(ValueError, match="components"):
+            bases_for(X, [bad])
+    assert bases_for(X, [2])[2][1].shape == (4, 2)
+    assert bases_for(X, [None])[None][1].shape == (4, 4)
