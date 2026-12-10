@@ -44,6 +44,21 @@ def test_exact_swath_multiple_adds_no_row():
     assert _both(24.0, 8.0) == [[4.0, 12.0, 20.0]] * 2
 
 
+def test_sliver_strip_moves_the_last_row_instead_of_duplicating_it():
+    # 30 m at swath 5.85: the far-edge strip is 0.75 m, so the old code appended a row 0.75 m from the last one.
+    for rows in _both(30.0, SWATH):
+        assert np.allclose(rows, [2.925, 8.775, 14.625, 20.475, 27.075])
+        assert all(b - a >= SWATH / 4 - 1e-9 for a, b in zip(rows, rows[1:]))
+        assert rows[-1] + SWATH / 2 >= 30.0 - 1e-9
+
+
+def test_narrower_than_half_a_swath_gets_one_centred_row():
+    for rows in _both(2.0, SWATH):
+        assert np.allclose(rows, [1.0])
+    assert Lawnmower(0.0, 0.0, 10.0, 2.0, SWATH).progress == 0.0   # was ZeroDivisionError: no points at all
+    TeamRoute(0, 0.0, 0.0, 10.0, 2.0, SWATH, np.zeros(2))._pick(np.zeros(2))  # was ValueError: argmin of empty
+
+
 @pytest.mark.parametrize("n", range(1, 13))
 def test_station_clearing_covers_every_pad(n):
     offsets = pad_offsets(n)
