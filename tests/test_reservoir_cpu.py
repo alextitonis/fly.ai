@@ -204,3 +204,13 @@ def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     assert f[0] == f[2] == pytest.approx(np.exp(-brain.dt / 0.1)) and f[1] == 0.0
     trb = Trace(brain, idx=np.array([A, A]), aggregate="batch")
     assert trb.observe([np.array([A])]).tolist() == [[1.0], [1.0]]
+
+
+def test_trace_rejects_idx_outside_the_brain(make_brain):
+    brain = make_brain()
+    # -1 used to wrap in the slot table and silently track the last neuron
+    # while idx still said -1; 18.9 was truncated to 18 by the int64 cast.
+    for bad in ([-1], [brain.n], [A + 0.9]):
+        with pytest.raises(ValueError, match="neuron indices"):
+            Trace(brain, idx=np.array(bad))
+    assert Trace(brain, types=["no-such-type"]).features().shape == (0,)

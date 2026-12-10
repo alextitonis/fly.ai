@@ -273,9 +273,17 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
         raise ValueError(f"settle_s must be >= 0, not {settle_s}")
     settle_steps = int(round(settle_s / brain.dt))
     all_cells = cells is None
-    cells = np.arange(brain.n) if all_cells else np.asarray(cells, dtype=np.int64).ravel()
+    if all_cells:
+        cells = np.arange(brain.n)
+    else:
+        raw = np.asarray(cells)
+        if raw.size and raw.dtype.kind not in "iu":
+            raise ValueError(f"cells must be neuron indices (integers in [0, {brain.n})), not {cells!r}")
+        cells = raw.astype(np.int64).ravel()
     if cells.size == 0:
         raise ValueError("cells is empty")
+    if cells.min() < 0 or cells.max() >= brain.n:
+        raise ValueError(f"cells must be neuron indices in [0, {brain.n}), not {cells.tolist()}")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
     stim, blank = list(stim), list(blank)
     window = steps * brain.dt

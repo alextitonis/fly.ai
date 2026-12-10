@@ -256,6 +256,15 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=-1)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
+    # -1 used to wrap in the slot table and report the last neuron's rate
+    # under cells=[-1]; 18.9 was truncated to 18, and brain.n died with an
+    # IndexError only after the first reset and settle.
+    from conftest import A
+    before = _state(brain)
+    for bad in ([-1], [brain.n], [A + 0.9]):
+        with pytest.raises(ValueError, match="neuron indices"):
+            paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=0.0, cells=bad)
+    assert _same_state(before, _state(brain))                # refused before any reset
 
 
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
