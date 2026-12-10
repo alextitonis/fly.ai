@@ -17,13 +17,14 @@ const SOLANA = /(?:^|\s)([1-9A-HJ-NP-Za-km-z]{32,44})(?=\s|$)/;   // base58: a S
 export function exactTarget(text: string): Target | null {
   const t = text.replace(/[<>]/g, " ");
   // an OpenSea link means the NFT on it, not OpenSea (2026-11-02, the user: "i sent the open sea but didn't check the nft it self")
-  const slug = /opensea\.io\/(?:[a-z-]+\/)?collection\/([A-Za-z0-9_-]+)/i.exec(t);
+  const slug = /(?<![a-z0-9-])opensea\.io\/(?:[a-z-]+\/)?collection\/([A-Za-z0-9_-]+)/i.exec(t);
   if (slug) return { kind: "nft", value: slug[1]! };
-  const item = /opensea\.io\/(?:[a-z-]+\/)?(?:item|assets)\/([a-z_]+)\/(0x[0-9a-fA-F]{40})/i.exec(t);
+  const item = /(?<![a-z0-9-])opensea\.io\/(?:[a-z-]+\/)?(?:item|assets)\/([a-z_]+)\/(0x[0-9a-fA-F]{40})/i.exec(t);
   if (item) return { kind: "nft", value: `${item[1]!.toLowerCase()}:${item[2]}` };
-  const x = /(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
+  // whole hosts only: somedex.com/swap is not the X account @swap, fake-opensea.io not OpenSea (from #395)
+  const x = /(?:https?:\/\/)?(?:www\.)?(?<![a-z0-9-])(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
   if (x) return { kind: "x", value: x[1]! };
-  const chart = /dexscreener\.com\/[a-z0-9-]+\/([A-Za-z0-9]{32,66})/i.exec(t);
+  const chart = /(?<![a-z0-9-])dexscreener\.com\/[a-z0-9-]+\/([A-Za-z0-9]{32,66})/i.exec(t);
   if (chart) return { kind: "token", value: chart[1]! };
   const address = ADDRESS.exec(t);
   if (address) return { kind: "token", value: address[0] };
