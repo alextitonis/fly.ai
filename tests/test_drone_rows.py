@@ -51,3 +51,10 @@ def test_station_clearing_covers_every_pad(n):
     assert station_clear(offsets) >= far + PAD_GAP - 1e-9
     if n <= 3:
         assert station_clear(offsets) == CLEAR_STATION     # test 7 flew 3 drones: its forest is unchanged
+
+
+def test_sliver_strip_spreads_rows_instead_of_adding_one():
+    # 30 m at 5.85: a 0.75 m strip; spreading 5 rows keeps spacing within 1.125 swath instead of a near-duplicate 6th row (#389)
+    for rows in _both(30.0, SWATH):
+        assert len(rows) == 5 and abs(rows[0] - SWATH / 2) < 1e-9 and abs(rows[-1] - (30.0 - SWATH / 2)) < 1e-9
+        assert max(np.diff(rows)) <= 1.125 * SWATH + 1e-9
