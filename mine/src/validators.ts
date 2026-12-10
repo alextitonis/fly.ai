@@ -165,7 +165,6 @@ export function reportJson(r: {
     resolved?: { wallet: string; as: string; by: string; messageHash: string }[];
     refusedResolutions?: { wallet: string; as: string; by: string; messageHash: string; reason: string }[];
     txFrom?: { source: string; rules: string; evidence: string; executed: number | null; missing: string[]; uncoveredWallets: string[] | null } };
-  validation: { status: string; reason: string | null };
   unevaluated?: { what: string; value: string; reason: string }[];
 }): string {
   const c = r.completeness;
@@ -189,7 +188,8 @@ export function reportJson(r: {
       // the tx-from source checked beside it (12-10; only on days the watcher reported: older reports keep their bytes)
       ...(c.txFrom ? { txFrom: { source: c.txFrom.source, rules: c.txFrom.rules, evidence: c.txFrom.evidence, executed: c.txFrom.executed,
         missing: sortedUnique(c.txFrom.missing), uncoveredWallets: c.txFrom.uncoveredWallets ? sortedUnique(c.txFrom.uncoveredWallets) : null } } : {}) } : null,
-    validation: { status: r.validation.status, reason: r.validation.reason },
+    // (no "validation" member: the ERC's report doesn't define one, and it made our bytes differ from another validator's
+    // on the same results, 12-10, caught by TMerlini's vectors; the status stays in the day view)
     // what this verifier doesn't implement (an alg, a binding profile): a fact about the verifier, not the agent. Only
     // when non-empty, so other reports keep their bytes (ERC-8547)
     ...(r.unevaluated?.length ? { unevaluated: [...r.unevaluated].sort((a, b) => (a.what < b.what ? -1 : a.what > b.what ? 1 : 0))
@@ -1155,7 +1155,6 @@ export function createValidate(d: {
         // the tx-from source, checked beside it (12-10): every transaction the signed wallets executed, where watched
         ...(c.tx_from ? { txFrom: { source: c.tx_from.source, rules: c.tx_from.rules, evidence: c.tx_from.evidence, executed: c.tx_from.executed ?? null,
           missing: c.tx_from.missing_all ?? [], uncoveredWallets: c.tx_from.uncovered_wallets ?? null } } : {}) } : null,
-      validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
       unevaluated,
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };

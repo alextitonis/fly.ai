@@ -13,7 +13,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
-import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, interactionLinks, transferFlows, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
 import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
@@ -56,6 +56,21 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   ]);
   check("transferFlows: non-zero tokens and NFTs, lowercase, malformed and zero dropped",
     JSON.stringify(f) === JSON.stringify([{ from: A, to: B.toLowerCase(), tx: "0xaa" }, { from: B.toLowerCase(), to: A, tx: "0xcc" }]), JSON.stringify(f));
+}
+
+// ---- TMerlini's report vectors (ERC-8547 assets, 12-10): our report bytes for U0-U3 equal his, hash for hash ----
+{
+  const rv = (() => { try { return JSON.parse(readFileSync(new URL("../../agentlog/report-vectors.json", import.meta.url), "utf8")); } catch { return null; } })();
+  check("report vectors are there", !!rv?.cases?.length);
+  for (const c of rv?.cases ?? []) {
+    const body = reportJson({ ...c.report, fly: null });
+    check(`report vector ${c.id}: same bytes and responseHash`, body === c.bytes && hex(keccak_256(new TextEncoder().encode(body))) === c.responseHash, body.slice(0, 200));
+  }
+  // the badly formed ones our serializer can't produce: an empty unevaluated (N1), unsorted entries (N2)
+  for (const id of ["N1", "N2"]) {
+    const n = rv?.negative?.find((x: any) => x.id === id);
+    check(`report vector ${id}: never produced`, !!n && reportJson({ ...n.report, fly: null }) !== n.bytes);
+  }
 }
 
 // ---- every recorded link between two addresses (a disown is refused for any link with the signed set, 12-10) ----
@@ -799,7 +814,7 @@ try {
       rj.standard === "pq-agent-log-report" && rj.agentId === 601 && rj.agentRegistry === "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
       && rj.results.integrity === "true" && rj.results.completeness === "false" && rj.results.historicalAttribution === "unknown"
       && rj.results.actionTimeAuthority === "unknown" && rj.results.anchorTimeAuthority === "unknown" && rj.results.currentAuthority === "true"
-      && rj.validation.status === "valid", rep.body.slice(0, 400));
+      && rj.validation === undefined, rep.body.slice(0, 400));   // no member the ERC's report doesn't define (12-10)
     check("report: completeness names source, interval, wallets, rules, exclusions, evidence and every missing tx",
       rj.completeness?.source === "eip155:4663/transfer-from" && rj.completeness.from === `${D}T00:00:00Z` && rj.completeness.to === `${dayText(day + 1)}T00:00:00Z`
       && JSON.stringify(rj.completeness.wallets) === JSON.stringify([O6, W6, MULTI].map((w) => w.toLowerCase())) && typeof rj.completeness.rules === "string"
