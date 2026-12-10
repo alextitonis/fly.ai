@@ -69,7 +69,7 @@ TOO_CLOSE = 1.0
 def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
     forest = sim_backend.forest
     forest.CLEAR = station_clear(offsets)     # every pad at least PAD_GAP inside the clearing
-    world = PatrolWorld(a.seed)
+    world = PatrolWorld(a.seed, film=(i == 0 and getattr(a, "film", False)))     # film_team.py: only drone 0's world is drawn
     world.home = forest.START + offsets[i]
     v = SimVehicle(world)
     tv = TeamVehicle(v)
@@ -100,7 +100,8 @@ def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
     return {"world": world, "v": v, "tv": tv, "hw": hw, "m": m, "rep": rep, "trep": trep, "agent": agent, "cfg": cfg, "route": route}
 
 
-def run(a) -> dict:
+def run(a, on_tick=None) -> dict:
+    """on_tick(fleet, t, bus) after every tick (film_team.py's camera); returning True ends the run."""
     offsets = pad_offsets(a.drones)
     bus = SimBus(a.seed, down=tuple(a.down) if a.down else None) if a.mode == "team" else None
     fleet = [build(i, a, offsets, bus) for i in range(a.drones)]
@@ -125,6 +126,8 @@ def run(a) -> dict:
                 failed.append({"drone": i, "t": round(t, 1), "why": "left fence" if outside else "crash" if d["v"].crashed() else
                                "battery empty" if hw.battery.charge <= 0 else "emergency landing"})
         if failed:
+            break
+        if on_tick is not None and on_tick(fleet, t, bus):
             break
         air = [(d["world"].pos - np.r_[start, 0.0]) for d in fleet if not d["v"].parked and d["world"].pos[2] > 0.5]
         for p in range(len(air)):

@@ -42,6 +42,10 @@ failures; turns still go up to 2.4 m past the area. Tried and dropped: holding f
 battery_min now counts only time off the dock.
 
 Test 9, rules fixed 12-03 before it ran: test 8's rules and setup unchanged (battery floor off the dock), test9_1..4.
+RESULT test 9 (run 12-10 on that day's code; a 12-03 start died after arming in run 2 with an empty log and is kept in
+runs/autonomy/px4/old_test9_1203/): PASSED 4 of 4. FLIES: no failure in any run. CYCLE: 4/4/4/3 dockings, battery min 10-11%.
+DOCKS: 15 landings, 0 missed, 0.07-0.50 m off (median 0.22; max 0.498, right under the 0.5 m line). TRACKS: estimate within
+0.53-0.77 m of PX4's. 5.0-6.0 laps, ~250 s wall per 15 min (3.6x). Each run: a fresh SITL (parameters.bson and dataman removed).
 """
 from __future__ import annotations
 

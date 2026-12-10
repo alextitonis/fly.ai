@@ -51,8 +51,26 @@ def _tilt(axis: int, a: float) -> list[float]:
     return q
 
 
+TEAM: dict | None = None    # film_team.py sets {"mates": n - 1, "offsets": [pad offsets from the station origin]} before the filmed world is built
+
+
+def _quad_shell(body, led_name: str, led_rgba, g: dict) -> None:
+    for a in (45, 135, 225, 315):
+        r = np.radians(a)
+        c, s = np.cos(r), np.sin(r)
+        body.add_geom(type=BOX, size=[0.12, 0.013, 0.008], pos=[0.12 * c, 0.12 * s, 0.0], quat=_yaw(r), rgba=[0.16, 0.17, 0.18, 1], **g)
+        body.add_geom(type=CYL, size=[0.02, 0.016, 0], pos=[0.24 * c, 0.24 * s, 0.008], rgba=[0.08, 0.08, 0.09, 1], **g)
+        body.add_geom(type=CYL, size=[0.085, 0.002, 0], pos=[0.24 * c, 0.24 * s, 0.028], rgba=[0.85, 0.88, 0.9, 0.3], **g)
+    body.add_geom(type=BOX, size=[0.075, 0.05, 0.028], pos=[0, 0, 0.006], rgba=[0.93, 0.94, 0.95, 1], **g)
+    body.add_geom(type=BOX, size=[0.02, 0.03, 0.015], pos=[0.085, 0, -0.01], rgba=[0.05, 0.05, 0.06, 1], **g)       # camera pod
+    body.add_geom(name=led_name, type=SPH, size=[0.02, 0, 0], pos=[-0.07, 0, 0.04], rgba=led_rgba, material="film_glow", **g)
+
+
 def film_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np.ndarray, width: int = 1920, height: int = 1080, board: bool = True) -> None:
     """Looks only, called by PatrolWorld._build when filming. No contacts, group FILM_ONLY."""
+    if TEAM:
+        film_team_props(spec, n_people, n_animals, home, width, height)
+        return
     spec.visual.global_.offwidth, spec.visual.global_.offheight = max(width, 1920), max(height, 1080)
     spec.add_material(name="film_glow", emission=1.0, specular=0.0)
     g = {"contype": 0, "conaffinity": 0, "group": G}
@@ -100,6 +118,32 @@ def film_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np.ndar
     # the dock light (beacon.py): a strobe on a 1 m mast beside the pad. What the drone reads is SimBeacon's geometry; this is its look
     w.add_geom(type=CYL, size=[0.025, 0.5, 0], pos=[hx - 0.9, hy - 0.9, 0.5], rgba=[0.3, 0.32, 0.34, 1], **g)
     w.add_geom(name="film_strobe", type=SPH, size=[0.09, 0, 0], pos=[hx - 0.9, hy - 0.9, 1.05], rgba=[1, 1, 1, 1], material="film_glow", **g)
+
+
+def film_team_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np.ndarray, width: int, height: int) -> None:
+    """film_team.py's looks: the props of film_props, a shell for every teammate (mocap, placed from its own world each frame),
+    a glow above each drone so it reads from the overview camera, and a ring round every pad on the station."""
+    global TEAM
+    team, TEAM = TEAM, None
+    try:
+        film_props(spec, n_people, n_animals, home, width, height, board=True)
+    finally:
+        TEAM = team
+    g = {"contype": 0, "conaffinity": 0, "group": G}
+    cf = spec.body("cf2")
+    cf.add_geom(name="film_halo0", type=SPH, size=[0.32, 0, 0], pos=[0, 0, 0.45], rgba=[1, 1, 1, 0.9], material="film_glow", **g)
+    cf.add_geom(name="film_beam0", type=CYL, size=[0.035, 3.2, 0], pos=[0, 0, -3.2], rgba=[1, 1, 1, 0.3], material="film_glow", **g)
+    w = spec.worldbody
+    for i in range(1, team["mates"] + 1):
+        b = w.add_body(name=f"film_mate{i}", mocap=True, pos=[0, 0, -50])
+        _quad_shell(b, f"film_led{i}", [1, 1, 1, 1], g)
+        b.add_geom(name=f"film_halo{i}", type=SPH, size=[0.32, 0, 0], pos=[0, 0, 0.45], rgba=[1, 1, 1, 0.9], material="film_glow", **g)
+        b.add_geom(name=f"film_beam{i}", type=CYL, size=[0.035, 3.2, 0], pos=[0, 0, -3.2], rgba=[1, 1, 1, 0.3], material="film_glow", **g)
+    for i, (px, py) in enumerate(forest.START + np.asarray(o) for o in team["offsets"]):     # START is the big forest's by now
+        if i == 0:
+            continue                      # drone 0's pad is the world's own board, ringed by film_props
+        w.add_geom(type=BOX, size=[0.72, 0.48, 0.004], pos=[px, py, 0.004], rgba=[0.93, 0.94, 0.95, 1], **g)      # a stand-in board
+        w.add_geom(name=f"film_pad_ring{i}", type=CYL, size=[1.0, 0.002, 0], pos=[px, py, 0.002], rgba=[1, 1, 1, 1], material="film_glow", **g)
 
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
