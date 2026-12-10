@@ -130,8 +130,14 @@ class FlyBrain:
         self.device = device
         self.deterministic = bool(deterministic)
         self.batch = int(batch)
+        if self.batch < 1:
+            raise ValueError(f"batch must be at least 1, not {batch!r}")
         if dt is not None:
             self.dt = float(dt)
+        if not np.isfinite(self.dt) or self.dt <= 0:
+            raise ValueError(f"dt must be a positive step length in seconds, not {self.dt!r}")
+        if not np.isfinite(refractory) or refractory < 0:
+            raise ValueError(f"refractory must be at least 0 seconds, not {refractory!r}")
         self.tonic = type(self).tonic * (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
         self.refractory_steps = int(round(refractory / self.dt))
         self.sensory_input = sensory_input
