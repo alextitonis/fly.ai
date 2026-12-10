@@ -61,6 +61,11 @@
       .win:hover, .win.on { border-color: var(--mint); }
       .win img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; }
       .win span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mem { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; }
+      .memrow { display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+      .memrow span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+      .memrow button { padding: 0 6px; }
+      .coachopts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     </style>
   </head>
   <body>
@@ -92,6 +97,19 @@
       <p class="mute" id="coachMsg"></p>
       <p><button class="plain small" id="coachRefresh" data-t="c.refresh"></button>
          <button class="plain small" id="coachForget" data-t="c.forget"></button></p>
+      <!-- coach memory (2026-12-10): what the coach remembers from this player's screens; a Coach pass feature -->
+      <h2 data-t="c.memTitle"></h2>
+      <p class="mute" data-t="c.memText"></p>
+      <div class="coachopts">
+        <label class="mute"><span data-t="c.slot"></span> <input type="text" id="coachSlot" maxlength="40" style="width:140px" /></label>
+        <label class="mute"><span data-t="c.spoil"></span>
+          <select id="coachSpoil"><option value="none" data-t="c.spoilNone"></option><option value="hints" data-t="c.spoilHints"></option><option value="full" data-t="c.spoilFull"></option></select></label>
+      </div>
+      <p class="mute" id="coachMemGame"></p>
+      <div class="mem" id="coachMem"></div>
+      <p class="mute" id="coachMemMsg"></p>
+      <p><button class="plain small" id="coachNewRun" data-t="c.newRun"></button>
+         <button class="plain small" id="coachMemForget" data-t="c.memForget"></button></p>
     </section>
 
     <!-- 3. the fly: what it does, a chat, the alpha calls -->

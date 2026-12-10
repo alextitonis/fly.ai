@@ -7,7 +7,7 @@
 import { t, type Key } from "./i18n.ts";
 import { addWatch, applySettingsCard, watchMax } from "./logic.ts";
 import {
-  alphaCalls, applyLang, chatAnswer, coachForget, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
+  alphaCalls, applyLang, chatAnswer, coachForget, coachMemForget, coachMemory, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
   setPrefs, signedIn, SignedOut, type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type InboxRow, type Who,
 } from "./store.ts";
 
@@ -134,6 +134,7 @@ async function fillCoach() {
   const list = $("coachList"), msg = $("coachMsg"), note = $<HTMLInputElement>("coachNote");
   note.value = prefs().coachNote ?? "";
   $<HTMLInputElement>("coachShare").checked = prefs().coachShare === true;
+  void fillMemory();
   if (!native) { msg.textContent = t("c.appOnly"); return; }
   list.replaceChildren(el("p", { class: "mute" }, t("p.loading")));
   const wins = await native.coachSources().catch(() => []);
@@ -157,6 +158,46 @@ $("coachForget").addEventListener("click", async () => {
   try { await coachForget(); msg.textContent = t("c.forgot"); }
   catch (e) { msg.textContent = e instanceof SignedOut ? t("c.forgetSignIn") : (e as Error).message; }
 });
+// ---- coach memory (2026-12-10, flytrade/COACH-PLAN.md): what it remembers for the last game it coached -----------------
+const KIND_ICON: Record<string, string> = { place: "📍", goal: "🎯", done: "✅", person: "🧑", item: "🎒", danger: "⚠️", note: "📝" };
+const slotNow = () => prefs().coachSlot || "main";
+async function fillMemory() {
+  const box = $("coachMem"), msg = $("coachMemMsg"), game = prefs().coachMemGame;
+  $<HTMLInputElement>("coachSlot").value = slotNow() === "main" ? "" : slotNow();
+  $<HTMLInputElement>("coachSlot").placeholder = t("c.slotMain");
+  $<HTMLSelectElement>("coachSpoil").value = prefs().coachSpoil ?? "hints";
+  $("coachMemGame").textContent = game ? t("c.memGame", { game: game.replace(/^web:(title:)?/, "") }) : "";
+  box.replaceChildren();
+  $("coachNewRun").hidden = $("coachMemForget").hidden = !game;
+  if (!game) { msg.textContent = t("c.memEmpty"); return; }
+  msg.textContent = "…";
+  try {
+    const { facts } = await coachMemory(game, slotNow());
+    msg.textContent = facts.length ? "" : t("c.memEmpty");
+    box.replaceChildren(...facts.map((f) => el("div", { class: "memrow" },
+      el("span", { title: f.value }, `${KIND_ICON[f.kind] ?? "•"} ${f.value}${f.area ? ` · ${f.area}` : ""}`),
+      el("button", { class: "plain small", type: "button", title: t("c.memDel"), onclick: async () => {
+        try { await coachMemForget({ id: f.id }); void fillMemory(); } catch (e) { msg.textContent = (e as Error).message; }
+      } }, "×"))));
+  } catch (e) { msg.textContent = e instanceof SignedOut ? t("c.forgetSignIn") : (e as Error).message; }
+}
+$<HTMLInputElement>("coachSlot").addEventListener("change", (e) => {
+  setPrefs({ coachSlot: (e.target as HTMLInputElement).value.replace(/\s+/g, " ").trim().slice(0, 40) || "main" });
+  void fillMemory();
+});
+$<HTMLSelectElement>("coachSpoil").addEventListener("change", (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  setPrefs({ coachSpoil: v === "none" || v === "full" ? v : "hints" });
+});
+async function forgetMemory(keepNotes: boolean) {
+  const game = prefs().coachMemGame, msg = $("coachMemMsg");
+  if (!game) return;
+  msg.textContent = "…";
+  try { await coachMemForget({ game, slot: slotNow(), keepNotes }); await fillMemory(); msg.textContent = t(keepNotes ? "c.newRunDone" : "c.memForgot"); }
+  catch (e) { msg.textContent = e instanceof SignedOut ? t("c.forgetSignIn") : (e as Error).message; }
+}
+$("coachNewRun").addEventListener("click", () => void forgetMemory(true));
+$("coachMemForget").addEventListener("click", () => void forgetMemory(false));
 $<HTMLInputElement>("coachNote").addEventListener("change", (e) => setPrefs({ coachNote: (e.target as HTMLInputElement).value.trim().slice(0, 300) }));
 
 // ---- 3. the fly ---------------------------------------------------------------------------------------------------

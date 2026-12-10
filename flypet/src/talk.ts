@@ -291,6 +291,14 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       // Coach mode on / off right here (2026-11-14, the user: "which should be a button also in chat for easier use")
       ...(hooks.coachMode ? [el("button", { class: `tk-chip${hooks.coachOn?.() ? " on" : ""}`, type: "button", "aria-pressed": String(!!hooks.coachOn?.()),
         onclick: () => hooks.coachMode!() }, t(hooks.coachOn?.() ? "c.modeOn" : "c.modeOff"))] : []),
+      // coach memory (2026-12-10, a pass feature, so only while Coach mode is on): ask what it remembers, or add to it
+      ...(hooks.coach && hooks.coachOn?.() ? [
+        ...(["c.qWhere", "c.qNext", "c.qMissed"] as const).map((k) => el("button", { class: "tk-chip", type: "button",
+          onclick: () => hooks.coach!(t(k === "c.qWhere" ? "c.askWhere" : k === "c.qNext" ? "c.askNext" : "c.askMissed")) }, t(k))),
+        el("button", { class: "tk-chip", type: "button", title: t("c.qRememberHint"), onclick: () => {
+          const typed = input.value.trim(); input.value = "";
+          hooks.coach!(typed ? `${t("c.rememberCmd")}: ${typed}` : t("c.rememberThis"));
+        } }, t("c.qRemember"))] : []),
       el("button", { class: "tk-chip", type: "button", onclick: ask("p.askDoing") }, t("p.qDoing")),
       el("button", { class: "tk-chip", type: "button", onclick: ask("p.askWant") }, t("p.qWant")),
       el("button", { class: "tk-chip", type: "button", onclick: () => { watchBox.hidden = !watchBox.hidden; if (!watchBox.hidden) watchInput.focus(); } }, t("p.qWatch")),

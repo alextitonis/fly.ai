@@ -26,11 +26,15 @@ export interface Prefs {
   coachSource: CoachSource | null;   // the game window the coach looks at (picked in the pet's window)
   coachNote: string;           // what the player told the coach about their run (optional)
   coachShare: boolean;         // "Help train the coach": share what the coach reads (never frames) - off until switched on
+  coachSlot: string;           // coach memory (2026-12-10): which character / save / world the coach remembers for
+  coachSpoil: CoachSpoil;      // spoilers in the coach's answers: none / hints / full
+  coachMemGame: string | null; // the game the coach last remembered things for (the memory panel shows it)
   perch: boolean;              // sit on the window in front now and then (Windows; 2026-11-18)
   lessMotion: boolean;         // calm the pet down: no trail, no take-off/landing animation (issue #58)
 }
 export interface CoachSource { id: string; name: string; process: string | null }
-const DEFAULTS = (): Prefs => ({ name: "Fly", born: Date.now(), wallet: null, flies: null, bubbles: true, notifications: true, minUsd: 0, quiet: false, homeX: null, lang: null, mineOn: false, mineAnyTime: false, minerToken: null, petToken: null, petTokenUntil: 0, fly: null, coachSource: null, coachNote: "", coachShare: false, perch: true, lessMotion: false });
+export type CoachSpoil = "none" | "hints" | "full";
+const DEFAULTS = (): Prefs => ({ name: "Fly", born: Date.now(), wallet: null, flies: null, bubbles: true, notifications: true, minUsd: 0, quiet: false, homeX: null, lang: null, mineOn: false, mineAnyTime: false, minerToken: null, petToken: null, petTokenUntil: 0, fly: null, coachSource: null, coachNote: "", coachShare: false, coachSlot: "main", coachSpoil: "hints", coachMemGame: null, perch: true, lessMotion: false });
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -163,7 +167,8 @@ export const saveSettings = (wallet: string, settings: unknown, who: Who | null)
 export const COACH_SERVER: string = (import.meta.env?.VITE_FLYPET_COACH as string | undefined) || "https://flyai-x402.fly.dev/coach";
 export interface CoachMe { wallet: string; pass: boolean; open: boolean; free_left: number | null; watch_ok: boolean }
 export interface CoachAnswer { say: string | null; options?: { text: string; why: string; p: number | null }[]; by?: string | null;
-  game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string }
+  game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string;
+  memory?: { game: string; slot: string; saved: number } | null }
 export class CoachRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
 async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const token = prefs().petToken;
@@ -184,7 +189,17 @@ async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Pr
 }
 export const coachMe = () => coachCall<CoachMe>("/me");
 export const coachHint = (body: { image: string; mode: "hint" | "watch"; process?: string | null; title?: string; question?: string;
-  note?: string; lang?: string; session?: string; session_s?: number; share?: boolean }) => coachCall<CoachAnswer>("/hint", body);
+  note?: string; lang?: string; session?: string; session_s?: number; share?: boolean; slot?: string; spoil?: CoachSpoil }) =>
+  coachCall<CoachAnswer>("/hint", body);
+// ---- coach memory (2026-12-10, flytrade/COACH-PLAN.md): what the coach remembers from the pass holder's own screens -----
+export interface CoachFact { id: number; slot: string; kind: string; value: string; area: string | null; first_at: string; seen_at: string }
+const q = (o: Record<string, string | number | undefined>) =>
+  Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
+/** one game's facts (one slot) */
+export const coachMemory = (game: string, slot?: string) => coachCall<{ game: string; facts: CoachFact[] }>(`/memory?${q({ game, slot })}`);
+/** forget one fact (id), a game's memory (keepNotes = New run), or everything */
+export const coachMemForget = (o: { id?: number; game?: string; slot?: string; keepNotes?: boolean }) =>
+  coachCall<{ forgotten: boolean }>(`/memory?${q({ id: o.id, game: o.game, slot: o.slot, keep_notes: o.keepNotes ? 1 : undefined })}`, undefined, "DELETE");
 /** "Delete what I shared": every training record of this wallet on the coach server */
 export const coachForget = () => coachCall<{ deleted: boolean }>("/records", undefined, "DELETE");
 /** what the coach looks for to find the game window by itself: names and patterns only (matched on this PC) */
