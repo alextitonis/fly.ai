@@ -1,10 +1,10 @@
 /**
- * Follow a fly (src/follow.ts) against a real Postgres and a fake chain: the price split checked on chain, the holder and
- * the 500k rule, each payment once, a second week extends, the followed fly lands in the follower's track option.
+ * Copy a fly (src/follow.ts) against a real Postgres: free to start and stop, the holder rule, one row per pair, the copied
+ * fly in and out of the follower's track option, the terms and the funded-copier count.
  *   npm run test:follow
  */
 import type { ServerResponse } from "node:http";
-import { BURN_FLYAI, OWNER_FLYAI, WEEK_MS, createFollow } from "./follow.ts";
+import { COPY_SHARE_PCT, TOP_SHARE_PCT, createFollow } from "./follow.ts";
 import { startPg } from "./pgtest.ts";
 
 let failed = 0;
@@ -15,11 +15,6 @@ const check = (name: string, ok: boolean, detail = "") => {
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
 const E18 = 10n ** 18n;
 const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
-const pad = (a: string) => `0x${a.slice(2).padStart(64, "0")}`;
-const DEAD = "0x000000000000000000000000000000000000dead";
-const TX = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
-const xfer = (from: string, to: string, flyai: number) => ({ status: "0x1", logs: [{ address: "0x0088ce7905025c4b5ea1d49ab6179b6aaadb3b9c",
-  topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad(from), pad(to)], data: `0x${(BigInt(flyai) * E18).toString(16)}` }] });
 
 const PG = await startPg(5557);
 try {
@@ -50,64 +45,53 @@ try {
   };
 
   let r = await call("GET", "/api/follow/fly/2");
-  check("info: price and split", r.body?.price?.owner_flyai === OWNER_FLYAI && r.body.price.burn_flyai === BURN_FLYAI && r.body.followers === 0 && r.body.owner === OWNER, JSON.stringify(r.body));
-  receipts.set(TX(1), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(2), xfer(ME, DEAD, BURN_FLYAI));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(1), burn_tx: TX(2) });
-  check("a paid pass", r.status === 200 && new Date(r.body.ends_at).getTime() - new Date(r.body.starts_at).getTime() === WEEK_MS, JSON.stringify(r.body));
+  check("info: copy terms, no followers yet", r.body?.terms?.share_pct === COPY_SHARE_PCT && r.body.terms.top_share_pct === TOP_SHARE_PCT
+    && r.body.terms.now_pct === COPY_SHARE_PCT && r.body.followers === 0 && r.body.owner === OWNER, JSON.stringify(r.body));
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1 });
+  check("copying is free: no payment asked", r.status === 200 && r.body.copying === true && r.body.target_fly === 2, JSON.stringify(r.body));
+  const row = await pg.one<{ kind: string; ends_at: Date; owner_tx: string | null }>("select kind, ends_at, owner_tx from mine.follow_passes where follower_wallet = ?", FLY_ME);
+  check("a copy row with no end and no payment", row?.kind === "copy" && row.owner_tx === null && new Date(row.ends_at).getUTCFullYear() === 2100, JSON.stringify(row));
   const doc = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", FLY_ME))!.doc;
   const tr = doc.options.find((o: any) => o.id === "track");
-  check("the followed fly is in the follower's track option, the rest kept", tr?.on && tr.wallets[0].address === FLY_TARGET && doc.options.some((o: any) => o.id === "core"), JSON.stringify(doc));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(1), burn_tx: TX(2) });
-  check("the same payments buy once", r.status === 409, JSON.stringify(r.body));
-  receipts.set(TX(3), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(4), xfer(ME, DEAD, BURN_FLYAI));
-  now += 86_400_000;
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(3), burn_tx: TX(4) });
-  check("a second week extends the first", r.status === 200 && new Date(r.body.ends_at).getTime() === 1_800_000_000_000 + 2 * WEEK_MS, JSON.stringify(r.body));
+  check("the copied fly is in the follower's track option, the rest kept", tr?.on && tr.wallets[0].address === FLY_TARGET && doc.options.some((o: any) => o.id === "core"), JSON.stringify(doc));
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1 });
+  const rows = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes where follower_wallet = ?", FLY_ME))!.n;
   const again = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", FLY_ME))!.doc;
-  check("tracked once, not twice", again.options.find((o: any) => o.id === "track").wallets.length === 1);
+  check("copying twice: one row, tracked once", r.status === 200 && rows === 1 && again.options.find((o: any) => o.id === "track").wallets.length === 1);
   r = await call("GET", "/api/follow/fly/2");
-  check("info: 1 follower, mine shows", r.body.followers === 1 && r.body.mine[0]?.follower_fly === 1, JSON.stringify(r.body));
+  check("info: 1 follower, 1 funded ($50 in), mine shows", r.body.followers === 1 && r.body.funded_followers === 1 && r.body.mine[0]?.follower_fly === 1, JSON.stringify(r.body));
 
-  receipts.set(TX(11), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(12), xfer(ME, DEAD, BURN_FLYAI));
-  r = await call("POST", "/api/follow/fly/2", { follower_partner: "enjoyoors", follower_token: 42, owner_tx: TX(11), burn_tx: TX(12) });
-  check("a partner NFT can buy a follow pass", r.status === 200 && r.body.follower_partner === "enjoyoors" && r.body.follower_token === 42, JSON.stringify(r.body));
+  r = await call("POST", "/api/follow/fly/2", { follower_partner: "enjoyoors", follower_token: 42 });
+  check("a partner NFT can copy", r.status === 200 && r.body.follower_partner === "enjoyoors" && r.body.follower_token === 42, JSON.stringify(r.body));
   const partnerDoc = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", `p_enjoyoors:${PARTNER_WALLET}`))!.doc;
-  check("the partner wallet tracks the followed fly and keeps its settings", partnerDoc.options.find((o: any) => o.id === "track")?.wallets[0]?.address === FLY_TARGET && partnerDoc.options.some((o: any) => o.id === "core"), JSON.stringify(partnerDoc));
-  r = await call("GET", "/api/follow/fly/2");
-  check("partner follow appears in the holder's active passes", r.body.partner_mine.some((x: any) => x.partner === "enjoyoors" && x.token === 42));
+  check("the partner wallet tracks the copied fly and keeps its settings", partnerDoc.options.find((o: any) => o.id === "track")?.wallets[0]?.address === FLY_TARGET && partnerDoc.options.some((o: any) => o.id === "core"), JSON.stringify(partnerDoc));
 
-  // a full track list refuses the pass in the same transaction: the payments stay unused and can be retried once a slot is free
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, stop: true });
+  const stopped = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", FLY_ME))!.doc;
+  const live = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes where follower_wallet = ? and ends_at > ?", FLY_ME, new Date(now).toISOString()))!.n;
+  check("stop: the row ends and the fly leaves the track list", r.status === 200 && r.body.stopped && live === 0
+    && !stopped.options.find((o: any) => o.id === "track").wallets.some((w: any) => w.address === FLY_TARGET), JSON.stringify(stopped));
+  now += 1000;
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1 });
+  check("copy again after stopping", r.status === 200 && r.body.copying);
+
+  // a full track list refuses the copy in the same transaction
   const five = [0x3001, 0x3002, 0x3003, 0x3004, 0x3005].map((n) => ({ address: addr(n), chain: "robinhood" }));
-  const setTrack = async (wallets: unknown[]) => pg.run("update mine.vault_settings set doc = ?::text::jsonb where vault = ?",
-    JSON.stringify({ starter: "custom", options: [{ id: "core", on: true, share_pct: 30, params: {} }, { id: "track", on: true, share_pct: 20, params: {}, wallets }] }), FLY_ME);
-  await setTrack(five);
-  const passesBefore = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes"))!.n;
-  receipts.set(TX(13), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(14), xfer(ME, DEAD, BURN_FLYAI));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(13), burn_tx: TX(14) });
-  const passesAfter = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes"))!.n;
-  check("a full track list: refused, and no pass written", r.status === 400 && /already tracks/.test(r.body.error) && passesAfter === passesBefore, JSON.stringify(r.body));
-  await setTrack(five.slice(0, 4));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(13), burn_tx: TX(14) });
-  const freed = (await pg.one<{ doc: any }>("select doc from mine.vault_settings where vault = ?", FLY_ME))!.doc;
-  check("the same payments work once a slot is free", r.status === 200 && freed.options.find((o: any) => o.id === "track").wallets.some((w: any) => w.address === FLY_TARGET), JSON.stringify(r.body));
-
-  receipts.set(TX(5), xfer(ME, OWNER, OWNER_FLYAI - 1)); receipts.set(TX(6), xfer(ME, DEAD, BURN_FLYAI));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(5), burn_tx: TX(6) });
-  check("short of the owner's part: refused", r.status === 400 && /owner/.test(r.body.error), JSON.stringify(r.body));
-  receipts.set(TX(7), xfer(ME, OWNER, OWNER_FLYAI)); receipts.set(TX(8), xfer(ME, addr(0xee), BURN_FLYAI));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(7), burn_tx: TX(8) });
-  check("not burned: refused", r.status === 400 && /burn/.test(r.body.error));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(77), burn_tx: TX(78) });
-  check("not mined yet: try again", r.status === 409);
-  r = await call("POST", "/api/follow/fly/1", { follower_fly: 1, owner_tx: TX(1), burn_tx: TX(2) });
-  check("a fly can't follow itself", r.status === 400);
+  await pg.run(`insert into mine.vault_settings (vault, doc, version, updated_by, updated_at_ms) values (?, ?::text::jsonb, 'v', ?, 1)`,
+    FLY_POOR, JSON.stringify({ starter: "custom", options: [{ id: "track", on: true, share_pct: 20, params: {}, wallets: five }] }), POOR);
   session = POOR;
-  receipts.set(TX(9), xfer(POOR, OWNER, OWNER_FLYAI)); receipts.set(TX(10), xfer(POOR, DEAD, BURN_FLYAI));
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 3, owner_tx: TX(9), burn_tx: TX(10) });
-  check("under 200k: refused", r.status === 403 && /200,000/.test(r.body.error), JSON.stringify(r.body));
+  const before = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes"))!.n;
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 3 });
+  const after = (await pg.one<{ n: number }>("select count(*)::int as n from mine.follow_passes"))!.n;
+  check("a full track list: refused, nothing written", r.status === 400 && /already tracks/.test(r.body.error) && after === before, JSON.stringify(r.body));
+  session = ME;
+  r = await call("POST", "/api/follow/fly/1", { follower_fly: 1 });
+  check("a fly can't copy itself", r.status === 400);
   session = OWNER;
-  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, owner_tx: TX(9), burn_tx: TX(10) });
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1 });
   check("not your fly: refused", r.status === 403);
+  r = await call("POST", "/api/follow/fly/2", { follower_fly: 1, stop: true });
+  check("not your fly: can't stop it either", r.status === 403);
 } finally {
   await PG.stop();
 }

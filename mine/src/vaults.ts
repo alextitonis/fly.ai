@@ -1117,5 +1117,8 @@ export function createVaults(d: VaultsDeps) {
   }
 
   // the fly chat's reads (src/flychat.ts, 2026-10-27)
-  return { route, start, on, CFG, flyView, flyLog, walletLog, config };
+  // for the MCP server (mcp.ts, 2026-12-10): the same public board and feed the routes above serve
+  const board = () => boardOf("leaderboard");
+  const feedRows = () => cached("feed:robinhood", FEED_TTL_MS, () => feed("robinhood"));
+  return { route, start, on, CFG, flyView, flyLog, walletLog, config, board, feedRows };
 }

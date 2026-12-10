@@ -43,6 +43,7 @@ import { createRoulette } from "./roulette.ts";
 import { createSlots } from "./slots.ts";
 import { createArena } from "./arena.ts";
 import { createVaults } from "./vaults.ts";
+import { createMcp, stockTickers } from "./mcp.ts";
 import { createRuyui } from "./ruyui.ts";
 import { flyverseRoute, startFlyverse } from "./flyverse-hook.ts";
 import { createPartners } from "./partners.ts";
@@ -4222,6 +4223,8 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     return reference;
   };
   let m: RegExpExecArray | null;
+  // fly.ai for AI agents (mcp.ts): read-only Trader Fly data over MCP, handles its own CORS preflight
+  if (p === "/mcp" || p === "/mcp/.well-known/glama.json") return mcp.route(req, res, readJson, CORS);
   if (req.method !== "OPTIONS" && (p.startsWith("/api/roulette/") || p.startsWith("/api/balance/") || p === "/api/admin/roulette")) {
     if (await roulette.route(req, res, url)) return;
   }
@@ -4670,6 +4673,8 @@ const vaults = createVaults({
   // the deposit competition's admins (2026-10-04): the admin token or a signed-in BOUNTY_ADMINS wallet
   isAdminToken: isAdmin, admins: (process.env.BOUNTY_ADMINS ?? "").split(","),
 });
+const mcp = createMcp({ board: () => vaults.board(), feed: () => vaults.feedRows(), flyView: (fly) => vaults.flyView(fly), stocks: stockTickers() });
+
 if (USER) vaults.start();
 // partners' NFTs on our wallets and shared pots, on our site (src/partners.ts, flytrade/PARTNERS.md): one mine.partners
 // row each, no deploy to add one

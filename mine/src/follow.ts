@@ -1,16 +1,16 @@
 /**
- * Follow a fly (2026-11-05, flytrade/UTILITY-PLAN.md; the user: copy-trading paid in $FLYAI to the fly's owner, "500k
- * unlocks the rest"). One of your flies copies another fly's trades for a week: its wallet goes into your fly's "track"
- * option (flytrade/vaults/vtrack.py), and the wallets desk lets a fly track another Trader Fly only with a live pass.
+ * Copy a fly (2026-12-10, the user: "replace it"; before that a weekly $FLYAI follow pass, 2026-11-05, which sold none).
+ * One of your flies mirrors another fly's trades: its wallet goes into your fly's "track" option
+ * (flytrade/vaults/vtrack.py), and the wallets desk lets a fly track another Trader Fly only with a live row here.
+ * Copying is free to start and stop. The copier pays the copied fly's owner COPY_SHARE_PCT of the profit the copied
+ * trades make (TOP_SHARE_PCT once that fly has TOP_AT funded copiers), on top of the usual fee, taken when the copier
+ * withdraws (walletdesk.copy_share_due). Your own flies copy each other for nothing.
  *
- *   GET  /api/follow/fly/<n>                        -> { fly, owner, followers, price, mine: [my passes on it] }
- *   POST /api/follow/fly/<n> { follower_fly, owner_tx, burn_tx }   (signed in) -> the pass
+ *   GET    /api/follow/fly/<n>                    -> { fly, owner, followers, terms, mine: [my copies of it] }
+ *   POST   /api/follow/fly/<n> { follower_fly }   (signed in, the follower's holder) -> the copy
+ *   POST   /api/follow/fly/<n> { follower_fly, stop: true }   (signed in) -> { stopped }
  *
- * The holder of the follower fly pays from their own wallet, in two transfers: PRICE_FLYAI x OWNER_SHARE to the followed
- * fly's owner (its NFT owner when paid) and the rest burned (to 0x…dEaD). Both are checked on chain before the pass is
- * written; each transaction counts once. A pass bought while one runs extends it by a week. The follower's holder must
- * hold TIER_FLYAI (wallet + staked + locked): following is a 500k feature. Table mine.follow_passes
- * (flybook/supabase/migrations/20261105150000_mine_follow_passes.sql).
+ * Table mine.follow_passes (migrations 20261105150000, 20261210220000: kind 'copy', no payment, no end until stopped).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg, Q } from "./pg.ts";
@@ -23,12 +23,17 @@ export const TIER_FLYAI = 200_000;               // the holding that activates a
 const E18 = 10n ** 18n;
 const FLYAI = "0x0088ce7905025c4b5ea1d49ab6179b6aaadb3b9c";
 const TRADERFLY = "0x18d4d831ca89672126172b73ba05f5a318ad5a72";
-const DEAD = "0x000000000000000000000000000000000000dead";
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const TX = /^0x[0-9a-f]{64}$/;
 const MAX_TRACKED = 5;                            // vtrack.MAX_WALLETS
 export const OWNER_FLYAI = Math.round(PRICE_FLYAI * OWNER_SHARE);
 export const BURN_FLYAI = PRICE_FLYAI - OWNER_FLYAI;
+// the copy terms (walletdesk.COPY_SHARE / COPY_SHARE_TOP / COPY_TOP_AT / COPY_FUNDED_USD: keep them the same)
+export const COPY_SHARE_PCT = 10;
+export const TOP_SHARE_PCT = 20;
+export const TOP_AT = 10;
+export const FUNDED_USD = 50;
+const FOREVER = "2100-01-01T00:00:00.000Z";       // a copy runs until it is stopped
 
 type Receipt = { status: string; logs: { address: string; topics: string[]; data: string }[] } | null;
 
@@ -82,8 +87,12 @@ export function createFollow(d: {
     const wallet = await walletOf(fly);
     if (!wallet) throw new HttpError(404, "this fly has no wallet yet");
     const at = new Date(now()).toISOString();
-    const [count, owner] = await Promise.all([
+    const [count, funded, owner] = await Promise.all([
       pg.one<{ n: number }>("select count(distinct follower_wallet)::int as n from mine.follow_passes where target_fly = ? and ends_at > ?", fly, at),
+      // funded copiers: a follower wallet with at least FUNDED_USD in (the 20% tier counts these, as the desk does)
+      pg.one<{ n: number }>(`select count(distinct p.follower_wallet)::int as n from mine.follow_passes p join mine.vault_ledger l
+        on lower(l.wallet) = p.follower_wallet and l.chain = 'robinhood' where p.target_fly = ? and p.ends_at > ? and coalesce(l.principal_usd, 0) >= ?`, fly, at, FUNDED_USD)
+        .catch(() => null),
       ownerOf(fly).catch(() => null),
     ]);
     let mine: { follower_fly: number | null; follower_partner?: string; follower_token?: number; ends_at: string }[] = [];
@@ -99,9 +108,27 @@ export function createFollow(d: {
       max(ends_at)::text as ends_at from mine.follow_passes where target_fly = ? and payer = ? and ends_at > ? and follower_partner is not null
       group by follower_partner, follower_token`, fly, me, at);
     const partner_candidates = me && d.partnerCandidates ? await d.partnerCandidates(req) : [];
-    return { fly, wallet, owner, followers: count?.n ?? 0, mine,
+    const fundedN = funded?.n ?? 0;
+    return { fly, wallet, owner, followers: count?.n ?? 0, funded_followers: fundedN, mine,
       partner_mine, partner_candidates,
-      price: { flyai: PRICE_FLYAI, owner_flyai: OWNER_FLYAI, burn_flyai: BURN_FLYAI, days: 7, token: FLYAI, burn_to: DEAD, burn_fn: "burn", tier_flyai: TIER_FLYAI } };
+      terms: { share_pct: COPY_SHARE_PCT, top_share_pct: TOP_SHARE_PCT, top_at: TOP_AT, funded_usd: FUNDED_USD,
+        now_pct: fundedN >= TOP_AT ? TOP_SHARE_PCT : COPY_SHARE_PCT } };
+  }
+
+  /** The followed fly's wallet out of the follower's "track" list (the option stays as the owner set it otherwise). */
+  async function untrack(followerWallet: string, targetWallet: string, by: string, q: Q = pg) {
+    const row = await q.one<{ vault: string; doc: any }>("select vault, doc from mine.vault_settings where lower(vault) = ? or lower(vault) like ? limit 1", followerWallet, `%:${followerWallet}`);
+    if (!row?.doc) return;
+    const doc = structuredClone(row.doc);
+    const o = (Array.isArray(doc.options) ? doc.options : []).find((x: any) => x?.id === "track");
+    if (!o || !Array.isArray(o.wallets)) return;
+    const addr = (x: any) => String(typeof x === "string" ? x : x?.address ?? "").toLowerCase();
+    o.wallets = o.wallets.filter((x: any) => addr(x) !== targetWallet);
+    if (!o.wallets.length) o.on = false;
+    const text = JSON.stringify(doc);
+    const version = (await import("node:crypto")).createHash("sha1").update(text).digest("hex").slice(0, 12);
+    await q.run("update mine.vault_settings set doc = ?::text::jsonb, version = ?, updated_by = ?, updated_at_ms = ? where vault = ?",
+      text, version, by, now(), row.vault);
   }
 
   /** The followed fly's wallet into the follower's "track" option (on; added to its list), its settings otherwise kept.
@@ -126,6 +153,65 @@ export function createFollow(d: {
       updated_at_ms = excluded.updated_at_ms`, row?.vault ?? vaultKey ?? followerWallet, text, version, by, now());
   }
 
+  /** Who follows, checked: the follower fly's (or partner NFT's) wallet, and that the signed-in wallet holds it. */
+  async function follower(req: IncomingMessage, fly: number, body: any) {
+    const me = (await d.sessionWallet(req)).toLowerCase();
+    const followerFly = body?.follower_partner ? null : Number(body?.follower_fly);
+    const followerPartner = body?.follower_partner ? String(body.follower_partner) : null;
+    const followerToken = body?.follower_token == null ? null : Number(body.follower_token);
+    if (followerPartner) {
+      if (!/^[a-z][a-z0-9]{1,19}$/.test(followerPartner) || !Number.isInteger(followerToken) || followerToken! < 0 || !d.partnerWallet)
+        throw new HttpError(400, "which partner NFT copies?");
+    } else {
+      if (!Number.isInteger(followerFly) || followerFly! < 0) throw new HttpError(400, "which of your flies copies?");
+      if (followerFly === fly) throw new HttpError(400, "a fly can't copy itself");
+    }
+    const [target, followerInfo] = await Promise.all([walletOf(fly), followerPartner ? d.partnerWallet!(followerPartner, followerToken!) : null]);
+    const wallet = followerPartner ? followerInfo?.wallet ?? null : await walletOf(followerFly!);
+    if (!target) throw new HttpError(404, "this fly has no wallet yet");
+    if (!wallet) throw new HttpError(404, "your fly has no wallet yet: set it up first");
+    const holder = followerPartner ? followerInfo?.holder : await holderOf(wallet);
+    const mayFollow = followerPartner
+      ? (holder ? holder === me : followerInfo?.owner?.toLowerCase() === me)
+      : (holder ? holder === me : (await ownerOf(followerFly!))?.toLowerCase() === me);
+    if (!mayFollow) throw new HttpError(403, "only your fly's holder can switch its copying");
+    return { me, followerFly, followerPartner, followerToken, target, wallet, vault: followerInfo?.vault };
+  }
+
+  /** Start copying (free, idempotent): a 'copy' row with no end, and this fly's wallet into the follower's "track". */
+  async function copy(req: IncomingMessage, fly: number, body: any) {
+    const f = await follower(req, fly, body);
+    const owner = (await ownerOf(fly).catch(() => null))?.toLowerCase() ?? f.me;
+    const at = new Date(now()).toISOString();
+    const row = await pg.tx(async (q) => {
+      const live = await q.one<{ id: number; starts_at: Date }>("select id, starts_at from mine.follow_passes where follower_wallet = ? and target_wallet = ? and ends_at > ? order by id desc limit 1",
+        f.wallet, f.target, at);
+      // in the same transaction: a full track list (5 wallets) refuses the copy too
+      await track(f.wallet, f.target, f.me, f.vault, q);
+      if (live) {
+        await q.run("update mine.follow_passes set ends_at = ?, kind = 'copy' where id = ?", FOREVER, live.id);
+        return { id: live.id, starts_at: live.starts_at };
+      }
+      return q.one<{ id: number; starts_at: Date }>(`insert into mine.follow_passes (follower_fly, follower_partner, follower_token, follower_wallet, target_fly, target_wallet,
+        payer, owner, paid_flyai, burned_flyai, starts_at, ends_at, kind) values (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'copy') returning id, starts_at`,
+        f.followerFly, f.followerPartner, f.followerToken, f.wallet, fly, f.target, f.me, owner, at, FOREVER);
+    }, `follow:${f.wallet}`);
+    return { id: row!.id, follower_fly: f.followerFly, ...(f.followerPartner ? { follower_partner: f.followerPartner, follower_token: f.followerToken } : {}),
+      target_fly: fly, starts_at: new Date(row!.starts_at).toISOString(), copying: true };
+  }
+
+  /** Stop copying: the rows end now, and this fly's wallet leaves the follower's "track" list. */
+  async function stop(req: IncomingMessage, fly: number, body: any) {
+    const f = await follower(req, fly, body);
+    const at = new Date(now()).toISOString();
+    await pg.tx(async (q) => {
+      await q.run("update mine.follow_passes set ends_at = ? where follower_wallet = ? and target_wallet = ? and ends_at > ?", at, f.wallet, f.target, at);
+      await untrack(f.wallet, f.target, f.me, q);
+    }, `follow:${f.wallet}`);
+    return { stopped: true, follower_fly: f.followerFly, target_fly: fly };
+  }
+
+  /** The old paid weekly pass (2026-11-05), kept for reference: copying replaced it on 2026-12-10 (route no longer calls it). */
   async function buy(req: IncomingMessage, fly: number, body: any) {
     const me = (await d.sessionWallet(req)).toLowerCase();
     const followerFly = body?.follower_partner ? null : Number(body?.follower_fly);
@@ -185,9 +271,12 @@ export function createFollow(d: {
     if (!m) return false;
     const fly = Number(m[1]);
     if (req.method === "GET") return d.send(res, 200, await info(req, fly)), true;
-    if (req.method === "POST") return d.send(res, 200, await buy(req, fly, await d.readJson(req))), true;
+    if (req.method === "POST") {
+      const body = await d.readJson(req);
+      return d.send(res, 200, await (body?.stop ? stop(req, fly, body) : copy(req, fly, body))), true;
+    }
     return false;
   }
 
-  return { route, info, buy };
+  return { route, info, copy, stop, buy };
 }
