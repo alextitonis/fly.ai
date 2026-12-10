@@ -70,7 +70,7 @@ TOO_CLOSE = 1.0
 def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
     forest = sim_backend.forest
     far = max(float(np.hypot(*o)) for o in offsets)
-    forest.CLEAR = CLEAR_STATION if len(offsets) <= 6 else far + PAD_GAP     # 7+ pads reach past the 4 m clearing
+    forest.CLEAR = CLEAR_STATION if far < CLEAR_STATION else far + PAD_GAP
     world = PatrolWorld(a.seed)
     world.home = forest.START + offsets[i]
     v = SimVehicle(world)
