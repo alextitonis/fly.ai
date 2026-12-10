@@ -29,10 +29,12 @@ class Lawnmower(Route):
         pts = []
         lo, hi = min(y0, y1), max(y0, y1)
         ys = np.arange(lo + swath / 2, hi, swath)
+        if not len(ys):
+            ys = np.array([(lo + hi) / 2])
         if len(ys) and ys[-1] + swath / 2 < hi - 1e-9:      # the far-edge strip no row reaches (size not a swath multiple, #379)
             if len(ys) > 1 and (hi - lo - swath) / (len(ys) - 1) <= 1.125 * swath:
                 ys = np.linspace(lo + swath / 2, hi - swath / 2, len(ys))   # a sliver: spread the rows edge to edge (the camera sees 1.25 swath, #389)
-            else:
+            elif len(ys) > 1 or hi - lo > 1.125 * swath:
                 ys = np.append(ys, hi - swath / 2)
         for i, y in enumerate(ys):
             xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
