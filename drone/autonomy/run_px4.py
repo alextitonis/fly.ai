@@ -46,6 +46,12 @@ RESULT test 9 (run 12-10 on that day's code; a 12-03 start died after arming in 
 runs/autonomy/px4/old_test9_1203/): PASSED 4 of 4. FLIES: no failure in any run. CYCLE: 4/4/4/3 dockings, battery min 10-11%.
 DOCKS: 15 landings, 0 missed, 0.07-0.50 m off (median 0.22; max 0.498, right under the 0.5 m line). TRACKS: estimate within
 0.53-0.77 m of PX4's. 5.0-6.0 laps, ~250 s wall per 15 min (3.6x). Each run: a fresh SITL (parameters.bson and dataman removed).
+Dev 12-10, after test 9, trying to pull landings further inside 0.5 m (8 min each, runs/autonomy/px4/dev4_*, dev5_*):
+  --face 3 (turn to face the pad first), touch 0.15 / centred 0.4: gain 0.5 one landing 0.16 m and one run that never landed in
+  311 s; gain 0.8 landings 0.34, 0.06, 0.34 m. --lateral (slides onto the pad, Command.left), gain 0.6: touch 0.15 landings 0.23,
+  0.21, 0.18 m but 114-138 s in LAND per run; touch 0.10 never landed (310 s). PX4's velocity hold on its own estimate wanders
+  ~0.2 m, so no approach got under that, and the tighter ones cost minutes of battery. Defaults unchanged (touch 0.3, face 1,
+  not lateral); the options stay for real hardware, where a camera pad fix and a position hold would change this.
 """
 from __future__ import annotations
 
@@ -93,7 +99,7 @@ def run(a) -> dict:
     name = a.name or f"px4_{int(time.time())}"
     rep = Reporter(OUT / f"{name}.jsonl")
     m = Mission(hw, FusedLocalizer(), route, PlainSteer(speed=a.speed), energy, [], TrackedPad(MavPadFinder(v)), rep, cfg)
-    m.lander = Lander(centred=0.6, touch_dist=a.touch_dist)   # PX4 circles the pad 0.3-0.5 m; 0.08 m never came (dev_first, 70 s in LAND)
+    m.lander = Lander(centred=a.centred, touch_dist=a.touch_dist, gain=a.lander_gain, face=a.face, lateral=a.lateral)   # PX4 circles the pad 0.3-0.5 m; 0.08 m never came (dev_first, 70 s in LAND)
 
     wall0, next_print, sample_t = time.time(), 30.0, 0.0
     failed, err, track, min_battery, max_z = None, [], [], 1.0, 0.0
@@ -164,6 +170,10 @@ def main() -> None:
     ap.add_argument("--speed", type=float, default=1.2)
     ap.add_argument("--flight-time", type=float, default=180.0)
     ap.add_argument("--touch-dist", type=float, default=0.3)
+    ap.add_argument("--centred", type=float, default=0.6, help="m: Lander.centred (half of it below 1.2 m)")
+    ap.add_argument("--lander-gain", type=float, default=0.8, help="Lander.gain: forward m/s per m off the pad")
+    ap.add_argument("--face", type=float, default=1.0, help="Lander.face: turn to face the pad before closing in (12-10)")
+    ap.add_argument("--lateral", action="store_true", help="Lander slides onto the pad sideways, no turning (12-10)")
     ap.add_argument("--name")
     a = ap.parse_args()
     out = run(a)

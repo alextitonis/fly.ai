@@ -25,9 +25,10 @@ class Command:
     forward: float = 0.0     # m/s along the heading
     climb: float = 0.0       # m/s up
     yaw_rate: float = 0.0    # rad/s, + = left (counter-clockwise)
+    left: float = 0.0        # m/s sideways, + = left (12-10: a quad can slide onto the pad; 0 everywhere else)
 
     def as_dict(self) -> dict:
-        return {"forward": self.forward, "climb": self.climb, "yaw_rate": self.yaw_rate}
+        return {"forward": self.forward, "climb": self.climb, "yaw_rate": self.yaw_rate, "left": self.left}
 
 
 @dataclass

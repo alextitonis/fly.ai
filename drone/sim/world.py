@@ -218,9 +218,9 @@ class DroneSim:
         w, x, y, z = self.data.xquat[self.body]
         return float(np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
 
-    def step(self, forward: float = 0.0, climb: float = 0.0, yaw_rate: float = 0.0) -> dict:
+    def step(self, forward: float = 0.0, climb: float = 0.0, yaw_rate: float = 0.0, left: float = 0.0) -> dict:
         """One control tick. forward m/s along the heading, climb m/s (0 = hold the current target height), yaw_rate
-        rad/s (+ = left). Returns what happened this tick: {"ate": n, "crashed": bool}."""
+        rad/s (+ = left), left m/s sideways (+ = left; 0 by default). Returns what happened this tick: {"ate": n, "crashed": bool}."""
         if self.gusts:
             if not self.wind.any() and self.t >= self.next_gust:
                 a = self.rng.uniform(-np.pi, np.pi)
@@ -245,7 +245,7 @@ class DroneSim:
                 self.data.mocap_pos[self.decoy_mocap] = self.decoy.pos
                 self.data.mocap_quat[self.decoy_mocap] = self.decoy.quat()
         for _ in range(self.substeps):
-            self.data.ctrl[:] = self.control(self.data, self.body, forward, climb, yaw_rate, self.model.opt.timestep)
+            self.data.ctrl[:] = self.control(self.data, self.body, forward, climb, yaw_rate, self.model.opt.timestep, left)
             mujoco.mj_step(self.model, self.data)
         ate = 0
         p = self.pos

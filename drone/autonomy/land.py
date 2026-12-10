@@ -96,10 +96,15 @@ class TrackedPad(PadFinder):
 class Lander:
     """Centre over the pad, then come down while staying centred. Ours."""
 
-    def __init__(self, descend: float = 0.5, centred: float = 0.25, touch: float = 0.25, gain: float = 0.8, touch_dist: float = 0.08):
+    def __init__(self, descend: float = 0.5, centred: float = 0.25, touch: float = 0.25, gain: float = 0.8, touch_dist: float = 0.08,
+                 face: float = 1.0, lateral: bool = False):
         """touch_dist: m off the pad's centre that still counts for touchdown (and inside which it stops turning to face it).
-        0.08 suits the MuJoCo drone; PX4's slower velocity loop circles 0.3-0.5 m and needs more (run_px4.py, 12-03)."""
-        self.descend, self.centred, self.touch, self.gain, self.touch_dist = descend, centred, touch, gain, touch_dist
+        0.08 suits the MuJoCo drone; PX4's slower velocity loop circles 0.3-0.5 m and needs more (run_px4.py, 12-03).
+        face: forward speed goes with cos(bearing)**face, so a higher value turns to face the pad before closing in instead of
+        swinging past it (PX4, 12-10). 1.0 is the original.
+        lateral: slide straight onto the pad (forward and left at once, no turning), as a quad can; off by default (12-10)."""
+        self.descend, self.centred, self.touch, self.gain, self.touch_dist, self.face = descend, centred, touch, gain, touch_dist, face
+        self.lateral = lateral
 
     def command(self, offset: np.ndarray | None, pose: Pose, fallback: np.ndarray) -> tuple[Command, bool]:
         """offset: the pad from the camera, or None; fallback: (ahead, left) to home from the position estimate.
@@ -108,8 +113,15 @@ class Lander:
         dist = float(np.hypot(*o))
         bearing = float(np.arctan2(o[1], o[0]))
         yaw = 0.0 if dist < self.touch_dist else float(np.clip(2.0 * wrap(bearing), -1.5, 1.5))
-        forward = float(np.clip(self.gain * dist * max(0.0, np.cos(bearing)), 0.0, 1.0))
+        forward = float(np.clip(self.gain * dist * max(0.0, np.cos(bearing)) ** self.face, 0.0, 1.0))
+        if self.lateral:
+            v = self.gain * np.asarray(o, float)
+            n = float(np.hypot(*v))
+            v = v * (min(n, 1.0) / n) if n > 0 else v
+            forward, left, yaw = float(v[0]), float(v[1]), 0.0
+        else:
+            left = 0.0
         rate = self.descend if pose.z > 1.2 else self.descend * 0.4          # slow for the last metre, or it drifts off the pad on the way down
         ok = dist < (self.centred if pose.z > 1.2 else self.centred / 2)
         climb = -rate if (offset is not None and ok) else 0.0                # off centre: hold height and close in
-        return Command(forward, climb, yaw), offset is not None and dist < self.touch_dist and pose.z < self.touch
+        return Command(forward, climb, yaw, left), offset is not None and dist < self.touch_dist and pose.z < self.touch

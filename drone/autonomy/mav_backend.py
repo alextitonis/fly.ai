@@ -217,7 +217,8 @@ class MavVehicle(Vehicle):
 
     def _send(self, cmd: Command, up: float | None = None) -> None:
         h = self.io.heading()
-        north, east = cmd.forward * np.sin(h), cmd.forward * np.cos(h)
+        north = cmd.forward * np.sin(h) + cmd.left * np.cos(h)     # left = the heading turned 90 degrees counter-clockwise
+        east = cmd.forward * np.cos(h) - cmd.left * np.sin(h)
         up = cmd.climb if up is None else up
         self.io.c.mav.set_position_target_local_ned_send(
             0, self.io.c.target_system, self.io.c.target_component, mavutil.mavlink.MAV_FRAME_LOCAL_NED, VEL_YAWRATE,

@@ -245,8 +245,8 @@ class ForestSim(DroneSim):
         self.control.reset(CRUISE)
         self._burn()
 
-    def step(self, forward: float = 0.0, climb: float = 0.0, yaw_rate: float = 0.0) -> dict:
-        out = super().step(forward, climb, yaw_rate)
+    def step(self, forward: float = 0.0, climb: float = 0.0, yaw_rate: float = 0.0, left: float = 0.0) -> dict:
+        out = super().step(forward, climb, yaw_rate, left)
         if self.t - self.fire_clock >= 0.04:
             self.fire_clock = self.t
             self._burn()

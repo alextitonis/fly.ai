@@ -38,8 +38,10 @@ class Controller:
     def reset(self, height: float) -> None:
         self.z_target = height
 
-    def __call__(self, data, body: int, forward: float, climb: float, yaw_rate: float, dt: float) -> np.ndarray:
+    def __call__(self, data, body: int, forward: float, climb: float, yaw_rate: float, dt: float, left: float = 0.0) -> np.ndarray:
+        """left: m/s sideways (+ = left), 0 by default, as every flight before 12-10 flew."""
         forward = float(np.clip(forward, -MAX_SPEED, MAX_SPEED))
+        left = float(np.clip(left, -MAX_SPEED, MAX_SPEED))
         climb = float(np.clip(climb, -MAX_CLIMB, MAX_CLIMB))
         yaw_rate = float(np.clip(yaw_rate, -MAX_YAW, MAX_YAW))
         pos, vel = data.xpos[body], data.cvel[body]   # cvel = (angular, linear) in world axes at the body's CoM
@@ -49,7 +51,7 @@ class Controller:
         w_body = data.qvel[3:6]                        # free joint angular velocity is in body axes
         c, s = np.cos(yaw), np.sin(yaw)
         v_head = np.array([c * v_world[0] + s * v_world[1], -s * v_world[0] + c * v_world[1]])  # in the heading frame
-        a_head = self.kv * (np.array([forward, 0.0]) - v_head)
+        a_head = self.kv * (np.array([forward, left]) - v_head)
         self.z_target = float(np.clip(self.z_target + climb * dt, 0.15, self.z_max))
         az = self.kz * (self.z_target - pos[2]) + self.kzv * (climb - v_world[2])
         pitch_want = float(np.clip(np.arctan2(a_head[0], G), -MAX_TILT, MAX_TILT))
