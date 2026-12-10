@@ -95,4 +95,8 @@ def apply_scramble(brain, *, seed: int):
     """Replace only the simulation's CSC connectivity arrays; return rewired edge count."""
     brain.indptr, brain.indices, brain.weights, count = scramble_csc(
         brain.indptr, brain.indices, brain.weights, seed=seed)
+    # A deterministic brain sums from a CSR snapshot taken at construction, so
+    # without this the scrambled control silently stays the real connectome
+    # (the same refresh flytalk.rewire does). No-op on the default path.
+    brain.refresh_csr()
     return count

@@ -7,7 +7,7 @@ NOTEBOOKS_DIR = Path(__file__).resolve().parents[1] / "notebooks"
 if str(NOTEBOOKS_DIR) not in sys.path:
     sys.path.insert(0, str(NOTEBOOKS_DIR))
 
-from looming_escape.scramble import scramble_csc
+from looming_escape.scramble import apply_scramble, scramble_csc
 
 
 def test_scramble_preserves_postsynaptic_abs_weight_totals_without_bad_pairs():
@@ -28,3 +28,21 @@ def test_scramble_preserves_postsynaptic_abs_weight_totals_without_bad_pairs():
     assert not np.any(sources == repaired_targets)
     assert len(np.unique(pairs, axis=0)) == len(pairs)
     assert np.array_equal(np.sign(repaired_weights), np.sign(weights))
+
+
+def test_apply_scramble_reaches_a_deterministic_brain(make_brain):
+    """apply_scramble replaces the CSC wiring; the deterministic path sums from
+    a CSR snapshot taken at construction, so without a refresh the scrambled
+    control silently stays the real connectome."""
+    from conftest import A
+
+    fired = np.array([A], dtype=np.int64)
+    det = make_brain(deterministic=True)
+    before = det.synaptic_input(fired).copy()
+    apply_scramble(det, seed=7)
+    after = det.synaptic_input(fired)
+    assert not np.array_equal(before, after), "scramble did not change the deterministic input"
+
+    default = make_brain()
+    apply_scramble(default, seed=7)
+    np.testing.assert_allclose(after, default.synaptic_input(fired), atol=1e-6)
