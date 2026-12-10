@@ -198,7 +198,7 @@ class TeamVehicle(Vehicle):
     def tick(self, cmd: Command) -> None:
         if self.hold and cmd.forward != 0.0:
             cmd = Command(0.0, cmd.climb, cmd.yaw_rate)
-        self.hold_s += self.inner.period
+            self.hold_s += self.inner.period
         self.inner.tick(cmd)
 
     def land_on_dock(self) -> None:
