@@ -377,11 +377,16 @@ export function createQuantum(d: {
     if (args.length > 64_000) { d.send(res, 400, { error: "too big" }); return true; }
     const why = await checkRecord(owner, BigInt(idx), key, fn, body?.args).catch(() => "couldn't read the vault");
     if (why) { d.send(res, why === "couldn't read the vault" ? 503 : 400, { error: why }); return true; }
+    const h = hex(sha256(utf8(args)));
+    // already kept (the same call again, or one read back from jsonb with its keys reordered): fine, even at the cap, since the
+    // page re-saves a call before resending it (from #377)
+    if (await d.pg.one("select 1 from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ? and (h = ? or args = ?::text::jsonb)",
+      owner, idx, key, h, args)) { d.send(res, 200, { ok: true }); return true; }
     const n = (await d.pg.one<{ n: number }>("select count(*)::int as n from mine.qvault_pending where owner = ? and idx = ?::numeric and key = ?",
       owner, idx, key))?.n ?? 0;
     if (n >= 3) { d.send(res, 429, { error: "this key already has signed calls kept" }); return true; }
     await d.pg.run(`insert into mine.qvault_pending (owner, idx, key, h, fn, args) values (?, ?::numeric, ?, ?, ?, ?::text::jsonb)
-      on conflict do nothing`, owner, idx, key, hex(sha256(utf8(args))), fn, args);
+      on conflict do nothing`, owner, idx, key, h, fn, args);
     d.send(res, 200, { ok: true });
     return true;
   }

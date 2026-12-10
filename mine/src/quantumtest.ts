@@ -254,6 +254,7 @@ try {
     (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(7n) }))!.status === 200);
   check("a third", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(8n) }))!.status === 200);
   check("a fourth for the same key: capped", (await call("POST", "/api/qvault/pending", { ...rec, args: wArgs(9n) }))!.status === 429);
+  check("the same call again at the cap: fine (the page re-saves before resending)", (await call("POST", "/api/qvault/pending", rec))!.status === 200);
   const cdig = cancelDigest({ chainId: 4663, vault: QVA, owner: ME, index: IDX, key: KEY, deadline: 123n, nextKey: NEXT });
   const cancelRec = { index: "3", key: KEY, fn: "cancelRecovery", args: [ME, { $b: "123" }, signW(IDX, cdig), NEXT] };
   check("a cancel for someone else: refused", (await call("POST", "/api/qvault/pending",
@@ -289,6 +290,8 @@ try {
   const exec = { index: "2", key: AKEY, fn: "execute", args: [calls, { $b: "777" }, aSign(AIDX, eDig), ANEXT] };
   who = ME;
   check("account: a genuine signed execute for its current key is kept", (await call8(exec)).status === 200, JSON.stringify(out.body));
+  check("account: the execute re-saved as GET returns it (jsonb key order): no second row",
+    (await call8({ ...exec, args: [calls.map((c) => ({ to: c.to, data: c.data, value: c.value })), ...exec.args.slice(1)] })).status === 200);
   const changed = { ...exec, args: [[{ ...calls[0], data: calls[0].data.slice(0, -1) + "6" }], ...exec.args.slice(1)] };
   check("account: the calls changed, the signature not: refused", (await call8(changed)).status === 400, JSON.stringify(out.body));
   check("account: signed under the vault's context instead: refused",
