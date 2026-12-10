@@ -162,6 +162,27 @@
         "C:/Users/artif/OneDrive/Desktop/fly/hf-space"
       ],
       "port": 8097
+    },
+    {
+      "name": "sdk-wallet",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3311",
+        "--directory",
+        "C:/Users/artif/AppData/Local/Temp/claude/s/739590855232/scratchpad/flyai-sdk/examples/wallet/out"
+      ],
+      "port": 3311
+    },
+    {
+      "name": "traderflies-fork",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DOCS_URL=http://127.0.0.1:8090&& set VITE_BASE=/traderflies/&& set VITE_RPC=http://127.0.0.1:8547&& set VITE_QVAULT=0xdCa497461a1878272ddFEB8FdB40213518DdA076&& set VITE_QVAULT_BLOCK=130686143&& cd flytrade\\web && npx vite --port 5178 --strictPort"
+      ],
+      "port": 5178
     }
   ]
 }
