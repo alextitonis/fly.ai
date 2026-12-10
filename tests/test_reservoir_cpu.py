@@ -194,3 +194,13 @@ def test_group_folds_hold_out_whole_groups():
         assert len(set(groups[test])) == 1
         assert not set(groups[train]) & set(groups[test])
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
+
+
+def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
+    brain = make_brain()
+    tr = Trace(brain, idx=np.array([A, B, A]))
+    assert tr.observe(np.array([A])).tolist() == [1.0, 0.0, 1.0]
+    f = tr.observe(np.array([], np.int64))
+    assert f[0] == f[2] == pytest.approx(np.exp(-brain.dt / 0.1)) and f[1] == 0.0
+    trb = Trace(brain, idx=np.array([A, A]), aggregate="batch")
+    assert trb.observe([np.array([A])]).tolist() == [[1.0], [1.0]]
