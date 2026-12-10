@@ -95,6 +95,7 @@ import { decodePack, readMember, type Placed } from "./pack.ts";
 import { allocate, claimCalldata, fromWei, hasClaimedCalldata, leafHash, merkleTree, monthCalldata, monthId, paidCalldata, toWei, vestCalldata, withReferrals } from "./payouts.ts";
 import { parseTiers, readStake, STAKE_SELECTORS, tierFor, lockList, selector } from "./staking.ts";
 import { postRpc } from "./rpcpool.ts";
+import { createTxWatch } from "./txwatch.ts";
 import {
   cachedCharge, expandSpec, intentMessage, orderConfig, orderTerms, poolPart, rpc, SpecError, sweepCost, TAG_MAX, TRANSFER_SELECTOR, transfersIn,
 } from "./orders.ts";
@@ -5047,9 +5048,16 @@ async function blockAt(ts: number): Promise<number> {
   dayBlocks.set(ts, lo);
   return lo;
 }
-async function walletActivity(wallets: string[], day: number): Promise<{ sent: string[]; contracts: string[]; flows: { from: string; to: string; tx: string }[] } | null> {
+// every transaction the agents' wallets execute (ERC-8547 tx-from source, direct-transaction links; mine/src/txwatch.ts)
+const txWatch = createTxWatch({ pg, rpc: (body) => postRpc(CLAIMS.rpc, body),
+  watched: async () => (await pg.all<{ w: string }>(`select distinct lower(w) as w from (
+      select jsonb_array_elements_text(wallets) as w from mine.agent_wallet_obs where at > now() - interval '60 days'
+      union all select jsonb_array_elements_text(wallets) from mine.agent_days where wallets is not null and day > ?) x`,
+    Math.floor(Date.now() / 86_400_000) - 60)).map((r) => r.w) });
+async function walletActivity(wallets: string[], day: number): Promise<{ sent: string[]; contracts: string[]; flows: { from: string; to: string; tx: string }[]; executed: Awaited<ReturnType<typeof txWatch.day>> } | null> {
   const from = await blockAt(day * 86_400), to = (await blockAt((day + 1) * 86_400)) - 1;
-  if (to < from) return { sent: [], contracts: [], flows: [] };
+  const executed = await txWatch.day(wallets, day).catch(() => ({ covered: [], txs: [] }));
+  if (to < from) return { sent: [], contracts: [], flows: [], executed };
   // which wallets have code: their own moves can be in transactions others send (ERC-8547). Read at the latest block
   // (public RPCs may not serve old state); the check runs right after the day closes
   const code = await postRpc(CLAIMS.rpc, wallets.map((w, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getCode", params: [w, "latest"] }))).catch(() => null);
@@ -5082,7 +5090,7 @@ async function walletActivity(wallets: string[], day: number): Promise<{ sent: s
     for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
   }
   const sent = countedTransfers(logs, senders, wallets);
-  return sent ? { sent, contracts, flows: interactionLinks(all).slice(0, 5_000) } : null;
+  return sent ? { sent, contracts, flows: interactionLinks(all).slice(0, 5_000), executed } : null;
 }
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");
@@ -5153,7 +5161,15 @@ const validate = createValidate({
   gasGrant: { wei: BigInt(process.env.VALIDATOR_GAS_WEI ?? "20000000000000"), perDay: Number(process.env.VALIDATOR_GAS_PER_DAY ?? "10"), minCorrect: 3 },
   registerXp: Number(process.env.VALIDATOR_REGISTER_XP ?? "100"),
 });
-if (MINING && process.env.QUANTUM_AGENT_SECRET) validate.start();
+if (MINING && process.env.QUANTUM_AGENT_SECRET) {
+  validate.start();
+  let polling = false;
+  setInterval(() => {
+    if (polling) return;
+    polling = true;
+    void txWatch.poll().catch((e) => console.error("txwatch:", e instanceof Error ? e.message : e)).finally(() => { polling = false; });
+  }, 60_000).unref();
+}
 // every day's two roots (flies' logs, validated logs) also timestamped on Bitcoin through OpenTimestamps (btcstamps.ts)
 const btcStamps = createBtcStamps({ pg, send, HttpError, contracts: { logs: LOGROOTS, validated: LOGROOTS2 } });
 if (MINING && process.env.BTC_STAMPS !== "0") {

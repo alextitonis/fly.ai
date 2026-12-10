@@ -71,6 +71,8 @@ export const dayNum = (text: string): number | null => {
 };
 type Kind = "fly" | "agent";
 const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
+const TX_FROM_SOURCE = `eip155:${AGENT_CHAIN}/tx-from`;
+const TX_FROM_RULES = "every transaction a signed wallet executed (its nonce moved) during the day is an action and must match an entry's tx hash; a wallet the server didn't watch all day, or with code, makes the evidence partial";
 const COMPLETENESS_RULES = "every Transfer event with a non-zero amount whose from is one of the wallets, in a transaction one of the wallets sent, between from and to, is an action; each must match an entry's tx hash; a wallet with code makes the evidence partial";
 
 /**
@@ -160,7 +162,8 @@ export function reportJson(r: {
   completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[];
     removedWallets?: string[] | null; unsignedWallets?: string[] | null; disputed?: string[] | null;
     resolved?: { wallet: string; as: string; by: string; messageHash: string }[];
-    refusedResolutions?: { wallet: string; as: string; by: string; messageHash: string; reason: string }[] };
+    refusedResolutions?: { wallet: string; as: string; by: string; messageHash: string; reason: string }[];
+    txFrom?: { source: string; rules: string; evidence: string; executed: number | null; missing: string[]; uncoveredWallets: string[] | null } };
   validation: { status: string; reason: string | null };
 }): string {
   const c = r.completeness;
@@ -180,7 +183,10 @@ export function reportJson(r: {
         .map((x) => ({ wallet: x.wallet, as: x.as, by: x.by, messageHash: x.messageHash })) } : {}),
       // disowns that weren't admitted (the wallet stays disputed), with why (only when there are any)
       ...(c.refusedResolutions?.length ? { refusedResolutions: [...c.refusedResolutions].sort((a, b) => (a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : a.by < b.by ? -1 : 1))
-        .map((x) => ({ wallet: x.wallet, as: x.as, by: x.by, messageHash: x.messageHash, reason: x.reason })) } : {}) } : null,
+        .map((x) => ({ wallet: x.wallet, as: x.as, by: x.by, messageHash: x.messageHash, reason: x.reason })) } : {}),
+      // the tx-from source checked beside it (12-10; only on days the watcher reported: older reports keep their bytes)
+      ...(c.txFrom ? { txFrom: { source: c.txFrom.source, rules: c.txFrom.rules, evidence: c.txFrom.evidence, executed: c.txFrom.executed,
+        missing: sortedUnique(c.txFrom.missing), uncoveredWallets: c.txFrom.uncoveredWallets ? sortedUnique(c.txFrom.uncoveredWallets) : null } } : {}) } : null,
     validation: { status: r.validation.status, reason: r.validation.reason },
   });
 }
@@ -282,7 +288,8 @@ export function createValidate(d: {
   /** the signed-in wallet (evidence reporters get the slashed bond, the owner takes the bond back) */
   session?: (req: IncomingMessage) => Promise<string | null>;
   /** tx hashes of the wallets' own token transfers on Robinhood Chain that day, as countedTransfers decides (null: couldn't tell) */
-  activity?: (wallets: string[], day: number) => Promise<string[] | { sent: string[]; contracts: string[]; flows?: { from: string; to: string; tx: string }[] } | null>;
+  activity?: (wallets: string[], day: number) => Promise<string[] | { sent: string[]; contracts: string[]; flows?: { from: string; to: string; tx: string }[];
+    executed?: { covered: string[]; txs: { hash: string; wallet: string; to: string | null }[] } } | null>;
   /** the ERC-8004 Reputation Registry: marks are written there as giveFeedback by the anchor keeper */
   reputation?: string | null;
   /** the public URL of this server, for the feedback's endpoint */
@@ -524,7 +531,8 @@ export function createValidate(d: {
     // one, so its unlogged actions are "disputed", reported apart, and never make completeness false on their own.
     const signed = b.signed_wallets ? walletSet(b.signed_wallets) : null;
     const unsigned = signed ? wallets.filter((w) => !signed.includes(w)) : null;
-    type Got = { sent: string[]; contracts: string[]; flows?: { from: string; to: string; tx: string }[] };
+    type Got = { sent: string[]; contracts: string[]; flows?: { from: string; to: string; tx: string }[];
+      executed?: { covered: string[]; txs: { hash: string; wallet: string; to: string | null }[] } };
     const read = async (ws: string[]): Promise<Got | null> => {
       if (!ws.length) return { sent: [] as string[], contracts: [] as string[], flows: [] };
       const got = await d.activity!(ws, day);
@@ -557,6 +565,9 @@ export function createValidate(d: {
       for (const w of unsigned) {
         const tx = [...(perWallet[w]!.flows!.filter((f) => f.from === w && signed.includes(f.to))),
           ...own.flows.filter((f) => f.to === w && signed.includes(f.from))].map((f) => f.tx);
+        // and direct transactions, either way, where the watcher saw them (12-10)
+        tx.push(...(perWallet[w]!.executed?.txs ?? []).filter((t) => t.to && signed.includes(t.to)).map((t) => t.hash),
+          ...(own.executed?.txs ?? []).filter((t) => t.to === w).map((t) => t.hash));
         linkedBy[w] = [...new Set(tx)].sort().slice(0, 100);
       }
     }
@@ -564,10 +575,24 @@ export function createValidate(d: {
     const prev = await d.pg.one<{ wallets: string[] | null }>(
       "select wallets from mine.agent_days where agent_id = ? and day < ? and wallets is not null order by day desc limit 1", agent, day);
     const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
+    // the tx-from source beside it (12-10): every transaction the signed wallets executed that day must be an entry.
+    // "available" only when every signed wallet was watched all day with no gap and none has code
+    const txFrom = (() => {
+      const ws = signed ?? wallets, ex = own?.executed;
+      if (!ex) return { source: TX_FROM_SOURCE, rules: TX_FROM_RULES, evidence: "unavailable" };
+      const uncovered = ws.filter((w) => !ex.covered.includes(w));
+      const txs = [...new Set(ex.txs.map((t) => t.hash))], miss = txs.filter((h) => !logged.has(h));
+      return { source: TX_FROM_SOURCE, rules: TX_FROM_RULES, evidence: !uncovered.length ? "available" : uncovered.length < ws.length ? "partial" : "unavailable",
+        uncovered_wallets: uncovered, executed: txs.length, missing: miss.length, examples: miss.slice(0, 10), missing_all: miss.slice(0, 1000) };
+    })();
+    // per unsigned wallet, what it executed that day (a disown is refused for a wallet that executed anything, ERC-8547)
+    const executedBy: Record<string, { covered: boolean; txs: string[] }> = {};
+    for (const [w, x] of Object.entries(perWallet))
+      if (x?.executed) executedBy[w] = { covered: x.executed.covered.includes(w), txs: x.executed.txs.map((t) => t.hash).slice(0, 100) };
     const scope = { source: COMPLETENESS_SOURCE, from: `${dayText(day)}T00:00:00Z`, to: `${dayText(day + 1)}T00:00:00Z`,
       wallets, rules: COMPLETENESS_RULES, exclusions: [] as string[], removed_wallets: removed,
       unsigned_wallets: unsigned, ...(unsigned ? { disputed: disputed.length, disputed_all: disputed.slice(0, 1000), disputed_by: disputedBy,
-        linked_by: linkedBy } : {}) };
+        linked_by: linkedBy, executed_by: executedBy } : {}), tx_from: txFrom };
     const row = sent
       ? { ...scope, evidence: contracts.length ? "partial" : "available", ...(contracts.length ? { contract_wallets: contracts } : {}), missing: missing.length, examples: missing.slice(0, 10), missing_all: missing.slice(0, 1000), checked_transfers: sent.length }
       : { ...scope, evidence: "unavailable" };
@@ -600,7 +625,9 @@ export function createValidate(d: {
       return "no look at the agent's wallets during or after that day shows it was added later";
     if (!c.linked_by) return "that day's check didn't record transfers with the signed wallets";
     const linked = c.linked_by[wallet] ?? [];
-    if (linked.length) return `it dealt with the signed wallets that day (a transfer, approval or delegation: ${linked[0]})`;
+    if (linked.length) return `it dealt with the signed wallets that day (a transfer, approval, delegation or direct transaction: ${linked[0]})`;
+    const ex = c.executed_by?.[wallet];
+    if (ex?.txs?.length) return `it executed ${ex.txs.length} transaction${ex.txs.length > 1 ? "s" : ""} that day (${ex.txs[0]}): under tx-from those are actions`;
     return null;
   }
 
@@ -1091,7 +1118,10 @@ export function createValidate(d: {
         evidence: c.evidence ?? "available", missing: c.missing_all ?? c.examples ?? [], removedWallets: c.removed_wallets ?? null,
         unsignedWallets: c.unsigned_wallets ?? null, disputed: c.unsigned_wallets ? c.disputed_all ?? [] : null,
         ...(resolved.length ? { resolved: resolved.map((r) => ({ wallet: r.wallet, as: r.as, by: r.by, messageHash: r.messageHash })) } : {}),
-        ...(refused.length ? { refusedResolutions: refused.map((r) => ({ wallet: r.wallet, as: r.as, by: r.by, messageHash: r.messageHash, reason: r.reason })) } : {}) } : null,
+        ...(refused.length ? { refusedResolutions: refused.map((r) => ({ wallet: r.wallet, as: r.as, by: r.by, messageHash: r.messageHash, reason: r.reason })) } : {}),
+        // the tx-from source, checked beside it (12-10): every transaction the signed wallets executed, where watched
+        ...(c.tx_from ? { txFrom: { source: c.tx_from.source, rules: c.tx_from.rules, evidence: c.tx_from.evidence, executed: c.tx_from.executed ?? null,
+          missing: c.tx_from.missing_all ?? [], uncoveredWallets: c.tx_from.uncovered_wallets ?? null } } : {}) } : null,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null },
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };

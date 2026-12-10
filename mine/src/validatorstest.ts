@@ -529,7 +529,9 @@ try {
       session: async () => signedIn,
       // W6 is signed by 601; MULTI is only in its agent file: its unlogged transfer is "disputed", not "missing"
       activity: async (ws, _dd) => ({ sent: [...(ws.includes(W6.toLowerCase()) ? [OWN_TX, LEFT_OUT] : []), ...(ws.includes(MULTI.toLowerCase()) ? [DISPUTED_TX] : [])],
-        contracts: [], flows: [] }),     // no transfers between MULTI and the signed set (a link is set by hand below)
+        contracts: [], flows: [],        // no transfers between MULTI and the signed set (a link is set by hand below)
+        // the watcher saw every wallet all day; W6 executed its one logged transaction (tx-from: nothing missing)
+        executed: { covered: ws.map((w) => w.toLowerCase()), txs: ws.includes(W6.toLowerCase()) ? [{ hash: OWN_TX, wallet: W6.toLowerCase(), to: null }] : [] } }),
       reputation: "0x8004baa17c55a88189ae136b182e5fda19de9b63", publicUrl: "https://mine.example",
       anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async () => `0x${"0".repeat(64)}`, walletOfValidator: async () => null,
         send: async (to, data) => { feedback.push({ to, data }); return `0x${"8".repeat(64)}`; } },
@@ -685,6 +687,17 @@ try {
         !repD.completeness?.resolved && /dealt with the signed wallets that day/.test(repD.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repD.completeness));
       await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{linked_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
         JSON.stringify({ [MULTI.toLowerCase()]: [] }), day);
+      check("tx-from is checked beside transfer-from: every signed wallet watched all day, the one executed transaction logged",
+        repC.completeness?.txFrom?.source === "eip155:4663/tx-from" && repC.completeness.txFrom.evidence === "available" && repC.completeness.txFrom.executed === 1
+        && repC.completeness.txFrom.missing.length === 0, JSON.stringify(repC.completeness?.txFrom));
+      // ...and if MULTI executed a transaction that day (tx-from: those are actions): refused
+      await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{executed_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
+        JSON.stringify({ [MULTI.toLowerCase()]: { covered: true, txs: [`0x${"e".repeat(64)}`] } }), day);
+      const repX = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("disown refused: the wallet executed a transaction that day",
+        !repX.completeness?.resolved && /executed 1 transaction that day/.test(repX.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repX.completeness));
+      await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{executed_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
+        JSON.stringify({ [MULTI.toLowerCase()]: { covered: true, txs: [] } }), day);
       // ...and if no look during or after the day shows it was added later: refused
       await pg.run("delete from mine.agent_wallet_obs where agent_id = 601 and not (wallets @> ?::text::jsonb)", JSON.stringify([MULTI.toLowerCase()]));
       const repE = JSON.parse((await v2.report("agent", 601, day)).body);
