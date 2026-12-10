@@ -46,38 +46,54 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
-    for name, expected in FILES.items():
-        target = data / name
-        if target.exists() and not force:
-            if _sha256(target) != expected:
-                print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
-            continue
-        partial = None
-        digest = hashlib.sha256()
-        print(f"downloading {name}", file=sys.stderr)
-        try:
-            with (
-                urllib.request.urlopen(f"{url.rstrip('/')}/{name}") as response,
-                tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
-            ):
-                partial = Path(out.name)
-                total = int(response.headers.get("Content-Length") or 0)
-                done = 0
-                while chunk := response.read(1 << 20):
-                    out.write(chunk)
-                    digest.update(chunk)
-                    done += len(chunk)
-                    if total:
-                        print(f"\r  {done / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="", file=sys.stderr)
-            print(file=sys.stderr)
-            if digest.hexdigest() != expected:
-                raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
-            partial.replace(target)
-        except OSError as e:
-            raise RuntimeError(f"could not download {name} from {url}: {e}") from e
-        finally:
-            if partial is not None:
-                partial.unlink(missing_ok=True)
+    # brain.npz and weights.npz are a matched pair from one release, so stage
+    # every file that needs downloading and verify all of them before
+    # publishing any: if a later file fails, publishing an earlier one first
+    # would leave a new brain beside old weights, which ensure_data() then
+    # trusts as-is (it only checks that both files exist).
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for name, expected in FILES.items():
+            target = data / name
+            if target.exists() and not force:
+                if _sha256(target) != expected:
+                    print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
+                continue
+            partial = None
+            digest = hashlib.sha256()
+            print(f"downloading {name}", file=sys.stderr)
+            try:
+                with (
+                    urllib.request.urlopen(f"{url.rstrip('/')}/{name}") as response,
+                    tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
+                ):
+                    partial = Path(out.name)
+                    total = int(response.headers.get("Content-Length") or 0)
+                    done = 0
+                    while chunk := response.read(1 << 20):
+                        out.write(chunk)
+                        digest.update(chunk)
+                        done += len(chunk)
+                        if total:
+                            print(f"\r  {done / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="", file=sys.stderr)
+                print(file=sys.stderr)
+                if digest.hexdigest() != expected:
+                    raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
+                staged.append((partial, target))
+                partial = None
+            except OSError as e:
+                raise RuntimeError(f"could not download {name} from {url}: {e}") from e
+            finally:
+                if partial is not None:
+                    partial.unlink(missing_ok=True)
+        for partial, target in staged:
+            try:
+                partial.replace(target)
+            except OSError as e:
+                raise RuntimeError(f"could not download {target.name} from {url}: {e}") from e
+    finally:
+        for partial, _ in staged:
+            partial.unlink(missing_ok=True)
     return data
 
 
