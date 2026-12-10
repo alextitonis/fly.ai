@@ -17,7 +17,7 @@
     "macBtn": "Descargar para Mac",
     "linuxBtn": "Linux (.AppImage)",
     "debBtn": "Linux (.deb)",
-    "macNote": "Mac: la app aún no está firmada por Apple, así que la primera vez macOS la bloquea (ver abajo). Para el coach de juegos, permite la Grabación de pantalla cuando lo pida. Linux: haz ejecutable el .AppImage o instala el .deb. En Mac y Linux, elige tú la ventana del juego para el coach (la detección automática es solo para Windows).",
+    "macNote": "Mac: la app aún no está firmada por Apple, así que la primera vez macOS la bloquea (ver abajo). Para el coach de juegos, permite la Grabación de pantalla cuando lo pida. Linux: haz ejecutable el .AppImage o instala el .deb. En Mac y Linux, elige tú la ventana del juego para el coach (la detección automática es solo para Windows). Para preguntar al coach por voz, permite también el micrófono.",
     "macHelpT": "¿Mac dice que no puede comprobar si Fly Pet tiene malware y no lo abre?",
     "macHelp1": "Haz doble clic en Fly Pet en Aplicaciones y pulsa <b>OK</b> en el aviso.",
     "macHelp2": "Abre <b>Ajustes del Sistema → Privacidad y seguridad</b> y baja hasta “Se ha bloqueado Fly Pet”.",
@@ -43,7 +43,7 @@
     },
     "coach": {
       "t": "Entrenador de juegos",
-      "p": "¿Jugando? Tu mosca encuentra el juego sola y, cuando se abre una elección, tienda o subida de nivel, te dice la mejor opción con sus probabilidades. Pistas gratis cada día; el modo entrenador mira toda la sesión con el pase de entrenador."
+      "p": "¿Estás jugando? Tu mosca encuentra el juego sola y, cuando se abre una tienda, recompensa o subida de nivel, te dice qué elegir y por qué. Pregúntale lo que quieras, escribiendo o en voz alta (Alt+Shift+V): busca jefes, objetos y builds, recuerda dónde estuviste y qué terminaste, y da jugadas de motor de verdad en webs de ajedrez. Consejos gratis cada día; con el pase del coach, el modo entrenador te acompaña toda la sesión, te avisa cuando estás en peligro y repasa cada partida."
     },
     "safe": {
       "t": "Segura por diseño",
@@ -59,7 +59,7 @@
     "s1": "Descarga y abre Fly Pet. La mosca aparece abajo en tu pantalla.",
     "s2": "Haz clic en Conectar y aprueba en tu navegador en flyaiworld.com.",
     "s3": "Elige cuál de tus moscas (o NFT socios) vive en tu escritorio.",
-    "s4": "Haz clic en la mosca para chatear. ¿Jugando? Toca \"Modo entrenador\" en su chat, o pulsa Alt+Shift+C para una pista.",
+    "s4": "Haz clic en la mosca para chatear. ¿Estás jugando? Toca \"Modo entrenador\" en su chat, pulsa Alt+Shift+C para un consejo o Alt+Shift+V para preguntar en voz alta.",
     "close": "Para cerrarla: clic derecho en la mosca, o usa su icono en la bandeja del sistema."
   }
 }
