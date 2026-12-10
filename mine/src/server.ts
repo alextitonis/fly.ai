@@ -73,7 +73,7 @@ import { createDcLink } from "./dclink.ts";
 import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
 import { createBtcStamps } from "./btcstamps.ts";
 import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
-import { countedTransfers, createValidate, transferFlows, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, interactionLinks, type AgentRegistry } from "./validators.ts";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { AGENT_REGISTRY, FLY_CHAIN_RPCS, rpcLookup } from "./bundlecheck.ts";
@@ -5033,6 +5033,9 @@ const chargeMine = (owner: string, wei: bigint, ref: string, month: string) => p
 }, lockWallet(owner));
 // an agent's day is "incomplete" when its wallets sent token transfers on Robinhood Chain that its log leaves out
 const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+// Approval(address,address,uint256), ApprovalForAll(address,address,bool), DelegateChanged(address,address,address)
+const LINK_TOPICS = ["0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+  "0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31", "0x3134e8a2e6d97e929a7e54011ea5485d7d196dd5f0ba4d4ef95803e8e3fc257f"];
 const dayBlocks = new Map<number, number>();     // a UTC midnight (unix s) -> the first block at or after it
 async function blockAt(ts: number): Promise<number> {
   const hit = dayBlocks.get(ts);
@@ -5052,19 +5055,22 @@ async function walletActivity(wallets: string[], day: number): Promise<{ sent: s
   const code = await postRpc(CLAIMS.rpc, wallets.map((w, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getCode", params: [w, "latest"] }))).catch(() => null);
   if (!Array.isArray(code) || code.length !== wallets.length || code.some((x) => typeof x?.result !== "string")) return null;
   const contracts = code.filter((x) => /^0x[0-9a-f]+$/i.test(x.result) && x.result.length > 2).map((x) => wallets[Number(x.id)]).filter(Boolean);
-  const topics = [TRANSFER_TOPIC, wallets.map((w) => `0x${"0".repeat(24)}${w.slice(2).toLowerCase()}`)];
-  const logs: { transactionHash?: string; topics?: string[]; data?: string }[] = [];
+  // Transfers (the actions counted) and, for the disown check, the other ways a wallet deals with another: approvals,
+  // operator approvals and vote delegations (12-10, after a LinkedIn review: moving value isn't the only link)
+  const topics = [[TRANSFER_TOPIC, ...LINK_TOPICS], wallets.map((w) => `0x${"0".repeat(24)}${w.slice(2).toLowerCase()}`)];
+  const all: { transactionHash?: string; topics?: string[]; data?: string }[] = [];
   let a = from, span = 500_000;
   while (a <= to) {
     const b = Math.min(to, a + span - 1);
     const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getLogs",
       params: [{ topics, fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }] }).catch(() => null);
     if (!r || r.error || !Array.isArray(r.result)) { if (span <= 5_000) return null; span = Math.floor(span / 4); continue; }
-    logs.push(...r.result);
-    if (logs.length > 20_000) return null;              // flooded (a spam contract): too many to judge, say so
+    all.push(...r.result);
+    if (all.length > 20_000) return null;               // flooded (a spam contract): too many to judge, say so
     a = b + 1;
   }
   // who sent each candidate transaction: only the wallets' own transactions count (countedTransfers, ERC-8547)
+  const logs = all.filter((l) => l.topics?.[0]?.toLowerCase() === TRANSFER_TOPIC);
   const hashes = [...new Set(logs.filter((l) => (l.topics?.length ?? 0) === 4 || /[1-9a-f]/i.test((l.data ?? "0x").slice(2)))
     .map((l) => String(l.transactionHash ?? "").toLowerCase()).filter((h) => /^0x[0-9a-f]{64}$/.test(h)))];
   if (hashes.length > 2_000) return null;
@@ -5076,7 +5082,7 @@ async function walletActivity(wallets: string[], day: number): Promise<{ sent: s
     for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
   }
   const sent = countedTransfers(logs, senders, wallets);
-  return sent ? { sent, contracts, flows: transferFlows(logs).slice(0, 5_000) } : null;
+  return sent ? { sent, contracts, flows: interactionLinks(all).slice(0, 5_000) } : null;
 }
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");

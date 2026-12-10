@@ -87,9 +87,27 @@ export function attestationLeaf(message: string, signature: string): string {
 /** A validated day's leaf for one attestation, in that day's format. */
 export const validatedLeaf = (day: number, message: string, signature: string) =>
   leafFormatOf(day) === "pq-leaf-v2" ? attestationLeaf(message, signature) : messageLeaf(message);
-/** The validated day root (FlyLogRootsV2) over attestations in tree order. */
-export const validatedRoot = (day: number, atts: { message: string; signature: string }[]) =>
-  merkleRoot(atts.map((a) => bytes(validatedLeaf(day, a.message, a.signature))));
+/**
+ * One look at an outside agent's classical records (ERC-8547 resolutions, 12-10, after a LinkedIn review: "first seen"
+ * must be a commitment, not something a validator noticed). The validators anchor every look of a day in that day's
+ * root, after the attestations, so when a wallet first appeared in an agent's registration file or registry record is
+ * public and can't be rewritten. `fileHash` is keccak256 of the file as read (JSON.stringify with sorted keys).
+ */
+export type WalletLook = { agentId: number; at: string; owner: string; agentWallet: string | null; fileHash: string | null; wallets: string[] };
+export const lookMessage = (l: WalletLook) => JSON.stringify({ v: 1, kind: "pq-agent-wallet-look", agentRegistry: `eip155:${AGENT_CHAIN}:${AGENT_REGISTRY}`,
+  agentId: l.agentId, at: l.at, owner: l.owner.toLowerCase(), agentWallet: l.agentWallet ? l.agentWallet.toLowerCase() : null,
+  fileHash: l.fileHash ? l.fileHash.toLowerCase() : null, wallets: [...new Set(l.wallets.map((w) => w.toLowerCase()))].sort() });
+/** keccak256(0x04 || keccak256(utf8(lookMessage))): 0x04 keeps a look apart from every log leaf (0x00, 0x03). */
+export function lookLeaf(l: WalletLook): string {
+  const b = new Uint8Array(33);
+  b[0] = 4; b.set(keccak_256(utf8(lookMessage(l))), 1);
+  return hex(keccak_256(b));
+}
+/** Looks in tree order: by agent, then time. */
+export const sortLooks = (ls: WalletLook[]) => [...ls].sort((a, b) => a.agentId - b.agentId || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+/** The validated day root (FlyLogRootsV2) over attestations in tree order, then the day's looks (none: as before). */
+export const validatedRoot = (day: number, atts: { message: string; signature: string }[], looks: WalletLook[] = []) =>
+  merkleRoot([...atts.map((a) => bytes(validatedLeaf(day, a.message, a.signature))), ...sortLooks(looks).map((l) => bytes(lookLeaf(l)))]);
 
 const EVM_HASH = /^0x[0-9a-f]{64}$/i;
 

@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, leafFormatOf, messageLeaf, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -105,6 +105,33 @@ export function transferFlows(logs: { transactionHash?: string; topics?: string[
     if (!h || t.length < 3) continue;
     if (t.length !== 4 && !/[1-9a-f]/i.test((l.data ?? "0x").slice(2))) continue;
     out.push({ from: `0x${t[1].slice(-40)}`.toLowerCase(), to: `0x${t[2].slice(-40)}`.toLowerCase(), tx: h });
+  }
+  return out;
+}
+const TOPIC_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const TOPIC_APPROVAL = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
+const TOPIC_APPROVAL_ALL = "0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31";
+const TOPIC_DELEGATE = "0x3134e8a2e6d97e929a7e54011ea5485d7d196dd5f0ba4d4ef95803e8e3fc257f";
+/**
+ * Every recorded way two addresses dealt with each other in these logs (12-10, after a LinkedIn review: moving value
+ * isn't the only link). A Transfer with a non-zero amount or an NFT; an Approval or ApprovalForAll, owner to spender or
+ * operator, revocations included; a DelegateChanged, delegator to its old and new delegate. A disown is refused for a
+ * wallet with any such link to the signed set that day.
+ */
+export function interactionLinks(logs: { transactionHash?: string; topics?: string[]; data?: string }[]): { from: string; to: string; tx: string; kind: string }[] {
+  const out: { from: string; to: string; tx: string; kind: string }[] = [];
+  const a = (t: string) => `0x${t.slice(-40)}`.toLowerCase();
+  for (const l of logs) {
+    const t = (l.topics ?? []).map((x) => x.toLowerCase()), h = l.transactionHash?.toLowerCase();
+    if (!h || t.length < 3) continue;
+    if (t[0] === TOPIC_TRANSFER) {
+      if (t.length !== 4 && !/[1-9a-f]/i.test((l.data ?? "0x").slice(2))) continue;
+      out.push({ from: a(t[1]), to: a(t[2]), tx: h, kind: "transfer" });
+    } else if (t[0] === TOPIC_APPROVAL || t[0] === TOPIC_APPROVAL_ALL) {
+      out.push({ from: a(t[1]), to: a(t[2]), tx: h, kind: t[0] === TOPIC_APPROVAL ? "approval" : "approval-for-all" });
+    } else if (t[0] === TOPIC_DELEGATE && t.length >= 4) {
+      out.push({ from: a(t[1]), to: a(t[2]), tx: h, kind: "delegation" }, { from: a(t[1]), to: a(t[3]), tx: h, kind: "delegation" });
+    }
   }
   return out;
 }
@@ -573,7 +600,7 @@ export function createValidate(d: {
       return "no look at the agent's wallets during or after that day shows it was added later";
     if (!c.linked_by) return "that day's check didn't record transfers with the signed wallets";
     const linked = c.linked_by[wallet] ?? [];
-    if (linked.length) return `it moved tokens to or from the signed wallets that day (${linked[0]})`;
+    if (linked.length) return `it dealt with the signed wallets that day (a transfer, approval or delegation: ${linked[0]})`;
     return null;
   }
 
@@ -669,10 +696,14 @@ export function createValidate(d: {
     for (const { day } of open) {
       const msgs = await validAttestations(day).catch((e) => { console.error("validate close:", e instanceof Error ? e.message : e); return []; });
       if (!msgs.length || msgs.some((m) => !m.message || !m.signature)) continue;
-      const leaves = msgs.map((m) => ({ kind: m.kind, subject: m.subject, leaf: validatedLeaf(day, m.message, m.signature) }));
+      // after the attestations, every look at an agent's classical records taken that day (12-10): anchored with them
+      const looks = leafFormatOf(day) === "pq-leaf-v2" ? await dayLooks(day) : [];
+      const leaves = [...msgs.map((m) => ({ kind: m.kind, subject: m.subject, leaf: validatedLeaf(day, m.message, m.signature) })),
+        ...looks.map((l) => ({ kind: "look" as const, subject: l.agentId, leaf: lookLeaf(l), look: l }))];
       const root = hex(merkle(leaves.map((l) => bytes(l.leaf))).root);
+      if (root !== validatedRoot(day, msgs, looks)) throw new Error(`day ${day}: the tree and validatedRoot disagree`);
       made += await d.pg.run("insert into mine.validated_days (day, root, agents, leaves) values (?, ?, ?, ?::text::jsonb) on conflict do nothing",
-        day, root, leaves.length, JSON.stringify(leaves));
+        day, root, msgs.length, JSON.stringify(leaves));   // agents: the logs only (anchored with the root), not the looks
     }
     return made;
   }
@@ -707,8 +738,10 @@ export function createValidate(d: {
       const atts = await validAttestations(day.day);
       const messages = atts.map((r) => r.message);
       const v2 = leafFormatOf(day.day) === "pq-leaf-v2";
+      const stored = await d.pg.one<{ leaves: any[] }>("select leaves from mine.validated_days where day = ?", day.day);
+      const looks = (stored?.leaves ?? []).filter((l) => l.kind === "look").map((l) => l.look as WalletLook);
       return { kind: "sign", day: day.day, date: dayText(day.day), root: day.root, agents: day.agents, messages, leaf_format: leafFormatOf(day.day),
-        ...(v2 ? { signatures: atts.map((r) => r.signature), public_keys: atts.map((r) => r.public_key) } : {}),
+        ...(v2 ? { signatures: atts.map((r) => r.signature), public_keys: atts.map((r) => r.public_key), looks } : {}),
         contract: d.anchor.contract, chainId: d.anchor.chainId };
     }
     return null;
@@ -769,11 +802,22 @@ export function createValidate(d: {
 
   /** One look at an agent's classical records (registry owner, agentWallet, the file's list), kept with its time: the
    *  history a disown is checked against (ERC-8547 resolutions, 12-09). Append-only. */
-  async function keepLook(id: number, owner: string, agentWallet: string | null, listed: string[]) {
+  async function keepLook(id: number, owner: string, agentWallet: string | null, listed: string[], file: unknown) {
     const lower = (w: string) => w.toLowerCase();
     const wallets = [...new Set([owner, agentWallet, ...listed].filter((w): w is string => !!w && !/^0x0{40}$/i.test(w)).map(lower))].sort();
+    // the file as read, hashed (12-10): anchored with the day's root, so its content at that time is a public fact
+    const fileHash = file == null ? null : hex(keccak_256(new TextEncoder().encode(jcs(file))));
     await d.pg.run("insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (?, ?, ?::text::jsonb, ?::text::jsonb)", id,
-      new Date(now()).toISOString(), JSON.stringify(wallets), JSON.stringify({ owner: lower(owner), agentWallet: agentWallet ? lower(agentWallet) : null, file: listed.map(lower).sort() }));
+      new Date(now()).toISOString(), JSON.stringify(wallets), JSON.stringify({ owner: lower(owner), agentWallet: agentWallet ? lower(agentWallet) : null,
+        file: listed.map(lower).sort(), fileHash }));
+  }
+  /** The looks taken during a UTC day, in the form the day's root commits to. */
+  async function dayLooks(day: number): Promise<WalletLook[]> {
+    const rows = await d.pg.all<{ agent_id: number; at: Date; wallets: string[]; sources: any }>(
+      "select agent_id, at, wallets, sources from mine.agent_wallet_obs where at >= ? and at < ? order by agent_id, at, id",
+      new Date(day * DAY_MS).toISOString(), new Date((day + 1) * DAY_MS).toISOString());
+    return sortLooks(rows.map((r) => ({ agentId: r.agent_id, at: new Date(r.at).toISOString(), owner: String(r.sources?.owner ?? ""),
+      agentWallet: r.sources?.agentWallet ?? null, fileHash: r.sources?.fileHash ?? null, wallets: r.wallets ?? [] })));
   }
   /** A fresh look, read from the registry and the file now (best effort: a failed read records nothing). */
   async function lookAt(id: number) {
@@ -785,7 +829,7 @@ export function createValidate(d: {
     const q = file?.postQuantum ?? file?.quantum;
     const listed = Array.isArray(q?.wallets) ? q.wallets.filter((w: unknown) => typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w)) : [];
     const aw = await d.registry.agentWallet?.(id).catch(() => null);
-    await keepLook(id, owner, aw ?? null, listed);
+    await keepLook(id, owner, aw ?? null, listed, file);
   }
 
   /** Registers an outside agent (or refreshes its key): owner and file from the Identity Registry, key from the file. */
@@ -813,7 +857,7 @@ export function createValidate(d: {
       on conflict (agent_id) do update set owner = excluded.owner, public_key = excluded.public_key, uri = excluded.uri,
         wallets = excluded.wallets, refreshed_at = now()`,
       id, owner, pk, uri.slice(0, 2000), freeUntil, JSON.stringify(wallets));
-    await keepLook(id, owner, aw ?? null, listed);
+    await keepLook(id, owner, aw ?? null, listed, file);
     return agentView(id);
   }
 
@@ -1129,6 +1173,29 @@ export function createValidate(d: {
         free_gas_wei: d.gasGrant && d.anchor?.sendValue ? d.gasGrant.wei.toString() : null, free_gas_min_correct: d.gasGrant?.minCorrect ?? null } };
   }
 
+  /**
+   * Every look at an agent's classical records, each with the leaf it is in its day's root and, once that day is closed,
+   * the Merkle proof and the anchor: when a wallet first appeared is checkable by anyone, not only by this server.
+   */
+  async function agentLooks(id: number) {
+    const rows = await d.pg.all<{ at: Date; wallets: string[]; sources: any }>(
+      "select at, wallets, sources from mine.agent_wallet_obs where agent_id = ? order by at, id limit 500", id);
+    const days = new Map<number, { root: string; leaves: any[]; tx: string | null; note: string | null } | null>();
+    const out = [];
+    for (const r of rows) {
+      const look: WalletLook = { agentId: id, at: new Date(r.at).toISOString(), owner: String(r.sources?.owner ?? ""), agentWallet: r.sources?.agentWallet ?? null,
+        fileHash: r.sources?.fileHash ?? null, wallets: r.wallets ?? [] };
+      const day = Math.floor(new Date(r.at).getTime() / DAY_MS), leaf = lookLeaf(look);
+      if (!days.has(day)) days.set(day, await d.pg.one<any>("select root, leaves, tx, note from mine.validated_days where day = ?", day) ?? null);
+      const v = days.get(day);
+      const i = v ? v.leaves.findIndex((l: any) => l.kind === "look" && l.leaf === leaf) : -1;
+      out.push({ ...look, message: lookMessage(look), leaf, day: dayText(day), root: v?.root ?? null,
+        proof: i >= 0 ? merkle(v!.leaves.map((l: any) => bytes(l.leaf))).proof(i) : null,
+        anchor: v && (v.tx || v.note === "anchored by another submitter") ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx } : null });
+    }
+    return { agent: id, looks: out };
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const p = url.pathname;
     if (!p.startsWith("/api/validate/")) return false;
@@ -1136,6 +1203,7 @@ export function createValidate(d: {
     if (req.method === "GET") {
       if (p === "/api/validate/stats") { d.send(res, 200, await stats()); return true; }
       if ((m = /^\/api\/validate\/agents\/(\d{1,10})$/.exec(p))) { d.send(res, 200, await agentView(agentId(m[1]))); return true; }
+      if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/looks$/.exec(p))) { limit(`view:${d.ip(req)}`, 600); d.send(res, 200, await agentLooks(agentId(m[1]))); return true; }
       if ((m = /^\/api\/validate\/(fly|agents)\/(\d{1,10})\/days\/([\d-]{10})$/.exec(p))) {
         limit(`view:${d.ip(req)}`, 600);
         const day = dayNum(m[3]);

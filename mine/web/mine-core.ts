@@ -341,7 +341,9 @@ export async function validatorKey(): Promise<{ priv: Uint8Array; address: strin
 interface BundleJob { kind: "bundle"; task: number; bundle: Bundle }
 interface SignJob { kind: "sign"; day: number; date: string; root: string; agents: number; messages: string[]; contract: string; chainId: number;
   /** ERC-8547: pq-leaf-v2 days commit to each signature, so the signer gets them (and the keys) to check */
-  leaf_format?: string; signatures?: string[]; public_keys?: string[] }
+  leaf_format?: string; signatures?: string[]; public_keys?: string[];
+  /** the day's looks at agents' classical records, anchored after the attestations (12-10) */
+  looks?: { agentId: number; at: string; owner: string; agentWallet: string | null; fileHash: string | null; wallets: string[] }[] }
 
 export class Miner {
   private hooks: MinerHooks;
@@ -687,7 +689,8 @@ export class Miner {
               for (let i = 0; i < job.agents && all; i++) {
                 try { all = v.ml_dsa65.verify(unhx(sigs[i]), enc.encode(job.messages[i]), unhx(keys[i])); } catch { all = false; }
               }
-              if (!all || v.validatedRoot(job.day, job.messages.map((message, i) => ({ message, signature: sigs[i] }))) !== job.root) continue;
+              // the day's looks at agents' classical records follow the attestations in the tree (12-10): recomputed too
+              if (!all || v.validatedRoot(job.day, job.messages.map((message, i) => ({ message, signature: sigs[i] })), job.looks ?? []) !== job.root) continue;
             } else if (dayRoot(job.messages) !== job.root) continue;
             show(say("signingDay", "signing the root of {day}", { day: job.date }));
             const digest = anchorDigest(job.chainId, job.contract, job.day, job.root, job.agents);

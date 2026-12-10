@@ -13,8 +13,8 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
-import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, transferFlows, type AgentRegistry } from "./validators.ts";
-import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, interactionLinks, transferFlows, type AgentRegistry } from "./validators.ts";
+import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -56,6 +56,21 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   ]);
   check("transferFlows: non-zero tokens and NFTs, lowercase, malformed and zero dropped",
     JSON.stringify(f) === JSON.stringify([{ from: A, to: B.toLowerCase(), tx: "0xaa" }, { from: B.toLowerCase(), to: A, tx: "0xcc" }]), JSON.stringify(f));
+}
+
+// ---- every recorded link between two addresses (a disown is refused for any link with the signed set, 12-10) ----
+{
+  const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`, A = "0x00000000000000000000000000000000000000a1", B = "0x00000000000000000000000000000000000000b2", C = "0x00000000000000000000000000000000000000c3";
+  const T = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", AP = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+    AA = "0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31", DC = "0x3134e8a2e6d97e929a7e54011ea5485d7d196dd5f0ba4d4ef95803e8e3fc257f";
+  const l = interactionLinks([
+    { transactionHash: "0x01", topics: [T, pad(A), pad(B)], data: "0x00" },                 // a zero transfer: not a link
+    { transactionHash: "0x02", topics: [AP, pad(A), pad(B)], data: "0x00" },                // an approval, even a revocation
+    { transactionHash: "0x03", topics: [AA, pad(B), pad(A)], data: "0x01" },
+    { transactionHash: "0x04", topics: [DC, pad(A), pad(B), pad(C)], data: "0x" },          // delegation: to the old and the new delegate
+  ]);
+  check("interactionLinks: approvals (revocations too), operator approvals and delegations; zero transfers aren't links",
+    JSON.stringify(l.map((x) => `${x.kind}:${x.from.slice(-2)}>${x.to.slice(-2)}`)) === JSON.stringify(["approval:a1>b2", "approval-for-all:b2>a1", "delegation:a1>b2", "delegation:a1>c3"]), JSON.stringify(l));
 }
 
 // ---- version 3 messages: resolutions of earlier days' unsigned wallets (ERC-8547, 2026-12-09) ----
@@ -281,9 +296,25 @@ try {
   await v.closeDays();
   check("the day isn't closed while agents may still send it", !(await pg.one("select 1 from mine.validated_days where day = ?", day)));
   now = (day + 2) * DAY + 3_600_000;
+  // two looks at agent 501's classical records during the day (12-10): anchored with the day, after the attestations
+  await pg.run("delete from mine.agent_wallet_obs");
+  for (const [h, ws] of [[5, ["0x00000000000000000000000000000000000000a1"]], [9, ["0x00000000000000000000000000000000000000a1", "0x00000000000000000000000000000000000000b2"]]] as const)
+    await pg.run(`insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (501, ?, ?::text::jsonb, ?::text::jsonb)`, new Date(day * DAY + h * 3_600_000).toISOString(),
+      JSON.stringify(ws), JSON.stringify({ owner: ws[0], agentWallet: null, file: ws.slice(1), fileHash: `0x${String(h).repeat(64).slice(0, 64)}` }));
   await v.closeDays();
   const vd = await pg.one<{ agents: number; leaves: any[]; root: string }>("select agents, leaves, root from mine.validated_days where day = ?", day);
-  check("the day's tree has fly 1 and the two agents, not fly 2", vd?.agents === 3 && vd.leaves.map((l) => `${l.kind}${l.subject}`).join(",") === "fly1,agent501,agent502", JSON.stringify(vd?.leaves));
+  const withLooks = leafFormatOf(day) === "pq-leaf-v2";        // looks are anchored from pq-leaf-v2 days on
+  check(`the day's tree has fly 1 and the two agents, not fly 2${withLooks ? ", then the day's two looks" : " (a pq-leaf-v1 day: no looks)"}`, vd?.agents === 3
+    && vd.leaves.map((l) => `${l.kind}${l.subject}`).join(",") === (withLooks ? "fly1,agent501,agent502,look501,look501" : "fly1,agent501,agent502"),
+    JSON.stringify(vd?.leaves?.map((l: any) => l.kind)));
+  if (withLooks) {
+    const looks = vd!.leaves.filter((l) => l.kind === "look").map((l) => l.look);
+    check("looks: each leaf is lookLeaf of its record, and no looks gives the same root as before", vd!.leaves.filter((l) => l.kind === "look").every((l) => l.leaf === lookLeaf(l.look))
+      && validatedRoot(day, [{ message: "m", signature: "0x01" }], []) === validatedRoot(day, [{ message: "m", signature: "0x01" }]) && looks[0].fileHash.length === 66);
+    const lv = (await call(`/api/validate/agents/501/looks`, "", undefined, "GET")).body;
+    check("an agent's looks come with their leaf and a proof into the day's root", lv.looks.length === 2 && lv.looks.every((x: any) => x.day === D && x.root === vd!.root
+      && hex(rootFromProof(bytes(x.leaf), x.proof)) === vd!.root && JSON.parse(x.message).kind === "pq-agent-wallet-look"), JSON.stringify(lv).slice(0, 300));
+  }
 
   const keyOf = (m: string) => keyAddr(privs[["m1", "m2", "m3", "m4"].indexOf(m)]);
   // three older days stuck short of the quorum, each signed by m1 only (2026-12-08: they used to fill the whole queue)
@@ -300,7 +331,9 @@ try {
     (await call("/api/validate/claim", "m2", { key: keyOf("m2") })).body.jobs.find((j: any) => j.kind === "sign")?.day === day - 5);
   check("the root recomputes from what the job gives, in the day's leaf format", sj.leaf_format === leafFormatOf(day) && sj.root === vd!.root
     && (sj.leaf_format === "pq-leaf-v2"
-      ? sj.signatures.length === 3 && sj.public_keys.length === 3 && validatedRoot(day, sj.messages.map((message: string, i: number) => ({ message, signature: sj.signatures[i] }))) === sj.root
+      ? sj.signatures.length === 3 && sj.public_keys.length === 3 && sj.looks?.length === 2
+        && validatedRoot(day, sj.messages.map((message: string, i: number) => ({ message, signature: sj.signatures[i] })), sj.looks) === sj.root
+        && validatedRoot(day, sj.messages.map((message: string, i: number) => ({ message, signature: sj.signatures[i] }))) !== sj.root
         && sj.messages.every((m: string, i: number) => ml_dsa65.verify(bytes(sj.signatures[i]), new TextEncoder().encode(m), bytes(sj.public_keys[i])))
       : dayRoot(sj.messages) === sj.root), JSON.stringify({ f: sj.leaf_format, n: sj.signatures?.length }));
   check("a key the wallet doesn't own gets no sign job", !(await call("/api/validate/claim", "m1", { key: keyOf("m2") })).body.jobs.some((j: any) => j.kind === "sign"));
@@ -649,7 +682,7 @@ try {
         JSON.stringify({ [MULTI.toLowerCase()]: [DISPUTED_TX] }), day);
       const repD = JSON.parse((await v2.report("agent", 601, day)).body);
       check("disown refused: the wallet moved tokens to or from the signed wallets that day",
-        !repD.completeness?.resolved && /moved tokens to or from the signed wallets/.test(repD.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repD.completeness));
+        !repD.completeness?.resolved && /dealt with the signed wallets that day/.test(repD.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repD.completeness));
       await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{linked_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
         JSON.stringify({ [MULTI.toLowerCase()]: [] }), day);
       // ...and if no look during or after the day shows it was added later: refused
