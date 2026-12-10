@@ -18,6 +18,7 @@ import re
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 from Crypto.Hash import keccak
 from dilithium_py.ml_dsa import ML_DSA_65
@@ -86,9 +87,23 @@ def _field(v) -> str:
     if isinstance(v, float):
         if not math.isfinite(v):
             raise ValueError("numbers must be finite")
-        if v.is_integer() and abs(v) < 1e21:
-            return str(int(v))
-        return repr(v)
+        if v == 0:
+            return "0"
+        # JavaScript's String(v), not repr(v): repr switches to an exponent below 1e-4 and pads it
+        # (1e-05, 1e-07), String stays decimal down to 1e-6 and then writes 1e-7. repr's digits are
+        # the same shortest round-trip digits; only the layout differs (ECMA Number::toString).
+        d = Decimal(repr(abs(v))).normalize()
+        digits = "".join(str(x) for x in d.as_tuple().digits)
+        k, n = len(digits), d.as_tuple().exponent + len(digits)   # value = digits x 10^(n-k)
+        if k <= n <= 21:
+            s = digits + "0" * (n - k)
+        elif 0 < n <= 21:
+            s = digits[:n] + "." + digits[n:]
+        elif -6 < n <= 0:
+            s = "0." + "0" * -n + digits
+        else:
+            s = (digits if k == 1 else digits[0] + "." + digits[1:]) + f"e{'+' if n > 1 else '-'}{abs(n - 1)}"
+        return ("-" if v < 0 else "") + s
     return str(v)
 
 

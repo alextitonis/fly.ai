@@ -13,7 +13,7 @@
 //   check    (--fly <n> | --agent <id>) --day YYYY-MM-DD [--tamper trade|signature|root]   pull a published day and check every step
 // Common: --server <url> (default https://flyai-mine.fly.dev)
 // Quantum Vault: `flyai-agent-log vault <command>` (see vault-cli.js)
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -50,7 +50,9 @@ const commands = {
   keygen() {
     if (existsSync(keyFile()) && !opt.force) die(`${keyFile()} exists (use --force to replace it: the old key stops working)`);
     const k = generateKey();
-    writeFileSync(keyFile(), JSON.stringify({ seed: k.seed }) + "\n", { mode: 0o600 });
+    // the mode only applies to a new file: --force reuses the old one, so tighten it before the seed goes in (from #401)
+    const fd = openSync(keyFile(), "w", 0o600);
+    try { fchmodSync(fd, 0o600); writeSync(fd, JSON.stringify({ seed: k.seed }) + "\n"); } finally { closeSync(fd); }
     console.error(`key saved to ${keyFile()} (keep it secret). Add this to your agent's registration file:`);
     out(agentFileEntry(k.publicKey, walletsOpt()));
   },
