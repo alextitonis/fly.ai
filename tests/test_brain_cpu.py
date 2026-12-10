@@ -131,3 +131,14 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_impossible_step_batch_and_refractory_are_rejected(brain_dir):
+    from flybrain import FlyBrain
+    # dt=0 used to die with ZeroDivisionError, a negative or infinite dt and a
+    # negative refractory were silently accepted (decay above 1, refractory
+    # ignored), and batch=0 only failed cryptically on the first step.
+    for kwargs in ({"dt": 0}, {"dt": -0.02}, {"dt": float("inf")}, {"dt": float("nan")},
+                   {"batch": 0}, {"batch": -1}, {"refractory": -1.0}):
+        with pytest.raises(ValueError):
+            FlyBrain(data=brain_dir, device="cpu", **kwargs)
