@@ -10,7 +10,7 @@ export type Target = { kind: "token" | "x" | "site" | "nft"; value: string;   //
   chain?: string };   // a DexScreener chain id the asker means (the BNB Chain agent desk: "bsc"); none = any chain
 
 const DOMAIN = /\b((?:[a-z0-9-]+\.)+(?:com|io|ai|xyz|app|fun|finance|org|net|gg|co|lol|money|dev|meme|exchange|trade|fi|me|so|sh|tech|site|online))\b(\/\S*)?/i;
-const ADDRESS = /0x[0-9a-fA-F]{40}/;
+const ADDRESS = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/;   // not the head of a tx hash (0x + 64 hex): that is no contract
 const SOLANA = /(?:^|\s)([1-9A-HJ-NP-Za-km-z]{32,44})(?=\s|$)/;   // base58: a Solana mint address
 
 /** What a message points at, when it's unmistakable: a contract, an X link or @handle, a chart link, a website. */
@@ -19,7 +19,7 @@ export function exactTarget(text: string): Target | null {
   // an OpenSea link means the NFT on it, not OpenSea (2026-11-02, the user: "i sent the open sea but didn't check the nft it self")
   const slug = /opensea\.io\/(?:[a-z-]+\/)?collection\/([A-Za-z0-9_-]+)/i.exec(t);
   if (slug) return { kind: "nft", value: slug[1]! };
-  const item = /opensea\.io\/(?:[a-z-]+\/)?(?:item|assets)\/([a-z_]+)\/(0x[0-9a-fA-F]{40})/i.exec(t);
+  const item = /opensea\.io\/(?:[a-z-]+\/)?(?:item|assets)\/([a-z_]+)\/(0x[0-9a-fA-F]{40})(?![0-9a-fA-F])/i.exec(t);
   if (item) return { kind: "nft", value: `${item[1]!.toLowerCase()}:${item[2]}` };
   const x = /(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
   if (x) return { kind: "x", value: x[1]! };

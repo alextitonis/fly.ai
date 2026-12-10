@@ -47,7 +47,7 @@ export function intentOf(text: string): Intent | null {
   const t = text.replace(/\s+/g, " ").trim();
   if (!t) return null;
   // a scan needs the word and something to scan: a site or a contract, never just a mention of an address
-  const target = /\b(scan|rug ?check|is .* safe)\b/i.test(t) ? /0x[0-9a-fA-F]{40}/.exec(t)?.[0] : null;
+  const target = /\b(scan|rug ?check|is .* safe)\b/i.test(t) ? /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/.exec(t)?.[0] : null;   // a tx hash's first 40 hex digits are not a contract to scan
   if (target) {
     const chain = /\b(robinhood|base|bsc|arbitrum)\b/i.exec(t)?.[1]?.toLowerCase();
     return { command: "scan", args: chain ? [target, chain] : [target] };
