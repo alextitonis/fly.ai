@@ -257,22 +257,28 @@ class Sleeper:
             return {"night": self.nights, "skipped": "nothing learned today"}
         self.nights += 1
         report = {"night": self.nights, "rows": int(len(X)), "chains": {}}
+        # A context that first appears tonight starts from the shared model as of
+        # last night, not the one the shared chain is about to become: tonight's
+        # shared head is trained on tonight's rows, so starting there would fit
+        # the new expert's train rows twice and could put its held-out rows in
+        # the shared training slice, leaving the gate nothing held out to check.
+        shared = self.chains.get("all")
         report["chains"]["all"] = self._sleep_chain("all", X, y, None)
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
-                report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c)
+                report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
         self.memory.add(X, y, ctx)
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
         return report
 
-    def _sleep_chain(self, key, X, y, only) -> dict:
+    def _sleep_chain(self, key, X, y, only, shared=None) -> dict:
         rng = np.random.default_rng(self.seed + self.nights)
         cur = self.chains.get(key)
         if cur is None and key != "all":
-            cur = self.chains.get("all")                 # a new expert starts from the shared model
+            cur = shared                                 # a new expert starts from last night's shared model
         n_val = int(len(X) * self.val_share) if cur is not None else 0
         Xt, yt, Xv, yv = X[:len(X) - n_val], y[:len(y) - n_val], X[len(X) - n_val:], y[len(y) - n_val:]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or

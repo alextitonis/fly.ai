@@ -175,3 +175,31 @@ def test_dream_tie_is_not_worse_so_identical_prune_is_accepted():
     assert r3_rep["mode"] == "prune"
     assert r3_rep["recent"]["blocks"] >= 3 and r3_rep["recent"]["p_worse"] == 0.0
     assert r3_rep["accepted"] is True and r3_rep["size"] == 1
+
+
+def test_new_expert_starts_from_the_shared_model_as_of_last_night():
+    # The shared chain sleeps first, so a context that first appears tonight used
+    # to start from a shared model already trained on tonight's rows: its train
+    # rows were fitted twice (once in the shared head, once as the expert's
+    # residual head) and, depending on row order, its held-out rows were in the
+    # shared training slice, so the gate was not held out at all. Here that left
+    # only noise for the expert head and the gate refused the new expert outright.
+    rng = np.random.default_rng(0)
+    w = rng.normal(size=5)
+
+    def rows(n):
+        X = rng.normal(size=(n, 5))
+        return X, X @ w + 0.01 * rng.normal(size=n)
+
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=100)
+    s.wake(*rows(400), "A")
+    s.sleep()
+    shared_last_night = s.chains["all"]
+    X, y = rows(400)
+    s.wake(X, y, np.array(["A", "B"] * 200, dtype=object))   # B first appears, mixed with A
+    rep = s.sleep()
+    assert rep["chains"]["B"]["accepted"] is True
+    expert_b = s.chains[("expert", "B")]
+    assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
+    Xt, yt = rows(1000)
+    assert r2(yt, s.predict(Xt, "B")) > 0.99
