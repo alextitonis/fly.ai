@@ -12,18 +12,20 @@ export type Target = { kind: "token" | "x" | "site" | "nft"; value: string;   //
 const DOMAIN = /\b((?:[a-z0-9-]+\.)+(?:com|io|ai|xyz|app|fun|finance|org|net|gg|co|lol|money|dev|meme|exchange|trade|fi|me|so|sh|tech|site|online))\b(\/\S*)?/i;
 const ADDRESS = /0x[0-9a-fA-F]{40}/;
 const SOLANA = /(?:^|\s)([1-9A-HJ-NP-Za-km-z]{32,44})(?=\s|$)/;   // base58: a Solana mint address
+// a whole host, subdomains allowed: without the boundary box.com reads as x.com and notopensea.io as opensea.io
+const HOST = String.raw`(?:^|[\s("':])(?:https?:\/\/)?(?:[a-z0-9-]+\.)*`;
 
 /** What a message points at, when it's unmistakable: a contract, an X link or @handle, a chart link, a website. */
 export function exactTarget(text: string): Target | null {
   const t = text.replace(/[<>]/g, " ");
   // an OpenSea link means the NFT on it, not OpenSea (2026-11-02, the user: "i sent the open sea but didn't check the nft it self")
-  const slug = /opensea\.io\/(?:[a-z-]+\/)?collection\/([A-Za-z0-9_-]+)/i.exec(t);
+  const slug = new RegExp(`${HOST}opensea\\.io\\/(?:[a-z-]+\\/)?collection\\/([A-Za-z0-9_-]+)`, "i").exec(t);
   if (slug) return { kind: "nft", value: slug[1]! };
-  const item = /opensea\.io\/(?:[a-z-]+\/)?(?:item|assets)\/([a-z_]+)\/(0x[0-9a-fA-F]{40})/i.exec(t);
+  const item = new RegExp(`${HOST}opensea\\.io\\/(?:[a-z-]+\\/)?(?:item|assets)\\/([a-z_]+)\\/(0x[0-9a-fA-F]{40})`, "i").exec(t);
   if (item) return { kind: "nft", value: `${item[1]!.toLowerCase()}:${item[2]}` };
-  const x = /(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
+  const x = new RegExp(`${HOST}(?:x|twitter)\\.com\\/@?([A-Za-z0-9_]{1,15})\\b`, "i").exec(t);
   if (x) return { kind: "x", value: x[1]! };
-  const chart = /dexscreener\.com\/[a-z0-9-]+\/([A-Za-z0-9]{32,66})/i.exec(t);
+  const chart = new RegExp(`${HOST}dexscreener\\.com\\/[a-z0-9-]+\\/([A-Za-z0-9]{32,66})`, "i").exec(t);
   if (chart) return { kind: "token", value: chart[1]! };
   const address = ADDRESS.exec(t);
   if (address) return { kind: "token", value: address[0] };
@@ -141,7 +143,7 @@ export async function readCollection(value: string): Promise<Nft | null> {
     website: /^https:\/\//.test(c.project_url ?? "") ? c.project_url : null, twitter: c.twitter_username || null };
 }
 
-const handleOf = (url: string) => /(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})/i.exec(url)?.[1] ?? null;
+const handleOf = (url: string) => new RegExp(`${HOST}(?:x|twitter)\\.com\\/@?([A-Za-z0-9_]{1,15})`, "i").exec(url)?.[1] ?? null;
 
 /** Everything public about a name, ticker, address or X handle; whatever fails is left out. */
 export async function gather(t: Target): Promise<Facts> {
