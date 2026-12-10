@@ -75,12 +75,21 @@ def calibrate_cached(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7,
     # the lists JSON deserializes them into, and the cache would always look stale.
     fp = json.loads(json.dumps(fingerprint(brain.dt, trials, seed)))
     if cache and not force and META_PATH.exists() and READOUT_PATH.exists():
-        meta = json.loads(META_PATH.read_text())
-        if meta.get("fingerprint") == fp:
-            print(f"radio: using cached caption readout from {meta.get('trained_at', 'unknown time')} "
-                  f"(cross-validated score {meta['cv_score']:.3f})", flush=True)
-            return Readout.load(READOUT_PATH), float(meta["rest"])
-        print("radio: cached readout is stale (contexts/dt/trials/seed changed) -- recalibrating", flush=True)
+        try:
+            meta = json.loads(META_PATH.read_text())
+            if meta.get("fingerprint") == fp:
+                rest = float(meta["rest"])
+                cv_score = float(meta["cv_score"])
+                print(f"radio: using cached caption readout from {meta.get('trained_at', 'unknown time')} "
+                      f"(cross-validated score {cv_score:.3f})", flush=True)
+                return Readout.load(READOUT_PATH), rest
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            # A torn write (META_PATH is written non-atomically, after the
+            # readout itself) or a hand-edited file must not take the station
+            # down: an unreadable cache is just a cache miss.
+            print("radio: cached readout metadata is unreadable -- recalibrating", flush=True)
+        else:
+            print("radio: cached readout is stale (contexts/dt/trials/seed changed) -- recalibrating", flush=True)
 
     readout, rest = calibrate(brain, trials=trials, seed=seed)
     if cache:
