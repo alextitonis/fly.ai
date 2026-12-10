@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, canonicalMessage, checkBundle, CHECKER_READS_V3, leafFormatOf, messageLeaf, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, leafFormatOf, messageLeaf, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -925,11 +925,13 @@ export function createValidate(d: {
     const trades = Array.isArray(body?.trades) ? body.trades.map(String).slice(0, 5000) : null;
     if (!trades) throw new d.HttpError(400, "trades: the other log's lines");
     const b: Bundle = { agent: id, day: dayText(day), public_key: kept.public_key, trades, root: String(body?.root ?? "").toLowerCase(),
-      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase() };
+      message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase(),
+      // a version 2 / 3 message signs the wallet set (and resolutions): the other log carries them, as submitDay's does (from #378)
+      ...(body?.wallets != null ? { signed_wallets: body.wallets } : {}),
+      ...(body?.resolutions != null ? { resolutions: body.resolutions } : {}) };
     if (b.root === kept.root.toLowerCase()) throw new d.HttpError(400, "that's the same log (same root)");
-    const v = await checkBundle(b, null);
-    if (!v.ok || b.message !== canonicalMessage({ agent: id, day: b.day, trades: b.trades.length, root: b.root }))
-      throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
+    const v = await checkBundle(b, null);   // signature, and the canonical v1 / v2 / v3 message for this agent, day and root
+    if (!v.ok) throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
     if (await d.pg.one("select 1 from mine.agent_marks where agent_id = ? and day = ? and kind = 'fraud'", id, day))
       throw new d.HttpError(409, "this day's fraud is already proven");
     await slash(id, day, `signed two different logs for ${b.day} (roots ${kept.root} and ${b.root})`, [reporter]);

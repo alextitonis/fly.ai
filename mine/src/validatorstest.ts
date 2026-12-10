@@ -681,6 +681,12 @@ try {
     check("a second signed log proves fraud: bond to the reporter, agent banned", ev.status === 200 && paid8?.wallet === "0x00000000000000000000000000000000000000AB"
       && paid8.amount_wei === BOND.toString() && !!(await pg.one("select 1 from mine.outside_agents where agent_id = 603 and banned_until is not null")), JSON.stringify({ ev, paid8 }));
     check("proving it twice: 409", (await call2("/api/validate/agents/603/evidence", "", other)).status === 409);
+    // a second log signed with a version 2 / 3 message is evidence too: it gets past the signature check to the
+    // already-proven one (it was refused as "needs its signed wallet set" before #378)
+    const l2 = [`${at(day, 7)}|NVDA|buy|1|10|10|order:3|x`], WX = "0x00000000000000000000000000000000000000c3";
+    check("a version 2 second log is evidence too", (await call2("/api/validate/agents/603/evidence", "", agentDay(603, D, l2, A8.secretKey, [WX]))).status === 409);
+    check("a version 3 second log is evidence too", (await call2("/api/validate/agents/603/evidence", "", agentDay(603, D, l2, A8.secretKey, [WX],
+      [{ day: "2000-01-01", wallet: "0x00000000000000000000000000000000000000c4", as: "adopt" }]))).status === 409);
 
     // marks go to the ERC-8004 Reputation Registry from the keeper
     await v2.postMarks();
