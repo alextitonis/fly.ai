@@ -116,7 +116,8 @@
     "activating": "Aktif ediliyor",
     "deactivating": "Durduruluyor",
     "step1": "Adım 1/2: ödemeyi cüzdanında onayla.",
-    "walletBug": "Cüzdan uygulaman kendi içinde bir hata verdi. Önce işlem geçmişine bak: hiçbir şey gitmediyse başka bir cüzdan uygulamasıyla tekrar dene."
+    "walletBug": "Cüzdan uygulaman kendi içinde bir hata verdi. Önce işlem geçmişine bak: hiçbir şey gitmediyse başka bir cüzdan uygulamasıyla tekrar dene.",
+    "readOnlyRpc": "Cüzdanının bu zincir için kullandığı ağ düğümü yalnızca okuyabiliyor, işlem gönderemiyor. Hiçbir şey gitmedi. Cüzdan ayarlarında Robinhood Chain RPC adresini https://rpc.mainnet.chain.robinhood.com olarak değiştirip tekrar dene."
   },
   "mint": {
     "head": "1.000 trader sinekten oluşan, tükenmiş bir genesis koleksiyonu. Her biri gerçek bir sinek konnektomuyla çalışır, kendi cüzdanından işlem yapar, savaşır ve çiftleşir. Pazardan bir tane al.",

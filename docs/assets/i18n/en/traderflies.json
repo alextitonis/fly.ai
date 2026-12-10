@@ -116,7 +116,8 @@
     "activating": "Activating",
     "deactivating": "Deactivating",
     "step1": "Step 1 of 2: approve the payment in your wallet.",
-    "walletBug": "Your wallet app hit an error of its own. Check its activity first: if nothing went out, try again from another wallet app."
+    "walletBug": "Your wallet app hit an error of its own. Check its activity first: if nothing went out, try again from another wallet app.",
+    "readOnlyRpc": "Your wallet's network node for this chain only reads and can't send transactions. Nothing went out. In your wallet's settings, change the Robinhood Chain RPC to https://rpc.mainnet.chain.robinhood.com, then try again."
   },
   "mint": {
     "head": "A genesis collection of 1,000 trading flies, sold out. Each one runs on a real fruit-fly connectome, trades from its own wallet, battles and breeds. Get one on the market.",

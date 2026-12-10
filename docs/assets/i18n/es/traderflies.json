@@ -116,7 +116,8 @@
     "activating": "Activando",
     "deactivating": "Desactivando",
     "step1": "Paso 1 de 2: aprueba el pago en tu billetera.",
-    "walletBug": "Tu app de billetera tuvo un error propio. Revisa primero su actividad: si no salió nada, inténtalo de nuevo desde otra app de billetera."
+    "walletBug": "Tu app de billetera tuvo un error propio. Revisa primero su actividad: si no salió nada, inténtalo de nuevo desde otra app de billetera.",
+    "readOnlyRpc": "El nodo de red de tu billetera para esta cadena solo lee y no puede enviar transacciones. No salió nada. En los ajustes de tu billetera, cambia el RPC de Robinhood Chain a https://rpc.mainnet.chain.robinhood.com y vuelve a intentarlo."
   },
   "mint": {
     "head": "Una colección génesis de 1.000 moscas traders, agotada. Cada una funciona con un conectoma real de mosca, opera desde su propio wallet, lucha y se cruza. Consigue una en el mercado.",
