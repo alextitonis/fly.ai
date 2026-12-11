@@ -166,11 +166,12 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const proofRoot = log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
   add("proof", log.day_root ? proofRoot === log.day_root : null,
     !log.day_root ? "the day's root isn't made yet" : proofRoot === log.day_root ? "the Merkle proof leads from this log to the day's root" : "the proof doesn't lead to the day's root");
-  const v = log.validation ?? {};
+  const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : undefined);
+  const v = obj(log.validation) ?? {};
   add("validators", v.status === "valid" ? true : v.status === "invalid" ? false : null,
     v.status === "valid" ? `${v.said_valid ?? 0} of ${v.verdicts ?? 0} validators and the server found it valid` : v.status === "invalid" ? `invalid: ${v.reason}` : "still being checked");
   // the validated tree (FlyLogRootsV2) has its own leaf format, root and proof; a fly's top-level ones are FlyLogRoots'
-  const vd = log.validated;
+  const vd = obj(log.validated);
   const vRoot = vd ? vd.root : log.day_root;
   const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? rootFromProof(leafOf(vd.leaf_format, log.message, log.signature), vd.proof) === vd.root : null)
     : proofRoot === log.day_root;
@@ -190,13 +191,15 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
     }
   }
   // reported apart (ERC-8547 "Verification results"): they don't make a log fake, so they don't count toward ok
-  const c = log.completeness;
+  const c0 = obj(log.completeness);
+  const c = c0 && Number.isFinite(c0.missing) ? c0 : undefined;
   checks.push({ id: "completeness", separate: true, ok: c ? c.missing === 0 : null,
-    detail: c ? (c.missing === 0 ? `all ${c.checked_transfers} of the agent's token transfers that day are in the log` : `${c.missing} of the agent's token transfers that day are missing from the log`) : "not checked for this log" });
-  checks.push({ id: "current-key", separate: true, ok: log.key_now ? log.key_now.toLowerCase() === String(log.public_key).toLowerCase() : null,
-    detail: !log.key_now ? "current key unknown" : log.key_now.toLowerCase() === String(log.public_key).toLowerCase() ? "the signing key is still the agent's key" : "the agent uses another key now (this log was signed by an earlier one)" });
-  const b = log.bitcoin;
-  add("bitcoin", b?.status === "bitcoin" ? true : null, b?.status === "bitcoin" ? `timestamped in Bitcoin block ${b.height}` : b ? "Bitcoin timestamp pending" : "no Bitcoin timestamp yet");
+    detail: c ? (c.missing === 0 ? (c.checked_transfers != null ? `all ${c.checked_transfers} of the agent's token transfers that day are in the log` : "all of the agent's token transfers that day are in the log") : `${c.missing} of the agent's token transfers that day are missing from the log`) : "not checked for this log" });
+  const keyNow = typeof log.key_now === "string" ? log.key_now : undefined;
+  checks.push({ id: "current-key", separate: true, ok: keyNow ? keyNow.toLowerCase() === String(log.public_key).toLowerCase() : null,
+    detail: !keyNow ? "current key unknown" : keyNow.toLowerCase() === String(log.public_key).toLowerCase() ? "the signing key is still the agent's key" : "the agent uses another key now (this log was signed by an earlier one)" });
+  const b = obj(log.bitcoin);
+  add("bitcoin", b?.status === "bitcoin" ? true : null, b?.status === "bitcoin" ? (b.height != null ? `timestamped in Bitcoin block ${b.height}` : "timestamped in Bitcoin") : b ? "Bitcoin timestamp pending" : "no Bitcoin timestamp yet");
   return { ok: !checks.some((c) => c.ok === false && !c.separate), checks };
 }
 

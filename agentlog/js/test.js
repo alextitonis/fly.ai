@@ -33,6 +33,17 @@ check("a changed trade fails the lines", (await fails(tamper(fx, "trade"))) === 
 check("a flipped signature byte fails the signature", (await fails(tamper(fx, "signature"))) === "signature");
 check("a swapped root fails signature, lines and proof", (await fails(tamper(fx, "root"))) === "signature,lines,proof");
 
+// malformed optional metadata is read as absent/undecided, not a crash (or an "undefined" count)
+for (const [field, value, id] of [["validation", "x", "validators"], ["validated", "x", null], ["completeness", "x", "completeness"],
+    ["completeness", {}, "completeness"], ["key_now", 123, "current-key"], ["bitcoin", "x", "bitcoin"]]) {
+  const r = await checkLog({ ...fx, [field]: value }, { onChain: false });
+  check(`malformed ${field} ${JSON.stringify(value)} doesn't crash checkLog`, r.ok && (!id || r.checks.find((c) => c.id === id)?.ok === null));
+}
+check("completeness without a checked count still reads cleanly",
+  (await checkLog({ ...fx, completeness: { missing: 0 } }, { onChain: false })).checks.find((c) => c.id === "completeness")?.detail === "all of the agent's token transfers that day are in the log");
+check("a Bitcoin stamp without a height still reads cleanly",
+  (await checkLog({ ...fx, bitcoin: { status: "bitcoin" } }, { onChain: false })).checks.find((c) => c.id === "bitcoin")?.detail === "timestamped in Bitcoin");
+
 // ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
 check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signature) === v.attestation_leaf_v2 && leafOf("pq-leaf-v2", v.message, v.signature) === v.attestation_leaf_v2);
 {

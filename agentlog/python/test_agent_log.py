@@ -66,6 +66,17 @@ def test_check_log():
     assert fails(tamper(fx, "signature")) == "signature"
     assert fails(tamper(fx, "root")) == "signature,lines,proof"
 
+    # malformed optional metadata is read as absent/undecided, not a crash
+    for field, value, cid in [("validation", "x", "validators"), ("validated", "x", None), ("completeness", "x", "completeness"),
+                              ("completeness", {"checked_transfers": 3}, "completeness"), ("key_now", 123, "current-key"),
+                              ("bitcoin", "x", "bitcoin")]:
+        r = check_log({**fx, field: value}, on_chain=False)
+        assert r["ok"] and (cid is None or next(c for c in r["checks"] if c["id"] == cid)["ok"] is None), (field, value)
+    assert next(c for c in check_log({**fx, "completeness": {"missing": 0}}, on_chain=False)["checks"]
+                if c["id"] == "completeness")["detail"] == "all of the agent's token transfers that day are in the log"
+    assert next(c for c in check_log({**fx, "bitcoin": {"status": "bitcoin"}}, on_chain=False)["checks"]
+                if c["id"] == "bitcoin")["detail"] == "timestamped in Bitcoin"
+
     # ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
     assert attestation_leaf(V["message"], V["signature"]) == V["attestation_leaf_v2"] == leaf_of("pq-leaf-v2", V["message"], V["signature"])
     proof = [{"hash": "0x" + "ab" * 32, "left": False}]
