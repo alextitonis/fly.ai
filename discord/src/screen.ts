@@ -101,10 +101,11 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
   }
   // marketCap is the BASE token's, like priceUsd: the deepest pool can be one where this token is only the quote
   // side, and then its figure is the other token's size, not this one's
-  const own = pairs.filter((p) => p.baseToken?.address?.toLowerCase() === ca.toLowerCase())
-    .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
+  const ownPairs = pairs.filter((p) => p.baseToken?.address?.toLowerCase() === ca.toLowerCase());
+  const own = [...ownPairs].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
   v.mcap = own?.marketCap ?? null;
-  const image = pairs.find((p) => /^https:\/\//.test(p.info?.imageUrl ?? ""))?.info?.imageUrl;
+  // info.imageUrl is likewise the BASE token's picture, so only a pool where this token is the base can supply it
+  const image = ownPairs.find((p) => /^https:\/\//.test(p.info?.imageUrl ?? ""))?.info?.imageUrl;
   if (image) v.image = image;
   const born = Math.min(...pairs.map((p) => p.pairCreatedAt ?? Infinity));
   v.ageH = Number.isFinite(born) ? (Date.now() - born) / 3_600_000 : null;

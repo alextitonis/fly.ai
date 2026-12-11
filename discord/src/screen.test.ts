@@ -5,11 +5,12 @@ const { screen } = await import("./screen.ts");
 
 const OTHER = "0x1111111111111111111111111111111111111111";
 // volume stays under the 24h minimum, so the filter stops at the pool read and never asks GoPlus
-const pair = (base: string, quote: string, liqUsd: number, marketCap: number) => ({
+const pair = (base: string, quote: string, liqUsd: number, marketCap: number, imageUrl?: string) => ({
   url: "https://dexscreener.com/base/x", dexId: "uniswap", priceUsd: "2",
   volume: { h24: 5 }, liquidity: { usd: liqUsd, base: liqUsd / 4, quote: 1 },
   marketCap, pairCreatedAt: Date.now() - 86_400_000,
   baseToken: { address: base }, quoteToken: { address: quote },
+  ...(imageUrl ? { info: { imageUrl } } : {}),
 });
 
 async function screened(ca: string, pairs: unknown[]) {
@@ -44,4 +45,19 @@ test("the deepest of its own pools still gives the market cap", async () => {
     pair(ca, OTHER, 50_000, 3_200_000),
   ]);
   assert.equal(v.mcap, 3_200_000);
+});
+
+test("the picture is this token's, not the base token's of a pool it only quotes", async () => {
+  const ca = "0xdddddddddddddddddddddddddddddddddddddddd";
+  const v = await screened(ca, [
+    pair(OTHER, ca, 80_000, 900_000_000, "https://img.example/other.png"),
+    pair(ca, OTHER, 20_000, 3_000_000, "https://img.example/mine.png"),
+  ]);
+  assert.equal(v.image, "https://img.example/mine.png");
+});
+
+test("a token that only ever quotes other pools has no picture to show", async () => {
+  const ca = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  const v = await screened(ca, [pair(OTHER, ca, 80_000, 900_000_000, "https://img.example/other.png")]);
+  assert.equal(v.image, undefined);
 });
