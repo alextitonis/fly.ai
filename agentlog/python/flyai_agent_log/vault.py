@@ -65,8 +65,25 @@ def _unhex(h: str) -> bytes:
 
 # ---- ABI words ----
 
+def _whole(v) -> int:
+    """A whole number, as JavaScript's BigInt(v) takes it: an integer-valued float is fine, a
+    fractional one is refused instead of being truncated toward zero by int()."""
+    if isinstance(v, bool):
+        raise ValueError(f"not a whole number: {v!r}")
+    if isinstance(v, float):
+        if not v.is_integer():
+            raise ValueError(f"not a whole number: {v!r}")
+        return int(v)
+    if isinstance(v, str):
+        return int(v)
+    try:
+        return v.__index__()
+    except AttributeError:
+        raise ValueError(f"not a whole number: {v!r}") from None
+
+
 def _uint(v, bits: int = 256) -> bytes:
-    n = int(v)
+    n = _whole(v)
     if n < 0 or n >= 1 << bits:
         raise ValueError(f"out of range for uint{bits}: {v}")
     return n.to_bytes(32, "big")
@@ -155,7 +172,7 @@ def key_context(owner: str, index: int, chain_id: int = CHAIN_ID, vault: str = V
 
 
 def _chain_start(seed: bytes, index: int, j: int) -> bytes:
-    return _k(seed + struct.pack(">Q", int(index)) + bytes([j]))
+    return _k(seed + struct.pack(">Q", _whole(index)) + bytes([j]))
 
 
 def _walk(ctx: bytes, j: int, x: bytes, start: int, stop: int) -> bytes:
@@ -209,7 +226,7 @@ def cancel_digest(owner, index, key, deadline, next_key, chain_id=CHAIN_ID, vaul
 # ---- calls to send from your wallet: {"to", "data", "value"} ----
 
 def _tx(data: str, value: int = 0, to: str = VAULT) -> dict:
-    return {"to": to, "data": data, "value": int(value)}
+    return {"to": to, "data": data, "value": _whole(value)}
 
 
 def setup_tx(phrase: str, owner: str, vault: str = VAULT, chain_id: int = CHAIN_ID) -> dict:
