@@ -71,7 +71,7 @@ async function main() {
     await bot.init();
     for (const h of [...bot.state.open]) {
       try {
-        const res = await bot.chain.sell(bot.helper!, h.route, -1n, 0n);
+        const res = await bot.chain.sell(bot.helper!, h.route, BigInt(h.tokens), 0n);
         console.log(`sold ${h.symbol} for ${formatEther(res.out)} HYPE  ${res.hash}`);
         h.receivedHype += Number(formatEther(res.out));
         h.tokens = "0";
