@@ -6,7 +6,7 @@ import sys
 
 from Crypto.Hash import keccak
 
-from flyai_agent_log.vault import (LEN, TOKENS, approve_tx, cancel_digest, deposit_eth_tx, digits, key_context, key_hash,
+from flyai_agent_log.vault import (LEN, TOKENS, Vault, approve_tx, cancel_digest, deposit_eth_tx, digits, key_context, key_hash,
                                    new_phrase, phrase_key, phrase_valid, seed_of, setup_tx, sign, verify_key_hash,
                                    withdraw_digest, withdraw_tx)
 
@@ -70,6 +70,14 @@ check("a fractional approve amount is refused", raises(lambda: approve_tx(TOKENS
 check("a fractional deposit_eth_tx value is refused", raises(lambda: deposit_eth_tx(2.5)))
 check("a bool amount is refused", raises(lambda: approve_tx(TOKENS["FLYAI"], True)))
 check("an integer-valued float amount encodes", approve_tx(TOKENS["FLYAI"], 2.0)["data"].endswith("0" * 63 + "2"))
+# The signed paths refuse fractions too, before any network call: prepare_withdraw must not
+# normalize amounts with int() (signing for 1 when asked for 1.9), nor truncate a deadline.
+check("a fractional prepare_withdraw amount is refused", raises(
+    lambda: Vault().prepare_withdraw("x", w["owner"], [TOKENS["FLYAI"]], [1.9])))
+check("a fractional prepare_withdraw deadline is refused", raises(
+    lambda: Vault().prepare_withdraw("x", w["owner"], [TOKENS["FLYAI"]], [1], deadline=99.5)))
+check("a fractional prepare_cancel_recovery deadline is refused", raises(
+    lambda: Vault().prepare_cancel_recovery("x", w["owner"], deadline=99.5)))
 
 p = new_phrase()
 check("new_phrase makes 24 valid words", len(p.split()) == 24 and phrase_valid(p))

@@ -340,7 +340,7 @@ class Vault:
         return sig
 
     def _deadline(self, deadline):
-        return int(deadline) if deadline is not None else self.now() + DEFAULT_DEADLINE_SECONDS
+        return _whole(deadline) if deadline is not None else self.now() + DEFAULT_DEADLINE_SECONDS
 
     def prepare_withdraw(self, phrase: str, owner: str, tokens: list[str], amounts: list[int], to: str | None = None,
                          deadline: int | None = None) -> dict:
@@ -348,11 +348,15 @@ class Vault:
         result and resend it if needed; never prepare a different call for the same index."""
         if not tokens or len(tokens) != len(amounts):
             raise ValueError("tokens and amounts: same non-zero length")
+        # Refuse fractional amounts/deadline before signing (or any network call):
+        # int() here would silently sign for a truncated amount.
+        amounts = [_whole(x) for x in amounts]
+        if deadline is not None:
+            deadline = _whole(deadline)
         to = to or owner
         a, seed = self._unlock(phrase, owner)
         dl = self._deadline(deadline)
         nxt = key_hash(seed, a["index"] + 1, self._ctx(owner, a["index"] + 1))
-        amounts = [int(x) for x in amounts]
         digest = withdraw_digest(owner, a["index"], a["key"], tokens, amounts, to, dl, nxt, self.chain_id, self.vault)
         sig = self._signed(a, seed, owner, digest, self.remote_withdraw_digest(owner, tokens, amounts, to, dl, nxt))
         return {"kind": "withdraw", "owner": owner, "index": a["index"], "key": a["key"], "digest": digest, "deadline": dl,
@@ -360,6 +364,8 @@ class Vault:
 
     def prepare_cancel_recovery(self, phrase: str, owner: str, deadline: int | None = None) -> dict:
         """Cancel a pending recovery with the current key (anyone may send the tx). Same once-per-key rule."""
+        if deadline is not None:
+            deadline = _whole(deadline)
         a, seed = self._unlock(phrase, owner)
         if not a["recovery_at"]:
             raise ValueError("no recovery is pending")
