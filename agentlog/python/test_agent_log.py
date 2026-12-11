@@ -102,6 +102,31 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
         assert len(phrase.read_text().split()) == 24
 
 
+def test_vault_phrase_fchmod_failure_keeps_existing_phrase():
+    # tightening must happen before truncation: if fchmod fails, the old phrase
+    # already in the file may be the only copy and must not be destroyed
+    if os.name != "posix" or not hasattr(os, "fchmod"):
+        return
+    import tempfile
+    from flyai_agent_log.vault_cli import main as vault_main
+
+    def failing_fchmod(fd, mode):
+        raise OSError("cannot chmod")
+
+    real_fchmod = os.fchmod
+    os.fchmod = failing_fchmod
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            phrase = pathlib.Path(d) / "vault-phrase.txt"
+            old = "abandon " * 23 + "art\n"
+            phrase.write_text(old)
+            os.chmod(phrase, 0o644)
+            assert vault_main(["phrase", "--phrase-file", str(phrase), "--force"]) == 2
+            assert phrase.read_text() == old
+    finally:
+        os.fchmod = real_fchmod
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
@@ -109,4 +134,5 @@ if __name__ == "__main__":
     test_check_log()
     test_keygen_force_tightens_an_existing_key_files_permissions()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
+    test_vault_phrase_fchmod_failure_keeps_existing_phrase()
     print("all ok")

@@ -16,7 +16,7 @@
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, constants, existsSync, fchmodSync, ftruncateSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
@@ -95,9 +95,15 @@ export async function runVault(argv) {
     phrase() {
       const f = phraseFile();
       if (existsSync(f) && !opt.force) die(`${f} exists (--force replaces it: a vault set up with it then needs recovery)`);
-      // the mode only applies to a new file: --force reuses the old one, so tighten it before the phrase goes in
-      const fd = openSync(f, "w", 0o600);
-      try { fchmodSync(fd, 0o600); writeSync(fd, newPhrase() + "\n"); } finally { closeSync(fd); }
+      // the mode only applies to a new file: --force reuses the old one, so tighten it before the phrase
+      // goes in. Open WITHOUT truncating and fchmod first: if tightening fails, the old phrase survives.
+      const fd = openSync(f, constants.O_WRONLY | constants.O_CREAT, 0o600);
+      try {
+        fchmodSync(fd, 0o600);
+        ftruncateSync(fd, 0);
+        const buf = Buffer.from(newPhrase() + "\n");
+        for (let off = 0; off < buf.length;) off += writeSync(fd, buf, off, buf.length - off);
+      } finally { closeSync(fd); }
       console.error(`24 words saved to ${f}. Keep a copy offline: with your wallet they are the only way to take tokens out.`);
       console.error("The same words work on the fly.ai vault page (Use a phrase I have).");
     },

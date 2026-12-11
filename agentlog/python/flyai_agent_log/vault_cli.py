@@ -138,9 +138,16 @@ def main(argv: list[str]) -> int:
             f = a.phrase_file or "vault-phrase.txt"
             if os.path.exists(f) and not a.force:
                 raise Stop(f"{f} exists (--force replaces it: a vault set up with it then needs recovery)")
-            fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            if hasattr(os, "fchmod"):   # the mode above only applies to a new file; --force reuses the old one
-                os.fchmod(fd, 0o600)
+            # open WITHOUT truncating and tighten first: the mode only applies to a new file, and if fchmod
+            # fails the old phrase already in the file must survive (it may be the only copy)
+            fd = os.open(f, os.O_WRONLY | os.O_CREAT, 0o600)
+            try:
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                os.ftruncate(fd, 0)
+            except BaseException:
+                os.close(fd)
+                raise
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(new_phrase() + "\n")
             print(f"24 words saved to {f}. Keep a copy offline: with your wallet they are the only way to take tokens out.", file=sys.stderr)
