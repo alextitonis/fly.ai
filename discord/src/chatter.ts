@@ -120,7 +120,16 @@ const weakName = (name: string) => name.trim().length <= 5 || /^(the |token|coin
 /** Whether a post found by name is really about this one: it has to carry one of the strong terms, or the whole name if that's specific. */
 export function relevant(p: Post, name: string, strong: string[]): boolean {
   const t = p.text.toLowerCase();
-  if (strong.some((s) => t.includes(s.toLowerCase()))) return true;
+  // a strong term has to stand on its own: "$FLY" is not in "$FLYAI", nor "@fly" in "@flyaiworld" - another token,
+  // another account, and the search that found the post matches them the same loose way
+  const stands = (term: string) => {
+    const wanted = term.toLowerCase();
+    for (let i = wanted ? t.indexOf(wanted) : -1; i >= 0; i = t.indexOf(wanted, i + 1)) {
+      if (!/[a-z0-9_]/.test(t[i - 1] ?? "") && !/[a-z0-9_]/.test(t[i + wanted.length] ?? "")) return true;
+    }
+    return false;
+  };
+  if (strong.some(stands)) return true;
   return !strong.length || !weakName(name) && new RegExp(`(^|[^a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t);
 }
 
