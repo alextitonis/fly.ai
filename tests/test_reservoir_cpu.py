@@ -204,3 +204,28 @@ def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     assert f[0] == f[2] == pytest.approx(np.exp(-brain.dt / 0.1)) and f[1] == 0.0
     trb = Trace(brain, idx=np.array([A, A]), aggregate="batch")
     assert trb.observe([np.array([A])]).tolist() == [[1.0], [1.0]]
+
+
+def test_grouped_logistic_cv_scores_episodes_with_one_label_each():
+    # One group per episode and the label constant within an episode (e.g. the
+    # episode's outcome): every held-out fold is single-class, so a per-fold
+    # AUC is undefined. The pooled out-of-fold score must still be computed --
+    # before, every fold was skipped, cv_score stayed -inf, and the first grid
+    # point was picked without any cross-validation.
+    rng = np.random.default_rng(0)
+    groups = np.repeat(np.arange(20), 25)
+    y = np.repeat(rng.integers(0, 2, 20), 25)
+    X = rng.normal(size=(500, 10))
+    X[:, 0] += 3 * y
+    r = Readout.fit(X, y, kind="logistic", groups=groups)
+    assert np.isfinite(r.cv_score) and r.cv_score > 0.9
+
+
+def test_readout_fit_raises_when_cross_validation_cannot_score():
+    # One group leaves nothing to train on in any fold: picking a grid point
+    # anyway would be a silent guess, so fit refuses instead.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(50, 4))
+    y = rng.integers(0, 2, 50)
+    with pytest.raises(ValueError, match="cross-validation produced no score"):
+        Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
