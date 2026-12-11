@@ -52,11 +52,17 @@ export async function runVault(argv) {
     return a;
   };
   const amount = (tok) => {
-    if (opt.raw !== undefined) return BigInt(opt.raw);
+    if (opt.raw !== undefined) {
+      const raw = need("raw");   // --raw with no value parses as true, and BigInt(true) is 1: a forgotten value is not 1 base unit
+      if (!String(raw).trim()) die("--raw is a number");   // BigInt("") is 0, not an error
+      return BigInt(raw);
+    }
     const d = DECIMALS[tok.toLowerCase()];
     if (d === undefined) die("for this token give --raw (base units)");
-    const [w, f = ""] = String(need("amount")).replace(/[,_]/g, "").split(".");
-    if (!/^\d*$/.test(w) || !/^\d*$/.test(f) || f.length > d) die("--amount is a number");
+    const parts = String(need("amount")).replace(/[,_]/g, "").split(".");
+    const [w, f = ""] = parts;
+    // a second dot ("1.2.3") or no digits at all (".") is refused, as in the Python CLI, not read as 1.2 or 0
+    if (parts.length > 2 || (!w && !f) || !/^\d*$/.test(w) || !/^\d*$/.test(f) || f.length > d) die("--amount is a number");
     return BigInt(w || "0") * 10n ** BigInt(d) + BigInt((f + "0".repeat(d)).slice(0, d) || "0");
   };
   const print = (what, tx, from) => {

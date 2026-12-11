@@ -6,6 +6,7 @@ import {
   LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
+import { runVault } from "./vault-cli.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`); if (!ok) failed++; };
@@ -49,5 +50,13 @@ const p = newPhrase();
 check("newPhrase makes 24 valid words", p.split(" ").length === 24 && phraseValid(p));
 check("a changed word fails the checksum", !phraseValid(p.split(" ").map((x, i) => (i === 0 ? (x === "abandon" ? "ability" : "abandon") : x)).join(" ")));
 check("case and spaces don't matter", phraseValid("  " + p.toUpperCase().replace(/ /g, "   ") + " "));
+// A malformed amount is refused, not silently turned into a different one (the Python CLI refuses
+// all of these): "1.2.3" used to deposit 1.2, "." deposited 0, and a valueless --raw deposited 1 wei.
+check("vault CLI refuses --amount 1.2.3", await runVault(["deposit", "--token", "FLYAI", "--amount", "1.2.3"]) === 2);
+check("vault CLI refuses --amount .", await runVault(["deposit", "--token", "FLYAI", "--amount", "."]) === 2);
+check("vault CLI refuses a valueless --raw", await runVault(["deposit", "--token", "ETH", "--raw"]) === 2);
+check("vault CLI refuses an empty --raw", await runVault(["deposit", "--token", "ETH", "--raw", ""]) === 2);
+check("vault CLI still takes --amount 1.5", await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"]) === 0);
+check("vault CLI still takes --raw 5", await runVault(["deposit", "--token", "ETH", "--raw", "5"]) === 0);
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
