@@ -99,8 +99,11 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
     v.realLiq += Math.max(0, pairedUsd);
     v.vol24 += p.volume?.h24 ?? 0;
   }
-  const deepest = [...pairs].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!;
-  v.mcap = deepest.marketCap ?? null;
+  // marketCap is the BASE token's, like priceUsd: the deepest pool can be one where this token is only the quote
+  // side, and then its figure is the other token's size, not this one's
+  const own = pairs.filter((p) => p.baseToken?.address?.toLowerCase() === ca.toLowerCase())
+    .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
+  v.mcap = own?.marketCap ?? null;
   const image = pairs.find((p) => /^https:\/\//.test(p.info?.imageUrl ?? ""))?.info?.imageUrl;
   if (image) v.image = image;
   const born = Math.min(...pairs.map((p) => p.pairCreatedAt ?? Infinity));
