@@ -49,13 +49,19 @@ def test_sign_day_uses_the_utc_day_of_an_aware_datetime():
     # The signed day is a UTC day, and the JS package takes it from Date.toISOString():
     # 01:30 at UTC+7 is still the previous UTC day, 20:30 at UTC-5 is already the next.
     # A naive datetime is taken as UTC (as in trade_line), a plain date as written.
-    from datetime import date, datetime, timedelta, timezone
+    from datetime import date, datetime, timedelta, timezone, tzinfo
     k = generate_key()
     lines = [trade_line("2026-12-02T18:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x")]
     assert sign_day(7, datetime(2026, 12, 3, 1, 30, tzinfo=timezone(timedelta(hours=7))), lines, k["secretKey"])["day"] == "2026-12-02"
     assert sign_day(7, datetime(2026, 12, 2, 20, 30, tzinfo=timezone(timedelta(hours=-5))), lines, k["secretKey"])["day"] == "2026-12-03"
     assert sign_day(7, datetime(2026, 12, 3, 1, 30), lines, k["secretKey"])["day"] == "2026-12-03"
     assert sign_day(7, date(2026, 12, 3), lines, k["secretKey"])["day"] == "2026-12-03"
+    # a tzinfo whose utcoffset() is None is naive by Python's definition, so it
+    # takes the naive-as-UTC day on every host, not the host's local zone
+    class NoOffset(tzinfo):
+        def utcoffset(self, dt):
+            return None
+    assert sign_day(7, datetime(2026, 12, 3, 1, 30, tzinfo=NoOffset()), lines, k["secretKey"])["day"] == "2026-12-03"
 
 
 def test_small_numbers_written_as_javascript():

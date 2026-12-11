@@ -149,8 +149,9 @@ def _day_text(day) -> str:
     if isinstance(day, datetime):
         # an aware datetime names an instant, so its day is the UTC day (the JS package's
         # Date.toISOString()): 01:30 at UTC+7 signs the previous UTC day, not the local one.
-        # A naive datetime is taken as UTC already, as in _time_text.
-        d = (day.astimezone(timezone.utc) if day.tzinfo else day).date().isoformat()
+        # A naive datetime is taken as UTC already, as in _time_text; a tzinfo
+        # whose utcoffset() is None is naive too, so test the offset, not tzinfo.
+        d = (day.astimezone(timezone.utc) if day.utcoffset() is not None else day).date().isoformat()
     elif isinstance(day, date):
         d = day.isoformat()
     else:
