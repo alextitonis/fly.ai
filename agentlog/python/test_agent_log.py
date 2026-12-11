@@ -75,6 +75,41 @@ def test_check_log():
     assert fails(tamper(with_v, "signature")) == "signature,proof:validated"
 
 
+def test_vault_pending_tightens_an_existing_pending_files_permissions():
+    if os.name != "posix":
+        return
+    import tempfile
+    from flyai_agent_log import vault_cli
+
+    class FakeVault:
+        def __init__(self, **kw):
+            pass
+
+        def account(self, owner):
+            return {"key": "0x" + "11" * 32, "index": 0}
+
+        def prepare_cancel_recovery(self, phrase, owner):
+            return {"kind": "cancelRecovery", "owner": owner, "index": 0, "key": "0x" + "11" * 32,
+                    "deadline": 9999999999, "next_key": "0x" + "22" * 32,
+                    "tx": {"to": vault_cli.VAULT, "data": "0xdeadbeef", "value": 0}}
+
+    real_vault = vault_cli.Vault
+    vault_cli.Vault = FakeVault
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            pending = pathlib.Path(d) / "vault-pending.json"
+            phrase = pathlib.Path(d) / "vault-phrase.txt"
+            pending.write_text("{}\n")
+            os.chmod(pending, 0o644)
+            phrase.write_text("abandon " * 23 + "art\n")
+            assert vault_cli.main(["cancel", "--owner", "0x" + "aa" * 20, "--phrase-file", str(phrase),
+                                   "--pending", str(pending)]) == 0
+            assert stat.S_IMODE(pending.stat().st_mode) == 0o600
+            assert "deadbeef" in pending.read_text()
+    finally:
+        vault_cli.Vault = real_vault
+
+
 def test_keygen_force_tightens_an_existing_key_files_permissions():
     if os.name != "posix":
         return
@@ -93,5 +128,6 @@ if __name__ == "__main__":
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
+    test_vault_pending_tightens_an_existing_pending_files_permissions()
     test_keygen_force_tightens_an_existing_key_files_permissions()
     print("all ok")

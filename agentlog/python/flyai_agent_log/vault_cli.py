@@ -128,6 +128,8 @@ def main(argv: list[str]) -> int:
         rec["nextKey"] = rec.pop("next_key")
         allp[pkey(owner, r["index"])] = rec
         fd = os.open(pending_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        if hasattr(os, "fchmod"):   # the mode above only applies to a new file; an existing one keeps its old permissions
+            os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:            # kept BEFORE it is shown, so it can't be lost
             fh.write(json.dumps(allp, indent=2) + "\n")
         show(f"Signed with key #{r['index'] + 1} (kept in {pending_file})", r["tx"], None if r["kind"] == "cancelRecovery" else owner)
