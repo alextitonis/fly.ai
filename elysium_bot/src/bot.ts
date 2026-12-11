@@ -5,7 +5,7 @@ import { formatEther, getAddress, parseAbi, parseEther, type Address } from "vie
 import { KNOWN, type Config } from "./config.js";
 import { parseLog, TOPICS, V2_FEES, type Found } from "./discover.js";
 import { Chain, HELPER_ABI, type Route } from "./helper.js";
-import { entryGate, exitRule, PROBE_DIV, type Position } from "./strategy.js";
+import { entryGate, exitRule, PROBE_DIV, sellTokens, type Position } from "./strategy.js";
 
 const SUPPLY_ABI = parseAbi(["function totalSupply() view returns (uint256)", "function balanceOf(address) view returns (uint256)"]);
 
@@ -315,7 +315,7 @@ export class Bot {
 
   private async exit(h: Held, part: number, why: string, value: number) {
     const tokens = BigInt(h.tokens);
-    const amount = part >= 1 ? tokens : (tokens * BigInt(Math.round(part * 10_000))) / 10_000n;
+    const amount = sellTokens(part, tokens);
     let out = value * (part >= 1 ? 1 : part);
     let tx = "paper";
     if (this.live) {
@@ -323,7 +323,7 @@ export class Bot {
       const slip = h.sellFails >= 3 ? 100 : this.cfg.slippagePct * (1 + h.sellFails);
       const minOut = parseEther(fx(Math.max(0, out * (1 - slip / 100)), 12));
       try {
-        const res = await this.chain.sell(this.helper!, h.route, part >= 1 ? -1n : amount, minOut);
+        const res = await this.chain.sell(this.helper!, h.route, amount, minOut);
         out = toNum(res.out);
         tx = res.hash;
       } catch (e: any) {
