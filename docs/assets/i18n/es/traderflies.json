@@ -3038,7 +3038,7 @@
       "jpWhat": "{usd} + {flyai} $FLYAI y una Trader Fly rara. El 40% de cada caja vendida va al premio gordo.",
       "jpHow": "Nadie sabe cuál es, ni siquiera nosotros: cuando termina la venta, el hash de un bloque futuro de Robinhood Chain reparte los premios de todas las cajas. Puede ser una que recibiste gratis. Después del 12 puede seguir esperando en una caja que nadie ha comprado todavía.",
       "canBe": "Cada caja guarda uno de estos. Cuál es un misterio hasta que se abre.",
-      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 10.000 $FLYAI.",
+      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 1.000 $FLYAI.",
       "mAway": "Otra cadena",
       "mAwayFrom": "Pagar desde",
       "mAwayToken": "Moneda",
@@ -3051,7 +3051,12 @@
       "errUnderfunded": "El premio de esta caja se está recargando. Inténtalo de nuevo en un rato.",
       "eNoUsdg": "No hay suficiente USDG en esta wallet: se necesitan {need}, tiene {have}. Paga con ETH o desde otra cadena.",
       "eNoUsdgShort": "No hay suficiente USDG en esta wallet. Paga con ETH o desde otra cadena.",
-      "eAllowance": "La aprobación de USDG no se completó. Inténtalo de nuevo y confirma el paso de aprobación en tu wallet."
+      "eAllowance": "La aprobación de USDG no se completó. Inténtalo de nuevo y confirma el paso de aprobación en tu wallet.",
+      "shareX": "Compartir en X",
+      "shareImage": "Imagen",
+      "shareCopy": "Copiar",
+      "shareCopied": "Copiado: pégalo donde quieras.",
+      "shareCopyFail": "No se pudo copiar aquí."
     },
     "tier": {
       "Jackpot": "Premio mayor",

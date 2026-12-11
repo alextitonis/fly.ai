@@ -3038,7 +3038,7 @@
       "jpWhat": "{usd} + {flyai} $FLYAI ve nadir bir Trader Fly. Satılan her kutunun %40'ı büyük ikramiyeye eklenir.",
       "jpHow": "Hangi kutu olduğunu kimse bilmiyor, biz bile: satış bittiğinde Robinhood Chain'deki gelecek bir bloğun hash'i tüm kutuların ödüllerini karıştırır. Ücretsiz aldığın bir kutu da olabilir. 12'sinden sonra henüz kimsenin almadığı bir kutuda bekliyor olabilir.",
       "canBe": "Her kutuda bunlardan biri var. Hangisi olduğu açılana kadar sır.",
-      "minPrize": "Boş kutu yok: en küçük ödül 10.000 $FLYAI.",
+      "minPrize": "Boş kutu yok: en küçük ödül 1.000 $FLYAI.",
       "mAway": "Başka ağ",
       "mAwayFrom": "Şuradan öde",
       "mAwayToken": "Coin",
@@ -3051,7 +3051,12 @@
       "errUnderfunded": "Bu kutunun ödülü dolduruluyor. Biraz sonra tekrar dene.",
       "eNoUsdg": "Bu cüzdanda yeterli USDG yok: {need} gerekli, {have} var. Bunun yerine ETH ile veya başka bir ağdan öde.",
       "eNoUsdgShort": "Bu cüzdanda yeterli USDG yok. Bunun yerine ETH ile veya başka bir ağdan öde.",
-      "eAllowance": "USDG onayı tamamlanmadı. Tekrar dene ve cüzdanında onay adımını onayla."
+      "eAllowance": "USDG onayı tamamlanmadı. Tekrar dene ve cüzdanında onay adımını onayla.",
+      "shareX": "X'te paylaş",
+      "shareImage": "Görsel",
+      "shareCopy": "Kopyala",
+      "shareCopied": "Kopyalandı: istediğin yere yapıştır.",
+      "shareCopyFail": "Burada kopyalanamadı."
     },
     "tier": {
       "Jackpot": "Büyük ikramiye",

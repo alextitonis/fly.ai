@@ -3036,7 +3036,7 @@
       "jpWhat": "{usd} + {flyai} $FLYAI，外加一只稀有 Trader Fly。每售出一个盒子，40% 进入头奖。",
       "jpHow": "没有人知道是哪一个，连我们也不知道：销售结束时，Robinhood Chain 上一个未来区块的哈希会打乱所有盒子的奖品。它可能就是你免费拿到的那个。12 日之后，它可能还在一个没人买过的盒子里等着。",
       "canBe": "每个盒子里都有其中之一。是哪一个，打开前都是秘密。",
-      "minPrize": "没有空盒：最小的奖品也有 10,000 $FLYAI。",
+      "minPrize": "没有空盒：最小的奖品是 1,000 $FLYAI。",
       "mAway": "其他链",
       "mAwayFrom": "支付链",
       "mAwayToken": "币种",
@@ -3049,7 +3049,12 @@
       "errUnderfunded": "这个盒子的奖品正在补充。请稍后再试。",
       "eNoUsdg": "这个钱包的 USDG 不够：需要 {need}，现有 {have}。可以改用 ETH 或从其他链支付。",
       "eNoUsdgShort": "这个钱包的 USDG 不够。可以改用 ETH 或从其他链支付。",
-      "eAllowance": "USDG 授权没有完成。请重试，并在钱包里确认授权这一步。"
+      "eAllowance": "USDG 授权没有完成。请重试，并在钱包里确认授权这一步。",
+      "shareX": "分享到 X",
+      "shareImage": "图片",
+      "shareCopy": "复制",
+      "shareCopied": "已复制：粘贴到任何地方。",
+      "shareCopyFail": "这里无法复制。"
     },
     "tier": {
       "Jackpot": "头奖",
