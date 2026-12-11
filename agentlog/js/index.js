@@ -162,8 +162,10 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
     : "the signed text doesn't match this log's id, day, count or root");
   const computed = merkleRoot(log.trades);
   add("lines", computed === log.root, computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
-  const leaf = leafOf(log.leaf_format, log.message, log.signature);
-  const proofRoot = log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
+  // A published log is untrusted: a malformed proof (bad hex, a step that isn't an object) is a proof that
+  // leads nowhere, not a crash that loses every other check's answer. Same as the Python package's check_log.
+  const proofRootOf = (format, proof) => { try { return rootFromProof(leafOf(format, log.message, log.signature), proof); } catch { return null; } };
+  const proofRoot = log.day_root && Array.isArray(log.proof) ? proofRootOf(log.leaf_format, log.proof) : null;
   add("proof", log.day_root ? proofRoot === log.day_root : null,
     !log.day_root ? "the day's root isn't made yet" : proofRoot === log.day_root ? "the Merkle proof leads from this log to the day's root" : "the proof doesn't lead to the day's root");
   const v = log.validation ?? {};
@@ -172,7 +174,7 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   // the validated tree (FlyLogRootsV2) has its own leaf format, root and proof; a fly's top-level ones are FlyLogRoots'
   const vd = log.validated;
   const vRoot = vd ? vd.root : log.day_root;
-  const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? rootFromProof(leafOf(vd.leaf_format, log.message, log.signature), vd.proof) === vd.root : null)
+  const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? proofRootOf(vd.leaf_format, vd.proof) === vd.root : null)
     : proofRoot === log.day_root;
   if (vd && isFly) add("proof:validated", vd.root ? vProof : null,
     !vd.root ? "the validated day's root isn't made yet" : vProof ? `the ${vd.leaf_format} proof leads from this log to the validated day's root` : "the proof doesn't lead to the validated day's root");

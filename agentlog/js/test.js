@@ -42,5 +42,14 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// A published log is untrusted input: a malformed proof is a failed proof check, not a crash.
+for (const proof of [[{ hash: "0xzz", left: true }], ["nope"], [null]])
+  check("a malformed proof fails the proof check, not checkLog", (await fails({ ...fx, proof })).split(",").includes("proof"));
+{
+  const badV = { ...fx, validated: { leaf_format: "pq-leaf-v2", root: "0x" + "11".repeat(32), proof: [{ hash: "nope", left: false }] } };
+  check("a malformed validated proof fails proof:validated, not checkLog", (await fails(badV)).split(",").includes("proof:validated"));
+  const badSig = { ...fx, leaf_format: "pq-leaf-v2", signature: "0xzz", day_root: null, proof: null };
+  check("a malformed v2 signature fails the signature check, not checkLog", (await fails(badSig)).split(",").includes("signature"));
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
