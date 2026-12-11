@@ -127,6 +127,22 @@ def test_dt_rescales_tonic_to_the_same_resting_voltage(make_brain):
     assert 0.7 < rest[0] < 0.8
 
 
+def test_dt_rescales_eye_drive_to_the_same_voltage(make_brain):
+    # eye_drive is a continuous signal, like tonic: at a smaller dt the same
+    # drive is added more often per second, so without rescaling a dim drive
+    # that never fires a photoreceptor at 20 ms fired it 8 times a second at
+    # 5 ms. The settled voltage must not depend on dt.
+    settled = []
+    for dt in (0.020, 0.005):
+        brain = make_brain(noise=False, dt=dt)
+        drive = np.full(len(PHOTO), 0.05, np.float32)
+        fired = run_steps(brain, int(3.0 / dt), eye_drive=drive)
+        assert not set(PHOTO) & set().union(*fired)
+        settled.append(float(brain.v[PHOTO[0], 0]))
+    assert settled[0] == pytest.approx(settled[1], rel=1e-3)
+    assert 0.9 < settled[0] < 1.0
+
+
 def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
