@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "../src/config.js";
-import { entryGate, exitRule, type Position } from "../src/strategy.js";
+import { entryGate, exitRule, sellTokens, type Position } from "../src/strategy.js";
 import { parseLog, TOPICS } from "../src/discover.js";
 
 const cfg = { ...loadConfig(), tpX: 2, tpPart: 0.5, trailPct: 25, trailArmX: 1.3, stopPct: 40, maxHoldMin: 30 };
@@ -63,3 +63,9 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
 });
+
+test("sellTokens: a full exit sells the position's tokens, a partial exit its share", () => {
+  assert.equal(sellTokens(1, 5n), 5n);
+  assert.equal(sellTokens(0.5, 100n), 50n);
+});
+
