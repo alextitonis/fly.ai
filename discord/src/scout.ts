@@ -15,13 +15,13 @@ const AGAIN_MS = 7 * 86_400_000;           // a token is looked at again after a
 const PER_RUN = 4;                         // gather reads several public APIs per token: a few a run
 const RETRY_MS = 3_600_000;                // a look that failed or found nothing is tried again after an hour, not a week (#274)
 
-type Candidate = { key: string; ca: string };
+type Candidate = { key: string; ca: string; chain: string };
 
 /** The desk's newest tokens, not looked at this week, newest first. */
 export function candidates(d: Awaited<ReturnType<typeof desk>> | null, seen: Record<string, number>, now = Date.now()): Candidate[] {
   const out: Candidate[] = [];
-  for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token });
-  for (const t of d?.alpha?.fomo?.tokens ?? []) if (t.token) out.push({ key: `robinhood:${t.token.toLowerCase()}`, ca: t.token });
+  for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token, chain: alphaChain(f.symbol) });
+  for (const t of d?.alpha?.fomo?.tokens ?? []) if (t.token) out.push({ key: `robinhood:${t.token.toLowerCase()}`, ca: t.token, chain: "robinhood" });
   const keys = new Set<string>();
   return out.filter((c) => !keys.has(c.key) && keys.add(c.key) && now - (seen[c.key] ?? 0) >= AGAIN_MS);
 }
@@ -34,7 +34,7 @@ async function run(): Promise<void> {
   for (const c of todo) {
     seen[c.key] = now - AGAIN_MS + RETRY_MS;   // provisional: a gather that throws or finds no token is asked again in an hour
     try {
-      const f = await gather({ kind: "token", value: c.ca });
+      const f = await gather({ kind: "token", value: c.ca, chain: c.chain });   // its own chain: the same address elsewhere is another token
       if (!f.token) continue;
       const g = grade(f);
       await log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null, source: "scout" });

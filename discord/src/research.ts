@@ -101,7 +101,9 @@ export async function findToken(query: string, chain?: string): Promise<{ pair: 
   const deepest = [...pool].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!;
   // a ticker here usually means the Robinhood token, unless a copy elsewhere is a different league (asked for PEPE, that's Ethereum's)
   const home = pool.filter((p) => p.chainId === (chain || "robinhood")).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
-  // a named chain wins outright (fake pools elsewhere report billions: a "$2.5B" Solana CAKE on 2026-11-19)
+  // a named chain wins outright (fake pools elsewhere report billions: a "$2.5B" Solana CAKE on 2026-11-19):
+  // no pool on that chain means not found — the same address elsewhere is a different token
+  if (chain && !home) return null;
   const best = home && (chain || (deepest.liquidity?.usd ?? 0) < Math.max(home.liquidity?.usd ?? 0, 1_000) * 100) ? home : deepest;
   const others = new Set(pool.map((p) => p.baseToken.address.toLowerCase()));
   others.delete(best.baseToken.address.toLowerCase());
