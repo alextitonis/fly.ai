@@ -88,10 +88,25 @@ def test_keygen_force_tightens_an_existing_key_files_permissions():
         assert stat.S_IMODE(key.stat().st_mode) == 0o600
 
 
+def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
+    if os.name != "posix":
+        return
+    import tempfile
+    from flyai_agent_log.vault_cli import main as vault_main
+    with tempfile.TemporaryDirectory() as d:
+        phrase = pathlib.Path(d) / "vault-phrase.txt"
+        phrase.write_text("old\n")
+        os.chmod(phrase, 0o644)
+        assert vault_main(["phrase", "--phrase-file", str(phrase), "--force"]) == 0
+        assert stat.S_IMODE(phrase.stat().st_mode) == 0o600
+        assert len(phrase.read_text().split()) == 24
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
     test_keygen_force_tightens_an_existing_key_files_permissions()
+    test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
