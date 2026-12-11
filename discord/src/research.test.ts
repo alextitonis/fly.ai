@@ -10,6 +10,9 @@ assert.equal(handleOf("https://notx.com/@someone"), null);
 assert.equal(handleOf("https://faketwitter.com/@someone"), null);
 assert.equal(handleOf("https://evil.example/x.com/@someone"), null);
 assert.equal(handleOf("https://x.com.evil.example/@someone"), null);
+// a second "//" in a foreign path is not a scheme separator
+assert.equal(handleOf("https://evil.example//x.com/@someone"), null);
+assert.equal(handleOf("https://evil.example/path//twitter.com/fly"), null);
 // a handle longer than X allows is not truncated into somebody else's
 assert.equal(handleOf("https://x.com/abcdefghijklmnop"), null);
 

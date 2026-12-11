@@ -142,9 +142,11 @@ export async function readCollection(value: string): Promise<Nft | null> {
     website: /^https:\/\//.test(c.project_url ?? "") ? c.project_url : null, twitter: c.twitter_username || null };
 }
 
-// whole host only, as in exactTarget: notx.com/@someone and evil.example/x.com/@someone list no X account
+// whole host only, as in exactTarget: notx.com/@someone and evil.example/x.com/@someone list no X account.
+// Anchored to the start (bare host) or a real scheme, so a second "//" in a foreign path
+// (evil.example//x.com/@someone) is not read as a scheme separator.
 export const handleOf = (url: string) =>
-  /(?:^|\/\/)(?:www\.|mobile\.|m\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(url)?.[1] ?? null;
+  /^(?:(?:[a-z][a-z0-9+.-]*:)?\/\/)?(?:www\.|mobile\.|m\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(url)?.[1] ?? null;
 
 /** Everything public about a name, ticker, address or X handle; whatever fails is left out. */
 export async function gather(t: Target): Promise<Facts> {
