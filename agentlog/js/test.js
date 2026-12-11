@@ -43,6 +43,17 @@ check("completeness without a checked count still reads cleanly",
   (await checkLog({ ...fx, completeness: { missing: 0 } }, { onChain: false })).checks.find((c) => c.id === "completeness")?.detail === "all of the agent's token transfers that day are in the log");
 check("a Bitcoin stamp without a height still reads cleanly",
   (await checkLog({ ...fx, bitcoin: { status: "bitcoin" } }, { onChain: false })).checks.find((c) => c.id === "bitcoin")?.detail === "timestamped in Bitcoin");
+// nested counts are validated too: only finite non-negative integers may be affirmed
+for (const bad of [{}, -1, 1.5]) {
+  const comp = (await checkLog({ ...fx, completeness: { missing: 0, checked_transfers: bad } }, { onChain: false })).checks.find((c) => c.id === "completeness");
+  check(`a ${JSON.stringify(bad)} checked_transfers falls back to the no-count wording`, comp?.ok === true && comp?.detail === "all of the agent's token transfers that day are in the log");
+  const miss = (await checkLog({ ...fx, completeness: { missing: bad } }, { onChain: false })).checks.find((c) => c.id === "completeness");
+  check(`a ${JSON.stringify(bad)} missing reads as undecided`, miss?.ok === null && miss?.detail === "not checked for this log");
+  const btc = (await checkLog({ ...fx, bitcoin: { status: "bitcoin", height: bad } }, { onChain: false })).checks.find((c) => c.id === "bitcoin");
+  check(`a ${JSON.stringify(bad)} Bitcoin height falls back to the no-height wording`, btc?.ok === true && btc?.detail === "timestamped in Bitcoin");
+}
+check("object-valued validator counts fall back to 0",
+  (await checkLog({ ...fx, validation: { status: "valid", said_valid: {}, verdicts: {} } }, { onChain: false })).checks.find((c) => c.id === "validators")?.detail === "0 of 0 validators and the server found it valid");
 
 // ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
 check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signature) === v.attestation_leaf_v2 && leafOf("pq-leaf-v2", v.message, v.signature) === v.attestation_leaf_v2);

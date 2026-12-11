@@ -76,6 +76,19 @@ def test_check_log():
                 if c["id"] == "completeness")["detail"] == "all of the agent's token transfers that day are in the log"
     assert next(c for c in check_log({**fx, "bitcoin": {"status": "bitcoin"}}, on_chain=False)["checks"]
                 if c["id"] == "bitcoin")["detail"] == "timestamped in Bitcoin"
+    # nested counts are validated too: only finite non-negative integers may be affirmed
+    for bad in [{}, -1, 1.5, True]:
+        comp = next(c for c in check_log({**fx, "completeness": {"missing": 0, "checked_transfers": bad}}, on_chain=False)["checks"]
+                    if c["id"] == "completeness")
+        assert comp["ok"] is True and comp["detail"] == "all of the agent's token transfers that day are in the log", bad
+        miss = next(c for c in check_log({**fx, "completeness": {"missing": bad}}, on_chain=False)["checks"]
+                    if c["id"] == "completeness")
+        assert miss["ok"] is None and miss["detail"] == "not checked for this log", bad
+        btc = next(c for c in check_log({**fx, "bitcoin": {"status": "bitcoin", "height": bad}}, on_chain=False)["checks"]
+                   if c["id"] == "bitcoin")
+        assert btc["ok"] is True and btc["detail"] == "timestamped in Bitcoin", bad
+    assert next(c for c in check_log({**fx, "validation": {"status": "valid", "said_valid": {}, "verdicts": {}}}, on_chain=False)["checks"]
+                if c["id"] == "validators")["detail"] == "0 of 0 validators and the server found it valid"
 
     # ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
     assert attestation_leaf(V["message"], V["signature"]) == V["attestation_leaf_v2"] == leaf_of("pq-leaf-v2", V["message"], V["signature"])
