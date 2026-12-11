@@ -2795,6 +2795,7 @@
     "title": "Entrenador de Fly Pet",
     "lede": "Modo entrenador: tu mosca mira tu juego toda la sesión y habla cuando hay una elección, con sus probabilidades. Solo sugiere: tú haces cada jugada. Las pistas gratis (3 al día) no necesitan nada.",
     "memory": "Con el pase, el coach también recuerda lo que vio en tu juego: lugares, objetivos, lo que terminaste y lo que le pidas recordar, así que puedes preguntar \"¿dónde estoy?\" o \"¿qué me perdí?\". Una memoria por juego y personaje; solo texto, nunca la imagen; puedes borrarla en Fly Pet cuando quieras.",
+    "promo": "🎄 Oferta de Navidad: {off}% de descuento en el pase y las recargas hasta el {date}, además de cualquier descuento por staking.",
     "getPet": "Consigue Fly Pet (Windows, Mac, Linux) →",
     "yours": "Tu pase de entrenador",
     "none": "Sin pase",

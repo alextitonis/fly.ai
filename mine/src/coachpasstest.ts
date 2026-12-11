@@ -5,7 +5,7 @@
  *   npm run test:coach
  */
 import type { ServerResponse } from "node:http";
-import { TOKENS, coachConfig, createCoachPass, discountFor, paidIn } from "./coachpass.ts";
+import { TOKENS, coachConfig, createCoachPass, discountFor, paidIn, promoOff, totalOff } from "./coachpass.ts";
 import { startPg } from "./pgtest.ts";
 
 let failed = 0;
@@ -18,7 +18,7 @@ const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
 const pad = (a: string) => `0x${a.slice(2).padStart(64, "0")}`;
 const TX = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
 const DAY = 86_400_000;
-const cfg = coachConfig({ COACH_PAY_TO: addr(0xfee) });
+const cfg = coachConfig({ COACH_PAY_TO: addr(0xfee), COACH_PROMO_OFF: "0" });   // the list prices; the offer is checked below
 const xfer = (token: "USDG" | "FLYAI", from: string, to: string, units: bigint) => ({ status: "0x1", logs: [{ address: TOKENS[token].address,
   topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad(from), pad(to)], data: `0x${units.toString(16)}` }] });
 const usdg = (d: number) => BigInt(Math.round(d * 1e6));
@@ -27,6 +27,12 @@ const flyai = (n: number) => BigInt(Math.round(n)) * 10n ** 18n;
 // pure parts
 check("config defaults", cfg.passUsd === 5 && cfg.passHours === 30 && cfg.topupUsd === 2 && cfg.topupHours === 15 && cfg.payTo === addr(0xfee));
 check("discount tiers", discountFor(cfg, 0) === 0 && discountFor(cfg, 100_000) === 10 && discountFor(cfg, 2_000_000) === 25 && discountFor(cfg, 9e6) === 40);
+// the Christmas 2026 offer (12-11): 20% until the end of Dec 26 TRT, stacking with the staker discount, then gone by itself
+const xmas = coachConfig({ COACH_PAY_TO: addr(0xfee) });
+check("offer on Dec 26 late evening", promoOff(xmas, Date.parse("2026-12-26T23:59:00+03:00")) === 20 && promoOff(xmas, Date.parse("2026-12-11T12:00:00+03:00")) === 20);
+check("offer gone on Dec 27", promoOff(xmas, Date.parse("2026-12-27T00:00:00+03:00")) === 0 && promoOff(cfg, Date.parse("2026-12-20T00:00:00Z")) === 0);
+check("offer stacks with the staker discount", totalOff(25, 20) === 40 && totalOff(0, 20) === 20 && totalOff(40, 20) === 52 && totalOff(10, 0) === 10);
+check("offer can be ended early", promoOff(coachConfig({ COACH_PAY_TO: addr(0xfee), COACH_PROMO_OFF: "0" }), Date.parse("2026-12-20T00:00:00Z")) === 0);
 check("paidIn sums one sender's transfers to pay-to only", (() => {
   const r = { status: "0x1", logs: [...xfer("USDG", addr(1), addr(0xfee), usdg(2)).logs, ...xfer("USDG", addr(1), addr(0xfee), usdg(3)).logs,
     ...xfer("USDG", addr(1), addr(0xbad), usdg(9)).logs] };
