@@ -74,6 +74,12 @@ def test_check_log():
     assert next(c for c in check_log(with_v, on_chain=False)["checks"] if c["id"] == "proof:validated")["ok"] is True
     assert fails(tamper(with_v, "signature")) == "signature,proof:validated"
 
+    # A published log is untrusted input: trades that isn't a list of lines
+    # fails the message and lines checks, not check_log.
+    for trades in (None, [123], "abc", 123):
+        assert {"message", "lines"} <= set(fails({**fx, "trades": trades}).split(","))
+    assert {"message", "lines"} <= set(fails({k: v for k, v in fx.items() if k != "trades"}).split(","))
+
 
 def test_keygen_force_tightens_an_existing_key_files_permissions():
     if os.name != "posix":

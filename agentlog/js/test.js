@@ -42,5 +42,10 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// A published log is untrusted input: trades that isn't a list of lines fails message/lines, not checkLog.
+for (const trades of [undefined, null, [123], "abc", 123]) {
+  const f = (await fails({ ...fx, trades })).split(",");
+  check("malformed trades fails the message and lines checks, not checkLog", f.includes("message") && f.includes("lines"));
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

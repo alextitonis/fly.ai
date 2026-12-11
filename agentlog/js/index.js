@@ -156,12 +156,16 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   let sigOk = false;
   try { sigOk = ml_dsa65.verify(unhex(log.signature), utf8(log.message), unhex(log.public_key)); } catch { /* malformed */ }
   add("signature", sigOk, sigOk ? "ML-DSA-65 signature verifies with the published key" : "the signature does not match this message and key");
-  const canonical = isFly ? flyMessage(log.fly, log.day, log.trades.length, log.root) : dayMessage(log.agent, log.day, log.trades.length, log.root);
-  add("message", log.message === canonical, log.message === canonical
+  // A published log is untrusted: trades that isn't a list of trade lines fails the message and lines checks,
+  // it doesn't crash checkLog and lose every other check's answer. Same as the Python package's check_log.
+  const tradesOk = Array.isArray(log.trades) && log.trades.every((t) => typeof t === "string");
+  const canonical = tradesOk ? (isFly ? flyMessage(log.fly, log.day, log.trades.length, log.root) : dayMessage(log.agent, log.day, log.trades.length, log.root)) : null;
+  add("message", tradesOk && log.message === canonical, tradesOk && log.message === canonical
     ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
-  const computed = merkleRoot(log.trades);
-  add("lines", computed === log.root, computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
+  const computed = tradesOk ? merkleRoot(log.trades) : null;
+  add("lines", tradesOk && computed === log.root, tradesOk && computed === log.root ? "the trade lines hash to the signed root"
+    : tradesOk ? `the trade lines hash to ${computed}, not the signed root` : "the trades aren't a list of trade lines");
   const leaf = leafOf(log.leaf_format, log.message, log.signature);
   const proofRoot = log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
   add("proof", log.day_root ? proofRoot === log.day_root : null,

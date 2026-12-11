@@ -251,13 +251,19 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     except Exception:
         sig_ok = False
     add("signature", sig_ok, "ML-DSA-65 signature verifies with the published key" if sig_ok else "the signature does not match this message and key")
-    n = len(log["trades"])
-    canonical = fly_message(log["fly"], log["day"], n, log["root"]) if is_fly else day_message(log["agent"], log["day"], n, log["root"])
+    # A published log is untrusted: trades that isn't a list of trade lines
+    # fails the message and lines checks, it doesn't crash check_log and lose
+    # every other check's answer. Same as the JavaScript package's checkLog.
+    trades = log.get("trades")
+    trades_ok = isinstance(trades, list) and all(isinstance(t, str) for t in trades)
+    n = len(trades) if trades_ok else 0
+    canonical = (fly_message(log["fly"], log["day"], n, log["root"]) if is_fly else day_message(log["agent"], log["day"], n, log["root"])) if trades_ok else None
     who = f"fly #{log['fly']}" if is_fly else f"agent {log['agent']}"
-    add("message", log["message"] == canonical, f"signed text names {who}, {log['day']}, {n} trades and the root"
-        if log["message"] == canonical else "the signed text doesn't match this log's id, day, count or root")
-    computed = merkle_root(log["trades"])
-    add("lines", computed == log["root"], "the trade lines hash to the signed root" if computed == log["root"] else f"the trade lines hash to {computed}, not the signed root")
+    add("message", trades_ok and log["message"] == canonical, f"signed text names {who}, {log['day']}, {n} trades and the root"
+        if trades_ok and log["message"] == canonical else "the signed text doesn't match this log's id, day, count or root")
+    computed = merkle_root(trades) if trades_ok else None
+    add("lines", trades_ok and computed == log["root"], "the trade lines hash to the signed root" if trades_ok and computed == log["root"]
+        else f"the trade lines hash to {computed}, not the signed root" if trades_ok else "the trades aren't a list of trade lines")
     day_root = log.get("day_root")
     proof_root = root_from_proof(leaf_of(log.get("leaf_format"), log["message"], log["signature"]), log["proof"]) if day_root and isinstance(log.get("proof"), list) else None
     add("proof", (proof_root == day_root) if day_root else None, "the day's root isn't made yet" if not day_root else
