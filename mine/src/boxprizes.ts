@@ -137,6 +137,22 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
     return n;
   }
 
+  /** Multi-copy tokens (ERC-1155, e.g. Lost Pixel City V1 #14 x2, 12-11): asked once per collection. */
+  const is1155 = new Map<string, boolean>();
+  async function multiCopy(chain: string, collection: string): Promise<boolean> {
+    const k = `${chain}:${collection.toLowerCase()}`;
+    if (!is1155.has(k)) {
+      const r = await d.chains[chain]("eth_call", [{ to: collection, data: `0x${sel("supportsInterface(bytes4)")}${"d9b67a26".padEnd(64, "0")}` }, "latest"])
+        .catch(() => "0x");
+      is1155.set(k, typeof r === "string" && r.length >= 66 && BigInt(r) === 1n);
+    }
+    return is1155.get(k)!;
+  }
+  const balanceOf1155 = async (chain: string, collection: string, who: string, id: string): Promise<bigint> => {
+    const r = await d.chains[chain]("eth_call", [{ to: collection, data: `0x${sel("balanceOf(address,uint256)")}${word(who)}${word(BigInt(id))}` }, "latest"]);
+    return typeof r === "string" && r.length >= 66 ? BigInt(r) : 0n;
+  };
+
   const ownerOf = async (chain: string, collection: string, id: string): Promise<string | null> => {
     const r = await d.chains[chain]("eth_call", [{ to: collection, data: `0x${sel("ownerOf(uint256)")}${word(BigInt(id))}` }, "latest"]);
     return typeof r === "string" && r.length >= 66 ? `0x${r.slice(-40)}`.toLowerCase() : null;
@@ -155,6 +171,11 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
     for (const it of stuck) {
       const s = d.senders[it.chain];
       if (!s) continue;
+      if (await multiCopy(it.chain, it.collection)) {
+        const got = await balanceOf1155(it.chain, it.collection, it.recipient!, it.token_id).catch(() => 0n);
+        await d.pg.run(`update mine.box_prize_items set status = ?, updated_at = now() where id = ?`, got > 0n ? "sent" : "pending", it.id);
+        continue;
+      }
       const owner = await ownerOf(it.chain, it.collection, it.token_id).catch(() => null);
       if (owner === it.recipient) await d.pg.run(`update mine.box_prize_items set status = 'sent', updated_at = now() where id = ?`, it.id);
       else if (owner === s.address.toLowerCase()) await d.pg.run(`update mine.box_prize_items set status = 'pending', updated_at = now() where id = ?`, it.id);
@@ -165,11 +186,20 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
       if (!s || !d.chains[it.chain]) continue;          // that chain's sender isn't set up: waits
       const fail = (why: string) => d.pg.run(`update mine.box_prize_items set status = 'failed', error = ?, updated_at = now() where id = ?`, why, it.id);
       if (!(await plainWallet(it.chain, it.recipient!).catch(() => true))) { await fail("the holder is a contract on this chain"); continue; }
-      const owner = await ownerOf(it.chain, it.collection, it.token_id).catch(() => null);
-      if (owner !== s.address.toLowerCase()) { await fail(`the prize wallet doesn't hold it (owner ${owner})`); continue; }
+      const copies = await multiCopy(it.chain, it.collection);
+      if (copies) {
+        const have = await balanceOf1155(it.chain, it.collection, s.address, it.token_id).catch(() => 0n);
+        if (have < 1n) { await fail("the prize wallet holds no copy of it"); continue; }
+      } else {
+        const owner = await ownerOf(it.chain, it.collection, it.token_id).catch(() => null);
+        if (owner !== s.address.toLowerCase()) { await fail(`the prize wallet doesn't hold it (owner ${owner})`); continue; }
+      }
       const claimed = await d.pg.run(`update mine.box_prize_items set status = 'sending', updated_at = now() where id = ? and status = 'pending'`, it.id);
       if (!claimed) continue;
-      const data = `0x${sel("transferFrom(address,address,uint256)")}${word(s.address)}${word(it.recipient!)}${word(BigInt(it.token_id))}`;
+      // one copy of a multi-copy token: safeTransferFrom(from, to, id, 1, "")
+      const data = copies
+        ? `0x${sel("safeTransferFrom(address,address,uint256,uint256,bytes)")}${word(s.address)}${word(it.recipient!)}${word(BigInt(it.token_id))}${word(1n)}${word(160n)}${word(0n)}`
+        : `0x${sel("transferFrom(address,address,uint256)")}${word(s.address)}${word(it.recipient!)}${word(BigInt(it.token_id))}`;
       try {
         const tx = await s.send(it.collection, data);
         await d.pg.run(`update mine.box_prize_items set status = 'sent', tx = ?, error = null, updated_at = now() where id = ?`, tx, it.id);
