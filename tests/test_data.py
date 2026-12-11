@@ -64,3 +64,31 @@ def test_download_survives_another_download_publishing_first(tmp_path, monkeypat
 
     assert (target / "brain.npz").read_bytes() == good
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_download_failure_on_second_file_leaves_the_old_pair(tmp_path, monkeypatch):
+    import pytest
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "brain.npz").write_bytes(b"new brain")
+    (source / "weights.npz").write_bytes(b"corrupt weights")
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "brain.npz").write_bytes(b"old brain")
+    (target / "weights.npz").write_bytes(b"old weights")
+    monkeypatch.setattr(
+        data_mod,
+        "FILES",
+        {
+            "brain.npz": hashlib.sha256(b"new brain").hexdigest(),
+            "weights.npz": hashlib.sha256(b"new weights").hexdigest(),
+        },
+    )
+
+    with pytest.raises(RuntimeError, match="wrong checksum"):
+        data_mod.download(target, url=source.as_uri(), force=True)
+
+    assert (target / "brain.npz").read_bytes() == b"old brain"
+    assert (target / "weights.npz").read_bytes() == b"old weights"
+    assert sorted(p.name for p in target.iterdir()) == ["brain.npz", "weights.npz"]
