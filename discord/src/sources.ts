@@ -75,9 +75,13 @@ export function historyOf(rows: number[][], now = Date.now()): PriceHistory | nu
   // token that stopped trading shows as dried up (from #399)
   const at = (d: number) => (now - d * DAY) / 1000;
   const ago30 = [...days].reverse().find((r) => r[0]! <= at(30));
+  // a close far older than the 30-day mark (a long stretch with no trades) is no 30-day baseline:
+  // the card would call a 90-day move "in 30 days". A week of grace covers quiet days around the
+  // mark, the same allowance volBefore makes below.
+  const baseline30 = ago30 && ago30[0]! >= at(37) ? ago30 : undefined;
   const sum = (from: number, to: number) => days.filter((r) => r[0]! > at(from) && r[0]! <= at(to)).reduce((s, r) => s + (r[5] ?? 0), 0);
   return { days: Math.max(1, Math.round((now / 1000 - days[0]![0]!) * 1000 / DAY)), peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY),
-    fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
+    fromPeak: last[4]! / top[4]! - 1, change30d: baseline30 ? last[4]! / baseline30[4]! - 1 : null,
     vol7: sum(7, 0) / 7, volBefore: days[0]![0]! <= at(37) ? sum(37, 7) / 30 : null };
 }
 
