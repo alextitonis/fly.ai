@@ -127,9 +127,16 @@ def main(argv: list[str]) -> int:
         rec = {**r, "tx": {**r["tx"], "value": str(r["tx"]["value"])}}   # same shape as the JS file
         rec["nextKey"] = rec.pop("next_key")
         allp[pkey(owner, r["index"])] = rec
-        fd = os.open(pending_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        if hasattr(os, "fchmod"):   # the mode above only applies to a new file; an existing one keeps its old permissions
-            os.fchmod(fd, 0o600)
+        # open WITHOUT truncating and tighten first: the mode only applies to a new file, and if fchmod
+        # fails the kept calls already in the file must survive (they are the only copy of those signatures)
+        fd = os.open(pending_file, os.O_WRONLY | os.O_CREAT, 0o600)
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            os.ftruncate(fd, 0)
+        except BaseException:
+            os.close(fd)
+            raise
         with os.fdopen(fd, "w", encoding="utf-8") as fh:            # kept BEFORE it is shown, so it can't be lost
             fh.write(json.dumps(allp, indent=2) + "\n")
         show(f"Signed with key #{r['index'] + 1} (kept in {pending_file})", r["tx"], None if r["kind"] == "cancelRecovery" else owner)

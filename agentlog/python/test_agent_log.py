@@ -110,6 +110,46 @@ def test_vault_pending_tightens_an_existing_pending_files_permissions():
         vault_cli.Vault = real_vault
 
 
+def test_vault_pending_fchmod_failure_keeps_existing_calls():
+    # tightening must happen before truncation: if fchmod fails, the kept signed calls
+    # already in the pending file are the only copy and must not be destroyed
+    if os.name != "posix" or not hasattr(os, "fchmod"):
+        return
+    import tempfile
+    from flyai_agent_log import vault_cli
+
+    class FakeVault:
+        def __init__(self, **kw):
+            pass
+
+        def account(self, owner):
+            return {"key": "0x" + "11" * 32, "index": 0}
+
+        def prepare_cancel_recovery(self, phrase, owner):
+            return {"kind": "cancelRecovery", "owner": owner, "index": 0, "key": "0x" + "11" * 32,
+                    "deadline": 9999999999, "next_key": "0x" + "22" * 32,
+                    "tx": {"to": vault_cli.VAULT, "data": "0xdeadbeef", "value": 0}}
+
+    def failing_fchmod(fd, mode):
+        raise OSError("cannot chmod")
+
+    real_vault, real_fchmod = vault_cli.Vault, os.fchmod
+    vault_cli.Vault, os.fchmod = FakeVault, failing_fchmod
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            pending = pathlib.Path(d) / "vault-pending.json"
+            phrase = pathlib.Path(d) / "vault-phrase.txt"
+            kept = '{"other:0x' + "bb" * 20 + ':0": {"kind": "withdraw", "tx": {"data": "0xkept"}}}\n'
+            pending.write_text(kept)
+            os.chmod(pending, 0o644)
+            phrase.write_text("abandon " * 23 + "art\n")
+            assert vault_cli.main(["cancel", "--owner", "0x" + "aa" * 20, "--phrase-file", str(phrase),
+                                   "--pending", str(pending)]) == 2
+            assert pending.read_text() == kept
+    finally:
+        vault_cli.Vault, os.fchmod = real_vault, real_fchmod
+
+
 def test_keygen_force_tightens_an_existing_key_files_permissions():
     if os.name != "posix":
         return
@@ -129,5 +169,6 @@ if __name__ == "__main__":
     test_small_numbers_written_as_javascript()
     test_check_log()
     test_vault_pending_tightens_an_existing_pending_files_permissions()
+    test_vault_pending_fchmod_failure_keeps_existing_calls()
     test_keygen_force_tightens_an_existing_key_files_permissions()
     print("all ok")

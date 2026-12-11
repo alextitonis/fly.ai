@@ -16,7 +16,7 @@
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, constants, existsSync, fchmodSync, ftruncateSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
@@ -88,9 +88,15 @@ export async function runVault(argv) {
     const p = await prepare();
     all[pendingKey(owner, p.index)] = JSON.parse(json(p));
     // the mode only applies to a new file: an existing pending file keeps its old permissions, so tighten
-    // it before the signed call goes in; kept BEFORE it is shown, so it can't be lost
-    const fd = openSync(pendingFile, "w", 0o600);
-    try { fchmodSync(fd, 0o600); writeSync(fd, json(all) + "\n"); } finally { closeSync(fd); }
+    // it before the signed call goes in; kept BEFORE it is shown, so it can't be lost. Open WITHOUT
+    // truncating and fchmod first: if tightening fails, the kept calls already in the file survive.
+    const fd = openSync(pendingFile, constants.O_WRONLY | constants.O_CREAT, 0o600);
+    try {
+      fchmodSync(fd, 0o600);
+      ftruncateSync(fd, 0);
+      const buf = Buffer.from(json(all) + "\n");
+      for (let off = 0; off < buf.length;) off += writeSync(fd, buf, off, buf.length - off);
+    } finally { closeSync(fd); }
     print(`Signed with key #${p.index + 1n} (kept in ${pendingFile})`, p.tx, p.kind === "cancelRecovery" ? null : owner);
   };
 
