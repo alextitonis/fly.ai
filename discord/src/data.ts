@@ -28,6 +28,8 @@ async function getJSON<T>(url: string): Promise<T> {
 export type Pair = {
   url: string;
   dexId: string;
+  chainId?: string;
+  baseToken?: { address: string; symbol: string };
   priceUsd?: string;
   priceChange?: { h1?: number; h6?: number; h24?: number };
   volume?: { h24?: number };
@@ -37,7 +39,10 @@ export type Pair = {
 
 export async function flyaiPair(): Promise<Pair | null> {
   const d = await getJSON<{ pairs: Pair[] | null }>(`https://api.dexscreener.com/latest/dex/tokens/${FLYAI}`);
-  const pairs = [...(d.pairs ?? [])].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
+  // the endpoint also lists pools where $FLYAI is the quote token (priceUsd is then the other token's price) and
+  // same-address tokens on other chains: only $FLYAI's own Robinhood pools quote $FLYAI (as research.ts filters)
+  const pairs = (d.pairs ?? []).filter((p) => p.chainId === "robinhood" && p.baseToken?.address?.toLowerCase() === FLYAI.toLowerCase())
+    .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
   return pairs[0] ?? null;
 }
 
