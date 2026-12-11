@@ -146,4 +146,21 @@ setLang("en");
   assert.equal(moneyMoves(next.last, next.lastKeys, withDraw, true).reactions.length, 0);
 }
 
+// an empty/truncated log poll must not forget the keys at `last`: when the full log returns,
+// the move already told at that timestamp must not be told again (readFlies keeps its keys too)
+{
+  const log = [{ at: 100, type: "move", kind: "deposit", usd: 20 }];
+  const first = moneyMoves(null, undefined, log, true);
+  const empty = moneyMoves(first.last, first.lastKeys, [], true);
+  assert.equal(empty.reactions.length, 0);
+  assert.equal(empty.last, 100);
+  assert.deepEqual(empty.lastKeys, first.lastKeys);
+  assert.equal(moneyMoves(empty.last, empty.lastKeys, log, true).reactions.length, 0);
+  // a genuinely new move at the same timestamp after the empty poll is still told, once
+  const withDraw = [...log, { at: 100, type: "move", kind: "withdraw", usd: 5 }];
+  const next = moneyMoves(empty.last, empty.lastKeys, withDraw, true);
+  assert.deepEqual(next.reactions.map((r) => r.text), ["money out: $5.00"]);
+  assert.equal(moneyMoves(next.last, next.lastKeys, withDraw, true).reactions.length, 0);
+}
+
 console.log("all passed");
