@@ -63,3 +63,10 @@ export function exitRule(cfg: Config, p: Position, value: number, now: number, s
   if (now - p.openedAt >= cfg.maxHoldMin * 60_000) return { part: 1, why: `max hold ${cfg.maxHoldMin} min` };
   return null;
 }
+
+/** Tokens to sell for an exit share: a full exit sells this position's tokens, never the
+ * helper's whole balance of the token (another position may hold the same token). */
+export function sellTokens(part: number, tokens: bigint): bigint {
+  return part >= 1 ? tokens : (tokens * BigInt(Math.round(part * 10_000))) / 10_000n;
+}
+
