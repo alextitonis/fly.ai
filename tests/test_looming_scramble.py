@@ -76,3 +76,31 @@ def test_apply_scramble_reaches_a_cuda_brain(make_brain, monkeypatch):
     expected = sp.csc_matrix((brain.weights, brain.indices, brain.indptr),
                              shape=(brain.n, brain.n)).tocsr()
     np.testing.assert_array_equal(captured["W"].toarray(), expected.toarray())
+
+
+def test_paired_deltas_csv_reproduces_notebook_p_values():
+    # paired_deltas.csv must carry full float precision: the deltas are rational
+    # multiples, so the exact sign-flip enumeration has exact ties that a
+    # 10-significant-digit rounding breaks (intact dLC4 R read p=0.98083 from
+    # the rounded CSV instead of the notebook's 1.0).
+    import csv
+
+    def exact_p(diffs):
+        diffs = np.asarray(diffs, float)
+        observed = abs(diffs.mean())
+        if observed <= 1e-15:
+            return 1.0
+        idx = np.arange(1 << len(diffs), dtype=np.uint32)[:, None]
+        signs = np.where((idx >> np.arange(len(diffs), dtype=np.uint32)) & 1, 1.0, -1.0)
+        return float(np.mean(np.abs(signs @ diffs / len(diffs)) >= observed - 1e-12))
+
+    rows = list(csv.DictReader(open(NOTEBOOKS_DIR / "looming_escape" / "paired_deltas.csv", encoding="utf-8")))
+    for conn, outcome, expected in [
+        ("intact", "ΔLC4 R", 1.0),
+        ("scrambled", "ΔLC4 R", 3868 / 65536),
+        ("intact_minus_scrambled", "ΔLPLC2 R", 608 / 65536),
+    ]:
+        diffs = [float(r["paired_expand_minus_blank"]) for r in rows
+                 if r["connectome"] == conn and r["outcome"] == outcome]
+        assert len(diffs) == 16
+        assert exact_p(diffs) == expected
