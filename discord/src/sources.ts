@@ -204,20 +204,23 @@ const tickerOf = (sym: string) => sym.slice(sym.indexOf(":") + 1).split(".")[0]!
 
 /** What the desk's alpha feeds say about this token: FOMO's tokens are Robinhood's (scout.ts keys them so) and a found
  *  token's symbol names its chain (alpha.ts), so the same address on another chain is a different token. */
+// EVM hex addresses compare case-insensitively; Solana base58 addresses are case-sensitive, so a case-only
+// difference there is a different token.
+const sameAddress = (chain: string, a: string, b: string) => chain === "solana" ? a === b : a.toLowerCase() === b.toLowerCase();
+
 export function alphaOn(chain: string, ca: string, alpha: Desk["alpha"]): { topTraders: Ours["topTraders"]; found: boolean } {
-  const target = ca.toLowerCase();
-  const f = chain === "robinhood" ? alpha?.fomo?.tokens?.find((t) => t.token.toLowerCase() === target) : undefined;
+  const f = chain === "robinhood" ? alpha?.fomo?.tokens?.find((t) => sameAddress(chain, t.token, ca)) : undefined;
   return { topTraders: f ? { buyers: f.buyers_6h ?? 0, sellers: f.sellers_6h ?? 0, buyUsd: f.buy_usd_6h ?? 0, sellUsd: f.sell_usd_6h ?? 0 } : null,
-    found: !!alpha?.found?.some((x) => x.token.toLowerCase() === target && CHAIN_OF[x.symbol.includes(":") ? x.symbol.slice(0, x.symbol.indexOf(":")) : ""] === chain) };
+    found: !!alpha?.found?.some((x) => sameAddress(chain, x.token, ca) && CHAIN_OF[x.symbol.includes(":") ? x.symbol.slice(0, x.symbol.indexOf(":")) : ""] === chain) };
 }
 
 /** The desk's and the top wallets' dealings in one token, from their public logs: a matching ticker counts only if its contract is this one. */
 export async function oursOn(chain: string, ca: string, symbol: string, wallets = 5): Promise<Ours | null> {
-  const target = ca.toLowerCase(), want = symbol.toUpperCase();
+  const want = symbol.toUpperCase();
   const memo = new Map<string, Promise<boolean>>();
   const same = (sym: string) => {
     if (tickerOf(sym) !== want || CHAIN_OF[sym.includes(":") ? sym.slice(0, sym.indexOf(":")) : ""] !== chain) return Promise.resolve(false);
-    if (!memo.has(sym)) memo.set(sym, contractOf(sym).then((c) => c?.toLowerCase() === target));
+    if (!memo.has(sym)) memo.set(sym, contractOf(sym).then((c) => c != null && sameAddress(chain, c, ca)));
     return memo.get(sym)!;
   };
   const out: Ours = { deskHolds: false, deskBuys: 0, deskSells: 0, walletBuys: 0, walletSells: 0, walletPnl: null, refused: null, topTraders: null, found: false };

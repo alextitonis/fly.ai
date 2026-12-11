@@ -18,4 +18,9 @@ assert.equal(alphaOn("base", CA, alpha).found, true);
 assert.equal(alphaOn("robinhood", CA.toUpperCase().replace("0X", "0x"), { found: [{ at: 0, symbol: "BAZ", token: CA }] }).found, true);
 assert.deepEqual(alphaOn("base", CA, undefined), { topTraders: null, found: false });
 
+// Solana base58 addresses are case-sensitive: a case-only difference is a different token, not a found one.
+const SOL = "So11111111111111111111111111111111111111112";
+assert.equal(alphaOn("solana", SOL, { found: [{ at: 0, symbol: "solana:SOL", token: SOL.toLowerCase() }] }).found, false);
+assert.equal(alphaOn("solana", SOL, { found: [{ at: 0, symbol: "solana:SOL", token: SOL }] }).found, true);
+
 console.log("sources.test.ts: all passed");
