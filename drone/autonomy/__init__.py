@@ -12,4 +12,5 @@
     mission.py     the state machine that ties it together
     sim_backend.py the simulator's implementations: the worked example for real hardware
     run_sim.py     one simulated patrol, scored against the sim's truth
+    blink.py       dock blink code and the forward-camera reader (same bearing and depression as beacon.py)
 """
