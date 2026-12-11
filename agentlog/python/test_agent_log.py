@@ -74,6 +74,14 @@ def test_check_log():
     assert next(c for c in check_log(with_v, on_chain=False)["checks"] if c["id"] == "proof:validated")["ok"] is True
     assert fails(tamper(with_v, "signature")) == "signature,proof:validated"
 
+    # A published log is untrusted input: a malformed proof is a failed proof
+    # check, not a crash that loses every other check's answer.
+    for proof in ([{"hash": "0xzz", "left": True}], [{"hash": "0x" + "ab" * 32}], ["nope"]):
+        assert "proof" in fails({**fx, "proof": proof}).split(",")
+    bad_v = {**fx, "validated": {"leaf_format": "pq-leaf-v2", "root": "0x" + "11" * 32,
+                                  "proof": [{"hash": "nope", "left": False}]}}
+    assert "proof:validated" in fails(bad_v).split(",")
+
 
 def test_keygen_force_tightens_an_existing_key_files_permissions():
     if os.name != "posix":

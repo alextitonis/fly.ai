@@ -259,7 +259,16 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     computed = merkle_root(log["trades"])
     add("lines", computed == log["root"], "the trade lines hash to the signed root" if computed == log["root"] else f"the trade lines hash to {computed}, not the signed root")
     day_root = log.get("day_root")
-    proof_root = root_from_proof(leaf_of(log.get("leaf_format"), log["message"], log["signature"]), log["proof"]) if day_root and isinstance(log.get("proof"), list) else None
+
+    def proof_root_of(fmt, proof):
+        # A published log is untrusted: a malformed proof (bad hex, a step
+        # missing its side) is a proof that leads nowhere, not a crash.
+        try:
+            return root_from_proof(leaf_of(fmt, log["message"], log["signature"]), proof)
+        except Exception:
+            return None
+
+    proof_root = proof_root_of(log.get("leaf_format"), log["proof"]) if day_root and isinstance(log.get("proof"), list) else None
     add("proof", (proof_root == day_root) if day_root else None, "the day's root isn't made yet" if not day_root else
         "the Merkle proof leads from this log to the day's root" if proof_root == day_root else "the proof doesn't lead to the day's root")
     v = log.get("validation") or {}
@@ -271,7 +280,7 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     vd = log.get("validated")
     v_root = vd.get("root") if vd else day_root
     if vd:
-        v_proof = (root_from_proof(leaf_of(vd.get("leaf_format"), log["message"], log["signature"]), vd["proof"]) == vd["root"]
+        v_proof = (proof_root_of(vd.get("leaf_format"), vd["proof"]) == vd["root"]
                    if vd.get("root") and isinstance(vd.get("proof"), list) else None)
     else:
         v_proof = proof_root == day_root
