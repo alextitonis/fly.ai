@@ -2,7 +2,7 @@
 // maybe past activity"): its pools and price history (GeckoTerminal), who made it and what else they launched (GeckoTerminal + the
 // Pons factory's logs), paid promotion (DexScreener), how old its site is (RDAP), its code (GitHub), its CoinGecko page, and what
 // our own desk and wallets did with it. All free and all optional: whatever fails is left out, and never counts for or against it.
-import { board, contractOf, desk, flyLog, type LogTrade } from "./data.ts";
+import { board, contractOf, desk, flyLog, type Desk, type LogTrade } from "./data.ts";
 import { call } from "./screen.ts";
 
 const GT = "https://api.geckoterminal.com/api/v2/networks";
@@ -199,8 +199,17 @@ export async function coinOf(id: string): Promise<Coin> {
 
 export type Ours = { deskHolds: boolean; deskBuys: number; deskSells: number; walletBuys: number; walletSells: number; walletPnl: number | null; refused: string | null; topTraders: { buyers: number; sellers: number; buyUsd: number; sellUsd: number } | null; found: boolean };
 
-const CHAIN_OF: Record<string, string> = { "": "robinhood", base: "base", bsc: "bsc", arbitrum: "arbitrum" };
+const CHAIN_OF: Record<string, string> = { "": "robinhood", base: "base", bsc: "bsc", arbitrum: "arbitrum", solana: "solana" };
 const tickerOf = (sym: string) => sym.slice(sym.indexOf(":") + 1).split(".")[0]!.toUpperCase();
+
+/** What the desk's alpha feeds say about this token: FOMO's tokens are Robinhood's (scout.ts keys them so) and a found
+ *  token's symbol names its chain (alpha.ts), so the same address on another chain is a different token. */
+export function alphaOn(chain: string, ca: string, alpha: Desk["alpha"]): { topTraders: Ours["topTraders"]; found: boolean } {
+  const target = ca.toLowerCase();
+  const f = chain === "robinhood" ? alpha?.fomo?.tokens?.find((t) => t.token.toLowerCase() === target) : undefined;
+  return { topTraders: f ? { buyers: f.buyers_6h ?? 0, sellers: f.sellers_6h ?? 0, buyUsd: f.buy_usd_6h ?? 0, sellUsd: f.sell_usd_6h ?? 0 } : null,
+    found: !!alpha?.found?.some((x) => x.token.toLowerCase() === target && CHAIN_OF[x.symbol.includes(":") ? x.symbol.slice(0, x.symbol.indexOf(":")) : ""] === chain) };
+}
 
 /** The desk's and the top wallets' dealings in one token, from their public logs: a matching ticker counts only if its contract is this one. */
 export async function oursOn(chain: string, ca: string, symbol: string, wallets = 5): Promise<Ours | null> {
@@ -216,9 +225,9 @@ export async function oursOn(chain: string, ca: string, symbol: string, wallets 
   if (d) {
     for (const book of Object.values(d.positions ?? {})) for (const r of book.rows ?? []) if (await same(r.symbol)) out.deskHolds = true;
     for (const t of d.recent_trades ?? []) if (await same(t.symbol)) { if (t.side === "buy") out.deskBuys++; else out.deskSells++; }
-    const f = d.alpha?.fomo?.tokens?.find((t) => t.token.toLowerCase() === target);
-    if (f) out.topTraders = { buyers: f.buyers_6h ?? 0, sellers: f.sellers_6h ?? 0, buyUsd: f.buy_usd_6h ?? 0, sellUsd: f.sell_usd_6h ?? 0 };
-    out.found = !!d.alpha?.found?.some((x) => x.token.toLowerCase() === target);
+    const a = alphaOn(chain, ca, d.alpha);
+    out.topTraders = a.topTraders;
+    out.found = a.found;
   }
   const top = (await board().catch(() => null))?.d7?.flatMap((w) => w.flies).slice(0, wallets) ?? [];
   const logs = await Promise.all(top.map((fly) => flyLog(fly).catch(() => null)));
