@@ -96,7 +96,7 @@ class FlyBrain:
     tonic = 0.14            # calibrated at dt = 0.020; rescaled for other steps (see __init__)
     noise_hz = 1.2
     noise_amp = 0.22
-    eye_gain = 0.62
+    eye_gain = 0.62         # calibrated at dt = 0.020; rescaled for other steps (see __init__)
 
     def __init__(self, data: Path | str | None = None, seed: int = 64, device: str | None = None, batch: int = 1,
                  dt: float | None = None, sensory_input: bool = True, refractory: float = 0.0,
@@ -104,8 +104,9 @@ class FlyBrain:
         """data: folder with brain.npz and weights.npz (default $FLY_DATA, else ~/fly-data).
         If they aren't there, the prebuilt brain is downloaded into it first (~260 MB, once).
 
-        dt: step length in seconds (default 0.020). tonic is rescaled so a silent
-        neuron settles at the same voltage as in the calibrated 20 ms model.
+        dt: step length in seconds (default 0.020). tonic and the eye input are
+        rescaled so a silent neuron, and a photoreceptor under constant drive,
+        settle at the same voltage as in the calibrated 20 ms model.
 
         sensory_input: False removes every synapse onto sensory neurons (any superclass
         containing "sensory"), so they fire only from noise and what you inject. With
@@ -132,7 +133,9 @@ class FlyBrain:
         self.batch = int(batch)
         if dt is not None:
             self.dt = float(dt)
-        self.tonic = type(self).tonic * (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
+        scale = (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
+        self.tonic = type(self).tonic * scale
+        self.eye_gain = type(self).eye_gain * scale
         self.refractory_steps = int(round(refractory / self.dt))
         self.sensory_input = sensory_input
         data = ensure_data(data)
