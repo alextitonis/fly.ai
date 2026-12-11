@@ -53,6 +53,7 @@ import { createReferrals } from "./referrals.ts";
 import { createAmbassadors } from "./ambassadors.ts";
 import { createActivations } from "./activations.ts";
 import { CHAINS as BOX_CHAINS, createBoxPrizes, rpcOn } from "./boxprizes.ts";
+import { createBoxKeeper } from "./boxkeeper.ts";
 import { createBounties } from "./bounties.ts";
 import { createTeam } from "./team.ts";
 import { createVaultRecord } from "./vaultrecord.ts";
@@ -4737,6 +4738,12 @@ const boxPrizes = /^0x[0-9a-fA-F]{40}$/.test(process.env.FLYBOXES ?? "")
   })()
   : null;
 if (USER && boxPrizes) boxPrizes.start();
+// Fly Boxes keeper (src/boxkeeper.ts, 2026-12-11): the opening's timed steps (close at the sale end, the draw's seeds)
+// from the box contract's keeper wallet, here rather than on the team's PC. Off without BOX_KEEPER_KEY.
+if (USER && /^0x[0-9a-fA-F]{40}$/.test(process.env.FLYBOXES ?? "") && process.env.BOX_KEEPER_KEY) {
+  createBoxKeeper({ rh: rpcOn(CLAIMS.rpc), boxes: process.env.FLYBOXES!,
+    sender: new Relayer(process.env.BOX_KEEPER_KEY, CLAIMS.rpc, "BOX_KEEPER_KEY") }).start();
+}
 // team reports (src/team.ts, 2026-11-11): allowlisted wallets post what they did on the hidden /team page
 // admin = the dev wallet only (the user, 11-11: "visible only to the dev wallet no other"); TEAM_ADMINS overrides
 const team = createTeam({
