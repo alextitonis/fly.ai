@@ -84,7 +84,7 @@ def _field(v) -> str:
         return ""
     if isinstance(v, bool):
         return "true" if v else "false"
-    if isinstance(v, float):
+    if isinstance(v, (float, Decimal)):
         if not math.isfinite(v):
             raise ValueError("numbers must be finite")
         if v == 0:
@@ -92,9 +92,11 @@ def _field(v) -> str:
         # JavaScript's String(v), not repr(v): repr switches to an exponent below 1e-4 and pads it
         # (1e-05, 1e-07), String stays decimal down to 1e-6 and then writes 1e-7. repr's digits are
         # the same shortest round-trip digits; only the layout differs (ECMA Number::toString).
-        d = Decimal(repr(abs(v))).normalize()
-        digits = "".join(str(x) for x in d.as_tuple().digits)
-        k, n = len(digits), d.as_tuple().exponent + len(digits)   # value = digits x 10^(n-k)
+        d = Decimal(repr(abs(v))) if isinstance(v, float) else abs(v)
+        raw = "".join(str(x) for x in d.as_tuple().digits)
+        digits = raw.rstrip("0") or "0"
+        exponent = d.as_tuple().exponent + len(raw) - len(digits)
+        k, n = len(digits), exponent + len(digits)   # value = digits x 10^(n-k)
         if k <= n <= 21:
             s = digits + "0" * (n - k)
         elif 0 < n <= 21:
