@@ -53,7 +53,7 @@ def test_small_numbers_written_as_javascript():
     for v, want in [(0.0001, "0.0001"), (0.00001, "0.00001"), (1e-6, "0.000001"), (1e-7, "1e-7"),
                     (1.23e-10, "1.23e-10"), (-0.00001, "-0.00001"), (10.0, "10"), (1e21, "1e+21")]:
         assert trade_line("t", "X", "buy", qty=v).split("|")[3] == want, v
-    for v, want in [(Decimal("10.0"), "10"), (Decimal("0.0000100"), "0.00001"), (Decimal("1E+2"), "100"), (Decimal("1E-7"), "1e-7"), (Decimal("-0.00001"), "-0.00001"), (Decimal("0.00"), "0")]:
+    for v, want in [(Decimal("10.0"), "10"), (Decimal("0.0000100"), "0.00001"), (Decimal("1E+2"), "100"), (Decimal("1E-7"), "1e-7"), (Decimal("-0.00001"), "-0.00001"), (Decimal("0.00"), "0"), (10**21, "1e+21"), (-(10**21), "-1e+21"), (10**20, "100000000000000000000")]:
         assert trade_line("t", "X", "buy", qty=v).split("|")[3] == want, v
 
 
