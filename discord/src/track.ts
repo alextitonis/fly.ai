@@ -46,14 +46,16 @@ export function tally(list: Row[], current: Map<string, { price: number | null; 
 }
 
 /** Today's numbers for everything logged, DexScreener a batch at a time. */
-async function currents(list: Row[]): Promise<Map<string, { price: number | null; liq: number }>> {
+export async function currents(list: Row[]): Promise<Map<string, { price: number | null; liq: number }>> {
   const out = new Map<string, { price: number | null; liq: number }>();
   const byChain = new Map<string, string[]>();
   for (const r of list) byChain.set(r.chain, [...new Set([...(byChain.get(r.chain) ?? []), r.ca])]);
   for (const [chain, cas] of byChain) {
     for (let i = 0; i < cas.length; i += DEX_BATCH) {
-      const pairs: any[] = await fetch(`https://api.dexscreener.com/tokens/v1/${chain}/${cas.slice(i, i + DEX_BATCH).join(",")}`, { signal: AbortSignal.timeout(20_000) })
-        .then((r) => (r.ok ? r.json() : [])).catch(() => []) as any[];
+      // a failed read throws: "no answer" is not "no pools", which tally() would count as every token dead (as launchesBy, #316)
+      const res = await fetch(`https://api.dexscreener.com/tokens/v1/${chain}/${cas.slice(i, i + DEX_BATCH).join(",")}`, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
+      const pairs: any[] = await res.json();
       const deepest = new Map<string, number>();
       for (const p of pairs) {
         const ca = String(p.baseToken?.address ?? "").toLowerCase(), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
