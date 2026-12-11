@@ -237,6 +237,18 @@ def _root_on_chain(contract: str, day: str, rpc: str) -> str:
     return "0x" + r["result"][2:66]
 
 
+def _is_trade_line(t) -> bool:
+    # A line decoded from published JSON can hold a lone surrogate ("\ud800"): a str, but not
+    # UTF-8-encodable, so merkle_root's .encode() would raise out of check_log.
+    if not isinstance(t, str):
+        return False
+    try:
+        t.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     """Checks a log step by step on this machine. Each check: {id, ok: True | False | None (not decided yet), detail};
     ok overall = no check failed. Same checks as the JavaScript package's checkLog."""
@@ -255,7 +267,7 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     # fails the message and lines checks, it doesn't crash check_log and lose
     # every other check's answer. Same as the JavaScript package's checkLog.
     trades = log.get("trades")
-    trades_ok = isinstance(trades, list) and all(isinstance(t, str) for t in trades)
+    trades_ok = isinstance(trades, list) and all(_is_trade_line(t) for t in trades)
     n = len(trades) if trades_ok else 0
     canonical = (fly_message(log["fly"], log["day"], n, log["root"]) if is_fly else day_message(log["agent"], log["day"], n, log["root"])) if trades_ok else None
     who = f"fly #{log['fly']}" if is_fly else f"agent {log['agent']}"

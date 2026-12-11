@@ -158,7 +158,10 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   add("signature", sigOk, sigOk ? "ML-DSA-65 signature verifies with the published key" : "the signature does not match this message and key");
   // A published log is untrusted: trades that isn't a list of trade lines fails the message and lines checks,
   // it doesn't crash checkLog and lose every other check's answer. Same as the Python package's check_log.
-  const tradesOk = Array.isArray(log.trades) && log.trades.every((t) => typeof t === "string");
+  // A line with a lone surrogate ("\ud800", as decoded from published JSON) isn't UTF-8 text: TextEncoder would
+  // silently hash U+FFFD in its place here, and the Python package's .encode() raises. Both refuse it as a line.
+  const tradesOk = Array.isArray(log.trades) && log.trades.every((t) => typeof t === "string"
+    && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(t));
   const canonical = tradesOk ? (isFly ? flyMessage(log.fly, log.day, log.trades.length, log.root) : dayMessage(log.agent, log.day, log.trades.length, log.root)) : null;
   add("message", tradesOk && log.message === canonical, tradesOk && log.message === canonical
     ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`

@@ -76,7 +76,7 @@ def test_check_log():
 
     # A published log is untrusted input: trades that isn't a list of lines
     # fails the message and lines checks, not check_log.
-    for trades in (None, [123], "abc", 123):
+    for trades in (None, [123], "abc", 123, ["\ud800"]):   # a lone surrogate: a str, but not UTF-8-encodable
         assert {"message", "lines"} <= set(fails({**fx, "trades": trades}).split(","))
     assert {"message", "lines"} <= set(fails({k: v for k, v in fx.items() if k != "trades"}).split(","))
 
