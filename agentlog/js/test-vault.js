@@ -1,6 +1,7 @@
 // npm test (part 2): the vault module against the contract's own vectors (flytrade/contracts/test/vectors, copied to
 // ../vault-vectors.json): one-time keys, signatures, digests and keyContext exactly as QuantumVault computes them.
 import { readFileSync } from "node:fs";
+import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
   LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
@@ -49,5 +50,11 @@ const p = newPhrase();
 check("newPhrase makes 24 valid words", p.split(" ").length === 24 && phraseValid(p));
 check("a changed word fails the checksum", !phraseValid(p.split(" ").map((x, i) => (i === 0 ? (x === "abandon" ? "ability" : "abandon") : x)).join(" ")));
 check("case and spaces don't matter", phraseValid("  " + p.toUpperCase().replace(/ /g, "   ") + " "));
+// the CLI refuses an amount it can't read exactly, instead of a different amount (1.2.3 read as 1, a bare --raw as 1 wei)
+check("vault CLI refuses --amount 1.2.3", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.2.3"])) === 2);
+check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FLYAI", "--amount", "."])) === 2);
+check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
+check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

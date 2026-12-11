@@ -88,10 +88,36 @@ def test_keygen_force_tightens_an_existing_key_files_permissions():
         assert stat.S_IMODE(key.stat().st_mode) == 0o600
 
 
+def test_sign_day_uses_the_utc_day_of_an_aware_datetime():
+    from datetime import date, datetime, timedelta, timezone
+    k = generate_key()
+    lines = [trade_line("2026-12-02T18:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x")]
+    day = lambda d: sign_day(7, d, lines, k["secretKey"])["day"]
+    assert day(datetime(2026, 12, 3, 1, 30, tzinfo=timezone(timedelta(hours=7)))) == "2026-12-02"
+    assert day(datetime(2026, 12, 2, 20, 30, tzinfo=timezone(timedelta(hours=-5)))) == "2026-12-03"
+    assert day(datetime(2026, 12, 3, 1, 30)) == "2026-12-03"
+    assert day(date(2026, 12, 3)) == "2026-12-03"
+
+
+def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
+    if os.name != "posix":
+        return
+    import tempfile
+    from flyai_agent_log.vault_cli import main as vault_main
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "vault-phrase.txt"
+        f.write_text("old\n")
+        os.chmod(f, 0o644)
+        assert vault_main(["phrase", "--phrase-file", str(f), "--force"]) == 0
+        assert stat.S_IMODE(f.stat().st_mode) == 0o600 and len(f.read_text().split()) == 24
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
     test_keygen_force_tightens_an_existing_key_files_permissions()
+    test_sign_day_uses_the_utc_day_of_an_aware_datetime()
+    test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")

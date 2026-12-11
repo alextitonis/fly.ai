@@ -16,7 +16,7 @@
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
@@ -52,11 +52,12 @@ export async function runVault(argv) {
     return a;
   };
   const amount = (tok) => {
-    if (opt.raw !== undefined) return BigInt(opt.raw);
+    if (opt.raw !== undefined) return BigInt(need("raw"));   // a valueless --raw is true, and BigInt(true) is 1
     const d = DECIMALS[tok.toLowerCase()];
     if (d === undefined) die("for this token give --raw (base units)");
-    const [w, f = ""] = String(need("amount")).replace(/[,_]/g, "").split(".");
-    if (!/^\d*$/.test(w) || !/^\d*$/.test(f) || f.length > d) die("--amount is a number");
+    const parts = String(need("amount")).replace(/[,_]/g, "").split(".");
+    const [w, f = ""] = parts;   // 1.000.000 or "." isn't a number: refuse, don't read it as 1 or 0
+    if (parts.length > 2 || !(w || f) || !/^\d*$/.test(w) || !/^\d*$/.test(f) || f.length > d) die("--amount is a number");
     return BigInt(w || "0") * 10n ** BigInt(d) + BigInt((f + "0".repeat(d)).slice(0, d) || "0");
   };
   const print = (what, tx, from) => {
@@ -95,7 +96,8 @@ export async function runVault(argv) {
     phrase() {
       const f = phraseFile();
       if (existsSync(f) && !opt.force) die(`${f} exists (--force replaces it: a vault set up with it then needs recovery)`);
-      writeFileSync(f, newPhrase() + "\n", { mode: 0o600 });
+      const fd = openSync(f, "w", 0o600);   // the mode only applies to a new file: tighten an old one before the phrase goes in
+      try { fchmodSync(fd, 0o600); writeSync(fd, newPhrase() + "\n"); } finally { closeSync(fd); }
       console.error(`24 words saved to ${f}. Keep a copy offline: with your wallet they are the only way to take tokens out.`);
       console.error("The same words work on the fly.ai vault page (Use a phrase I have).");
     },

@@ -146,7 +146,12 @@ def day_message(agent_id: int, day: str, trades: int, root: str) -> str:
 
 
 def _day_text(day) -> str:
-    d = day.isoformat()[:10] if isinstance(day, (date, datetime)) else str(day)
+    if isinstance(day, datetime):   # an aware datetime is an instant: its UTC day, as JS toISOString; naive = UTC (as _time_text)
+        d = (day.astimezone(timezone.utc) if day.utcoffset() is not None else day).date().isoformat()
+    elif isinstance(day, date):
+        d = day.isoformat()
+    else:
+        d = str(day)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
         raise ValueError("day is YYYY-MM-DD (UTC)")
     return d
