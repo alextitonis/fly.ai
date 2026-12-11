@@ -66,6 +66,25 @@ def test_check_log():
     assert fails(tamper(fx, "signature")) == "signature"
     assert fails(tamper(fx, "root")) == "signature,lines,proof"
 
+    # A published log is untrusted input: a malformed core identity (id, day, root, message) fails
+    # the message check, not check_log, and isn't truncated/coerced into another log's identity.
+    for fly in ("abc", 615.5, True, "615", 2**53):
+        assert fails({**fx, "fly": fly}) == "message", fly
+    assert fails({k: v for k, v in fx.items() if k != "fly"} | {"agent": "abc"}) == "message"
+    for field in ("fly", "day"):
+        assert fails({k: v for k, v in fx.items() if k != field}) == "message", field
+    assert fails({k: v for k, v in fx.items() if k != "root"}) == "message,lines"
+    for message in (123, None, "\ud800", [fx["message"]]):
+        assert fails({**fx, "message": message}) == "signature,message,proof", message
+    assert fails({k: v for k, v in fx.items() if k != "message"}) == "signature,message,proof"
+    assert fails({**fx, "signature": [fx["signature"]]}) == "signature,proof"
+    for public_key in ([fx["public_key"]], None):
+        r = check_log({**fx, "public_key": public_key, "key_now": fx["public_key"]}, on_chain=False)
+        assert not r["ok"] and next(c for c in r["checks"] if c["id"] == "signature")["ok"] is False
+        assert next(c for c in r["checks"] if c["id"] == "current-key")["ok"] is None
+    r = check_log({k: v for k, v in fx.items() if k != "public_key"} | {"key_now": fx["public_key"]}, on_chain=False)
+    assert not r["ok"] and next(c for c in r["checks"] if c["id"] == "current-key")["ok"] is None
+
     # ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
     assert attestation_leaf(V["message"], V["signature"]) == V["attestation_leaf_v2"] == leaf_of("pq-leaf-v2", V["message"], V["signature"])
     proof = [{"hash": "0x" + "ab" * 32, "left": False}]

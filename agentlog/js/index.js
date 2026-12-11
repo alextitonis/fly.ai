@@ -153,17 +153,26 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const checks = [];
   const add = (id, ok, detail) => checks.push({ id, ok, detail });
   const isFly = log.fly != null;
+  // A published log is untrusted: its core identity (the fly/agent id, day, root and signed message) must be
+  // the types the format publishes. A malformed one fails the message check, it doesn't crash checkLog (the
+  // Python package raised on these) or get coerced into a different log's bytes (TextEncoder/String() would
+  // hash 123 as "123", a lone surrogate as U+FFFD, and [key] as the key). Same as the Python package.
+  const isText = (x) => typeof x === "string" && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(x);
+  const identityOk = Number.isSafeInteger(isFly ? log.fly : log.agent) && isText(log.day) && isText(log.root) && isText(log.message);
+  const leafOk = isText(log.message) && typeof log.signature === "string";
   let sigOk = false;
-  try { sigOk = ml_dsa65.verify(unhex(log.signature), utf8(log.message), unhex(log.public_key)); } catch { /* malformed */ }
+  if (leafOk && typeof log.public_key === "string") {
+    try { sigOk = ml_dsa65.verify(unhex(log.signature), utf8(log.message), unhex(log.public_key)); } catch { /* malformed */ }
+  }
   add("signature", sigOk, sigOk ? "ML-DSA-65 signature verifies with the published key" : "the signature does not match this message and key");
-  const canonical = isFly ? flyMessage(log.fly, log.day, log.trades.length, log.root) : dayMessage(log.agent, log.day, log.trades.length, log.root);
-  add("message", log.message === canonical, log.message === canonical
+  const canonical = identityOk ? (isFly ? flyMessage(log.fly, log.day, log.trades.length, log.root) : dayMessage(log.agent, log.day, log.trades.length, log.root)) : null;
+  add("message", identityOk && log.message === canonical, identityOk && log.message === canonical
     ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
   const computed = merkleRoot(log.trades);
   add("lines", computed === log.root, computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
-  const leaf = leafOf(log.leaf_format, log.message, log.signature);
-  const proofRoot = log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
+  const leaf = leafOk ? leafOf(log.leaf_format, log.message, log.signature) : null;
+  const proofRoot = leaf && log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
   add("proof", log.day_root ? proofRoot === log.day_root : null,
     !log.day_root ? "the day's root isn't made yet" : proofRoot === log.day_root ? "the Merkle proof leads from this log to the day's root" : "the proof doesn't lead to the day's root");
   const v = log.validation ?? {};
@@ -172,7 +181,7 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   // the validated tree (FlyLogRootsV2) has its own leaf format, root and proof; a fly's top-level ones are FlyLogRoots'
   const vd = log.validated;
   const vRoot = vd ? vd.root : log.day_root;
-  const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? rootFromProof(leafOf(vd.leaf_format, log.message, log.signature), vd.proof) === vd.root : null)
+  const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? leafOk && rootFromProof(leafOf(vd.leaf_format, log.message, log.signature), vd.proof) === vd.root : null)
     : proofRoot === log.day_root;
   if (vd && isFly) add("proof:validated", vd.root ? vProof : null,
     !vd.root ? "the validated day's root isn't made yet" : vProof ? `the ${vd.leaf_format} proof leads from this log to the validated day's root` : "the proof doesn't lead to the validated day's root");
@@ -193,8 +202,9 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const c = log.completeness;
   checks.push({ id: "completeness", separate: true, ok: c ? c.missing === 0 : null,
     detail: c ? (c.missing === 0 ? `all ${c.checked_transfers} of the agent's token transfers that day are in the log` : `${c.missing} of the agent's token transfers that day are missing from the log`) : "not checked for this log" });
-  checks.push({ id: "current-key", separate: true, ok: log.key_now ? log.key_now.toLowerCase() === String(log.public_key).toLowerCase() : null,
-    detail: !log.key_now ? "current key unknown" : log.key_now.toLowerCase() === String(log.public_key).toLowerCase() ? "the signing key is still the agent's key" : "the agent uses another key now (this log was signed by an earlier one)" });
+  const pk = typeof log.public_key === "string" ? log.public_key : undefined;
+  checks.push({ id: "current-key", separate: true, ok: log.key_now && pk ? log.key_now.toLowerCase() === pk.toLowerCase() : null,
+    detail: !log.key_now ? "current key unknown" : !pk ? "the log doesn't name its signing key" : log.key_now.toLowerCase() === pk.toLowerCase() ? "the signing key is still the agent's key" : "the agent uses another key now (this log was signed by an earlier one)" });
   const b = log.bitcoin;
   add("bitcoin", b?.status === "bitcoin" ? true : null, b?.status === "bitcoin" ? `timestamped in Bitcoin block ${b.height}` : b ? "Bitcoin timestamp pending" : "no Bitcoin timestamp yet");
   return { ok: !checks.some((c) => c.ok === false && !c.separate), checks };

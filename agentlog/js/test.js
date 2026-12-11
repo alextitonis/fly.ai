@@ -33,6 +33,29 @@ check("a changed trade fails the lines", (await fails(tamper(fx, "trade"))) === 
 check("a flipped signature byte fails the signature", (await fails(tamper(fx, "signature"))) === "signature");
 check("a swapped root fails signature, lines and proof", (await fails(tamper(fx, "root"))) === "signature,lines,proof");
 
+// A published log is untrusted input: a malformed core identity (id, day, root, message) fails the
+// message check, not checkLog, and isn't coerced into another log's identity or bytes.
+for (const fly of ["abc", 615.5, true, "615", 2 ** 53])
+  check(`malformed fly ${JSON.stringify(fly)} fails the message check, not checkLog`, (await fails({ ...fx, fly })) === "message");
+check("a malformed agent id fails the message check, not checkLog",
+  (await fails({ ...fx, fly: undefined, agent: "abc" })) === "message");
+for (const field of ["fly", "day"])
+  check(`a missing ${field} fails the message check, not checkLog`,
+    (await fails({ ...fx, [field]: undefined })) === "message");
+check("a missing root fails the message and lines checks, not checkLog",
+  (await fails({ ...fx, root: undefined })) === "message,lines");
+for (const message of [123, null, "\ud800", [fx.message], undefined])
+  check(`malformed message ${JSON.stringify(message)} fails signature, message and proof, not checkLog`,
+    (await fails({ ...fx, message })) === "signature,message,proof");
+check("an array-wrapped signature fails the signature and proof checks, not checkLog",
+  (await fails({ ...fx, signature: [fx.signature] })) === "signature,proof");
+for (const public_key of [[fx.public_key], undefined]) {
+  const r = await checkLog({ ...fx, public_key, key_now: fx.public_key }, { onChain: false });
+  check("a missing/array-wrapped public_key fails the signature, current-key undecided, not checkLog",
+    !r.ok && r.checks.find((c) => c.id === "signature")?.ok === false
+    && r.checks.find((c) => c.id === "current-key")?.ok === null);
+}
+
 // ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
 check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signature) === v.attestation_leaf_v2 && leafOf("pq-leaf-v2", v.message, v.signature) === v.attestation_leaf_v2);
 {

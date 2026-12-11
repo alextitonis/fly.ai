@@ -237,6 +237,18 @@ def _root_on_chain(contract: str, day: str, rpc: str) -> str:
     return "0x" + r["result"][2:66]
 
 
+def _is_text(x) -> bool:
+    # A string decoded from published JSON can hold a lone surrogate ("\ud800"): a str, but not
+    # UTF-8-encodable, so .encode() on it would raise out of check_log.
+    if not isinstance(x, str):
+        return False
+    try:
+        x.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     """Checks a log step by step on this machine. Each check: {id, ok: True | False | None (not decided yet), detail};
     ok overall = no check failed. Same checks as the JavaScript package's checkLog."""
@@ -246,20 +258,30 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
         checks.append({"id": i, "ok": ok, "detail": detail})
 
     is_fly = log.get("fly") is not None
-    try:
-        sig_ok = bool(ML_DSA_65.verify(_unhex(log["public_key"]), log["message"].encode(), _unhex(log["signature"])))
-    except Exception:
-        sig_ok = False
+    # A published log is untrusted: its core identity (the fly/agent id, day, root and signed message) must
+    # be the types the format publishes. A malformed one fails the message check, it doesn't crash check_log
+    # (int("abc"), a missing root/day/agent/message, message.encode() on a non-string) or get truncated
+    # into another log's identity (int(615.5) is 615). Same as the JavaScript package's checkLog.
+    log_id = log.get("fly") if is_fly else log.get("agent")
+    id_ok = (isinstance(log_id, int) and not isinstance(log_id, bool)) or (isinstance(log_id, float) and log_id.is_integer())
+    identity_ok = id_ok and abs(log_id) <= 9007199254740991 and _is_text(log.get("day")) and _is_text(log.get("root")) and _is_text(log.get("message"))
+    leaf_ok = _is_text(log.get("message")) and isinstance(log.get("signature"), str)
+    sig_ok = False
+    if leaf_ok and isinstance(log.get("public_key"), str):
+        try:
+            sig_ok = bool(ML_DSA_65.verify(_unhex(log["public_key"]), log["message"].encode(), _unhex(log["signature"])))
+        except Exception:
+            sig_ok = False
     add("signature", sig_ok, "ML-DSA-65 signature verifies with the published key" if sig_ok else "the signature does not match this message and key")
     n = len(log["trades"])
-    canonical = fly_message(log["fly"], log["day"], n, log["root"]) if is_fly else day_message(log["agent"], log["day"], n, log["root"])
-    who = f"fly #{log['fly']}" if is_fly else f"agent {log['agent']}"
-    add("message", log["message"] == canonical, f"signed text names {who}, {log['day']}, {n} trades and the root"
-        if log["message"] == canonical else "the signed text doesn't match this log's id, day, count or root")
+    canonical = (fly_message(log_id, log["day"], n, log["root"]) if is_fly else day_message(log_id, log["day"], n, log["root"])) if identity_ok else None
+    who = f"fly #{log_id}" if is_fly else f"agent {log_id}"
+    add("message", identity_ok and log.get("message") == canonical, f"signed text names {who}, {log.get('day')}, {n} trades and the root"
+        if identity_ok and log.get("message") == canonical else "the signed text doesn't match this log's id, day, count or root")
     computed = merkle_root(log["trades"])
-    add("lines", computed == log["root"], "the trade lines hash to the signed root" if computed == log["root"] else f"the trade lines hash to {computed}, not the signed root")
+    add("lines", computed == log.get("root"), "the trade lines hash to the signed root" if computed == log.get("root") else f"the trade lines hash to {computed}, not the signed root")
     day_root = log.get("day_root")
-    proof_root = root_from_proof(leaf_of(log.get("leaf_format"), log["message"], log["signature"]), log["proof"]) if day_root and isinstance(log.get("proof"), list) else None
+    proof_root = root_from_proof(leaf_of(log.get("leaf_format"), log["message"], log["signature"]), log["proof"]) if leaf_ok and day_root and isinstance(log.get("proof"), list) else None
     add("proof", (proof_root == day_root) if day_root else None, "the day's root isn't made yet" if not day_root else
         "the Merkle proof leads from this log to the day's root" if proof_root == day_root else "the proof doesn't lead to the day's root")
     v = log.get("validation") or {}
@@ -271,7 +293,7 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     vd = log.get("validated")
     v_root = vd.get("root") if vd else day_root
     if vd:
-        v_proof = (root_from_proof(leaf_of(vd.get("leaf_format"), log["message"], log["signature"]), vd["proof"]) == vd["root"]
+        v_proof = (leaf_ok and root_from_proof(leaf_of(vd.get("leaf_format"), log["message"], log["signature"]), vd["proof"]) == vd["root"]
                    if vd.get("root") and isinstance(vd.get("proof"), list) else None)
     else:
         v_proof = proof_root == day_root
@@ -298,9 +320,11 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
                    "detail": (f"all {c['checked_transfers']} of the agent's token transfers that day are in the log" if c["missing"] == 0
                               else f"{c['missing']} of the agent's token transfers that day are missing from the log") if c else "not checked for this log"})
     kn = log.get("key_now")
-    same = bool(kn) and kn.lower() == str(log["public_key"]).lower()
-    checks.append({"id": "current-key", "separate": True, "ok": same if kn else None,
-                   "detail": "current key unknown" if not kn else "the signing key is still the agent's key" if same
+    pk = log.get("public_key") if isinstance(log.get("public_key"), str) else None
+    same = bool(kn) and pk is not None and kn.lower() == pk.lower()
+    checks.append({"id": "current-key", "separate": True, "ok": same if kn and pk else None,
+                   "detail": "current key unknown" if not kn else "the log doesn't name its signing key" if not pk
+                   else "the signing key is still the agent's key" if same
                    else "the agent uses another key now (this log was signed by an earlier one)"})
     b = log.get("bitcoin")
     add("bitcoin", True if b and b.get("status") == "bitcoin" else None,
