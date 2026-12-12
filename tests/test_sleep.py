@@ -75,6 +75,14 @@ def test_memory_add_accepts_one_context_label_for_all_rows():
     assert sorted(y.tolist()) == [0.0, 1.0, 2.0, 3.0, 4.0]
 
 
+def test_memory_sample_reaches_the_smallest_context():
+    m = Memory(cap=100, hold_out=0.0)
+    for label, rows, value in [("old", 2, 0.0), ("mid", 5, 1.0), ("new", 50, 2.0)]:
+        m.add(np.zeros((rows, 1)), np.full(rows, value), label)
+    _, y = m.sample(2)
+    assert sorted(y.tolist()) == [0.0, 1.0]
+
+
 def test_experts_predict_multi_output_and_empty_batches():
     day = _world(seed=1)
     s = Sleeper(RidgeHeads(1e-2), experts=True)
