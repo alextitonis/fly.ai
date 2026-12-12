@@ -32,8 +32,22 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
 
     fly:      a Fly (made for you when left out, with the game's own interface settings)
     clip:     path of an .mp4 to film (9:16, the game on top and the fly's neurons underneath)
-    settings: interface settings to override (see flyplays.fly.DEFAULT)
+    settings: interface settings to override for this play only (see flyplays.fly.DEFAULT)
+
+    The game's settings and any override apply to this play only: a reused fly
+    gets its previous settings back afterwards, so one game's tuning (or a
+    one-off override) does not leak into the next game it plays.
     """
+    saved = dict(fly.p) if fly is not None else None
+    try:
+        return _play(game, fly, seed, seconds, clip, until, settings, quiet)
+    finally:
+        if fly is not None:
+            fly.p = saved
+
+
+def _play(game: Game, fly: Fly | None, seed: int, seconds: float, clip: str | Path | None,
+          until: float | None, settings: dict | None, quiet: bool) -> Result:
     t0 = time.time()
     if fly is None:
         fly = Fly(settings={**game.settings, **(settings or {})}, dt=game.dt)
