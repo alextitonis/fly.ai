@@ -130,6 +130,10 @@ def test_auc():
     assert auc(y, np.array([0.9, 0.8, 0.2, 0.1])) == 0.0
     assert auc(y, np.array([0.1, 0.8, 0.2, 0.9])) == 0.75
     assert np.isnan(auc(np.ones(4), np.arange(4.0)))
+    # Tied scores are half a win, whichever order the samples arrive in.
+    assert auc(np.array([1, 0]), np.array([0.5, 0.5])) == 0.5
+    assert auc(np.array([0, 1]), np.array([0.5, 0.5])) == 0.5
+    assert auc(np.array([0, 1, 1]), np.array([0.5, 0.5, 0.9])) == 0.75
 
 
 def test_kfold_tests_every_sample_once_and_never_leaks():

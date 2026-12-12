@@ -171,8 +171,16 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
     pos, neg = y == 1, y == 0
     if pos.sum() == 0 or neg.sum() == 0:
         return float("nan")
+    order = np.argsort(s, kind="stable")
+    sorted_s = np.asarray(s)[order]
+    # Tied scores share the average of the ranks they span; giving them
+    # consecutive ranks would make the AUC depend on sample order (all
+    # tied would read 0 or 1 instead of 0.5).
+    starts = np.flatnonzero(np.r_[True, sorted_s[1:] != sorted_s[:-1]])
+    ends = np.r_[starts[1:], len(s)]
     ranks = np.empty(len(s))
-    ranks[np.argsort(s, kind="stable")] = np.arange(1, len(s) + 1)
+    for start, end in zip(starts, ends):
+        ranks[order[start:end]] = (start + 1 + end) / 2
     return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * neg.sum())
 
 
