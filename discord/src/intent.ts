@@ -60,7 +60,9 @@ export function intentOf(text: string): Intent | null {
   for (const [re, command] of RULES) {
     if (!re.test(t)) continue;
     if (command !== "leaderboard") return { command, args: [] };
-    const span = /\b(7 ?d(?:ays?)?|week(?:ly)?)\b/i.test(t) ? "7d" : /\b(24 ?h(?:ours?)?|today|daily|1 ?day)\b/i.test(t) ? "24h" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
+    // 7d first, so "7 day" is the week; bare "day" is the 24h board again (the rewrite dropped it),
+    // but a numbered span this command does not serve ("30 day") stays spanless, as before.
+    const span = /\b(7 ?d(?:ays?)?|week(?:ly)?)\b/i.test(t) ? "7d" : /\b(24 ?h(?:ours?)?|today|daily|1 ?day|(?<!\d )day)\b/i.test(t) ? "24h" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
     return { command, args: span ? [span] : [] };
   }
   return null;
