@@ -65,7 +65,7 @@ try {
     const { json } = await api("/api/session/nonce", null, { address: signer.address });
     return (await api("/api/session", null, { nonce: json.nonce, signature: signer.sign(json.message) })).json.session as string;
   };
-  const [t, a, b, c] = [await signIn(team), await signIn(alice), await signIn(bob), await signIn(carol)];
+  const [t, a, b, c, dv, er, fr] = [await signIn(team), await signIn(alice), await signIn(bob), await signIn(carol), await signIn(dave), await signIn(erin), await signIn(frank)];
 
   // ---- posting
   check("admin only (signed-in non-admin)", (await api("/api/admin/bounties", a)).status === 403);
