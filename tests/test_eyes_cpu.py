@@ -71,3 +71,30 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize("center,half_width,darkness", [
+    (float("nan"), 0.1, 1.0), (float("inf"), 0.1, 1.0),   # NaN/inf center: silently invisible
+    (0.0, -0.1, 1.0), (0.0, float("nan"), 1.0),           # negative/NaN width: silently invisible
+    (0.0, 0.1, 2.0), (0.0, 0.1, -1.0),                    # darkness > 1: negative luminance; < 0: invisible
+    (0.0, 0.1, float("nan")), (0.0, 0.1, float("inf")),   # NaN darkness poisons Eyes.drive
+])
+def test_blob_rejects_values_render_would_misrepresent(center, half_width, darkness):
+    with pytest.raises(ValueError):
+        Blob(center, half_width, darkness)
+
+
+@pytest.mark.parametrize("dx,size,darkness", [
+    (float("nan"), 20, 1.0), (float("inf"), 20, 1.0),
+    (50, -20, 1.0), (50, float("nan"), 1.0),              # negative size clipped to a phantom minimum blob
+    (50, 20, 5.0), (50, 20, -0.5),
+])
+def test_blob_for_rejects_values_that_cannot_be_an_object(dx, size, darkness):
+    with pytest.raises(ValueError):
+        blob_for(dx, size, darkness)
+
+
+def test_blob_edge_values_still_render():
+    eyes = Eyes(AZ)
+    assert np.allclose(eyes.drive([Blob(0.0, 0.0, 0.0)]), 0.45 * BACKGROUND)  # zero width/darkness: background
+    assert blob_for(0, 0, 1.0).half_width == 0.03                             # size 0 keeps the minimum width

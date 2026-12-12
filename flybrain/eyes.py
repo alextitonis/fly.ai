@@ -10,6 +10,7 @@ Two routes into the brain:
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +23,17 @@ class Blob:
     center: float      # azimuth, -1..1
     half_width: float  # azimuth units
     darkness: float    # 0 = invisible, 1 = black
+
+    def __post_init__(self):
+        # Outside these ranges render() does not fail, it lies: darkness > 1 makes
+        # luminance negative, darkness < 0 or half_width < 0 (or any NaN) makes the
+        # blob silently invisible, and NaN darkness poisons Eyes.drive with NaNs.
+        if not math.isfinite(self.center):
+            raise ValueError(f"Blob center must be finite, got {self.center!r}")
+        if not math.isfinite(self.half_width) or self.half_width < 0:
+            raise ValueError(f"Blob half_width must be finite and >= 0, got {self.half_width!r}")
+        if not math.isfinite(self.darkness) or not 0.0 <= self.darkness <= 1.0:
+            raise ValueError(f"Blob darkness must be in 0..1, got {self.darkness!r}")
 
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
@@ -118,6 +130,13 @@ class FeatureDetectors:
 
 def blob_for(dx: float, size: float, darkness: float) -> Blob:
     """An object `dx` world units to the side (screen coordinates) of the fly."""
+    # A negative size would clip to the minimum half_width (a phantom blob) and a
+    # NaN dx/size would build a NaN blob that renders as nothing; darkness is
+    # range-checked by Blob itself.
+    if not math.isfinite(dx):
+        raise ValueError(f"blob_for dx must be finite, got {dx!r}")
+    if not math.isfinite(size) or size < 0:
+        raise ValueError(f"blob_for size must be finite and >= 0, got {size!r}")
     distance = max(abs(dx), 8.0)
     return Blob(center=float(np.clip(dx / 110.0, -1, 1)),
                 half_width=float(np.clip(size / distance * 0.5, 0.03, 0.7)),
