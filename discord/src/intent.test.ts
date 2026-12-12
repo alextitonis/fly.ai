@@ -7,6 +7,8 @@ import { intentOf } from "./intent.ts";
 test("a floor price question goes to the marketplace, not the token price", () => {
   assert.equal(intentOf("what is the floor price?")?.command, "marketplace");
   assert.equal(intentOf("nft floor price")?.command, "marketplace");
+  assert.equal(intentOf("what are the floor prices?")?.command, "marketplace");
+  assert.equal(intentOf("floor-price?")?.command, "marketplace");
 });
 
 test("a plain price question still goes to the token price", () => {
