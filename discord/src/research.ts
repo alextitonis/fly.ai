@@ -261,7 +261,7 @@ function gradeDeep(f: Facts, bad: string[], careful: string[], good: string[]): 
   if (d.info?.devPct != null && d.info.devPct >= 10) careful.push(`Its developer wallet holds ${pct(d.info.devPct)}`);
   const l = d.launches;
   if (l) {
-    if (l.count >= 3 && l.dead / Math.min(l.count, 30) >= 0.7) bad.push(`Its creator launched ${l.count} other tokens, and ${l.dead} now have under $1k in pools`);
+    if (l.count >= 3 && l.dead / Math.min(l.count, 30) >= 0.7) bad.push(`Its creator launched ${l.count} other tokens, and ${l.count > 30 ? "of the latest 30, " : ""}${l.dead} now have under $1k in pools`);
     else if (l.last7d >= 3) careful.push(`Its creator launched ${l.last7d} other tokens in the last week`);
     else if (l.count) careful.push(`Its creator launched ${l.count} other token${l.count > 1 ? "s" : ""}: look at how they went`);
   }
