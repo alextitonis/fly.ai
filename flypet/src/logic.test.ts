@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { setLang } from "./i18n.ts";
 import {
-  FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
+  FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX, crumbDelay, crumbEnd, crumbLanded, crumbOver, crumbSpot, crumbStep, crumbY, CRUMB_MS,
+  CRUMB_SIZE, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
 import { addWatch, applySettingsCard, toggleFly } from "./logic.ts";
@@ -56,6 +57,51 @@ assert.deepEqual(swatEnd(0, 0), { best: 0, record: false, mood: "happy", line: "
 assert.equal(holdsEscape("start"), true);
 for (const e of ROUND_ENDS) assert.equal(holdsEscape(e), false);
 assert.equal(ROUND_ENDS.length, 7);
+
+// ---- the crumb game (issue #59) ----
+assert.equal(CRUMB_MS, 30_000);
+// a crumb spawns across the window, just above the top edge
+for (const rx of [0, 0.5, 0.999]) {
+  const s = crumbSpot(rx);
+  assert.ok(s.x >= 0 && s.x + CRUMB_SIZE <= W, `x=${s.x}`);
+  assert.equal(s.y, -CRUMB_SIZE);
+}
+// it falls 140 px a second
+assert.equal(crumbY(0, 1000), 140);
+assert.equal(crumbY(-28, 500), 42);
+// and by elapsed time, not by tick count (issue #59: a busy machine's ticks arrive every 65-70 ms, so a fixed
+// 50 ms step would fall at ~100-108 px/s instead of the stated 140)
+// 20 laggy ticks, 67 ms apart: 1340 ms of real time -> 140 * 1.34 = 187.6 px, not the old 20 * 7 = 140 px
+let lagY = -CRUMB_SIZE;
+for (let i = 1; i <= 20; i++) lagY = crumbStep(lagY, i * 67, (i - 1) * 67);
+assert.ok(Math.abs(lagY - (-CRUMB_SIZE + 187.6)) < 0.01, `lagY=${lagY}`);
+assert.ok(lagY > -CRUMB_SIZE + 140 + 40, `lagY=${lagY}`);   // the old fixed-50 step fails this line
+// a normal 50 ms tick still moves 7 px, and the first tick of a round starts from that round's own start
+assert.equal(crumbStep(0, 1050, 1000), 7);
+assert.equal(crumbStep(0, 1000, 1000), 0);                  // no time passed, no move
+assert.equal(crumbStep(0, 900, 1000), 0);                   // a clock going backwards never moves it up
+// a long stall never teleports it past the ground in one tick: the step caps at 250 ms (35 px)
+assert.equal(crumbStep(0, 5000, 0), 35);
+assert.equal(crumbLanded(crumbStep(H - CRUMB_SIZE - 10, 250, 0)), true); // ...but a crumb near the ground still lands
+// and is gone once it reaches the ground
+assert.equal(crumbLanded(H - CRUMB_SIZE), true);
+assert.equal(crumbLanded(H - CRUMB_SIZE - 1), false);
+// faster as the seconds run out: 900 ms at the start, 500 ms at the end
+const cUntil = 1_000_000 + CRUMB_MS;
+assert.equal(crumbDelay(1_000_000, cUntil), 900);
+assert.equal(crumbDelay(1_000_000 + CRUMB_MS / 2, cUntil), 700);
+assert.equal(crumbDelay(cUntil, cUntil), 500);
+// the game ending mid-fall: a spawn that fires at or after the end ends the game instead of spawning
+assert.equal(crumbOver(cUntil - 1, cUntil), false);
+assert.equal(crumbOver(cUntil, cUntil), true);
+assert.equal(crumbOver(cUntil + 250, cUntil), true);
+// game over
+assert.deepEqual(crumbEnd(7, 4), { best: 7, record: true, mood: "moon", line: "g.crumbNewBest", vars: { n: 7 } });
+assert.deepEqual(crumbEnd(3, 4), { best: 4, record: false, mood: "happy", line: "g.crumbScore", vars: { n: 3, best: 4 } });
+assert.deepEqual(crumbEnd(4, 4), { best: 4, record: false, mood: "happy", line: "g.crumbScore", vars: { n: 4, best: 4 } });
+// the first game sets a best without the "new best" line
+assert.deepEqual(crumbEnd(5, 0), { best: 5, record: true, mood: "moon", line: "g.crumbScore", vars: { n: 5, best: 5 } });
+assert.deepEqual(crumbEnd(0, 0), { best: 0, record: false, mood: "happy", line: "g.crumbScore", vars: { n: 0, best: 0 } });
 
 // ---- focus time ----
 assert.equal(FOCUS_MS, 25 * 60_000);
