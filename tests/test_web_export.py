@@ -192,10 +192,14 @@ def test_export_web_keeps_unrelated_weights_files(tmp_path):
     out_dir = tmp_path / "web_keep"
     out_dir.mkdir()
     (out_dir / "weights_backup.bin").write_bytes(b"user backup")
+    # Zero-padded spelling is never a part name this exporter writes
+    # (parts are weights.0.bin, weights.7.bin, ...), so it is not stale.
+    (out_dir / "weights.007.bin").write_bytes(b"padded user file")
     (out_dir / "weights.5.bin").write_bytes(b"stale part")
 
     export_web(out_dir, data=src_dir)
 
     assert (out_dir / "weights_backup.bin").read_bytes() == b"user backup"
+    assert (out_dir / "weights.007.bin").read_bytes() == b"padded user file"
     assert not (out_dir / "weights.5.bin").exists()
     assert (out_dir / "weights.0.bin").is_file()
