@@ -66,6 +66,16 @@ def test_feature_detectors_reject_unknown_parameters(make_brain):
         FeatureDetectors(make_brain(), loom_gainz=1.0)
 
 
+def test_feature_detectors_reject_encoder_arrays_not_one_per_fly(make_brain):
+        brain = make_brain(batch=3)
+        with pytest.raises(ValueError, match="one value per fly"):
+                FeatureDetectors(brain, chase_base=[0.6, 0.6])   # 2 values, 3 flies
+        with pytest.raises(ValueError, match="one value per fly"):
+                FeatureDetectors(brain, chase_base=[])
+        fd = FeatureDetectors(brain, chase_base=[0.6, 0.7, 0.8])
+    brain.step(inject=fd.inject(opp=(30.0, 20.0), threat=1.0))
+
+
 def test_feature_detectors_threat_respects_cap(make_brain):
     fd = FeatureDetectors(make_brain(), cap=0.2)
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
