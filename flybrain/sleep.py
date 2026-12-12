@@ -154,8 +154,12 @@ class Memory:
         if not ctxs or n <= 0:
             return None, None
         Xs, ys, left, per = [], [], n, {}
+        # Smallest first, rounding the share up: with floor division a
+        # request smaller than the context count gave the smallest
+        # contexts nothing and the largest ones everything, the opposite
+        # of keeping every context in the sample.
         for i, c in enumerate(sorted(ctxs, key=lambda c: len(self.train[c][0]))):
-            k = min(len(self.train[c][0]), left // (len(ctxs) - i))
+            k = min(len(self.train[c][0]), -(-left // (len(ctxs) - i)))
             per[c], left = k, left - k
         for c, k in per.items():
             mX, my, _ = self.train[c]

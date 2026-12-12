@@ -214,3 +214,16 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
     Xt, yt = rows(1000)
     assert r2(yt, s.predict(Xt, "B")) > 0.99
+
+
+def test_memory_sample_keeps_the_smallest_context_when_n_is_small():
+    m = Memory(cap=500, hold_out=0.0)
+    m.add(np.zeros((1, 2)), np.array([1.0]), "old")
+    m.add(np.ones((100, 2)), np.full(100, 2.0), "a")
+    m.add(np.full((100, 2), 2.0), np.full(100, 3.0), "b")
+    X, y = m.sample(2)
+    # Two rows over three contexts cannot cover all three, but the one-row
+    # context must not be the one dropped: it is the context rehearsal
+    # exists to keep. Floor division gave it 0 and a/b one each.
+    assert len(X) == 2
+    assert 1.0 in y.tolist()
