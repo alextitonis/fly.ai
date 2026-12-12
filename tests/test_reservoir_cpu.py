@@ -177,6 +177,16 @@ def test_auc():
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
 
 
+def test_auc_refuses_labels_outside_zero_one():
+    # a stray label's score still entered rankdata, so this returned 2.0
+    for bad in (np.array([0, 1, 2]), np.array([0, 1, -1]), np.array([0.0, 1.0, np.nan])):
+        with pytest.raises(ValueError, match="labels must be 0 or 1"):
+            auc(bad, np.array([0.1, 0.9, -100.0]))
+    with pytest.raises(ValueError, match="one score per label"):
+        auc(np.array([0, 1, 1]), np.array([0.1, 0.9]))
+    assert auc(np.array([False, True]), np.array([0.1, 0.9])) == 1.0
+
+
 def test_kfold_tests_every_sample_once_and_never_leaks():
     seen = []
     for train, test in folds(23, k=5):

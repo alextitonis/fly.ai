@@ -177,6 +177,14 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
 
     """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
 
+    y, s = np.asarray(y), np.asarray(s)
+    if y.ndim != 1 or s.shape != y.shape:
+        raise ValueError(f"auc needs one score per label, got y shape {y.shape} and s shape {s.shape}")
+    if not np.all((y == 0) | (y == 1)):
+        # A label outside {0, 1} is in neither class, but rankdata(s) still ranks
+        # its score, shifting every rank above it: auc([0, 1, 2], [.1, .9, -100])
+        # came out as 2.0. Refuse it instead of returning an impossible AUC.
+        raise ValueError("auc labels must be 0 or 1")
     pos, neg = y == 1, y == 0
 
     if pos.sum() == 0 or neg.sum() == 0:
