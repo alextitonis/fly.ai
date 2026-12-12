@@ -74,7 +74,9 @@ class FastBrain(FlyBrain):
             drive = np.asarray(eye_drive, dtype=np.float32)
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
-            self.v[np.asarray(idx)] += self._amount(amount)
+            # add.at, as in FlyBrain.step: a neuron listed twice in one pair
+            # receives the amount twice, not once (fancy-index += drops repeats)
+            np.add.at(self.v, np.asarray(idx), self._amount(amount))
         if self.refractory_steps:
             self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
         fired = np.flatnonzero(self.v >= 1.0)
