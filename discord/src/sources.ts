@@ -206,6 +206,7 @@ export type Ours = { deskHolds: boolean; deskBuys: number; deskSells: number; wa
 
 const CHAIN_OF: Record<string, string> = { "": "robinhood", base: "base", bsc: "bsc", arbitrum: "arbitrum" };
 const tickerOf = (sym: string) => sym.slice(sym.indexOf(":") + 1).split(".")[0]!.toUpperCase();
+const foundChain = (sym: string) => { const i = sym.indexOf(":"); return i > 0 ? CHAIN_OF[sym.slice(0, i)] ?? sym.slice(0, i) : "robinhood"; };
 
 /** The desk's and the top wallets' dealings in one token, from their public logs: a matching ticker counts only if its contract is this one. */
 export async function oursOn(chain: string, ca: string, symbol: string, wallets = 5): Promise<Ours | null> {
@@ -221,9 +222,9 @@ export async function oursOn(chain: string, ca: string, symbol: string, wallets 
   if (d) {
     for (const book of Object.values(d.positions ?? {})) for (const r of book.rows ?? []) if (await same(r.symbol)) out.deskHolds = true;
     for (const t of d.recent_trades ?? []) if (await same(t.symbol)) { if (t.side === "buy") out.deskBuys++; else out.deskSells++; }
-    const f = d.alpha?.fomo?.tokens?.find((t) => t.token.toLowerCase() === target);
+    const f = chain === "robinhood" ? d.alpha?.fomo?.tokens?.find((t) => t.token.toLowerCase() === target) : undefined;
     if (f) out.topTraders = { buyers: f.buyers_6h ?? 0, sellers: f.sellers_6h ?? 0, buyUsd: f.buy_usd_6h ?? 0, sellUsd: f.sell_usd_6h ?? 0 };
-    out.found = !!d.alpha?.found?.some((x) => x.token.toLowerCase() === target);
+    out.found = !!d.alpha?.found?.some((x) => x.token.toLowerCase() === target && foundChain(x.symbol) === chain);
   }
   const top = (await board().catch(() => null))?.d7?.flatMap((w) => w.flies).slice(0, wallets) ?? [];
   const logs = await Promise.all(top.map((fly) => flyLog(fly).catch(() => null)));
