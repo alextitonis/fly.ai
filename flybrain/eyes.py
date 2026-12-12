@@ -73,7 +73,14 @@ class FeatureDetectors:
         unknown = set(encoder) - set(ENCODER)
         if unknown:
             raise ValueError(f"unknown encoder parameters: {sorted(unknown)}")
-        self.p = {k: np.asarray(encoder.get(k, v), np.float32) for k, v in ENCODER.items()}
+        self.p = {}
+      for k, v in ENCODER.items():
+        a = np.asarray(encoder.get(k, v), np.float32)
+        if a.ndim and a.size not in (1, brain.batch):
+          raise ValueError(
+            f"encoder parameter {k} must be a number or one value per fly "
+            f"({brain.batch}), not {a.size} values")
+            self.p[k] = a.reshape(-1) if a.ndim else a
         self.cells = {ch: {s: brain.cells(types, s) for s in "LR"} for ch, types in CHANNELS.items()}
         self.previous: dict = {}
         self.last = {f"{ch}{s}": 0.0 for ch in CHANNELS for s in "LR"}   # for display: mean over flies
