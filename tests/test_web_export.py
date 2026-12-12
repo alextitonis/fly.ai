@@ -1,5 +1,6 @@
 import json
 import numpy as np
+import pytest
 from scipy import sparse
 
 from flybrain.web import export_web
@@ -43,6 +44,16 @@ def test_export_web_empty_weights(tmp_path):
     assert (out_dir / "brain.json").is_file()
     loaded = json.loads((out_dir / "brain.json").read_text(encoding="utf-8"))
     assert loaded["connections"] == 0
+
+
+def test_export_web_refuses_brain_files_that_disagree_on_neuron_count(tmp_path):
+    src_dir = tmp_path / "brain_mismatch"
+    src_dir.mkdir()
+    W = sparse.csr_matrix((3, 5), dtype=np.float32)
+    _write_custom_brain(src_dir, W, side=np.array([""] * 5, dtype="<U2"))
+
+    with pytest.raises(ValueError, match="neuron count"):
+        export_web(tmp_path / "web_mismatch", data=src_dir)
 
 
 def test_export_web_uniform_nonzero_weights(tmp_path):
