@@ -120,7 +120,7 @@ const weakName = (name: string) => name.trim().length <= 5 || /^(the |token|coin
 /** Whether a post found by name is really about this one: it has to carry one of the strong terms, or the whole name if that's specific. */
 export function relevant(p: Post, name: string, strong: string[]): boolean {
   const t = p.text.toLowerCase();
-  if (strong.some((s) => t.includes(s.toLowerCase()))) return true;
+  if (strong.some((s) => new RegExp(`(^|[^a-z0-9_])${s.toLowerCase().replace(/[.*+?^${}()|[\]\]/g, "\$&")}(?![a-z0-9_])`).test(t))) return true;
   return !strong.length || !weakName(name) && new RegExp(`(^|[^a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t);
 }
 
