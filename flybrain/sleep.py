@@ -132,7 +132,13 @@ class Memory:
         store[ctx] = [mX, my, seen]
 
     def add(self, X, y, contexts) -> None:
-        X, y, contexts = np.asarray(X, float), np.asarray(y, float), np.asarray(contexts, dtype=object)
+        """contexts: one label per row, or one label for all rows (as in Sleeper.wake)."""
+        X, y = np.asarray(X, float), np.asarray(y, float)
+        # A single label for the whole batch must not be read as an iterable of
+        # labels: np.asarray("summer", dtype=object) is 0-d, iterating it yields
+        # its characters, no row matches any of them, and every row was silently
+        # dropped -- the memory stayed empty and rehearsal/gate saw no past.
+        contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
         held = self.rng.random(len(X)) < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
