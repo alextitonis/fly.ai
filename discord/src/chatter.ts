@@ -262,7 +262,7 @@ export async function chatter(name: string, also: string[] = [], profile: Profil
       const seen = new Set<string>();
       const fresh = (posts: Post[]) => posts.filter((p) => { const k = `${p.author}|${p.text}`; if (seen.has(k) || !relevant(p, name, strong)) return false; seen.add(k); return true; });
       const others = fresh([...top, ...latest]), hits = fresh(trouble);
-      const any = own.length || others.length || hits.length || replies.length || news.length || web.text;
+      const any = own.length || others.length || hits.length || replies.length || news.length || web.text || page?.text;
       const silent = own.length ? "" : " Their own posts could not be read this time: say that if it matters, and never conclude from it that the team is silent or inactive.";
       const c = any ? clean(await ask(name, profile, numbers + silent, { own, past, replies, others, trouble: hits, news, web: web.text, site: page }, model), own, [...others, ...hits], news.length,
         { past, replies, sources: web.sources, siteRead: !!page }, now) : null;
