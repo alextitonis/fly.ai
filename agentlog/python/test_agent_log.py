@@ -88,6 +88,14 @@ def test_keygen_force_tightens_an_existing_key_files_permissions():
         assert stat.S_IMODE(key.stat().st_mode) == 0o600
 
 
+def test_decimals_and_big_ints_written_as_javascript():
+    from decimal import Decimal
+    for v, want in [(Decimal("10.0"), "10"), (Decimal("0.0000100"), "0.00001"), (Decimal("1E-16"), "1e-16"), (Decimal("1E+2"), "100"),
+                    (Decimal("-0.00001"), "-0.00001"), (Decimal("0.00"), "0"), (10**21, "1e+21"), (-(10**21), "-1e+21"),
+                    (12345678901234567890, "12345678901234567000"), (2**53, str(2**53)), (42, "42")]:
+        assert trade_line("t", "X", "buy", qty=v).split("|")[3] == want, v
+
+
 def test_sign_day_uses_the_utc_day_of_an_aware_datetime():
     from datetime import date, datetime, timedelta, timezone
     k = generate_key()
@@ -118,6 +126,7 @@ if __name__ == "__main__":
     test_small_numbers_written_as_javascript()
     test_check_log()
     test_keygen_force_tightens_an_existing_key_files_permissions()
+    test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
