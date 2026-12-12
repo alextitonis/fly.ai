@@ -36,10 +36,11 @@ contextBridge.exposeInMainWorld("flyNative", {
   coachState: (on: boolean) => ipcRenderer.send("coach-state", on),
   coachTip: (text: string, corner: string) => ipcRenderer.send("coach-tip", text, corner),
   onCoach: (fn: (what: string) => void) => ipcRenderer.on("coach", (_e, what) => fn(String(what ?? ""))),
-  // sitting on your windows (Windows only): start / stop the watcher, and the box of the window in front (or null)
+  // sitting on your windows (Windows, Linux on X11): start / stop the watcher, and the box of the window in front (or null)
   perch: (on: boolean) => ipcRenderer.send("perch", on),
   round: (ms: number) => ipcRenderer.send("round", ms),
   onEscape: (fn: () => void) => ipcRenderer.on("escape", () => fn()),
+  perchAvailable: () => ipcRenderer.invoke("perch-available") as Promise<boolean>,
   onPerch: (fn: (w: { id: string; x: number; y: number; width: number; height: number } | null) => void) => ipcRenderer.on("perch", (_e, w) => fn(w ?? null)),
   platform: process.platform,
 });

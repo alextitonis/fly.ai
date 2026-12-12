@@ -6,6 +6,7 @@ import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setLang, t, type Lang } from "../src/i18n.ts";
 import { clampFrame } from "./frame.ts";
+import { expandFrame, isMaximized, parseFrameExtents, type FrameExtents } from "./perch-geometry.ts";
 import { BrowserWindow, Menu, Notification, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net, powerMonitor, protocol, screen, shell } from "electron";
 
 const PET_SIZE = 300, CURSOR_MS = 50, ON_TOP_MS = 2_000;
@@ -300,6 +301,7 @@ function handleCalls() {
     if (e.sender !== pet.webContents) return;            // only the pet page may borrow Escape
     holdRound(typeof ms === "number" ? ms : 0);
   });
+  ipcMain.handle("perch-available", () => perchAvailable());   // async: the X11 tool check must not block a preload
   // ---- the game coach (flytrade/COACH-PLAN.md): the pet only looks; it never sends input to a game ----------------
   // the open windows to pick the game from, with small thumbnails: only while the picker is open, never in a loop
   ipcMain.handle("coach-sources", async () => {
@@ -401,9 +403,13 @@ else {
 }
 
 // ---- sitting on your windows (2026-11-18, flypet/EXPEDITIONS-PLAN.md; the user: "Also window perching") -------------------
-// Windows only: one small PowerShell loop reads the window in front (its box, process and class) every 0.7 s while the
+// Windows: one small PowerShell loop reads the window in front (its box, process and class) every 0.7 s while the
 // setting is on, and the pet hears its box in screen DIPs - or null for the desktop, the taskbar, our own windows, a
-// minimized or maximized window. It only reads where a window is: never its contents, never any input.
+// minimized or maximized window. Linux on X11: the same watch, built from the tools an X11 desktop already has
+// (x11-utils): one long-running `xprop -root -spy _NET_ACTIVE_WINDOW` reports focus changes the moment they happen,
+// and a 0.7 s poll re-reads the front window's box — one xwininfo call a tick (dragging a window doesn't change
+// focus, so the spy alone would miss it). Wayland has no such query, so it stays off, and so does macOS. It only
+// reads where a window is: never its contents, never any input, and the pid is read only to skip our own windows.
 const PERCH_PS = `
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -425,12 +431,132 @@ while ($true) {
 }`;
 const PERCH_SKIP = new Set(["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "Windows.UI.Core.CoreWindow"]);
 let perchProc: ChildProcess | null = null, perchLast = "";
+/** whether perching can run here: Windows always; Linux on X11 with xprop + xwininfo installed (checked once) */
+let perchX11OK: Promise<boolean> | null = null;
+function perchAvailable(): Promise<boolean> {
+  if (process.platform === "win32") return Promise.resolve(true);
+  if (process.platform !== "linux" || !process.env.DISPLAY || process.env.XDG_SESSION_TYPE === "wayland") return Promise.resolve(false);
+  perchX11OK ??= new Promise((resolve) => {
+    execFile("sh", ["-c", "command -v xprop >/dev/null && command -v xwininfo >/dev/null"], { timeout: 5_000 },
+      (err) => resolve(!err));
+  });
+  return perchX11OK;
+}
+/** tell the pet, once per change: the front window's box in DIPs, or null when there is none to sit on */
+function perchEmit(msg: { id: string; x: number; y: number; width: number; height: number } | null) {
+  const key = JSON.stringify(msg);
+  if (key !== perchLast && pet && !pet.isDestroyed()) { perchLast = key; pet.webContents.send("perch", msg); }
+}
+const execFileP = (cmd: string, args: string[]) => new Promise<string>((ok) => {
+  execFile(cmd, args, { timeout: 5_000 }, (err, out) => ok(err ? "" : String(out ?? "")));
+});
+/** the active window's id on X11, or null (0x0 = no window in front) */
+function x11ActiveId(out: string): string | null {
+  const m = out.match(/window id # (0x[0-9a-fA-F]+)/);
+  return m && m[1] !== "0x0" ? m[1]! : null;
+}
+/** a window's box from xwininfo, or null when the output doesn't parse; mapped = the window is on screen */
+function x11Box(out: string): { x: number; y: number; width: number; height: number; mapped: boolean } | null {
+  const num = (re: RegExp) => { const m = out.match(re); return m ? Number(m[1]) : NaN; };
+  const x = num(/Absolute upper-left X:\s+(-?\d+)/), y = num(/Absolute upper-left Y:\s+(-?\d+)/);
+  const width = num(/Width:\s+(\d+)/), height = num(/Height:\s+(\d+)/);
+  if (![x, y, width, height].every(Number.isFinite)) return null;
+  return { x, y, width, height, mapped: /Map State:\s+IsViewable/.test(out) };
+}
+/** a window's pid from xprop, or null when the window doesn't report one (some toolkits don't set it) */
+function x11Pid(out: string): number | null {
+  const m = out.match(/_NET_WM_PID\(CARDINAL\) = (\d+)/);
+  return m ? Number(m[1]) : null;
+}
+let perchSpy: ChildProcess | null = null, perchTimer: NodeJS.Timeout | null = null, perchBusy = false, perchPending = false, perchWanted = false;
+let perchLastId: string | null = null, perchPolls = 0;
+const perchPidCache = new Map<string, number | null>();
+const perchFrameCache = new Map<string, FrameExtents | null>();
+/** read the front window on X11 and tell the pet. full = re-ask who is in front (focus may have changed); otherwise
+ * just re-read the last window's box — a drag moves it without changing focus, and that is one xwininfo call. The
+ * pid and the frame extents are asked once per window and cached (neither changes for a window id; a new id
+ * always re-asks, so a reused id can't serve a stale pid or stale extents). Skips our own windows, unmapped
+ * ones, tiny ones, and ones that fill a whole work
+ * area (maximized-like: the fly has no top edge to sit on). */
+async function perchReadX11(full: boolean) {
+  if (perchBusy) { if (full) perchPending = true; return; }   // a focus change mid-tick is queued, not dropped
+  perchBusy = true;
+  try {
+    let id = perchLastId;
+    if (full || !id) {
+      id = x11ActiveId(await execFileP("xprop", ["-root", "_NET_ACTIVE_WINDOW"]));
+      if (!id) { perchLastId = null; perchEmit(null); return; }
+      if (id !== perchLastId) {
+        perchLastId = id;
+        if (perchPidCache.size >= 32 && !perchPidCache.has(id)) perchPidCache.clear();
+        perchPidCache.set(id, x11Pid(await execFileP("xprop", ["-id", id, "_NET_WM_PID"])));
+        if (perchFrameCache.size >= 32 && !perchFrameCache.has(id)) perchFrameCache.clear();
+        perchFrameCache.set(id, parseFrameExtents(await execFileP("xprop", ["-id", id, "_NET_FRAME_EXTENTS"])));
+      }
+    }
+    const client = x11Box(await execFileP("xwininfo", ["-id", id]));
+    // xwininfo reports the client box only: grow it by the frame first, so the maximized / minimum-size
+    // checks and the DIP conversion all see the frame box, like GetWindowRect on Windows
+    const box = client ? { ...expandFrame(client, perchFrameCache.get(id) ?? null), mapped: client.mapped } : null;
+    const pid = perchPidCache.get(id) ?? null;
+    const maximized = !!box && isMaximized(box, screen.getAllDisplays());
+    const skip = !box || !box.mapped || pid === process.pid || !(box.width >= 240 && box.height >= 120) || maximized;
+    // screenToDipRect is Windows-only; on Linux convert both corners with screenToDipPoint
+    const dip = skip || !box ? null : (() => {
+      const a = screen.screenToDipPoint({ x: box.x, y: box.y });
+      const b = screen.screenToDipPoint({ x: box.x + box.width, y: box.y + box.height });
+      return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
+    })();
+    perchEmit(dip ? { id, x: dip.x, y: dip.y, width: dip.width, height: dip.height } : null);
+  } catch { /* a failed read just skips this tick: the next poll tries again */ } finally {
+    perchBusy = false;
+    if (perchPending) { perchPending = false; void perchReadX11(true); }
+  }
+}
+function perchSpyStart() {
+  if (perchSpy || !perchWanted) return;
+  const spy = spawn("xprop", ["-root", "-spy", "_NET_ACTIVE_WINDOW"]);
+  perchSpy = spy;
+  let buf = "";
+  spy.stdout?.setEncoding("utf8");
+  spy.stdout?.on("data", (chunk: string) => {
+    buf += chunk;
+    let i: number;
+    while ((i = buf.indexOf("\n")) >= 0) { buf = buf.slice(i + 1); void perchReadX11(true); }
+  });
+  spy.on("error", () => { if (perchSpy === spy) perchSpy = null; });   // a missing xprop must not crash main
+  spy.on("exit", () => {
+    if (perchSpy !== spy) return;
+    perchSpy = null;
+    if (perchWanted) setTimeout(perchSpyStart, 5_000);   // restart while the watcher is on, without a tight loop
+  });
+}
+function perchWatchLinux() {
+  if (perchTimer) return;
+  perchSpyStart();
+  void perchReadX11(true);
+  perchTimer = setInterval(() => {
+    // a missed spy event heals itself: every 10th tick re-asks who is in front
+    void perchReadX11(++perchPolls % 10 === 0);
+  }, 700);
+}
 function perchWatch(on: boolean) {
-  if (!on || process.platform !== "win32") {
-    perchProc?.kill(); perchProc = null; perchLast = "";
+  perchWanted = on;
+  if (!on) {
+    perchProc?.kill(); perchProc = null;
+    perchSpy?.kill(); perchSpy = null;
+    if (perchTimer) { clearInterval(perchTimer); perchTimer = null; }
+    perchLast = ""; perchLastId = null;
     return;
   }
-  if (perchProc) return;
+  if (process.platform === "win32") {
+    if (perchProc) return;
+    perchWatchWin();
+    return;
+  }
+  if (process.platform === "linux") void perchAvailable().then((ok) => { if (ok && perchWanted) perchWatchLinux(); });
+}
+function perchWatchWin() {
   const ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PERCH_PS], { windowsHide: true });
   perchProc = ps;
   let buf = "";
@@ -444,7 +570,7 @@ function perchWatch(on: boolean) {
       const box = { x: Number(l), y: Number(t_), width: Number(r) - Number(l), height: Number(b) - Number(t_) };
       const skip = !hwnd || Number(pid) === process.pid || zoomed === "1" || iconic === "1" || PERCH_SKIP.has(cls ?? "")
         || !(box.width >= 240 && box.height >= 120) || [box.x, box.y, box.width, box.height].some((n) => !Number.isFinite(n));
-      const dip = skip ? null : screen.screenToDipRect(null, box);
+      const dip = skip ? null : screen.screenToDipRect(null, box);   // Windows-only API, as before this PR
       const msg = dip ? { id: hwnd, x: dip.x, y: dip.y, width: dip.width, height: dip.height } : null;
       const key = JSON.stringify(msg);
       if (key !== perchLast && pet && !pet.isDestroyed()) { perchLast = key; pet.webContents.send("perch", msg); }
