@@ -29,6 +29,16 @@ def test_trace_picks_population_by_types_side_and_group(make_brain):
         Trace(brain, types=["LC4"], idx=np.array([0]))
 
 
+def test_trace_refuses_indices_outside_the_brain(make_brain):
+    brain = make_brain()
+    # a negative index used to wrap in the slot table, silently tracking a
+    # different neuron (idx=[-1] observed the last neuron firing)
+    for bad in ([-1], [-brain.n], [brain.n], [A, brain.n + 1], [A + 0.5]):
+        with pytest.raises(ValueError, match="idx"):
+            Trace(brain, idx=np.array(bad, dtype=float))
+    assert Trace(brain, idx=np.array([A, B])).observe(np.array([A])).tolist() == [1.0, 0.0]
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
