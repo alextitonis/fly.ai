@@ -15,7 +15,7 @@ const lastAsk = new Map<string, number>();
 
 const COLORS = { red: 0xff5c5c, careful: 0xffc857, clear: 0x3ddc84, unknown: 0x8a8f98 };
 const WORDS = { red: "🔴 Red flags", careful: "🟡 Be careful", clear: "🟢 Nothing obvious wrong", unknown: "⚪ Couldn't find it" };
-const big = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
+const big = (n: number) => (n >= 999_500 ? `$${(n / 1e6).toFixed(1)}M` : n >= 999.5 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
 const list = (xs: string[]) => xs.map((x) => `• ${escapeMarkdown(x)}`).join("\n").slice(0, 1024);
 
 const when = (days: number) => (days < 1 ? "today" : days < 60 ? `${Math.round(days)} days ago` : `${Math.round(days / 30)} months ago`);

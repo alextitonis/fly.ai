@@ -31,7 +31,7 @@ const money = (n: number | null | undefined) => (n == null ? "" : `${n < 0 ? "-"
 const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(2)}`;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-const k = (n: number | null | undefined) => (n == null ? "—" : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
+const k = (n: number | null | undefined) => (n == null ? "—" : n >= 999_500 ? `$${(n / 1e6).toFixed(1)}M` : n >= 999.5 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
 const open = (url: string) => (native ? native.openUrl(url) : (window.open(url), Promise.resolve()));
 
 export interface Talk { open(what?: string): void; close(): void; isOpen(): boolean; refresh(): void }

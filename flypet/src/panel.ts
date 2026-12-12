@@ -419,7 +419,7 @@ $("watchGo").addEventListener("click", () => {
 });
 
 // ---- the alpha calls (the Discord bot's, discord/src/alpha.ts) ----------------------------------------------------------
-const k = (n: number | null | undefined) => (n == null ? "—" : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
+const k = (n: number | null | undefined) => (n == null ? "—" : n >= 999_500 ? `$${(n / 1e6).toFixed(1)}M` : n >= 999.5 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
 async function loadAlpha() {
   const pane = $("paneAlpha");
   try {
