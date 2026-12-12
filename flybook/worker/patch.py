@@ -139,11 +139,12 @@ class PatchRunner:
                 contrib = (close & ~close_before).astype(float) if ch == "bump" else near * signal[ch][None, :]
                 amount = AMOUNT * np.minimum(1.0, contrib.sum(1))           # next step's input to each receiver
                 pending[:, c] = amount
-                social[:, c] += amount
-                peak[:, c] = np.maximum(peak[:, c], amount)
-                source[:, c, :] += contrib
-                for i, j in zip(*np.nonzero(AMOUNT * contrib >= LINK_MIN)):
-                    links.setdefault((int(j), int(i), ch), s - eps.warm)
+                  if s + 1 < eps.warm + eps.stim:
+                    social[:, c] += amount
+                    peak[:, c] = np.maximum(peak[:, c], amount)
+                    source[:, c, :] += contrib
+                    for i, j in zip(*np.nonzero(AMOUNT * contrib >= LINK_MIN)):
+                        links.setdefault((int(j), int(i), ch), s - eps.warm)
             close_before = close
             if (s - eps.warm) % FRAME_EVERY == 0:
                 flags = ((G[:, ESCAPE] > 0) * 1 + (G[:, WING] > self.wing_rest + 3) * 2
