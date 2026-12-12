@@ -286,6 +286,10 @@ class Readout:
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
         the raw ridge output, or the logistic probability, in the same shape."""
+        if x.ndim not in (1, 2) or x.shape[-1] != len(self.basis[0]):
+            raise ValueError(
+                f"predict needs (n_features,) or (n_samples, n_features) with "
+                f"n_features={len(self.basis[0])}; got shape {x.shape}")
         single = x.ndim == 1
         z = project(self.basis, x[None] if single else x)
         raw = z @ self.w.T + self.b if self.w.ndim > 1 else z @ self.w + self.b
