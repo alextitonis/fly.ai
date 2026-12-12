@@ -211,7 +211,12 @@ def test_group_folds_treat_missing_labels_as_their_own_group():
     # float column) are still a group to hold out. np.unique raised on
     # None beside strings, and for NaN it yielded an empty test fold
     # whose train set was every sample.
-    for groups in (["a", None, "b", None], [1.0, float("nan"), 2.0, float("nan")]):
+    import pandas as pd
+
+    cases = (["a", None, "b", None], [1.0, float("nan"), 2.0, float("nan")],
+             pd.Series([1, None, 2, None], dtype="Int64").to_numpy(dtype=object),
+             pd.Series(pd.to_datetime(["2020-01-01", None, "2020-01-02", None])).to_numpy(dtype=object))
+    for groups in cases:
         splits = list(folds(4, groups=np.array(groups, dtype=object)))
         assert len(splits) == 3
         assert sorted(test.tolist() for _, test in splits) == [[0], [1, 3], [2]]
