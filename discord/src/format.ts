@@ -11,6 +11,10 @@ export function usd(n: number): string {
   return `$${n.toPrecision(3)}`;   // token prices like $0.000187
 }
 
+/** A short dollar figure for a chat line: $1.2M, $48k, $950. The thresholds sit where the rounded figure would
+ *  spill into the next unit, so $999,999 reads $1.0M, never $1000k. */
+export const compactUsd = (n: number) => (n >= 999_500 ? `$${(n / 1e6).toFixed(1)}M` : n >= 999.5 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
+
 export const signed = (n: number) => `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}`;
 export const pct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
 export const short = (addr: string) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;

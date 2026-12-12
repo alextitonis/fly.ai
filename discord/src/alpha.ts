@@ -15,7 +15,7 @@
 // feed goes to each target channel; a target with a role pings it on new calls, bets and launches, never on sell replies.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Client, type Message, type SendableChannels } from "discord.js";
 import { board, contractOf, desk, elysiumSnipes, flyLog, SITE, snipes, type FomoToken, type Found, type LogTrade, type Snipe } from "./data.ts";
-import { MINT, pct, symbol, usd } from "./format.ts";
+import { compactUsd, MINT, pct, symbol, usd } from "./format.ts";
 import { screen, SNIPE_MIN_REAL_LIQ_USD, type Verdict } from "./screen.ts";
 
 const CALL_AGAIN_MS = 12 * 3600_000;      // the same token is called again only after this
@@ -57,8 +57,6 @@ const ticker = (sym: string) => symbol(sym).replace(/ \(.*\)$/, "");
 /** A bet for people: "Stella Jurina · Kryvoruchko vs Jurina (Match Winner)" = the pick · the match (market). */
 const betName = (sym: string, labels?: Record<string, string>) => symbol(sym, labels).replace(/^bet: /, "");
 
-/** A short dollar figure for a chat line: $1.2M, $48k, $950. */
-const k = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}k` : `$${n.toFixed(0)}`);
 const age = (h: number) => (h < 1 ? `${Math.round(h * 60)}m` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`);
 
 // ---------------------------------------------------------------- the cards
@@ -91,7 +89,7 @@ type Call = { key: string; sym: string; ca: string; chain: string; at: number; h
 export function callPost(c: Call, v: Verdict): Post {
   const chart = `https://dexscreener.com/${DEX[c.chain] ?? "robinhood"}/${c.ca}`;
   const tile = (name: string, value: string) => ({ name, value, inline: true });
-  const fields = [tile("💰 Market cap", v.mcap ? k(v.mcap) : "—"), tile("💧 Liquidity", k(v.liq)), tile("📊 Volume 24h", k(v.vol24))];
+  const fields = [tile("💰 Market cap", v.mcap ? compactUsd(v.mcap) : "—"), tile("💧 Liquidity", compactUsd(v.liq)), tile("📊 Volume 24h", compactUsd(v.vol24))];
   if (v.ageH != null) fields.push(tile("⏳ Age", age(v.ageH)));
   if (v.holders) fields.push(tile("👥 Holders", `${v.holders.toLocaleString("en-US")} · top 10 ${Math.round((v.top10 ?? 0) * 100)}%`));
   if (v.contractChecked) fields.push(tile("🛡️ Contract", v.tax ? `checked ✓ · tax ${Math.round(v.tax * 1000) / 10}%` : "checked ✓"));
@@ -157,8 +155,8 @@ export async function alphaNow(max = 3, flies = 5): Promise<Post[]> {
   const since = Date.now() - ASK_WINDOW_MS;
   for (const t of (d?.alpha?.fomo?.tokens ?? []).filter((t) => hot(t) || (t.buyers_6h ?? 0) >= FOMO_MIN_BUYERS)) {
     out.push({ key: `:${t.token.toLowerCase()}`, sym: t.symbol ?? "?", ca: t.token, chain: "", at: Date.now(), color: COLOR.hot,
-      head: hot(t) ? `🔥 top traders buying: ${t.buyers_1h ?? 0} wallet${t.buyers_1h === 1 ? "" : "s"}, ${k(t.buy_usd_1h ?? 0)} in 1h`
-        : `🔥 top traders buying: ${t.buyers_6h ?? 0} wallets, ${k(t.buy_usd_6h ?? 0)} in 6h` });
+      head: hot(t) ? `🔥 top traders buying: ${t.buyers_1h ?? 0} wallet${t.buyers_1h === 1 ? "" : "s"}, ${compactUsd(t.buy_usd_1h ?? 0)} in 1h`
+        : `🔥 top traders buying: ${t.buyers_6h ?? 0} wallets, ${compactUsd(t.buy_usd_6h ?? 0)} in 6h` });
   }
   const bought: { sym: string; head: string; why?: string | null; at: number }[] = [];
   for (const t of d?.recent_trades ?? []) {
@@ -340,7 +338,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     for (const t of (d.alpha?.fomo?.tokens ?? []).filter(hot)) {
       if (first) { called.set(`:${t.token.toLowerCase()}`, { at: Date.now() }); continue; }
       await call({ key: `:${t.token.toLowerCase()}`, sym: t.symbol ?? "?", ca: t.token, chain: "", at: Date.now(),
-        head: `🔥 top traders aping: ${t.buyers_1h ?? 0} wallet${t.buyers_1h === 1 ? "" : "s"}, ${k(t.buy_usd_1h ?? 0)} in 1h`, color: COLOR.hot });
+        head: `🔥 top traders aping: ${t.buyers_1h ?? 0} wallet${t.buyers_1h === 1 ? "" : "s"}, ${compactUsd(t.buy_usd_1h ?? 0)} in 1h`, color: COLOR.hot });
     }
     // found tokens: watched until they pass (a pool an hour old rarely trades enough yet) or FOUND_WATCH_MS ends
     for (const f of fresh("desk:found", d.alpha?.found ?? [], (f) => f.token)) watching.set(f.token, f);
@@ -402,7 +400,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       const before = called.get(key)?.at;
       const old = Math.max(1, Math.round(((o.age_s ?? 0) + (now / 1000 - o.at)) / 60));
       const done = await call({ key, sym: o.symbol, ca: o.token, chain, at: o.at * 1000, color: COLOR.snipe, ping: false,
-        minReal: SNIPE_MIN_REAL_LIQ_USD, head: `🎯 Fly sniper pick: ${old} min old${o.fdv ? `, ${k(o.fdv)} value at the buy` : ""}` });
+        minReal: SNIPE_MIN_REAL_LIQ_USD, head: `🎯 Fly sniper pick: ${old} min old${o.fdv ? `, ${compactUsd(o.fdv)} value at the buy` : ""}` });
       if (called.get(key)?.at !== before) snipeAt.push(now);
       if (done) snipeWait.delete(wk);                       // posted, or a real "no"; a read that failed waits for the next poll
     }
