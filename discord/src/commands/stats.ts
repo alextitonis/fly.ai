@@ -16,7 +16,7 @@ export const stats: Command = {
     const ch = p.priceChange ?? {};
     // market cap and FDV from the on-chain supply (burns included); DexScreener's own figure if the supply read fails
     const mcap = s ? at * Number(s.circulating) : (p.marketCap ?? 0);
-    const fdv = s ? at * Number(s.total) : (p.marketCap ?? 0);
+    const fdv = s ? at * Number(s.total) : (p.fdv ?? p.marketCap ?? 0);
     await message.reply({
       embeds: [
         embed()
