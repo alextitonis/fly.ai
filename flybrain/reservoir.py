@@ -278,10 +278,11 @@ class Readout:
                              "or a single logistic class); cannot pick components/lambda")
         basis = bases_for(X, [k])[k]
         w, b = fit_fn(project(basis, X), y, lam)
+        components_used = None if k is None else basis[1].shape[1]
         if verbose:
-            print(f"readout: {k} components, lambda {lam:g}, "
+            print(f"readout: {components_used} components, lambda {lam:g}, "
                   f"cross-validated {'AUC' if kind == 'logistic' else 'neg-MSE'} {avg[(k, lam)]:.3f}")
-        return cls(kind, basis, w, b, avg[(k, lam)], k, lam)
+        return cls(kind, basis, w, b, avg[(k, lam)], components_used, lam)
 
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
