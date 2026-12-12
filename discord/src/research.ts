@@ -23,7 +23,8 @@ export function exactTarget(text: string): Target | null {
   if (item) return { kind: "nft", value: `${item[1]!.toLowerCase()}:${item[2]}` };
   // whole hosts only: somedex.com/swap is not the X account @swap, fake-opensea.io not OpenSea (from #395)
   const x = /(?:https?:\/\/)?(?:www\.)?(?<![a-z0-9-])(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
-  if (x) return { kind: "x", value: x[1]! };
+  if (x && !/^(i|home|search|explore|notifications|messages|settings|compose|login|signup|share|intent|hashtag|lists|bookmarks|communities|jobs|premium|about|tos|privacy)$/i.test(x[1]!))
+    return { kind: "x", value: x[1]! };
   const chart = /(?<![a-z0-9-])dexscreener\.com\/[a-z0-9-]+\/([A-Za-z0-9]{32,66})/i.exec(t);
   if (chart) return { kind: "token", value: chart[1]! };
   const address = ADDRESS.exec(t);
@@ -33,7 +34,7 @@ export function exactTarget(text: string): Target | null {
   const at =/(?:^|\s)@([A-Za-z0-9_]{1,15})\b/.exec(t);
   if (at) return { kind: "x", value: at[1]! };
   const site = DOMAIN.exec(t);
-  if (site && !/^fly\.ai$/i.test(site[1]!)) return { kind: "site", value: `${site[1]}${site[2] ?? ""}`.replace(/[.,!?)]+$/, "") };
+  if (site && !/^fly\.ai$/i.test(site[1]!) && !/^(x|twitter)\.com$/i.test(site[1]!)) return { kind: "site", value: `${site[1]}${site[2] ?? ""}`.replace(/[.,!?)]+$/, "") };
   return null;
 }
 
