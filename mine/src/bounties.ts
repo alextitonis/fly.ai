@@ -22,7 +22,7 @@
  * Tables in flybook/supabase/migrations/20261003140000_mine_bounties.sql.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg } from "./pg.ts";
+import { lockWallet, type Pg } from "./pg.ts";
 
 export type BountiesDeps = {
   pg: Pg;
@@ -121,9 +121,14 @@ export function createBounties(d: BountiesDeps) {
     if (!handle) throw new HttpError(400, "your X handle, like @flydotai");
     const url = link(body?.link);
     const note = text(body?.note, "note", 2000, false);
-    const blocked = await pg.one("select value from mine.bounty_blocked where value in (?, ?)", me, handle);
-    if (blocked) throw new HttpError(403, "this wallet or X account can't enter bounties");
+    // The farming rules span every bounty (one handle per wallet, the daily cap, the block
+    // list), so the transaction locks the wallet and the handle too, not just this bounty.
+    // Two entries racing into different bounties then serialize on the wallet or handle
+    // they share, and the later one reads the earlier one's committed entry. Boxdrop's
+    // budget lock (pg.ts) is the same shape.
     return pg.tx(async (q) => {
+      const blocked = await q.one("select value from mine.bounty_blocked where value in (?, ?)", me, handle);
+      if (blocked) throw new HttpError(403, "this wallet or X account can't enter bounties");
       const b = await q.one<Bounty>("select * from mine.bounties where id = ? for update", id);
       if (!b || b.status === "draft") throw new HttpError(404, "no such bounty");
       // the picked applicant hands in the final work; everyone else enters or applies while it is open
@@ -152,7 +157,7 @@ export function createBounties(d: BountiesDeps) {
           updated_at_ms = excluded.updated_at_ms
         returning *`, id, me, handle, stage, url, note, now, now);
       return entryOut(row!);
-    }, `bounty:${id}`);
+    }, `bounty:${id}`, lockWallet(me), `bounty-handle:${handle}`);
   }
 
   // ---- admin ---------------------------------------------------------------------------------------------------------
