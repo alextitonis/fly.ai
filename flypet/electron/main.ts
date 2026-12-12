@@ -488,10 +488,10 @@ async function perchReadX11(full: boolean) {
       if (!id) { perchLastId = null; perchEmit(null); return; }
       if (id !== perchLastId) {
         perchLastId = id;
+        if (perchPidCache.size >= 32 && !perchPidCache.has(id)) perchPidCache.clear();
         perchPidCache.set(id, x11Pid(await execFileP("xprop", ["-id", id, "_NET_WM_PID"])));
-        if (perchPidCache.size > 32) perchPidCache.clear();
+        if (perchFrameCache.size >= 32 && !perchFrameCache.has(id)) perchFrameCache.clear();
         perchFrameCache.set(id, parseFrameExtents(await execFileP("xprop", ["-id", id, "_NET_FRAME_EXTENTS"])));
-        if (perchFrameCache.size > 32) perchFrameCache.clear();
       }
     }
     const client = x11Box(await execFileP("xwininfo", ["-id", id]));
