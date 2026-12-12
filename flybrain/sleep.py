@@ -112,7 +112,15 @@ class Memory:
     context), plus a held-out share per context that is only ever used to check for forgetting."""
 
     def __init__(self, cap: int = 20_000, hold_out: float = 0.1, seed: int = 0):
-        self.cap, self.hold_out = cap, hold_out
+        try:
+            cap_ok = not isinstance(cap, bool) and int(cap) == cap and cap >= 1
+        except (TypeError, ValueError, OverflowError):
+            cap_ok = False
+        if not cap_ok:
+            raise ValueError(f"cap must be a positive integer, not {cap!r}")
+        if not 0.0 <= hold_out <= 1.0:
+            raise ValueError(f"hold_out must lie in [0, 1], not {hold_out!r}")
+        self.cap, self.hold_out = int(cap), hold_out
         self.rng = np.random.default_rng(seed)
         self.train: dict = {}      # context -> [X, y, seen]
         self.held: dict = {}

@@ -203,3 +203,19 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
     Xt, yt = rows(1000)
     assert r2(yt, s.predict(Xt, "B")) > 0.99
+
+
+def test_memory_rejects_a_cap_or_hold_out_that_cannot_store_anything():
+    # cap <= 0 used to accept every row and silently keep none of them, so a
+    # Sleeper(memory_cap=0) rehearsed on nothing and never checked forgetting;
+    # a fractional cap kept ceil(cap) rows, and hold_out outside [0, 1] (or
+    # NaN) silently held out everything or nothing.
+    for cap in (0, -5, 2.5):
+        with pytest.raises(ValueError, match="cap must be a positive integer"):
+            Memory(cap=cap)
+    for hold_out in (-0.5, 1.5, float("nan")):
+        with pytest.raises(ValueError, match=r"hold_out must lie in \[0, 1\]"):
+            Memory(hold_out=hold_out)
+    m = Memory(cap=5, hold_out=0.0)
+    m.add(np.zeros((10, 2)), np.zeros(10), ["a"] * 10)
+    assert m.rows() == 5
