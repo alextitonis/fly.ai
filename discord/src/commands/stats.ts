@@ -1,4 +1,4 @@
-import { FLYAI, SITE, flyaiPair, supply } from "../data.ts";
+import { FLYAI, SITE, caps, flyaiPair, supply } from "../data.ts";
 import { embed, pct, usd } from "../format.ts";
 import type { Command } from "./index.ts";
 
@@ -14,9 +14,7 @@ export const stats: Command = {
     }
     const at = Number(p.priceUsd);
     const ch = p.priceChange ?? {};
-    // market cap and FDV from the on-chain supply (burns included); DexScreener's own figure if the supply read fails
-    const mcap = s ? at * Number(s.circulating) : (p.marketCap ?? 0);
-    const fdv = s ? at * Number(s.total) : (p.marketCap ?? 0);
+    const { mcap, fdv } = caps(at, p, s);
     await message.reply({
       embeds: [
         embed()

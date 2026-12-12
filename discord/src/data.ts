@@ -33,12 +33,20 @@ export type Pair = {
   volume?: { h24?: number };
   liquidity?: { usd?: number };
   marketCap?: number;
+  fdv?: number;
 };
 
 export async function flyaiPair(): Promise<Pair | null> {
   const d = await getJSON<{ pairs: Pair[] | null }>(`https://api.dexscreener.com/latest/dex/tokens/${FLYAI}`);
   const pairs = [...(d.pairs ?? [])].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
   return pairs[0] ?? null;
+}
+
+/** Market cap and FDV at `price`: from the on-chain supply when read, else DexScreener's own figures — its FDV, not its market cap again. */
+export function caps(price: number, pair: Pair, supply: Supply | null): { mcap: number; fdv: number } {
+  return supply
+    ? { mcap: price * Number(supply.circulating), fdv: price * Number(supply.total) }
+    : { mcap: pair.marketCap ?? 0, fdv: pair.fdv ?? pair.marketCap ?? 0 };
 }
 
 // ---------------------------------------------------------------- $FLYAI supply (mine/src/supply.ts: on chain, burns lower it)
