@@ -116,6 +116,20 @@ class AccountTest(unittest.TestCase):
         self.assertIn(" x ", api.calls[1][1])
         self.assertLessEqual(len(api.calls[1][1]), 40)
 
+    def test_breed_avoids_a_taken_child_name(self):
+        class TakenNames(FakeApi):
+            def rest(self, method, path, *a, **kw):
+                if path.startswith("flies?select=name&name=in."):
+                    return [{"name": "Buzz x Zip"}, {"name": "Zip x Buzz"}]
+                return super().rest(method, path, *a, **kw)
+
+        api = TakenNames()
+        self.acct(api).breed()
+        breeds = [c for c in api.calls if c[0] == "breed"]
+        self.assertEqual(len(breeds), 1)
+        self.assertIn(breeds[0][1], {"Buzz x Zip Jr", "Zip x Buzz Jr"})
+        self.assertLessEqual(len(breeds[0][1]), 40)
+
     def test_dry_run_writes_nothing(self):
         api = FakeApi()
         self.acct(api, dry=True).run(ap.Plan(poke=True, likes=5, duel=True, breed=True))
