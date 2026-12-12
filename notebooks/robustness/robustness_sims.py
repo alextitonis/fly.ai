@@ -371,7 +371,8 @@ def signflip_p(d):
     if n == 0 or np.all(d == 0):
         return 1.0
     signs = 1 - 2 * ((np.arange(2 ** n)[:, None] >> np.arange(n)) & 1)
-    return float(np.mean(np.abs(signs @ d) >= abs(d.sum()) - 1e-9))
+    tol = 1e-9 * np.abs(d).sum()     # relative, as in flybrain.stats.sign_flip: ties up to float rounding
+    return float(np.mean(np.abs(signs @ d) >= abs(d.sum()) - tol))
 
 
 def signflip_p_int(d):
