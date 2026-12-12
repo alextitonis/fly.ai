@@ -6,6 +6,7 @@ import {
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
 import { addWatch, applySettingsCard, toggleFly } from "./logic.ts";
+import { speakable } from "./voice.ts";
 import type { Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
@@ -213,5 +214,12 @@ assert.equal(watchMax(undefined), 5);
 // The cap the card paths actually pass in: a $300 fly's 6th token goes through, a $50 fly's is refused.
 assert.deepEqual(addWatch([A, B, C, D, E], F, watchMax(300)), [A, B, C, D, E, F]);
 assert.equal(addWatch([A, B, C, D, E], F, watchMax(50)), null);
+
+// ---- what the coach says out loud (voice.ts) ----
+// speakable promises the line without emoji and arrows: the plain arrows a coach
+// answer is written with are not Extended_Pictographic, so they used to be read aloud.
+assert.equal(speakable("go → left, then up ↑"), "go left, then up");
+assert.equal(speakable("back ← home ⇒ done ⟶"), "back home done");
+assert.equal(speakable("nice 🎉 move — well done"), "nice move, well done");
 
 console.log("logic tests ok");

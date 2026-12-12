@@ -65,7 +65,7 @@ const VOICE_LANG: Record<Lang, string> = { en: "en", "zh-Hans": "zh-CN", "zh-Han
 
 /** What is read aloud: the line without emoji and arrows */
 export function speakable(text: string): string {
-  return text.replace(/[\p{Extended_Pictographic}️‍]/gu, "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
+  return text.replace(/[\p{Extended_Pictographic}\u2190-\u21ff\u2794-\u27be\u27f0-\u27ff\u2900-\u297f\u2b00-\u2bff️‍]/gu, "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
 }
 
 export function speak(text: string, lang: Lang, volume: number): void {
