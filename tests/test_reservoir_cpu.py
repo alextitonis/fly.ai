@@ -196,6 +196,31 @@ def test_group_folds_hold_out_whole_groups():
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
 
 
+def test_group_folds_hold_out_missing_group_ids_together():
+    # A numeric group-id column with gaps arrives as floats with NaN for the
+    # missing ids. NaN != NaN, so equality masks used to put those samples in
+    # every train set and no test set: they leaked into every fold's fit, were
+    # never scored, and the resulting empty fold crashed grouped logistic CV
+    # (zero-size reduction). The NaN samples are one group, held out together.
+    groups = np.array([1.0, 1.0, 2.0, 2.0, np.nan, np.nan])
+    splits = list(folds(len(groups), groups=groups))
+    assert len(splits) == 3
+    seen = []
+    for train, test in splits:
+        assert len(test) and not set(train) & set(test)
+        assert len(train) + len(test) == len(groups)
+        seen += test.tolist()
+    assert sorted(seen) == list(range(len(groups)))       # every sample tested exactly once
+    assert [4, 5] in [test.tolist() for _, test in splits]  # the missing ids held out together
+    # and grouped logistic CV over such ids scores instead of crashing
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 3))
+    y = (X[:, 0] > 0).astype(float)
+    g = np.array([1.0] * 20 + [2.0] * 20 + [np.nan] * 20)
+    r = Readout.fit(X, y, kind="logistic", groups=g, components=(2,), lambdas=(0.1,))
+    assert np.isfinite(r.cv_score)
+
+
 def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     brain = make_brain()
     tr = Trace(brain, idx=np.array([A, B, A]))

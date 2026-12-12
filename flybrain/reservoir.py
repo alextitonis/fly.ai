@@ -193,9 +193,19 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     leave-one-group-out. Without it, plain k-fold."""
     if groups is not None:
         groups = np.asarray(groups)
-        for g in np.unique(groups):
-            test = np.flatnonzero(groups == g)
-            train = np.flatnonzero(groups != g)
+        # A missing group id arrives as NaN (a numeric id column with gaps, as
+        # pandas hands it over), and NaN != NaN: equality masks would put those
+        # samples in every train set and no test set, leaking them into every
+        # fold's fit and never scoring them (and the empty fold crashes grouped
+        # logistic CV). Treat the NaN samples as one group of their own, held
+        # out together like any other.
+        missing = np.isnan(groups) if groups.dtype.kind in "fc" else np.zeros(len(groups), bool)
+        masks = [groups == g for g in np.unique(groups[~missing])]
+        if missing.any():
+            masks.append(missing)
+        for mask in masks:
+            test = np.flatnonzero(mask)
+            train = np.flatnonzero(~mask)
             if len(train):
                 yield train, test
     else:
