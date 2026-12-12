@@ -44,7 +44,7 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
     if clip:
         from .record import Recorder
         rec = Recorder(clip, game, fly)
-    every = max(1, int(round(0.02 / fly.dt)))      # clips stay at 50 fps whatever the brain step
+    next_frame = 0.02      # clips stay at 50 fps whatever the brain step: a frame every 0.02 s of game time
     counts = {"left": 0, "right": 0, "escape": 0}
     was = set()
     t, n, state, stop_at = 0.0, 0, State(), None
@@ -62,9 +62,10 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
             for a in now - was:                     # count each new press, not every step it's held
                 counts[a] += 1
             was = now
-            if rec and n % every == 0:
-                rec.add(t, state, d)
-            if not quiet and n % int(round(1 / fly.dt)) == 0:
+            if rec:
+                while next_frame <= t + 1e-9:      # a step longer than a frame holds the frame, a shorter one waits
+                    rec.add(next_frame, state, d)
+                    next_frame += 0.02
                 print(f"  {t:5.1f}s  {game.score_name} {state.score:g}", flush=True)
             if until is not None and state.score >= until and stop_at is None:
                 stop_at = t + 0.8                   # a moment after the goal, for the clip
