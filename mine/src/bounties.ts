@@ -236,9 +236,13 @@ export function createBounties(d: BountiesDeps) {
     const raw = String(body?.value ?? "").trim().toLowerCase();
     const value = ADDRESS.test(raw) ? raw : HANDLE.exec(raw)?.[1]?.toLowerCase();
     if (!value) throw new HttpError(400, "value: a wallet address or an X handle");
-    if (body?.unblock) await pg.run("delete from mine.bounty_blocked where value = ?", value);
-    else await pg.run(`insert into mine.bounty_blocked (value, reason, created_at_ms) values (?, ?, ?)
+    // Under the same lock enter() takes, so a block lands before or after an entry,
+    // never mid-check.
+    await pg.tx(async (q) => {
+      if (body?.unblock) await q.run("delete from mine.bounty_blocked where value = ?", value);
+    else await q.run(`insert into mine.bounty_blocked (value, reason, created_at_ms) values (?, ?, ?)
       on conflict (value) do update set reason = excluded.reason`, value, text(body?.reason, "reason", 200, false), Date.now());
+    }, ADDRESS.test(value) ? lockWallet(value) : `bounty-handle:${value}`);
     return { value, blocked: !body?.unblock };
   }
 
