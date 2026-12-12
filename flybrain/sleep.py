@@ -105,6 +105,33 @@ class LightGBMLearner:
         return int(model.num_trees())
 
 
+# ---- rows that line up ---------------------------------------------------------------------------
+
+def _check_rows(X, y) -> tuple[np.ndarray, np.ndarray]:
+    """X as (rows, features) and y with one row per X row, or a ValueError saying which is off.
+
+    Checked where rows enter (wake, Memory.add), not where they are fitted: a night stored with
+    mismatched rows used to blow up inside sleep(), after the night had been counted and the
+    shared chain retrained, so calling sleep() again fitted the same rows a second time."""
+    X, y = np.asarray(X, float), np.asarray(y, float)
+    if X.ndim!= 2:
+        raise ValueError(f"X must be 2-D (rows, features), got shape {X.shape}")
+    if y.ndim not in (1, 2) or y.shape[0]!= X.shape[0]:
+        raise ValueError(f"y has {y.shape[0] if y.ndim else 0} rows for {X.shape[0]} rows of X")
+    return X, y
+
+
+def _row_labels(context, n: int) -> np.ndarray:
+    """One context label per row: a single label (bare, or a one-element list) means all rows."""
+    labels = np.asarray(context, dtype=object)
+    if labels.size == 1:
+        return np.asarray([labels.ravel()[0]] * n, dtype=object)
+    labels = labels.ravel()
+    if labels.size!= n:
+        raise ValueError(f"context has {labels.size} labels for {n} rows: one label for all rows, or one per row")
+    return labels
+
+
 # ---- long-term memory -------------------------------------------------------------------------
 
 class Memory:
@@ -133,12 +160,12 @@ class Memory:
 
     def add(self, X, y, contexts) -> None:
         """contexts: one label per row, or one label for all rows (as in Sleeper.wake)."""
-        X, y = np.asarray(X, float), np.asarray(y, float)
+        X, y = _check_rows(X, y)
         # A single label for the whole batch must not be read as an iterable of
         # labels: np.asarray("summer", dtype=object) is 0-d, iterating it yields
         # its characters, no row matches any of them, and every row was silently
         # dropped -- the memory stayed empty and rehearsal/gate saw no past.
-        contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
+        contexts = _row_labels(contexts, len(X))
         held = self.rng.random(len(X)) < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
@@ -226,9 +253,8 @@ class Sleeper:
     # -- wake
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
-        X, y = np.asarray(X, float), np.asarray(y, float)
-        ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
-        self._buf.append((X, y, ctx))
+        X, y = _check_rows(X, y)
+        self._buf.append((X, y, _row_labels(context, len(X))))
 
     # -- use
     def predict(self, X, context=None):
@@ -239,7 +265,7 @@ class Sleeper:
             raise RuntimeError("no model yet: sleep at least once before predicting")
         if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
-        ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        ctx = _row_labels(context, len(X))
         out = None
         for c in dict.fromkeys(ctx.tolist()):
             m = ctx == c
@@ -269,12 +295,24 @@ class Sleeper:
         # the new expert's train rows twice and could put its held-out rows in
         # the shared training slice, leaving the gate nothing held out to check.
         shared = self.chains.get("all")
-        report["chains"]["all"] = self._sleep_chain("all", X, y, None)
-        if self.experts:
-            for c in dict.fromkeys(ctx.tolist()):
-                m = ctx == c
-                report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
-        self.memory.add(X, y, ctx)
+        chains_before = dict(self.chains)
+        try:
+            report["chains"]["all"] = self._sleep_chain("all", X, y, None)
+            if self.experts:
+                for c in dict.fromkeys(ctx.tolist()):
+                    m = ctx == c
+                    report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
+            self.memory.add(X, y, ctx)
+        except Exception:
+            # The night did not happen: a fit that raises halfway must not leave
+            # the night counted and the shared chain retrained, or calling
+            # sleep() again would fit tonight's rows a second time. The buffer
+            # stays, so the retry sleeps the same night once. (Memory is only
+            # read while the chains sleep, and tonight's rows are added last,
+            # after every fit has succeeded.)
+            self.chains = chains_before
+            self.nights -= 1
+            raise
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
