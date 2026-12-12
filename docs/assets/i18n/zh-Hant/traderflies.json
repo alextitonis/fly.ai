@@ -1946,7 +1946,8 @@
       "scope": "這證明紀錄真實且自當天起未被更改。蒼蠅的錢包本身是一般的 ECDSA 錢包。"
     },
     "fromVault": "量子金庫裡有代幣？",
-    "fromVaultCta": "從金庫傳送到這隻蒼蠅"
+    "fromVaultCta": "從金庫傳送到這隻蒼蠅",
+    "withdrawGasSmall": "這隻蒼蠅的資產低於 {usd}，平台不代付其提領的 gas。請先向蒼蠅錢包發送 {amount} {sym}，否則提領會一直等待到錢包有 gas 為止。"
   },
   "profile": {
     "title": "你的資料",

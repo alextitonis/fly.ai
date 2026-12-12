@@ -1948,7 +1948,8 @@
       "scope": "Esto demuestra que el registro es auténtico y no ha cambiado desde ese día. La wallet de la mosca es una wallet ECDSA normal."
     },
     "fromVault": "¿Tienes tokens en tu Quantum Vault?",
-    "fromVaultCta": "Envíalos a esta mosca desde la bóveda"
+    "fromVaultCta": "Envíalos a esta mosca desde la bóveda",
+    "withdrawGasSmall": "Esta mosca tiene menos de {usd}, así que la casa no paga el gas de su retiro. Envía primero {amount} {sym} a la billetera de la mosca, o el retiro esperará hasta que tenga gas."
   },
   "profile": {
     "title": "Tu perfil",

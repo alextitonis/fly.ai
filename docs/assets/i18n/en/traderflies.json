@@ -1948,7 +1948,8 @@
       "scope": "This proves the record is genuine and unchanged since that day. The fly's wallet itself is a normal ECDSA wallet."
     },
     "fromVault": "Tokens in your Quantum Vault?",
-    "fromVaultCta": "Send them to this fly from the vault"
+    "fromVaultCta": "Send them to this fly from the vault",
+    "withdrawGasSmall": "This fly holds under {usd}, so the house doesn't pay the gas for its withdrawal. Send {amount} {sym} to the fly's wallet first, or the withdrawal waits until it has gas."
   },
   "profile": {
     "title": "Your profile",

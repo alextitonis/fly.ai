@@ -1946,7 +1946,8 @@
       "scope": "这证明记录真实且自当天起未被更改。苍蝇的钱包本身是普通的 ECDSA 钱包。"
     },
     "fromVault": "量子金库里有代币？",
-    "fromVaultCta": "从金库发送到这只苍蝇"
+    "fromVaultCta": "从金库发送到这只苍蝇",
+    "withdrawGasSmall": "这只苍蝇的资产低于 {usd}，平台不代付其提现的 gas。请先向苍蝇钱包发送 {amount} {sym}，否则提现会一直等待到钱包有 gas 为止。"
   },
   "profile": {
     "title": "你的资料",
