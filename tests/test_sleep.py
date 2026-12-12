@@ -203,3 +203,14 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
     Xt, yt = rows(1000)
     assert r2(yt, s.predict(Xt, "B")) > 0.99
+
+
+def test_wake_refuses_mismatched_lengths_before_buffering():
+    s = Sleeper(RidgeHeads(1e-2))
+    X, y = np.zeros((40, D)), np.zeros(40)
+    with pytest.raises(ValueError, match="one context per row"):
+        s.wake(X, y, ["summer"] * 2)        # 2 contexts, 40 rows
+    with pytest.raises(ValueError, match="wake needs X"):
+        s.wake(X, y[:10], "summer")
+    assert s.nights == 0 and s.model is None
+    assert s.sleep() == {"night": 0, "skipped": "nothing learned today"}
