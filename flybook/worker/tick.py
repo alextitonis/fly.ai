@@ -550,6 +550,17 @@ def patch_batches(flies: list[dict], size: int) -> list[list[dict]]:
     return batches
 
 
+def merge_replay(replay: dict, pid: str, part: dict) -> None:
+    """A patch split over brain batches (patch_batches) keeps one replay: every part's flies, frames and links."""
+    if pid not in replay:
+        replay[pid] = part
+        return
+    old = replay[pid]
+    old["flies"] += part["flies"]
+    old["frames"] = [a + b for a, b in zip(old["frames"], part["frames"])]
+    old["links"] += part["links"]
+
+
 def run_tick(store, eps: Episodes, reader: ActionReader, runner: PatchRunner, translator: Readout, vocab: dict, rng,
              min_precision: float, patches_only: set[str] | None = None, pokes: list[dict] | None = None,
              mate_reads: list[str] | None = None) -> dict:
@@ -660,11 +671,11 @@ def run_tick(store, eps: Episodes, reader: ActionReader, runner: PatchRunner, tr
         for pid, event in events.items():
             idx = [i for i, f in enumerate(batch) if f["patch_id"] == pid]
             local = set(idx)
-            replay[pid] = {"flies": [batch[i]["id"] for i in idx], "event": event,
+            merge_replay(replay, pid, {"flies": [batch[i]["id"] for i in idx], "event": event,
                            "frames": [[frame[i] for i in idx] for frame in res["frames"]],
                            "links": [{"from": batch[l["from"]]["id"], "to": batch[l["to"]]["id"],
                                       "channel": l["channel"], "step": l["step"]}
-                                     for l in res["links"] if l["from"] in local and l["to"] in local]}
+                                     for l in res["links"] if l["from"] in local and l["to"] in local]})
     inserted = store.add_posts(rows)
     post_of = {p["fly_id"]: p["id"] for p in inserted}
     threads = [{"parent_post": post_of[p["cause"]["from_fly_id"]], "child_post": p["id"], "cause": p["cause"]["channel"]}
