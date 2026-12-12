@@ -32,6 +32,7 @@ const RULES: [RegExp, string][] = [
   [/\bbuy (a |an |one |some )?(trader )?fl(y|ies)\b(?!\.ai)|\bbuy (an? )?nft\b/i, "marketplace"],
   [/\bhow (can|do|to|should|could)\b.*\b(buy|get|purchase)\b|\bwhere\b.*\b(buy|get|purchase)\b|\bbuy (the |some )?\$?(fly\.?ai|token)\b|\bhow to (start|buy)\b|\bget started\b|\bwant to buy\b/i, "buy"],
   [/\bleader ?board\b|\blb\b|\btop (flies|fly|wallets?|traders?)\b|\bbest (flies|fly|wallets?|traders?)\b|\branking\b/i, "leaderboard"],
+  [/\bfloor price\b/i, "marketplace"],   // the NFT floor, before the bare "price" rule below reads it as the token's
   [/\b(market ?cap|mcap|fdv|volume|liquidity|chart|stats)\b/i, "stats"],
   [/\b(contract|ca|supply|burn(s|ed)?|tokenomics|circulating)\b|\b(token )?address\b/i, "token"],
   [/\b(price|worth)\b|\bhow much\b/i, "price"],
