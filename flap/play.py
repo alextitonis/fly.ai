@@ -29,8 +29,11 @@ def seeds(text: str) -> list[int]:
     out = []
     for part in text.split(","):
         a, _, b = part.partition("-")
-        out += list(range(int(a), int(b or a) + 1))
-    return out
+        lo, hi = int(a), int(b or a)
+        if hi < lo:
+            raise SystemExit(f"bad seed range {part!r}: end before start")
+        out += list(range(lo, hi + 1))
+    return list(dict.fromkeys(out))
 
 
 def settings(pairs) -> dict:
