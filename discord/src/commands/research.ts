@@ -36,7 +36,7 @@ export function pastLines(f: Facts, last?: Row | null, now = Date.now()): string
   const l = d?.launches;
   if (l?.count) {
     const names = l.others.slice(0, 3).map((o) => `$${escapeMarkdown(o.symbol)} (${big(o.liq)})`).join(", ");
-    out.push(`Its creator launched ${l.count} other token${l.count > 1 ? "s" : ""}, ${l.dead} now under $1k${names ? `: ${names}` : ""}`);
+    out.push(`Its creator launched ${l.count} other token${l.count > 1 ? "s" : ""}, ${l.count > 30 ? `of the latest 30, ` : ""}${l.dead} now under $1k${names ? `: ${names}` : ""}`);
   } else if (l) out.push("No other launches by its creator on Pons");
   if (d?.promo?.profile || d?.promo?.boosts) out.push(`Paid DexScreener promotion: ${[d.promo.profile ? "profile" : "", d.promo.boosts ? `${d.promo.boosts} boosts` : ""].filter(Boolean).join(", ")}`);
   if (d?.domainDays != null) out.push(`Website domain registered ${when(d.domainDays)}`);
@@ -190,7 +190,7 @@ function deepNumbers(f: Facts): string {
   if (d.flow) out.push(`Last ${d.flow.trades} trades: ${d.flow.wallets} wallets, top three made ${Math.round(d.flow.top3 * 100)}% of the volume, ${Math.round(d.flow.buyUsd)} USD bought, ${Math.round(d.flow.sellUsd)} USD sold.`);
   if (d.history) out.push(`Price history of its busiest pool, the last ${d.history.days} days only: ${Math.round(d.history.fromPeak * 100)}% from that period's high ${d.history.peakDaysAgo} days ago${d.history.change30d != null ? `, ${Math.round(d.history.change30d * 100)}% in 30 days` : ""}. Average daily volume ${Math.round(d.history.vol7)} USD last week${d.history.volBefore != null ? `, ${Math.round(d.history.volBefore)} USD the month before` : ""}.`);
   if (d.info) out.push(`GeckoTerminal: score ${d.info.score != null ? Math.round(d.info.score) : "?"}/100, developer holds ${d.info.devPct ?? "?"}%, top 10 hold ${d.info.top10 ?? "?"}% counting pools and lockers (the wallet figure above leaves those out, so the two differ by design), launchpad ${d.info.launchpad ? (d.info.graduated ? "graduated" : "still on the curve") : "no"}.`);
-  if (d.launches) out.push(`Its creator's other launches on Pons (none is neutral, not a missing track record: most creators launch once): ${d.launches.count}, ${d.launches.last7d} in the last week, ${d.launches.dead} now under 1000 USD in pools${d.launches.others.length ? ` (${d.launches.others.map((o) => `${o.symbol}: ${Math.round(o.liq)} USD`).join(", ")})` : ""}.`);
+  if (d.launches) out.push(`Its creator's other launches on Pons (none is neutral, not a missing track record: most creators launch once): ${d.launches.count}, ${d.launches.last7d} in the last week, ${d.launches.count > 30 ? "of the latest 30, " : ""}${d.launches.dead} now under 1000 USD in pools${d.launches.others.length ? ` (${d.launches.others.map((o) => `${o.symbol}: ${Math.round(o.liq)} USD`).join(", ")})` : ""}.`);
   if (d.promo) out.push(`Paid DexScreener promotion: profile ${d.promo.profile ? "yes" : "no"}, ${d.promo.boosts} boosts.`);
   if (d.domainDays != null) out.push(`Website domain registered ${Math.round(d.domainDays)} days ago.`);
   if (d.code) out.push(`Public code ${d.code.url}: last pushed ${d.code.pushedDays != null ? Math.round(d.code.pushedDays) : "?"} days ago, ${d.code.stars} stars.`);
