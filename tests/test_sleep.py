@@ -214,3 +214,66 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
     Xt, yt = rows(1000)
     assert r2(yt, s.predict(Xt, "B")) > 0.99
+
+
+def test_wake_rejects_rows_that_do_not_line_up():
+    # A night whose y or per-row contexts do not match X used to be stored
+    # happily and then blow up inside sleep() -- after the night had been
+    # counted and the shared chain retrained, so a retry trained it again.
+    s = Sleeper(RidgeHeads(1e-2), experts=True)
+    X, y = _world()("summer", 40)
+    with pytest.raises(ValueError, match="rows"):
+        s.wake(X, y[:30], "summer") # y shorter than X
+    with pytest.raises(ValueError, match="labels"):
+        s.wake(X, y, ["summer"] * 20) # one label per row, but only 20 of them
+    with pytest.raises(ValueError, match="2-D"):
+        s.wake(X[0], y[:1], "summer") # one flat sample is not a batch of rows
+    assert s.nights == 0 and s.model is None # nothing was stored
+    s.wake(X, y, "summer")
+    assert s.sleep()["night"] == 1 # the good night still sleeps, counted once
+
+    m = Memory(cap=100, hold_out=0.0)
+    with pytest.raises(ValueError, match="rows"):
+        m.add(X, y[:10], "summer")
+    with pytest.raises(ValueError, match="labels"):
+        m.add(X, y, ["summer"] * 3)
+    assert m.rows() == 0 # a refused add leaves the memory empty
+
+
+def test_a_failed_sleep_leaves_the_sleeper_as_it_was():
+    # If fitting tonight's candidate raises, the night must not half-happen:
+    # nights was already counted and the shared chain already replaced, so
+    # calling sleep() again fitted a second head on the same rows.
+    class FlakyHeads(RidgeHeads):
+        armed = False
+
+        def fit(self, X, y, init=None):
+            if self.armed:
+                raise RuntimeError("fit blew up")
+            return super().fit(X, y, init=init)
+
+    learner = FlakyHeads(1e-2)
+    s = Sleeper(learner, experts=True, prune_every=100)
+    X, y = _world()("summer", 120)
+    s.wake(X, y, "summer")
+    s.sleep()
+    night_one = s.chains["all"]
+
+    learner.armed = True
+    X, y = _world()("winter", 120)
+    s.wake(X, y, "winter")
+    with pytest.raises(RuntimeError, match="fit blew up"):
+        s.sleep()
+    assert s.nights == 1 and len(s.history) == 1
+    assert s.chains["all"] is night_one and s.model is night_one
+
+    learner.armed = False
+    rep = s.sleep() # the same buffered night, retried
+    assert rep["night"] == 2 and s.nights == 2
+    # night two fitted once: the shared chain grew by at most the one head its
+    # gate accepted (before the fix the retry fitted a second head on top of
+    # the failed attempt's, for three in all), and the new winter expert
+    # extends night one's shared model
+    assert s.learner.size(s.chains["all"]) == rep["chains"]["all"]["size"] <= 2
+    assert s.chains["all"][0] is night_one[0]
+    assert s.chains[("expert", "winter")][0] is night_one[0]
