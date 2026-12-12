@@ -56,8 +56,7 @@ def test_clip(tmp_path):
     r = play(FruitFall(), Fly(device="cpu"), seed=1, seconds=1, clip=out)
     assert out.exists() and out.stat().st_size > 10_000 and r.clip
 
-
-
+def test_clip_frames_stay_at_50fps_whatever_the_brain_step(monkeypatch):
     # The recorder writes 50 fps, so a frame is due every 0.02 s of game time.
     # Picking every round(0.02 / dt)-th step instead makes a dt=0.04 clip play
     # at double speed (a frame every 0.04 s of game, shown for 0.02 s) and a
@@ -106,4 +105,3 @@ def test_clip(tmp_path):
     frames.clear()
     play(FakeGame(), FakeFly(0.015), seed=1, seconds=0.15, clip="x.mp4")
     assert frames == pytest.approx([0.02 * i for i in range(1, 8)])
-    
