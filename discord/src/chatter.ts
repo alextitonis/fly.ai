@@ -232,7 +232,7 @@ export async function chatter(name: string, also: string[] = [], profile: Profil
   if (!canRead()) return null;
   await restore();
   const own_handle = profile?.handle ?? listed;       // listed: an account its profile couldn't be read for just now
-  const key = `${name}|${own_handle ?? ""}`.toLowerCase();
+  const key = `${name}|${own_handle ?? ""}|${also.join(",")}`.toLowerCase();
   const hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return hit.c;
   const running = inflight.get(key);
