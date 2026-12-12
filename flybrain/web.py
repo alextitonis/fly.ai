@@ -64,6 +64,17 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     meta = np.load(data / "brain.npz")
     W = sparse.load_npz(data / "weights.npz").tocsr()   # rows = postsynaptic
     superclass = meta["superclass"].astype(str)
+    # The headers below carry a single neuron count, taken from W, while the
+    # meta streams are written at their own lengths. If the two brain files
+    # disagree, refuse here rather than emit streams a reader would misalign.
+    if W.shape[0] != W.shape[1] or not (
+        len(superclass) == len(meta["cell_type"]) == len(meta["side"]) == W.shape[0]
+    ):
+        raise ValueError(
+            "brain files disagree on the neuron count: "
+            f"weights shape {W.shape}, superclass {len(superclass)}, "
+            f"cell_type {len(meta['cell_type'])}, side {len(meta['side'])}"
+        )
     if not sensory_input:
         sensory = np.char.find(superclass, "sensory") >= 0
         W = sparse.diags((~sensory).astype(np.float32)) @ W
