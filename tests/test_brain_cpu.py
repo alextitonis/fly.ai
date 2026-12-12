@@ -41,6 +41,20 @@ def test_weak_stimulus_does_not_fire(make_brain):
     assert all(not f for f in run_steps(brain, 5))
 
 
+def test_duplicate_stimulate_adds_the_amount_twice(make_brain):
+    brain = make_brain(noise=False)
+    brain.stimulate([A, A], 0.6)
+    assert float(brain.v[A, 0]) == pytest.approx(1.2)
+
+
+def test_duplicate_inject_matches_two_pairs(make_brain):
+    duplicate = make_brain(noise=False)
+    two_pairs = make_brain(noise=False)
+    duplicate.step(inject=[([A, A], 0.3)])
+    two_pairs.step(inject=[([A], 0.3), ([A], 0.3)])
+    assert np.array_equal(duplicate.v, two_pairs.v)
+
+
 def test_inhibition_cancels_excitation(make_brain):
     brain = make_brain(noise=False)
     brain.stimulate([A, INH], 1.5)
