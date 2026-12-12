@@ -99,8 +99,8 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
     v.realLiq += Math.max(0, pairedUsd);
     v.vol24 += p.volume?.h24 ?? 0;
   }
-  const deepest = [...pairs].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!;
-  v.mcap = deepest.marketCap ?? null;
+  const own = pairs.filter((p) => p.baseToken?.address?.toLowerCase() === ca.toLowerCase());
+  v.mcap = [...own].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]?.marketCap ?? null;
   const image = pairs.find((p) => /^https:\/\//.test(p.info?.imageUrl ?? ""))?.info?.imageUrl;
   if (image) v.image = image;
   const born = Math.min(...pairs.map((p) => p.pairCreatedAt ?? Infinity));
