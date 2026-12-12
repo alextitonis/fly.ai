@@ -256,6 +256,11 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=-1)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
+    # a negative index must not silently read out the last neuron, an index past the
+    # brain must say so up front, and a fractional index must not truncate to a neuron
+    for bad in ([-1], [brain.n], [1.5]):
+        with pytest.raises(ValueError):
+            paired_runs(brain, [], [], seeds=[0], steps=9, cells=bad)
 
 
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
