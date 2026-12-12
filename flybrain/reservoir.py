@@ -192,11 +192,29 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     With `groups` (one label per sample, e.g. a match or recording id), this is
     leave-one-group-out. Without it, plain k-fold."""
     if groups is not None:
-        groups = np.asarray(groups)
-        for g in np.unique(groups):
-            test = np.flatnonzero(groups == g)
-            train = np.flatnonzero(groups != g)
-            if len(train):
+        groups = np.asarray(groups, dtype=object)
+        # Group labels are identities, not sortable values: np.unique
+        # raises on mixed labels (None beside strings) and, for float
+        # labels, yields NaN as a group whose equality test matches no
+        # sample -- an empty test fold trained on everything. Walk the
+        # labels in first-appearance order and match NaN by identity of
+        # kind, so missing labels form their own held-out group.
+        def is_nan(value):
+            return isinstance(value, float) and value != value
+
+        labels = []
+        for value in groups.tolist():
+            if not any(value is label or value == label or (is_nan(value) and is_nan(label))
+                       for label in labels):
+                labels.append(value)
+        for g in labels:
+            if is_nan(g):
+                test_mask = np.array([is_nan(value) for value in groups.tolist()])
+            else:
+                test_mask = groups == g
+            test = np.flatnonzero(test_mask)
+            train = np.flatnonzero(~test_mask)
+            if len(train) and len(test):
                 yield train, test
     else:
         idx = np.arange(n)

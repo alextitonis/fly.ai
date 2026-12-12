@@ -206,6 +206,20 @@ def test_group_folds_hold_out_whole_groups():
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
 
 
+def test_group_folds_treat_missing_labels_as_their_own_group():
+    # Missing group labels (None from a recording table, NaN from a
+    # float column) are still a group to hold out. np.unique raised on
+    # None beside strings, and for NaN it yielded an empty test fold
+    # whose train set was every sample.
+    for groups in (["a", None, "b", None], [1.0, float("nan"), 2.0, float("nan")]):
+        splits = list(folds(4, groups=np.array(groups, dtype=object)))
+        assert len(splits) == 3
+        assert sorted(test.tolist() for _, test in splits) == [[0], [1, 3], [2]]
+        for train, test in splits:
+            assert len(test) and not set(train) & set(test)
+            assert len(train) + len(test) == 4
+
+
 def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     brain = make_brain()
     tr = Trace(brain, idx=np.array([A, B, A]))
