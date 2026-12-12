@@ -73,7 +73,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
             if digest.hexdigest() != expected:
                 raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
             partial.replace(target)
-        except OSError as e:
+        except (OSError, ValueError) as e:
+            # A malformed Content-Length is a failed download, like a
+            # network error: int() raises ValueError, which must not
+            # escape past ensure_data's RuntimeError handling.
             raise RuntimeError(f"could not download {name} from {url}: {e}") from e
         finally:
             if partial is not None:
