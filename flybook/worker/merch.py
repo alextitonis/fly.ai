@@ -585,8 +585,14 @@ def feature(design_id: int) -> None:
     if not cid:
         return
     first = [p["fourthwall_id"] for p in db("GET", f"merch_products?select=fourthwall_id&design_id=eq.{design_id}")]
-    got = fw("GET", f"collections/{cid}/products?page=0&size=100")
-    others = [p["id"] for p in got.get("results", []) if p["id"] not in first]
+    others, page = [], 0
+    while True:
+        got = fw("GET", f"collections/{cid}/products?page={page}&size=100")
+        items = got.get("results", got if isinstance(got, list) else [])
+        others += [p["id"] for p in items if p["id"] not in first]
+        if isinstance(got, list) or page + 1 >= got.get("totalPages", 1):
+            break
+        page += 1
     fw("PUT", f"collections/{cid}/products", json={"offerIds": first + others})
 
 
