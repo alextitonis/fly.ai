@@ -109,7 +109,7 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     # exporter itself names (weights.<n>.bin), never anything else that
     # happens to sit in the output folder.
     for old in out.glob("weights*.bin"):
-        if old.name not in parts and re.fullmatch(r"weights\.\d+\.bin", old.name):
+        if old.name not in parts and re.fullmatch(r"weights\.(0|[1-9]\d*)\.bin", old.name):
             old.unlink()
 
     cell_type = meta["cell_type"].astype(str)
