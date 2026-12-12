@@ -1,8 +1,9 @@
 """Fast checks: python -m pytest tests (needs the brain files; downloads them once)."""
 import numpy as np
+import pytest
 
 from flyplays import Decision, Fly, Thing, play
-from flyplays.game import Game, Tap
+from flyplays.game import Game, State, Tap
 from flyplays.games import load
 from flyplays.games.fruit import FruitFall
 
@@ -54,3 +55,55 @@ def test_clip(tmp_path):
     out = tmp_path / "c.mp4"
     r = play(FruitFall(), Fly(device="cpu"), seed=1, seconds=1, clip=out)
     assert out.exists() and out.stat().st_size > 10_000 and r.clip
+
+
+
+    # The recorder writes 50 fps, so a frame is due every 0.02 s of game time.
+    # Picking every round(0.02 / dt)-th step instead makes a dt=0.04 clip play
+    # at double speed (a frame every 0.04 s of game, shown for 0.02 s) and a
+    # dt=0.015 clip at 0.75x. No brain needed: a fake fly and recorder.
+    import flyplays.record as record_module
+
+    frames = []
+
+    class FakeRecorder:
+        def __init__(self, out, game, fly):
+            pass
+
+        def add(self, t, state, d):
+            frames.append(t)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(record_module, "Recorder", FakeRecorder)
+
+    class FakeFly:
+        def __init__(self, dt):
+            self.dt = dt
+
+        def configure(self, **settings):
+            pass
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision()
+
+    class FakeGame(Game):
+        name = "fake"
+
+        def start(self, seed):
+            pass
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+    play(FakeGame(), FakeFly(0.04), seed=1, seconds=0.2, clip="x.mp4")
+    assert frames == pytest.approx([0.02 * i for i in range(1, 11)])
+
+    frames.clear()
+    play(FakeGame(), FakeFly(0.015), seed=1, seconds=0.15, clip="x.mp4")
+    assert frames == pytest.approx([0.02 * i for i in range(1, 8)])
+    
