@@ -33,11 +33,15 @@ export type Pair = {
   volume?: { h24?: number };
   liquidity?: { usd?: number };
   marketCap?: number;
+  chainId?: string;
+  baseToken?: { address?: string };
 };
 
 export async function flyaiPair(): Promise<Pair | null> {
   const d = await getJSON<{ pairs: Pair[] | null }>(`https://api.dexscreener.com/latest/dex/tokens/${FLYAI}`);
-  const pairs = [...(d.pairs ?? [])].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
+  // only pools where $FLYAI is the base token on Robinhood: a deeper X/FLYAI pool would quote X's price (from #428)
+  const pairs = (d.pairs ?? []).filter((p) => p.chainId === "robinhood" && p.baseToken?.address?.toLowerCase() === FLYAI.toLowerCase())
+    .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
   return pairs[0] ?? null;
 }
 
