@@ -69,8 +69,9 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
 }
 
 export async function record(): Promise<{ total: number; week: Tally[]; month: Tally[] }> {
-  const list = (await all()).slice(-MAX_ROWS);
+  const allRows = await all();
+  const list = allRows.slice(-MAX_ROWS);
   const old = list.filter((r) => Date.now() - r.at >= 7 * DAY);
   const current = old.length ? await currents(old) : new Map();
-  return { total: list.length, week: tally(old, current, 7), month: tally(old, current, 30) };
+  return { total: allRows.length, week: tally(old, current, 7), month: tally(old, current, 30) };
 }
