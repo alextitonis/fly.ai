@@ -64,6 +64,17 @@ def test_memory_samples_contexts_evenly_and_dream():
     assert dream(np.full(10, -1.0))["p_worse"] == 1.0
 
 
+def test_memory_add_accepts_one_context_label_for_all_rows():
+    # Sleeper.wake/predict take one label for the whole batch; Memory.add used
+    # to read a bare label as an iterable of labels, match no row against any
+    # of its characters, and silently drop every row it was given.
+    m = Memory(cap=100, hold_out=0.0)
+    m.add(np.ones((5, 2)), np.arange(5.0), "summer")
+    assert m.rows("summer") == 5
+    X, y = m.sample(5, only="summer")
+    assert sorted(y.tolist()) == [0.0, 1.0, 2.0, 3.0, 4.0]
+
+
 def test_experts_predict_multi_output_and_empty_batches():
     day = _world(seed=1)
     s = Sleeper(RidgeHeads(1e-2), experts=True)
