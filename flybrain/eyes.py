@@ -10,6 +10,7 @@ Two routes into the brain:
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +23,18 @@ class Blob:
     center: float      # azimuth, -1..1
     half_width: float  # azimuth units
     darkness: float    # 0 = invisible, 1 = black
+
+    def __post_init__(self):
+        # Outside these ranges render() leaves the luminance scale:
+        # darkness > 1 makes luminance negative, a NaN darkness
+        # poisons every drive value it touches with NaN, and a
+        # negative half_width silently renders nothing.
+        if not math.isfinite(self.center):
+            raise ValueError(f"blob center must be finite, got {self.center!r}")
+        if not math.isfinite(self.half_width) or self.half_width < 0:
+            raise ValueError(f"blob half_width must be finite and >= 0, got {self.half_width!r}")
+        if not 0.0 <= self.darkness <= 1.0:
+            raise ValueError(f"blob darkness must be in 0..1, got {self.darkness!r}")
 
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:

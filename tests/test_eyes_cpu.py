@@ -71,3 +71,16 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_blob_rejects_values_outside_the_luminance_scale():
+    # darkness > 1 rendered negative luminance, NaN darkness made
+    # Eyes.drive return NaNs, and a negative half_width silently
+    # rendered nothing at all.
+    for blob in (lambda: Blob(0.0, 0.1, 2.0), lambda: Blob(0.0, 0.1, float("nan")),
+                 lambda: Blob(0.0, -0.1, 1.0), lambda: Blob(float("inf"), 0.1, 1.0)):
+        with pytest.raises(ValueError):
+            blob()
+    eyes = Eyes(AZ)
+    drive = eyes.drive([Blob(0.0, 0.1, 1.0)])
+    assert np.isfinite(drive).all()
