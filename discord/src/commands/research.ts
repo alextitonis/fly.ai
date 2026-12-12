@@ -174,7 +174,8 @@ const quiet = { parse: [] as never[], repliedUser: false };
 /** The measured numbers the read may lean on (posts can say anything, these can't). */
 export function numbersOf(f: Facts): string {
   const n = f.nft, t = f.token, v = f.verdict;
-  const holders = v?.top10 != null ? ` Top 10 wallets hold ${Math.round(v.top10 * 100)}%, grouped wallets ${Math.round((v.cluster ?? 0) * 100)}%.` : "";
+  const held = [v?.top10 != null ? `Top 10 wallets hold ${Math.round(v.top10 * 100)}%` : "", v?.cluster != null ? `grouped wallets ${Math.round(v.cluster * 100)}%` : ""].filter(Boolean).join(", ");  
+    const holders = held ? `  ${held}.` : "";
   if (n) return `NFT collection on ${n.chain}, created ${n.created ? new Date(n.created).toISOString().slice(0, 10) : "?"}. Items ${n.supply ?? "?"}, owners ${n.owners ?? "?"}, floor ${n.floor ?? "?"} ${n.symbol}. Volume all time ${n.volume ?? "?"} ${n.symbol}, last 30 days ${n.volume30 ?? "?"}. Sales last 7 days ${n.sales7 ?? "?"}, last 30 days ${n.sales30 ?? "?"}. OpenSea verified: ${n.verified ? "yes" : "no"}. Creator fee ${n.feePct}%.${holders}`;
   if (t) return `Token on ${t.chain}. Market cap ${v?.mcap ?? "?"} USD, liquidity ${v?.liq ?? "?"} USD, volume 24h ${v?.vol24 ?? "?"} USD, oldest pool ${t.ageH != null ? `${Math.round(t.ageH / 24)} days` : "?"}, holders ${v?.holders ?? "?"}.${holders} Contract checks: ${v?.contractClean ? "no owner powers found" : v?.contractChecked ? "see failed" : "couldn't be read"}${v?.why.length ? `; failed: ${v.why.join(", ")}` : ""}.${deepNumbers(f)}`;
   return deepNumbers(f).trim();
