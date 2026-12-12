@@ -147,3 +147,19 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(batch=0), dict(batch=-2), dict(batch=1.5),
+    dict(dt=0), dict(dt=-0.02), dict(dt=float("nan")), dict(dt=float("inf")),
+    dict(refractory=-0.1), dict(refractory=float("nan")), dict(refractory=float("inf")),
+])
+def test_bad_batch_dt_refractory_are_rejected(brain_dir, kwargs):
+    from flybrain import FlyBrain
+    with pytest.raises(ValueError):
+        FlyBrain(data=brain_dir, device="cpu", **kwargs)
+
+
+def test_integral_float_batch_is_still_accepted(make_brain):
+    brain = make_brain(noise=False, batch=2.0, dt=0.01, refractory=0.1)
+    assert brain.batch == 2 and brain.dt == 0.01 and brain.refractory_steps == 10

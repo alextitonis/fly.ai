@@ -130,13 +130,35 @@ class FlyBrain:
             raise ValueError(f"device must be cpu, cuda or auto, not {device!r}")
         self.device = device
         self.deterministic = bool(deterministic)
-        self.batch = int(batch)
+        # Validate before ensure_data() below: a bad batch/dt/refractory must not
+        # first download the ~260 MB brain, then fail obscurely (or not at all:
+        # batch=0 built a brain with no flies, batch=1.5 silently became 1, and
+        # dt<0 gave decay > 1 with negative tonic).
+        try:
+            batch_int = int(batch)
+        except (TypeError, ValueError, OverflowError):
+            batch_int = 0
+        if isinstance(batch, bool) or batch_int != batch or batch_int < 1:
+            raise ValueError(f"batch must be a positive integer, not {batch!r}")
+        self.batch = batch_int
         if dt is not None:
-            self.dt = float(dt)
+            try:
+                dt_value = float(dt)
+            except (TypeError, ValueError):
+                dt_value = float("nan")
+            if not np.isfinite(dt_value) or dt_value <= 0:
+                raise ValueError(f"dt must be a positive number of seconds, not {dt!r}")
+            self.dt = dt_value
+        try:
+            refractory_value = float(refractory)
+        except (TypeError, ValueError):
+            refractory_value = float("nan")
+        if not np.isfinite(refractory_value) or refractory_value < 0:
+            raise ValueError(f"refractory must be a non-negative number of seconds, not {refractory!r}")
         scale = (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
         self.tonic = type(self).tonic * scale
         self.eye_gain = type(self).eye_gain * scale
-        self.refractory_steps = int(round(refractory / self.dt))
+        self.refractory_steps = int(round(refractory_value / self.dt))
         self.sensory_input = sensory_input
         data = ensure_data(data)
         meta = np.load(data / "brain.npz")
