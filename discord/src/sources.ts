@@ -74,10 +74,10 @@ export function historyOf(rows: number[][], now = Date.now()): PriceHistory | nu
   // GeckoTerminal leaves out days a pool didn't trade: windows go by the calendar from now, not by counting rows, so a
   // token that stopped trading shows as dried up (from #399)
   const at = (d: number) => (now - d * DAY) / 1000;
-  const ago30 = [...days].reverse().find((r) => r[0]! <= at(30));
+  const ago30 = [...days].reverse().find((r) => r[0]! <= at(30) && r[0]! > at(37));
   const sum = (from: number, to: number) => days.filter((r) => r[0]! > at(from) && r[0]! <= at(to)).reduce((s, r) => s + (r[5] ?? 0), 0);
   return { days: Math.max(1, Math.round((now / 1000 - days[0]![0]!) * 1000 / DAY)), peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY),
-    fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
+    fromPeak: last[4]! / top[4]! - 1, change30d: ago30 && last[0]! > at(7) ? last[4]! / ago30[4]! - 1 : null,
     vol7: sum(7, 0) / 7, volBefore: days[0]![0]! <= at(37) ? sum(37, 7) / 30 : null };
 }
 
