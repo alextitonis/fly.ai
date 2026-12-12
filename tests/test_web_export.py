@@ -169,3 +169,20 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_keeps_unrelated_weights_files(tmp_path):
+    src_dir = tmp_path / "brain_keep"
+    src_dir.mkdir()
+    W = sparse.csr_matrix((3, 3), dtype=np.float32)
+    _write_custom_brain(src_dir, W)
+
+    out_dir = tmp_path / "web_keep"
+    out_dir.mkdir()
+    (out_dir / "weights-backup.bin").write_bytes(b"keep me")
+    (out_dir / "weights.7.bin").write_bytes(b"stale part")
+    export_web(out_dir, data=src_dir)
+
+    assert (out_dir / "weights-backup.bin").read_bytes() == b"keep me"
+    assert not (out_dir / "weights.7.bin").exists()
+    assert (out_dir / "weights.0.bin").is_file()
