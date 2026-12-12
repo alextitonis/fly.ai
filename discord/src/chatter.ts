@@ -128,10 +128,14 @@ const skeleton = (s: string) => s.toLowerCase().replace(/https?:\/\/\S+|[@$#]\w+
 
 /** The counts no model is needed for: copied posts (a shill campaign's fingerprint) and tiny accounts. */
 export function signals(posts: Post[], now = Date.now()): { repeats: number; smallAccounts: number; newAccounts: number; bigAccounts: number } {
-  const seen = new Map<string, number>();
-  for (const p of posts) { const k = skeleton(p.text); if (k.length >= 20) seen.set(k, (seen.get(k) ?? 0) + 1); }
+  const seen = new Map<string, { count: number; authors: Set<string> }>();
+  for (const p of posts) { const k = skeleton(p.text); if (k.length < 20) continue;
+    const group = seen.get(k) ?? { count: 0, authors: new Set<string>() };
+    group.count++;
+    group.authors.add(p.author.toLowerCase());
+    seen.set(k, group); }
   let repeats = 0;
-  for (const n of seen.values()) if (n >= 2) repeats += n;
+  for (const group of seen.values()) if (group.count >= 2 && group.authors.size >= 2) repeats += group.count;
   const ageOf = (p: Post) => (now - Date.parse(p.born ?? "")) / 86_400_000;
   return { repeats, smallAccounts: posts.filter((p) => p.followers != null && p.followers < SMALL).length,
     newAccounts: posts.filter((p) => ageOf(p) < NEW_ACCOUNT_DAYS).length, bigAccounts: posts.filter((p) => (p.followers ?? 0) >= BIG).length };
