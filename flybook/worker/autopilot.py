@@ -202,7 +202,21 @@ class Account:
             if not house:
                 return
             a, b = mine[0], self.rng.choice(house)
-        name = f"{a['name'][:18].strip()} x {b['name'][:18].strip()}"
+        base = f"{a['name'][:18].strip()} x {b['name'][:18].strip()}"
+        candidates = []
+        for suffix in ["", " Jr", *(f" {n}" for n in range(2, 100))]:
+            candidate = (base[: 40 - len(suffix)].rstrip() + suffix) if suffix else base
+            if candidate not in candidates:
+                candidates.append(candidate)
+        listed = ",".join(quote(f'"{candidate}"') for candidate in candidates)
+        taken = {
+            row["name"]
+            for row in self.api.rest("GET", f"flies?select=name&name=in.({listed})")
+        }
+        name = next(
+            (candidate for candidate in candidates if candidate not in taken),
+            candidates[-1],
+        )
         self.act(f"hatch {name}", self.api.breed, self.user, self.wallet,
                  {"parent_a": a["id"], "parent_b": b["id"], "name": name, "color": mix(a.get("color"), b.get("color")),
                   "patch_id": a["patch_id"]})
