@@ -180,7 +180,7 @@ export async function alphaNow(max = 3, flies = 5): Promise<Post[]> {
   }
   for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) {
     const chain = chainOf(f.symbol);
-    out.push({ key: `${chain}:${f.token.toLowerCase()}`, sym: f.symbol, ca: f.token, chain, at: f.at * 1000, head: "🆕 new pool, passed the checks", color: COLOR.found });
+    out.push({ key: `${chain}:${f.token.toLowerCase()}`, sym: f.symbol, ca: f.token, chain, at: f.at * 1000, head: "🆕 new pool, passed the checks", color: COLOR.found }); if (foundCalled) watching.delete(token);
   }
   const seen = new Set<string>(), posts: Post[] = [], end = Date.now() + ASK_BUDGET_MS;
   let checks = 0;
@@ -290,7 +290,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       RECENT.length = Math.min(RECENT.length, RECENT_KEEP);
       void shareCall(c, v);
     }
-    return true;
+    return msgs !== null;
   }
 
   /** An Azuro bet as a call (2026-10-16, the user: "it should suggest alpha azuro bets too"): no scam filter (no token),
@@ -348,8 +348,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       if (Date.now() - f.at * 1000 > FOUND_WATCH_MS) { watching.delete(token); continue; }
       const chain = chainOf(f.symbol), key = `${chain}:${token.toLowerCase()}`;
       if (!(await screen(token, chain)).ok) continue;
-      watching.delete(token);
-      await call({ key, sym: f.symbol, ca: token, chain, at: Date.now(), head: "🆕 new pool, passed the checks", color: COLOR.found });
+      const foundCalled =
+      await call({ key, sym: f.symbol, ca: token, chain, at: Date.now(), head: "🆕 new pool, passed the checks", color: COLOR.found }); if (foundCalled) watching.delete(token);
     }
   }
 
