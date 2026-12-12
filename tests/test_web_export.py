@@ -169,3 +169,33 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_keeps_unrelated_weights_files(tmp_path):
+    # Re-exporting into an existing folder removes stale parts from an
+    # earlier, larger export (weights.<n>.bin), but must not delete other
+    # files that merely match weights*.bin.
+    src_dir = tmp_path / "brain_keep"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 0.05, 0.0],
+                [-0.25, 0.0, 0.5],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+    _write_custom_brain(src_dir, W)
+
+    out_dir = tmp_path / "web_keep"
+    out_dir.mkdir()
+    (out_dir / "weights_backup.bin").write_bytes(b"user backup")
+    (out_dir / "weights.5.bin").write_bytes(b"stale part")
+
+    export_web(out_dir, data=src_dir)
+
+    assert (out_dir / "weights_backup.bin").read_bytes() == b"user backup"
+    assert not (out_dir / "weights.5.bin").exists()
+    assert (out_dir / "weights.0.bin").is_file()
