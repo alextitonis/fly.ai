@@ -162,8 +162,8 @@ export function moneyMoves(last: number | null, lastKeys: string[] | undefined,
     const out = r.kind === "withdraw" || r.kind === "release";
     return { mood: (out ? "sad" : "happy") as Mood, text: t(key[String(r.kind)]!, { usd: money(Math.abs(Number(r.usd) || 0)) }), notify, kind: "money" as const };
   });
-  // an empty or truncated log poll has no moves at `newest`: keep the keys already told there,
-  // or the same move is told again when the full log returns (readFlies keeps its keys the same way)
-  const atNewest = keysAt(newest);
-  return { last: newest, lastKeys: atNewest.length ? atNewest : [...(lastKeys ?? [])], reactions };
+  // the log is only its newest 60 rows, so a poll may show none or part of the batch at `last`: keep the keys already
+  // told there, plus any new move at that timestamp, or the rest is told again when it shows up (#423, #447)
+  const kept = newest === last ? [...(lastKeys ?? keysAt(last)), ...fresh.filter((r) => r.at === last).map(moveKey)] : keysAt(newest);
+  return { last: newest, lastKeys: kept, reactions };
 }

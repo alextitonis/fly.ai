@@ -7,6 +7,7 @@ import {
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
 import { addWatch, applySettingsCard, toggleFly } from "./logic.ts";
+import { speakable } from "./voice.ts";
 import type { Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
@@ -259,5 +260,9 @@ assert.equal(watchMax(undefined), 5);
 // The cap the card paths actually pass in: a $300 fly's 6th token goes through, a $50 fly's is refused.
 assert.deepEqual(addWatch([A, B, C, D, E], F, watchMax(300)), [A, B, C, D, E, F]);
 assert.equal(addWatch([A, B, C, D, E], F, watchMax(50)), null);
+
+// the voice skips arrows and check marks instead of reading them out (#455)
+assert.equal(speakable("go → left, then up ↑"), "go left, then up");
+assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
 
 console.log("logic tests ok");

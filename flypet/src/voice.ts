@@ -65,7 +65,9 @@ const VOICE_LANG: Record<Lang, string> = { en: "en", "zh-Hans": "zh-CN", "zh-Han
 
 /** What is read aloud: the line without emoji and arrows */
 export function speakable(text: string): string {
-  return text.replace(/[\p{Extended_Pictographic}️‍]/gu, "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
+  // arrows and check marks aren't emoji, so the voice read them out ("right arrow"): the coach's run review starts
+  // each line with ✓ or → (from #455)
+  return text.replace(/[\p{Extended_Pictographic}←-⇿✓✔⟰-⟿⤀-⥿️‍]/gu, "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
 }
 
 export function speak(text: string, lang: Lang, volume: number): void {

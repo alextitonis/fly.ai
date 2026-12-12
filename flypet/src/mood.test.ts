@@ -163,4 +163,13 @@ setLang("en");
   assert.equal(moneyMoves(next.last, next.lastKeys, withDraw, true).reactions.length, 0);
 }
 
+{
+  // a poll cut through a batch of moves with one timestamp: the rest of the batch isn't told again later (#447)
+  const log = [{ at: 100, type: "move", kind: "deposit", usd: 20 }, { at: 100, type: "move", kind: "withdraw", usd: 5 }];
+  const first = moneyMoves(null, undefined, log, true);
+  const part = moneyMoves(first.last, first.lastKeys, [log[0]], true);
+  assert.equal(part.reactions.length, 0);
+  assert.equal(moneyMoves(part.last, part.lastKeys, log, true).reactions.length, 0);
+}
+
 console.log("all passed");
