@@ -60,7 +60,8 @@ export function intentOf(text: string): Intent | null {
   for (const [re, command] of RULES) {
     if (!re.test(t)) continue;
     if (command !== "leaderboard") return { command, args: [] };
-    const span = /\b(24 ?h|today|day)\b/i.test(t) ? "24h" : /\b(7 ?d|week|weekly)\b/i.test(t) ? "7d" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
+    // 7 days first: "7 day leaderboard" isn't the 24h board (from #475)
+    const span = /\b(7[ -]?d(ays?)?|week|weekly)\b/i.test(t) ? "7d" : /\b(24 ?h|today|day)\b/i.test(t) ? "24h" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
     return { command, args: span ? [span] : [] };
   }
   return null;

@@ -299,6 +299,14 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promi
   // (minting in the same block is ordinary at an NFT mint: there, only one wallet funding several top holders counts)
   if (!nftLogs) for (const g of byBlock.values()) if (g.length >= MIN_GROUP) g.forEach((a) => grouped.add(a));
   const topSet = new Set(wallets.map(([a]) => a));
+  // a sender that fed MIN_GROUP+ top wallets but ranked past the probe (a drained pool, a finished curve, a router) is checked
+  // too, or every buyer it paid counts as one group (from #473)
+  const probed = new Set(top.map(([a]) => a));
+  const extra = [...fedBy].filter(([s, to]) => !probed.has(s) && [...to].filter((a) => topSet.has(a) && a !== s).length >= MIN_GROUP).map(([s]) => s);
+  for (let i = 0; i < extra.length; i += 10) {
+    const codes = await rpc<{ id: number; result?: string }[]>(extra.slice(i, i + 10).map((a, j) => ({ jsonrpc: "2.0", id: i + j, method: "eth_getCode", params: [a, "latest"] })));
+    for (const c of codes) if (c.result && c.result !== "0x") isContract.add(extra[c.id]!);
+  }
   for (const [sender, to] of fedBy) {
     if (isContract.has(sender)) continue;   // a pool "sends" to every buyer
     const fed = [...to].filter((a) => topSet.has(a) && a !== sender);

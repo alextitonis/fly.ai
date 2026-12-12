@@ -162,7 +162,8 @@ export const hostOf = (u: string | null | undefined) => { try { return new URL(u
 
 // hosts that hand out subdomains to anyone: x.vercel.app is as old as its owner's deploy, not as vercel.app (from #429)
 const SHARED_HOST = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com",
-  "herokuapp.com", "onrender.com", "railway.app", "fly.dev", "glitch.me", "surge.sh", "replit.app", "notion.site", "carrd.co", "webflow.io", "framer.website"]);
+  "herokuapp.com", "onrender.com", "railway.app", "fly.dev", "glitch.me", "surge.sh", "replit.app", "notion.site", "carrd.co", "webflow.io", "framer.website",
+  "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io"]);
 
 const TWO_PART_SUFFIX = /^(co|com|org|net|gov|edu|ac|ne|or)\.(uk|jp|au|nz|br|in|za|kr|tr|il|id|th|sg|my|mx|ar|cn|hk|tw)$/;
 
@@ -172,7 +173,8 @@ export async function domainAgeDays(host: string, now = Date.now()): Promise<num
   // a two-part public suffix (brandnew.co.uk): the registered name is three labels, not the suffix itself (#317)
   const name = parts.slice(TWO_PART_SUFFIX.test(parts.slice(-2).join(".")) ? -3 : -2).join(".");
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+){1,2}$/.test(name) || TWO_PART_SUFFIX.test(name)) return null;
-  if (SHARED_HOST.has(name)) return null;
+  // Blogger's country domains (x.blogspot.co.uk, .in, .com.au) reduce to blogspot.<cc> (from #467)
+  if (SHARED_HOST.has(name) || name.startsWith("blogspot.")) return null;
   const d = await json(`https://rdap.org/domain/${name}`);
   const at = Date.parse((d.events ?? []).find((e: { eventAction?: string }) => e.eventAction === "registration")?.eventDate ?? "");
   return Number.isFinite(at) ? Math.max(0, (now - at) / DAY) : null;
