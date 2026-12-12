@@ -119,6 +119,16 @@ def test_readout_save_load_round_trip(tmp_path, kind, components):
     assert np.allclose(back.predict(X), r.predict(X))
 
 
+def test_readout_components_reports_the_pcs_that_exist(tmp_path):
+    X, score, _ = _labelled(n=40, d=3)
+    y = (score > 0).astype(int)
+    r = Readout.fit(X, y, kind="logistic", components=(60,), lambdas=(0.1,))
+    assert r.basis[1].shape == (3, 3)
+    assert r.components == 3
+    r.save(tmp_path / "readout.npz")
+    assert Readout.load(tmp_path / "readout.npz").components == 3
+
+
 def test_readout_save_load_round_trip_without_suffix(tmp_path):
     # save() goes through np.savez, which appends .npz to a bare path, so a
     # readout saved to "readout" lives at "readout.npz" — load() with the
