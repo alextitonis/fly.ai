@@ -66,6 +66,7 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
                 while next_frame <= t + 1e-9:      # a step longer than a frame holds the frame, a shorter one waits
                     rec.add(next_frame, state, d)
                     next_frame += 0.02
+            if not quiet and n % int(round(1 / fly.dt)) == 0:
                 print(f"  {t:5.1f}s  {game.score_name} {state.score:g}", flush=True)
             if until is not None and state.score >= until and stop_at is None:
                 stop_at = t + 0.8                   # a moment after the goal, for the clip
