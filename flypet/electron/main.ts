@@ -45,7 +45,7 @@ function getUpdate() { void shell.openExternal(process.windowsStore ? STORE_PAGE
 const COACH_VOICE_KEY = "Alt+Shift+V";   // ask the coach by voice (2026-12-10): press, speak, it stops when you go quiet
 const COACH_KEY = "Alt+Shift+C";   // the coach's hotkey (one hint); not Ctrl+Alt, which is AltGr on Turkish and Spanish keyboards
 const ROUND_KEY = "Escape";        // ends a running mini-game; held only while one runs, see ipcMain.on("round")
-const ROUND_MAX_MS = 20_000;       // the longest a round may hold the key; matches SWAT_MS in src/logic.ts
+const ROUND_MAX_MS = 30_000;       // the longest a round may hold the key; matches CRUMB_MS in src/logic.ts
 // The pet window is focusable:false, so a mini-game never sees a key press. A round asks us to hold
 // Escape for its own length and we forward the key to the window; the round asks again to let go.
 // A fallback of that length plus a second covers a page that froze before it could ask, and the
