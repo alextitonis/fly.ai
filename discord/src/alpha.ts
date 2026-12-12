@@ -180,7 +180,7 @@ export async function alphaNow(max = 3, flies = 5): Promise<Post[]> {
   }
   for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) {
     const chain = chainOf(f.symbol);
-    out.push({ key: `${chain}:${f.token.toLowerCase()}`, sym: f.symbol, ca: f.token, chain, at: f.at * 1000, head: "🆕 new pool, passed the checks", color: COLOR.found }); if (foundCalled) watching.delete(token);
+    out.push({ key: `${chain}:${f.token.toLowerCase()}`, sym: f.symbol, ca: f.token, chain, at: f.at * 1000, head: "🆕 new pool, passed the checks", color: COLOR.found });
   }
   const seen = new Set<string>(), posts: Post[] = [], end = Date.now() + ASK_BUDGET_MS;
   let checks = 0;
