@@ -17,7 +17,7 @@ export const partners: Command = {
       return;
     }
     
-    const embeds = list.slice(0, 5).map((p) => {
+    const embeds = list.slice(0, 10).map((p) => {
       const c = p.collection, page = `${SITE}/traderflies/partner?p=${p.id}`;
       const names = [p.name, ...(c.extra ?? []).map((x) => x.name)];
       const chain = c.chain.charAt(0).toUpperCase() + c.chain.slice(1);
@@ -34,6 +34,6 @@ export const partners: Command = {
       if (c.image) e.setThumbnail(c.image);
       return e;
     });
-    await message.reply({ embeds });
+    await message.reply({ embeds, ...(list.length > embeds.length ? { content: `Showing ${embeds.length} of ${list.length} partner collections.` } : {}) });
   },
 };
