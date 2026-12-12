@@ -1,8 +1,9 @@
 """Fast checks: python -m pytest tests (needs the brain files; downloads them once)."""
 import numpy as np
+import pytest
 
 from flyplays import Decision, Fly, Thing, play
-from flyplays.game import Game, Tap
+from flyplays.game import Game, State, Tap
 from flyplays.games import load
 from flyplays.games.fruit import FruitFall
 
@@ -30,6 +31,51 @@ def test_decision_actions():
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
 
 
+def test_play_settings_do_not_leak_into_the_next_game():
+    # A game's settings and a per-play override used to stay on a reused fly:
+    # the next game (with no settings of its own) silently played with the
+    # previous game's threshold and the one-off override. No brain needed.
+
+    class FakeBrain:
+        dt, batch, n = 0.02, 1, 10
+
+        def cells(self, types, side=None):
+            return np.array([0])
+
+        def reset(self, seed=None):
+            pass
+
+        def step(self, eye_drive=None, inject=()):
+            return np.empty(0, np.int64)
+
+    seen = {}
+
+    class Tuned(Game):
+        name, settings = "tuned", {"threshold": 4.0}
+
+        def start(self, seed):
+            pass
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+    class Plain(Game):
+        name, settings = "plain", {}
+
+        def start(self, seed):
+            pass
+
+        def tick(self, seconds):
+            seen["threshold"], seen["target"] = fly.p["threshold"], fly.p["target"]
+            return State(True, 0.0)
+
+    fly = Fly(brain=FakeBrain())
+    play(Tuned(), fly, seconds=0.04, settings={"target": 0.25})
+    assert (fly.p["threshold"], fly.p["target"]) == (6.0, 1.0)   # restored after the play
+    play(Plain(), fly, seconds=0.04)
+    assert seen == {"threshold": 6.0, "target": 1.0}             # defaults, not Tuned's tuning
+
+
 def test_tap_rests():
     tap = Tap(0.1)
     assert tap(True, 0.02) and not tap(True, 0.02)
@@ -54,3 +100,53 @@ def test_clip(tmp_path):
     out = tmp_path / "c.mp4"
     r = play(FruitFall(), Fly(device="cpu"), seed=1, seconds=1, clip=out)
     assert out.exists() and out.stat().st_size > 10_000 and r.clip
+
+def test_clip_frames_stay_at_50fps_whatever_the_brain_step(monkeypatch):
+    # The recorder writes 50 fps, so a frame is due every 0.02 s of game time.
+    # Picking every round(0.02 / dt)-th step instead makes a dt=0.04 clip play
+    # at double speed (a frame every 0.04 s of game, shown for 0.02 s) and a
+    # dt=0.015 clip at 0.75x. No brain needed: a fake fly and recorder.
+    import flyplays.record as record_module
+
+    frames = []
+
+    class FakeRecorder:
+        def __init__(self, out, game, fly):
+            pass
+
+        def add(self, t, state, d):
+            frames.append(t)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(record_module, "Recorder", FakeRecorder)
+
+    class FakeFly:
+        def __init__(self, dt):
+            self.dt = dt
+
+        def configure(self, **settings):
+            pass
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision()
+
+    class FakeGame(Game):
+        name = "fake"
+
+        def start(self, seed):
+            pass
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+    play(FakeGame(), FakeFly(0.04), seed=1, seconds=0.2, clip="x.mp4")
+    assert frames == pytest.approx([0.02 * i for i in range(1, 11)])
+
+    frames.clear()
+    play(FakeGame(), FakeFly(0.015), seed=1, seconds=0.15, clip="x.mp4")
+    assert frames == pytest.approx([0.02 * i for i in range(1, 8)])

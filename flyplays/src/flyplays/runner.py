@@ -32,8 +32,21 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
 
     fly:      a Fly (made for you when left out, with the game's own interface settings)
     clip:     path of an .mp4 to film (9:16, the game on top and the fly's neurons underneath)
-    settings: interface settings to override (see flyplays.fly.DEFAULT)
+    settings: interface settings to override for this play only (see flyplays.fly.DEFAULT)
+
+    The game's settings and any override apply to this play only: a reused fly gets its previous settings back
+    afterwards, so one game's tuning (or a one-off override) doesn't leak into the next game it plays (from #487).
     """
+    saved = dict(fly.p) if getattr(fly, "p", None) is not None else None
+    try:
+        return _play(game, fly, seed, seconds, clip, until, settings, quiet)
+    finally:
+        if saved is not None:
+            fly.p = saved
+
+
+def _play(game: Game, fly: Fly | None, seed: int, seconds: float, clip: str | Path | None,
+          until: float | None, settings: dict | None, quiet: bool) -> Result:
     t0 = time.time()
     if fly is None:
         fly = Fly(settings={**game.settings, **(settings or {})}, dt=game.dt)
@@ -44,7 +57,7 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
     if clip:
         from .record import Recorder
         rec = Recorder(clip, game, fly)
-    every = max(1, int(round(0.02 / fly.dt)))      # clips stay at 50 fps whatever the brain step
+    next_frame = 0.02      # clips stay at 50 fps whatever the brain step: a frame every 0.02 s of game time
     counts = {"left": 0, "right": 0, "escape": 0}
     was = set()
     t, n, state, stop_at = 0.0, 0, State(), None
@@ -62,8 +75,10 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
             for a in now - was:                     # count each new press, not every step it's held
                 counts[a] += 1
             was = now
-            if rec and n % every == 0:
-                rec.add(t, state, d)
+            if rec:
+                while next_frame <= t + 1e-9:      # a step longer than a frame holds the frame, a shorter one waits
+                    rec.add(next_frame, state, d)
+                    next_frame += 0.02
             if not quiet and n % int(round(1 / fly.dt)) == 0:
                 print(f"  {t:5.1f}s  {game.score_name} {state.score:g}", flush=True)
             if until is not None and state.score >= until and stop_at is None:
