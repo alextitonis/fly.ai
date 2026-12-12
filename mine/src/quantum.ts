@@ -102,9 +102,15 @@ export function rootFromProof(leaf: Uint8Array, proof: { hash: string; left: boo
   return h;
 }
 
-/** The message a fly's key signs for one day; with its wallet set, version 2 (bundlecheck canonicalMessage, ERC-8547). */
-export const message = (fly: number, day: number, trades: number, root: string, wallets?: string[] | null) =>
-  canonicalMessage({ fly, day: dayText(day), trades, root, wallets: wallets ?? null });
+/** The message a fly's key signs for one day; with its wallet set, version 2; with its ERC-8004 agent too, version 4
+ *  (bundlecheck canonicalMessage, ERC-8547). */
+export const message = (fly: number, day: number, trades: number, root: string, wallets?: string[] | null, agent?: number | null) =>
+  canonicalMessage({ fly, flyAgent: agent ?? null, day: dayText(day), trades, root, wallets: wallets ?? null });
+
+/** The ERC-8004 agent id a fly's signed message names (version 4/5), or null. */
+export const signedAgentOf = (msg: string): number | null => {
+  try { const m = JSON.parse(msg); return (m.v === 4 || m.v === 5) && Number.isInteger(m.agent) ? m.agent : null; } catch { return null; }
+};
 
 /** Deterministic, so a day's signature can be made again on request and always comes out the same. */
 export const signMessage = (secretKey: Uint8Array, msg: string) => ml_dsa65.sign(utf8(msg), secretKey, { extraEntropy: false });
@@ -138,6 +144,10 @@ export function createQuantum(d: {
   lineV2FromDay?: number | null;
   /** the first day whose messages are version 2, signing the fly's wallet set (MSG_V2_FROM); unset = version 1 */
   msgV2FromDay?: number | null;
+  /** from this day on (with the wallet set), a fly with an ERC-8004 agent signs it: chain, registry, agent (version 4) */
+  identityFromDay?: number | null;
+  /** fly id -> its ERC-8004 agent id on AGENT_REGISTRY (the agent its own wallet registered) */
+  flyAgents?: Map<number, number>;
   /** the first day to make (unix days); default: yesterday when it first runs */
   fromDay?: number;
   /** wait this long after midnight UTC before making a day, so late rows of the day are in (default 2 h) */
@@ -170,6 +180,7 @@ export function createQuantum(d: {
     const byFly = new Map<number, string[]>(), walletsOf = new Map<number, Set<string>>();
     const withToken = d.lineV2FromDay != null && day >= d.lineV2FromDay;
     const signsWallets = d.msgV2FromDay != null && day >= d.msgV2FromDay;
+    const signsIdentity = signsWallets && d.identityFromDay != null && day >= d.identityFromDay;
     for (const r of rows) {
       (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine(r, withToken));
       (walletsOf.get(r.fly) ?? walletsOf.set(r.fly, new Set()).get(r.fly)!).add(r.wallet);   // the wallet the lines came from
@@ -181,7 +192,7 @@ export function createQuantum(d: {
         const lines = byFly.get(fly)!;
         const root = hex(merkle(lines.map((l) => leafHash(utf8(l)))).root);
         const wallets = signsWallets ? walletSet([...walletsOf.get(fly)!]) : null;
-        const msg = message(fly, day, lines.length, root, wallets);
+        const msg = message(fly, day, lines.length, root, wallets, signsIdentity ? d.flyAgents?.get(fly) ?? null : null);
         const leaf = leafHash(utf8(msg));
         leaves.push(leaf);
         await q.run(`insert into mine.quantum_days (fly, day, trades, root, message, leaf, wallets) values (?, ?, ?::text::jsonb, ?, ?, ?, ?::text::jsonb)
@@ -279,6 +290,7 @@ export function createQuantum(d: {
       fly, day: dayText(day), alg: ALG, public_key: hex(k.publicKey),
       trades: row.trades, root: row.root, message: row.message,
       ...(row.wallets ? { signed_wallets: row.wallets } : {}),   // a version 2 message's signed wallet set
+      ...(signedAgentOf(row.message) != null ? { fly_agent: signedAgentOf(row.message)! } : {}),   // version 4: its ERC-8004 agent
       signature: hex(signMessage(k.secretKey, row.message)),
       leaf: row.leaf, proof: tree.proof(idx), day_root: anchor?.root ?? hex(tree.root),
       anchor: anchor?.posted_at && !anchor.note ? { contract: d.anchor?.contract ?? null, tx: anchor.tx, posted_at: anchor.posted_at } : null,

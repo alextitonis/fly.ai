@@ -49,7 +49,10 @@ async function check(log) {
   // version 3 (12-09) also signs resolutions of earlier days' unsigned wallets: "resolves" = keccak256 of the sorted list
   let mv = 1;
   try { mv = JSON.parse(log.message).v; } catch { /* not JSON: the message check fails below */ }
-  const v2 = mv === 2 || mv === 3, v3 = mv === 3;
+  const v2 = [2, 3, 4, 5].includes(mv), v3 = mv === 3 || mv === 5;
+  // versions 4 and 5: a fly's message also signs its ERC-8004 identity (chain, registry, agent); the log names it fly_agent
+  const ident = isFly && (mv === 4 || mv === 5);
+  const fa = ident && Number.isInteger(log.fly_agent) ? log.fly_agent : null;
   const sw = Array.isArray(log.signed_wallets) ? log.signed_wallets : null;
   const setOk = !!sw && sw.length > 0 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
   const rs = Array.isArray(log.resolutions)
@@ -58,10 +61,11 @@ async function check(log) {
     : null;
   const resOk = !v3 || (!!rs && rs.length > 0);
   const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(v3 && rs ? { resolves: hex(keccak_256(utf8(JSON.stringify(rs)))) } : {}) } : {};
-  const v = v3 ? 3 : v2 ? 2 : 1;
-  const canonical = (v2 && !setOk) || !resOk ? null : isFly
-    ? JSON.stringify({ v, kind: "fly.ai trade log", fly: log.fly, day: log.day, ...w, trades: log.trades.length, root: log.root })
-    : JSON.stringify({ v, kind: "erc8004 trade log", chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: log.agent, day: log.day, ...w, trades: log.trades.length, root: log.root });
+  const ver = (v3 ? 3 : v2 ? 2 : 1) + (ident ? 2 : 0);
+  const idf = fa != null ? { chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: fa } : {};
+  const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
+    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: log.fly, ...idf, day: log.day, ...w, trades: log.trades.length, root: log.root })
+    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: log.agent, day: log.day, ...w, trades: log.trades.length, root: log.root });
   add("message", log.message === canonical, { who: isFly ? `Trader Fly #${log.fly}` : `ERC-8004 #${log.agent}`, day: log.day, n: String(log.trades.length) });
   const computed = root(log.trades);
   add("lines", computed === log.root, { got: computed.slice(0, 12) + "…" });

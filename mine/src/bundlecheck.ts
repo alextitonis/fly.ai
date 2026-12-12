@@ -21,7 +21,10 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 
 /** A fly's day (fly set) or an outside ERC-8004 agent's (agent set: its id in the Identity Registry on Robinhood Chain). */
-export type Bundle = { fly?: number; agent?: number; day: string; public_key: string; trades: string[]; root: string; message: string; signature: string;
+export type Bundle = { fly?: number; agent?: number;
+  /** a fly's ERC-8004 agent id, when its message signs it (version 4 or 5: chain, registry and agent in the message) */
+  fly_agent?: number;
+  day: string; public_key: string; trades: string[]; root: string; message: string; signature: string;
   /** lowercase addresses the logged transactions must involve (not signed: the server's record of the agent) */
   wallets?: string[];
   /** a version 2 message's wallet set, as the agent signed it (its keccak256 is in the message): lowercase, unique, sorted */
@@ -45,10 +48,12 @@ export type Receipt = { status: "success" | "reverted"; parties: string[]; from?
  *  lookup) is taken as a receipt with no parties: the wallet check is then skipped for it. */
 export type ReceiptLookup = (hash: string) => Promise<Receipt | "success" | "reverted" | null>;
 /** The checker's version, sent with each verdict (2: checks who a transaction involves; 3: no bare address topics;
- *  4: reads version 3 messages, with resolutions). */
-export const CHECKER_VERSION = 4;
+ *  4: reads version 3 messages, with resolutions; 5: reads a fly's version 4/5 messages, with its ERC-8004 identity). */
+export const CHECKER_VERSION = 5;
 /** The first checker that reads version 3 messages: an older page rejecting one is excused, not counted wrong. */
 export const CHECKER_READS_V3 = 4;
+/** The first checker that reads a fly's version 4/5 messages (its ERC-8004 identity signed): older pages are excused. */
+export const CHECKER_READS_V4 = 5;
 
 const bytes = (h: string) => { const s = h.replace(/^0x/, ""); const out = new Uint8Array(s.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16); return out; };
 const hex = (b: Uint8Array) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -144,14 +149,19 @@ export const isWalletSet = (ws: unknown): ws is string[] => Array.isArray(ws) &&
  * walletSetHash(set), after "day". So changing who the agent is takes the post-quantum key. Version 3 (12-09) is version 2
  * plus "resolves" = resolutionsHash(resolutions) after "wallets": a later day settling earlier days' unsigned wallets.
  */
-export function canonicalMessage(b: { fly?: number; agent?: number; day: string; trades: number; root: string; wallets?: string[] | null;
-  resolutions?: Resolution[] | null }): string {
+export function canonicalMessage(b: { fly?: number; agent?: number; flyAgent?: number | null; day: string; trades: number; root: string;
+  wallets?: string[] | null; resolutions?: Resolution[] | null }): string {
   const res = b.wallets && b.resolutions?.length ? { resolves: resolutionsHash(b.resolutions) } : {};
   const w = b.wallets ? { wallets: walletSetHash(b.wallets), ...res } : {};
   const v = b.wallets ? (b.resolutions?.length ? 3 : 2) : 1;
-  return b.agent != null
-    ? JSON.stringify({ v, kind: "erc8004 trade log", chain: AGENT_CHAIN, registry: AGENT_REGISTRY, agent: b.agent, day: b.day, ...w, trades: b.trades, root: b.root })
-    : JSON.stringify({ v, kind: "fly.ai trade log", fly: b.fly, day: b.day, ...w, trades: b.trades, root: b.root });
+  if (b.agent != null)
+    return JSON.stringify({ v, kind: "erc8004 trade log", chain: AGENT_CHAIN, registry: AGENT_REGISTRY, agent: b.agent, day: b.day, ...w, trades: b.trades, root: b.root });
+  // a fly with an ERC-8004 agent (review 12-12: bind the PQ signature to the identity): version 4 = 2 + identity,
+  // 5 = 3 + identity; the wallet set is required with it
+  if (b.flyAgent != null && b.wallets)
+    return JSON.stringify({ v: v + 2, kind: "fly.ai trade log", fly: b.fly, chain: AGENT_CHAIN, registry: AGENT_REGISTRY, agent: b.flyAgent,
+      day: b.day, ...w, trades: b.trades, root: b.root });
+  return JSON.stringify({ v, kind: "fly.ai trade log", fly: b.fly, day: b.day, ...w, trades: b.trades, root: b.root });
 }
 
 /**
@@ -185,13 +195,17 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
   try { m = JSON.parse(b.message); } catch { return bad("message isn't JSON"); }
   if ((b.fly == null) === (b.agent == null)) return bad("a bundle is a fly's or an agent's");
   if (!Array.isArray(b.trades) || (b.agent != null && !b.trades.every(lineOk))) return bad("trade lines malformed");
-  // version 2 signs the wallet set: the bundle must carry exactly that set (lowercase, unique, sorted), version 1 none
-  const v2 = m?.v === 2 || m?.v === 3, v3 = m?.v === 3;
+  // version 2 signs the wallet set: the bundle must carry exactly that set (lowercase, unique, sorted), version 1 none.
+  // Versions 4 and 5 are a fly's 2 and 3 with its ERC-8004 identity signed: the bundle names it as fly_agent.
+  const ident = m?.v === 4 || m?.v === 5;
+  if (ident && (b.fly == null || !Number.isInteger(b.fly_agent) || b.fly_agent! < 0)) return bad("a version 4 or 5 message is a fly's, with its fly_agent");
+  if (!ident && b.fly_agent != null) return bad("fly_agent comes only with a version 4 or 5 message");
+  const v2 = [2, 3, 4, 5].includes(m?.v), v3 = m?.v === 3 || m?.v === 5;
   if (v2 && !isWalletSet(b.signed_wallets)) return bad("a version 2 or 3 message needs its signed wallet set (lowercase, unique, sorted)");
   if (!v2 && b.signed_wallets != null) return bad("a signed wallet set comes only with a version 2 or 3 message");
   if (v3 && !isResolutionList(b.resolutions, b.day)) return bad("a version 3 message needs its resolutions (earlier days, sorted, unique, adopt or disown)");
   if (!v3 && b.resolutions != null) return bad("resolutions come only with a version 3 message");
-  const canonical = canonicalMessage({ fly: b.fly, agent: b.agent, day: b.day, trades: b.trades.length, root: b.root, wallets: v2 ? b.signed_wallets : null,
+  const canonical = canonicalMessage({ fly: b.fly, agent: b.agent, flyAgent: ident ? b.fly_agent : null, day: b.day, trades: b.trades.length, root: b.root, wallets: v2 ? b.signed_wallets : null,
     resolutions: v3 ? b.resolutions : null });
   if (b.message !== canonical || m.root !== b.root) return bad("message isn't the canonical one for this agent, day and log");
   if (merkleRoot(b.trades.map((l) => leaf(utf8(l)))) !== b.root) return bad("trade lines don't hash to the signed root");

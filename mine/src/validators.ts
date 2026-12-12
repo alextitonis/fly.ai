@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, CHECKER_READS_V4, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -365,7 +365,8 @@ export function createValidate(d: {
     // only what a validator needs (attest also carries the proof and anchor), and the fly's wallet
     const w = d.flyWallet ? (await d.flyWallet(subject).catch(() => null))?.toLowerCase() : null;
     return { fly: subject, day: b.day, public_key: b.public_key, trades: b.trades, root: b.root, message: b.message, signature: b.signature,
-      ...(w && /^0x[0-9a-f]{40}$/.test(w) ? { wallets: [w] } : {}), ...(b.signed_wallets ? { signed_wallets: b.signed_wallets } : {}) };
+      ...(w && /^0x[0-9a-f]{40}$/.test(w) ? { wallets: [w] } : {}), ...(b.signed_wallets ? { signed_wallets: b.signed_wallets } : {}),
+      ...(b.fly_agent != null ? { fly_agent: b.fly_agent } : {}) };
   }
 
   // a fly's bundle is made by signing (quantum.attest): the public day view reuses one for 10 minutes
@@ -465,7 +466,8 @@ export function createValidate(d: {
       // a flaky RPC, or a sender mismatch a page older than checker v2 couldn't see: neither paid nor counted wrong
       // ... and a version 3 day (resolutions) a page older than checker 4 can't read
       const excused = !correct && (chain(v.reason) || chain(x.reason) || (!!v.fraud && (x.client ?? 1) < 3)
-        || (!!b?.resolutions?.length && !x.ok && (x.client ?? 1) < CHECKER_READS_V3));
+        || (!!b?.resolutions?.length && !x.ok && (x.client ?? 1) < CHECKER_READS_V3)
+        || (b?.fly_agent != null && !x.ok && (x.client ?? 1) < CHECKER_READS_V4));
       await d.pg.run("update mine.validation_verdicts set correct = ? where task_id = ? and wallet = ?", excused ? null : correct, task, x.wallet);
       if (!excused) d.credit(x.miner, new Date(x.at).toISOString().slice(0, 10), correct ? units.bundle : 0, correct);
       if (correct && !v.ok) caught.push(x.wallet);

@@ -210,6 +210,31 @@ try {
     check("days before it keep version 1 and no set", JSON.parse(old.message).v === 1 && old.signed_wallets === undefined);
   }
 
+  // version 4 from IDENTITY_FROM (review 12-12): a fly with an ERC-8004 agent signs chain, registry and agent too
+  {
+    const idday = day + 13;   // past every day the earlier runs sealed
+    await pg.run(`insert into mine.vault_trades (at, vault, book, tag, mode, symbol, side, qty, usd, price, tx_hash, status)
+      values (?, ?, 'vault:x', 'brain', 'live', 'NVDA', 'buy', 1, 7, 7, ?, 'filled')`, new Date(idday * DAY + 3_600_000).toISOString(), W1.toLowerCase(), `0x${"3".repeat(64)}`);
+    const q9 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => (idday + 2) * DAY + 3 * 3_600_000, msgV2FromDay: day + 10,
+      identityFromDay: idday, flyAgents: new Map([[1, 20801]]), anchor: { contract: "0xf8", send: async () => `0x${"5".repeat(64)}` } });
+    await q9.tick();
+    const g = async (path: string) => { await q9.route({ method: "GET" } as any, {} as any, new URL("https://x" + path)); return out; };
+    const a9 = (await g(`/api/agents/fly/1/attest?day=${dayText(idday)}`)).body;
+    const m9 = JSON.parse(a9.message);
+    check("from IDENTITY_FROM a fly signs version 4: chain, registry and its agent id, with its wallet set",
+      m9.v === 4 && m9.fly === 1 && m9.chain === 4663 && m9.registry === "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432" && m9.agent === 20801
+      && a9.fly_agent === 20801 && a9.message === message(1, idday, 1, a9.root, [W1.toLowerCase()], 20801), JSON.stringify(m9));
+    const bundle = { fly: 1, fly_agent: 20801, day: a9.day, public_key: a9.public_key, trades: a9.trades, root: a9.root, message: a9.message,
+      signature: a9.signature, signed_wallets: a9.signed_wallets };
+    check("and the shared checker passes it", (await checkBundle(bundle, null)).ok);
+    check("a bundle naming another agent is refused", !(await checkBundle({ ...bundle, fly_agent: 20844 }, null)).ok);
+    check("one dropping fly_agent is refused", !(await checkBundle({ ...bundle, fly_agent: undefined }, null)).ok);
+    const v2 = (await g(`/api/agents/fly/1/attest?day=${dayText(day + 10)}`)).body;
+    check("days before it stay version 2, with no fly_agent", JSON.parse(v2.message).v === 2 && v2.fly_agent === undefined);
+    check("a version 2 bundle carrying fly_agent is refused", !(await checkBundle({ fly: 1, fly_agent: 20801, day: v2.day, public_key: v2.public_key,
+      trades: v2.trades, root: v2.root, message: v2.message, signature: v2.signature, signed_wallets: v2.signed_wallets }, null)).ok);
+  }
+
   // the vault's waiting signatures: only the signed-in owner, and only GENUINE calls for the vault's current key
   const ME = "0x00000000000000000000000000000000000000d1", QVA = "0x00000000000000000000000000000000000000f7";
   const SEED = keccak_256(utf8("test quantum seed"));

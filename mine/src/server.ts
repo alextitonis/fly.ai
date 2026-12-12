@@ -4932,8 +4932,14 @@ const LINE_V2_FROM = (() => { const t = Date.parse(`${process.env.LINE_V2_FROM ?
 // MSG_V2_FROM=YYYY-MM-DD: from that UTC day on, a fly's signed message is version 2 and signs its wallet set (ERC-8547,
 // 2026-12-08). Set it only after the site and validators that check version 2 are live; unset = version 1.
 const MSG_V2_FROM = (() => { const t = Date.parse(`${process.env.MSG_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
+// IDENTITY_FROM=YYYY-MM-DD: from that UTC day on, a fly with an ERC-8004 agent (FLY_CHECKS) signs its chain, registry
+// and agent id too (version 4, review 12-12). Set it only after the site, SDK and validator pages that read it are live.
+const IDENTITY_FROM = (() => { const t = Date.parse(`${process.env.IDENTITY_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
+const FLY_AGENTS = new Map((process.env.FLY_CHECKS ?? "34:25918,483:20801,849:20844").split(",").map((x) => x.split(":").map(Number))
+  .filter(([f, a]) => Number.isInteger(f) && Number.isInteger(a)) as [number, number][]);
 const quantum = createQuantum({
   pg, send, secret: process.env.QUANTUM_AGENT_SECRET || null, lineV2FromDay: LINE_V2_FROM, msgV2FromDay: MSG_V2_FROM,
+  identityFromDay: IDENTITY_FROM, flyAgents: FLY_AGENTS,
   anchor: LOGROOTS && process.env.LOGROOTS_KEY
     ? Object.assign(new Relayer(process.env.LOGROOTS_KEY, CLAIMS.rpc, "LOGROOTS_KEY"), {
       contract: LOGROOTS,
