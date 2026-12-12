@@ -155,7 +155,7 @@ class Memory:
             return None, None
         Xs, ys, left, per = [], [], n, {}
         for i, c in enumerate(sorted(ctxs, key=lambda c: len(self.train[c][0]))):
-            k = min(len(self.train[c][0]), left // (len(ctxs) - i))
+            k = min(len(self.train[c][0]), -(-left // (len(ctxs) - i)))
             per[c], left = k, left - k
         for c, k in per.items():
             mX, my, _ = self.train[c]
