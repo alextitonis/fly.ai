@@ -17,6 +17,10 @@ export type KeeperSender = { address: string; send(to: string, data: string): Pr
 const sel = (sig: string) => `0x${Buffer.from(keccak_256(new TextEncoder().encode(sig))).toString("hex").slice(0, 8)}`;
 /** the steps, in the order they're tried */
 export const STEPS = ["reveal()", "revealRound2()", "closeMinting()", "commitReveal()", "commitRound2()"] as const;
+/** A commit's pending block (the contract lets a commit be redone until its block's hash exists, so a commit sent every
+ * tick kept pushing the reveal away: 12-12 opening). A commit is sent only with none pending or the pending one expired. */
+const PENDING: Record<string, string> = { "commitReveal()": "revealBlock()", "commitRound2()": "batchRevealBlock()" };
+const HASH_WINDOW = 250n;   // blockhash() reaches back 256 blocks
 
 export function createBoxKeeper(d: { rh: Rpc; boxes: string; sender: KeeperSender; log?: (s: string) => void }) {
   const log = d.log ?? ((s: string) => console.log(`boxkeeper: ${s}`));
@@ -32,6 +36,20 @@ export function createBoxKeeper(d: { rh: Rpc; boxes: string; sender: KeeperSende
     }
   }
 
+  /** Is a commit still pending (not reached yet, or still revealable)? On an Arbitrum chain block.number is the L1
+   * block: the block header's l1BlockNumber. When unsure, it counts as pending (no commit). */
+  async function waiting(getter: string): Promise<boolean> {
+    try {
+      const pending = BigInt(await d.rh("eth_call", [{ to: d.boxes, data: sel(getter) }, "latest"]));
+      if (pending === 0n) return false;
+      const head = await d.rh("eth_getBlockByNumber", ["latest", false]);
+      const now = BigInt(head.l1BlockNumber ?? head.number);
+      return now <= pending + HASH_WINDOW;
+    } catch {
+      return true;
+    }
+  }
+
   /** One step if one is due; returns what was sent. */
   async function tick(): Promise<string | null> {
     if (running) return null;
@@ -39,6 +57,7 @@ export function createBoxKeeper(d: { rh: Rpc; boxes: string; sender: KeeperSende
     try {
       for (const step of STEPS) {
         if (!(await would(step))) continue;
+        if (PENDING[step] && (await waiting(PENDING[step]))) continue;
         const tx = await d.sender.send(d.boxes, sel(step));
         log(`${step} sent: ${tx}`);
         return step;
