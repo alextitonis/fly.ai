@@ -59,12 +59,18 @@ def stimulate_and_read(brain, trace, encoder, seat, compat_value, steps=STEPS_PE
 
 def run_episode(brain, trace, encoder, rng):
     compat = env.random_problem(rng)
-    brain.reset(seed=rng.randrange(1 << 30))
-    trace.reset()
+    # Each date is measured from the same fresh state (same seed, so the noise
+    # baseline is paired and only the stimulus differs). Resetting once for the
+    # whole episode let each candidate's reading accumulate the previous
+    # candidates' stimulation, so later seats read higher whatever their
+    # compatibility -- an order effect, not a measurement of that candidate.
+    seed = rng.randrange(1 << 30)
 
     rounds = []
     readings = []
     for seat in range(env.NUM_CANDIDATES):
+        brain.reset(seed=seed)
+        trace.reset()
         reading = stimulate_and_read(brain, trace, encoder, seat, compat[seat])
         readings.append(reading)
         rounds.append({
