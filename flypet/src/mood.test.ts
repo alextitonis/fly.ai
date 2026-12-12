@@ -163,4 +163,19 @@ setLang("en");
   assert.equal(moneyMoves(next.last, next.lastKeys, withDraw, true).reactions.length, 0);
 }
 
+// a poll truncated to part of the newest batch must not forget the rest of that batch either:
+// the keys kept are the ones already told plus any genuinely new move at that timestamp
+{
+  const log = [{ at: 100, type: "move", kind: "deposit", usd: 20 }, { at: 100, type: "move", kind: "withdraw", usd: 5 }];
+  const first = moneyMoves(null, undefined, log, true);
+  const partial = moneyMoves(first.last, first.lastKeys, [log[0]], true);
+  assert.equal(partial.reactions.length, 0);
+  assert.equal(moneyMoves(partial.last, partial.lastKeys, log, true).reactions.length, 0);
+  // a new move at that timestamp seen in a partial poll is told once and kept alongside the old keys
+  const grant = { at: 100, type: "move", kind: "grant", usd: 2 };
+  const next = moneyMoves(partial.last, partial.lastKeys, [log[0], grant], true);
+  assert.deepEqual(next.reactions.map((r) => r.text), ["bonus in: $2.00"]);
+  assert.equal(moneyMoves(next.last, next.lastKeys, [...log, grant], true).reactions.length, 0);
+}
+
 console.log("all passed");
