@@ -272,6 +272,15 @@ def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
     assert np.array_equal(dup.settled, uniq.settled)
 
 
+def test_paired_runs_rejects_out_of_range_cells(make_brain):
+    # the slot lookup is built by assignment, where a negative index wraps:
+    # cells=[-1] used to read out the last neuron silently instead of failing
+    brain = make_brain()
+    for bad in ([-1], [brain.n], [0, -3]):
+        with pytest.raises(ValueError, match="out of range"):
+            paired_runs(brain, [], [], seeds=[1], steps=3, settle_s=0.0, cells=np.array(bad))
+
+
 def test_paired_runs_empty_stimulus_malecns():
     """Same check on the real MaleCNS brain (skipped when it isn't downloaded). About 20 s on CPU."""
     from flybrain.data import DATA, has_data
