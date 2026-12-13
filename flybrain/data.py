@@ -9,6 +9,7 @@ from the original MaleCNS release instead.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import sys
 import tempfile
@@ -29,7 +30,11 @@ FILES = {
 
 def has_data(data: Path | str = DATA) -> bool:
     """True if both brain files are in `data`."""
-    return all((Path(data) / name).exists() for name in FILES)
+    # is_file, not exists: a directory (or fifo, socket, ...) that happens to
+    # carry a brain file's name is not brain data. Counting it as present
+    # made ensure_data return without downloading, and the first np.load
+    # then failed on a directory instead of fetching the real files.
+    return all((Path(data) / name).is_file() for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -48,7 +53,7 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
-        if target.exists() and not force:
+        if target.is_file() and not force:
             if _sha256(target) != expected:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
             continue
@@ -61,7 +66,16 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
                 tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
             ):
                 partial = Path(out.name)
-                total = int(response.headers.get("Content-Length") or 0)
+                # The header only drives the progress line. A malformed or
+                # negative Content-Length from a mirror/proxy must not kill
+                # an otherwise good download with a bare ValueError, which
+                # ensure_data does not convert into its FileNotFoundError.
+                try:
+                    total = int(response.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError):
+                    total = 0
+                if total < 0:
+                    total = 0
                 done = 0
                 while chunk := response.read(1 << 20):
                     out.write(chunk)
@@ -73,7 +87,11 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
             if digest.hexdigest() != expected:
                 raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
             partial.replace(target)
-        except OSError as e:
+        # A truncated body raises http.client.IncompleteRead, an
+        # HTTPException rather than an OSError; it is a failed download like
+        # any other and must reach ensure_data as the RuntimeError it
+        # converts, not escape as a raw http.client traceback.
+        except (OSError, http.client.HTTPException) as e:
             raise RuntimeError(f"could not download {name} from {url}: {e}") from e
         finally:
             if partial is not None:
