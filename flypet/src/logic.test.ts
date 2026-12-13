@@ -6,7 +6,7 @@ import {
   CRUMB_SIZE, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
-import { addWatch, applySettingsCard, toggleFly } from "./logic.ts";
+import { addWatch, applySettingsCard, pollClaim, toggleFly } from "./logic.ts";
 import { speakable } from "./voice.ts";
 import type { Names6 } from "./store.ts";
 
@@ -264,5 +264,29 @@ assert.equal(addWatch([A, B, C, D, E], F, watchMax(50)), null);
 // the voice skips arrows and check marks instead of reading them out (#455)
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
+
+// ---- linking a wallet (logic.ts pollClaim) ----
+// a hand-run clock: sleep advances it, claim answers from a script ("boom" = a dropped claim)
+{
+  let clock = 0, calls = 0;
+  const now = () => clock;
+  const sleep = async (ms: number) => { clock += ms; };
+  const from = (script: string[]) => async () => {
+    const s = script[calls++]!;
+    if (s === "boom") throw new Error("dropped");
+    return s;
+  };
+  // one dropped claim must not end the wait: the next polls still link
+  assert.equal(await pollClaim(from(["boom", "wait", "linked"]), (s) => s === "linked", 60_000, now, sleep, 3000), "linked");
+  assert.equal(calls, 3);
+  // a claim that keeps failing polls to the deadline and then gives up (null) — it does not throw on the first failure
+  clock = 0; calls = 0;
+  assert.equal(await pollClaim(from(Array(50).fill("boom")), () => true, 10_000, now, sleep, 3000), null);
+  assert.equal(calls, 4);          // claims at 3 s, 6 s, 9 s, 12 s: the last sleep crosses the deadline, then the loop stops
+  // linked on the first poll returns at once
+  clock = 0; calls = 0;
+  assert.equal(await pollClaim(from(["linked"]), () => true, 60_000, now, sleep, 3000), "linked");
+  assert.equal(calls, 1);
+}
 
 console.log("logic tests ok");
