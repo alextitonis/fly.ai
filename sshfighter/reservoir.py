@@ -114,8 +114,8 @@ class Readout:
 
     def choose(self, x: np.ndarray) -> str | None:
         p = self.probabilities(x)
-        best = max(p, key=p.get, default=None)
-        return best if best and p[best] >= self.models[best][3] else None
+        passing = [a for a in p if p[a] >= self.models[a][3]]
+        return max(passing, key=p.get, default=None)
 
     @property
     def has_move(self) -> bool:
