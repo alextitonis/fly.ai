@@ -98,6 +98,10 @@ class WebGame(Game):
         if self.same_site_only and urlparse(url).netloc not in ("", urlparse(self.url).netloc):
             route.abort()
             return
+        if route.request.method != "GET" or "range" in route.request.headers:
+            r = route.fetch()
+            route.fulfill(status=r.status, headers=r.headers, body=r.body())
+            return
         if url not in self._cache:
             r = route.fetch()
             self._cache[url] = (r.status, r.headers, r.body())
