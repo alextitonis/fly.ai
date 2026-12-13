@@ -277,3 +277,80 @@ def test_a_failed_sleep_leaves_the_sleeper_as_it_was():
     assert s.learner.size(s.chains["all"]) == rep["chains"]["all"]["size"] <= 2
     assert s.chains["all"][0] is night_one[0]
     assert s.chains[("expert", "winter")][0] is night_one[0]
+
+
+def test_a_failed_expert_fit_discards_the_shared_candidate_too():
+    # The shared chain sleeps first, so a failure in an expert's fit is a late
+    # failure: the shared candidate already exists. Rollback must discard it,
+    # not just refuse the expert, or the retry would extend a model fitted on
+    # rows whose night never completed.
+    class LateFlakyHeads(RidgeHeads):
+        fits_left = None
+
+        def fit(self, X, y, init=None):
+            if self.fits_left is not None:
+                if self.fits_left == 0:
+                    raise RuntimeError("expert fit blew up")
+                self.fits_left -= 1
+            return super().fit(X, y, init=init)
+
+    learner = LateFlakyHeads(1e-2)
+    s = Sleeper(learner, experts=True, prune_every=100)
+    s.wake(*_world()("summer", 120), "summer")
+    s.sleep()
+    night_one = s.chains["all"]
+    memory_rows = s.memory.rows()
+
+    learner.fits_left = 1 # the shared fit succeeds, the expert fit raises
+    s.wake(*_world()("winter", 120), "winter")
+    with pytest.raises(RuntimeError, match="expert fit blew up"):
+        s.sleep()
+    assert s.nights == 1 and len(s.history) == 1
+    assert s.chains["all"] is night_one # the shared candidate was discarded
+    assert ("expert", "winter") not in s.chains
+    assert s.memory.rows() == memory_rows
+
+    learner.fits_left = None
+    rep = s.sleep() # the same buffered night, retried
+    assert rep["night"] == 2 and s.nights == 2
+    assert s.chains[("expert", "winter")][0] is night_one[0]
+    seen = sum(v[2] for store in (s.memory.train, s.memory.held) for v in store.values())
+    assert seen == 240 # each night's rows remembered once, not twice
+
+
+def test_a_failed_memory_add_leaves_no_rows_behind():
+    # memory.add stores one context at a time and runs after every fit, so a
+    # failure inside it is the latest failure a night can have: the chains
+    # roll back, but without a memory snapshot the first context's rows stay
+    # stored and the retry adds them a second time (and rehearses on them).
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=100, hold_out=0.5)
+    s.wake(*_world()("summer", 100), "summer")
+    s.sleep()
+    night_one = s.chains["all"]
+
+    def seen_total():
+        return sum(v[2] for store in (s.memory.train, s.memory.held) for v in store.values())
+
+    before = (s.memory.rows(), seen_total())
+    real_add = s.memory._add
+    calls = {"n": 0}
+
+    def flaky_add(store, ctx, X, y):
+        calls["n"] += 1
+        if calls["n"] == 3: # summer stored, winter's first store raises
+            raise RuntimeError("memory add blew up")
+        return real_add(store, ctx, X, y)
+
+    s.memory._add = flaky_add
+    s.wake(*_world()("summer", 100), "summer")
+    s.wake(*_world()("winter", 100), "winter")
+    with pytest.raises(RuntimeError, match="memory add blew up"):
+        s.sleep()
+    assert s.nights == 1 and len(s.history) == 1
+    assert s.chains["all"] is night_one
+    assert (s.memory.rows(), seen_total()) == before # nothing half-remembered
+
+    s.memory._add = real_add
+    rep = s.sleep() # the same buffered night, retried
+    assert rep["night"] == 2 and s.nights == 2
+    assert seen_total() == before[1] + 200 # tonight's rows remembered once

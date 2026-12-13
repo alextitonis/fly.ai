@@ -33,6 +33,7 @@ change). The Fly Desk's nightly predictor (flytrade/learn/sleep.py) is the same 
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -174,6 +175,16 @@ class Memory:
             if (m & ~held).any():
                 self._add(self.train, ctx, X[m & ~held], y[m & ~held])
 
+    def _snapshot(self):
+        """A restorable copy of both stores and the rng, so a half-finished add() can be undone."""
+        def snap(store):
+            return {ctx: [X.copy(), y.copy(), seen] for ctx, (X, y, seen) in store.items()}
+        return snap(self.train), snap(self.held), copy.deepcopy(self.rng.bit_generator.state)
+
+    def _restore(self, snapshot) -> None:
+        self.train, self.held, state = snapshot
+        self.rng.bit_generator.state = state
+
     def sample(self, n: int, only=None) -> tuple[np.ndarray, np.ndarray]:
         """n rows split EVENLY over the contexts (as far as each has rows): a context seen long ago gets the same
         share as yesterday's."""
@@ -296,6 +307,7 @@ class Sleeper:
         # the shared training slice, leaving the gate nothing held out to check.
         shared = self.chains.get("all")
         chains_before = dict(self.chains)
+        memory_before = self.memory._snapshot()
         try:
             report["chains"]["all"] = self._sleep_chain("all", X, y, None)
             if self.experts:
@@ -307,10 +319,13 @@ class Sleeper:
             # The night did not happen: a fit that raises halfway must not leave
             # the night counted and the shared chain retrained, or calling
             # sleep() again would fit tonight's rows a second time. The buffer
-            # stays, so the retry sleeps the same night once. (Memory is only
-            # read while the chains sleep, and tonight's rows are added last,
-            # after every fit has succeeded.)
+            # stays, so the retry sleeps the same night once. Memory is
+            # snapshotted too: add() stores one context at a time, so a failure
+            # partway through it would leave tonight's rows half-remembered and
+            # the retry would add them a second time (and rehearse on them);
+            # restoring the rng also makes the retry draw the same rehearsal.
             self.chains = chains_before
+            self.memory._restore(memory_before)
             self.nights -= 1
             raise
         self._buf = []
