@@ -55,6 +55,59 @@ def test_duplicate_inject_matches_two_pairs(make_brain):
     assert np.array_equal(duplicate.v, two_pairs.v)
 
 
+def test_stimulate_rejects_out_of_range_idx(make_brain):
+    # add.at wraps a negative index to the last neurons: stimulate([-1], 1.5)
+    # used to add voltage to neuron n-1 silently, while [n] raised IndexError
+    brain = make_brain(noise=False)
+    for bad in ([-1], [N], [0, -3]):
+        with pytest.raises(ValueError, match="out of range"):
+            brain.stimulate(bad, 1.5)
+    assert not brain.v.any()          # nothing was added, wrapped or otherwise
+
+
+def test_stimulate_rejects_non_finite_amount(make_brain):
+    # a NaN amount sets v to NaN, which no later decay or stimulus clears
+    # (NaN >= 1 is False): the neuron stayed dead for the rest of the run
+    brain = make_brain(noise=False)
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite"):
+            brain.stimulate([A], bad)
+    assert np.isfinite(brain.v).all()
+    brain.stimulate([A], 1.5)         # and the neuron still fires afterwards
+    assert run_steps(brain, 1)[0] == {A}
+
+
+def test_stimulate_rejects_wrong_length_amount(make_brain):
+    brain = make_brain(noise=False, batch=2)
+    with pytest.raises(ValueError, match="one value per fly"):
+        brain.stimulate([A], [1.0, 2.0, 3.0])
+    brain.stimulate([A], [1.5])       # a single value still broadcasts
+    assert float(brain.v[A, 0]) == pytest.approx(1.5)
+    assert float(brain.v[A, 1]) == pytest.approx(1.5)
+
+
+def test_step_rejects_bad_inject_without_advancing(make_brain):
+    brain = make_brain(noise=False)
+    brain.stimulate([A], 0.5)
+    before = brain.v.copy()
+    with pytest.raises(ValueError, match="out of range"):
+        brain.step(inject=[([-2], 1.5)])
+    assert brain.steps == 0           # no half-advanced step left behind
+    assert np.array_equal(brain.v, before)
+
+
+def test_step_rejects_bad_eye_drive(make_brain):
+    brain = make_brain(noise=False)
+    drive = np.zeros(len(PHOTO), np.float32)
+    drive[0] = float("nan")           # used to poison the photoreceptor for good
+    with pytest.raises(ValueError, match="finite"):
+        brain.step(eye_drive=drive)
+    with pytest.raises(ValueError, match="eye_drive must have shape"):
+        brain.step(eye_drive=np.zeros(3, np.float32))
+    assert brain.steps == 0
+    assert np.isfinite(brain.v).all()
+
+
 def test_inhibition_cancels_excitation(make_brain):
     brain = make_brain(noise=False)
     brain.stimulate([A, INH], 1.5)
