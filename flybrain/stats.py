@@ -276,6 +276,12 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     cells = np.arange(brain.n) if all_cells else np.asarray(cells, dtype=np.int64).ravel()
     if cells.size == 0:
         raise ValueError("cells is empty")
+    # _run builds its slot lookup by assignment (slot[uniq] = ...), where a negative
+    # index wraps to the last neurons instead of failing: cells=[-1] would silently
+    # read out neuron n-1. Refuse anything outside [0, n).
+    if cells.min() < 0 or cells.max() >= brain.n:
+        raise ValueError(f"neuron indices out of range for a {brain.n}-neuron brain: "
+                         f"{cells[(cells < 0) | (cells >= brain.n)][:5].tolist()}")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
     stim, blank = list(stim), list(blank)
     window = steps * brain.dt
