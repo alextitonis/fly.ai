@@ -64,6 +64,12 @@ class Trace:
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
         self.idx = np.asarray(idx).astype(np.int64).ravel()
+        # The slot lookup below is built by assignment (slot[uniq] = ...), where a
+        # negative index wraps to the last neurons instead of failing: idx=[-1] would
+        # silently track neuron n-1. Refuse anything outside [0, n).
+        if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
+            raise ValueError(f"neuron indices out of range for a {brain.n}-neuron brain: "
+                             f"{self.idx[(self.idx < 0) | (self.idx >= brain.n)][:5].tolist()}")
         # A neuron may appear more than once (overlapping populations concatenated):
         # keep one trace per unique neuron and expand it back in features(), so every
         # duplicate entry tracks the neuron instead of all but the last staying at 0.
