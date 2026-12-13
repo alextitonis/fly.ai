@@ -141,6 +141,11 @@ def press_samples(path: Path, action: str):
         later = np.flatnonzero(any_press[t + 1:end])
         if len(later):
             end = t + 1 + later[0]                  # stop at the next press
+        elif end < t + 1 + HORIZON:
+            continue
+        later_round = np.flatnonzero(R[t + 1:end, C["round"]] != R[t, C["round"]])
+        if len(later_round):
+            end = t + 1 + later_round[0]
         window = slice(t + 1, end)
         if not (attack[window] != "none").any():   # the game ignored this press
             continue
