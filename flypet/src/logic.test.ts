@@ -165,6 +165,8 @@ assert.equal(nameIn(["Garden"] as unknown as Names6, "ko"), "Garden"); // a name
 assert.equal(nameIn(["Garden", "", "", "", "", ""], "ko"), "Garden"); // an empty name in that language
 assert.equal(nameIn(["Garden", " ", " ", " ", " ", " "] as Names6, "tr"), "Garden"); // a blank entry is no name either
 assert.equal(nameIn(["Garden", "", "", "", "Bahçe", ""] as Names6, "tr"), "Bahçe"); // a present name still wins
+assert.equal(nameIn([" ", " ", " ", " ", " ", " "] as Names6, "tr"), ""); // a blank English entry is no name to fall back to
+assert.equal(nameIn([" ", "", "", "", "", ""], "en"), ""); // blank in English itself renders empty, not blank
 setLang("en");
 assert.equal(span(0), "1m");                                          // never less than a minute
 assert.equal(span(-5_000), "1m");
