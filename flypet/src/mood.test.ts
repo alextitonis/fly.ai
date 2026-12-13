@@ -26,6 +26,12 @@ r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
 assert.deepEqual(r.reactions.map((x) => x.mood), ["happy"]);
 r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
 assert.equal(r.reactions.length, 0);
+r = readFlies(r.seen, [fly([trade(20, "sell", 4)], 1)], opts);
+assert.equal(r.reactions.length, 0);
+r = readFlies(r.seen, [fly([trade(20, "sell", 4), trade(20, "buy")], 1)], opts);
+assert.equal(r.reactions.length, 0);
+r = readFlies(r.seen, [fly([trade(30, "buy")], 1)], opts);
+assert.equal(r.reactions.length, 1);
 
 // a different set of flies is a new baseline, not a move (#287): untick one, untick all, tick back
 let fs = readFlies(NO_SEEN, [fly([], 5, 100, 1), fly([], 3, 100, 2)], opts);
