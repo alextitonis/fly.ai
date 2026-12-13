@@ -180,7 +180,13 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
 
 def auc(y: np.ndarray, s: np.ndarray) -> float:
 
-    """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
+    """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class.
+    y must be binary {0, 1}: ranks are taken over every sample, so a third label would
+    silently push the result outside [0, 1]."""
+
+    y = np.asarray(y)
+    if not np.isin(y, (0, 1)).all():
+        raise ValueError("auc: y must be binary {0, 1}")
 
     pos, neg = y == 1, y == 0
 
