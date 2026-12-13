@@ -216,6 +216,15 @@ def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     assert trb.observe([np.array([A])]).tolist() == [[1.0], [1.0]]
 
 
+def test_trace_rejects_out_of_range_idx(make_brain):
+    # the slot lookup is built by assignment, where a negative index wraps:
+    # idx=[-1] used to track the last neuron silently instead of failing
+    brain = make_brain()
+    for bad in ([-1], [brain.n], [0, -3]):
+        with pytest.raises(ValueError, match="out of range"):
+            Trace(brain, idx=np.array(bad))
+
+
 def test_grouped_logistic_cv_scores_episodes_with_one_label_each():
     # One group per episode and the label constant within an episode (e.g. the
     # episode's outcome): every held-out fold is single-class, so a per-fold
