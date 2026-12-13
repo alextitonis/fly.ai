@@ -25,7 +25,7 @@ const check = (name: string, ok: boolean, detail = "") => {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 
-const [team, alice, bob, carol] = [0, 1, 2, 3].map(() => {
+const [team, alice, bob, carol, dave, erin, frank] = [0, 1, 2, 3, 4, 5, 6].map(() => {
   const sk = secp256k1.utils.randomSecretKey();
   const sign = (message: string) => {
     const sig = secp256k1.sign(personalMessageHash(message), sk, { prehash: false, format: "recovered" });
@@ -65,7 +65,7 @@ try {
     const { json } = await api("/api/session/nonce", null, { address: signer.address });
     return (await api("/api/session", null, { nonce: json.nonce, signature: signer.sign(json.message) })).json.session as string;
   };
-  const [t, a, b, c] = [await signIn(team), await signIn(alice), await signIn(bob), await signIn(carol)];
+  const [t, a, b, c, dv, er, fr] = [await signIn(team), await signIn(alice), await signIn(bob), await signIn(carol), await signIn(dave), await signIn(erin), await signIn(frank)];
 
   // ---- posting
   check("admin only (signed-in non-admin)", (await api("/api/admin/bounties", a)).status === 403);
@@ -145,6 +145,20 @@ try {
   const adm = (await api("/api/admin/bounties", t)).json;
   check("admin view: full wallets, per-wallet entry counts, block list", adm.entries.some((e: any) => e.wallet === alice.address.toLowerCase() && e.wallet_entries === 2)
     && adm.blocked.some((x: any) => x.value === "venomtraders_"));
+
+  // ---- concurrent entries into different bounties
+  const race1 = (await api("/api/admin/bounties", t, { title: "Race 1", kind: "contest", category: "art", summary: "s", reward: "1", status: "open" })).json;
+  const race2 = (await api("/api/admin/bounties", t, { title: "Race 2", kind: "contest", category: "art", summary: "s", reward: "1", status: "open" })).json;
+  const handleRace = await Promise.all([
+    api("/api/bounties/enter", dv, { bounty: race1.id, x_handle: "racer", link: "https://x.com/racer/status/1" }),
+    api("/api/bounties/enter", er, { bounty: race2.id, x_handle: "racer", link: "https://x.com/racer/status/2" }),
+  ]);
+  check("concurrent: one handle can't land on two wallets", handleRace.map((r) => r.status).sort().join(",") === "200,409", JSON.stringify(handleRace.map((r) => r.status)));
+  const walletRace = await Promise.all([
+    api("/api/bounties/enter", fr, { bounty: race1.id, x_handle: "frank", link: "https://x.com/frank/status/1" }),
+    api("/api/bounties/enter", fr, { bounty: race2.id, x_handle: "frank2", link: "https://x.com/frank/status/2" }),
+  ]);
+  check("concurrent: one wallet can't take two handles", walletRace.map((r) => r.status).sort().join(",") === "200,409", JSON.stringify(walletRace.map((r) => r.status)));
 
   // ---- deadlines and closing
   await api("/api/admin/bounties", t, { ...apply, status: "open", deadline_ms: Date.now() - 1000 });

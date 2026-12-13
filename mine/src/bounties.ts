@@ -121,9 +121,11 @@ export function createBounties(d: BountiesDeps) {
     if (!handle) throw new HttpError(400, "your X handle, like @flydotai");
     const url = link(body?.link);
     const note = text(body?.note, "note", 2000, false);
-    const blocked = await pg.one("select value from mine.bounty_blocked where value in (?, ?)", me, handle);
-    if (blocked) throw new HttpError(403, "this wallet or X account can't enter bounties");
+    // one transaction per wallet and per X handle, across bounties: two entries sent at once into different bounties
+    // can't both pass the one-handle-per-wallet and per-day checks (from #496)
     return pg.tx(async (q) => {
+      const blocked = await q.one("select value from mine.bounty_blocked where value in (?, ?)", me, handle);
+      if (blocked) throw new HttpError(403, "this wallet or X account can't enter bounties");
       const b = await q.one<Bounty>("select * from mine.bounties where id = ? for update", id);
       if (!b || b.status === "draft") throw new HttpError(404, "no such bounty");
       // the picked applicant hands in the final work; everyone else enters or applies while it is open
@@ -152,7 +154,7 @@ export function createBounties(d: BountiesDeps) {
           updated_at_ms = excluded.updated_at_ms
         returning *`, id, me, handle, stage, url, note, now, now);
       return entryOut(row!);
-    }, `bounty:${id}`);
+    }, `bounty:${id}`, `bounty-wallet:${me}`, `bounty-handle:${handle}`);
   }
 
   // ---- admin ---------------------------------------------------------------------------------------------------------
