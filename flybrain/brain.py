@@ -222,14 +222,44 @@ class FlyBrain:
             mask &= self.side == side
         return np.flatnonzero(mask)
 
+    def _indices(self, idx):
+        """Neuron indices as an int array, refusing anything outside [0, n).
+
+        add.at wraps a negative index to the last neurons instead of failing,
+        so stimulate([-1], ...) used to add voltage to neuron n-1 silently,
+        while an index past the end raised a bare IndexError.
+        """
+        arr = np.asarray(idx)
+        if arr.dtype == bool or not np.issubdtype(arr.dtype, np.integer):
+            raise ValueError(f"neuron indices must be integers, got dtype {arr.dtype}")
+        arr = arr.astype(np.int64).ravel()
+        if arr.size and (arr.min() < 0 or arr.max() >= self.n):
+            raise ValueError(f"neuron indices out of range for a {self.n}-neuron brain: "
+                             f"{arr[(arr < 0) | (arr >= self.n)][:5].tolist()}")
+        return self.xp.asarray(arr)
+
     def _amount(self, amount):
-        """A number, or one value per fly, shaped to broadcast over v[idx]."""
+        """A number, or one value per fly, shaped to broadcast over v[idx].
+
+        A NaN amount would set v[idx] to NaN, and NaN survives every later
+        decay and stimulus (NaN >= 1 is False), so the neuron would stay
+        dead for the rest of the run with no error. Refuse non-finite
+        amounts, and lengths that are neither 1 nor the batch size.
+        """
         a = self.xp.asarray(amount, dtype=self.xp.float32)
-        return a if a.ndim == 0 else a.reshape(1, -1)
+        if not bool(self.xp.all(self.xp.isfinite(a))):
+            raise ValueError("amount must be finite")
+        if a.ndim == 0:
+            return a
+        flat = a.ravel()
+        if flat.size not in (1, self.batch):
+            raise ValueError(f"amount must be a number or one value per fly "
+                             f"({self.batch}), got {flat.size} values")
+        return flat.reshape(1, -1)
 
     def stimulate(self, idx: np.ndarray, amount) -> None:
         """Add voltage to these neurons right now (before the next step)."""
-        self.xp.add.at(self.v, self.xp.asarray(idx), self._amount(amount))
+        self.xp.add.at(self.v, self._indices(idx), self._amount(amount))
 
     def synaptic_input(self, fired):
         """Input current (n, batch) from the flat spike indices of the last step."""
@@ -253,15 +283,26 @@ class FlyBrain:
         added this step. Returns the indices of the neurons that fired (NumPy):
         one array with batch 1, else a list with one array per fly."""
         xp, B = self.xp, self.batch
+        # Validate the inputs before touching v, so a bad call fails without
+        # leaving a half-advanced step behind. A NaN eye drive would poison
+        # the photoreceptors for the rest of the run, like a NaN amount.
+        drive = None
+        if eye_drive is not None:
+            drive = xp.asarray(eye_drive, dtype=xp.float32)
+            if drive.shape not in ((len(self.visual),), (len(self.visual), B)):
+                raise ValueError(f"eye_drive must have shape ({len(self.visual)},) or "
+                                 f"({len(self.visual)}, {B}), got {drive.shape}")
+            if not bool(xp.all(xp.isfinite(drive))):
+                raise ValueError("eye_drive must be finite")
+        injections = [(self._indices(idx), self._amount(amount)) for idx, amount in inject]
         current = self.synaptic_input(self.fired) * self.gain
         self.v *= self.decay
         self.v += current + self.tonic
         self.v += (self.rng.random((self.n, B)) < self.noise_hz * self.dt) * np.float32(self.noise_amp)
-        if eye_drive is not None:
-            drive = xp.asarray(eye_drive, dtype=xp.float32)
+        if drive is not None:
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
-        for idx, amount in inject:
-            xp.add.at(self.v, xp.asarray(idx), self._amount(amount))
+        for idx, amount in injections:
+            xp.add.at(self.v, idx, amount)
         if self.refractory_steps:
             self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
         fired = xp.flatnonzero(self.v >= 1.0)
