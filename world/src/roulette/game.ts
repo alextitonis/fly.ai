@@ -38,6 +38,10 @@ export async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+export function commitOk(seedHash: string, shownCommit: string | undefined, reportedCommit: string): boolean {
+  return seedHash === (shownCommit ?? reportedCommit);
+}
+
 /** The game's generator from the two seeds (hex or any text). */
 export async function deriveRng(serverSeed: string, clientSeed: string): Promise<() => number> {
   const h = await sha256Hex(`${serverSeed}:${clientSeed}`);
