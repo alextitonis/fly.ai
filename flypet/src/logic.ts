@@ -164,6 +164,24 @@ export function applySettingsCard(fresh: any, before: any, after: any): any {
   return out;
 }
 
+// ---- linking a wallet (panel.ts) --------------------------------------------------------------------------------
+/** Poll `claim` every `intervalMs` until it reports linked or the deadline passes: the linked result, or null at
+ * the deadline. One failed claim (a dropped connection, a slow server) must not end the wait — the link stays
+ * good for its whole life and the owner may still be approving it on the site — so a failure is retried on the
+ * next poll instead of aborting the link. The old inline loop let the first rejection escape, so a single
+ * network blip in ten minutes of polling killed the connect and the approved link was never claimed.
+ * now/sleep come in as arguments, so a test can run the clock by hand. */
+export async function pollClaim<T>(claim: () => Promise<T>, linked: (r: T) => boolean, deadline: number,
+  now: () => number, sleep: (ms: number) => Promise<void>, intervalMs: number): Promise<T | null> {
+  while (now() < deadline) {
+    await sleep(intervalMs);
+    let r: T;
+    try { r = await claim(); } catch { continue; }
+    if (linked(r)) return r;
+  }
+  return null;
+}
+
 /** the watch-list cap for a fly worth this much (issue #89): the desk's tiers, strictly over
  * $100 / $500 — exactly $100 is still 5, exactly $500 is still 10. Unknown (null/undefined,
  * before the feed loads) falls back to the smallest cap, never a bigger one. */
