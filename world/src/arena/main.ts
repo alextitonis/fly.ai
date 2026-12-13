@@ -136,6 +136,10 @@ let speed = 1;
 let ringBusy = false;
 let playId = 0;
 let shown: MatchView | null = null;
+// the commit each season showed while open or running: Verify checks the revealed seed against it, not the hash the server
+// reports with the fight, or a server that swapped both would still pass (from #512, like roulette #504); a season first seen
+// when done falls back to the reported one
+const shownBefore = new Map<string, string>();
 let last: { a: Fighter; b: Fighter; events: FightEvent[] } | null = null;
 $("speed").onclick = () => {
   speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
@@ -241,7 +245,8 @@ async function verify(): Promise<void> {
   const m = shown, out = $("verify-out");
   if (!m || ringBusy) return;
   if (!m.server_seed) { out.textContent = t("colosseum.verify.notYet"); return; }
-  if ((await sha256Hex(m.server_seed)) !== m.commit_hash) { out.textContent = t("colosseum.verify.badSeed"); return; }
+  const commit = shownBefore.get(m.tournament) ?? m.commit_hash;
+  if ((await sha256Hex(m.server_seed)) !== commit) { out.textContent = t("colosseum.verify.badSeed"); return; }
   ringBusy = true;
   sync();
   try {
@@ -313,6 +318,7 @@ function renderHero(): void {
     return;
   }
   const live = v.id === cur?.id;
+  if ((v.status === "open" || v.status === "running") && !shownBefore.has(v.id)) shownBefore.set(v.id, v.commit_hash);
   const season = `${t("colosseum.season.word")} <span>${v.season}</span>`;
   const lead = v.status === "open" ? t("colosseum.hero.leadOpen") : v.status === "running" ? t("colosseum.hero.leadRunning")
     : v.status === "done" ? t("colosseum.hero.leadDone") : t("colosseum.hero.leadVoid");
