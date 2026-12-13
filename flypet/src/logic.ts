@@ -123,6 +123,9 @@ export function tripState(trip: { started_at: number; ends_at: number }, now: nu
  * card must never silently drop the token. The old inline merge ([...new Set([...watch, token])].slice(0, max)) kept
  * the old tokens and threw the new one away, while the card still showed "Done" and the Fly Desk was told the fly
  * "now watches" it — and the fly's model can still propose a 6th card, since its own cap is 15, not 5. */
+/** a claim that got no answer (a dropped connection, the 15 s timeout) is worth the next poll; a server's "no" is not (from #503) */
+export const claimRetry = (err: unknown) => err instanceof TypeError || (err as Error | null)?.name === "TimeoutError";
+
 export function addWatch(watch: string[] | undefined, token: string, max: number): string[] | null {
   const lower = token.toLowerCase();
   const have = (watch ?? []).map((x) => x.toLowerCase());

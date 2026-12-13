@@ -5,7 +5,7 @@
 //   2. pick: one of the wallet's flies or partner NFTs (the fly chat's inbox), the one that lives on the desktop
 //   3. the fly: its log, a chat (cards approved here: settings and watch lists only; money moves open the site), the alpha calls
 import { t, type Key } from "./i18n.ts";
-import { addWatch, applySettingsCard, watchMax } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetry, watchMax } from "./logic.ts";
 import {
   alphaCalls, applyLang, chatAnswer, coachForget, coachMemForget, coachMemory, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
   setPrefs, signedIn, SignedOut, type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type InboxRow, type Who,
@@ -81,7 +81,8 @@ $("connect").addEventListener("click", async () => {
     note.textContent = t("set.waiting");
     while (Date.now() < link.expires_at - skew) {
       await new Promise((r) => setTimeout(r, LINK_POLL_MS));
-      const got = await claimLink(link.code, link.secret);
+      let got;
+      try { got = await claimLink(link.code, link.secret); } catch (err) { if (claimRetry(err)) continue; throw err; }
       if (got.status === "linked" && got.wallet) {
         if (!got.token) throw new Error(t("set.failed"));
         const changed = prefs().wallet?.toLowerCase() !== got.wallet.toLowerCase();
