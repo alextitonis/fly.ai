@@ -76,7 +76,11 @@ const POOL = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
   check("the search asks for the cashtag and the name too", SHARE_QUERY.includes("$FLYAI") && SHARE_QUERY.includes('"fly.ai"') && SHARE_QUERY.includes("@flydotai"));
   const g = dailyGains([{ day: "2026-11-01", sources: { hold: 100, market: 20 } }, { day: "2026-11-02", sources: { hold: 130, market: 40, x: 50 } }, { day: "2026-11-03", sources: { hold: 130 } }]);
   check("daily gains: day minus the day before, events left out, quiet days dropped",
-    g.length === 2 && g[0].first && g[0].sources.hold === 100 && !("market" in g[0].sources) && g[1].sources.hold === 30 && g[1].sources.x === 50, JSON.stringify(g));
+    g.length === 3 && g[0].first && g[0].sources.hold === 100 && !("market" in g[0].sources) && g[1].sources.hold === 30 && g[1].sources.x === 50, JSON.stringify(g));
+  check("daily gains: a source that leaves the totals books its whole loss that day, so the gains still sum to the totals",
+    g[2].day === "2026-11-03" && g[2].sources.x === -50 && !("hold" in g[2].sources)
+    && dailyGains([{ day: "2026-11-01", sources: { deposits: 40, boost: 50 } }, { day: "2026-11-02", sources: {} }, { day: "2026-11-03", sources: { deposits: 10 } }])
+      .reduce((s, d) => s + (d.sources.deposits ?? 0), 0) === 10, JSON.stringify(g));
 }
 
 // the chain: one block an hour from T0
