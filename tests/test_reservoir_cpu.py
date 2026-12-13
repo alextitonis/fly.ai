@@ -48,6 +48,16 @@ def test_run_records_the_stimulus_and_its_downstream_effect(make_brain):
     assert act[3, 0] < act[1, 0] < act[0, 0]      # and the trace decays
 
 
+def test_run_with_no_steps_returns_empty_activity(make_brain):
+    brain = make_brain()
+    act = run(brain, 0, trace=Trace(brain, idx=np.array([A, B])))
+    assert act.shape == (0, 2)
+    assert run(brain, 0).shape == (0, brain.n)
+    batched = make_brain(batch=2)
+    act = run(batched, 0, trace=Trace(batched, idx=np.array([A]), aggregate="batch"))
+    assert act.shape == (0, 1, 2)
+
+
 def test_brain_as_reservoir_recovers_which_side_was_stimulated(make_brain):
     """End to end: stimulate left or right LC4 for a few steps, read the DNp01 trace,
     and a logistic readout learns the side on held-out trials."""
