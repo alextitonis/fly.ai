@@ -10,7 +10,7 @@
  */
 import { amountText, ApiError, createAccount, toWei } from "../bets/core.ts";
 import { esc, fmt, randomHex } from "../util.ts";
-import { deriveRng, setup, sha256Hex, type GameEvent, type Table } from "./game.ts";
+import { commitOk, deriveRng, setup, sha256Hex, type GameEvent, type Table } from "./game.ts";
 import { t } from "./i18n.ts";
 
 interface Hooks {
@@ -134,7 +134,8 @@ export function initBets(hooks: Hooks) {
       const game = await api("/api/roulette/games", {
         commit_id, client_seed: randomHex(16), flies: hooks.size(), pick: hooks.champion(), stake: stakeEl.value.trim(),
       });
-      say("");
+      shownCommits.set(game.id, hash);
+    say("");
       await refresh();
       await watch(game);
     } catch (err) {
@@ -148,6 +149,7 @@ export function initBets(hooks: Hooks) {
 
   // ---- after a game: show the seeds and let the player check it ---------------------------------------------
   let last: any = null;
+const shownCommits = new Map<string, string>();
   function showResult(g: any): void {
     last = g;
     $("res-line").innerHTML = g.status === "void" ? t("roulette.bet.resVoid")
@@ -162,7 +164,7 @@ export function initBets(hooks: Hooks) {
     const btn = $<HTMLButtonElement>("res-verify");
     btn.disabled = true;
     try {
-      if ((await sha256Hex(g.server_seed)) !== g.commit_hash) { out.textContent = t("roulette.bet.vBadSeed"); return; }
+      if (!commitOk(await sha256Hex(g.server_seed), shownCommits.get(g.id), g.commit_hash)) { out.textContent = t("roulette.bet.vBadSeed"); return; }
       if (!hooks.brainReady()) { out.textContent = t("roulette.bet.vLoading"); return; }
       const rng = await deriveRng(g.server_seed, g.client_seed);
       const table = setup(g.flies, rng);
