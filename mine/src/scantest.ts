@@ -128,6 +128,13 @@ try {
   await scan.create(null, { kind: "contract", target: "0x" + "b2".repeat(20) }, true);
   check("the bot scans without paying", b1.paid_by === "bot");
   check("the bot's daily cap", await status(scan.create(null, { kind: "contract", target: "0x" + "b3".repeat(20) }, true)) === 429);
+  // a partner app (Wintr): its own label and daily cap, apart from the bot's
+  const parsed = scanConfig({ SCAN_PARTNERS: `wintr=${"p".repeat(24)}:5, bad=short:1` }).partners;
+  check("partners parse from SCAN_PARTNERS (short tokens refused)", parsed.size === 1 && parsed.get("p".repeat(24))?.name === "wintr");
+  const wintr = { name: "wintr", perDay: 1 };
+  const p1 = await scan.create(null, { kind: "contract", target: "0x" + "c1".repeat(20) }, wintr);
+  check("a partner scans without paying, labelled", p1.paid_by === "partner:wintr");
+  check("the partner's own daily cap", await status(scan.create(null, { kind: "contract", target: "0x" + "c2".repeat(20) }, wintr)) === 429);
   const r = await scan.recent();
   check("recent lists finished scans, newest first", r.scans.length === 2 && r.scans[0].id === nj.id && r.scans[1].id === a.id);
   check("bad ids are 404", await status(scan.job("nope")) === 404);

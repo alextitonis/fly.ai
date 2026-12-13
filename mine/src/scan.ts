@@ -19,6 +19,8 @@
  *   GET  /api/scan/me                      the signed-in wallet's scans, its free scan today, a payment to spend
  *   POST /api/scan { kind, target, chain?, tx? }   a new scan (signed in); 402 when it needs paying
  *   POST /api/scan/bot { kind, target, chain? }    the Discord bot's (x-scan-bot-token), SCAN_BOT_PER_DAY a day
+ *   POST /api/scan/partner { kind, target, chain? } a partner app's (x-scan-partner-token), each with its own daily cap:
+ *                                          SCAN_PARTNERS="wintr=<token>:30,other=<token>:10" (the partner charges its users)
  *   POST /api/scan/worker/claim            the worker takes the oldest queued job (Authorization: Bearer SCAN_WORKER_TOKEN)
  *   POST /api/scan/worker/done { id, verdict, title, report, cost_usd } | { id, error }
  *
@@ -51,6 +53,7 @@ export type ScanConfig = {
   workerToken: string | null;
   botToken: string | null;
   botPerDay: number;
+  partners: Map<string, { name: string; perDay: number }>;   // token -> partner
 };
 export function scanConfig(env: NodeJS.ProcessEnv): ScanConfig {
   return {
@@ -66,6 +69,10 @@ export function scanConfig(env: NodeJS.ProcessEnv): ScanConfig {
     workerToken: env.SCAN_WORKER_TOKEN || null,
     botToken: env.SCAN_BOT_TOKEN || null,
     botPerDay: Number(env.SCAN_BOT_PER_DAY ?? 40),
+    partners: new Map((env.SCAN_PARTNERS ?? "").split(",").map((x) => x.trim()).filter(Boolean).flatMap((x) => {
+      const m = x.match(/^([a-z0-9-]+)=([^:]{16,}):(\d+)$/);
+      return m ? [[m[2], { name: m[1], perDay: Number(m[3]) }] as const] : [];
+    })),
   };
 }
 
@@ -203,7 +210,8 @@ export function createScan(d: {
     throw new HttpError(402, "payment required");
   }
 
-  async function create(wallet: string | null, body: any, bot = false) {
+  /** `bot`: false for a paying wallet, true for the Discord bot, or a partner app (its own label and daily cap). */
+  async function create(wallet: string | null, body: any, bot: boolean | { name: string; perDay: number } = false) {
     let n;
     try { n = normalize(body?.kind, body?.target, body?.chain); } catch (e) { throw new HttpError(400, (e as Error).message); }
     const tx = body?.tx ? String(body.tx).toLowerCase() : null;
@@ -213,13 +221,17 @@ export function createScan(d: {
       if (have) return { id: have.id, status: have.status, cached: have.status === "done" };
       const id = newId();
       // the job row first (payments point at it), then the payment; a refused payment rolls both back
+      // a partner's jobs: paid_by 'bot' with wallet = 'partner:<name>' (no wallet of their users is known or kept)
+      const label = bot && bot !== true ? `partner:${bot.name}` : null;
       await q.run(`insert into mine.scan_jobs (id, kind, target, chain, wallet, paid_by) values (?, ?, ?, ?, ?, 'bot')`,
-        id, n.kind, n.target, n.chain, wallet);
+        id, n.kind, n.target, n.chain, label ?? wallet);
       let paidBy: string = "bot";
       if (bot) {
+        const cap = label ? (bot as { perDay: number }).perDay : cfg.botPerDay;
         const used = await q.one<{ n: number }>(`select count(*)::int as n from mine.scan_jobs where paid_by = 'bot'
-          and created_at >= ?::date`, today());
-        if ((used?.n ?? 0) > cfg.botPerDay) throw new HttpError(429, "the bot's scans for today are used up");
+          and wallet is not distinct from ? and created_at >= ?::date`, label, today());
+        if ((used?.n ?? 0) > cap) throw new HttpError(429, label ? "today's scans are used up" : "the bot's scans for today are used up");
+        paidBy = label ?? "bot";
       } else {
         paidBy = await pay(q, wallet!, tx, id);
         await q.run("update mine.scan_jobs set paid_by = ? where id = ?", paidBy, id);
@@ -319,6 +331,14 @@ export function createScan(d: {
     if (req.method === "POST" && p === "/api/scan/bot") {
       bearer(req, cfg.botToken, "x-scan-bot-token");
       d.send(res, 200, await create(null, await d.readJson(req), true));
+      return true;
+    }
+    if (req.method === "POST" && p === "/api/scan/partner") {
+      const t = req.headers["x-scan-partner-token"];
+      const got = Buffer.from(typeof t === "string" ? t : "");
+      const partner = [...cfg.partners].find(([k]) => k.length === got.length && timingSafeEqual(Buffer.from(k), got))?.[1];
+      if (!partner) throw new HttpError(401, "unauthorized");
+      d.send(res, 200, await create(null, await d.readJson(req), partner));
       return true;
     }
     if (req.method === "POST" && p === "/api/scan/worker/claim") {
