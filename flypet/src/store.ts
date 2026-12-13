@@ -77,6 +77,11 @@ export const setPriceSamples = (samples: PriceSample[]) => save("price", { sampl
 
 const API: string = (import.meta.env?.VITE_FLYPET_API as string | undefined) || "https://www.flyaiworld.com/mapi";
 
+/** the server answered, and said no: the message is the server's own words and the status says whether
+ * asking again could ever help (a caller that polls, like the wallet link, retries only the transient
+ * ones). Same shape as CoachRefused below. */
+export class ServerRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(API + path, {
     method: body === undefined ? "GET" : "POST",
@@ -85,7 +90,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
     signal: AbortSignal.timeout(15_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? `the server said ${res.status}`);
+  if (!res.ok) throw new ServerRefused(json.error ?? `the server said ${res.status}`, res.status);
   return json as T;
 }
 
