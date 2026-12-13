@@ -44,6 +44,7 @@ const tradeKey = (t: Trade) => JSON.stringify([t.symbol, t.side, t.usd, t.tx, t.
  * shouldn't replay a day of trades. More than MAX_ONE_BY_ONE trades at once say one line, not a wall of bubbles.
  */
 export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; minUsd: number; who?: (id: number) => string }): { seen: Seen; reactions: Reaction[] } {
+  if (!flies.length) return { seen, reactions: [] };   // no flies this look (all unticked, none funded): keep the baseline, say nothing
   const first = seen.profit == null;
   const ids = flies.map((f) => f.id).sort((a, b) => a - b);
   // a different set of flies (unticked in settings, a fly gone from the wallet, a new top fly): their summed profit isn't
