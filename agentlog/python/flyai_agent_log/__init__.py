@@ -261,7 +261,39 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
         sig_ok = False
     add("signature", sig_ok, "ML-DSA-65 signature verifies with the published key" if sig_ok else "the signature does not match this message and key")
     n = len(log["trades"])
-    canonical = fly_message(log["fly"], log["day"], n, log["root"]) if is_fly else day_message(log["agent"], log["day"], n, log["root"])
+    try:
+        mv = json.loads(log["message"]).get("v", 1)
+    except Exception:
+        mv = 1
+    v2, v3 = mv in (2, 3, 4, 5), mv in (3, 5)
+    ident = is_fly and mv in (4, 5)
+    fa = log.get("fly_agent") if ident and isinstance(log.get("fly_agent"), int) and not isinstance(log.get("fly_agent"), bool) else None
+    sw = log.get("signed_wallets") if isinstance(log.get("signed_wallets"), list) else None
+    set_ok = bool(sw) and all(isinstance(x, str) and re.fullmatch(r"0x[0-9a-f]{40}", x) for x in sw) and sw == sorted(set(sw))
+    try:
+        rs = sorted(({"day": str(r["day"]), "wallet": str(r["wallet"]).lower(), "as": r["as"]} for r in log["resolutions"]),
+                    key=lambda r: (r["day"], r["wallet"])) if isinstance(log.get("resolutions"), list) else None
+    except Exception:
+        rs = None
+    res_ok = not v3 or bool(rs)
+    w = {}
+    if v2 and set_ok:
+        w["wallets"] = _hex(_k(json.dumps(sw, separators=(",", ":"), ensure_ascii=False).encode()))
+        if v3 and rs:
+            w["resolves"] = _hex(_k(json.dumps(rs, separators=(",", ":"), ensure_ascii=False).encode()))
+    ver = (3 if v3 else 2 if v2 else 1) + (2 if ident else 0)
+    if (v2 and not set_ok) or not res_ok or (ident and fa is None):
+        canonical = None
+    elif is_fly:
+        msg = {"v": ver, "kind": "fly.ai trade log", "fly": int(log["fly"])}
+        if fa is not None:
+            msg.update({"chain": CHAIN_ID, "registry": IDENTITY_REGISTRY, "agent": fa})
+        msg.update({"day": log["day"], **w, "trades": n, "root": log["root"]})
+        canonical = json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
+    else:
+        msg = {"v": ver, "kind": "erc8004 trade log", "chain": CHAIN_ID, "registry": IDENTITY_REGISTRY,
+               "agent": int(log["agent"]), "day": log["day"], **w, "trades": n, "root": log["root"]}
+        canonical = json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
     who = f"fly #{log['fly']}" if is_fly else f"agent {log['agent']}"
     add("message", log["message"] == canonical, f"signed text names {who}, {log['day']}, {n} trades and the root"
         if log["message"] == canonical else "the signed text doesn't match this log's id, day, count or root")
