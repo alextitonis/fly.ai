@@ -139,6 +139,7 @@
     "ok": "Same fight: all {n} rounds match the server's.",
     "diff": "The replay differs from the server at round {k}.",
     "badSeed": "The revealed seed doesn't match its commit.",
+    "badCommit": "This isn't the commit shown while the season was open.",
     "notYet": "Seeds are revealed when the season is over.",
     "noBrain": "The fly brains couldn't load here.",
     "loading": "Loading the fly brains to replay it… {text}"
