@@ -163,6 +163,8 @@ assert.equal(nameIn(names, "es"), "Jardín");
 assert.equal(nameIn(names, "xx"), "Garden");                        // a language the data doesn't know
 assert.equal(nameIn(["Garden"] as unknown as Names6, "ko"), "Garden"); // a name missing in that language
 assert.equal(nameIn(["Garden", "", "", "", "", ""], "ko"), "Garden"); // an empty name in that language
+assert.equal(nameIn(["Garden", " ", " ", " ", " ", " "] as Names6, "tr"), "Garden"); // a blank entry is no name either
+assert.equal(nameIn(["Garden", "", "", "", "Bahçe", ""] as Names6, "tr"), "Bahçe"); // a present name still wins
 setLang("en");
 assert.equal(span(0), "1m");                                          // never less than a minute
 assert.equal(span(-5_000), "1m");
