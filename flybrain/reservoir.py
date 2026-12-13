@@ -128,14 +128,19 @@ def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
     mu = X.mean(0)
-    out, vt = {}, None
+    out, vt, rank = {}, None, 0
     for k in ks:
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:
             if vt is None:
-                vt = np.linalg.svd(X - mu, full_matrices=False)[2]
-            P = vt[:min(k, len(vt))].T.astype(np.float32)
+                _, s, vt = np.linalg.svd(X - mu, full_matrices=False)
+                # Centred X has rank at most n - 1 (less if rows repeat): past the
+                # rank a "component" is a null direction whose training scale is
+                # ~0, so standardising by sd + 1e-6 would blow new data up by ~1e6
+                # along it. Keep only the components that exist.
+                rank = int((s > s[0] * max(X.shape) * np.finfo(float).eps).sum()) if s.size and s[0] > 0 else 0
+            P = vt[:min(k, rank)].T.astype(np.float32)
         sd = ((X - mu) @ P).std(0) + 1e-6
         out[k] = (mu, P, sd)
     return out
