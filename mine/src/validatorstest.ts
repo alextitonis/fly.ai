@@ -380,6 +380,7 @@ try {
   check("a fly's day proves into the validated root", pf1.validated.in_day && hex(rootFromProof(bytes(pf1.validated.leaf), pf1.validated.proof)) === vd!.root,
     JSON.stringify(pf1.validated).slice(0, 200));
   check("and into its own FlyLogRoots tree", pf1.in_day && pf1.leaf_format === "pq-leaf-v1" && hex(rootFromProof(bytes(pf1.leaf), pf1.proof)) === pf1.day_root);
+  check("each leaf_format names its tree", pf1.tree === "FlyLogRoots" && pf1.validated.tree === "FlyLogRootsV2", JSON.stringify({ t: pf1.tree, v: pf1.validated.tree }));
   const pf2 = (await call(`/api/validate/fly/2/days/${D}`, "", undefined, "GET")).body;
   check("the invalid log is shown, not in the validated day", pf2.validation.status === "invalid" && !pf2.validated.in_day && pf2.validated.proof === null);
   const view = (await call("/api/validate/agents/502", "", undefined, "GET")).body;

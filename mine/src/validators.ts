@@ -1091,16 +1091,17 @@ export function createValidate(d: {
       const i = v.leaves.findIndex((l) => l.kind === kind && l.subject === id);
       if (i >= 0 && v.leaves[i].leaf === vLeaf) vProof = merkle(v.leaves.map((l) => bytes(l.leaf))).proof(i);
     }
-    const validated = { leaf_format: format, leaf: vLeaf, root: v?.root ?? null, proof: vProof, in_day: vProof !== null, bitcoin: await stamp("validated"),
+    // each leaf_format is named with its tree: a fly's log sits in two trees, and the report's leafFormat is the validated one's
+    const validated = { tree: "FlyLogRootsV2", leaf_format: format, leaf: vLeaf, root: v?.root ?? null, proof: vProof, in_day: vProof !== null, bitcoin: await stamp("validated"),
       anchor: v?.tx || v?.note === "anchored by another submitter"
         ? { contract: d.anchor?.contract ?? null, chain_id: d.anchor?.chainId ?? null, tx: v.tx, posted_at: v.posted_at, note: v.note } : null };
     // a fly's top-level leaf/proof/day_root stay its FlyLogRoots (V1, pq-leaf-v1) tree, as before; an agent's are the
     // validated tree's (it has no V1 tree)
     const v1 = kind === "fly" ? await d.flyBundle(id, day) : null;
     const top = v1
-      ? { leaf_format: "pq-leaf-v1", leaf: v1.leaf, day_root: v1.day_root ?? null, proof: v1.proof ?? null, in_day: !!v1.proof, bitcoin: await stamp("logs"),
+      ? { tree: "FlyLogRoots", leaf_format: "pq-leaf-v1", leaf: v1.leaf, day_root: v1.day_root ?? null, proof: v1.proof ?? null, in_day: !!v1.proof, bitcoin: await stamp("logs"),
           anchor: v1.anchor ? { contract: v1.anchor.contract ?? null, chain_id: 4663, tx: v1.anchor.tx, posted_at: v1.anchor.posted_at, note: null } : null }
-      : { leaf_format: format, leaf: vLeaf, day_root: validated.root, proof: vProof, in_day: vProof !== null, bitcoin: validated.bitcoin, anchor: validated.anchor };
+      : { tree: "FlyLogRootsV2", leaf_format: format, leaf: vLeaf, day_root: validated.root, proof: vProof, in_day: vProof !== null, bitcoin: validated.bitcoin, anchor: validated.anchor };
     return {
       ...b,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
