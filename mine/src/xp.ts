@@ -398,9 +398,11 @@ export function dailyGains(days: { day: string; sources: Sources }[]) {
   let prev: Sources = {};
   days.forEach((d, i) => {
     const gain: Sources = {};
-    for (const [k, v] of Object.entries(d.sources)) {
+    // a source can leave the totals entirely (principal withdrawn, a bonus forfeited, a
+    // membership ended): its day-minus-the-day-before is the whole loss, not silence
+    for (const k of new Set([...Object.keys(prev), ...Object.keys(d.sources)])) {
       if (EVENT_SOURCES.includes(k)) continue;
-      const g = Math.round(v - (prev[k] ?? 0));
+      const g = Math.round((d.sources[k] ?? 0) - (prev[k] ?? 0));
       if (g !== 0) gain[k] = g;
     }
     if (Object.keys(gain).length) out.push({ day: d.day, sources: gain, first: i === 0 });
