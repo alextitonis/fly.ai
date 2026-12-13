@@ -597,12 +597,14 @@ def run_tick(store, eps: Episodes, reader: ActionReader, runner: PatchRunner, tr
                        "postable": postable},
     })
     rows, moves, replay = [], [], {}
+    simulated: set[str] = set()                            # patches that ran this round: only their pokes are used up (#514)
     for n, batch in enumerate(patch_batches(flies, eps.max_batch)):
         pad = 0                                            # a brain run has exactly this batch's flies
         pos = np.array([start_position(f) for f in batch] + [[0.5, 0.5, 0.0]] * pad)
         direct: list[tuple[str | None, float]] = [(None, 0.0)] * len(batch)
         events = {}
         for pid in dict.fromkeys(f["patch_id"] for f in batch):
+            simulated.add(pid)
             idx = [i for i, f in enumerate(batch) if f["patch_id"] == pid]
             poke = poke_for.get(pid)
             if poke:
@@ -671,7 +673,8 @@ def run_tick(store, eps: Episodes, reader: ActionReader, runner: PatchRunner, tr
                for p in inserted if p.get("cause") and p["cause"]["from_fly_id"] in post_of]
     store.add_threads(threads)
     store.set_positions(moves)
-    store.consume_pokes([p["id"] for p in poke_for.values()], tick["id"])
+    # a poke on a patch whose flies were cut from this round waits for the next one instead of vanishing (from #514)
+    store.consume_pokes([p["id"] for pid, p in poke_for.items() if pid in simulated], tick["id"])
     stats = {"finished_at": now_iso(), "flies": len(flies), "posts": len(rows),
              "seconds": round(time.perf_counter() - t0, 1), "replay": replay}
     store.finish_tick(tick["id"], stats)
