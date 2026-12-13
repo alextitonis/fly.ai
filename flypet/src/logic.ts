@@ -106,7 +106,7 @@ export function fallsOff(perched: Win, was: Win | null, w: Win | null): boolean 
 /** a name in a language (the data keeps them in LANGS order); the English one when that language has none */
 export const nameIn = (names: Names6, lang: string) => {
   const name = names[Object.keys(LANGS).indexOf(lang)];
-  return name && name.trim() ? name : (names[0] ?? "");
+  return name && name.trim() ? name : (names[0]?.trim() ? names[0] : "");
 };
 /** a name in the app's language */
 export const nameOf = (names: Names6) => nameIn(names, currentLang());
