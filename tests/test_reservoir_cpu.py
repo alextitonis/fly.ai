@@ -129,6 +129,30 @@ def test_readout_components_reports_the_pcs_that_exist(tmp_path):
     assert Readout.load(tmp_path / "readout.npz").components == 3
 
 
+def test_readout_basis_has_no_null_principal_component():
+    # Centred activity from n trials has rank at most n - 1, however many
+    # neurons were read out. Asking for more components than that used to add
+    # a null direction: its training scale is ~0, so standardising by
+    # sd + 1e-6 projected new trials to ~1e6 along it and the fitted weight
+    # on that noise saturated every prediction.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(10, 50))
+    y = (X[:, 0] > 0).astype(float)
+    r = Readout.fit(X, y, kind="logistic", components=(60,), lambdas=(0.1,))
+    assert r.basis[1].shape == (50, 9)
+    assert r.components == 9
+    assert np.all(r.basis[2] > 1e-3)
+    X_new = rng.normal(size=(5, 50))
+    assert np.all(np.isfinite(r.predict(X_new)))
+
+    # Repeated trials lower the rank further: 5 distinct rows, each twice.
+    X_dup = np.repeat(rng.normal(size=(5, 20)), 2, axis=0)
+    r_dup = Readout.fit(X_dup, np.arange(10) % 2, kind="logistic",
+                        components=(60,), lambdas=(0.1,))
+    assert r_dup.basis[1].shape == (20, 4)
+    assert r_dup.components == 4
+
+
 def test_readout_save_load_round_trip_without_suffix(tmp_path):
     # save() goes through np.savez, which appends .npz to a bare path, so a
     # readout saved to "readout" lives at "readout.npz" — load() with the
