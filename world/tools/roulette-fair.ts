@@ -4,7 +4,7 @@
  * ends with exactly one winner and that one pair of seeds always plays the same game.
  *   node --experimental-strip-types tools/roulette-fair.ts [games=20000]
  */
-import { deriveRng, playGame, setup } from "../src/roulette/game.ts";
+import { commitOk, deriveRng, playGame, setup, sha256Hex } from "../src/roulette/game.ts";
 
 const GAMES = Number(process.argv[2] ?? 20000);
 // chi-square critical values at p = 0.001 for n-1 degrees of freedom
@@ -36,4 +36,10 @@ const a = setup(5, await deriveRng("s", "c")), b = setup(5, await deriveRng("s",
 const same = JSON.stringify(a) === JSON.stringify(b);
 if (!same) failed++;
 console.log(`same seeds, same table: ${same ? "yes" : "NO"}  (${a.names.join(", ")}; first ${a.first})`);
+const shown = await sha256Hex("honest-seed");
+const swapped = await sha256Hex("swapped-seed");
+const honestOk = commitOk(shown, shown, shown);
+const swappedOk = commitOk(swapped, shown, swapped);
+if (!honestOk || swappedOk) failed++;
+console.log(`verify checks the shown commit: honest ${honestOk ? "yes" : "NO"}, swapped seed ${swappedOk ? "accepted" : "rejected"}`);
 process.exit(failed ? 1 : 0);
