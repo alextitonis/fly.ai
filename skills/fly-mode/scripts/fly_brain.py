@@ -45,7 +45,8 @@ WARM, STIM, AMOUNT, RUNS = 25, 50, 0.8, 3
 
 def sense_of(text: str) -> str:
     text = text.lower()
-    scores = {s: len(re.findall(p, text)) for s, p in KEYWORDS.items()}
+    # a keyword starts a word: "update" isn't a date, "great" isn't eat (from #516)
+    scores = {s: len(re.findall(r"\b(?:" + p + ")", text)) for s, p in KEYWORDS.items()}
     best = max(scores, key=scores.get)
     return best if scores[best] > 0 else "nothing"
 
