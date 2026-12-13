@@ -150,3 +150,57 @@ def test_clip_frames_stay_at_50fps_whatever_the_brain_step(monkeypatch):
     frames.clear()
     play(FakeGame(), FakeFly(0.015), seed=1, seconds=0.15, clip="x.mp4")
     assert frames == pytest.approx([0.02 * i for i in range(1, 8)])
+
+
+def test_web_route_cache_only_caches_plain_gets():
+    from flyplays.games.web import WebGame
+
+    class Response:
+        def __init__(self, body):
+            self.status, self.headers, self._body = 200, {}, body
+
+        def body(self):
+            return self._body
+
+    class Request:
+        def __init__(self, method, url, post_data=None, headers=None):
+            self.method, self.url, self.post_data = method, url, post_data
+            self.headers = headers or {}
+
+    class Route:
+        fetches = 0
+
+        def __init__(self, request):
+            self.request, self.fulfilled = request, None
+
+        def fetch(self):
+            Route.fetches += 1
+            return Response(f"{self.request.method} {self.request.post_data} #{Route.fetches}".encode())
+
+        def fulfill(self, status, headers, body):
+            self.fulfilled = body
+
+        def abort(self):
+            self.fulfilled = b"aborted"
+
+    game = WebGame()
+    game.url = "https://example.com/game"
+    saved = WebGame._cache
+    WebGame._cache = {}
+    try:
+        bodies = []
+        for data in ("level=1", "level=2"):
+            route = Route(Request("POST", "https://example.com/api/state", data))
+            game._route(route)
+            bodies.append(route.fulfilled)
+        assert bodies == [b"POST level=1 #1", b"POST level=2 #2"]
+        for _ in range(2):
+            route = Route(Request("GET", "https://example.com/app.js"))
+            game._route(route)
+            bodies.append(route.fulfilled)
+        assert bodies[-1] == bodies[-2] == b"GET None #3"
+        route = Route(Request("GET", "https://example.com/app.js", headers={"range": "bytes=0-9"}))
+        game._route(route)
+        assert route.fulfilled == b"GET None #4"
+    finally:
+        WebGame._cache = saved
