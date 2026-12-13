@@ -209,6 +209,12 @@ def test_auc():
     assert auc(np.array([1, 0]), np.array([0.5, 0.5])) == 0.5
     assert auc(y, np.array([0.1, 0.5, 0.5, 0.9])) == 0.875
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
+    # a third label is not a binary problem: ranks span every sample, so
+    # [0, 1, 2] scored [0, 50, 1] used to return 2.0 instead of failing
+    with pytest.raises(ValueError):
+        auc(np.array([0, 1, 2]), np.array([0.0, 50.0, 1.0]))
+    with pytest.raises(ValueError):
+        auc(np.array([-1, 1]), np.array([0.0, 1.0]))
 
 
 def test_kfold_tests_every_sample_once_and_never_leaks():
