@@ -104,7 +104,10 @@ export function fallsOff(perched: Win, was: Win | null, w: Win | null): boolean 
 
 // ---- the expeditions card --------------------------------------------------------------------------------------
 /** a name in a language (the data keeps them in LANGS order); the English one when that language has none */
-export const nameIn = (names: Names6, lang: string) => names[Object.keys(LANGS).indexOf(lang)] || names[0];
+export const nameIn = (names: Names6, lang: string) => {
+  const name = names[Object.keys(LANGS).indexOf(lang)];
+  return name && name.trim() ? name : (names[0] ?? "");
+};
 /** a name in the app's language */
 export const nameOf = (names: Names6) => nameIn(names, currentLang());
 /** 15m, 1h, 1h 20m (rounded up to the minute, at least 1m) */
