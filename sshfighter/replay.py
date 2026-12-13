@@ -77,7 +77,15 @@ def press_moments(frames: list[dict], action: str = "punch"):
             continue
         end = min(len(frames), t + 1 + HORIZON)
         nxt = [k for k in range(t + 1, end) if pressed[k]]
-        window = frames[t + 1:(nxt[0] if nxt else end)]
+        if nxt:
+            end = nxt[0]
+        elif end < t + 1 + HORIZON:
+            continue
+        window = []
+        for w in frames[t + 1:end]:
+            if w["state"].get("round") != st.get("round"):
+                break
+            window.append(w)
         if not any((w["state"].get("you") or {}).get("attack", "none") != "none" for w in window):
             continue                                   # the game ignored this press
         hit = any((w["state"].get("you") or {}).get("attackConnected") for w in window)
