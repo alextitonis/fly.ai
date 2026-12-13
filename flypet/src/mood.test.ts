@@ -32,11 +32,14 @@ let fs = readFlies(NO_SEEN, [fly([], 5, 100, 1), fly([], 3, 100, 2)], opts);
 fs = readFlies(fs.seen, [fly([], 3, 100, 2)], opts);
 assert.equal(fs.reactions.length, 0); assert.equal(fs.seen.profit, 3);
 fs = readFlies(fs.seen, [], opts);
-assert.equal(fs.reactions.length, 0); assert.equal(fs.seen.profit, 0);
+assert.equal(fs.reactions.length, 0); assert.equal(fs.seen.profit, 3);   // an empty look keeps the baseline
 fs = readFlies(fs.seen, [fly([], 3, 100, 2)], opts);
 assert.equal(fs.reactions.length, 0);
 fs = readFlies(fs.seen, [fly([], 4, 100, 2)], opts);          // a real move on the same set still speaks
 assert.equal(fs.reactions.length, 1);
+// a saved Seen from before ids existed (ids undefined) must not read an empty look as losing everything
+const legacy = readFlies({ lastAt: { 318: 0 }, profit: 10 }, [], opts);
+assert.equal(legacy.reactions.length, 0); assert.equal(legacy.seen.profit, 10);
 
 // sells react to their result
 assert.equal(tradeReaction(1, trade(1, "sell", 4), true).mood, "happy");
