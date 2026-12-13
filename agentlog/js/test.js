@@ -1,6 +1,7 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
 import { readFileSync } from "node:fs";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
+import { keccak_256 } from "@noble/hashes/sha3.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`); if (!ok) failed++; };
@@ -32,6 +33,20 @@ check("a real published day checks out", (await checkLog(fx, { onChain: false })
 check("a changed trade fails the lines", (await fails(tamper(fx, "trade"))) === "lines");
 check("a flipped signature byte fails the signature", (await fails(tamper(fx, "signature"))) === "signature");
 check("a swapped root fails signature, lines and proof", (await fails(tamper(fx, "root"))) === "signature,lines,proof");
+{
+  const utf8 = (s) => new TextEncoder().encode(s);
+  const kh = (s) => "0x" + Array.from(keccak_256(utf8(s)), (x) => x.toString(16).padStart(2, "0")).join("");
+  const sw = ["0x" + "11".repeat(20), "0x" + "22".repeat(20)];
+  const rs = [{ day: "2026-12-01", wallet: "0x" + "33".repeat(20), as: "own" }];
+  const message = JSON.stringify({ v: 5, kind: "fly.ai trade log", fly: fx.fly, chain: 4663,
+    registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: 7, day: fx.day,
+    wallets: kh(JSON.stringify(sw)), resolves: kh(JSON.stringify(rs)), trades: fx.trades.length, root: fx.root });
+  const v5 = { ...fx, message, signed_wallets: sw, resolutions: rs, fly_agent: 7 };
+  const msgOk = async (l) => (await checkLog(l, { onChain: false })).checks.find((c) => c.id === "message")?.ok;
+  check("a v5 fly message checks out", await msgOk(v5) === true);
+  check("a v5 message with the wallet set swapped fails", await msgOk({ ...v5, signed_wallets: [sw[1], sw[0]] }) === false);
+  check("a v5 message without its resolutions fails", await msgOk({ ...v5, resolutions: [] }) === false);
+}
 
 // ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
 check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signature) === v.attestation_leaf_v2 && leafOf("pq-leaf-v2", v.message, v.signature) === v.attestation_leaf_v2);
