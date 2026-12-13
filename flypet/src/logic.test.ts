@@ -6,7 +6,7 @@ import {
   CRUMB_SIZE, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
-import { addWatch, applySettingsCard, pollClaim, toggleFly } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetryable, pollClaim, toggleFly } from "./logic.ts";
 import { speakable } from "./voice.ts";
 import type { Names6 } from "./store.ts";
 
@@ -287,6 +287,21 @@ assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
   clock = 0; calls = 0;
   assert.equal(await pollClaim(from(["linked"]), () => true, 60_000, now, sleep, 3000), "linked");
   assert.equal(calls, 1);
+  // a permanent refusal (410: this link is gone) escapes at once with the server's words,
+  // instead of being retried in silence for the link's whole ten minutes
+  clock = 0; calls = 0;
+  await assert.rejects(pollClaim(async () => { calls++; throw Object.assign(new Error("link already claimed"), { status: 410 }); },
+    () => true, 60_000, now, sleep, 3000, claimRetryable), /link already claimed/);
+  assert.equal(calls, 1);
+  // a 500 is transient: it is retried, and the link still lands
+  clock = 0; calls = 0;
+  assert.equal(await pollClaim(async () => { calls++; if (calls < 3) throw Object.assign(new Error("boom"), { status: 500 }); return "linked"; },
+    (s) => s === "linked", 60_000, now, sleep, 3000, claimRetryable), "linked");
+  assert.equal(calls, 3);
+  // no status at all (a dropped connection, the 15 s timeout) is transient; a plain 4xx is not
+  assert.equal(claimRetryable(new Error("dropped")), true);
+  assert.equal(claimRetryable(Object.assign(new Error("no"), { status: 400 })), false);
+  assert.equal(claimRetryable(Object.assign(new Error("slow down"), { status: 429 })), true);
 }
 
 console.log("logic tests ok");
