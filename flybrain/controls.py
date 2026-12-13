@@ -297,9 +297,11 @@ def degree_preserving(
     sensory_mask: np.ndarray | None = None,
 ) -> tuple[sparse.csr_matrix, ControlReport]:
     """Permute postsynaptic partners while keeping each synapse's presynaptic neuron
-    and signed weight (preserving out-degree, in-degree, and per-neuron sign when
-    each column already has one output sign), with no self-loops and duplicate pairs
-    resolved by edge swaps.
+    and weight magnitude (preserving out-degree and in-degree), with no self-loops
+    and duplicate pairs resolved by edge swaps. Each presynaptic neuron's outputs
+    get one sign -- its existing sign, or the sign of its column sum for a
+    mixed-sign column, as in `weight_shuffle` and `erdos_renyi` -- so the control
+    enforces Dale's law even on a raw matrix whose columns do not already.
 
     `match_input=True` (the default) rescales each postsynaptic row back to its
     original L1 input sum, matching `flybrain.build`'s per-cell normalization.
@@ -316,6 +318,14 @@ def degree_preserving(
     pre = coo.col.astype(np.int32, copy=True)
     post = rng.permutation(coo.row.astype(np.int32, copy=False))
     data = coo.data.astype(np.float32, copy=True)
+    # Dale's law, as in the other controls: one sign per presynaptic neuron, the
+    # sign of its column sum for a mixed-sign column. Deterministic (no rng draw:
+    # a column with no outgoing edges contributes no synapses here), so a wiring
+    # whose columns already share one sign -- the connectome -- is unchanged,
+    # seed for seed.
+    col_sum = np.asarray(W_orig.sum(axis=0)).ravel()
+    signs = np.where(col_sum < 0, np.float32(-1.0), np.float32(1.0))
+    data = (np.abs(data) * signs[pre]).astype(np.float32, copy=False)
 
     post, pre = _resolve_degree_preserving_conflicts(post, pre, n, rng)
     # Guard against any mathematically unresolvable self-loop on a degenerate tiny graph.

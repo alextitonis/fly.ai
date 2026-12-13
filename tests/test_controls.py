@@ -178,6 +178,26 @@ def test_weight_shuffle_preserves_existing_self_loops():
     assert W_ctrl[0, 0] > 0
 
 
+def test_degree_preserving_enforces_dales_law_on_mixed_sign_columns():
+    # The controls module promises Dale's law from all three controls, and each
+    # accepts a raw sparse matrix -- whose presynaptic columns need not already
+    # share one sign. degree_preserving used to keep every weight's own sign, so
+    # a mixed-sign column stayed mixed (report.mixed_sign_outputs > 0), unlike
+    # weight_shuffle/erdos_renyi, which give a mixed column the sign of its sum.
+    W = sparse.csr_matrix(
+        np.array([[0.0, 2.0, -1.0], [-2.0, 0.0, -1.0], [1.0, -1.0, 0.0]], dtype=np.float32)
+    )  # column sums -1, +1, -2
+    W_ctrl, rep = degree_preserving(W, seed=0, match_input=False)
+    assert rep.mixed_sign_outputs == 0
+    assert rep.nnz_after == rep.nnz_before == 6
+    assert rep.in_degree_preserved and rep.out_degree_preserved
+    assert np.allclose(np.sort(np.abs(W_ctrl.data)), np.sort(np.abs(W.data)))
+    csc = W_ctrl.tocsc()
+    for col, sign in enumerate([-1, 1, -1]):
+        vals = csc.data[csc.indptr[col]:csc.indptr[col + 1]]
+        assert np.all(vals * sign > 0)
+
+
 def test_degree_preserving_warns_when_bounded_swaps_give_up():
     # A complete off-diagonal 12-neuron graph (132/132 off-diagonal edges) leaves no
     # empty off-diagonal slots to swap conflicts into, forcing the fallback to drop/merge
