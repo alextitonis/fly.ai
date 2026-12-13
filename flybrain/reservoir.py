@@ -113,6 +113,8 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
     """
     if trace is None:
         trace = Trace(brain, idx=np.arange(brain.n))
+    if steps <= 0:
+        return np.empty((0,) + trace.features().shape, np.float32)
     out = []
     for t in range(steps):
         inject = encode(t) if encode is not None else ()
