@@ -52,11 +52,13 @@ local function save(player: Player)
 	if not p or not store or not p.dirty then
 		return
 	end
-	p.dirty = false
 	local data = { lesson = p.lesson, step = p.step, done = p.done }
-	pcall(function()
+	local ok = pcall(function()
 		store:SetAsync(key(player), data)
 	end)
+	if ok and p.lesson == data.lesson and p.step == data.step then
+		p.dirty = false
+	end
 end
 
 local function stepOf(p)
