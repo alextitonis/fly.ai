@@ -156,7 +156,24 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   let sigOk = false;
   try { sigOk = ml_dsa65.verify(unhex(log.signature), utf8(log.message), unhex(log.public_key)); } catch { /* malformed */ }
   add("signature", sigOk, sigOk ? "ML-DSA-65 signature verifies with the published key" : "the signature does not match this message and key");
-  const canonical = isFly ? flyMessage(log.fly, log.day, log.trades.length, log.root) : dayMessage(log.agent, log.day, log.trades.length, log.root);
+  let mv = 1;
+  try { mv = JSON.parse(log.message).v; } catch {}
+  const v2 = [2, 3, 4, 5].includes(mv), v3 = mv === 3 || mv === 5;
+  const ident = isFly && (mv === 4 || mv === 5);
+  const fa = ident && Number.isInteger(log.fly_agent) ? log.fly_agent : null;
+  const sw = Array.isArray(log.signed_wallets) ? log.signed_wallets : null;
+  const setOk = !!sw && sw.length > 0 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
+  const rs = Array.isArray(log.resolutions)
+    ? log.resolutions.map((r) => ({ day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as }))
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0))
+    : null;
+  const resOk = !v3 || (!!rs && rs.length > 0);
+  const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(v3 && rs ? { resolves: hex(keccak_256(utf8(JSON.stringify(rs)))) } : {}) } : {};
+  const ver = (v3 ? 3 : v2 ? 2 : 1) + (ident ? 2 : 0);
+  const idf = fa != null ? { chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: fa } : {};
+  const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
+    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: log.trades.length, root: log.root })
+    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: log.trades.length, root: log.root });
   add("message", log.message === canonical, log.message === canonical
     ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
