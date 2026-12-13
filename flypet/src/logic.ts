@@ -165,18 +165,31 @@ export function applySettingsCard(fresh: any, before: any, after: any): any {
 }
 
 // ---- linking a wallet (panel.ts) --------------------------------------------------------------------------------
+/** Whether a failed claim is worth another poll. A dropped connection or the 15 s timeout carries no status,
+ * and 408/429/5xx are the server asking again later, so those retry. Any other status (400/401/403/404/410...)
+ * is the server refusing this link for good: polling it for the link's whole life only delays the refusal and
+ * buries the server's reason, so it is not retried. store.ts's call() throws ServerRefused, which carries the
+ * status; the shape is read structurally so this file stays free of store.ts. */
+export function claimRetryable(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status !== "number" || status === 408 || status === 429 || status >= 500;
+}
+
 /** Poll `claim` every `intervalMs` until it reports linked or the deadline passes: the linked result, or null at
- * the deadline. One failed claim (a dropped connection, a slow server) must not end the wait — the link stays
- * good for its whole life and the owner may still be approving it on the site — so a failure is retried on the
- * next poll instead of aborting the link. The old inline loop let the first rejection escape, so a single
- * network blip in ten minutes of polling killed the connect and the approved link was never claimed.
- * now/sleep come in as arguments, so a test can run the clock by hand. */
+ * the deadline. One transient failure (a dropped connection, a slow server) must not end the wait — the link
+ * stays good for its whole life and the owner may still be approving it on the site — so a retryable failure is
+ * retried on the next poll instead of aborting the link; the old inline loop let the first rejection escape, so
+ * a single network blip in ten minutes of polling killed the connect and the approved link was never claimed.
+ * A failure `retryable` refuses is not transient, so it escapes at once with the server's error intact instead
+ * of being retried in silence until the deadline. now/sleep come in as arguments, so a test can run the clock
+ * by hand. */
 export async function pollClaim<T>(claim: () => Promise<T>, linked: (r: T) => boolean, deadline: number,
-  now: () => number, sleep: (ms: number) => Promise<void>, intervalMs: number): Promise<T | null> {
+  now: () => number, sleep: (ms: number) => Promise<void>, intervalMs: number,
+  retryable: (err: unknown) => boolean = () => true): Promise<T | null> {
   while (now() < deadline) {
     await sleep(intervalMs);
     let r: T;
-    try { r = await claim(); } catch { continue; }
+    try { r = await claim(); } catch (err) { if (!retryable(err)) throw err; continue; }
     if (linked(r)) return r;
   }
   return null;
