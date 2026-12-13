@@ -73,6 +73,20 @@ def test_check_log():
     with_v = {**fx, "validated": {"leaf_format": "pq-leaf-v2", "leaf": leaf, "root": root_from_proof(leaf, proof), "proof": proof, "in_day": True}}
     assert next(c for c in check_log(with_v, on_chain=False)["checks"] if c["id"] == "proof:validated")["ok"] is True
     assert fails(tamper(with_v, "signature")) == "signature,proof:validated"
+    from Crypto.Hash import keccak
+    kh = lambda s: "0x" + keccak.new(digest_bits=256, data=s.encode()).hexdigest()
+    sw = ["0x" + "11" * 20, "0x" + "22" * 20]
+    rs = [{"day": "2026-12-01", "wallet": "0x" + "33" * 20, "as": "own"}]
+    message = json.dumps({"v": 5, "kind": "fly.ai trade log", "fly": fx["fly"], "chain": 4663,
+                          "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", "agent": 7, "day": fx["day"],
+                          "wallets": kh(json.dumps(sw, separators=(",", ":"))),
+                          "resolves": kh(json.dumps(rs, separators=(",", ":"))),
+                          "trades": len(fx["trades"]), "root": fx["root"]}, separators=(",", ":"))
+    v5 = {**fx, "message": message, "signed_wallets": sw, "resolutions": rs, "fly_agent": 7}
+    msg_ok = lambda log: next(c for c in check_log(log, on_chain=False)["checks"] if c["id"] == "message")["ok"]
+    assert msg_ok(v5) is True
+    assert msg_ok({**v5, "signed_wallets": [sw[1], sw[0]]}) is False
+    assert msg_ok({**v5, "resolutions": []}) is False
 
 
 def test_keygen_force_tightens_an_existing_key_files_permissions():
