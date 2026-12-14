@@ -83,6 +83,9 @@ export async function* playGame(table: Table, rng: () => number,
   turn: (fly: number, chamber: number) => Counts & { choice: "fly" | "pull" } | Promise<Counts & { choice: "fly" | "pull" }>,
 ): AsyncGenerator<GameEvent> {
   const n = table.seeds.length;
+  if (!Number.isInteger(n) || n < MIN_FLIES || n > MAX_FLIES || table.names.length !== n
+      || !Number.isInteger(table.first) || table.first < 0 || table.first >= n)
+    throw new Error(`a table seats ${MIN_FLIES} to ${MAX_FLIES} flies and its first shooter is one of them`);
   const out = new Array<boolean>(n).fill(false);
   const alive = () => out.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
   let cap = int(rng, CHAMBERS);
