@@ -183,6 +183,20 @@
         "set DOCS_URL=http://127.0.0.1:8090&& set VITE_BASE=/traderflies/&& set VITE_RPC=http://127.0.0.1:8547&& set VITE_QVAULT=0xdCa497461a1878272ddFEB8FdB40213518DdA076&& set VITE_QVAULT_BLOCK=130686143&& cd flytrade\\web && npx vite --port 5178 --strictPort"
       ],
       "port": 5178
+    },
+    {
+      "name": "keep-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "C:/Users/artif/OneDrive/Desktop/fly/keep/app",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3010"
+      ],
+      "port": 3010
     }
   ]
 }

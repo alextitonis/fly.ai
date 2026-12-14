@@ -47,6 +47,7 @@ import { createMcp, stockTickers } from "./mcp.ts";
 import { createRuyui } from "./ruyui.ts";
 import { flyverseRoute, startFlyverse } from "./flyverse-hook.ts";
 import { createPartners } from "./partners.ts";
+import { createDeskMint } from "./deskmint.ts";
 import { createProfiles } from "./profiles.ts";
 import { createXLink } from "./xlink.ts";
 import { createReferrals } from "./referrals.ts";
@@ -4247,6 +4248,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && (p.startsWith("/api/ruyui/") || p === "/api/admin/ruyui")) {
     if (await ruyui.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && (p === "/api/admin/deskmint" || p === "/api/admin/deskmint/sell")) {
+    if (await deskMint.route(req, res, url)) return;
+  }
   if (req.method !== "OPTIONS" && (p === "/api/partners" || p.startsWith("/api/partners/") || p.startsWith("/api/partners-pool")
       || p.startsWith("/api/admin/partners") || p === "/api/admin/flypool")) {
     if (await partners.route(req, res, url)) return;
@@ -4765,6 +4769,11 @@ const gta = createGta({
   admins: (process.env.BOUNTY_ADMINS ?? "").split(","), explorer: "https://robinhoodchain.blockscout.com",
 });
 if (USER && process.env.GTA_OFF !== "1") gta.start();
+// the Fly Desk's NFT mints from the admin panel (src/deskmint.ts, flytrade/desk/deskmint.py, 2026-12-14)
+const deskMint = createDeskMint({
+  pg, HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
+  admins: (process.env.BOUNTY_ADMINS ?? "").split(","),
+});
 // the Trader Flies market's trading leaderboard from Season 5 (src/tradeboard.ts): scored here with the linked-wallet checks
 const tradeboard = createTradeboard({ chain: robinhoodChain(CLAIMS.rpc, null), HttpError, send });
 if (USER && process.env.TRADEBOARD_OFF !== "1") tradeboard.start();
