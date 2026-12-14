@@ -98,7 +98,7 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
   const res = await fetch(`https://api.dexscreener.com/tokens/v1/${v.chain}/${ca}`, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
   const pairs = ((await res.json()) as P[] | null) ?? [];
-  if (!pairs.length) return { ...v, why: ["no pool"] };
+  if (!pairs.length) return { ...v, failed: true, why: ["no pool"] };
   for (const p of pairs) {
     const liq = p.liquidity?.usd ?? 0;
     v.liq += liq;
