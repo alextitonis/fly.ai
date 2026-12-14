@@ -35,6 +35,12 @@ def _time(value) -> dt.datetime | None:
     return dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
 
 
+def pairs_that_fit(pairs: list, active: int) -> list:
+    """The pairs that may hatch this tick: each child is born active, so hatching
+    stops at POPULATION_CAP instead of only checking the cap before the pass."""
+    return pairs[:max(0, POPULATION_CAP - active)]
+
+
 def eligible(flies: list[dict], now: dt.datetime) -> list[dict]:
     """Owned flies rested enough to mate, and babies from mating old enough (pass active flies only)."""
     out = []

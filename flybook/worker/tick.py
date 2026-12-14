@@ -746,6 +746,7 @@ def mating_pass(store, rng, mate_reads: list[str], auto: int = 0) -> int:
     pairs = [(a, b, "brain") for a, b in mating.brain_pairs(mate_reads, by_id)]
     used = {f["id"] for a, b, _ in pairs for f in (a, b)}
     pairs += [(a, b, "matched") for a, b in mating.matched_pairs([f for f in pool if f["id"] not in used], auto, rng)]
+    pairs = mating.pairs_that_fit(pairs, len(active))
     taken = {f["name"] for f in flies}
     child_rng = random.Random(int(rng.integers(2**31)))
     for a, b, trigger in pairs:
