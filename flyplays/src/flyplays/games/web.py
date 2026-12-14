@@ -232,6 +232,8 @@ class PixelGame(WebGame):
             if h * w < 2:
                 continue
             cx, cy = (xs.start + xs.stop) / 2, (ys.start + ys.stop) / 2
+            if xs.start <= px < xs.stop and ys.start <= py < ys.stop:
+                continue
             if self.facing == "right":                 # side view: ahead = right of the player, up = the fly's left
                 dx, ahead = cy - py, cx - px
             else:                                      # top-down: ahead = up the screen
