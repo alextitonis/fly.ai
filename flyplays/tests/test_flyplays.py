@@ -358,3 +358,56 @@ def test_web_route_cache_does_not_keep_an_error_response():
         assert bodies == [(503, b"try again"), (200, b"the game"), (200, b"the game")]
     finally:
         WebGame._cache = saved
+
+
+def test_a_game_that_fails_to_start_is_still_closed(monkeypatch):
+    # A web game whose page fails to load raises out of start(), after it has
+    # opened a browser context. start() used to run before the try/finally
+    # that closes the game, and the clip recorder (an ffmpeg process) was
+    # already running, so both leaked on exactly the failure path a flaky
+    # page takes. No browser or brain needed: fakes that record closing.
+    import flyplays.record as record_module
+
+    made = []
+
+    class FakeRecorder:
+        def __init__(self, out, game, fly):
+            made.append(self)
+
+        def add(self, t, state, d):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(record_module, "Recorder", FakeRecorder)
+
+    class FakeFly:
+        dt = 0.02
+
+        def configure(self, **settings):
+            pass
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision()
+
+    class Boom(Game):
+        name = "boom"
+        closed = False
+
+        def start(self, seed):
+            raise RuntimeError("page failed to load")
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+        def close(self):
+            Boom.closed = True
+
+    with pytest.raises(RuntimeError, match="page failed to load"):
+        play(Boom(), FakeFly(), seconds=1, clip="x.mp4")
+    assert Boom.closed
+    assert made == []
