@@ -252,7 +252,7 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
         the brain is made), and rates are averaged over them, so the unit of replication is the seed.
     steps: length of each run in steps of brain.dt.
     settle_s: seconds of silent settle after reset (rounded to whole steps of brain.dt).
-    cells: neurons to read out (default: every neuron).
+    cells: neurons to read out, as indices or a boolean mask over all neurons (default: every neuron).
 
     Per seed: reset(seed), settle with no input, copy the settled state, run the stimulus, restore the copy,
     run the blank. `step()` draws its noise as one rng.random((n, batch)) per step whatever is injected, so
@@ -269,11 +269,39 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     steps = int(steps)
     if steps < 3:
         raise ValueError("steps must be at least 3 (the settled rule compares thirds of the run)")
+    # settle_s must be one real number: a bool, a string, None, or a
+    # multi-element array used to die inside np.isfinite (or, for True,
+    # be silently read as 1s) instead of getting this ValueError.
+    if isinstance(settle_s, (bool, str, bytes)) or np.ndim(settle_s) != 0 \
+            or np.asarray(settle_s).dtype == bool:
+        raise ValueError(f"settle_s must be a finite number >= 0, not {settle_s}")
+    try:
+        settle_s = float(settle_s)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"settle_s must be a finite number >= 0, not {settle_s}") from None
     if not np.isfinite(settle_s) or settle_s < 0:
         raise ValueError(f"settle_s must be a finite number >= 0, not {settle_s}")
     settle_steps = int(round(settle_s / brain.dt))
     all_cells = cells is None
-    cells = np.arange(brain.n) if all_cells else np.asarray(cells, dtype=np.int64).ravel()
+    if all_cells:
+        cells = np.arange(brain.n)
+    else:
+        cells = np.asarray(cells)
+        if cells.dtype == bool:
+            if cells.shape != (brain.n,):
+                raise ValueError(f"a boolean cells mask must have one entry per neuron ({brain.n}), got shape {cells.shape}")
+            cells = np.flatnonzero(cells)
+        cells = cells.ravel()
+        # Validate before the int64 cast: the cast truncates float cells
+        # (1.9 read neuron 1) and dies cryptically on NaN/inf, so the
+        # range check below only ever saw already-truncated integers.
+        if cells.size and not np.issubdtype(cells.dtype, np.integer):
+            if not np.issubdtype(cells.dtype, np.floating):
+                raise ValueError(f"cells must name neurons in [0, {brain.n}) with integer indices, got dtype {cells.dtype}")
+            if not np.isfinite(cells).all() \
+                    or not np.equal(cells, np.floor(cells)).all():
+                raise ValueError(f"cells must name neurons in [0, {brain.n}) with integer indices, got {cells.min()}..{cells.max()}")
+        cells = cells.astype(np.int64)
     if cells.size == 0:
         raise ValueError("cells is empty")
     if not all_cells and (cells.min() < 0 or cells.max() >= brain.n):
