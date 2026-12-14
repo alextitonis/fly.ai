@@ -264,6 +264,7 @@ function renderLog() {
 
 // ---- the chat -----------------------------------------------------------------------------------------------------
 let msgs: ChatMsg[] = [], me: ChatMe | null = null, wait = 0, busy = false, localId = -1;
+const answering = new Set<ChatMsg>();
 async function loadChat(scroll = false) {
   const id = prefs().fly;
   if (id == null) return;
@@ -359,7 +360,8 @@ const sitePage = () => feed?.who?.page ? SITE + feed.who.page : `${SITE}/traderf
 /** approve or decline a card: settings and watch lists go through the pet's token; nothing here moves money */
 async function answer(m: ChatMsg, ok: boolean) {
   const id = prefs().fly;
-  if (id == null || !m.card) return;
+  if (id == null || !m.card || m.status !== "pending" || answering.has(m)) return;
+  answering.add(m);
   const mark = (status: string) => { m.status = status; if (status === "approved" && m.card?.kind === "watch") m.desk = { pending: true }; renderChat(); };
   const tell = (status: string) => (m.local ? Promise.resolve() : chatAnswer(id, m.id, status).catch(() => {}));
   try {
@@ -388,6 +390,8 @@ async function answer(m: ChatMsg, ok: boolean) {
     await tell("failed");
     mark("failed");
     $("chatNote").textContent = e instanceof Error ? e.message : t("set.failed");
+  } finally {
+    answering.delete(m);
   }
 }
 
