@@ -222,6 +222,12 @@ def test_readout_refuses_zero_column_activity(kind):
         Readout.fit(np.zeros((10, 0)), np.arange(10) % 2, kind=kind)
 
 
+@pytest.mark.parametrize("kind", ["ridge", "logistic"])
+def test_readout_refuses_zero_row_activity(kind):
+    with pytest.raises(ValueError, match="no samples"):
+        Readout.fit(np.zeros((0, 3)), np.zeros(0), kind=kind)
+
+
 def test_readout_rejects_unknown_kind():
     with pytest.raises(ValueError):
         Readout.fit(np.zeros((10, 2)), np.zeros(10), kind="svm")
