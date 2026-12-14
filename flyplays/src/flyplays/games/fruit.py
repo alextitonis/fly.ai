@@ -39,13 +39,13 @@ class FruitFall(Game):
         self.t, self.score, self.alive, self.next_key = 0.0, 0, True, 0
         self.next_fruit, self.next_swat = 0.5, self.rng.exponential(self.SWAT_EVERY) + 2.0
         self.hop = Tap(0.6)
-        self.move, self.dt = 0.0, 0.02
+        self.move, self.step_dt = 0.0, 0.02
         self.flash = 0.0
 
     def tick(self, dt: float) -> State:
         if not self.alive:
             return State(False, self.score)
-        self.dt = dt
+        self.step_dt = dt
         self.t += dt
         self.x = float(np.clip(self.x + self.move * dt, 30, W - 30))
         self.next_fruit -= dt
@@ -87,7 +87,7 @@ class FruitFall(Game):
 
     def act(self, d: Decision) -> None:
         self.move = -self.SPEED if d.left else self.SPEED if d.right else 0.0
-        if self.hop(d.escape, self.dt):                       # a real fly jumps away from the side that scared it
+        if self.hop(d.escape, self.step_dt):                       # a real fly jumps away from the side that scared it
             self.x = float(np.clip(self.x + (90 if d.escape_side == "L" else -90), 30, W - 30))
 
     def frame(self) -> np.ndarray:
