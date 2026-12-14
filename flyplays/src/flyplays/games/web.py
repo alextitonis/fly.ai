@@ -80,6 +80,7 @@ class WebGame(Game):
         self.state = self.ready(seed)
 
     def _open(self, seed: int) -> None:
+        self._ms_carry = 0.0
         self.ctx = browser().new_context(viewport=self.viewport)
         self.ctx.route("**/*", self._route)
         self.page = self.ctx.new_page()
@@ -109,7 +110,9 @@ class WebGame(Game):
         route.fulfill(status=status, headers=headers, body=body)
 
     def advance(self, seconds: float) -> None:
-        ms = int(round(seconds * 1000))
+        total = getattr(self, "_ms_carry", 0.0) + seconds * 1000
+        ms = int(total)
+        self._ms_carry = total - ms
         if ms:
             self.page.clock.run_for(ms)
             self.page.evaluate(ANIM_JS, ms)
