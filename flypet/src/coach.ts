@@ -78,7 +78,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
   let on = false, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
   let timer = 0, loadTimer = 0, level = 0, away = false, inFlight = false;
   let prev: Uint8ClampedArray | null = null, base: Uint8ClampedArray | null = null, firstLook = false, blackRun = 0, toldBlack = false;
-  let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined;
+  let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined, pendingAudio: string | undefined;
   const tiny = new OffscreenCanvas(TINY_W, TINY_H).getContext("2d", { willReadFrequently: true })!;
   let worker: Worker | null = null, jobs = 0, sentToPass = false;
   const waiting = new Map<number, (r: { jpeg?: string; error?: string }) => void>();
@@ -285,9 +285,9 @@ export function setupCoach(hooks: CoachHooks): Coach {
   }
   async function hint(question?: string, audio?: string) {
     if (inFlight) return;
-    if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
+    if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; pendingAudio = audio; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
     const had = !!stream;
-    if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; native?.openPanel("coach"); return; }
+    if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; pendingAudio = audio; native?.openPanel("coach"); return; }
     await send("hint", question, audio);
     if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
   }
@@ -325,9 +325,9 @@ export function setupCoach(hooks: CoachHooks): Coach {
     if (id === pickedId) return;
     pickedId = id;
     if (on) { stop(); void start(); return; }                   // a new game window while on: look at that one
-    const p = pending, q = pendingQ;
-    pending = null; pendingQ = undefined;
-    if (p === "on") void start(); else if (p === "hint") void hint(q);
+    const p = pending, q = pendingQ, a = pendingAudio;
+    pending = null; pendingQ = undefined; pendingAudio = undefined;
+    if (p === "on") void start(); else if (p === "hint") void hint(q, a);
   });
 
   return {
