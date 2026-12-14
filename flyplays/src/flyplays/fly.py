@@ -143,8 +143,11 @@ class Fly:
         d = {k: 0.0 for k in self.drive}
         seen = {}
         for i, t in enumerate(things):
+            bearing = (t.bearing + math.pi) % (2 * math.pi) - math.pi
+            if abs(bearing) > math.radians(165):
+                continue
             key = t.key if t.key is not None else ("_", i)
-            left = min(1.0, max(0.0, 0.5 - t.bearing / p["spread"]))      # share going to the left eye
+            left = min(1.0, max(0.0, 0.5 - bearing / p["spread"]))      # share going to the left eye
             growth = max(0.0, t.size - self.prev_size.get(key, t.size))
             seen[key] = t.size
             for s, share in (("L", left), ("R", 1.0 - left)):
