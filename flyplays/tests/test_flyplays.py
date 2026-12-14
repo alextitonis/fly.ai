@@ -204,3 +204,22 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_moving_target_colour_is_not_also_a_creature():
+    from flyplays.games.web import PixelGame
+
+    game = PixelGame("https://example.com/game", keys={"left": "ArrowLeft"},
+                     player=(0.5, 0.85), facing="up", target_color="#ff3030")
+    game.prev = None
+    yy, xx = np.mgrid[:480, :640]
+    for cy, r in ((240, 20), (260, 28), (285, 40)):
+        img = np.full((480, 640, 3), 240, np.uint8)
+        img[(xx - 320) ** 2 + (yy - cy) ** 2 <= r * r] = (255, 48, 48)
+        img[(xx - 500) ** 2 + (yy - cy) ** 2 <= (r // 2) ** 2] = (30, 30, 30)
+        game.img = img
+        things = game.sense()
+        assert [t.kind for t in things].count("target") == 1
+        if cy > 240:
+            creatures = [t for t in things if t.kind == "creature"]
+            assert creatures and all(t.bearing > 0.2 for t in creatures)
