@@ -79,7 +79,7 @@ class Fly:
     def eyes(self, v: View) -> tuple[float, float]:
         """LC10a volts for the left (= screen up) and right (= screen down) eye."""
         bearing = math.atan2(v.bird_y - (v.gap_y - self.p["pitch"]), max(v.gap_dx, 60.0))   # + = target above = fly's left
-        left = min(1.0, max(0.0, 0.5 + bearing / self.p["spread"]))
+        left = min(1.0, max(0.0, 0.5 + bearing / (2 * self.p["spread"])))
         return self.p["volts"] * left, self.p["volts"] * (1 - left)
 
     def step(self, v: View) -> bool:
