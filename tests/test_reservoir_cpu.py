@@ -283,7 +283,7 @@ def test_fit_refuses_a_lambda_that_cannot_regularise():
     Z = rng.normal(size=(40, 4))
     yr = 2 * Z[:, 0] - Z[:, 1]
     yl = (Z[:, 0] > 0).astype(float)
-    for lam in (-0.5, -10.0, float("nan"), float("inf"), True, "1"):
+    for lam in (-0.5, -10.0, float("nan"), float("inf"), True, np.bool_(True), "1"):
         with pytest.raises(ValueError, match="lambda must be a finite number"):
             fit_ridge(Z, yr, lam)
         with pytest.raises(ValueError, match="lambda must be a finite number"):
@@ -303,3 +303,11 @@ def test_readout_fit_refuses_a_negative_lambda_in_the_grid():
     y = 2 * X[:, 0]
     with pytest.raises(ValueError, match="lambda must be a finite number"):
         Readout.fit(X, y, kind="ridge", components=(3,), lambdas=(-1.0,))
+
+
+def test_readout_fit_refuses_a_nan_lambda_in_a_logistic_grid():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 6))
+    y = (X[:, 0] > 0).astype(float)
+    with pytest.raises(ValueError, match="lambda must be a finite number"):
+        Readout.fit(X, y, kind="logistic", components=(3,), lambdas=(float("nan"),))
