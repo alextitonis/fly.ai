@@ -58,8 +58,8 @@ perch.addEventListener("change", () => setPrefs({ perch: perch.checked }));
 lessMotion.addEventListener("change", () => setPrefs({ lessMotion: lessMotion.checked }));
 notifications.addEventListener("change", () => setPrefs({ notifications: notifications.checked }));
 
-const signed = (n: number) => `${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(2)}`;
-async function fillWallet() {
+let walletGeneration = 0; const signed = (n: number) => `${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(2)}`;
+async function fillWallet() { const generation = ++walletGeneration;
   const { wallet, flies: chosen } = prefs();
   $("out").hidden = !!wallet;
   $("in").hidden = !wallet;
@@ -67,7 +67,7 @@ async function fillWallet() {
   $("who").textContent = `${wallet.slice(0, 6)}…${wallet.slice(-4)}`;
   const box = $("flies");
   try {
-    const { flies } = await walletFeed(wallet);
+    const { flies } = await walletFeed(wallet); if (generation !== walletGeneration) return;
     cardFlies = flies;
     void fillCard();
     const funded = flies.some((f) => f.funded);
@@ -89,14 +89,14 @@ async function fillWallet() {
       return row;
     }));
   } catch (err) {
-    box.textContent = t("set.readFailed");
+    if (generation === walletGeneration) box.textContent = t("set.readFailed");
   }
 }
 
 // connecting is the pet's window now (src/panel.ts, 2026-11-13): it signs in with the pet token and picks the fly
 connect.addEventListener("click", () => { if (native) native.openPanel(); });
 window.addEventListener("focus", () => { void fillWallet(); });
-$("disconnect").addEventListener("click", () => {
+$("disconnect").addEventListener("click", () => { walletGeneration++;
   setPrefs({ wallet: null, flies: null, petToken: null, petTokenUntil: 0, fly: null });
   cardFlies = [];
   void fillCard();
