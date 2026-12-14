@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { loadConfig } from "../src/config.js";
 import { entryGate, exitRule, type Position } from "../src/strategy.js";
 import { parseLog, TOPICS } from "../src/discover.js";
+import { sellOut } from "../src/helper.js";
 
 const cfg = { ...loadConfig(), tpX: 2, tpPart: 0.5, trailPct: 25, trailArmX: 1.3, stopPct: 40, maxHoldMin: 30 };
 const E = 10n ** 18n;
@@ -62,4 +63,9 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.match(exitRule(c, pos(), 1.0, 2 * 60_000)?.why ?? "", /not moving/);
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
+});
+
+test("a live sell records what landed, not what the simulation quoted", () => {
+  assert.equal(sellOut(10n * E, 10n * E + (80n * E) / 100n - E / 1000n, E / 1000n), (80n * E) / 100n);
+  assert.equal(sellOut(100n, 99n, 2n), 1n);
 });

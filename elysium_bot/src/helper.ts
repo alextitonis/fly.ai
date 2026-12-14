@@ -39,6 +39,8 @@ export interface Route {
 export const ZERO: Address = "0x0000000000000000000000000000000000000000";
 export const NO_KEY = { currency0: ZERO, currency1: ZERO, fee: 0, tickSpacing: 0, hooks: ZERO };
 
+export const sellOut = (before: bigint, after: bigint, gasCost: bigint): bigint => after - before + gasCost;
+
 export interface Trip {
   ok: boolean;
   got: bigint;
@@ -201,20 +203,23 @@ export class Chain {
   async sell(helper: Address, r: Route, amount: bigint, minOut: bigint): Promise<{ out: bigint; hash: Hex }> {
     const { wallet, account } = this.need();
     const amt = amount < 0n ? 2n ** 256n - 1n : amount;
-    const { request, result } = await this.pub.simulateContract({
+    const before = await this.pub.getBalance({ address: account.address });
+    const { request } = await this.pub.simulateContract({
       address: helper, abi: HELPER_ABI, functionName: "sell", args: [r, amt, minOut], account,
     });
     const hash = await wallet.writeContract(request as any);
     const rc = await this.pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
     if (rc.status !== "success") throw new Error(`sell reverted: ${hash}`);
-    return { out: result as bigint, hash };
+    const after = await this.pub.getBalance({ address: account.address });
+    return { out: sellOut(before, after, rc.gasUsed * rc.effectiveGasPrice), hash };
   }
 
   async ownerCall(helper: Address, functionName: "withdraw" | "sweep", args: unknown[]): Promise<Hex> {
     const { wallet, account } = this.need();
     const { request } = await this.pub.simulateContract({ address: helper, abi: HELPER_ABI, functionName, args, account });
     const hash = await wallet.writeContract(request as any);
-    await this.pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
+    const rc = await this.pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
+    if (rc.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
     return hash;
   }
 }
