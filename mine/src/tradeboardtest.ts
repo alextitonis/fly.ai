@@ -1,5 +1,5 @@
 // Trading leaderboard scoring (src/tradeboard.ts): the old rules, plus linked wallets don't score off each other and win once.
-import { score, seasonStart, TEAM, type Sale } from "./tradeboard.ts";
+import { createTradeboard, FLYAI, score, seasonStart, SIGS, TEAM, type Chain, type Log, type Sale } from "./tradeboard.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? "ok  " : "FAIL"} ${name}`); if (!ok) failed++; };
@@ -41,6 +41,40 @@ check("team list holds the dev wallet", TEAM.has("0x625862521777e19ad54ce6c7abed
 const r2 = score([sale(D, A, 300_000, 20, 10), sale(E, C, 290_000, 21, 11), sale(F, D, 100_000, 22, 12)], S,
   () => false, (x) => roots[x] ?? x);
 check("A and C share a root: only A takes a place", r2.places.includes(A) && !r2.places.includes(C));
+
+// a funding wallet that grows past BUSY_MAX recipients stops being a funding root: the board re-reads it as the
+// chain moves, instead of keeping the first verdict for the life of the process
+{
+  const R = w(100), word = (a: string) => `0x${a.slice(2).padStart(64, "0")}`;
+  const transfers: { from: string; to: string; block: number }[] = [];
+  for (let i = 0; i < 50; i++) transfers.push({ from: R, to: i === 0 ? A : i === 1 ? B : w(200 + i), block: 72_990_000 + i });
+  const saleBlock = 72_995_000, head1 = 73_000_000, head2 = 73_001_000;
+  const chain: Chain = {
+    head: async () => head2,
+    blockTime: async () => seasonStart(S) / 1000 + 7200,
+    isContract: async () => false,
+    logs: async (q): Promise<Log[]> => {
+      if (q.address === FLYAI) return transfers
+        .filter((t) => t.block >= q.from && t.block <= q.to
+          && (q.topics[1] == null || q.topics[1] === word(t.from)) && (q.topics[2] == null || q.topics[2] === word(t.to)))
+        .map((t, i) => ({ blockNumber: `0x${t.block.toString(16)}`, transactionHash: `0x${(t.block * 100 + i).toString(16)}`,
+          logIndex: "0x0", topics: [q.topics[0] as string, word(t.from), word(t.to)], data: "0x" }));
+      if (q.topics[0] !== SIGS.offer || saleBlock < q.from || saleBlock > q.to) return [];
+      return [{ blockNumber: `0x${saleBlock.toString(16)}`, transactionHash: "0xsale", logIndex: "0x0",
+        topics: [SIGS.offer, word(w(1)), word(A), word(B)],
+        data: `${word(FLYAI)}${(200_000n * 10n ** 18n).toString(16).padStart(64, "0")}` }];
+    },
+  };
+  const tb = createTradeboard({ chain, HttpError: class extends Error {}, send: () => {} });
+  await tb.readSales(head1);
+  const before = await tb.season(S, head1);
+  check("a funder of 50 wallets is a shared root: the sale between its wallets is dropped",
+    before.droppedLinked === 1 && before.rows.length === 0);
+  for (let i = 0; i < 20; i++) transfers.push({ from: R, to: w(300 + i), block: 73_000_100 + i });
+  const after = await tb.season(S, head2);
+  check("once that funder has sent to 70 wallets it is busy, not a root: the sale counts",
+    after.droppedLinked === 0 && after.rows.length === 2 && after.rows.every((r) => Math.round(r.points) === 200_000));
+}
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");
