@@ -230,6 +230,13 @@ def test_group_folds_hold_out_whole_groups():
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
 
 
+def test_group_folds_refuse_a_label_count_that_is_not_n():
+    with pytest.raises(ValueError):
+        list(folds(6, groups=np.array(["a", "a", "b"])))
+    with pytest.raises(ValueError):
+        list(folds(2, groups=np.array(["a", "a", "b", "b"])))
+
+
 def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     brain = make_brain()
     tr = Trace(brain, idx=np.array([A, B, A]))
