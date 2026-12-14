@@ -90,6 +90,11 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
     m = int(nz.size)
     if m == 0:
         return SignFlip(mean, sd, 1.0, 1.0, n, True, 0)
+    # p depends only on relative sizes, but unscaled sums overflow at huge scales:
+    # [1e308, 1e308] summed to inf, obs - tol became NaN and p came out 0, below
+    # p_min. Scale by the largest magnitude so the exact and Monte Carlo paths
+    # stay scale-free at the huge end like the relative tolerance does at the tiny end.
+    nz = nz / np.abs(nz).max()
     obs = abs(float(nz.sum()))
     tol = 1e-9 * float(np.abs(nz).sum())     # relative: ties up to float rounding count as "as extreme"
     if m <= EXACT_MAX_N:
