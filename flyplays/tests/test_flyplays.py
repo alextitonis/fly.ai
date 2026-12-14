@@ -204,3 +204,27 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_pixel_blob_keeps_its_key_while_it_moves_and_grows():
+    from flyplays.games.web import PixelGame
+
+    game = PixelGame("https://example.com/game", {"left": "ArrowLeft"},
+                     player=(0.5, 0.85), facing="up")
+
+    def mask(rects):
+        m = np.zeros((100, 160), bool)
+        for y0, y1, x0, x1 in rects:
+            m[y0:y1, x0:x1] = True
+        return m
+
+    first = game._blobs(mask([(40, 48, 53, 58)]), "creature")
+    second = game._blobs(mask([(38, 50, 57, 64)]), "creature")
+    assert second[0].size > first[0].size
+    assert second[0].key == first[0].key
+
+    pair = game._blobs(mask([(20, 21, 50, 54), (23, 24, 50, 54)]), "creature")
+    assert len({t.key for t in pair}) == 2
+
+    far = game._blobs(mask([(40, 48, 130, 135)]), "creature")
+    assert far[0].key not in {t.key for t in pair}
