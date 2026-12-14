@@ -214,3 +214,33 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
     Xt, yt = rows(1000)
     assert r2(yt, s.predict(Xt, "B")) > 0.99
+
+
+def test_refused_new_expert_starts_as_the_current_shared_model():
+    # A context that first appears tonight builds its expert candidate from last
+    # night's shared model (see the test above). If the gate refuses that
+    # candidate, the expert "starts as the shared one" -- but it used to keep
+    # last night's shared model, ignoring the shared update accepted the same
+    # night, so the new context predicted worse than a context never seen at
+    # all (which falls back to the current shared chain).
+    def rows(n, feat, coef):
+        X = np.zeros((n, 2))
+        X[:, feat] = np.tile([1.0, -1.0], n // 2)
+        return X, coef * X[:, feat]
+
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=100)
+    s.wake(*rows(400, 0, 2.0), "A")
+    s.sleep()
+    # B first appears and drifts within the day (4 -> 0), so its expert
+    # candidate, fitted on the first 300 rows, is refused on the held-out 100.
+    # The shared chain trains on all of tonight's rows and is accepted.
+    Xb = np.vstack([rows(300, 1, 4.0)[0], rows(100, 1, 0.0)[0]])
+    yb = np.concatenate([rows(300, 1, 4.0)[1], rows(100, 1, 0.0)[1]])
+    s.wake(Xb, yb, "B")
+    s.wake(*rows(400, 0, 2.0), "A")
+    rep = s.sleep()
+    assert rep["chains"]["all"]["accepted"] is True
+    assert rep["chains"]["B"]["accepted"] is False
+    pt = np.array([[0.0, 1.0]])
+    assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
+    assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
