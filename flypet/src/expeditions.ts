@@ -5,7 +5,7 @@
 import { t, type Key } from "./i18n.ts";
 import { nameOf, span, tripState } from "./logic.ts";
 import {
-  expCached, expClaim, expEquip, expFeed, expRead, expRecycle, expStart, prefs, setExpCached, SignedOut,
+  expCached, expClaim, expEquip, expFeed, expOwner, expRead, expRecycle, expStart, prefs, setExpCached, SignedOut,
   type ExpClaim, type ExpItem, type ExpSlot, type ExpView, type Names6,
 } from "./store.ts";
 
@@ -58,7 +58,7 @@ export function setupExpeditions(hooks: {
   focus: () => void;                               // a 25-minute focus timer
   onSignedOut: () => void;
 }): Expeditions {
-  let v: ExpView | null = expCached(), busy = false, reveal: ExpClaim | null = null, tab: ExpSlot = "hat", picked: string | null = null;
+  let owner = expOwner(), v: ExpView | null = expCached(), busy = false, reveal: ExpClaim | null = null, tab: ExpSlot = "hat", picked: string | null = null;
   let note = "";
   const box = el("div", { class: "tk-exp", hidden: true });
 
@@ -69,42 +69,59 @@ export function setupExpeditions(hooks: {
     note = e instanceof Error ? e.message : String(e);
     render();
   };
-  const set = (next: ExpView | null) => {
+  const set = (next: ExpView | null, who: string | null = owner) => {
+    if (who !== expOwner()) return;
+    owner = who;
     v = next;
-    setExpCached(next);
+    setExpCached(next, who);
     hooks.changed(next);
   };
 
   async function load() {
-    try { set(await expRead(prefs().fly)); } catch (e) { if (e instanceof SignedOut) hooks.onSignedOut(); }
+    const who = expOwner(), fly = prefs().fly;
+    if (who !== owner) {
+      owner = who; v = null; reveal = null; picked = null; note = "";
+      setExpCached(null, who);
+      hooks.changed(null);
+    }
+    if (who) {
+      try { set(await expRead(fly), who); } catch (e) { if (e instanceof SignedOut) hooks.onSignedOut(); }
+    }
     render();
   }
 
   async function go(place: string, minutes: number) {
+    const who = owner;
     const fly = prefs().fly;
     if (fly == null || busy) return;
     busy = true; note = "";
     try {
       const r = await expStart(fly, place, minutes);
+      if (who !== expOwner()) { await load(); return; }
       reveal = null;
       await load();
       hooks.left(place, r.trip.ends_at - Date.now());
     } catch (e) { fail(e); } finally { busy = false; render(); }
   }
   async function claim() {
+    const who = owner;
     if (busy) return;
     busy = true; note = "";
     try {
-      reveal = await expClaim();
+      const r = await expClaim();
+      if (who !== expOwner()) { await load(); return; }
+      reveal = r;
       await load();
       hooks.claimed(reveal);
     } catch (e) { fail(e); } finally { busy = false; render(); }
   }
   async function feedIt() {
+    const who = owner;
     if (busy) return;
     busy = true; note = "";
     try {
       const r = await expFeed();
+      if (who !== expOwner()) { await load(); return; }
       hooks.fed(r.pet_xp);
       await load();
     } catch (e) { fail(e); } finally { busy = false; render(); }
