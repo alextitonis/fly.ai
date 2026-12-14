@@ -148,6 +148,8 @@ class Fleet:
         m = dict(model)
         if "wasm" in m:
             m["wasm"] = self._bytes(m["wasm"])
+        if classes is None:
+            classes = D.label_classes(y, eval[1] if eval is not None else None)
         n = len(x)
         hashes = []
         for a, b in D.split(n, shards):
@@ -171,6 +173,7 @@ class Fleet:
                 "timeout_s": timeout_s, "redundancy": redundancy}
         o = self.create(spec, wallet, **order)
         o.batch = batch
+        o.prompts = len(prompts)
         return o
 
     def _start(self, spec: Dict[str, Any], wallet: Optional[str], order: Dict[str, Any]) -> "Run":
@@ -188,6 +191,7 @@ class Order:
         self.data = data
         self.id = data["id"]
         self.batch = None
+        self.prompts = None
 
     @property
     def pay_link(self) -> str:
@@ -229,10 +233,12 @@ class Order:
             if o and o.get("url"):
                 out[row["index"]] = json.loads(self.fleet.blob(o["url"]))["texts"]
         n = max(out) + 1 if out else 0
+        if self.prompts is not None and self.batch:
+            n = max(n, -(-self.prompts // self.batch))
         texts: List[Optional[str]] = []
         for i in range(n):
             texts += out.get(i, [None] * (self.batch or 1))
-        return texts
+        return texts[:self.prompts] if self.prompts is not None else texts
 
 
 class Run:

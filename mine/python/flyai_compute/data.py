@@ -68,6 +68,28 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     return MAGIC + struct.pack("<4I", rows, cols, 1, yc) + xb + yb
 
 
+def label_classes(*ys):
+    """Classes across integer-label ys (max label + 1), or None when any y is float targets. A train run
+    split into shards needs one count for every shard: inferred per shard, a shard without the highest
+    class would claim fewer classes than the model has outputs."""
+    top = -1
+    for y in ys:
+        if y is None:
+            continue
+        np = _np()
+        if np is not None and isinstance(y, np.ndarray):
+            if y.ndim != 1 or not np.issubdtype(y.dtype, np.integer):
+                return None
+            if len(y):
+                top = max(top, int(y.max()))
+        elif all(isinstance(v, int) for v in y):
+            if len(y):
+                top = max(top, max(int(v) for v in y))
+        else:
+            return None
+    return top + 1 if top >= 0 else None
+
+
 def decode_shard(b: bytes) -> dict:
     """A shard back as {rows, x_dim, y_kind, y_dim, x: [[...]], y: [...]}."""
     if b[:8] != MAGIC:
