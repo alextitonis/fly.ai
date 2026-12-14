@@ -8,7 +8,8 @@ import {
 } from "./logic.ts";
 import { addWatch, applySettingsCard, claimRetry, toggleFly } from "./logic.ts";
 import { speakable } from "./voice.ts";
-import type { Names6 } from "./store.ts";
+import { expCacheFor, expOwner, prefs } from "./store.ts";
+import type { ExpView, Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
 const win = (x: number, y: number, width = 800, id = "a"): Win => ({ id, x, y, width, height: 600 });
@@ -269,5 +270,14 @@ assert.equal(claimRetry(new Error("wrong secret")), false);
 // the voice skips arrows and check marks instead of reading them out (#455)
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
+
+assert.equal(expOwner({ ...prefs(), wallet: "0xABC", fly: 7 }), "0xabc:7");
+assert.equal(expOwner({ ...prefs(), wallet: null, fly: 7 }), null);
+assert.equal(expOwner({ ...prefs(), wallet: "0xabc", fly: null }), null);
+const expView = {} as ExpView;
+assert.equal(expCacheFor({ v: expView, who: "0xabc:8" }, "0xabc:7"), null);
+assert.equal(expCacheFor({ v: expView }, "0xabc:7"), null);
+assert.equal(expCacheFor({ v: expView, who: "0xabc:7" }, "0xabc:7"), expView);
+assert.equal(expCacheFor({ v: expView, who: "0xabc:7" }, null), null);
 
 console.log("logic tests ok");
