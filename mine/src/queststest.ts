@@ -298,6 +298,9 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   body = { name: "Ann", x: "https://x.com/Ann_1", telegram: "@ann", lang: "ko", community: "KR group, 2k", why: "I run a Korean trading group of 2,000 people." };
   const r1 = await A.apply({ headers: {} } as any);
   check("an application is stored, handles cleaned", r1.application.x === "Ann_1" && r1.application.telegram === "ann" && r1.application.lang === "ko");
+  body = { ...body, x: "twitter.com/Ann_1?lang=en", telegram: "https://t.me/ann" };
+  const r1b = await A.apply({ headers: {} } as any);
+  check("pasted profile links keep just the handle", r1b.application.x === "Ann_1" && r1b.application.telegram === "ann");
   body = { ...body, lang: "xx" };
   await A.apply({ headers: {} } as any);
   const apps = await A.applications();
