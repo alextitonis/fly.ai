@@ -106,7 +106,8 @@ async function loadDays(more = false) {
         el("td", { class: "mono", title: v?.root || "" }, v ? short(v.root, 10, 6) : el("span", { class: "ex-muted" }, t("explorer.days.pending"))),
         el("td", {}, v?.anchor_tx ? link(`${RH}/tx/${v.anchor_tx}`, short(v.anchor_tx, 8, 6), "mono")
           : el("span", { class: "ex-muted" }, v?.note ? t("explorer.status.anchoredBy") : v ? t("explorer.days.notYet") : "–")),
-        el("td", {}, s && s.stored ? [t("explorer.days.sigs", { inTx: s.in_anchor_tx, stored: s.stored }),
+        // nothing sorted yet (rows from before sent_tx; the server sorts them at its next anchor): say only what's stored
+        el("td", {}, s && s.stored ? [s.in_anchor_tx + s.carried_later === 0 ? t("explorer.days.stored", { stored: s.stored }) : t("explorer.days.sigs", { inTx: s.in_anchor_tx, stored: s.stored }),
           s.carried_later ? el("span", { class: "ex-muted" }, ` · ${t("explorer.days.carried", { n: s.carried_later })}`) : null] : "–")));
     }
     if (!rows.children.length) rows.append(el("tr", {}, el("td", { colspan: 5, class: "ex-muted" }, t("explorer.empty"))));

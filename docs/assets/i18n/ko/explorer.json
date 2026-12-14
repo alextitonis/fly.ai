@@ -49,6 +49,7 @@
   "days": {
     "logs": "유효 {valid} · 무효 {invalid} · 진행 중 {open}",
     "sigs": "고정 tx에 {inTx} · 저장 {stored}",
+    "stored": "저장 {stored}",
     "carried": "이후 {n}개 전송",
     "notYet": "아직 고정 전",
     "pending": "아직 검증 전"

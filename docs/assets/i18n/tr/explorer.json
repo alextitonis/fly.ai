@@ -49,6 +49,7 @@
   "days": {
     "logs": "{valid} geçerli · {invalid} geçersiz · {open} açık",
     "sigs": "{inTx} sabitleme tx'inde · {stored} kayıtlı",
+    "stored": "{stored} kayıtlı",
     "carried": "{n} sonra taşındı",
     "notYet": "henüz sabitlenmedi",
     "pending": "henüz doğrulanmadı"

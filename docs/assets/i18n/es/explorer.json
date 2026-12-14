@@ -49,6 +49,7 @@
   "days": {
     "logs": "{valid} válidos · {invalid} inválidos · {open} abiertos",
     "sigs": "{inTx} en la tx de anclaje · {stored} guardadas",
+    "stored": "{stored} guardadas",
     "carried": "{n} enviadas después",
     "notYet": "aún sin anclar",
     "pending": "aún sin validar"

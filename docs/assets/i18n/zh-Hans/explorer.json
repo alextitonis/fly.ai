@@ -49,6 +49,7 @@
   "days": {
     "logs": "{valid} 有效 · {invalid} 无效 · {open} 进行中",
     "sigs": "锚定交易中 {inTx} · 已存储 {stored}",
+    "stored": "已存储 {stored}",
     "carried": "{n} 个随后携带",
     "notYet": "尚未锚定",
     "pending": "尚未验证"
