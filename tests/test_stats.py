@@ -65,6 +65,17 @@ def test_sign_flip_tiny_scale():
     assert r.n == 4 and r.n_nonzero == 2 and r.p_min == 0.5
 
 
+def test_sign_flip_huge_scale():
+    # the test is scale-free (see test_sign_flip_symmetric_and_scale_free), so huge
+    # differences must give the same p as their unit-scale counterparts, not p = 0
+    r = sign_flip([1e308, 1e308])
+    assert r.p == 0.5 and r.p_min == 0.5
+    assert sign_flip([2e307, 1e307, 1e307, -1e307]).p == 0.5
+    assert sign_flip([1e308, 1e308, 1e308]).p == 0.25
+    # the Monte Carlo path scales too
+    assert sign_flip(np.full(20, 1e308), n_perm=9).p == 0.1
+
+
 def test_sign_flip_ties_count_as_extreme():
     # 0.1 + 0.2 - 0.3 is not exactly 0 in floating point; the pattern that ties the observed sum must count
     assert sign_flip([0.1, 0.2, 0.3]).p == 0.25
