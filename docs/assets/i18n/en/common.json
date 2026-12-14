@@ -657,7 +657,9 @@
       "move": "Move ${usd} from {from} to {to}",
       "watch": "Always watch this token",
       "watchNote": "Your fly trades watched tokens without its rug filters, so the risk is yours. The Fly Desk checks it too and may add it for every fly if it looks good.",
-      "moneyNote": "This moves money. It goes through the normal withdrawal rules (the profit fee applies)."
+      "moneyNote": "This moves money. It goes through the normal withdrawal rules (the profit fee applies).",
+      "nftSell": "Sell {name} into its best offer",
+      "nftSellNote": "Sold right away at the best offer on OpenSea, whatever it pays."
     },
     "chats": "Chats",
     "chatsAria": "Your fly chats",

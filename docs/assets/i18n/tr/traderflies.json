@@ -1949,7 +1949,26 @@
     },
     "fromVault": "Quantum Vault'unda token mı var?",
     "fromVaultCta": "Kasadan bu sineğe gönder",
-    "withdrawGasSmall": "Bu sineğin bakiyesi {usd} altında, bu yüzden çekim için gas ücretini ev ödemez. Önce sineğin cüzdanına {amount} {sym} gönderin, yoksa çekim gas gelene kadar bekler."
+    "withdrawGasSmall": "Bu sineğin bakiyesi {usd} altında, bu yüzden çekim için gas ücretini ev ödemez. Önce sineğin cüzdanına {amount} {sym} gönderin, yoksa çekim gas gelene kadar bekler.",
+    "mint": {
+      "title": "NFT mintleri",
+      "text": "Sinek, OpenSea'deki yeni NFT droplarını (Robinhood Chain, Ethereum, Base, Arbitrum) herkese açık mint başladığında mintler, ücretsiz mintler dahil; kendi USDG'siyle öder ve kârla en iyi teklife satar.",
+      "on": "NFT mintle ve sat",
+      "team": "fly.ai'nin seçimlerini mintle (mint radarının ve araştırmamızın iyi bulduğu droplar)",
+      "max_usd": "Drop başına en fazla ($)",
+      "per_drop": "Drop başına adet",
+      "take_x": "Satış (mint maliyetinin x katı)",
+      "hold_h": "Bu kadar saat sonra zararsız sat",
+      "watchText": "Takip edilecek kendi koleksiyonların (OpenSea bağlantıları veya adları, en fazla 10): herkese açık mint açılınca sinek mintler.",
+      "add": "Ekle",
+      "risk": "Yeni koleksiyonların çoğu ilk saatlerden sonra değer kaybeder ve teklifi olmayan bir NFT satılamaz. Yalnızca herkese açık aşamaları mintler (allowlist yok); en popüler dropları önce en hızlı botlar alır.",
+      "inventory": "NFT'ler",
+      "collection": "koleksiyon",
+      "minting": "mintleniyor…",
+      "row": "maliyet {cost} · en iyi teklif {offer}",
+      "sell": "Sat",
+      "sellAsked": "{name} en iyi teklife satılıyor: sineğin bir sonraki turunda gerçekleşir."
+    }
   },
   "profile": {
     "title": "Profilin",

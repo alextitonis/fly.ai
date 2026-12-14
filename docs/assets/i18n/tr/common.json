@@ -675,7 +675,9 @@
       "proofCheck": "Kendin kontrol et",
       "proofReport": "ERC-8547 raporu",
       "proofRaw": "Ham veri",
-      "proofNone": "Son iki gün için imzalı kayıt yok."
+      "proofNone": "Son iki gün için imzalı kayıt yok.",
+      "nftSell": "{name} en iyi teklifine sat",
+      "nftSellNote": "OpenSea'deki en iyi teklife hemen satılır, ne öderse."
     },
     "chats": "Sohbetler",
     "chatsAria": "Sinek sohbetlerin",

@@ -1949,7 +1949,26 @@
     },
     "fromVault": "¿Tienes tokens en tu Quantum Vault?",
     "fromVaultCta": "Envíalos a esta mosca desde la bóveda",
-    "withdrawGasSmall": "Esta mosca tiene menos de {usd}, así que la casa no paga el gas de su retiro. Envía primero {amount} {sym} a la billetera de la mosca, o el retiro esperará hasta que tenga gas."
+    "withdrawGasSmall": "Esta mosca tiene menos de {usd}, así que la casa no paga el gas de su retiro. Envía primero {amount} {sym} a la billetera de la mosca, o el retiro esperará hasta que tenga gas.",
+    "mint": {
+      "title": "Mints de NFT",
+      "text": "La mosca mintea nuevos drops de NFT en OpenSea (Robinhood Chain, Ethereum, Base, Arbitrum) cuando abre su mint público, también los gratuitos, pagando con su propio USDG, y los vende a la mejor oferta con ganancia.",
+      "on": "Mintear y revender NFTs",
+      "team": "Mintear las selecciones de fly.ai (drops que el radar de mints y nuestra investigación valoran bien)",
+      "max_usd": "Máximo por drop ($)",
+      "per_drop": "Piezas por drop",
+      "take_x": "Vender a (x el costo del mint)",
+      "hold_h": "Tras estas horas, vender sin pérdida",
+      "watchText": "Tus propias colecciones a vigilar (enlaces o nombres de OpenSea, hasta 10): la mosca las mintea cuando abre su mint público.",
+      "add": "Añadir",
+      "risk": "La mayoría de las colecciones nuevas pierden valor tras las primeras horas, y un NFT sin oferta no se puede vender. Solo mintea fases públicas (sin allowlists), y los bots más rápidos se llevan primero los drops más esperados.",
+      "inventory": "NFTs",
+      "collection": "colección",
+      "minting": "minteando…",
+      "row": "costo {cost} · mejor oferta {offer}",
+      "sell": "Vender",
+      "sellAsked": "Vendiendo {name} a su mejor oferta: se hace en la próxima ronda de la mosca."
+    }
   },
   "profile": {
     "title": "Tu perfil",

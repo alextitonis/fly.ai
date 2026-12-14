@@ -675,7 +675,9 @@
       "proofCheck": "Compruébalo tú mismo",
       "proofReport": "Informe ERC-8547",
       "proofRaw": "Datos en bruto",
-      "proofNone": "No hay registro firmado de los últimos dos días."
+      "proofNone": "No hay registro firmado de los últimos dos días.",
+      "nftSell": "Vender {name} a su mejor oferta",
+      "nftSellNote": "Se vende al instante a la mejor oferta en OpenSea, pague lo que pague."
     },
     "chats": "Chats",
     "chatsAria": "Tus chats con moscas",

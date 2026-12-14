@@ -541,6 +541,23 @@ export function createPartners(d: PartnersDeps) {
   }
 
   // ---- Elysium and Perps on a partner NFT wallet (2026-11-09): as /api/vaults/<wallet>/elysium | perps, under p.book ----
+  // one of the wallet's minted NFTs sold into its best offer (vmint.py, 2026-12-14): kind nft_sell, the holder only
+  async function nftSell(req: IncomingMessage, p: Partner, raw: string, body: any) {
+    const me = await d.sessionWallet(req);
+    const { wallet, n } = await partnerWallet(p, raw);
+    const led = await ledgerOf(p, wallet);
+    if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can sell its NFTs");
+    const slug = String(body?.slug ?? ""), tokenId = String(body?.token_id ?? "");
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) throw new HttpError(400, "slug is the OpenSea collection");
+    if (tokenId && !/^\d{1,80}$/.test(tokenId)) throw new HttpError(400, "token_id is a number");
+    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind = 'nft_sell'
+      and status in ('new', 'doing')`, wallet, p.book);
+    if (open) throw new HttpError(409, "an NFT sale is already on its way");
+    const r = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+      values (?, ?, 'nft_sell', ?, ?::text::jsonb) returning id`, wallet, p.book, me, JSON.stringify({ slug, token_id: tokenId }));
+    return { token: n, wallet, id: r!.id, status: "new" };
+  }
+
   async function money(req: IncomingMessage, p: Partner, raw: string, body: any, what: "elysium" | "zero" | "perps") {
     const me = await d.sessionWallet(req);
     const { wallet, n } = await partnerWallet(p, raw);
@@ -849,10 +866,11 @@ export function createPartners(d: PartnersDeps) {
         const pa = await partnerOf(m[1]);
         return d.send(res, 200, await setup(req, pa, tokenOf(pa, m[2]))), true;
       }
-      if ((m = /^\/api\/partners\/([a-z][a-z0-9]{1,19})\/wallet\/(0x[0-9a-fA-F]{40})\/(settings|withdraw|elysium|zero|perps|sell)$/.exec(p))) {
+      if ((m = /^\/api\/partners\/([a-z][a-z0-9]{1,19})\/wallet\/(0x[0-9a-fA-F]{40})\/(settings|withdraw|elysium|zero|perps|sell|nft)$/.exec(p))) {
         const pa = await partnerOf(m[1]);
         const body = await d.readJson(req);
         if (m[3] === "sell") return d.send(res, 200, await sell(req, pa, m[2], body)), true;
+        if (m[3] === "nft") return d.send(res, 200, await nftSell(req, pa, m[2], body)), true;
         if (m[3] === "elysium" || m[3] === "zero" || m[3] === "perps") return d.send(res, 200, await money(req, pa, m[2], body, m[3])), true;
         return d.send(res, 200, await (m[3] === "settings" ? saveSettings : withdraw)(req, pa, m[2], body)), true;
       }

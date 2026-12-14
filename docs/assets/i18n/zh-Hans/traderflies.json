@@ -1947,7 +1947,26 @@
     },
     "fromVault": "量子金库里有代币？",
     "fromVaultCta": "从金库发送到这只苍蝇",
-    "withdrawGasSmall": "这只苍蝇的资产低于 {usd}，平台不代付其提现的 gas。请先向苍蝇钱包发送 {amount} {sym}，否则提现会一直等待到钱包有 gas 为止。"
+    "withdrawGasSmall": "这只苍蝇的资产低于 {usd}，平台不代付其提现的 gas。请先向苍蝇钱包发送 {amount} {sym}，否则提现会一直等待到钱包有 gas 为止。",
+    "mint": {
+      "title": "NFT 铸造",
+      "text": "苍蝇会在 OpenSea 新 NFT 项目（Robinhood Chain、Ethereum、Base、Arbitrum）公开铸造开启时铸造，包括免费铸造，用自己的 USDG 支付，并以最高出价卖出获利。",
+      "on": "铸造并转卖 NFT",
+      "team": "铸造 fly.ai 的精选（铸造雷达和我们的研究看好的项目）",
+      "max_usd": "每个项目最多 ($)",
+      "per_drop": "每个项目数量",
+      "take_x": "卖出价（铸造成本的 x 倍）",
+      "hold_h": "超过这么多小时后，不亏即卖",
+      "watchText": "你自己要关注的系列（OpenSea 链接或名称，最多 10 个）：公开铸造开启时苍蝇会铸造。",
+      "add": "添加",
+      "risk": "大多数新系列在最初几小时后会贬值，没有出价的 NFT 无法卖出。只铸造公开阶段（不含白名单），最热门的项目会先被最快的机器人抢走。",
+      "inventory": "NFT",
+      "collection": "系列",
+      "minting": "铸造中…",
+      "row": "成本 {cost} · 最高出价 {offer}",
+      "sell": "卖出",
+      "sellAsked": "正在以最高出价卖出 {name}：会在苍蝇的下一轮完成。"
+    }
   },
   "profile": {
     "title": "你的资料",

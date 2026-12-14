@@ -1949,7 +1949,26 @@
     },
     "fromVault": "Tokens in your Quantum Vault?",
     "fromVaultCta": "Send them to this fly from the vault",
-    "withdrawGasSmall": "This fly holds under {usd}, so the house doesn't pay the gas for its withdrawal. Send {amount} {sym} to the fly's wallet first, or the withdrawal waits until it has gas."
+    "withdrawGasSmall": "This fly holds under {usd}, so the house doesn't pay the gas for its withdrawal. Send {amount} {sym} to the fly's wallet first, or the withdrawal waits until it has gas.",
+    "mint": {
+      "title": "NFT mints",
+      "text": "The fly mints new NFT drops on OpenSea (Robinhood Chain, Ethereum, Base, Arbitrum) when their public mint opens, free mints too, paying from its own USDG, and sells them into the best offer for a profit.",
+      "on": "Mint and flip NFTs",
+      "team": "Mint fly.ai's picks (drops the mint radar and our research rate well)",
+      "max_usd": "Most per drop ($)",
+      "per_drop": "Pieces per drop",
+      "take_x": "Sell at (x the mint cost)",
+      "hold_h": "After this many hours, sell at no loss",
+      "watchText": "Your own collections to watch (OpenSea links or names, up to 10): the fly mints them when their public mint opens.",
+      "add": "Add",
+      "risk": "Most new collections lose value after the first hours, and an NFT with no offer can't be sold. It only mints public stages (no allowlists), and the fastest bots get the most hyped drops first.",
+      "inventory": "NFTs",
+      "collection": "collection",
+      "minting": "minting…",
+      "row": "cost {cost} · best offer {offer}",
+      "sell": "Sell",
+      "sellAsked": "Selling {name} into its best offer: it goes at the fly's next round."
+    }
   },
   "profile": {
     "title": "Your profile",

@@ -381,6 +381,8 @@
       else if (c.kind === "move") {
         if (isPartner(fly)) throw new Error("Robinhood Chain only");
         await api(`/api/vaults/${w}/move`, { usd: c.usd, to_chain: c.to_chain, chain: c.chain });
+      } else if (c.kind === "nft_sell") {           // one of its minted NFTs into its best offer (vmint.py)
+        await api(walletPath(fly, w, "nft"), { slug: c.slug, token_id: c.token_id || "" });
       } else if (c.kind === "watch") {
         const now = (await readView(fly).catch(() => null)) || view;   // the latest settings: add to them, not to an old copy
         const base = now.settings || settingsNow();
@@ -541,6 +543,7 @@
       c.kind === "withdraw" ? el("b", null, t("cardText.withdraw", { pct: c.pct, chain: net(c.chain) })) : null,
       c.kind === "move" ? el("b", null, t("cardText.move", { usd: c.usd, from: net(c.chain), to: net(c.to_chain) })) : null,
       c.kind === "watch" ? [el("b", null, t("cardText.watch")), el("span", { class: "fcm-token" }, c.token), el("small", null, t("cardText.watchNote"))] : null,
+      c.kind === "nft_sell" ? [el("b", null, t("cardText.nftSell", { name: c.name || c.slug })), el("span", { class: "fcm-token" }, c.token_id ? `${c.slug} #${c.token_id}` : c.slug), el("small", null, t("cardText.nftSellNote"))] : null,
       money ? el("small", null, t("cardText.moneyNote")) : null,
       m.status === "pending"
         ? el("div", { class: "fcm-actions" },

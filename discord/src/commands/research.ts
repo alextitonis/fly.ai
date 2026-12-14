@@ -249,7 +249,7 @@ export const research: Command = {
       // logged after the site check, which can still lift the verdict to red (#294)
       if (f.token) void log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null });
       // the final verdict to the desk (flytrade/desk/verdicts.py follows it), and what its own screen knows back on the card
-      const desk = f.token ? await toDesk("ask", f, g) : null;
+      const desk = f.token || f.nft ? await toDesk("ask", f, g) : null;
       if (site || desk) e = card(f, g, last, site, desk);
       await note.edit({ content: "", embeds: [e], components }).catch(() => message.reply({ embeds: [e], components, allowedMentions: quiet }));
       // its own message: the two cards together can be over Discord's limit for one message

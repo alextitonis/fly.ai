@@ -675,7 +675,9 @@
       "proofCheck": "직접 확인하기",
       "proofReport": "ERC-8547 보고서",
       "proofRaw": "원본 데이터",
-      "proofNone": "최근 이틀 동안 서명된 기록이 없습니다."
+      "proofNone": "최근 이틀 동안 서명된 기록이 없습니다.",
+      "nftSell": "{name}을(를) 최고 오퍼에 판매",
+      "nftSellNote": "OpenSea의 최고 오퍼에 바로 판매합니다. 금액은 그 오퍼대로입니다."
     },
     "chats": "채팅",
     "chatsAria": "내 파리 채팅",

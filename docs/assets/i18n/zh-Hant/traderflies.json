@@ -1947,7 +1947,26 @@
     },
     "fromVault": "量子金庫裡有代幣？",
     "fromVaultCta": "從金庫傳送到這隻蒼蠅",
-    "withdrawGasSmall": "這隻蒼蠅的資產低於 {usd}，平台不代付其提領的 gas。請先向蒼蠅錢包發送 {amount} {sym}，否則提領會一直等待到錢包有 gas 為止。"
+    "withdrawGasSmall": "這隻蒼蠅的資產低於 {usd}，平台不代付其提領的 gas。請先向蒼蠅錢包發送 {amount} {sym}，否則提領會一直等待到錢包有 gas 為止。",
+    "mint": {
+      "title": "NFT 鑄造",
+      "text": "蒼蠅會在 OpenSea 新 NFT 項目（Robinhood Chain、Ethereum、Base、Arbitrum）公開鑄造開啟時鑄造，包括免費鑄造，用自己的 USDG 支付，並以最高出價賣出獲利。",
+      "on": "鑄造並轉賣 NFT",
+      "team": "鑄造 fly.ai 的精選（鑄造雷達和我們的研究看好的項目）",
+      "max_usd": "每個項目最多 ($)",
+      "per_drop": "每個項目數量",
+      "take_x": "賣出價（鑄造成本的 x 倍）",
+      "hold_h": "超過這麼多小時後，不虧即賣",
+      "watchText": "你自己要關注的系列（OpenSea 連結或名稱，最多 10 個）：公開鑄造開啟時蒼蠅會鑄造。",
+      "add": "新增",
+      "risk": "大多數新系列在最初幾小時後會貶值，沒有出價的 NFT 無法賣出。只鑄造公開階段（不含白名單），最熱門的項目會先被最快的機器人搶走。",
+      "inventory": "NFT",
+      "collection": "系列",
+      "minting": "鑄造中…",
+      "row": "成本 {cost} · 最高出價 {offer}",
+      "sell": "賣出",
+      "sellAsked": "正在以最高出價賣出 {name}：會在蒼蠅的下一輪完成。"
+    }
   },
   "profile": {
     "title": "你的資料",

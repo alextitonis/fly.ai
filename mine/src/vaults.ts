@@ -559,6 +559,23 @@ export function createVaults(d: VaultsDeps) {
     return { id: r.id, status: "new" };
   }
 
+  // ---- NFT mints: the holder sells one of the fly's NFTs into its best offer (vmint.py, MINT-PLAN.md, 2026-12-14) --
+  async function nftSell(req: IncomingMessage, wallet: string, body: any) {
+    isOn();
+    const me = await d.sessionWallet(req);
+    const led = await ledgerOf(wallet, "robinhood");
+    if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can sell its NFTs");
+    const slug = String(body?.slug ?? ""), tokenId = String(body?.token_id ?? "");
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) throw new HttpError(400, "slug is the OpenSea collection");
+    if (tokenId && !/^\d{1,80}$/.test(tokenId)) throw new HttpError(400, "token_id is a number");
+    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
+      and kind = 'nft_sell' and status in ('new', 'doing')`, wallet);
+    if (open) throw new HttpError(409, "an NFT sale is already on its way");
+    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+      values (?, 'robinhood', 'nft_sell', ?, ?::text::jsonb) returning id`, wallet, me, JSON.stringify({ slug, token_id: tokenId }));
+    return { id: row!.id, status: "new" };
+  }
+
   // ---- Perps: the wallet's holder asks, the desk does it (vperps.py) --------------------------------------------
   async function perps(req: IncomingMessage, wallet: string, body: any) {
     isOn();
@@ -1097,12 +1114,12 @@ export function createVaults(d: VaultsDeps) {
     }
     if (req.method === "POST") {
       if (p === "/api/vaults/labels") return d.send(res, 200, await saveLabel(req, await d.readJson(req))), true;
-      if ((m = /^\/api\/vaults\/(0x[0-9a-fA-F]{40})\/(settings|withdraw|move|transfer|solana|perps|elysium|zero|sell)$/.exec(p))) {
+      if ((m = /^\/api\/vaults\/(0x[0-9a-fA-F]{40})\/(settings|withdraw|move|transfer|solana|perps|elysium|zero|sell|nft)$/.exec(p))) {
         if (!ADDRESS.test(m[1])) throw new HttpError(400, "bad wallet address");
         const wallet = checksumAddress(m[1]);
         const body = await d.readJson(req);
         const go = m[2] === "settings" ? saveSettings : m[2] === "withdraw" ? withdraw : m[2] === "sell" ? sell : m[2] === "transfer" ? transfer : m[2] === "solana" ? solana
-          : m[2] === "perps" ? perps : m[2] === "elysium" ? elysium : m[2] === "zero" ? zero : move;
+          : m[2] === "perps" ? perps : m[2] === "elysium" ? elysium : m[2] === "zero" ? zero : m[2] === "nft" ? nftSell : move;
         return d.send(res, 200, await go(req, wallet, body)), true;
       }
       if (p === "/api/admin/promo/manual") return d.send(res, 200, await manualPromo(req, await d.readJson(req))), true;

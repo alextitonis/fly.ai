@@ -675,7 +675,9 @@
       "proofCheck": "自己檢查",
       "proofReport": "ERC-8547 報告",
       "proofRaw": "原始資料",
-      "proofNone": "最近兩天沒有已簽名的紀錄。"
+      "proofNone": "最近兩天沒有已簽名的紀錄。",
+      "nftSell": "以最高出價出售 {name}",
+      "nftSellNote": "立即按 OpenSea 上的最高出價成交，無論價格多少。"
     },
     "chats": "聊天",
     "chatsAria": "你的蒼蠅聊天",

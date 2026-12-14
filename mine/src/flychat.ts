@@ -74,6 +74,7 @@ export type Card =
   | { kind: "withdraw"; pct: number; chain: string }
   | { kind: "move"; usd: number; chain: string; to_chain: string }
   | { kind: "watch"; token: string }
+  | { kind: "nft_sell"; slug: string; token_id: string; name: string }
   | ProofCard;
 
 /**
@@ -99,7 +100,7 @@ export const TOOLS = [
     parameters: { type: "object", properties: {
       summary: { type: "string", description: "one short line saying what changes, in the owner's language" },
       starter: { type: "string", description: "optional ready-made setup id to start from" },
-      changes: { type: "object", description: "the keys that change, same shape as the settings" },
+      changes: { type: "object", description: "the keys that change, same shape as the settings. NFT mints (off unless the owner turns them on): mint = { on, team (mint fly.ai's picks), max_usd (per drop), per_drop (pieces, 1-5), take_x (sell at this multiple of the cost), hold_h (after this many hours sell at no loss), watch: [OpenSea collection slugs or links, at most 10] }; free mints are included" },
     }, required: ["summary"] } } },
   { type: "function", function: {
     name: "withdraw",
@@ -118,6 +119,10 @@ export const TOOLS = [
     description: "Propose adding a token (0x address) to the tokens this fly always watches and trades (its picks): on Robinhood Chain, Base, BNB Chain or Arbitrum. Up to 5 (10 once the wallet is over $100, 15 over $500). It is also sent to the Fly Desk for its rug checks. Watched tokens skip the fly's rug filters, so say so.",
     parameters: { type: "object", properties: { address: { type: "string" },
       chain: { type: "string", enum: CHAINS, description: "the token's chain, robinhood unless said" } }, required: ["address"] } } },
+  { type: "function", function: {
+    name: "sell_nft",
+    description: "Propose selling one of the NFTs the fly minted (its NFT mints, settings key mint) into the best offer OpenSea has for it now, whatever that pays. The owner approves it. slug is the OpenSea collection, token_id the item (from the wallet's NFT list).",
+    parameters: { type: "object", properties: { slug: { type: "string" }, token_id: { type: "string" } }, required: ["slug"] } } },
   { type: "function", function: {
     name: "show_proof",
     description: "Show the fly's post-quantum signed trade log for one finished UTC day, with its proofs: the ML-DSA-65 signed day, the validators' verdict, the Merkle proof, the anchor on Robinhood Chain, the Bitcoin timestamp and the ERC-8547 report, plus a link to check it in the browser. Read-only, nothing to approve. Use it when the owner asks for its log, signature, proof, receipts or evidence.",
@@ -238,9 +243,28 @@ export function mergeSettings(base: any, changes: any): any {
   if (ch.elysium && typeof ch.elysium === "object" && typeof ch.elysium.on === "boolean") out.elysium = ch.elysium.on ? { on: true } : { on: false, off: true };
   // Zero (2026-11-10, flytrade/ZERO-PLAN.md): the same set-up before its 11-30 launch; opt-in only, no style default
   if (ch.zero && typeof ch.zero === "object" && typeof ch.zero.on === "boolean") out.zero = { on: ch.zero.on };
+  // NFT mints (flytrade/vaults/vmint.py, MINT-PLAN.md, 2026-12-14): on, team (fly.ai's picks), the limits and the
+  // owner's own OpenSea collections (slugs or links, at most 10)
+  if (ch.mint && typeof ch.mint === "object" && !Array.isArray(ch.mint)) {
+    const mt = { on: false, team: true, max_usd: 10, per_drop: 1, take_x: 2, hold_h: 48, watch: [] as string[], ...(out.mint ?? {}) };
+    if (typeof ch.mint.on === "boolean") mt.on = ch.mint.on;
+    if (typeof ch.mint.team === "boolean") mt.team = ch.mint.team;
+    for (const [k, lo, hi] of [["max_usd", 1, 200], ["per_drop", 1, 5], ["take_x", 1.05, 20], ["hold_h", 1, 720]] as const) {
+      const v = num(ch.mint[k], lo, hi);
+      if (v !== undefined) (mt as any)[k] = k === "per_drop" ? Math.round(v) : v;
+    }
+    if (Array.isArray(ch.mint.watch)) {
+      const slugs = ch.mint.watch.map((x: any) => {
+        const t = String(x ?? "").trim(), m = /opensea\.io\/(?:[a-z-]+\/)?collection\/([A-Za-z0-9_-]+)/i.exec(t);
+        return (m ? m[1]! : t).toLowerCase();
+      }).filter((x: string) => /^[a-z0-9_-]{1,120}$/.test(x));
+      mt.watch = [...new Set(slugs)].slice(0, 10) as string[];
+    }
+    out.mint = mt;
+  }
   // an edited style stays shown as the style it came from ("from", 2026-11-16: the site lost the owner's highlight);
   // pausing / resuming is not a style edit
-  if (Object.keys(ch).some((k) => !["elysium", "zero", "trading", "picks", "makers"].includes(k))) {   // (not a style)
+  if (Object.keys(ch).some((k) => !["elysium", "zero", "trading", "picks", "makers", "mint"].includes(k))) {   // (not a style)
     if (out.starter && out.starter !== "custom") out.from = out.starter;
     out.starter = "custom";
   }
@@ -336,6 +360,12 @@ export function cardOf(tool: { name: string; args: any }, settings: any, starter
     if (w.length >= WATCH_MAX) return `it watches ${WATCH_MAX} tokens already: remove one first`;
     return { kind: "watch", token: t };
   }
+  if (tool.name === "sell_nft") {
+    const slug = String(a.slug ?? "").trim().toLowerCase(), tid = String(a.token_id ?? "").trim();
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) return "name the NFT's OpenSea collection";
+    if (tid && !/^\d{1,80}$/.test(tid)) return "token_id is a number";
+    return { kind: "nft_sell", slug, token_id: tid, name: String(a.name ?? slug).slice(0, 80) };
+  }
   return `unknown tool ${tool.name}`;
 }
 
@@ -351,6 +381,9 @@ export function context(view: any, log: any): string {
       .map((w: any) => `${w.symbol} $${r2(w.value)}${typeof w.pnl_pct === "number" ? ` (${r2(w.pnl_pct)}%)` : ""}`);
     if (held.length) lines.push(`Holds: ${held.join(", ")}`);
     if (s.earn) lines.push(`Earn: ${s.earn.mode}, lent $${r2(s.earn.value)}, earned $${r2(s.earn.earned)}`);
+    // its NFTs from mints (vmint.py): what each cost and the best offer now; a sale is the sell_nft tool
+    const nfts = (s.nfts ?? []).slice(0, 12).map((n: any) => `${n.name ?? n.slug} (${n.slug}${n.token_id ? ` #${n.token_id}` : ""}, ${n.chain}): cost $${r2(n.cost_usd)}${n.pending ? ", minting" : `, best offer $${r2(n.offer_usd ?? 0)}`}`);
+    if (nfts.length) lines.push(`NFTs: ${nfts.join("; ")}`);
     if (s.fitted?.length) lines.push(`Parts off for now (wallet too small for them): ${s.fitted.join(", ")}`);
   } else {
     lines.push("Wallet: no money in it yet.");
