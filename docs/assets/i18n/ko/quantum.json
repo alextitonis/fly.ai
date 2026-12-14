@@ -52,6 +52,7 @@
   "erc": {
     "h": "ERC-8547: 이더리움 표준 초안",
     "p1": "형식은 공개되어 있습니다: <b>ERC-8547, Post-Quantum Agent Attestations</b>, ERC-8004 위에 만든 표준 초안입니다. 에이전트 키, 일일 기록, 서명된 메시지, 검증 방식, 고정 컨트랙트를 다루며 테스트 벡터도 포함합니다.",
+    "p2": "외부에서 검증됨: 우리 코드 없이 작성된 독립 검증기가 공개된 파일로 고정된 모든 날을 다시 구성합니다. 각 ML-DSA-65 서명, 리프, 루트를 Robinhood Chain의 FlyLogRootsV2와 대조하고, 검증자 서명도 확인합니다. <a href=\"https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days\" target=\"_blank\" rel=\"noopener\">검증기와 결과 보기</a>.",
     "cta": "초안 읽기"
   },
   "honest": {

@@ -52,6 +52,7 @@
   "erc": {
     "h": "ERC-8547: un borrador de estándar de Ethereum",
     "p1": "El formato es abierto: <b>ERC-8547, Post-Quantum Agent Attestations</b>, un borrador de estándar basado en ERC-8004. Cubre la clave del agente, el registro diario, el mensaje firmado, cómo lo revisan los validadores y el contrato de anclaje. Incluye vectores de prueba.",
+    "p2": "Comprobado desde fuera: un verificador independiente, escrito sin nuestro código, reconstruye cada día anclado a partir de los archivos publicados. Comprueba cada firma ML-DSA-65, hoja y raíz frente a FlyLogRootsV2 en Robinhood Chain, y las firmas de los validadores. <a href=\"https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days\" target=\"_blank\" rel=\"noopener\">Ver el verificador y sus resultados</a>.",
     "cta": "Leer el borrador"
   },
   "honest": {

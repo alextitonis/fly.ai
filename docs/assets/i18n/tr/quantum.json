@@ -52,6 +52,7 @@
   "erc": {
     "h": "ERC-8547: bir Ethereum standart taslağı",
     "p1": "Format açık: <b>ERC-8547, Post-Quantum Agent Attestations</b>, ERC-8004 üzerine kurulu bir standart taslağı. Ajanın anahtarını, günlük kaydı, imzalı mesajı, doğrulayıcıların nasıl kontrol ettiğini ve sabitleme kontratını kapsar. Test vektörleri dahildir.",
+    "p2": "Dışarıdan doğrulandı: kodumuz kullanılmadan yazılmış bağımsız bir denetleyici, yayınlanan dosyalardan her sabitlenmiş günü yeniden oluşturuyor. Her ML-DSA-65 imzasını, yaprağı ve kökü Robinhood Chain üzerindeki FlyLogRootsV2 ile, ayrıca doğrulayıcıların imzalarını kontrol ediyor. <a href=\"https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days\" target=\"_blank\" rel=\"noopener\">Denetleyiciyi ve sonuçlarını gör</a>.",
     "cta": "Taslağı oku"
   },
   "honest": {

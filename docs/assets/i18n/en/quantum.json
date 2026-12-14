@@ -52,6 +52,7 @@
   "erc": {
     "h": "ERC-8547: a draft Ethereum standard",
     "p1": "The format is open: <b>ERC-8547, Post-Quantum Agent Attestations</b>, a draft standard built on ERC-8004. It covers the agent's key, the daily log, the signed message, how validators check it, and the anchor contract. Test vectors are included.",
+    "p2": "Checked from outside: an independent checker, written without our code, rebuilds every anchored day from the published files. It checks each ML-DSA-65 signature, leaf and root against FlyLogRootsV2 on Robinhood Chain, and the validators' signatures. <a href=\"https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days\" target=\"_blank\" rel=\"noopener\">See the checker and its results</a>.",
     "cta": "Read the draft"
   },
   "honest": {

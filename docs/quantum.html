@@ -152,6 +152,7 @@
     <div class="card pad" id="erc">
       <h2 data-i18n-html="quantum.erc.h">ERC-8547: a draft Ethereum standard</h2>
       <p data-i18n-html="quantum.erc.p1">The format is open: <b>ERC-8547, Post-Quantum Agent Attestations</b>, a draft standard built on ERC-8004. It covers the agent's key, the daily log, the signed message, how validators check it, and the anchor contract. Test vectors are included.</p>
+      <p data-i18n-html="quantum.erc.p2">Checked from outside: an independent checker, written without our code, rebuilds every anchored day from the published files. It checks each ML-DSA-65 signature, leaf and root against FlyLogRootsV2 on Robinhood Chain, and the validators' signatures. <a href="https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days" target="_blank" rel="noopener">See the checker and its results</a>.</p>
       <p><a class="btn" href="https://github.com/ethereum/ERCs/pull/2319" target="_blank" rel="noopener" data-i18n="quantum.erc.cta">Read the draft</a></p>
     </div>
     <div class="card pad" id="honest">

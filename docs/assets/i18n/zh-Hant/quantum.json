@@ -52,6 +52,7 @@
   "erc": {
     "h": "ERC-8547：以太坊標準草案",
     "p1": "格式是公開的：<b>ERC-8547，Post-Quantum Agent Attestations</b>，一項以 ERC-8004 為基礎的標準草案。它涵蓋代理金鑰、每日記錄、簽名訊息、驗證者的檢查方式和錨定合約，並附有測試向量。",
+    "p2": "外部驗證：一個不使用我們程式碼、獨立撰寫的檢查器，根據公開的檔案重建每個已錨定的日期。它將每個 ML-DSA-65 簽章、葉子和根與 Robinhood Chain 上的 FlyLogRootsV2 對照，並檢查驗證者的簽章。<a href=\"https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days\" target=\"_blank\" rel=\"noopener\">查看檢查器及其結果</a>。",
     "cta": "閱讀草案"
   },
   "honest": {
