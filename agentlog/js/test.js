@@ -57,5 +57,26 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+{
+  const l10 = tradeLine({ time: "2026-12-03T04:00:00.000Z", symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10, tx: "0x" + "cd".repeat(32), tag: "x", chain: "eip155:4663", token: "0x" + "AB".repeat(20) });
+  check("a 10-field line names its chain and token", l10.split("|").length === 10 && l10.endsWith("|eip155:4663|0x" + "ab".repeat(20)), l10);
+  const s10 = signDay({ agentId: 7, day: "2026-12-03", lines: [l10], secretKey: k.secretKey });
+  check("a day of 10-field lines signs and verifies", verifyDay(s10, 7, k.publicKey));
+  let threw9 = false; try { signDay({ agentId: 7, day: "2026-12-03", lines: [lines[0] + "|eip155:4663"], secretKey: k.secretKey }); } catch { threw9 = true; }
+  check("a 9-field line is refused", threw9);
+  let threwLong = false; try { signDay({ agentId: 7, day: "2026-12-03", lines: [lines[0] + "x".repeat(400)], secretKey: k.secretKey }); } catch { threwLong = true; }
+  check("a line over 400 chars is refused", threwLong);
+  const wallets = ["0x" + "22".repeat(20), "0x" + "11".repeat(20)];
+  const s2 = signDay({ agentId: 7, day: "2026-12-03", lines, secretKey: k.secretKey, wallets });
+  check("a version 2 day signs its sorted wallet set", JSON.parse(s2.message).v === 2 && JSON.stringify(s2.wallets) === JSON.stringify(["0x" + "11".repeat(20), "0x" + "22".repeat(20)]));
+  check("a version 2 day verifies", verifyDay(s2, 7, k.publicKey));
+  check("a version 2 day verifies as published (signed_wallets)", verifyDay({ ...s2, signed_wallets: s2.wallets, wallets: undefined }, 7, k.publicKey));
+  check("a version 2 day with the set swapped fails", !verifyDay({ ...s2, wallets: [s2.wallets[1], s2.wallets[0]] }, 7, k.publicKey));
+  const s3 = signDay({ agentId: 7, day: "2026-12-03", lines, secretKey: k.secretKey, wallets, resolutions: [{ day: "2026-12-01", wallet: "0x" + "33".repeat(20), as: "adopt" }] });
+  check("a version 3 day verifies", JSON.parse(s3.message).v === 3 && verifyDay(s3, 7, k.publicKey));
+  check("a version 3 day without its resolutions fails", !verifyDay({ ...s3, resolutions: undefined }, 7, k.publicKey));
+  let threwRes = false; try { signDay({ agentId: 7, day: "2026-12-03", lines, secretKey: k.secretKey, resolutions: [{ day: "2026-12-01", wallet: "0x" + "33".repeat(20), as: "adopt" }] }); } catch { threwRes = true; }
+  check("resolutions without the wallet set are refused", threwRes);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

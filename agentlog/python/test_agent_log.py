@@ -144,3 +144,28 @@ if __name__ == "__main__":
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
+
+
+def test_ten_field_lines_and_signed_sets():
+    k = generate_key()
+    l10 = trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x",
+                     chain="eip155:4663", token="0x" + "AB" * 20)
+    assert l10.split("|")[-2:] == ["eip155:4663", "0x" + "ab" * 20]
+    assert verify_day(sign_day(7, "2026-12-03", [l10], k["secretKey"]), 7, k["publicKey"])
+    lines = [trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x")]
+    wallets = ["0x" + "22" * 20, "0x" + "11" * 20]
+    s2 = sign_day(7, "2026-12-03", lines, k["secretKey"], wallets=wallets)
+    assert json.loads(s2["message"])["v"] == 2 and s2["wallets"] == ["0x" + "11" * 20, "0x" + "22" * 20]
+    assert verify_day(s2, 7, k["publicKey"])
+    assert verify_day({**s2, "signed_wallets": s2["wallets"], "wallets": None}, 7, k["publicKey"])
+    assert not verify_day({**s2, "wallets": [s2["wallets"][1], s2["wallets"][0]]}, 7, k["publicKey"])
+    s3 = sign_day(7, "2026-12-03", lines, k["secretKey"], wallets=wallets,
+                  resolutions=[{"day": "2026-12-01", "wallet": "0x" + "33" * 20, "as": "adopt"}])
+    assert json.loads(s3["message"])["v"] == 3 and verify_day(s3, 7, k["publicKey"])
+    assert not verify_day({**s3, "resolutions": None}, 7, k["publicKey"])
+    for bad in ([lines[0] + "|eip155:4663"], [lines[0] + "x" * 400]):
+        try:
+            sign_day(7, "2026-12-03", bad, k["secretKey"])
+            assert False
+        except ValueError:
+            pass

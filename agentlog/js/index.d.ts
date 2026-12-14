@@ -4,8 +4,9 @@ export declare const CHAIN_ID: number;
 export declare const IDENTITY_REGISTRY: string;
 
 export interface Key { seed: string; publicKey: string; secretKey: string }
-export interface Trade { time: string | number | Date; symbol: string; side: string; qty?: string | number; usd?: string | number; price?: string | number; tx?: string; tag?: string }
-export interface SignedDay { day: string; trades: string[]; root: string; message: string; signature: string }
+export interface Trade { time: string | number | Date; symbol: string; side: string; qty?: string | number; usd?: string | number; price?: string | number; tx?: string; tag?: string; chain?: string; token?: string }
+export interface Resolution { day: string; wallet: string; as: "adopt" | "disown" }
+export interface SignedDay { day: string; trades: string[]; root: string; message: string; signature: string; wallets?: string[]; signed_wallets?: string[]; resolutions?: Resolution[] }
 export interface ProofStep { hash: string; left: boolean }
 
 export declare function generateKey(seed?: string): Key;
@@ -13,7 +14,7 @@ export declare function agentFileEntry(publicKey: string, opts?: { wallets?: str
 export declare function tradeLine(t: Trade): string;
 export declare function merkleRoot(lines: string[]): string;
 export declare function dayMessage(agentId: number, day: string, trades: number, root: string): string;
-export declare function signDay(a: { agentId: number; day: string | Date; lines: string[]; secretKey: string }): SignedDay;
+export declare function signDay(a: { agentId: number; day: string | Date; lines: string[]; secretKey: string; wallets?: string[]; resolutions?: Resolution[] }): SignedDay;
 export declare function verifyDay(signed: SignedDay, agentId: number, publicKey: string): boolean;
 export declare function rootFromProof(leaf: string, proof: ProofStep[]): string;
 /** ERC-8547 leaf formats: "pq-leaf-v1" = leaf(utf8(message)); "pq-leaf-v2" = keccak256(0x03 || keccak256(message) || keccak256(signature)). */

@@ -123,11 +123,17 @@ def _time_text(time) -> str:
     return str(time)
 
 
-def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str = "", tag: str = "") -> str:
+def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str = "", tag: str = "",
+               chain: str | None = None, token: str | None = None) -> str:
     """One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash
-    (0x + 64 hex, checked on chain by validators) or any venue id. No field may contain | or a line break."""
+    (0x + 64 hex, checked on chain by validators) or any venue id. With `chain` (CAIP-2, e.g. "eip155:4663") and
+    `token` (the contract the trade moved) the line names them too, | chain | token, and validators then require
+    that token's own Transfer instead of any event naming the wallet. No field may contain | or a line break."""
     t = _time_text(time)
+    tok = token.lower() if isinstance(token, str) and re.fullmatch(r"0x[0-9a-fA-F]{40}", token) else token
     fields = [t, symbol, side, _field(qty), _field(usd), _field(price), _field(tx), _field(tag)]
+    if chain is not None or token is not None:
+        fields += ["" if chain is None else str(chain), "" if tok is None else str(tok)]
     for f in fields:
         if re.search(r"[|\r\n]", str(f)):
             raise ValueError(f"a field can't contain | or a line break: {f!r}")
@@ -142,11 +148,62 @@ def merkle_root(lines: list[str]) -> str:
     return _hex(level[0])
 
 
+def _wallet_set(ws) -> list:
+    return sorted({str(w).lower() for w in ws})
+
+
+_ADDR = re.compile(r"0x[0-9a-f]{40}")
+
+
+def _is_wallet_set(ws) -> bool:
+    return (isinstance(ws, list) and 0 < len(ws) <= 64
+            and all(isinstance(w, str) and _ADDR.fullmatch(w) for w in ws) and ws == _wallet_set(ws))
+
+
+def _resolution_list(rs) -> list:
+    return sorted(({"day": str(r["day"]), "wallet": str(r["wallet"]).lower(), "as": r["as"]} for r in rs),
+                  key=lambda r: (r["day"], r["wallet"]))
+
+
+def _is_resolution_list(rs, day: str) -> bool:
+    if not isinstance(rs, list) or not 0 < len(rs) <= 64:
+        return False
+    if not all(isinstance(r, dict) and sorted(r) == ["as", "day", "wallet"]
+               and isinstance(r["day"], str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["day"]) and r["day"] < day
+               and isinstance(r["wallet"], str) and _ADDR.fullmatch(r["wallet"])
+               and r["as"] in ("adopt", "disown") for r in rs):
+        return False
+    return ([(r["day"], r["wallet"]) for r in rs] == [(r["day"], r["wallet"]) for r in _resolution_list(rs)]
+            and len({(r["day"], r["wallet"]) for r in rs}) == len(rs))
+
+
+def _kh(s: str) -> str:
+    return _hex(_k(s.encode()))
+
+
+def _agent_message(agent_id: int, day: str, trades: int, root: str, wallets=None, resolutions=None) -> str:
+    """The exact text signed, versions 1-3 (bundlecheck canonicalMessage, the agent branch): version 2 also signs
+    the day's wallet set, version 3 its resolutions of earlier days' wallets."""
+    v = 3 if wallets and resolutions else 2 if wallets else 1
+    msg = {"v": v, "kind": "erc8004 trade log", "chain": CHAIN_ID, "registry": IDENTITY_REGISTRY,
+           "agent": int(agent_id), "day": day}
+    if wallets:
+        msg["wallets"] = _kh(json.dumps(_wallet_set(wallets), separators=(",", ":"), ensure_ascii=False))
+        if resolutions:
+            msg["resolves"] = _kh(json.dumps(_resolution_list(resolutions), separators=(",", ":"), ensure_ascii=False))
+    msg["trades"] = trades
+    msg["root"] = root
+    return json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
+
+
+def _line_ok(line) -> bool:
+    """A trade line as validators read it (bundlecheck lineOk): 8 or 10 fields, at most 400 chars, no line break."""
+    return isinstance(line, str) and len(line) <= 400 and not re.search(r"[\r\n]", line) and len(line.split("|")) in (8, 10)
+
+
 def day_message(agent_id: int, day: str, trades: int, root: str) -> str:
     """The exact text that is signed (byte-for-byte JavaScript's JSON.stringify of the same object)."""
-    return json.dumps({"v": 1, "kind": "erc8004 trade log", "chain": CHAIN_ID, "registry": IDENTITY_REGISTRY,
-                       "agent": int(agent_id), "day": day, "trades": trades, "root": root},
-                      separators=(",", ":"), ensure_ascii=False)
+    return _agent_message(agent_id, day, trades, root)
 
 
 def _day_text(day) -> str:
@@ -161,23 +218,49 @@ def _day_text(day) -> str:
     return d
 
 
-def sign_day(agent_id: int, day, lines: list[str], secret_key: str) -> dict:
-    """Signs one UTC day's lines (strings from trade_line). Returns what submit_day sends."""
+def sign_day(agent_id: int, day, lines: list[str], secret_key: str, wallets=None, resolutions=None) -> dict:
+    """Signs one UTC day's lines (strings from trade_line). With `wallets`, signs version 2 (the day's wallet
+    set); with `resolutions` too, version 3. Returns what submit_day sends."""
     d = _day_text(day)
     for l in lines:
-        if not isinstance(l, str) or len(l.split("|")) != 8 or re.search(r"[\r\n]", l):
+        if not _line_ok(l):
             raise ValueError(f"not a trade line: {l!r}")
+    signed_set = _wallet_set(wallets) if isinstance(wallets, list) else [] if wallets is not None else None
+    if signed_set is not None and not _is_wallet_set(signed_set):
+        raise ValueError("wallets: 1-64 addresses (the day's signed wallet set)")
+    res = _resolution_list(resolutions) if isinstance(resolutions, list) else [] if resolutions is not None else None
+    if res is not None and signed_set is None:
+        raise ValueError("resolutions sign with the wallet set: pass wallets too")
+    if res is not None and not _is_resolution_list(res, d):
+        raise ValueError("resolutions: 1-64 entries {day, wallet, as: adopt|disown}, each an earlier day, one per (day, wallet)")
     root = merkle_root(lines)
-    message = day_message(agent_id, d, len(lines), root)
+    message = _agent_message(agent_id, d, len(lines), root, signed_set, res)
     sig = ML_DSA_65.sign(_unhex(secret_key), message.encode(), deterministic=True)
-    return {"day": d, "trades": list(lines), "root": root, "message": message, "signature": _hex(sig)}
+    out = {"day": d, "trades": list(lines), "root": root, "message": message, "signature": _hex(sig)}
+    if signed_set is not None:
+        out["wallets"] = signed_set
+    if res is not None:
+        out["resolutions"] = res
+    return out
 
 
 def verify_day(signed: dict, agent_id: int, public_key: str) -> bool:
-    """Checks a signed day offline (what validators do first; they also look up each tx on chain)."""
+    """Checks a signed day offline (what validators do first; they also look up each tx on chain). Versions 1-3:
+    a version 2 day carries its signed wallet set (`wallets` as sent, `signed_wallets` as published), a version 3
+    day its resolutions too. Versions 4 and 5 are a fly's, never an outside agent's."""
     try:
-        return (signed["message"] == day_message(agent_id, signed["day"], len(signed["trades"]), signed["root"])
-                and merkle_root(signed["trades"]) == signed["root"]
+        mv = json.loads(signed["message"]).get("v")
+        signed_set = signed.get("signed_wallets") if signed.get("signed_wallets") is not None else signed.get("wallets")
+        res = signed.get("resolutions")
+        canonical = None
+        if mv == 1 and signed_set is None and res is None:
+            canonical = day_message(agent_id, signed["day"], len(signed["trades"]), signed["root"])
+        elif mv == 2 and _is_wallet_set(signed_set) and res is None:
+            canonical = _agent_message(agent_id, signed["day"], len(signed["trades"]), signed["root"], signed_set)
+        elif mv == 3 and _is_wallet_set(signed_set) and _is_resolution_list(res, signed["day"]):
+            canonical = _agent_message(agent_id, signed["day"], len(signed["trades"]), signed["root"], signed_set, res)
+        return (canonical is not None and signed["message"] == canonical
+                and all(_line_ok(l) for l in signed["trades"]) and merkle_root(signed["trades"]) == signed["root"]
                 and ML_DSA_65.verify(_unhex(public_key), signed["message"].encode(), _unhex(signed["signature"])))
     except Exception:
         return False

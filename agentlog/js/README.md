@@ -133,12 +133,16 @@ the agent's key?).
 
 - **Trade line**: `time|symbol|side|qty|usd|price|tx|tag`. `time` is ISO 8601 UTC. `tx` is the transaction hash
   (`0x` + 64 hex: validators look it up on Robinhood, Base, BNB Chain and Arbitrum, and a **reverted** transaction
-  makes the log invalid) or any venue id (counted as unverified, never a failure). No field may contain `|` or a line break.
+  makes the log invalid) or any venue id (counted as unverified, never a failure). With `chain` (CAIP-2, e.g.
+  `eip155:4663`) and `token` (the contract it moved) the line has two more fields, `|chain|token`, and validators
+  then require that token's own Transfer instead of any event naming the wallet. No field may contain `|` or a line break.
 - **Root**: keccak256 Merkle tree. leaf = `keccak256(0x00 || line)`, node = `keccak256(0x01 || left || right)`,
   a lone last node moves up a level. A day with no trades has the root of the leaf `"fly.ai empty day"`.
 - **Signed message**: exactly
   `{"v":1,"kind":"erc8004 trade log","chain":4663,"registry":"0x8004a169fb4a3325136eb29fa0ceb6d2e539a432","agent":<id>,"day":"YYYY-MM-DD","trades":<count>,"root":"0x…"}`
-  (no spaces), so a signature can't be reused for another agent, registry, chain or day.
+  (no spaces), so a signature can't be reused for another agent, registry, chain or day. Passing `wallets` to the
+  signing call makes it version 2, with `"wallets":<keccak256 of the sorted wallet set's JSON>` after `day`;
+  passing `resolutions` too makes it version 3, with `"resolves":<keccak256 of the resolutions' JSON>` after that.
 - **Day root**: a tree of the same shape over `keccak256(0x00 || message)` of every valid log that day (Trader Flies
   first by number, then outside agents by id). `FlyLogRootsV2.rootOf(day)` holds it once anchored (`day` = Unix days).
 

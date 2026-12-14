@@ -47,11 +47,15 @@ export const agentFileEntry = (publicKey, { wallets } = {}) => ({ postQuantum: {
 
 /**
  * One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash (0x + 64 hex,
- * checked on chain by validators) or any venue id. No field may contain | or a line break.
+ * checked on chain by validators) or any venue id. With `chain` (CAIP-2, e.g. "eip155:4663") and `token` (the contract
+ * the trade moved) the line names them too, | chain | token, and validators then require that token's own Transfer
+ * instead of any event naming the wallet (bundlecheck involves). No field may contain | or a line break.
  */
-export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "" }) {
+export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "", chain, token }) {
   const t = time instanceof Date ? time.toISOString() : typeof time === "number" ? new Date(time).toISOString() : String(time);
-  const fields = [t, symbol, side, qty, usd, price, tx, tag].map((f) => (f === null || f === undefined ? "" : String(f)));
+  const tok = token != null && /^0x[0-9a-fA-F]{40}$/.test(String(token)) ? String(token).toLowerCase() : token;
+  const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain !== undefined || token !== undefined ? [chain ?? "", tok ?? ""] : [])]
+    .map((f) => (f === null || f === undefined ? "" : String(f)));
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
   return fields.join("|");
 }
@@ -71,23 +75,63 @@ export function merkleRoot(lines) {
 export const dayMessage = (agentId, day, trades, root) =>
   JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
 
+/** A wallet set as version 2 signs it: lowercase, unique, sorted (bundlecheck walletSet). */
+const walletSet = (ws) => [...new Set(ws.map((w) => String(w).toLowerCase()))].sort();
+const ADDR = /^0x[0-9a-f]{40}$/;
+const isWalletSet = (ws) => Array.isArray(ws) && ws.length > 0 && ws.length <= 64
+  && ws.every((w) => typeof w === "string" && ADDR.test(w)) && JSON.stringify(ws) === JSON.stringify(walletSet(ws));
+/** Resolutions as version 3 signs them: lowercase wallets, sorted by day then wallet, one per (day, wallet). */
+const resolutionList = (rs) => [...rs].map((r) => ({ day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as }))
+  .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0));
+const isResolutionList = (rs, day) => Array.isArray(rs) && rs.length > 0 && rs.length <= 64
+  && rs.every((r) => r && Object.keys(r).sort().join() === "as,day,wallet" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) && r.day < day
+    && typeof r.wallet === "string" && ADDR.test(r.wallet) && (r.as === "adopt" || r.as === "disown"))
+  && JSON.stringify(rs.map((r) => [r.day, r.wallet])) === JSON.stringify(resolutionList(rs).map((r) => [r.day, r.wallet]))
+  && new Set(rs.map((r) => `${r.day}:${r.wallet}`)).size === rs.length;
+const kh = (s) => hex(keccak_256(utf8(s)));
+/** The exact text signed, versions 1-3 (bundlecheck canonicalMessage, the agent branch): version 2 also signs the
+ * day's wallet set, version 3 its resolutions of earlier days' wallets. */
+const agentMessage = (agentId, day, trades, root, wallets = null, resolutions = null) => {
+  const v = wallets ? (resolutions?.length ? 3 : 2) : 1;
+  const w = wallets ? { wallets: kh(JSON.stringify(walletSet(wallets))), ...(resolutions?.length ? { resolves: kh(JSON.stringify(resolutionList(resolutions))) } : {}) } : {};
+  return JSON.stringify({ v, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, ...w, trades, root });
+};
+/** A trade line as validators read it (bundlecheck lineOk): 8 or 10 fields, at most 400 chars, no line break. */
+const lineOk = (l) => typeof l === "string" && l.length <= 400 && !/[\r\n]/.test(l) && [8, 10].includes(l.split("|").length);
+
 const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
 
-/** Signs one UTC day's lines (strings from tradeLine). Returns what submitDay sends. */
-export function signDay({ agentId, day, lines, secretKey }) {
+/** Signs one UTC day's lines (strings from tradeLine). With `wallets`, signs version 2 (the day's wallet set);
+ * with `resolutions` too, version 3. Returns what submitDay sends. */
+export function signDay({ agentId, day, lines, secretKey, wallets, resolutions }) {
   const d = dayText(day);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("day is YYYY-MM-DD (UTC)");
-  for (const l of lines) if (typeof l !== "string" || l.split("|").length !== 8 || /[\r\n]/.test(l)) throw new Error(`not a trade line: ${l}`);
+  for (const l of lines) if (!lineOk(l)) throw new Error(`not a trade line: ${l}`);
+  const set = wallets != null ? walletSet(Array.isArray(wallets) ? wallets : []) : null;
+  if (set && !isWalletSet(set)) throw new Error("wallets: 1-64 addresses (the day's signed wallet set)");
+  const res = resolutions != null ? resolutionList(Array.isArray(resolutions) ? resolutions : []) : null;
+  if (res && !set) throw new Error("resolutions sign with the wallet set: pass wallets too");
+  if (res && !isResolutionList(res, d)) throw new Error("resolutions: 1-64 entries {day, wallet, as: adopt|disown}, each an earlier day, one per (day, wallet)");
   const root = merkleRoot(lines);
-  const message = dayMessage(agentId, d, lines.length, root);
-  return { day: d, trades: [...lines], root, message, signature: hex(ml_dsa65.sign(utf8(message), unhex(secretKey))) };
+  const message = agentMessage(agentId, d, lines.length, root, set, res);
+  return { day: d, trades: [...lines], root, message, signature: hex(ml_dsa65.sign(utf8(message), unhex(secretKey))),
+    ...(set ? { wallets: set } : {}), ...(res ? { resolutions: res } : {}) };
 }
 
-/** Checks a signed day offline (what validators do first; they also look up each tx on chain). */
+/** Checks a signed day offline (what validators do first; they also look up each tx on chain). Versions 1-3:
+ * a version 2 day carries its signed wallet set (`wallets` as sent, `signed_wallets` as published), a version 3
+ * day its resolutions too. Versions 4 and 5 are a fly's, never an outside agent's. */
 export function verifyDay(signed, agentId, publicKey) {
   try {
-    return signed.message === dayMessage(agentId, signed.day, signed.trades.length, signed.root)
-      && merkleRoot(signed.trades) === signed.root
+    const mv = JSON.parse(signed.message)?.v;
+    const set = signed.signed_wallets ?? signed.wallets ?? null;
+    const res = signed.resolutions ?? null;
+    let canonical = null;
+    if (mv === 1 && set == null && res == null) canonical = dayMessage(agentId, signed.day, signed.trades.length, signed.root);
+    else if (mv === 2 && isWalletSet(set) && res == null) canonical = agentMessage(agentId, signed.day, signed.trades.length, signed.root, set);
+    else if (mv === 3 && isWalletSet(set) && isResolutionList(res, signed.day)) canonical = agentMessage(agentId, signed.day, signed.trades.length, signed.root, set, res);
+    return canonical !== null && signed.message === canonical
+      && signed.trades.every(lineOk) && merkleRoot(signed.trades) === signed.root
       && ml_dsa65.verify(unhex(signed.signature), utf8(signed.message), unhex(publicKey));
   } catch { return false; }
 }
