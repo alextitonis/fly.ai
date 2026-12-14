@@ -40,6 +40,31 @@ def test_trace_refuses_bad_tau_and_out_of_range_idx(make_brain):
         Trace(brain, idx=np.array([brain.n]))
 
 
+def test_trace_refuses_non_scalar_tau_and_non_integer_idx(make_brain):
+    brain = make_brain()
+    # None/"0.1" used to die inside np.isfinite with a TypeError, a
+    # multi-element tau with an ambiguous-truth ValueError, and True was
+    # silently read as a 1s decay constant.
+    for tau in (None, "0.1", [0.1, 0.2], True):
+        with pytest.raises(ValueError):
+            Trace(brain, idx=np.array([A]), tau=tau)
+    # Float indices used to truncate in the int64 cast (1.9 tracked neuron
+    # 1); NaN/inf died in the cast instead of getting the range message.
+    for idx in ([1.9], [0.5], [float("nan")], [float("inf")], [float("-inf")]):
+        with pytest.raises(ValueError):
+            Trace(brain, idx=np.array(idx))
+    # Honest inputs are unchanged: whole-number floats name their neurons,
+    # an int tau is a number of seconds, and a full-length boolean mask
+    # selects the masked neurons (as in #551), not neurons 0 and 1.
+    assert Trace(brain, idx=np.array([float(A), float(B)])).idx.tolist() == [A, B]
+    assert Trace(brain, idx=np.array([A]), tau=1).decay == pytest.approx(np.exp(-brain.dt))
+    mask = np.zeros(brain.n, bool)
+    mask[[A, B]] = True
+    assert Trace(brain, idx=mask).idx.tolist() == [A, B]
+    with pytest.raises(ValueError):
+        Trace(brain, idx=np.array([True, False]))
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
