@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { loadConfig } from "../src/config.js";
 import { entryGate, exitRule, type Position } from "../src/strategy.js";
 import { parseLog, TOPICS } from "../src/discover.js";
+import { Bot } from "../src/bot.js";
 
 const cfg = { ...loadConfig(), tpX: 2, tpPart: 0.5, trailPct: 25, trailArmX: 1.3, stopPct: 40, maxHoldMin: 30 };
 const E = 10n ** 18n;
@@ -62,4 +63,33 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.match(exitRule(c, pos(), 1.0, 2 * 60_000)?.why ?? "", /not moving/);
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
+});
+
+test("a poll whose block read fails keeps the pools for the next poll", async () => {
+  const bot = new Bot({ ...loadConfig(), rpc: "http://127.0.0.1:9", allowFactories: [] }, false);
+  bot.lastBlock = 90n;
+  const pad = (a: string) => "0x" + a.slice(2).padStart(64, "0");
+  const data = ("0x" + [0n, 1n, BigInt("0xd492b95e2ecf74db6c5493e7c32f6816248484cc"), 1n, 1n]
+    .map((n) => n.toString(16).padStart(64, "0")).join("")) as `0x${string}`;
+  const log = {
+    address: "0x0088bea218c283a939c93d7db8353cd87cdcf647",
+    topics: [TOPICS.v4, pad("0x01"), pad("0x0000000000000000000000000000000000000000"), pad("0xe0f924527794f9c4133f68bfb28a76bc0abc6e53")],
+    data, blockNumber: "0x63",
+  };
+  let down = true;
+  (bot.chain as any).pub = {
+    getBlockNumber: async () => 100n,
+    request: async () => [log],
+    getBlock: async () => { if (down) throw new Error("rpc down"); return { timestamp: BigInt(Math.floor(Date.now() / 1000)) }; },
+  };
+  (bot.chain as any).symbol = async () => "TOK";
+  await assert.rejects(bot.poll(), /rpc down/);
+  assert.equal(bot.cands.size, 0);
+  assert.equal(bot.seen.size, 0);
+  assert.equal(bot.lastBlock, 90n);
+  down = false;
+  await bot.poll();
+  assert.equal(bot.cands.size, 1);
+  assert.equal(bot.seen.size, 1);
+  assert.equal(bot.lastBlock, 100n);
 });

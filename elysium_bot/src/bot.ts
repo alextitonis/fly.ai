@@ -133,13 +133,16 @@ export class Bot {
       method: "eth_getLogs",
       params: [{ fromBlock: `0x${from.toString(16)}`, toBlock: `0x${head.toString(16)}`, topics: [[TOPICS.v2, TOPICS.v3, TOPICS.v4]] }],
     } as any) as any[];
-    this.lastBlock = head;
     const fresh: Found[] = [];
+    const batch = new Set<string>();
     for (const l of logs) {
       const found = parseLog({ ...l, blockNumber: BigInt(l.blockNumber) }, this.whype);
-      if (!found || this.seen.has(found.id)) continue;
-      this.seen.add(found.id);
-      if (this.cfg.allowFactories.length && !this.cfg.allowFactories.includes(getAddress(found.factory))) continue;
+      if (!found || this.seen.has(found.id) || batch.has(found.id)) continue;
+      batch.add(found.id);
+      if (this.cfg.allowFactories.length && !this.cfg.allowFactories.includes(getAddress(found.factory))) {
+        this.seen.add(found.id);
+        continue;
+      }
       fresh.push(found);
     }
     // Elysium launches several pools a second: read block times and symbols in parallel, not one by one
@@ -152,13 +155,16 @@ export class Bot {
       }));
     // a pool's age counts from its block, so pools found in the start-up lookback are not "new"
     const young = fresh.filter((f) => this.keepOld || Date.now() - (times.get(f.block) ?? 0) <= this.cfg.maxPoolAgeSec * 1000);
+    for (const f of fresh) if (!young.includes(f)) this.seen.add(f.id);
     for (let i = 0; i < young.length; i += 25)
       await Promise.all(young.slice(i, i + 25).map(async (found) => {
         const symbol = await this.chain.symbol(found.route.token);
         const bornAt = times.get(found.block) ?? Date.now();
         this.cands.set(found.id, { found, symbol, seenAt: bornAt, checks: 0, lastWhy: "new" });
+        this.seen.add(found.id);
         log(`new pool  ${symbol.padEnd(10)} v${found.route.kind} ${found.id.slice(0, 20)}… token ${found.route.token}`);
       }));
+    this.lastBlock = head;
   }
 
   /** v2 forks: find the pair's real fee once per factory. */
