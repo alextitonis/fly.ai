@@ -71,7 +71,8 @@ class Trace:
             idx = np.flatnonzero(idx)
         self.idx = idx.astype(np.int64).ravel()
         if self.idx.size == 0:
-            raise ValueError("empty neuron population: types/group/idx resolved to no neurons")
+            asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
+            raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
         # A neuron may appear more than once (overlapping populations concatenated):
         # keep one trace per unique neuron and expand it back in features(), so every
         # duplicate entry tracks the neuron instead of all but the last staying at 0.
