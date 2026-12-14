@@ -80,15 +80,20 @@ export async function readX(handle: string): Promise<XProfile | null> {
     joined: Number.isFinite(joined) ? joined : null, bio: String(u.description ?? ""), website: u.website?.url ?? null, protected: !!u.protected };
 }
 
+const oldestPoolAt = (pairs: DexPair[]): number | null => {
+  const at = pairs.map((p) => p.pairCreatedAt).filter((x): x is number => !!x);
+  return at.length ? Math.min(...at) : null;
+};
+
 /** The token a name, ticker or address means: an exact match first, deepest pool. `copies`: other tokens wearing that ticker. */
-export async function findToken(query: string, chain?: string): Promise<{ pair: DexPair; copies: number } | null> {
+export async function findToken(query: string, chain?: string): Promise<{ pair: DexPair; copies: number; oldestPoolAt: number | null } | null> {
   // an address on a named chain: that token's own pools there (a search lists ~30 pairs and can miss the deep ones:
   // 2026-11-19 CAKE's BNB Chain address came back as a $799/day pool)
   if (chain && ADDRESS.test(query)) {
     const own: DexPair[] = await json(`https://api.dexscreener.com/tokens/v1/${chain}/${ADDRESS.exec(query)![0]}`).catch(() => null) ?? [];
     const q = ADDRESS.exec(query)![0].toLowerCase();
     const mine = (Array.isArray(own) ? own : []).filter((p) => p.baseToken?.address?.toLowerCase() === q);
-    if (mine.length) return { pair: [...mine].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!, copies: 0 };
+    if (mine.length) return { pair: [...mine].sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0]!, copies: 0, oldestPoolAt: oldestPoolAt(mine) };
   }
   const d = await json(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(query)}`).catch(() => null);
   const pairs: DexPair[] = d?.pairs ?? [];
@@ -107,7 +112,8 @@ export async function findToken(query: string, chain?: string): Promise<{ pair: 
   const best = home && (chain || (deepest.liquidity?.usd ?? 0) < Math.max(home.liquidity?.usd ?? 0, 1_000) * 100) ? home : deepest;
   const others = new Set(pool.map((p) => p.baseToken.address.toLowerCase()));
   others.delete(best.baseToken.address.toLowerCase());
-  return { pair: best, copies: others.size };
+  const own = pool.filter((p) => p.chainId === best.chainId && p.baseToken.address.toLowerCase() === best.baseToken.address.toLowerCase());
+  return { pair: best, copies: others.size, oldestPoolAt: oldestPoolAt(own) };
 }
 
 /** A collection from OpenSea's API: by slug, or by "chain:0x…" (an item's link). null when it can't be read. */
@@ -173,8 +179,9 @@ export async function gather(t: Target): Promise<Facts> {
   if (found) {
     const p = found.pair;
     const key = CHAIN_KEY[p.chainId];
+    const born = found.oldestPoolAt ?? p.pairCreatedAt;
     facts.token = { name: p.baseToken.name, symbol: p.baseToken.symbol, ca: p.baseToken.address, chain: p.chainId, chainKey: key ?? null, url: p.url,
-      ageH: p.pairCreatedAt ? (Date.now() - p.pairCreatedAt) / 3_600_000 : null,
+      ageH: born ? (Date.now() - born) / 3_600_000 : null,
       ...(p.info?.imageUrl ? { image: p.info.imageUrl } : {}), ...(p.priceUsd ? { price: p.priceUsd } : {}) };
     facts.copies = found.copies;
     facts.links = [...(p.info?.websites ?? []), ...(p.info?.socials ?? [])].map((x) => x.url).filter((u) => /^https:\/\//.test(u)).slice(0, 4);
