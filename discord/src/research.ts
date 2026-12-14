@@ -150,7 +150,10 @@ export async function readCollection(value: string): Promise<Nft | null> {
     website: /^https:\/\//.test(c.project_url ?? "") ? c.project_url : null, twitter: c.twitter_username || null };
 }
 
-const handleOf = (url: string) => /(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})/i.exec(url)?.[1] ?? null;
+const handleOf = (url: string) => {
+  const h = /^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(url.trim())?.[1] ?? null;
+  return h && !/^(i|home|search|explore|notifications|messages|settings|compose|login|signup|share|intent|hashtag|lists|bookmarks|communities|jobs|premium|about|tos|privacy)$/i.test(h) ? h : null;
+};
 
 /** Everything public about a name, ticker, address or X handle; whatever fails is left out. */
 export async function gather(t: Target): Promise<Facts> {
