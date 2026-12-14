@@ -276,6 +276,7 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promi
   }
   bal.delete(ZERO);
   bal.delete(DEAD);
+  if ([...bal.values()].some((b) => b < 0n)) { v.holdersSkipped = "older than the scan"; return; }
   const supply = [...bal.values()].reduce((s, b) => (b > 0n ? s + b : s), 0n);
   if (supply === 0n) { v.why.push("no supply held"); return; }
   const ranked = [...bal].filter(([, b]) => b > 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
