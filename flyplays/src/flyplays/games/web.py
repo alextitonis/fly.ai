@@ -196,6 +196,8 @@ class PixelGame(WebGame):
         self.start_keys = start_keys
         self.refractory = refractory
         self.grid = grid
+        self._blob_prev: dict = {}
+        self._blob_next = 0
         if viewport:
             self.viewport = {"width": viewport[0], "height": viewport[1]}
 
@@ -205,6 +207,8 @@ class PixelGame(WebGame):
             self.page.keyboard.press(k)
         self.keys = Keys(self.page, self.keymap, self.refractory)
         self.prev = None
+        self._blob_prev = {}
+        self._blob_next = 0
         self.t = 0.0
         self.dt = 0.02
         self.img = self.screenshot()
@@ -220,27 +224,49 @@ class PixelGame(WebGame):
     def _blobs(self, mask: np.ndarray, kind: str):
         from scipy import ndimage
         lab, n = ndimage.label(mask)
-        if not n:
-            return []
         g = self.grid
         H, W = mask.shape
         px, py = self.player[0] * W, self.player[1] * H
+        found = []
+        if n:
+            for sl in ndimage.find_objects(lab):
+                ys, xs = sl
+                h, w = ys.stop - ys.start, xs.stop - xs.start
+                if h * w < 2:
+                    continue
+                cx, cy = (xs.start + xs.stop) / 2, (ys.start + ys.stop) / 2
+                if self.facing == "right":             # side view: ahead = right of the player, up = the fly's left
+                    dx, ahead = cy - py, cx - px
+                else:                                  # top-down: ahead = up the screen
+                    dx, ahead = cx - px, py - cy
+                if abs(np.arctan2(dx, ahead)) > np.radians(165):
+                    continue                           # the blind spot straight behind
+                thing = self.thing_at(dx * g, ahead * g, max(h, w) * g / 2, kind)
+                found.append((cx, cy, thing))
+        found = sorted(found, key=lambda f: -f[2].size)[:8]
+        prev = self._blob_prev.get(kind, [])
+        pairs = sorted(((cx - pcx) ** 2 + (cy - pcy) ** 2, i, j)
+                       for i, (cx, cy, _) in enumerate(found)
+                       for j, (pcx, pcy, _) in enumerate(prev))
+        keys: dict[int, object] = {}
+        used = set()
+        for dist2, i, j in pairs:
+            if dist2 > 12.0 ** 2:
+                break
+            if i not in keys and j not in used:
+                keys[i] = prev[j][2]
+                used.add(j)
         out = []
-        for i, sl in enumerate(ndimage.find_objects(lab)):
-            ys, xs = sl
-            h, w = ys.stop - ys.start, xs.stop - xs.start
-            if h * w < 2:
-                continue
-            cx, cy = (xs.start + xs.stop) / 2, (ys.start + ys.stop) / 2
-            if self.facing == "right":                 # side view: ahead = right of the player, up = the fly's left
-                dx, ahead = cy - py, cx - px
-            else:                                      # top-down: ahead = up the screen
-                dx, ahead = cx - px, py - cy
-            if abs(np.arctan2(dx, ahead)) > np.radians(165):
-                continue                               # the blind spot straight behind
-            # a stable key: the nearest blob of the same kind in the last frame (coarse grid cell)
-            out.append(self.thing_at(dx * g, ahead * g, max(h, w) * g / 2, kind, key=(kind, int(cx) // 6, int(cy) // 6)))
-        return sorted(out, key=lambda t: -t.size)[:8]
+        current = []
+        for i, (cx, cy, thing) in enumerate(found):
+            if i not in keys:
+                keys[i] = (kind, self._blob_next)
+                self._blob_next += 1
+            thing.key = keys[i]
+            out.append(thing)
+            current.append((cx, cy, keys[i]))
+        self._blob_prev[kind] = current
+        return out
 
     def sense(self):
         g = self.grid
