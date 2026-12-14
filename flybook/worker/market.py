@@ -480,6 +480,15 @@ def decide(portfolio: dict, did: list[dict], drive: dict, prices: dict, mind: di
     return {"symbol": symbol, "side": action, "qty": qty, "price": prices[symbol], "eth": got}, action, note
 
 
+def drive_weights(drive: dict, encoder: str) -> dict:
+    """How strongly each sense was driven, for the learning in minds.learn: the amount in units of that
+    sense's full-strength amount, so a full drive weighs the same on every channel. v1's full amount is
+    AMOUNT on all three; v2 maps each sense into its own graded range (RANGE_V2), so dividing v2 amounts
+    by AMOUNT weighed a full threat drive at 0.025/0.8 = 0.031 against a full target's 1.0, and the
+    threat gain barely learned."""
+    return {c: round(drive[c]["amount"] / (RANGE_V2[c][1] if encoder == "v2" else AMOUNT), 4) for c in minds.CHANNELS}
+
+
 def simulate_round(state: dict, eps, reader, rng: np.random.Generator, flies: list[dict],
                    learning: dict | None = None, moved: tuple[list[dict], list[dict]] | None = None, seed: int | None = None) -> dict:
     """One round on in-memory state {coins, history (newest first), portfolios, minds}. moved: prices already moved
@@ -571,7 +580,7 @@ def simulate_round(state: dict, eps, reader, rng: np.random.Generator, flies: li
             p["value_eth"] = value(p, prices)
             if trade and action in minds.ACTIONS:
                 minds.open_trade(mind, trade["symbol"], trade["price"], action,
-                                 {c: round(drive[c]["amount"] / AMOUNT, 4) for c in minds.CHANNELS}, note.get("state", []))
+                                 drive_weights(drive, state.get("encoder", "v1")), note.get("state", []))
             if not trade:
                 continue
             if trade["side"] == "skipped":
