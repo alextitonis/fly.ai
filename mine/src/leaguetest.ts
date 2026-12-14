@@ -51,7 +51,9 @@ await put(`vault:${V1}`, { holder: W1, flies: [7], curve: at((i) => i * 0.05) })
 await put(`vault:p_bullas:${V2}`, { holder: W2, flies: [3], curve: at((i) => i * 0.02) });  // a partner wallet
 await put(`vault:${V3}`, { holder: team, flies: [9], curve: at((i) => i) });                 // team: out
 await put(`vault:solana:${V4}`, { holder: W1, flies: [7], curve: at((i) => i) });            // not a league book
-const week = await L1.close();
+const closes = await Promise.all([L1.close(), L1.close()]);   // two ticks racing: one closes, the other stands down
+const week = closes.find((c) => c !== null) ?? null;
+check("racing closes: exactly one closes the week", closes.filter((c) => c !== null).length === 1);
 check("the week closed with 2 wallets (team and non-league books out)", !!week && week.entries === 2, JSON.stringify(week?.brackets));
 const buzz = week!.brackets.buzz;
 check("W1 then the partner NFT's owner, in the $50-250 bracket", buzz[0]?.holder === W1 && buzz[1]?.holder === W2 && buzz[1].book === "p_bullas", JSON.stringify(buzz));
