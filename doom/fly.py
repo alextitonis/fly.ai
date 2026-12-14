@@ -100,7 +100,7 @@ class Fly:
         d = {k: 0.0 for k in self.drive_in}
         seen = {}
         for t in things:
-            left = min(1.0, max(0.0, 0.5 - t.bearing / p["spread"]))   # share going to the left eye
+            left = min(1.0, max(0.0, 0.5 - t.bearing / (2 * p["spread"])))   # share going to the left eye
             growth = max(0.0, t.size - self.prev_size.get(t.key, t.size))
             seen[t.key] = t.size
             for s, share in (("L", left), ("R", 1 - left)):
