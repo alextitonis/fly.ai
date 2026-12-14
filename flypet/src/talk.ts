@@ -6,7 +6,7 @@
 //   - the alpha calls (the Discord bot's, discord/src/alpha.ts), each with Watch, Chart and Copy
 // with quick buttons (What are you doing? / Need anything? / Watch a token / Pause-Resume) and the box to type in.
 import { t, type Key } from "./i18n.ts";
-import { addWatch, applySettingsCard, watchMax } from "./logic.ts";
+import { addWatch, applySettingsCard, makeSerial, watchMax } from "./logic.ts";
 import {
   alphaCalls, chatAnswer, chatRead, chatSend, chatWatch, flyFeed, notes, prefs, saveSettings, SignedOut,
   type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type LogRow,
@@ -190,6 +190,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
     }
     return out.slice(0, 8);
   }
+  const answerInTurn = makeSerial();   // card answers, one at a time (see answer())
   function cardView(m: ChatMsg) {
     const c = m.card!, moneyMove = c.kind === "withdraw" || c.kind === "move";
     const body = c.kind === "settings" ? [el("b", {}, c.summary), el("ul", {}, ...diff(c.before, c.after).map((l) => el("li", {}, l)))]
@@ -203,18 +204,20 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
         ? el("div", { class: "tk-actions" }, el("span", { class: "tk-mute" }, t("p.onSite")),
           el("button", { class: "tk-btn sm", type: "button", onclick: () => void open(sitePage()) }, t("p.openSite")))
         : el("div", { class: "tk-actions" },
-          el("button", { class: "tk-btn sm", type: "button", onclick: () => void answer(m, true) }, t("p.approve")),
-          el("button", { class: "tk-btn sm plain", type: "button", onclick: () => void answer(m, false) }, t("p.decline")))
+          el("button", { class: "tk-btn sm", type: "button", onclick: () => void answerInTurn(() => answer(m, true)) }, t("p.approve")),
+          el("button", { class: "tk-btn sm plain", type: "button", onclick: () => void answerInTurn(() => answer(m, false)) }, t("p.decline")))
       : null;
     const desk = m.desk ? el("span", { class: `tk-mute ${m.desk.verdict === "pass" ? "tk-up" : m.desk.verdict === "fail" ? "tk-down" : ""}` },
       m.desk.pending ? t("p.deskPending") : `${t("p.desk")} ${m.desk.text ?? ""}`) : null;
     return el("div", { class: `tk-card${moneyMove ? " money" : ""}` }, ...body, actions, status, desk);
   }
 
-  /** approve or decline a card: settings and watch lists through the pet's token; nothing here moves money */
+  /** approve or decline a card: settings and watch lists through the pet's token; nothing here moves money.
+   * Answers run one at a time (answerInTurn): each reads the latest settings and saves them back whole, so two
+    * in flight together would read the same settings and the second save would undo the first card's change. */
   async function answer(m: ChatMsg, ok: boolean) {
     const id = prefs().fly;
-    if (id == null || !m.card) return;
+    if (id == null || !m.card || m.status !== "pending") return;   // a second click queued behind the first finds the card settled
     const mark = (status: string) => { m.status = status; if (status === "approved" && m.card?.kind === "watch") m.desk = { pending: true }; render(); };
     const tell = (status: string) => (m.local ? Promise.resolve() : chatAnswer(id, m.id, status).catch(() => {}));
     try {
