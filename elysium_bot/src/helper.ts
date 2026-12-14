@@ -214,7 +214,8 @@ export class Chain {
     const { wallet, account } = this.need();
     const { request } = await this.pub.simulateContract({ address: helper, abi: HELPER_ABI, functionName, args, account });
     const hash = await wallet.writeContract(request as any);
-    await this.pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
+    const rc = await this.pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
+    if (rc.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
     return hash;
   }
 }
