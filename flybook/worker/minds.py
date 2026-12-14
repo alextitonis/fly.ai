@@ -251,9 +251,11 @@ def child(child_id: str, a: dict | None, b: dict | None, rng: random.Random) -> 
     symbols = sorted({s for m in parents for s in m.get("tubes", {})})
     out["tubes"] = avg(lambda m: m.get("tubes", {}), symbols, pull)
     share = 0.25 if style == "partial" else 1.0
-    memories = []
+    per_parent = []
     for m in parents:
         mem = m.get("memory", [])
-        memories += rng.sample(mem, int(len(mem) * share)) if share < 1 else list(mem)
+        per_parent.append(rng.sample(mem, int(len(mem) * share)) if share < 1 else list(mem))
+    memories = [mem[i] for i in range(max((len(mem) for mem in per_parent), default=0))
+                for mem in per_parent if i < len(mem)]
     out["memory"] = memories[-int(out["traits"]["memory_size"]):]
     return out
