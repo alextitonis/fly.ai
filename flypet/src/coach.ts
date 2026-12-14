@@ -303,13 +303,15 @@ export function setupCoach(hooks: CoachHooks): Coach {
   }
 
   // ---- asking by voice (2026-12-10): press once, speak; it stops when you go quiet (or press again) ------------------
-  let rec: Recording | null = null;
+  let rec: Recording | null = null, recOpening = false;
   async function voice() {
     if (rec) { rec.stop(); return; }
-    if (inFlight) return;
+    if (inFlight || recOpening) return;
     stopSpeaking();
+    recOpening = true;
     try { rec = await recordQuestion(); }
     catch (e) { console.error("coach mic:", e); hooks.say(t("c.micDenied")); return; }
+    finally { recOpening = false; }
     hooks.say(t("c.listening"));
     try {
       const clip = await rec.done;
