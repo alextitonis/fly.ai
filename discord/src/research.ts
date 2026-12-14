@@ -2,7 +2,7 @@
 // facts and fixed rules, no model. A name, ticker or contract is looked up on DexScreener and goes through the feed's scam
 // filter (screen.ts); an X account is read from FxTwitter. A website is never fetched here: the bot would be reaching for any
 // address a stranger gives it, so sites go to the Fly Scan worker (commands/research.ts).
-import { contractCheck, holderCheck, screen, type Verdict } from "./screen.ts";
+import { contractCheck, holderCheck, holderChains, screen, type Verdict } from "./screen.ts";
 import { codeOf, coinOf, domainAgeDays, flow, hostOf, launchesBy, oursOn, poolsOf, priceHistory, promoOf, tokenInfo, websiteOf,
   type Code, type Coin, type Flow, type Launches, type Ours, type Pool, type PriceHistory, type Promo, type TokenInfo } from "./sources.ts";
 
@@ -188,8 +188,9 @@ export async function gather(t: Target): Promise<Facts> {
     }
     facts.verdict = v;
     // bundling even when the filter stopped at the pool or the contract, on a copy: the filter's cached verdict stays as it is
-    if (v && p.chainId === "robinhood" && v.holders == null && v.holdersSkipped !== "too busy to read" && !v.failed) {
-      const h = await holderCheck(p.baseToken.address, p.pairCreatedAt ?? Infinity);
+    // (Base, BNB Chain and Arbitrum too since 12-14, through their free public RPCs, for a token asked about)
+    if (v && key !== undefined && holderChains.includes(key) && v.cluster == null && v.holdersSkipped !== "too busy to read" && !v.failed) {
+      const h = await holderCheck(p.baseToken.address, p.pairCreatedAt ?? Infinity, key);
       facts.verdict = { ...v, why: [...v.why, ...h.why], ok: v.ok && !h.why.length,
         ...(h.holders != null ? { holders: h.holders } : {}), ...(h.top10 != null ? { top10: h.top10 } : {}),
         ...(h.cluster != null ? { cluster: h.cluster } : {}), holdersSkipped: h.holdersSkipped ?? "" };
@@ -247,8 +248,8 @@ export function bundle(f: Facts): { level: "bad" | "some" | "clean" | "unknown";
     if (v.cluster > 0.05) return { level: "some", line: `🟡 Some grouped wallets, holding ${pct(v.cluster)}${top}` };
     return { level: "clean", line: `🟢 Clean: no real wallet group among the top 25${top}` };
   }
-  if (chain === "robinhood") return { level: "unknown", line: `⚪ Not checked: ${v?.holdersSkipped ?? "the checks couldn't finish"}${top}` };
-  return { level: "unknown", line: `⚪ Bundling can only be read on Robinhood Chain for now${top}` };
+  if (["robinhood", "base", "bsc", "arbitrum"].includes(String(chain))) return { level: "unknown", line: `⚪ Not checked: ${v?.holdersSkipped ?? "the checks couldn't finish"}${top}` };
+  return { level: "unknown", line: `⚪ Bundling isn't read on ${chain} yet${top}` };
 }
 
 /** notes: shown on the card but don't lower the level (11-12, the user chose to loosen the pool-age rule so more tokens can
@@ -316,7 +317,7 @@ export function grade(f: Facts, now = Date.now()): Grade {
     const b = bundle(f);
     if (b?.level === "some") careful.push("Some of the top wallets look grouped");
     if (b?.level === "clean") good.push("No wallet group found among the top holders");
-    if (b?.level === "unknown" && f.token.chain === "robinhood") careful.push("Whether it's bundled couldn't be checked");
+    if (b?.level === "unknown" && ["robinhood", "base", "bsc", "arbitrum"].includes(f.token.chain)) careful.push("Whether it's bundled couldn't be checked");
     if (f.token.ageH != null && f.token.ageH < 7 * 24) notes.push(`The pool is only ${f.token.ageH < 48 ? `${Math.round(f.token.ageH)} hours` : `${Math.round(f.token.ageH / 24)} days`} old`);
     if ((f.copies ?? 0) >= 2) careful.push(`${f.copies} other tokens use this name. Match the contract before buying`);
     if (!f.links?.length) careful.push("It lists no website or socials");

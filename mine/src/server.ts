@@ -87,6 +87,7 @@ import { createGta, gtaConfig, marketPrices, robinhoodChain } from "./gta.ts";
 import { createTradeboard } from "./tradeboard.ts";
 import { createFeedrop, feedropConfig } from "./feedrop.ts";
 import { createScan, scanConfig, FLYAI as SCAN_FLYAI } from "./scan.ts";
+import { createResearch, researchConfig } from "./research.ts";
 import { createLaunchpad, launchpadChain } from "./launchpad.ts";
 import { createLaunchLogo, pinataPin } from "./launchlogo.ts";
 import { createRace } from "./race.ts";
@@ -4348,6 +4349,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && (p === "/api/scan" || p.startsWith("/api/scan/"))) {
     if (await scan.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && p.startsWith("/api/research/")) {
+    if (await research.route(req, res, url)) return;
+  }
   if (req.method === "POST" && p === "/api/launchpad/logo") {
     if (!launchpad) return send(res, 404, { error: "the launchpad isn't live yet" });
     if (await launchLogo.route(req, res, url)) return;
@@ -4794,6 +4798,8 @@ const scan = createScan({
   holdings: async (w) => (await scanChain.holdings([w]))[0] ?? 0n,
   flyaiPrice: () => process.env.FLYAI_USD_PRICE ? Promise.resolve(Number(process.env.FLYAI_USD_PRICE)) : scanPrices.usd(SCAN_FLYAI),
 });
+// research jobs for partner apps (src/research.ts): the Discord bot runs !research's checks on them
+const research = createResearch({ pg, cfg: researchConfig(process.env), partners: scanCfg.partners, HttpError, send, readJson });
 // the Fly Desk chat (src/deskchat.ts): holders' messages with their weight; the desk replies with its rug checks
 const deskChat = createDeskChat({
   pg, staking: [STAKING.contract, ...lockList(STAKING.locks)], HttpError, send, readJson, sessionWallet: sessionAddress,

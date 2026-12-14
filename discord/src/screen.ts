@@ -28,6 +28,17 @@ const MAX_WINDOWS = 4;                                      // ~46 days back; an
 const ASKED_WINDOWS = 12;                                   // someone asked about this one token (research): the chain's whole life
 const MAX_LOGS = 60_000;                                    // the RPC returns at most 10k logs a call: windows are split
 const RPC_GAP_MS = 350;                                     // the public RPC answers 429 to bursts
+// Asked about one token (research): its holders on other chains too (2026-12-14, the user: bundle checks beyond Robinhood).
+// Free public RPCs, each with its own range limit (measured 12-14): Base and BNB cap the blocks per call, Arbitrum's own
+// RPC caps the logs per answer (10k: such a window is read in halves). `asked` windows: the history read at most.
+type HolderChain = { rpc: string; window: number; blockMs: number; asked: number };
+const HOLDER_CHAINS: Record<string, HolderChain> = {
+  "": { rpc: RPC, window: WINDOW, blockMs: 100, asked: ASKED_WINDOWS },
+  base: { rpc: process.env.BASE_LOGS_RPC ?? "https://base-rpc.publicnode.com", window: 50_000, blockMs: 2_000, asked: 52 },      // ~60 days
+  bsc: { rpc: process.env.BSC_LOGS_RPC ?? "https://bsc-rpc.publicnode.com", window: 10_000, blockMs: 750, asked: 160 },          // ~14 days
+  arbitrum: { rpc: process.env.ARB_LOGS_RPC ?? "https://arb1.arbitrum.io/rpc", window: 2_500_000, blockMs: 250, asked: 9 },       // ~60 days
+};
+export const holderChains = Object.keys(HOLDER_CHAINS);
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ZERO = "0x0000000000000000000000000000000000000000", DEAD = "0x000000000000000000000000000000000000dead";
 // (ethereum and solana: only !research asks for them, the feed follows wallets that trade the other four)
@@ -204,25 +215,25 @@ export async function contractCheck(ca: string, chainKey = ""): Promise<Verdict>
 
 type Log = { blockNumber: string; topics: string[]; data: string };
 
-let rpcQueue: Promise<unknown> = Promise.resolve();
+const rpcQueues = new Map<string, Promise<unknown>>();
 
-/** One RPC request at a time, RPC_GAP_MS apart; a 429 waits and tries again (3 times). */
-function rpc<T>(body: unknown): Promise<T> {
-  const run = rpcQueue.then(async () => {
+/** One RPC request at a time per endpoint, RPC_GAP_MS apart; a 429 waits and tries again (3 times). */
+function rpc<T>(body: unknown, url = RPC): Promise<T> {
+  const run = (rpcQueues.get(url) ?? Promise.resolve()).then(async () => {
     for (let attempt = 0; ; attempt++) {
       await new Promise((r) => setTimeout(r, RPC_GAP_MS * (attempt ? 2 ** (attempt + 2) : 1)));
-      const res = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
       if (res.status === 429 && attempt < 3) continue;
       if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
       return (await res.json()) as T;
     }
   });
-  rpcQueue = run.catch(() => {});
+  rpcQueues.set(url, run.catch(() => {}));
   return run;
 }
 
-export async function call<T>(method: string, params: unknown[]): Promise<T> {
-  const r = await rpc<{ result?: T; error?: { message: string } }>({ jsonrpc: "2.0", id: 1, method, params });
+export async function call<T>(method: string, params: unknown[], url = RPC): Promise<T> {
+  const r = await rpc<{ result?: T; error?: { message: string } }>({ jsonrpc: "2.0", id: 1, method, params }, url);
   if (r.error) throw new Error(`${method}: ${r.error.message}`);
   return r.result as T;
 }
@@ -230,15 +241,16 @@ export async function call<T>(method: string, params: unknown[]): Promise<T> {
 const hex = (n: number) => "0x" + n.toString(16);
 const addr = (topic: string) => "0x" + topic.slice(26).toLowerCase();
 
-async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promise<void> {
-  // every Transfer since the pool (or MAX_WINDOWS back), oldest window last
-  const head = parseInt(await call<string>("eth_blockNumber", []), 16);
+async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: HolderChain = HOLDER_CHAINS[""]!): Promise<void> {
+  // every Transfer since the pool (or `windows` back), oldest window last
+  const WINDOW = ch.window, url = ch.rpc;
+  const head = parseInt(await call<string>("eth_blockNumber", [], url), 16);
   const logs: Log[] = [];
   let complete = false;
   // a range with more than the RPC's 10k logs is read in halves
   const read = async (from: number, to: number): Promise<Log[] | null> => {
     try {
-      return await call<Log[]>("eth_getLogs", [{ address: v.ca, topics: [TRANSFER], fromBlock: hex(from), toBlock: hex(to) }]);
+      return await call<Log[]>("eth_getLogs", [{ address: v.ca, topics: [TRANSFER], fromBlock: hex(from), toBlock: hex(to) }], url);
     } catch (err) {
       if (!/exceeds limit|too many/i.test((err as Error).message) || to - from < 1000) throw err;
       const mid = Math.floor((from + to) / 2);
@@ -256,7 +268,9 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promi
     // the token's mint (a transfer from 0x0) in this window means the history is whole
     if (got.some((l) => addr(l.topics[1]!) === ZERO) || from === 0) { complete = true; break; }
     // no pool before this window's start: nothing older matters for a token this young
-    if (Number.isFinite(bornMs) && Date.now() - bornMs < (i + 1) * WINDOW * 100) { complete = got.length > 0; break; }
+    // (Robinhood only: there a launch mints with its pool. Elsewhere a token is often far older than its newest pool, so
+    // only its mint makes the history whole: 12-14, EURC's new Arbitrum pool read as "2 holders")
+    if (ch.rpc === RPC && Number.isFinite(bornMs) && Date.now() - bornMs < (i + 1) * WINDOW * ch.blockMs) { complete = got.length > 0; break; }
   }
   if (!complete) { v.holdersSkipped = "older than the scan"; return; }
 
@@ -285,7 +299,7 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promi
   const top = ranked.slice(0, TOP_CHECKED + 10);
   const isContract = new Set<string>();
   for (let i = 0; i < top.length; i += 10) {   // small batches: the public RPC counts each call in a batch
-    const codes = await rpc<{ id: number; result?: string }[]>(top.slice(i, i + 10).map(([a], j) => ({ jsonrpc: "2.0", id: i + j, method: "eth_getCode", params: [a, "latest"] })));
+    const codes = await rpc<{ id: number; result?: string }[]>(top.slice(i, i + 10).map(([a], j) => ({ jsonrpc: "2.0", id: i + j, method: "eth_getCode", params: [a, "latest"] })), url);
     for (const c of codes) if (c.result && c.result !== "0x") isContract.add(top[c.id]![0]);
   }
   const wallets = top.filter(([a]) => !isContract.has(a)).slice(0, TOP_CHECKED);
@@ -304,7 +318,7 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promi
   const probed = new Set(top.map(([a]) => a));
   const extra = [...fedBy].filter(([s, to]) => !probed.has(s) && [...to].filter((a) => topSet.has(a) && a !== s).length >= MIN_GROUP).map(([s]) => s);
   for (let i = 0; i < extra.length; i += 10) {
-    const codes = await rpc<{ id: number; result?: string }[]>(extra.slice(i, i + 10).map((a, j) => ({ jsonrpc: "2.0", id: i + j, method: "eth_getCode", params: [a, "latest"] })));
+    const codes = await rpc<{ id: number; result?: string }[]>(extra.slice(i, i + 10).map((a, j) => ({ jsonrpc: "2.0", id: i + j, method: "eth_getCode", params: [a, "latest"] })), url);
     for (const c of codes) if (c.result && c.result !== "0x") isContract.add(extra[c.id]!);
   }
   for (const [sender, to] of fedBy) {
@@ -321,13 +335,17 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS): Promi
  *  about bundling). Its own findings go in `why`. */
 const checked = new Map<string, { at: number; v: Verdict }>();   // a token's whole history takes a minute: asked again, the same answer
 
-export async function holderCheck(ca: string, bornMs = Infinity): Promise<Verdict> {
-  const hit = checked.get(ca.toLowerCase());
+export async function holderCheck(ca: string, bornMs = Infinity, chainKey = ""): Promise<Verdict> {
+  const ch = HOLDER_CHAINS[chainKey];
+  const v0 = empty(ca, chainKey);
+  if (!ch) { v0.holdersSkipped = "bundling isn't read on this chain"; return v0; }
+  const key = `${chainKey}:${ca.toLowerCase()}`;
+  const hit = checked.get(key);
   if (hit && Date.now() - hit.at < VERDICT_MS) return hit.v;
   if (checked.size > 200) checked.clear();
-  const v = empty(ca, "");
-  await holders(v, bornMs, ASKED_WINDOWS).catch((err) => { v.holdersSkipped = `couldn't read it (${(err as Error).message.slice(0, 40)})`; });
-  if (!v.holdersSkipped?.startsWith("couldn't")) checked.set(ca.toLowerCase(), { at: Date.now(), v });
+  const v = v0;
+  await holders(v, bornMs, ch.asked, ch).catch((err) => { v.holdersSkipped = `couldn't read it (${(err as Error).message.slice(0, 40)})`; });
+  if (!v.holdersSkipped?.startsWith("couldn't")) checked.set(key, { at: Date.now(), v });
   return v;
 }
 

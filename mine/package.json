@@ -49,6 +49,7 @@
     "test:coach": "node --disable-warning=ExperimentalWarning src/coachpasstest.ts",
     "test:feedrop": "node --disable-warning=ExperimentalWarning src/feedroptest.ts",
     "test:scan": "node --disable-warning=ExperimentalWarning src/scantest.ts",
+    "test:research": "node --disable-warning=ExperimentalWarning src/researchtest.ts",
     "test:deskchat": "node --disable-warning=ExperimentalWarning src/deskchattest.ts",
     "test:pet": "node --disable-warning=ExperimentalWarning src/pettest.ts",
     "test:expeditions": "node --disable-warning=ExperimentalWarning src/expeditionstest.ts",
