@@ -204,3 +204,157 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_pixel_blob_keeps_its_key_while_it_moves_and_grows():
+    from flyplays.games.web import PixelGame
+
+    game = PixelGame("https://example.com/game", {"left": "ArrowLeft"},
+                     player=(0.5, 0.85), facing="up")
+
+    def mask(rects):
+        m = np.zeros((100, 160), bool)
+        for y0, y1, x0, x1 in rects:
+            m[y0:y1, x0:x1] = True
+        return m
+
+    first = game._blobs(mask([(40, 48, 53, 58)]), "creature")
+    second = game._blobs(mask([(38, 50, 57, 64)]), "creature")
+    assert second[0].size > first[0].size
+    assert second[0].key == first[0].key
+
+    pair = game._blobs(mask([(20, 21, 50, 54), (23, 24, 50, 54)]), "creature")
+    assert len({t.key for t in pair}) == 2
+
+    far = game._blobs(mask([(40, 48, 130, 135)]), "creature")
+    assert far[0].key not in {t.key for t in pair}
+
+
+def test_moving_target_colour_is_not_also_a_creature():
+    from flyplays.games.web import PixelGame
+
+    game = PixelGame("https://example.com/game", keys={"left": "ArrowLeft"},
+                     player=(0.5, 0.85), facing="up", target_color="#ff3030")
+    game.prev = None
+    yy, xx = np.mgrid[:480, :640]
+    for cy, r in ((240, 20), (260, 28), (285, 40)):
+        img = np.full((480, 640, 3), 240, np.uint8)
+        img[(xx - 320) ** 2 + (yy - cy) ** 2 <= r * r] = (255, 48, 48)
+        img[(xx - 500) ** 2 + (yy - cy) ** 2 <= (r // 2) ** 2] = (30, 30, 30)
+        game.img = img
+        things = game.sense()
+        assert [t.kind for t in things].count("target") == 1
+        if cy > 240:
+            creatures = [t for t in things if t.kind == "creature"]
+            assert creatures and all(t.bearing > 0.2 for t in creatures)
+
+
+def test_pixel_players_own_sprite_is_not_a_thing():
+    from flyplays.games.web import PixelGame
+
+    def frame(discs):
+        img = np.full((480, 640, 3), 240, np.uint8)
+        yy, xx = np.mgrid[:480, :640]
+        for cx, cy in discs:
+            img[(xx - cx) ** 2 + (yy - cy) ** 2 <= 18 ** 2] = (30, 30, 30)
+        return img
+
+    game = PixelGame("https://example.com/game", {"left": "ArrowLeft"}, player=(0.5, 0.85), facing="up")
+    game.prev = None
+    game.img = frame([(320, 408)])
+    assert game.sense() == []
+    game.img = frame([(320, 392)])
+    assert game.sense() == []
+    game.img = frame([(320, 392), (160, 160)])
+    things = game.sense()
+    assert [t.kind for t in things] == ["creature"] and things[0].bearing < 0
+
+    coloured = PixelGame("https://example.com/game", {"left": "ArrowLeft"}, player=(0.5, 0.85),
+                         facing="up", target_color="#1e1e1e")
+    coloured.prev = None
+    coloured.img = frame([(320, 408)])
+    assert coloured.sense() == []
+
+
+def test_web_advance_keeps_the_fractional_millisecond():
+    # The page clock takes whole milliseconds, but a brain step need not be a
+    # whole number of them: rounding each step on its own ran a dt=1/60 game
+    # 2% fast (17 ms a step, 1020 ms of page time per second of brain time)
+    # and a dt=1/70 game 2% slow, and a sub-millisecond step never advanced
+    # the page at all. The fraction carries into the next step instead, so
+    # page time and brain time stay together. No browser needed.
+    from flyplays.games.web import WebGame
+
+    class FakeClock:
+        def __init__(self):
+            self.ms = []
+
+        def run_for(self, ms):
+            self.ms.append(ms)
+
+    class FakePage:
+        def __init__(self):
+            self.clock = FakeClock()
+            self.anim = []
+
+        def evaluate(self, js, arg=None):
+            self.anim.append(arg)
+
+    for dt, steps in ((1 / 60, 60), (1 / 70, 70), (0.0004, 2500)):
+        game = WebGame()
+        game.page = FakePage()
+        for _ in range(steps):
+            game.advance(dt)
+        assert abs(sum(game.page.clock.ms) - 1000) <= 1   # within the carried fraction
+        assert game.page.anim == game.page.clock.ms
+
+
+def test_web_route_cache_does_not_keep_an_error_response():
+    # The file cache is shared by every web game in the process, so caching
+    # an error poisoned it for good: one transient 503 on the warm-up load
+    # was replayed on every later load and seed, and the game never loaded
+    # again (a generic page still reports score = seconds survived). Only a
+    # successful GET is kept; an error is fetched again next time.
+    from flyplays.games.web import WebGame
+
+    class Response:
+        def __init__(self, status, body):
+            self.status, self.headers, self._body = status, {}, body
+
+        def body(self):
+            return self._body
+
+    class Request:
+        method, headers = "GET", {}
+
+        def __init__(self, url):
+            self.url = url
+
+    class Route:
+        answers = [(503, b"try again"), (200, b"the game"), (200, b"newer")]
+
+        def __init__(self, request):
+            self.request, self.fulfilled = request, None
+
+        def fetch(self):
+            return Response(*Route.answers.pop(0))
+
+        def fulfill(self, status, headers, body):
+            self.fulfilled = (status, body)
+
+        def abort(self):
+            self.fulfilled = b"aborted"
+
+    game = WebGame()
+    game.url = "https://example.com/game"
+    saved = WebGame._cache
+    WebGame._cache = {}
+    try:
+        bodies = []
+        for _ in range(3):
+            route = Route(Request("https://example.com/app.js"))
+            game._route(route)
+            bodies.append(route.fulfilled)
+        assert bodies == [(503, b"try again"), (200, b"the game"), (200, b"the game")]
+    finally:
+        WebGame._cache = saved
