@@ -134,6 +134,11 @@ export function addWatch(watch: string[] | undefined, token: string, max: number
   return [...(watch ?? []), lower];
 }
 
+export function hasPendingWatch(msgs: { status: string | null; card: { kind: string; token?: string } | null }[], token: string): boolean {
+  const lower = token.toLowerCase();
+  return msgs.some((m) => m.status === "pending" && m.card?.kind === "watch" && m.card.token?.toLowerCase() === lower);
+}
+
 // ---- which flies to follow (settings.ts) --------------------------------------------------------
 /** the saved choice after ticking or unticking one fly: null = all of the wallet's flies.
  * A saved choice can name a fly the wallet no longer has (sold, moved): that stale id must not

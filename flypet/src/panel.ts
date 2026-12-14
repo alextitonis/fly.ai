@@ -5,7 +5,7 @@
 //   2. pick: one of the wallet's flies or partner NFTs (the fly chat's inbox), the one that lives on the desktop
 //   3. the fly: its log, a chat (cards approved here: settings and watch lists only; money moves open the site), the alpha calls
 import { t, type Key } from "./i18n.ts";
-import { addWatch, applySettingsCard, claimRetry, watchMax } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetry, hasPendingWatch, watchMax } from "./logic.ts";
 import {
   alphaCalls, applyLang, chatAnswer, coachForget, coachMemForget, coachMemory, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
   setPrefs, signedIn, SignedOut, type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type InboxRow, type Who,
@@ -395,6 +395,7 @@ async function answer(m: ChatMsg, ok: boolean) {
 function watchCard(token: string) {
   const w: string[] = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase());
   if (w.includes(token.toLowerCase())) { $("chatNote").textContent = t("p.already"); return; }
+  if (hasPendingWatch(msgs, token)) { $("chatNote").textContent = t("p.already"); return; }
   const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
   if (w.length >= max) { $("chatNote").textContent = t("p.full", { n: max }); return; }
   msgs.push({ id: localId--, at: Date.now(), role: "fly", text: t("p.watchAsk"), card: { kind: "watch", token: token.toLowerCase() },
@@ -433,6 +434,7 @@ async function loadAlpha() {
 function callView(c: AlphaCall) {
   const rh = c.chain === "robinhood" || c.chain === "";
   const watched = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase()).includes(c.ca.toLowerCase());
+  const pending = hasPendingWatch(msgs, c.ca);
   const chart = `https://dexscreener.com/${c.chain || "robinhood"}/${c.ca}`;
   return el("div", { class: "call" },
     el("div", { class: "top" }, c.image ? el("span", { class: "av" }, el("img", { src: c.image, alt: "" })) : el("span", { class: "av" }, "📣"),
@@ -441,7 +443,7 @@ function callView(c: AlphaCall) {
     el("div", { class: "stats" }, el("span", {}, `MC ${k(c.mcap)}`), el("span", {}, `Liq ${k(c.liq)}`), el("span", {}, `Vol ${k(c.vol24)}`)),
     el("span", { class: "ca" }, c.ca),
     el("div", { class: "actions" },
-      rh ? el("button", { class: "small", type: "button", disabled: watched, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch"))
+      rh ? el("button", { class: "small", type: "button", disabled: watched || pending, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch"))
         : el("span", { class: "mute" }, t("p.rhOnly")),
       el("button", { class: "small plain", type: "button", onclick: () => void open(chart) }, t("p.chart")),
       el("button", { class: "small plain", type: "button", onclick: (e: Event) => { void navigator.clipboard.writeText(c.ca); (e.target as HTMLElement).textContent = t("p.copied"); } }, t("p.copy"))));

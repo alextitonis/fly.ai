@@ -6,7 +6,7 @@ import {
   CRUMB_SIZE, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
-import { addWatch, applySettingsCard, claimRetry, toggleFly } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetry, hasPendingWatch, toggleFly } from "./logic.ts";
 import { speakable } from "./voice.ts";
 import type { Names6 } from "./store.ts";
 
@@ -194,6 +194,11 @@ assert.deepEqual(addWatch([A, B], F, 5), [A, B, F]);
 assert.deepEqual(addWatch([A], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 5), [A]);        // already watched: no duplicate
 assert.equal(addWatch([A, B, C, D, E], F, 5), null);                                          // full + a new token: refused, not dropped
 assert.deepEqual(addWatch([A, B, C, D, E], E, 5), [A, B, C, D, E]);                           // full but already watched: fine
+assert.equal(hasPendingWatch([{ status: "pending", card: { kind: "watch", token: A } }], "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), true);
+assert.equal(hasPendingWatch([{ status: "declined", card: { kind: "watch", token: A } }], A), false);
+assert.equal(hasPendingWatch([{ status: "pending", card: { kind: "settings" } }], A), false);
+assert.equal(hasPendingWatch([{ status: "pending", card: { kind: "watch", token: B } }], A), false);
+assert.equal(hasPendingWatch([{ status: "pending", card: null }], A), false);
 
 // ---- which flies to follow (settings.ts toggleFly) ----
 // null = all of the wallet's flies; a saved choice naming a fly the wallet no longer has

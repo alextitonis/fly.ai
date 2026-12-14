@@ -206,11 +206,15 @@ const saveMining = () => {
 mineOn.addEventListener("change", saveMining);
 mineAnyTime.addEventListener("change", saveMining);
 native?.onComputeState(fillMineState);
+let mineLinking = false;
 $("mineLink").addEventListener("click", async () => {
+  if (mineLinking) return;
+  mineLinking = true;
   try {
     const url = await minerLinkUrl();
     if (native) await native.openUrl(url); else window.open(url);
   } catch { $("mineWallet").textContent = t("set.failed"); }
+  finally { mineLinking = false; }
 });
 window.addEventListener("focus", () => { void fillMining(); });   // back from linking in the browser
 
