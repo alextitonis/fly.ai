@@ -51,6 +51,7 @@ export function parseLog(log: Pick<Log, "address" | "topics" | "data" | "blockNu
     else if (w && (c0 === w || c1 === w)) quote = w;
     if (quote === null) return null;
     const token = c0 === quote ? c1 : c0;
+    if (token === ZERO || (w && token === w)) return null;
     const [fee, tickSpacing, hooks] = decodeAbiParameters(
       [{ type: "uint24" }, { type: "int24" }, { type: "address" }, { type: "uint160" }, { type: "int24" }],
       log.data as Hex,
