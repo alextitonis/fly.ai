@@ -39,6 +39,13 @@ def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
     return 1.0 if a_step > b_step else 0.0
 
 
+def rating(fly: dict) -> int:
+    """A fly's Elo, defaulting to the 1000 start only when unrated. 0 and
+    negative ratings are real (the column has no floor), not missing."""
+    elo = fly.get("elo")
+    return 1000 if elo is None else elo
+
+
 def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
     expected = 1 / (1 + 10 ** ((b_elo - a_elo) / 400))
     return round(K * (score - expected))
@@ -46,7 +53,7 @@ def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
 
 def matchmake(flies: list[dict], count: int, rng: np.random.Generator) -> list[tuple[dict, dict]]:
     """Up to `count` pairs of flies with neighbouring ratings, no fly twice."""
-    pool = sorted(flies, key=lambda f: (f.get("elo") or 1000, f["id"]))
+    pool = sorted(flies, key=lambda f: (rating(f), f["id"]))
     used: set[str] = set()
     pairs = []
     for _ in range(count * 4):
@@ -95,7 +102,7 @@ def run_duels(runner: PatchRunner, duels: list[dict], flies: dict[str, dict], se
             ia, ib = 2 * k, 2 * k + 1
             steps = [res["first_hop"][ia], res["first_hop"][ib]]
             score = outcome(d["kind"], *steps)
-            a_elo, b_elo = a.get("elo") or 1000, b.get("elo") or 1000
+            a_elo, b_elo = rating(a), rating(b)
             delta = elo_delta(a_elo, b_elo, score)
             winner = None if score == 0.5 else (a["id"] if score == 1.0 else b["id"])
             out.append({

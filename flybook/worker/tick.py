@@ -721,7 +721,7 @@ def duel_pass(store, runner: PatchRunner, rng, auto: int = 0) -> int:
         for fly, sign in ((a, 1), (b, -1)):
             won = row["winner"] == fly["id"]
             drawn = row["winner"] is None
-            fields = {"elo": (fly.get("elo") or 1000) + sign * row["delta"], "duels": (fly.get("duels") or 0) + 1,
+            fields = {"elo": duel_rules.rating(fly) + sign * row["delta"], "duels": (fly.get("duels") or 0) + 1,
                       "wins": (fly.get("wins") or 0) + won, "losses": (fly.get("losses") or 0) + (not won and not drawn),
                       "draws": (fly.get("draws") or 0) + drawn}
             store.update_fly(fly["id"], fields)
