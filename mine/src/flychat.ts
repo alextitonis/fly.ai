@@ -501,7 +501,7 @@ export function createFlyChat(d: {
     const since = new Date(now() - 86_400_000).toISOString();
     const [last, today, spent, credits, wei] = await Promise.all([
       db.one<{ at: Date }>("select at from mine.fly_chat where wallet = ? and role = 'user' order by id desc limit 1", me),
-      db.one<{ n: number }>("select count(*)::int as n from mine.fly_chat where wallet = ? and role = 'user' and at > ?", me, since),
+      db.one<{ n: number }>("select count(*)::int as n from mine.fly_chat where wallet = ? and role = 'user' and not paid and at > ?", me, since),
       db.one<{ usd: number }>("select coalesce(sum(cost_usd), 0)::float8 as usd from mine.fly_chat where at > ?", since),
       db.one<{ n: number }>("select left_n as n from mine.chat_credits where wallet = ?", me).catch(() => undefined),
       holdingOf(me),
@@ -649,12 +649,14 @@ export function createFlyChat(d: {
       const u = await usage(fly, me, q);
       if (u.wait_s > 0) throw new HttpError(429, `wait ${u.wait_s}s`);
       if (u.left_today <= 0) throw new HttpError(429, `today's ${u.free_per_day} free messages are used: buy a pack to keep chatting`);
+      let paid = false;
       if (u.free_left <= 0) {                          // past the free ones: one message off the packs
         const n = await q.run("update mine.chat_credits set left_n = left_n - 1, updated_at = now() where wallet = ? and left_n > 0", me);
         if (!n) throw new HttpError(429, "buy a pack to keep chatting");
+        paid = true;
       }
-      return q.one<Row>("insert into mine.fly_chat (at, fly_id, wallet, role, text) values (?, ?, ?, 'user', ?) returning *",
-        new Date(now()).toISOString(), fly, me, text);
+      return q.one<Row>("insert into mine.fly_chat (at, fly_id, wallet, role, text, paid) values (?, ?, ?, 'user', ?, ?) returning *",
+        new Date(now()).toISOString(), fly, me, text, paid);
     }, `flychat:${me}`);
     const settings = view.settings ?? (await d.starters()).find((s) => s?.id === "let_it_fly")?.settings ?? null;
     let reply: string, card: Card | null = null, cost = 0;
