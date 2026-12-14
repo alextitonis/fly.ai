@@ -358,3 +358,38 @@ def test_web_route_cache_does_not_keep_an_error_response():
         assert bodies == [(503, b"try again"), (200, b"the game"), (200, b"the game")]
     finally:
         WebGame._cache = saved
+
+
+def test_swapped_act_does_not_rewrite_the_brains_action_counts():
+    # The swapped control in examples/06 crosses left and right inside act()
+    # by mutating the Decision it is handed. The counts in the Result (and
+    # the clip's action glow) are the brain's, so act() gets its own copy:
+    # a brain that said "left" every step must not report a right press.
+    # No brain needed: a fake fly that always says left.
+
+    class FakeFly:
+        dt = 0.02
+
+        def configure(self, **settings):
+            pass
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision(left=True)
+
+    class Swapped(Game):
+        name = "swapped"
+
+        def start(self, seed):
+            pass
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+        def act(self, d):
+            d.left, d.right = d.right, d.left
+
+    r = play(Swapped(), FakeFly(), seconds=0.06)
+    assert r.actions == {"left": 1, "right": 0, "escape": 0}
