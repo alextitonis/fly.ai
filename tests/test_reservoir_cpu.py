@@ -48,6 +48,11 @@ def test_trace_refuses_an_empty_population(make_brain):
         Trace(brain, idx=np.array([], np.int64))
     with pytest.raises(ValueError, match="empty neuron population"):
         Trace(brain, idx=np.zeros(brain.n, bool))
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, types=[])
+    brain.groups["empty"] = np.array([], np.int64)
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, group="empty")
 
 
 def test_trace_batch_mean_and_per_fly(make_brain):
