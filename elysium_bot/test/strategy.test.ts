@@ -55,6 +55,12 @@ test("discovery parses a v4 native-HYPE pool and ignores non-HYPE pairs", () => 
     data: ("0x" + "00".repeat(64)) as `0x${string}`, blockNumber: 1n,
   }, "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234");
   assert.equal(v2, null);
+  const wrapped = parseLog({
+    address: "0x0088bea218c283a939c93d7db8353cd87cdcf647",
+    topics: [TOPICS.v4, pad("0x02"), pad("0x0000000000000000000000000000000000000000"), pad("0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234")] as any,
+    data, blockNumber: 1n,
+  }, "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234");
+  assert.equal(wrapped, null);
 });
 
 test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
