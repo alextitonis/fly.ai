@@ -6,7 +6,7 @@
 //   - the alpha calls (the Discord bot's, discord/src/alpha.ts), each with Watch, Chart and Copy
 // with quick buttons (What are you doing? / Need anything? / Watch a token / Pause-Resume) and the box to type in.
 import { t, type Key } from "./i18n.ts";
-import { addWatch, applySettingsCard, watchMax } from "./logic.ts";
+import { addWatch, applySettingsCard, hasPendingWatch, watchMax } from "./logic.ts";
 import {
   alphaCalls, chatAnswer, chatRead, chatSend, chatWatch, flyFeed, notes, prefs, saveSettings, SignedOut,
   type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type LogRow,
@@ -118,13 +118,14 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   function callCard(c: AlphaCall): HTMLElement {
     const rh = c.chain === "robinhood" || c.chain === "";
     const watched = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase()).includes(c.ca.toLowerCase());
+    const pending = hasPendingWatch(msgs, c.ca);
     return el("div", { class: "tk-msg fly" }, el("div", { class: "tk-card tk-call" },
       el("div", { class: "tk-row" }, c.image ? el("span", { class: "tk-av sm" }, el("img", { src: c.image, alt: "" })) : el("span", { class: "tk-av sm" }, "📣"),
         el("span", { class: "tk-grow" }, el("b", {}, `$${c.symbol}`), el("span", { class: "tk-mute" }, ` · ${c.chain || "robinhood"}`), el("br"),
           el("span", {}, c.head))),
       el("span", { class: "tk-mute" }, `MC ${k(c.mcap)} · Liq ${k(c.liq)} · Vol ${k(c.vol24)}`),
       el("div", { class: "tk-actions" },
-        rh ? el("button", { class: "tk-btn sm", type: "button", disabled: watched, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch")) : null,
+        rh ? el("button", { class: "tk-btn sm", type: "button", disabled: watched || pending, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch")) : null,
         el("button", { class: "tk-btn sm plain", type: "button", onclick: () => void open(`https://dexscreener.com/${c.chain || "robinhood"}/${c.ca}`) }, t("p.chart")),
         el("button", { class: "tk-btn sm plain", type: "button", onclick: (e: Event) => { void navigator.clipboard.writeText(c.ca); (e.target as HTMLElement).textContent = t("p.copied"); } }, t("p.copy")))),
       el("span", { class: "tk-time" }, `${t("p.alphaCall")} · ${time(c.at)}`));
@@ -250,6 +251,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   function watchCard(token: string) {
     const w: string[] = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase());
     if (w.includes(token.toLowerCase())) { note.textContent = t("p.already"); return; }
+    if (hasPendingWatch(msgs, token)) { note.textContent = t("p.already"); return; }
     const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
     if (w.length >= max) { note.textContent = t("p.full", { n: max }); return; }
     msgs.push({ id: localId--, at: Date.now(), role: "fly", text: t("p.watchAsk"), card: { kind: "watch", token: token.toLowerCase() },
