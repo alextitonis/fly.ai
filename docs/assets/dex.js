@@ -48,8 +48,10 @@ const usd = (x) => (x == null ? "–" : `$${Number(x).toLocaleString(locale(), {
 function price(x) {
   if (x == null || !(x > 0)) return "–";
   if (x >= 0.01) return `$${num(x, x >= 1 ? 2 : 4)}`;
-  const zeros = Math.ceil(-Math.log10(x)) - 1;
-  const digits = Math.round(x * 10 ** (zeros + 3)).toString();
+  let zeros = Math.ceil(-Math.log10(x)) - 1;
+  let digits = Math.round(x * 10 ** (zeros + 3));
+  if (digits >= 1000) { digits = 100; zeros -= 1; }
+  digits = digits.toString();
   const sub = String(zeros).replace(/\d/g, (c) => "₀₁₂₃₄₅₆₇₈₉"[Number(c)]);
   return zeros >= 3 ? `$0.0${sub}${digits}` : `$${x.toFixed(zeros + 3)}`;
 }
