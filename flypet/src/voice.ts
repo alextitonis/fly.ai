@@ -12,36 +12,43 @@ export interface Recording { done: Promise<string | null>; stop(): void }
 /** Record one question. done = base64 WAV, or null when nothing was said. Throws when the mic can't be opened. */
 export async function recordQuestion(): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  const ctx = new AudioContext({ sampleRate: RATE });
-  const src = ctx.createMediaStreamSource(stream);
-  const proc = ctx.createScriptProcessor(4096, 1, 1);
-  const parts: Float32Array[] = [];
-  const started = Date.now();
-  let spoke = false, lastLoud = Date.now(), finished = false;
-  let finish: (v: string | null) => void = () => {};
-  const done = new Promise<string | null>((r) => { finish = r; });
+  let ctx: AudioContext | null = null;
+  try {
+    ctx = new AudioContext({ sampleRate: RATE });
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const parts: Float32Array[] = [];
+    const started = Date.now();
+    let spoke = false, lastLoud = Date.now(), finished = false;
+    let finish: (v: string | null) => void = () => {};
+    const done = new Promise<string | null>((r) => { finish = r; });
 
-  const stop = () => {
-    if (finished) return;
-    finished = true;
-    proc.disconnect(); src.disconnect();
+    const stop = () => {
+      if (finished) return;
+      finished = true;
+      proc.disconnect(); src.disconnect();
+      stream.getTracks().forEach((tr) => tr.stop());
+      void ctx!.close();
+      finish(spoke ? wavBase64(parts, ctx!.sampleRate) : null);
+    };
+    proc.onaudioprocess = (e) => {
+      if (finished) return;
+      const x = e.inputBuffer.getChannelData(0);
+      parts.push(new Float32Array(x));
+      let sum = 0;
+      for (let i = 0; i < x.length; i++) sum += x[i]! * x[i]!;
+      const now = Date.now();
+      if (Math.sqrt(sum / x.length) > SPEECH_RMS) { spoke = true; lastLoud = now; }
+      if (now - started > MAX_MS || (spoke && now - lastLoud > QUIET_MS) || (!spoke && now - started > NO_SPEECH_MS)) stop();
+    };
+    src.connect(proc);
+    proc.connect(ctx.destination);           // a script processor only runs while connected; it writes silence
+    return { done, stop };
+  } catch (e) {
     stream.getTracks().forEach((tr) => tr.stop());
-    void ctx.close();
-    finish(spoke ? wavBase64(parts, ctx.sampleRate) : null);
-  };
-  proc.onaudioprocess = (e) => {
-    if (finished) return;
-    const x = e.inputBuffer.getChannelData(0);
-    parts.push(new Float32Array(x));
-    let sum = 0;
-    for (let i = 0; i < x.length; i++) sum += x[i]! * x[i]!;
-    const now = Date.now();
-    if (Math.sqrt(sum / x.length) > SPEECH_RMS) { spoke = true; lastLoud = now; }
-    if (now - started > MAX_MS || (spoke && now - lastLoud > QUIET_MS) || (!spoke && now - started > NO_SPEECH_MS)) stop();
-  };
-  src.connect(proc);
-  proc.connect(ctx.destination);           // a script processor only runs while connected; it writes silence
-  return { done, stop };
+    if (ctx) void ctx.close();
+    throw e;
+  }
 }
 
 /** PCM16 mono WAV, base64 */
