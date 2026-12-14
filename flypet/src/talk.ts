@@ -41,6 +41,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   coachCanRate?: () => boolean; coachRate?: (good: boolean, why?: string) => Promise<void>; exp?: Expeditions }): Talk {
   let feed: FlyFeed | null = null, calls: AlphaCall[] = [], msgs: ChatMsg[] = [], me: ChatMe | null = null;
   let wait = 0, busy = false, localId = -1, isOpen = false, timer = 0, deskTimer = 0, expOpen = false;
+  const answering = new Set<ChatMsg>();
 
   /** less motion (issue #58): the setting, or the computer's reduced-motion preference; the body class gates the trail, the take-off/landing and the typing dots (index.html) */
   const motionOff = () => prefs().lessMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -214,7 +215,8 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   /** approve or decline a card: settings and watch lists through the pet's token; nothing here moves money */
   async function answer(m: ChatMsg, ok: boolean) {
     const id = prefs().fly;
-    if (id == null || !m.card) return;
+    if (id == null || !m.card || m.status !== "pending" || answering.has(m)) return;
+    answering.add(m);
     const mark = (status: string) => { m.status = status; if (status === "approved" && m.card?.kind === "watch") m.desk = { pending: true }; render(); };
     const tell = (status: string) => (m.local ? Promise.resolve() : chatAnswer(id, m.id, status).catch(() => {}));
     try {
@@ -243,6 +245,8 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       await tell("failed");
       mark("failed");
       note.textContent = e instanceof Error ? e.message : t("set.failed");
+    } finally {
+      answering.delete(m);
     }
   }
 
