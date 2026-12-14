@@ -556,7 +556,7 @@ function perchWatch(on: boolean) {
   }
   if (process.platform === "linux") void perchAvailable().then((ok) => { if (ok && perchWanted) perchWatchLinux(); });
 }
-function perchWatchWin() {
+function perchWatchWin() { if (perchProc || !perchWanted) return;
   const ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PERCH_PS], { windowsHide: true });
   perchProc = ps;
   let buf = "";
@@ -576,5 +576,5 @@ function perchWatchWin() {
       if (key !== perchLast && pet && !pet.isDestroyed()) { perchLast = key; pet.webContents.send("perch", msg); }
     }
   });
-  ps.on("exit", () => { if (perchProc === ps) perchProc = null; });
+  ps.on("error", () => { if (perchProc !== ps) return; perchProc = null; if (perchWanted) setTimeout(perchWatchWin, 5_000); }); ps.on("exit", () => { if (perchProc !== ps) return; perchProc = null; if (perchWanted) setTimeout(perchWatchWin, 5_000); });
 }
