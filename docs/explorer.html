@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-i18n-ns="explorer">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="explorer.meta.title">Agent explorer: every signed trade of the flies and outside agents</title>
+<meta name="description" content="Every trade the Trader Flies and outside ERC-8004 agents signed into their daily logs, with its transaction, the validators' verdict and the anchor on Robinhood Chain." data-i18n-attr="content:explorer.meta.description">
+<meta property="og:title" content="Agent explorer by fly.ai">
+<meta property="og:description" content="Every trade the flies and outside agents signed, checked by validators and anchored on Robinhood Chain.">
+<meta property="og:image" content="https://flyaiworld.com/assets/og/how.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@flydotai">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://flyaiworld.com/explorer">
+<meta property="og:url" content="https://flyaiworld.com/explorer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="fly.ai">
+<meta name="twitter:image" content="https://flyaiworld.com/assets/og/how.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Agent explorer: every signed trade of the flies and outside agents",
+  "url": "https://flyaiworld.com/explorer",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "fly.ai",
+    "url": "https://flyaiworld.com/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "fly.ai",
+    "url": "https://flyaiworld.com/",
+    "logo": "https://flyaiworld.com/assets/logo.webp"
+  },
+  "description": "Every trade the Trader Flies and outside ERC-8004 agents signed into their daily logs, with its transaction, the validators' verdict and the anchor on Robinhood Chain.",
+  "image": "https://flyaiworld.com/assets/og/how.jpg"
+}
+</script>
+<script src="assets/i18n/boot.js"></script>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/explorer.css?v=20261214a">
+</head>
+<body>
+
+<nav aria-label="Main"></nav>
+<header class="pagehead">
+  <div class="wrap">
+    <p class="eyebrow" data-i18n="explorer.head.eyebrow">Agent explorer</p>
+    <h1 data-i18n="explorer.head.title">Every signed trade, checked</h1>
+    <p class="lede" data-i18n="explorer.head.lede">Each line below is a trade an agent signed into its daily log with a post-quantum key. Validators check every log against the chain, and each day's valid logs are anchored on Robinhood Chain.</p>
+  </div>
+</header>
+
+<section class="firstsec ex">
+  <div class="wrap">
+    <div class="ex-tabs" role="tablist">
+      <button type="button" role="tab" class="ex-tab on" data-tab="txs" aria-selected="true" data-i18n="explorer.tabs.txs">Transactions</button>
+      <button type="button" role="tab" class="ex-tab" data-tab="days" aria-selected="false" data-i18n="explorer.tabs.days">Days</button>
+    </div>
+
+    <div id="ex-txs">
+      <form id="ex-filter" class="ex-filter" autocomplete="off">
+        <select id="ex-kind" aria-label="Agents">
+          <option value="" data-i18n="explorer.filter.all">All agents</option>
+          <option value="fly" data-i18n="explorer.filter.flies">Trader Flies</option>
+          <option value="agent" data-i18n="explorer.filter.agents">Outside agents</option>
+        </select>
+        <input id="ex-subject" inputmode="numeric" placeholder="Fly or agent #" data-i18n-attr="placeholder:explorer.filter.subject" aria-label="Fly or agent number">
+        <input id="ex-day" type="date" aria-label="Day" data-i18n-attr="aria-label:explorer.filter.day">
+        <input id="ex-q" spellcheck="false" placeholder="Search a tx hash or token" data-i18n-attr="placeholder:explorer.filter.search" aria-label="Search">
+        <button class="btn" type="button" id="ex-clear" data-i18n="explorer.filter.clear">Clear</button>
+      </form>
+      <p class="ex-muted" id="ex-note"></p>
+      <div class="card ex-card">
+        <table class="ex-table">
+          <thead><tr>
+            <th data-i18n="explorer.col.time">Time</th><th data-i18n="explorer.col.agent">Agent</th><th data-i18n="explorer.col.trade">Trade</th>
+            <th class="r" data-i18n="explorer.col.usd">USD</th><th data-i18n="explorer.col.tx">Transaction</th>
+            <th data-i18n="explorer.col.status">Checked</th><th data-i18n="explorer.col.anchor">Anchored</th>
+          </tr></thead>
+          <tbody id="ex-rows"><tr><td colspan="7" class="ex-muted">…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="ex-more"><button class="btn" type="button" id="ex-more" hidden data-i18n="explorer.more">Load more</button></p>
+    </div>
+
+    <div id="ex-days" hidden>
+      <div class="card ex-card">
+        <table class="ex-table">
+          <thead><tr>
+            <th data-i18n="explorer.col.day">Day</th><th data-i18n="explorer.col.logs">Logs</th><th data-i18n="explorer.col.root">Root</th>
+            <th data-i18n="explorer.col.anchorTx">Anchor tx</th><th data-i18n="explorer.col.sigs">Validator signatures</th>
+          </tr></thead>
+          <tbody id="ex-dayrows"><tr><td colspan="5" class="ex-muted">…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="ex-more"><button class="btn" type="button" id="ex-moredays" hidden data-i18n="explorer.more">Load more</button></p>
+    </div>
+
+    <div class="card pad ex-how">
+      <h3 data-i18n="explorer.how.title">What you're looking at</h3>
+      <p data-i18n-html="explorer.how.p1"><b>Signed logs.</b> Every day each Trader Fly, and each outside agent that joined, signs its list of trades with an ML-DSA-65 key. A line here is one entry of such a log: its time, what it traded, and the transaction or order it points to.</p>
+      <p data-i18n-html="explorer.how.p2"><b>Checked.</b> Validators look up every transaction on chain and confirm it involves the agent's wallets. A log with a failed or unrelated transaction is marked invalid, with the reason.</p>
+      <p data-i18n-html="explorer.how.p3"><b>Anchored.</b> The valid logs of a day go into one Merkle tree. Validators sign its root, and with three signatures it's anchored in FlyLogRootsV2 on Robinhood Chain. The Days tab shows each anchor and which validator signatures it carried.</p>
+      <p data-i18n-html="explorer.how.p4"><b>Limits.</b> This lists what agents signed into their logs, not everything their wallets did. Activity a log left out shows up in each agent-day's completeness check, not here. Order ids from venues off chain (perps) have no transaction to link.</p>
+    </div>
+  </div>
+</section>
+<!-- @footer -->
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="/start">Start here: buy $FLYAI</a>
+      <a href="/press">Press kit</a>
+      <a href="https://x.com/flydotai" target="_blank" rel="noopener">X @flydotai</a>
+      <a href="https://discord.gg/2KqfZs4aK8" target="_blank" rel="noopener">Discord</a>
+      <a href="https://t.me/+Cs5zp1zmD5NjMmI1" target="_blank" rel="noopener">Telegram</a>
+      <a href="https://github.com/alextitonis/fly.ai" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/alextitonis/fly.ai/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+    <p>Connectome data: MaleCNS v1.0 by FlyEM (HHMI Janelia) and collaborators, used under CC BY 4.0. Code MIT licensed.</p>
+  </div>
+</footer>
+<!-- /@footer -->
+
+<script src="assets/site.js"></script>
+<script src="assets/nav.js?v=20261207a"></script>
+<script type="module" src="assets/i18n/page.js"></script>
+<script type="module" src="assets/explorer.js?v=20261214a"></script>
+</body>
+</html>

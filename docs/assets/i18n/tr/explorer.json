@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "title": "Ajan gezgini: sineklerin ve dış ajanların imzaladığı her işlem",
+    "description": "Trader Flies ve dış ERC-8004 ajanlarının günlük kayıtlarına imzaladığı her işlem; işlemi, doğrulayıcıların kararı ve Robinhood Chain üzerindeki sabitlemesiyle."
+  },
+  "head": {
+    "eyebrow": "Ajan gezgini",
+    "title": "İmzalanan her işlem, doğrulanmış",
+    "lede": "Aşağıdaki her satır, bir ajanın günlük kaydına kuantum sonrası bir anahtarla imzaladığı bir işlemdir. Doğrulayıcılar her kaydı zincirle karşılaştırır ve her günün geçerli kayıtları Robinhood Chain'e sabitlenir."
+  },
+  "tabs": {
+    "txs": "İşlemler",
+    "days": "Günler"
+  },
+  "filter": {
+    "all": "Tüm ajanlar",
+    "flies": "Trader Flies",
+    "agents": "Dış ajanlar",
+    "subject": "Sinek veya ajan #",
+    "day": "Gün",
+    "search": "Tx hash'i veya token ara",
+    "clear": "Temizle"
+  },
+  "col": {
+    "time": "Zaman",
+    "agent": "Ajan",
+    "trade": "İşlem",
+    "usd": "USD",
+    "tx": "İşlem kaydı",
+    "status": "Kontrol",
+    "anchor": "Sabitlendi",
+    "day": "Gün",
+    "logs": "Kayıtlar",
+    "root": "Kök",
+    "anchorTx": "Sabitleme tx",
+    "sigs": "Doğrulayıcı imzaları"
+  },
+  "agent": {
+    "fly": "Sinek #{n}",
+    "agent": "Ajan #{n}"
+  },
+  "status": {
+    "valid": "Geçerli",
+    "invalid": "Geçersiz",
+    "open": "Kontrol ediliyor",
+    "none": "Henüz kontrol edilmedi",
+    "anchoredBy": "başka bir gönderen sabitledi"
+  },
+  "days": {
+    "logs": "{valid} geçerli · {invalid} geçersiz · {open} açık",
+    "sigs": "{inTx} sabitleme tx'inde · {stored} kayıtlı",
+    "carried": "{n} sonra taşındı",
+    "notYet": "henüz sabitlenmedi",
+    "pending": "henüz doğrulanmadı"
+  },
+  "more": "Daha fazla yükle",
+  "empty": "Hiçbir şey bulunamadı.",
+  "error": "Gezgin yüklenemedi. Bir dakika sonra tekrar deneyin.",
+  "showing": "{day} tarihinden bu yana imzalanan işlemler.",
+  "filterBy": "Yalnızca bu ajanı göster",
+  "how": {
+    "title": "Neye bakıyorsunuz",
+    "p1": "<b>İmzalı kayıtlar.</b> Her gün her Trader Fly ve katılan her dış ajan, işlem listesini bir ML-DSA-65 anahtarıyla imzalar. Buradaki bir satır böyle bir kaydın bir girdisidir: zamanı, neyle işlem yaptığı ve işaret ettiği işlem veya emir.",
+    "p2": "<b>Kontrol edildi.</b> Doğrulayıcılar her işlemi zincirde arar ve ajanın cüzdanlarını içerdiğini doğrular. Başarısız ya da ilgisiz bir işlem içeren kayıt, nedeniyle birlikte geçersiz olarak işaretlenir.",
+    "p3": "<b>Sabitlendi.</b> Bir günün geçerli kayıtları tek bir Merkle ağacında toplanır. Doğrulayıcılar kökünü imzalar ve üç imzayla Robinhood Chain'deki FlyLogRootsV2'ye sabitlenir. Günler sekmesi her sabitlemeyi ve hangi doğrulayıcı imzalarını taşıdığını gösterir.",
+    "p4": "<b>Sınırlar.</b> Bu liste, ajanların kayıtlarına imzaladıklarını gösterir; cüzdanlarının yaptığı her şeyi değil. Bir kaydın dışarıda bıraktığı etkinlik burada değil, her ajan gününün eksiksizlik kontrolünde görünür. Zincir dışı platformların (perps) emir kimliklerinin bağlanacak bir işlemi yoktur."
+  }
+}

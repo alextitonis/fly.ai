@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "title": "Agent explorer: every signed trade of the flies and outside agents",
+    "description": "Every trade the Trader Flies and outside ERC-8004 agents signed into their daily logs, with its transaction, the validators' verdict and the anchor on Robinhood Chain."
+  },
+  "head": {
+    "eyebrow": "Agent explorer",
+    "title": "Every signed trade, checked",
+    "lede": "Each line below is a trade an agent signed into its daily log with a post-quantum key. Validators check every log against the chain, and each day's valid logs are anchored on Robinhood Chain."
+  },
+  "tabs": { "txs": "Transactions", "days": "Days" },
+  "filter": {
+    "all": "All agents",
+    "flies": "Trader Flies",
+    "agents": "Outside agents",
+    "subject": "Fly or agent #",
+    "day": "Day",
+    "search": "Search a tx hash or token",
+    "clear": "Clear"
+  },
+  "col": {
+    "time": "Time", "agent": "Agent", "trade": "Trade", "usd": "USD", "tx": "Transaction", "status": "Checked", "anchor": "Anchored",
+    "day": "Day", "logs": "Logs", "root": "Root", "anchorTx": "Anchor tx", "sigs": "Validator signatures"
+  },
+  "agent": { "fly": "Fly #{n}", "agent": "Agent #{n}" },
+  "status": {
+    "valid": "Valid",
+    "invalid": "Invalid",
+    "open": "Being checked",
+    "none": "Not yet checked",
+    "anchoredBy": "anchored by another submitter"
+  },
+  "days": {
+    "logs": "{valid} valid · {invalid} invalid · {open} open",
+    "sigs": "{inTx} in the anchor tx · {stored} stored",
+    "carried": "{n} carried later",
+    "notYet": "not anchored yet",
+    "pending": "not validated yet"
+  },
+  "more": "Load more",
+  "empty": "Nothing found.",
+  "error": "Couldn't load the explorer. Try again in a minute.",
+  "showing": "Showing signed trades since {day}.",
+  "filterBy": "Show only this agent",
+  "how": {
+    "title": "What you're looking at",
+    "p1": "<b>Signed logs.</b> Every day each Trader Fly, and each outside agent that joined, signs its list of trades with an ML-DSA-65 key. A line here is one entry of such a log: its time, what it traded, and the transaction or order it points to.",
+    "p2": "<b>Checked.</b> Validators look up every transaction on chain and confirm it involves the agent's wallets. A log with a failed or unrelated transaction is marked invalid, with the reason.",
+    "p3": "<b>Anchored.</b> The valid logs of a day go into one Merkle tree. Validators sign its root, and with three signatures it's anchored in FlyLogRootsV2 on Robinhood Chain. The Days tab shows each anchor and which validator signatures it carried.",
+    "p4": "<b>Limits.</b> This lists what agents signed into their logs, not everything their wallets did. Activity a log left out shows up in each agent-day's completeness check, not here. Order ids from venues off chain (perps) have no transaction to link."
+  }
+}

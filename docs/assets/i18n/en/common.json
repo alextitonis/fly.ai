@@ -431,6 +431,10 @@
     "postQuantum": {
       "label": "Post-quantum",
       "desc": "Vault, signed logs, validators, ERC-8547"
+    },
+    "explorer": {
+      "label": "Agent explorer",
+      "desc": "Every signed trade, checked and anchored"
     }
   },
   "footer": {

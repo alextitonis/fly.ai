@@ -414,6 +414,32 @@ try {
   const st = await v.stats();
   check("stats", st.tasks.valid === 3 && st.tasks.invalid === 1 && st.last_validated_day === D && st.outside_agents === 2 && st.agent_fees_this_month_wei !== "0", JSON.stringify(st));
 
+  // ---- explorer (12-14) ----
+  {
+    const ex = (await call("/api/validate/explorer", "", undefined, "GET")).body;
+    const f1 = ex.items.filter((x: any) => x.kind === "fly" && x.subject === 1), f2 = ex.items.filter((x: any) => x.kind === "fly" && x.subject === 2);
+    const ag = ex.items.filter((x: any) => x.kind === "agent");
+    check("explorer: the flies' and the agents' signed lines, newest first",
+      f1.length > 0 && ag.length > 0 && ex.items.every((x: any, i: number) => i === 0 || ex.items[i - 1].time >= x.time), JSON.stringify(ex.items.map((x: any) => `${x.kind}${x.subject}`)));
+    check("explorer: a valid log's lines carry the day's anchor, an invalid log's carry its reason and no anchor",
+      f1.every((x: any) => x.status === "valid" && x.anchor?.tx === `0x${"9".repeat(64)}` && x.day === D)
+      && f2.every((x: any) => x.status === "invalid" && x.anchor === null && /failed on chain/.test(x.reason ?? "")), JSON.stringify({ f1: f1[0], f2: f2[0] }));
+    const onlyAgents = (await call("/api/validate/explorer?kind=agent", "", undefined, "GET")).body;
+    check("explorer: filtered to outside agents", onlyAgents.items.length === ag.length && onlyAgents.items.every((x: any) => x.kind === "agent"));
+    const one = ex.items.find((x: any) => /^0x[0-9a-f]{64}$/.test(x.tx));
+    const found = one ? (await call(`/api/validate/explorer?q=${one.tx.slice(2, 20)}`, "", undefined, "GET")).body : null;
+    check("explorer: search by a tx hash", !!found && found.items.length >= 1 && found.items.every((x: any) => x.tx.includes(one.tx.slice(2, 20))));
+    const page = (await call("/api/validate/explorer?limit=1", "", undefined, "GET")).body;
+    const page2 = page.next ? (await call(`/api/validate/explorer?limit=1&before=${encodeURIComponent(page.next)}`, "", undefined, "GET")).body : null;
+    check("explorer: pages by time", page.items.length === 1 && (!page2 || page2.items.every((x: any) => x.time < page.next)));
+    check("explorer: a bad filter is refused", (await call("/api/validate/explorer?kind=nope", "", undefined, "GET")).status === 400);
+    const days = (await call("/api/validate/explorer/days", "", undefined, "GET")).body;
+    const dd = days.days.find((x: any) => x.day === D);
+    check("explorer days: the day's tasks, its anchored root, and which signatures went out where",
+      dd?.tasks.valid === 3 && dd.tasks.invalid === 1 && dd.validated?.anchor_tx === `0x${"9".repeat(64)}` && dd.validated.root === vd!.root
+      && dd.validated.signatures.stored === 4 && dd.validated.signatures.in_anchor_tx === 3 && dd.validated.signatures.carried_later === 1, JSON.stringify(dd));
+  }
+
   // ---- free gas and XP for registering a validator key (2026-12-08) ----
   {
     const sentGas: { to: string; wei: bigint }[] = [];

@@ -52,7 +52,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import type { Pg } from "./pg.ts";
+import type { Arg, Pg } from "./pg.ts";
 import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, CHECKER_READS_V4, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
@@ -1257,6 +1257,93 @@ export function createValidate(d: {
     return { status: "registered", xp: n ? xp : 0 };
   }
 
+  // ---- explorer (12-14): every signed trade line of the flies and the outside agents, with its day's verdict and anchor ----
+
+  const explorerCache = new Map<string, { at: number; body: unknown }>();
+  const cachedView = async (key: string, make: () => Promise<unknown>) => {
+    const hit = explorerCache.get(key);
+    if (hit && hit.at > now() - 20_000) return hit.body;
+    const body = await make();
+    if (explorerCache.size > 500) explorerCache.clear();
+    explorerCache.set(key, { at: now(), body });
+    return body;
+  };
+  /** time | symbol | side | qty | usd | price | tx | tag [| chain | token] (bundlecheck lineOk) */
+  const lineFields = (line: string) => {
+    const f = line.split("|");
+    return { time: f[0] ?? "", symbol: f[1] ?? "", side: f[2] ?? "", qty: f[3] ?? "", usd: f[4] ?? "", price: f[5] ?? "", tx: f[6] ?? "",
+      tag: f[7] ?? "", chain: f.length >= 10 ? f[8] : null, token: f.length >= 10 ? f[9] : null };
+  };
+  /**
+   * GET /api/validate/explorer?kind=fly|agent&subject=N&day=YYYY-MM-DD&q=text&before=<time>&limit=50: trade lines,
+   * newest first, each with its agent-day's verdict (open | valid | invalid, or null: no task yet) and the day's anchor.
+   * Only what agents signed into their logs: a wallet's other activity shows in the day views' completeness checks.
+   */
+  async function explorer(u: URL) {
+    const sp = u.searchParams, where: string[] = [], args: Arg[] = [];
+    const kind = sp.get("kind");
+    if (kind && kind !== "fly" && kind !== "agent") throw new d.HttpError(400, "kind is fly or agent");
+    const subject = sp.get("subject") ? agentId(sp.get("subject")) : null;
+    const dayText_ = sp.get("day"), day = dayText_ ? dayNum(dayText_) : null;
+    if (dayText_ && day === null) throw new d.HttpError(400, "day is YYYY-MM-DD");
+    const q = (sp.get("q") ?? "").trim().toLowerCase().slice(0, 80);
+    const before = sp.get("before");
+    if (before && !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(before)) throw new d.HttpError(400, "before is a line's time");
+    const n = Math.min(100, Math.max(1, Number(sp.get("limit") ?? 50) || 50));
+    const from = day ?? Math.floor(now() / DAY_MS) - 30;          // a day, or the last 30 days
+    const part = (k: "fly" | "agent") => {
+      const [table, col] = k === "fly" ? ["mine.quantum_days", "fly"] : ["mine.agent_days", "agent_id"];
+      const c = [`x.day ${day !== null ? "=" : ">="} ?`]; const a: Arg[] = [from];
+      if (subject !== null) { c.push(`x.${col} = ?`); a.push(subject); }
+      args.push(...a);
+      return `select '${k}'::text as kind, x.${col} as subject, x.day, l.line, l.n from ${table} x
+        cross join lateral jsonb_array_elements_text(x.trades) with ordinality as l(line, n) where ${c.join(" and ")}`;
+    };
+    const parts = [kind !== "agent" ? part("fly") : null, kind !== "fly" ? part("agent") : null].filter(Boolean);
+    if (before) { where.push("split_part(t.line, '|', 1) < ?"); args.push(before); }
+    if (q) { where.push("position(? in lower(t.line)) > 0"); args.push(q); }
+    args.push(n + 1);
+    return cachedView(`e:${u.search}`, async () => {
+      const rows = await d.pg.all<{ kind: Kind; subject: number; day: number; line: string; n: number; status: string | null; reason: string | null;
+        anchor_tx: string | null; anchor_root: string | null; note: string | null }>(
+        `select t.kind, t.subject, t.day, t.line, t.n, vt.status, vt.reason, v.tx as anchor_tx, v.root as anchor_root, v.note
+         from (${parts.join(" union all ")}) t
+           left join mine.validation_tasks vt on vt.kind = t.kind and vt.subject = t.subject and vt.day = t.day
+           left join mine.validated_days v on v.day = t.day
+         ${where.length ? "where " + where.join(" and ") : ""}
+         order by split_part(t.line, '|', 1) desc, t.kind, t.subject, t.n desc limit ?`, ...args);
+      const items = rows.slice(0, n).map((r) => ({ kind: r.kind, subject: r.subject, day: dayText(r.day), ...lineFields(r.line),
+        status: r.status, reason: r.status === "invalid" ? r.reason : null,
+        // in the day's validated tree only if its log was valid; the tree is anchored once tx is set
+        anchor: r.status === "valid" && (r.anchor_tx || r.note === "anchored by another submitter")
+          ? { tx: r.anchor_tx, root: r.anchor_root, contract: d.anchor?.contract ?? null, chain_id: 4663 } : null }));
+      return { items, next: rows.length > n ? items[items.length - 1].time : null, from: dayText(from) };
+    });
+  }
+  /** GET /api/validate/explorer/days?before=YYYY-MM-DD&limit=30: each day's tasks, its validated root and anchor, and its validator signatures. */
+  async function explorerDays(u: URL) {
+    const sp = u.searchParams, before = sp.get("before") ? dayNum(sp.get("before")!) : null;
+    if (sp.get("before") && before === null) throw new d.HttpError(400, "before is YYYY-MM-DD");
+    const n = Math.min(60, Math.max(1, Number(sp.get("limit") ?? 30) || 30));
+    return cachedView(`d:${u.search}`, async () => {
+      const rows = await d.pg.all<any>(
+        `select t.day, count(*) filter (where t.status = 'valid')::int as valid, count(*) filter (where t.status = 'invalid')::int as invalid,
+           count(*) filter (where t.status = 'open')::int as open,
+           count(*) filter (where t.kind = 'fly')::int as flies, count(*) filter (where t.kind = 'agent')::int as agents_out,
+           v.root, v.agents, v.tx, v.posted_at, v.note,
+           (select count(*)::int from mine.anchor_signatures s where s.day = t.day and s.root = v.root) as sigs,
+           (select count(*)::int from mine.anchor_signatures s where s.day = t.day and s.root = v.root and s.sent_tx = v.tx) as sigs_in_tx,
+           (select count(*)::int from mine.anchor_signatures s where s.day = t.day and s.root = v.root and s.sent_tx is not null and s.sent_tx <> v.tx) as sigs_carried
+         from mine.validation_tasks t left join mine.validated_days v on v.day = t.day
+         ${before !== null ? "where t.day < ?" : ""}
+         group by t.day, v.day order by t.day desc limit ?`, ...(before !== null ? [before, n] : [n]));
+      return { days: rows.map((r) => ({ day: dayText(r.day), tasks: { valid: r.valid, invalid: r.invalid, open: r.open, flies: r.flies, agents: r.agents_out },
+        validated: r.root ? { root: r.root, leaves: r.agents, anchor_tx: r.tx, posted_at: r.posted_at, note: r.note,
+          signatures: { stored: r.sigs, in_anchor_tx: r.sigs_in_tx, carried_later: r.sigs_carried } } : null })),
+        next: rows.length === n ? dayText(rows[rows.length - 1].day) : null };
+    });
+  }
+
   async function stats() {
     // registered signers vs the quorum (the page showed only who checked logs, which read as "5 validators")
     const signers = d.anchor?.validatorCount && d.anchor.quorum
@@ -1313,6 +1400,8 @@ export function createValidate(d: {
     let m: RegExpExecArray | null;
     if (req.method === "GET") {
       if (p === "/api/validate/stats") { d.send(res, 200, await stats()); return true; }
+      if (p === "/api/validate/explorer") { limit(`view:${d.ip(req)}`, 600); d.send(res, 200, await explorer(url)); return true; }
+      if (p === "/api/validate/explorer/days") { limit(`view:${d.ip(req)}`, 600); d.send(res, 200, await explorerDays(url)); return true; }
       if ((m = /^\/api\/validate\/agents\/(\d{1,10})$/.exec(p))) { d.send(res, 200, await agentView(agentId(m[1]))); return true; }
       if ((m = /^\/api\/validate\/agents\/(\d{1,10})\/looks$/.exec(p))) { limit(`view:${d.ip(req)}`, 600); d.send(res, 200, await agentLooks(agentId(m[1]))); return true; }
       if ((m = /^\/api\/validate\/(fly|agents)\/(\d{1,10})\/days\/([\d-]{10})$/.exec(p))) {

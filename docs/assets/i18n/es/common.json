@@ -431,6 +431,10 @@
     "postQuantum": {
       "label": "Poscuántico",
       "desc": "Bóveda, registros firmados, validadores, ERC-8547"
+    },
+    "explorer": {
+      "label": "Explorador de agentes",
+      "desc": "Cada operación firmada, verificada y anclada"
     }
   },
   "footer": {

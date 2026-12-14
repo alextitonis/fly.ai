@@ -431,6 +431,10 @@
     "postQuantum": {
       "label": "양자내성",
       "desc": "금고, 서명된 기록, 검증자, ERC-8547"
+    },
+    "explorer": {
+      "label": "에이전트 탐색기",
+      "desc": "서명된 모든 거래, 검증 및 고정 완료"
     }
   },
   "footer": {

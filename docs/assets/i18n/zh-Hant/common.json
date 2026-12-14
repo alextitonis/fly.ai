@@ -431,6 +431,10 @@
     "postQuantum": {
       "label": "抗量子",
       "desc": "金庫、簽名記錄、驗證者、ERC-8547"
+    },
+    "explorer": {
+      "label": "代理瀏覽器",
+      "desc": "每一筆已簽署的交易，皆已驗證並錨定"
     }
   },
   "footer": {

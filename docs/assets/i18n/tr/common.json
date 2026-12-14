@@ -431,6 +431,10 @@
     "postQuantum": {
       "label": "Kuantum sonrası",
       "desc": "Kasa, imzalı kayıtlar, doğrulayıcılar, ERC-8547"
+    },
+    "explorer": {
+      "label": "Ajan gezgini",
+      "desc": "İmzalanan her işlem, doğrulanmış ve sabitlenmiş"
     }
   },
   "footer": {
