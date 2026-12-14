@@ -29,6 +29,17 @@ def test_trace_picks_population_by_types_side_and_group(make_brain):
         Trace(brain, types=["LC4"], idx=np.array([0]))
 
 
+def test_trace_refuses_bad_tau_and_out_of_range_idx(make_brain):
+    brain = make_brain()
+    for tau in (-0.1, 0.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            Trace(brain, idx=np.array([A]), tau=tau)
+    with pytest.raises(ValueError):
+        Trace(brain, idx=np.array([-1]))       # used to wrap onto the last neuron
+    with pytest.raises(ValueError):
+        Trace(brain, idx=np.array([brain.n]))
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
