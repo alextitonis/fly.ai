@@ -88,7 +88,7 @@ export class Ring {
     });
   }
 
-  private async round(e: RoundEvent, speed: number): Promise<void> {
+  private async round(e: RoundEvent, speed: number, run: number): Promise<void> {
     const T = 1100 / speed;
     this.roundEl.textContent = this.text.round(e.round + 1);
     this.sides.forEach((s, i) => s.box.classList.toggle("fury", e.fury[i]));
@@ -97,6 +97,7 @@ export class Ring {
       [{ transform: "translateX(0)" }, { transform: `translateX(${i === 0 ? "" : "-"}46%) scale(1.06)`, offset: 0.45 }, { transform: "translateX(0)" }],
       { duration: T, easing: "cubic-bezier(.5,0,.3,1)" }));
     await wait(T * 0.45);
+    if (run !== this.run) return;
     this.floor.animate([{ filter: "brightness(1.9)" }, { filter: "brightness(1)" }], { duration: T * 0.3 });
     this.sides.forEach((s, i) => {
       const took = e.dealt[1 - i];
@@ -109,6 +110,7 @@ export class Ring {
     });
     this.hp(e.hp);
     await Promise.all(lunge.map((a) => a.finished.catch(() => {})));
+    if (run !== this.run) return;
     await wait(T * 0.25);
   }
 
@@ -122,7 +124,7 @@ export class Ring {
       if (run !== this.run) return false;
       if (e.type === "round") {
         onRound?.(e);
-        await this.round(e, speed());
+        await this.round(e, speed(), run);
         continue;
       }
       const w = this.sides[e.winner], l = this.sides[1 - e.winner];
