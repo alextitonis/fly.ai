@@ -134,18 +134,6 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
         assert stat.S_IMODE(f.stat().st_mode) == 0o600 and len(f.read_text().split()) == 24
 
 
-if __name__ == "__main__":
-    test_vector()
-    test_sign_and_tamper()
-    test_small_numbers_written_as_javascript()
-    test_check_log()
-    test_keygen_force_tightens_an_existing_key_files_permissions()
-    test_decimals_and_big_ints_written_as_javascript()
-    test_sign_day_uses_the_utc_day_of_an_aware_datetime()
-    test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
-    print("all ok")
-
-
 def test_ten_field_lines_and_signed_sets():
     k = generate_key()
     l10 = trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x",
@@ -169,3 +157,26 @@ def test_ten_field_lines_and_signed_sets():
             assert False
         except ValueError:
             pass
+    for half in ({"chain": "eip155:4663"}, {"token": "0x" + "AB" * 20}):
+        try:
+            trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x", **half)
+            assert False
+        except ValueError:
+            pass
+    assert not verify_day({**s2, "signed_wallets": ["0x" + "44" * 20]}, 7, k["publicKey"])
+    assert verify_day({**s2, "signed_wallets": s2["wallets"]}, 7, k["publicKey"])
+
+
+if __name__ == "__main__":
+    test_vector()
+    test_sign_and_tamper()
+    test_small_numbers_written_as_javascript()
+    test_check_log()
+    test_keygen_force_tightens_an_existing_key_files_permissions()
+    test_decimals_and_big_ints_written_as_javascript()
+    test_sign_day_uses_the_utc_day_of_an_aware_datetime()
+    test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
+    test_ten_field_lines_and_signed_sets()
+    print("all ok")
+
+

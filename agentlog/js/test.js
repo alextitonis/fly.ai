@@ -77,6 +77,12 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a version 3 day without its resolutions fails", !verifyDay({ ...s3, resolutions: undefined }, 7, k.publicKey));
   let threwRes = false; try { signDay({ agentId: 7, day: "2026-12-03", lines, secretKey: k.secretKey, resolutions: [{ day: "2026-12-01", wallet: "0x" + "33".repeat(20), as: "adopt" }] }); } catch { threwRes = true; }
   check("resolutions without the wallet set are refused", threwRes);
+  let threwHalf = false; try { tradeLine({ time: "2026-12-03T04:00:00.000Z", symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10, tx: "0x" + "cd".repeat(32), tag: "x", chain: "eip155:4663" }); } catch { threwHalf = true; }
+  check("a chain without its token is refused", threwHalf);
+  let threwHalf2 = false; try { tradeLine({ time: "2026-12-03T04:00:00.000Z", symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10, tx: "0x" + "cd".repeat(32), tag: "x", token: "0x" + "AB".repeat(20) }); } catch { threwHalf2 = true; }
+  check("a token without its chain is refused", threwHalf2);
+  check("a day whose wallets and signed_wallets disagree fails", !verifyDay({ ...s2, signed_wallets: ["0x" + "44".repeat(20)] }, 7, k.publicKey));
+  check("a day carrying the same set under both names verifies", verifyDay({ ...s2, signed_wallets: s2.wallets }, 7, k.publicKey));
 }
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

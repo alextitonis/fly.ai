@@ -130,10 +130,15 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
     `token` (the contract the trade moved) the line names them too, | chain | token, and validators then require
     that token's own Transfer instead of any event naming the wallet. No field may contain | or a line break."""
     t = _time_text(time)
+    # chain and token name the trade together or not at all: a 10-field line with an empty half names no token
+    # to bundlecheck's involves (its token test fails), yet still takes the stricter 10-field path, so a wallet
+    # that only appears in the token's Transfer topics would read as not involved. Refuse the half-named line.
+    if (chain is None or chain == "") != (token is None or token == ""):
+        raise ValueError("chain and token name a trade together: pass both or neither")
     tok = token.lower() if isinstance(token, str) and re.fullmatch(r"0x[0-9a-fA-F]{40}", token) else token
     fields = [t, symbol, side, _field(qty), _field(usd), _field(price), _field(tx), _field(tag)]
-    if chain is not None or token is not None:
-        fields += ["" if chain is None else str(chain), "" if tok is None else str(tok)]
+    if chain is not None:
+        fields += [str(chain), str(tok)]
     for f in fields:
         if re.search(r"[|\r\n]", str(f)):
             raise ValueError(f"a field can't contain | or a line break: {f!r}")
@@ -250,6 +255,11 @@ def verify_day(signed: dict, agent_id: int, public_key: str) -> bool:
     day its resolutions too. Versions 4 and 5 are a fly's, never an outside agent's."""
     try:
         mv = json.loads(signed["message"]).get("v")
+        # the set as sent (`wallets`) and as published (`signed_wallets`) are one set under two names: a day
+        # carrying both with different sets is ambiguous about who was signed for, so it does not verify.
+        if signed.get("signed_wallets") is not None and signed.get("wallets") is not None \
+                and signed["signed_wallets"] != signed["wallets"]:
+            return False
         signed_set = signed.get("signed_wallets") if signed.get("signed_wallets") is not None else signed.get("wallets")
         res = signed.get("resolutions")
         canonical = None

@@ -53,8 +53,12 @@ export const agentFileEntry = (publicKey, { wallets } = {}) => ({ postQuantum: {
  */
 export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "", chain, token }) {
   const t = time instanceof Date ? time.toISOString() : typeof time === "number" ? new Date(time).toISOString() : String(time);
+  // chain and token name the trade together or not at all: a 10-field line with an empty half names no token
+  // to bundlecheck's involves (its token test fails), yet still takes the stricter 10-field path, so a wallet
+  // that only appears in the token's Transfer topics would read as not involved. Refuse the half-named line.
+  if ((chain == null || chain === "") !== (token == null || token === "")) throw new Error("chain and token name a trade together: pass both or neither");
   const tok = token != null && /^0x[0-9a-fA-F]{40}$/.test(String(token)) ? String(token).toLowerCase() : token;
-  const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain !== undefined || token !== undefined ? [chain ?? "", tok ?? ""] : [])]
+  const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain !== undefined ? [chain, tok] : [])]
     .map((f) => (f === null || f === undefined ? "" : String(f)));
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
   return fields.join("|");
@@ -124,6 +128,10 @@ export function signDay({ agentId, day, lines, secretKey, wallets, resolutions }
 export function verifyDay(signed, agentId, publicKey) {
   try {
     const mv = JSON.parse(signed.message)?.v;
+    // the set as sent (`wallets`) and as published (`signed_wallets`) are one set under two names: a day
+    // carrying both with different sets is ambiguous about who was signed for, so it does not verify.
+    if (signed.signed_wallets != null && signed.wallets != null
+      && JSON.stringify(signed.signed_wallets) !== JSON.stringify(signed.wallets)) return false;
     const set = signed.signed_wallets ?? signed.wallets ?? null;
     const res = signed.resolutions ?? null;
     let canonical = null;
