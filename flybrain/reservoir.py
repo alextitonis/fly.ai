@@ -198,6 +198,8 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     leave-one-group-out. Without it, plain k-fold."""
     if groups is not None:
         groups = np.asarray(groups)
+        if len(groups) != n:
+            raise ValueError(f"groups has {len(groups)} labels for {n} samples")
         for g in np.unique(groups):
             test = np.flatnonzero(groups == g)
             train = np.flatnonzero(groups != g)
