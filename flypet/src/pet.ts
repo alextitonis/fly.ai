@@ -77,7 +77,7 @@ async function pollFlies() {
   try {
     // the fly picked in the pet's window (2026-11-13): a Trader Fly or a partner NFT, its trades and its money
     if (p.wallet && p.fly != null) {
-      const f = await flyFeed(p.fly);
+      const f = await flyFeed(p.fly); if (prefs().fly !== p.fly || prefs().wallet !== p.wallet) return;
       if (f.fly) {
         const name = f.who ? `${f.who.name} #${f.who.token}` : null;
         // its money in and out (deposits, withdrawals, refunds, bonuses), told and notified like its trades
@@ -88,10 +88,11 @@ async function pollFlies() {
       }
     }
     if (p.wallet) {
-      const flies = (await walletFeed(p.wallet)).flies.filter((f) => f.funded);
+      const feed = await walletFeed(p.wallet); if (prefs().fly !== p.fly || prefs().wallet !== p.wallet) return;
+      const flies = feed.flies.filter((f) => f.funded);
       if (flies.length) return follow(`wallet:${p.wallet}`, flies.filter((f) => !p.flies || p.flies.includes(f.id)), true);
     }
-    const { top } = await publicFeed();
+    const { top } = await publicFeed(); if (prefs().fly !== p.fly || prefs().wallet !== p.wallet) return;
     if (top) follow("top", [top], false, (id) => t("topFly", { id }));
   } catch { /* offline or the server restarting: the next poll tries again */ }
 }
