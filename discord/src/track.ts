@@ -57,11 +57,20 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
       if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
       const pairs = (await res.json()) as any[];
       const deepest = new Map<string, number>();
+      const wanted = new Set(cas);
       for (const p of pairs) {
-        const ca = String(p.baseToken?.address ?? "").toLowerCase(), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
-        const had = out.get(key);
-        out.set(key, { liq: (had?.liq ?? 0) + liq, price: liq >= (deepest.get(ca) ?? -1) ? Number(p.priceUsd ?? 0) || null : had?.price ?? null });
-        deepest.set(ca, Math.max(liq, deepest.get(ca) ?? -1));
+        const liq = p.liquidity?.usd ?? 0;
+        const sides = [
+          { ca: String(p.baseToken?.address ?? "").toLowerCase(), price: Number(p.priceUsd ?? 0) || null },
+          { ca: String(p.quoteToken?.address ?? "").toLowerCase(),
+            price: Number(p.priceNative ?? 0) > 0 ? (Number(p.priceUsd ?? 0) || 0) / Number(p.priceNative) || null : null },
+        ];
+        for (const { ca, price } of sides) {
+          if (!wanted.has(ca)) continue;
+          const key = `${chain}:${ca}`, had = out.get(key);
+          out.set(key, { liq: (had?.liq ?? 0) + liq, price: liq >= (deepest.get(key) ?? -1) ? price : had?.price ?? null });
+          deepest.set(key, Math.max(liq, deepest.get(key) ?? -1));
+        }
       }
     }
   }
