@@ -204,3 +204,54 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_web_route_cache_does_not_keep_an_error_response():
+    # The file cache is shared by every web game in the process, so caching
+    # an error poisoned it for good: one transient 503 on the warm-up load
+    # was replayed on every later load and seed, and the game never loaded
+    # again (a generic page still reports score = seconds survived). Only a
+    # successful GET is kept; an error is fetched again next time.
+    from flyplays.games.web import WebGame
+
+    class Response:
+        def __init__(self, status, body):
+            self.status, self.headers, self._body = status, {}, body
+
+        def body(self):
+            return self._body
+
+    class Request:
+        method, headers = "GET", {}
+
+        def __init__(self, url):
+            self.url = url
+
+    class Route:
+        answers = [(503, b"try again"), (200, b"the game"), (200, b"newer")]
+
+        def __init__(self, request):
+            self.request, self.fulfilled = request, None
+
+        def fetch(self):
+            return Response(*Route.answers.pop(0))
+
+        def fulfill(self, status, headers, body):
+            self.fulfilled = (status, body)
+
+        def abort(self):
+            self.fulfilled = b"aborted"
+
+    game = WebGame()
+    game.url = "https://example.com/game"
+    saved = WebGame._cache
+    WebGame._cache = {}
+    try:
+        bodies = []
+        for _ in range(3):
+            route = Route(Request("https://example.com/app.js"))
+            game._route(route)
+            bodies.append(route.fulfilled)
+        assert bodies == [(503, b"try again"), (200, b"the game"), (200, b"the game")]
+    finally:
+        WebGame._cache = saved
