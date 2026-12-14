@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .fly import Fly
@@ -54,15 +54,15 @@ def _play(game: Game, fly: Fly | None, seed: int, seconds: float, clip: str | Pa
         fly.configure(**{**game.settings, **(settings or {})})
     fly.reset(seed)
     rec = None
-    if clip:
-        from .record import Recorder
-        rec = Recorder(clip, game, fly)
     next_frame = 0.02      # clips stay at 50 fps whatever the brain step: a frame every 0.02 s of game time
     counts = {"left": 0, "right": 0, "escape": 0}
     was = set()
     t, n, state, stop_at = 0.0, 0, State(), None
-    game.start(seed)
     try:
+        game.start(seed)
+        if clip:
+            from .record import Recorder
+            rec = Recorder(clip, game, fly)
         while t < seconds:
             state = game.tick(fly.dt)
             t += fly.dt
@@ -70,7 +70,7 @@ def _play(game: Game, fly: Fly | None, seed: int, seconds: float, clip: str | Pa
             if not state.alive:
                 break
             d = fly.step(game.sense())
-            game.act(d)
+            game.act(replace(d))
             now = d.actions
             for a in now - was:                     # count each new press, not every step it's held
                 counts[a] += 1

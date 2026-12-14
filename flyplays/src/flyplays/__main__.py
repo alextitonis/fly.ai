@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+from pathlib import Path
 import sys
 
 
@@ -57,8 +58,12 @@ def run(game_factory, a, game_dt=None) -> None:
     from .fly import Fly
     from .runner import play
     fly = Fly(flies=a.flies, device=a.device, dt=a.dt or game_dt)
-    for sd in seeds(a.seed):
+    seed_list = seeds(a.seed)
+    for sd in seed_list:
         clip = a.clip.replace("{seed}", str(sd)) if a.clip else None
+        if clip and len(seed_list) > 1 and "{seed}" not in a.clip:   # several seeds, one name: one clip each, not overwritten (#568)
+            path = Path(clip)
+            clip = str(path.with_name(f"{path.stem}-seed{sd}{path.suffix}"))
         r = play(game_factory(), fly, seed=sd, seconds=a.seconds, clip=clip, until=a.until, settings=pairs(a.set))
         print(r, f"-> {r.clip}" if r.clip else "", flush=True)
 

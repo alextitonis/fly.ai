@@ -358,3 +358,130 @@ def test_web_route_cache_does_not_keep_an_error_response():
         assert bodies == [(503, b"try again"), (200, b"the game"), (200, b"the game")]
     finally:
         WebGame._cache = saved
+
+
+def test_a_game_that_fails_to_start_is_still_closed(monkeypatch):
+    # A web game whose page fails to load raises out of start(), after it has
+    # opened a browser context. start() used to run before the try/finally
+    # that closes the game, and the clip recorder (an ffmpeg process) was
+    # already running, so both leaked on exactly the failure path a flaky
+    # page takes. No browser or brain needed: fakes that record closing.
+    import flyplays.record as record_module
+
+    made = []
+
+    class FakeRecorder:
+        def __init__(self, out, game, fly):
+            made.append(self)
+
+        def add(self, t, state, d):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(record_module, "Recorder", FakeRecorder)
+
+    class FakeFly:
+        dt = 0.02
+
+        def configure(self, **settings):
+            pass
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision()
+
+    class Boom(Game):
+        name = "boom"
+        closed = False
+
+        def start(self, seed):
+            raise RuntimeError("page failed to load")
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+        def close(self):
+            Boom.closed = True
+
+    with pytest.raises(RuntimeError, match="page failed to load"):
+        play(Boom(), FakeFly(), seconds=1, clip="x.mp4")
+    assert Boom.closed
+    assert made == []
+
+
+def test_swapped_act_does_not_rewrite_the_brains_action_counts():
+    # The swapped control in examples/06 crosses left and right inside act()
+    # by mutating the Decision it is handed. The counts in the Result (and
+    # the clip's action glow) are the brain's, so act() gets its own copy:
+    # a brain that said "left" every step must not report a right press.
+    # No brain needed: a fake fly that always says left.
+
+    class FakeFly:
+        dt = 0.02
+
+        def configure(self, **settings):
+            pass
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision(left=True)
+
+    class Swapped(Game):
+        name = "swapped"
+
+        def start(self, seed):
+            pass
+
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+        def act(self, d):
+            d.left, d.right = d.right, d.left
+
+    r = play(Swapped(), FakeFly(), seconds=0.06)
+    assert r.actions == {"left": 1, "right": 0, "escape": 0}
+
+
+def test_several_seeds_filmed_to_one_clip_name_keep_one_clip_each(monkeypatch):
+    # --seed 1-3 --clip fruit.mp4 used to film every seed to the same file,
+    # so only the last seed's clip survived. A clip name without {seed} now
+    # gets the seed added when several seeds are played; one seed, and a
+    # name that already carries {seed}, are unchanged. No brain needed.
+    import types
+
+    import flyplays.fly as fly_module
+    import flyplays.runner as runner_module
+    from flyplays.__main__ import run
+
+    clips = []
+
+    class FakeFly:
+        def __init__(self, flies=1, device="auto", dt=None):
+            pass
+
+    def fake_play(game, fly, seed=1, seconds=60.0, clip=None, until=None, settings=None):
+        clips.append(clip)
+        return types.SimpleNamespace(clip=clip)
+
+    monkeypatch.setattr(fly_module, "Fly", FakeFly)
+    monkeypatch.setattr(runner_module, "play", fake_play)
+    args = types.SimpleNamespace(flies=1, device="auto", dt=None, seed="1-3",
+                                 clip="fruit.mp4", seconds=1.0, until=None, set=None)
+    run(FruitFall, args)
+    assert clips == ["fruit-seed1.mp4", "fruit-seed2.mp4", "fruit-seed3.mp4"]
+
+    clips.clear()
+    args.clip = "clips/fruit-{seed}.mp4"
+    run(FruitFall, args)
+    assert clips == ["clips/fruit-1.mp4", "clips/fruit-2.mp4", "clips/fruit-3.mp4"]
+
+    clips.clear()
+    args.seed, args.clip = "7", "fruit.mp4"
+    run(FruitFall, args)
+    assert clips == ["fruit.mp4"]
