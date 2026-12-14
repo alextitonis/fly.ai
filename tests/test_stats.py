@@ -264,6 +264,35 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=float("nan"))
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=float("inf"))
+    # True used to be read as a 1s settle; non-numeric settle_s died in
+    # np.isfinite with a TypeError instead of this ValueError.
+    for settle_s in (True, "0.2", None, [0.2, 0.3]):
+        with pytest.raises(ValueError):
+            paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=settle_s)
+    # Float cells used to truncate in the int64 cast (1.9 read neuron 1);
+    # NaN/inf died in the cast instead of getting the range message.
+    for cells in ([1.9], [0.5], [float("nan")], [float("inf")], [float("-inf")]):
+        with pytest.raises(ValueError):
+            paired_runs(brain, [], [], seeds=[0], steps=9, cells=cells)
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_mask_and_whole_float_cells_read_the_named_neurons(make_brain):
+    from conftest import A, B
+    brain = make_brain(batch=2)
+    # A full-length boolean mask selects the masked neurons (as in #551),
+    # not neurons 0 and 1; whole-number floats name their neurons; an int
+    # settle_s is a number of seconds. All three read the same neurons.
+    mask = np.zeros(brain.n, bool)
+    mask[[A, B]] = True
+    by_mask = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=mask)
+    by_idx = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[A, B])
+    by_float = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0, cells=[float(A), float(B)])
+    assert by_mask.cells.tolist() == [A, B]
+    assert np.array_equal(by_mask.stim, by_idx.stim)
+    assert np.array_equal(by_mask.blank, by_idx.blank)
+    assert by_float.cells.tolist() == [A, B] and by_float.settle_steps == 0
 
 
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
