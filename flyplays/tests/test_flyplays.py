@@ -204,3 +204,59 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_reused_game_keeps_its_own_brain_step(monkeypatch):
+    # Game.dt is the brain step a game plays best at (Flappy 10 ms, most games
+    # None = the brain's 20 ms), and play() reads it when it makes the fly.
+    # The built-in games also stored the last step they were ticked with in
+    # self.dt, so playing the same game object again at a different step
+    # silently kept that step instead of the game's own. No brain needed.
+    import flyplays.runner as runner_module
+    from flyplays.games.flappy import Flappy
+    from flyplays.games.web import PixelGame, WebGame
+
+    class FakeBrain:
+        dt, batch, n = 0.04, 1, 10
+
+        def cells(self, types, side=None):
+            return np.array([0])
+
+        def reset(self, seed=None):
+            pass
+
+        def step(self, eye_drive=None, inject=()):
+            return np.empty(0, np.int64)
+
+    fruit = FruitFall()
+    play(fruit, Fly(brain=FakeBrain()), seed=1, seconds=0.08)
+    assert fruit.dt is None
+
+    made = {}
+
+    class FakeFly:
+        def __init__(self, settings=None, dt=None):
+            made["dt"] = dt
+            self.dt = dt or 0.02
+
+        def reset(self, seed):
+            pass
+
+        def step(self, things):
+            return Decision()
+
+    monkeypatch.setattr(runner_module, "Fly", FakeFly)
+    play(fruit, None, seed=1, seconds=0.04)
+    assert made["dt"] is None
+
+    monkeypatch.setattr(WebGame, "advance", lambda self, seconds: None)
+    flappy = Flappy()
+    flappy.read = lambda: {"alive": True, "score": 0}
+    flappy.tick(0.02)
+    assert flappy.dt == 0.01 and flappy.step_dt == 0.02
+
+    pixel = PixelGame("https://example.com/game", keys={"left": "ArrowLeft"})
+    pixel.screenshot = lambda: np.zeros((8, 8, 3), np.uint8)
+    pixel.t = 0.0
+    pixel.tick(0.04)
+    assert pixel.dt is None and pixel.step_dt == 0.04
