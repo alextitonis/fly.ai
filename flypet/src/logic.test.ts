@@ -6,7 +6,7 @@ import {
   CRUMB_SIZE, fallsOff, focusClock, focusDay, groundY, hopDelay, hopSpot, landing,
   ROUND_ENDS, holdsEscape, nameIn, perchSpot, perchUntil, span, swatEnd, swatOver, tripState, watchMax, type Win,
 } from "./logic.ts";
-import { addWatch, applySettingsCard, claimRetry, toggleFly } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetry, makeSerial, toggleFly } from "./logic.ts";
 import { speakable } from "./voice.ts";
 import type { Names6 } from "./store.ts";
 
@@ -265,6 +265,43 @@ assert.equal(addWatch([A, B, C, D, E], F, watchMax(50)), null);
 assert.equal(claimRetry(new TypeError("Failed to fetch")), true);
 assert.equal(claimRetry(new DOMException("t", "TimeoutError")), true);
 assert.equal(claimRetry(new Error("wrong secret")), false);
+
+// ---- card answers run one at a time: two approvals in flight must not overwrite each other ----
+// Each answer reads the latest settings, applies its card and saves the whole document back. Run together,
+// both read the same settings and the second save undoes the first card's change; queued, the second reads
+// what the first saved and both changes land.
+{
+  const serial = makeSerial();
+  const order: string[] = [];
+  let running = 0, overlapped = false;
+  const job = (name: string, ms: number) => async () => {
+    running++; if (running > 1) overlapped = true;
+    await new Promise((r) => setTimeout(r, ms));
+    order.push(name); running--;
+    return name;
+  };
+  const results = await Promise.all([serial(job("a", 30)), serial(job("b", 5)), serial(job("c", 15))]);
+  assert.deepEqual(results, ["a", "b", "c"]);
+  assert.deepEqual(order, ["a", "b", "c"]);          // handed in a,b,c: finished a,b,c, not fastest-first
+  assert.equal(overlapped, false);
+  // a job that fails reaches its own caller and doesn't stop the ones behind it
+  await assert.rejects(serial(async () => { throw new Error("boom"); }), /boom/);
+  assert.equal(await serial(async () => "after"), "after");
+}
+{
+  // the two-card case itself: maxUsd on one card, stopPct on the other, approved together
+  const serial = makeSerial();
+  let doc: any = { risk: { maxUsd: 50, stopPct: 10 } };
+  const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const answer = (after: any) => serial(async () => {
+    await delay(5);
+    const fresh = JSON.parse(JSON.stringify(doc));            // the latest settings, as answer() reads them
+    await delay(5);
+    doc = applySettingsCard(fresh, { risk: { maxUsd: 50, stopPct: 10 } }, after);
+  });
+  await Promise.all([answer({ risk: { maxUsd: 80, stopPct: 10 } }), answer({ risk: { maxUsd: 50, stopPct: 5 } })]);
+  assert.deepEqual(doc, { risk: { maxUsd: 80, stopPct: 5 } });   // both approved changes are in the saved settings
+}
 
 // the voice skips arrows and check marks instead of reading them out (#455)
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
