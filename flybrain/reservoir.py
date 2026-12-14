@@ -44,7 +44,8 @@ class Trace:
     """Exponentially decaying spike trace of a neuron population.
 
     Pick the population by `types` (a list of MaleCNS cell types, via `brain.cells`),
-    `group` (a name from `brain.groups`), or your own `idx` array. `side` restricts
+    `group` (a name from `brain.groups`), or your own `idx` array (neuron indices, or a
+    boolean mask over all neurons, as `brain.stimulate` takes). `side` restricts
     `types` to "L" or "R" (see `FlyBrain.cells`).
 
     With a batched brain (`batch > 1`, several flies stepped together), `aggregate`
@@ -63,9 +64,34 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
+        # tau must be one real number of seconds: a bool, a string, None, or
+        # a multi-element array used to die inside np.isfinite (or, for
+        # True, be silently read as 1s) instead of getting this ValueError.
+        if isinstance(tau, (bool, str, bytes)) or np.ndim(tau) != 0 \
+                or np.asarray(tau).dtype == bool:
+            raise ValueError(f"tau must be a positive number of seconds, not {tau}")
+        try:
+            tau = float(tau)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"tau must be a positive number of seconds, not {tau}") from None
         if not np.isfinite(tau) or tau <= 0:
             raise ValueError(f"tau must be a positive number of seconds, not {tau}")
-        self.idx = np.asarray(idx).astype(np.int64).ravel()
+        idx = np.asarray(idx)
+        if idx.dtype == bool:
+            if idx.shape != (brain.n,):
+                raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
+            idx = np.flatnonzero(idx)
+        idx = idx.ravel()
+        # Validate before the int64 cast: the cast truncates float indices
+        # (1.9 tracked neuron 1) and dies cryptically on NaN/inf, so the
+        # range check below only ever saw already-truncated integers.
+        if idx.size and not np.issubdtype(idx.dtype, np.integer):
+            if not np.issubdtype(idx.dtype, np.floating):
+                raise ValueError(f"idx must name neurons in [0, {brain.n}) with integer indices, got dtype {idx.dtype}")
+            if not np.isfinite(idx).all() \
+                    or not np.equal(idx, np.floor(idx)).all():
+                raise ValueError(f"idx must name neurons in [0, {brain.n}) with integer indices, got {idx.min()}..{idx.max()}")
+        self.idx = idx.astype(np.int64)
         if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
             raise ValueError(f"idx must name neurons in [0, {brain.n}), got {self.idx.min()}..{self.idx.max()}")
         # A neuron may appear more than once (overlapping populations concatenated):
