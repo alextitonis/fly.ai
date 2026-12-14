@@ -290,6 +290,8 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
   }
   bal.delete(ZERO);
   bal.delete(DEAD);
+  // a whole history can't go negative: a later mint in the window isn't the token's first, so the shares would be partial (from #583)
+  if ([...bal.values()].some((b) => b < 0n)) { v.holdersSkipped = "older than the scan"; return; }
   const supply = [...bal.values()].reduce((s, b) => (b > 0n ? s + b : s), 0n);
   if (supply === 0n) { v.why.push("no supply held"); return; }
   const ranked = [...bal].filter(([, b]) => b > 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
