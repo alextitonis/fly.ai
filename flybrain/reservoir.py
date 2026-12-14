@@ -259,6 +259,8 @@ class Readout:
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
         X = np.asarray(X)
+        if X.ndim == 2 and X.shape[0] == 0:
+            raise ValueError("X has no samples: cannot fit a readout on zero-row activity")
         if X.ndim == 2 and X.shape[1] == 0:
             raise ValueError("X has no feature columns: cannot fit a readout on zero-width activity")
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
