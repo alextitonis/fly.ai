@@ -167,6 +167,20 @@ export function applySettingsCard(fresh: any, before: any, after: any): any {
   return out;
 }
 
+/** jobs run one at a time, in the order they were handed in: a job that fails doesn't stop the ones behind it.
+ * Approving a card reads the latest settings, changes them and saves the whole document back (talk.ts / panel.ts
+  * answer()), so two approvals in flight at once both read the same settings and the second save silently undoes
+   * the first card's change while both cards show "Done". Queued through this, the second approval reads the
+    * settings the first one saved. */
+export function makeSerial(): <T>(job: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (job) => {
+    const run = tail.then(job, job);
+    tail = run.catch(() => {});
+    return run;
+  };
+}
+
 /** the watch-list cap for a fly worth this much (issue #89): the desk's tiers, strictly over
  * $100 / $500 — exactly $100 is still 5, exactly $500 is still 10. Unknown (null/undefined,
  * before the feed loads) falls back to the smallest cap, never a bigger one. */
