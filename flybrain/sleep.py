@@ -105,6 +105,23 @@ class LightGBMLearner:
         return int(model.num_trees())
 
 
+def _context_array(context, n: int) -> np.ndarray:
+    if np.ndim(context) == 0 or (isinstance(context, tuple) and len(context) != n):
+        labels = [context] * n
+    else:
+        labels = list(context)
+    out = np.empty(len(labels), dtype=object)
+    for i, label in enumerate(labels):
+        out[i] = label
+    return out
+
+
+def _context_mask(contexts: np.ndarray, context) -> np.ndarray:
+    if isinstance(context, tuple):
+        return np.array([c == context for c in contexts], dtype=bool)
+    return contexts == context
+
+
 # ---- long-term memory -------------------------------------------------------------------------
 
 class Memory:
@@ -138,10 +155,10 @@ class Memory:
         # labels: np.asarray("summer", dtype=object) is 0-d, iterating it yields
         # its characters, no row matches any of them, and every row was silently
         # dropped -- the memory stayed empty and rehearsal/gate saw no past.
-        contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
+        contexts = _context_array(contexts, len(X))
         held = self.rng.random(len(X)) < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
-            m = contexts == ctx
+            m = _context_mask(contexts, ctx)
             if (m & held).any():
                 self._add(self.held, ctx, X[m & held], y[m & held])
             if (m & ~held).any():
@@ -227,7 +244,7 @@ class Sleeper:
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
-        ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        ctx = _context_array(context, len(X))
         self._buf.append((X, y, ctx))
 
     # -- use
@@ -239,10 +256,10 @@ class Sleeper:
             raise RuntimeError("no model yet: sleep at least once before predicting")
         if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
-        ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        ctx = _context_array(context, len(X))
         out = None
         for c in dict.fromkeys(ctx.tolist()):
-            m = ctx == c
+            m = _context_mask(ctx, c)
             pred = np.asarray(self.learner.predict(self.chains.get(("expert", c), self.chains["all"]), X[m]))
             if out is None:
                 out = np.empty((len(X), *pred.shape[1:]), dtype=pred.dtype)
@@ -272,7 +289,7 @@ class Sleeper:
         report["chains"]["all"] = self._sleep_chain("all", X, y, None)
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
-                m = ctx == c
+                m = _context_mask(ctx, c)
                 report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
         self.memory.add(X, y, ctx)
         self._buf = []
