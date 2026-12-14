@@ -102,7 +102,7 @@ function shard(rows, classes) {
 
 /** An MLP train run from a CSV of numbers (last column the class): a tenth held out, the rest in shards of ~2,000 rows. */
 async function trainCsvSpec(path) {
-  const rows = readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[,;\t]/).map(Number)).filter((r) => r.every(Number.isFinite));
+  const rows = readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[,;\t]/).map((c) => (c.trim() === "" ? NaN : Number(c)))).filter((r) => r.every(Number.isFinite)); // a missing value is not 0: Number("") === 0 would train on a measurement nobody made
   if (rows.length < 20) throw new Error("the CSV needs at least 20 rows of numbers");
   const cols = rows[0].length;
   if (cols < 2 || rows.some((r) => r.length !== cols)) throw new Error("every row needs the same number of columns, at least two");
