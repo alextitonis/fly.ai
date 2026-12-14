@@ -44,7 +44,8 @@ class Trace:
     """Exponentially decaying spike trace of a neuron population.
 
     Pick the population by `types` (a list of MaleCNS cell types, via `brain.cells`),
-    `group` (a name from `brain.groups`), or your own `idx` array. `side` restricts
+    `group` (a name from `brain.groups`), or your own `idx` array (neuron indices, or a
+    boolean mask over all neurons, as `brain.stimulate` takes). `side` restricts
     `types` to "L" or "R" (see `FlyBrain.cells`).
 
     With a batched brain (`batch > 1`, several flies stepped together), `aggregate`
@@ -63,7 +64,12 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
-        self.idx = np.asarray(idx).astype(np.int64).ravel()
+        idx = np.asarray(idx)
+        if idx.dtype == bool:
+            if idx.shape != (brain.n,):
+                raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
+            idx = np.flatnonzero(idx)
+        self.idx = idx.astype(np.int64).ravel()
         # A neuron may appear more than once (overlapping populations concatenated):
         # keep one trace per unique neuron and expand it back in features(), so every
         # duplicate entry tracks the neuron instead of all but the last staying at 0.
