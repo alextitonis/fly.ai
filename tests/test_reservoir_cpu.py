@@ -29,6 +29,17 @@ def test_trace_picks_population_by_types_side_and_group(make_brain):
         Trace(brain, types=["LC4"], idx=np.array([0]))
 
 
+def test_trace_boolean_mask_selects_the_masked_neurons(make_brain):
+    brain = make_brain()
+    mask = np.zeros(brain.n, bool)
+    mask[[A, B]] = True
+    tr = Trace(brain, idx=mask)
+    assert tr.idx.tolist() == [A, B]
+    assert tr.observe(np.array([A, SENS])).tolist() == [1.0, 0.0]
+    with pytest.raises(ValueError):
+        Trace(brain, idx=np.array([True, False]))
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
