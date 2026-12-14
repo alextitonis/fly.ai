@@ -58,14 +58,14 @@ class Flappy(WebGame):
             self.page.evaluate("g => { pipeheight = g; }", self.gap)
         self.page.keyboard.press("Space")              # start (the game gives one jump at start)
         self.flap = Tap(0.25)
-        self.dt = 0.02
+        self.step_dt = 0.02
         return self.read()
 
     def read(self) -> dict:
         return self.page.evaluate(READ_JS)
 
     def tick(self, seconds: float):
-        self.dt = seconds
+        self.step_dt = seconds
         return super().tick(seconds)
 
     def sense(self):
@@ -74,5 +74,5 @@ class Flappy(WebGame):
         return [Thing(bearing=-up, size=0.1, kind="target", key="gap")]
 
     def act(self, d: Decision) -> None:
-        if self.flap(d.left, self.dt):
+        if self.flap(d.left, self.step_dt):
             self.page.keyboard.press("Space")
