@@ -23,7 +23,7 @@
  * vault:ruyui:<addr>; flytrade/vaults/vpublish.py), hourly for 7 days.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg } from "./pg.ts";
+import type { Pg, Q } from "./pg.ts";
 import { flyaiPrizesOn } from "./prizes.ts";
 
 const HOUR = 3600, DAY = 86_400, WEEK = 7 * DAY;
@@ -110,7 +110,7 @@ export function createLeague(d: {
   const exclude = d.exclude.map((w) => w.toLowerCase());
 
   const pub = async <T>(key: string) => (await pg.one<{ value: T }>("select value from mine.vault_public where key = ?", key))?.value ?? null;
-  const put = (key: string, value: unknown) => pg.run(`insert into mine.vault_public (key, value, updated_at) values (?, ?::text::jsonb, now())
+  const put = (key: string, value: unknown, q: Q = pg) => q.run(`insert into mine.vault_public (key, value, updated_at) values (?, ?::text::jsonb, now())
     on conflict (key) do update set value = excluded.value, updated_at = now()`, key, JSON.stringify(value));
 
   /** every published wallet with a holder: its curve (the robinhood, partner and Ruyui books) */
@@ -175,26 +175,33 @@ export function createLeague(d: {
     if (now() < start + WEEK + 300) return null;             // 5 minutes past Monday 00:00: the desk's last hour is in
     if (await pub(key)) return null;
     const r = await standings(start, start + WEEK, true);
-    for (const b of BRACKETS) {
-      for (const s of r.brackets[b.id]) {
-        if (s.xp > 0) {
-          await pg.run(`insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, now()) on conflict (ref) do nothing`,
-            s.holder, `league:${r.week}:${s.holder}:${b.id}:${s.place ?? "green"}`, s.xp);
-        }
-        if (s.place === 1 && s.xp > 0) {
-          await pg.run("insert into mine.badge_earned (wallet, badge, earned_at) values (?, 'champion', now()) on conflict do nothing", s.holder).catch(() => null);
-        }
-        if (s.place != null && s.place <= 3 && s.xp > 0) {
-          await pg.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", s.holder,
-            `Fly League: #${s.place} in ${b.id} this week, +${s.xp} XP${s.place === 1 ? " and the Champion badge" : ""}.`,
-            `/traderflies/leaderboard?board=league`).catch(() => null);
+    // One transaction under the week's lock, re-checking inside it: two closes racing (two processes, a
+    // restart overlapping the tick) or a crash part-way used to re-run the side effects, and the podium
+    // notices have no conflict key to stop a second copy landing in the bell. XP and the badge are
+    // conflict-guarded; the notices and the index are not. All of it lands, or none of it does.
+    return pg.tx(async (q) => {
+      if (await q.one("select 1 from mine.vault_public where key = ?", key)) return null;
+      for (const b of BRACKETS) {
+        for (const s of r.brackets[b.id]) {
+          if (s.xp > 0) {
+            await q.run(`insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, now()) on conflict (ref) do nothing`,
+              s.holder, `league:${r.week}:${s.holder}:${b.id}:${s.place ?? "green"}`, s.xp);
+          }
+          if (s.place === 1 && s.xp > 0) {
+            await q.run("insert into mine.badge_earned (wallet, badge, earned_at) values (?, 'champion', now()) on conflict do nothing", s.holder);
+          }
+          if (s.place != null && s.place <= 3 && s.xp > 0) {
+            await q.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", s.holder,
+              `Fly League: #${s.place} in ${b.id} this week, +${s.xp} XP${s.place === 1 ? " and the Champion badge" : ""}.`,
+              `/traderflies/leaderboard?board=league`);
+          }
         }
       }
-    }
-    await put(key, r);
-    const idx = (await pub<{ weeks: string[] }>("league:index")) ?? { weeks: [] };
-    await put("league:index", { weeks: [r.week, ...idx.weeks.filter((w) => w !== r.week)].slice(0, 52) });
-    return r;
+      await put(key, r, q);
+      const idx = (await q.one<{ value: { weeks: string[] } }>("select value from mine.vault_public where key = ?", "league:index"))?.value ?? { weeks: [] };
+      await put("league:index", { weeks: [r.week, ...idx.weeks.filter((w) => w !== r.week)].slice(0, 52) }, q);
+      return r;
+    }, `league:close:${dayKey(start)}`);
   }
 
   const rules = () => ({ min_usd: MIN_USD, brackets: BRACKETS.map((b) => ({ id: b.id, below: Number.isFinite(b.below) ? b.below : null })),
