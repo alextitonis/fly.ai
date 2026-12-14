@@ -102,7 +102,14 @@ function Genetics.implant(genome: Genome, key: string): boolean
 	if not g or g.kind ~= "fake" then
 		return false
 	end
-	genome[key][1] = g.variant
+	local pair = genome[key]
+	if pair[1] ~= g.variant then
+		pair[1] = g.variant
+	elseif pair[2] ~= g.variant then
+		pair[2] = g.variant
+	else
+		return false
+	end
 	return true
 end
 
