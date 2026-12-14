@@ -201,14 +201,17 @@ export function setupCoach(hooks: CoachHooks): Coach {
   async function send(mode: "hint" | "watch", question?: string, audio?: string): Promise<CoachAnswer | null> {
     if (!frameReady()) return null;
     inFlight = true;
+    const sentSession = session;
     lastSent = Date.now();
     if (mode === "hint") hooks.think(true);
     try {
       const jpeg = await encode(await createImageBitmap(video!));
+      if (mode === "watch" && (!on || session !== sentSession)) return null;
       const src = prefs().coachSource;
       const r = await coachHint({ image: jpeg, mode, process: src?.process, title: src?.name, question, note: prefs().coachNote || undefined,
         lang: prefs().lang ?? navigator.language, share: prefs().coachShare === true, slot: prefs().coachSlot || "main",
         spoil: prefs().coachSpoil ?? "hints", ...(audio ? { audio, audio_format: "wav" as const } : {}), ...(mode === "watch" ? { session, session_s: Math.round((Date.now() - sessionAt) / 1000) } : {}) });
+      if (mode === "watch" && (!on || session !== sentSession)) return null;
       // the game the coach remembers things for (pass holders): the memory panel in the pet's window shows it
       if (r.memory?.game && r.memory.game !== prefs().coachMemGame) setPrefs({ coachMemGame: r.memory.game });
       if (r.heard) hooks.note(`🎤 “${r.heard}”`);
@@ -225,6 +228,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
       return r;
     } catch (e) {
       if ((e as Error)?.message === "stopped") return null;      // the coach was stopped mid-encode: nothing to say
+      if (mode === "watch" && (!on || session !== sentSession)) return null;
       if (e instanceof SignedOut) { stop(); native?.openPanel(); }
       else if (e instanceof CoachRefused) {
         // no pass for Coach mode, testing only, the day's free hints used: say why, once; watching stops
