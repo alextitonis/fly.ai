@@ -148,6 +148,8 @@ class Fleet:
         m = dict(model)
         if "wasm" in m:
             m["wasm"] = self._bytes(m["wasm"])
+        if classes is None:
+            classes = D.label_classes(y, eval[1] if eval is not None else None)
         n = len(x)
         hashes = []
         for a, b in D.split(n, shards):
