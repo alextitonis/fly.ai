@@ -234,11 +234,11 @@ function setTab(next: typeof tab) {
 }
 $("change").addEventListener("click", () => { setPrefs({ fly: null }); route(); });
 
-async function loadFly() {
+async function loadFly() { syncOwner();
   const id = prefs().fly;
   if (id == null) return;
   try {
-    feed = await flyFeed(id);
+    const got = await flyFeed(id); if (prefs().fly !== id) return; feed = got;
     const f = feed.fly;
     $("flyName").textContent = nameOf({ fly: id, who: feed.who });
     $("flyAv").replaceWith(Object.assign(avatar(feed.who), { id: "flyAv" }));
@@ -249,7 +249,7 @@ async function loadFly() {
     $("paneLog").replaceChildren(el("p", { class: "mute" }, e instanceof Error ? e.message : t("set.readFailed")));
   }
 }
-function renderLog() {
+function renderLog() { syncOwner();
   const rows = (feed?.log ?? []).filter((r) => r.type === "trade" || r.type === "move");
   $("paneLog").replaceChildren(...(rows.length ? rows.map((r) => {
     const what = r.type === "trade"
@@ -264,11 +264,17 @@ function renderLog() {
 
 // ---- the chat -----------------------------------------------------------------------------------------------------
 let msgs: ChatMsg[] = [], me: ChatMe | null = null, wait = 0, busy = false, localId = -1;
-async function loadChat(scroll = false) {
+let owner = prefs().fly;
+const syncOwner = () => {
+  if (prefs().fly === owner) return;
+  owner = prefs().fly;
+  feed = null; msgs = []; me = null; wait = 0;
+};
+async function loadChat(scroll = false) { syncOwner();
   const id = prefs().fly;
   if (id == null) return;
   try {
-    const r = await chatRead(id);
+    const r = await chatRead(id); if (prefs().fly !== id) return;
     msgs = [...r.messages, ...msgs.filter((m) => m.local)].sort((a, b) => a.at - b.at || a.id - b.id);
     me = r.me; wait = r.me.wait_s;
     renderChat(scroll);
@@ -277,7 +283,7 @@ async function loadChat(scroll = false) {
     $("chatNote").textContent = e instanceof Error ? e.message : t("set.readFailed");
   }
 }
-function renderChat(scroll = false) {
+function renderChat(scroll = false) { syncOwner();
   const box = $("chat"), pane = box.parentElement!;
   const atBottom = scroll || pane.scrollHeight - pane.scrollTop - pane.clientHeight < 40;
   box.replaceChildren(...(msgs.length ? msgs.map((m) => el("div", { class: `msg ${m.role}` }, el("p", {}, m.text), m.card ? cardView(m) : null))
@@ -290,7 +296,7 @@ function renderChat(scroll = false) {
 }
 setInterval(() => { if (wait > 0) { wait--; if (tab === "chat") renderChat(); } }, 1000);
 
-async function send(text: string) {
+async function send(text: string) { syncOwner();
   const id = prefs().fly, s = text.trim();
   if (id == null || !s || busy || wait > 0) return;
   busy = true;
@@ -299,11 +305,11 @@ async function send(text: string) {
   renderChat(true);
   try {
     const r = await chatSend(id, s, prefs().lang ?? navigator.language.split("-")[0] ?? "en");
-    msgs = [...msgs.filter((m) => m.id !== tmp), ...r.messages];
+    if (prefs().fly !== id) return; msgs = [...msgs.filter((m) => m.id !== tmp), ...r.messages];
     wait = 30;
     if (me) me.left_today = Math.max(0, me.left_today - 1);
   } catch (e) {
-    msgs = msgs.filter((m) => m.id !== tmp);
+    if (prefs().fly !== id) return; msgs = msgs.filter((m) => m.id !== tmp);
     if (!signedOut(e)) {
       const m = e instanceof Error ? e.message : "", w = /wait (\d+)s/.exec(m);
       if (w) wait = Number(w[1]); else $("chatNote").textContent = m;
@@ -357,14 +363,14 @@ function cardView(m: ChatMsg) {
 const sitePage = () => feed?.who?.page ? SITE + feed.who.page : `${SITE}/traderflies/fly?id=${prefs().fly}`;
 
 /** approve or decline a card: settings and watch lists go through the pet's token; nothing here moves money */
-async function answer(m: ChatMsg, ok: boolean) {
+async function answer(m: ChatMsg, ok: boolean) { syncOwner();
   const id = prefs().fly;
   if (id == null || !m.card) return;
   const mark = (status: string) => { m.status = status; if (status === "approved" && m.card?.kind === "watch") m.desk = { pending: true }; renderChat(); };
   const tell = (status: string) => (m.local ? Promise.resolve() : chatAnswer(id, m.id, status).catch(() => {}));
   try {
     if (!ok) { await tell("declined"); mark("declined"); return; }
-    const fresh = await flyFeed(id);                   // the latest settings: change those, not an old copy
+    const fresh = await flyFeed(id); if (prefs().fly !== id) return;                   // the latest settings: change those, not an old copy
     if (!fresh.wallet) throw new Error(t("p.noWallet"));
     if (m.card.kind === "settings") await saveSettings(fresh.wallet, applySettingsCard(fresh.settings, m.card.before, m.card.after), fresh.who);
     else if (m.card.kind === "watch") {
@@ -392,7 +398,7 @@ async function answer(m: ChatMsg, ok: boolean) {
 }
 
 /** a watch card made here, no model needed (the "watch these" button, the alpha calls) */
-function watchCard(token: string) {
+function watchCard(token: string) { syncOwner();
   const w: string[] = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase());
   if (w.includes(token.toLowerCase())) { $("chatNote").textContent = t("p.already"); return; }
   const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
