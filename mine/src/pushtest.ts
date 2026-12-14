@@ -89,5 +89,21 @@ const u = (s: string) => Buffer.from(s, "base64url");
   check("the cursor moves to the pass", updates.length === 1 && updates[0][0] === 9000 && updates[0][4] === 1);
 }
 
+// re-subscribing the same phone under another wallet starts that wallet's news at the subscribe, not at the old cursor
+{
+  const k = newKeys();
+  const ua = createECDH("prime256v1"); ua.generateKeys();
+  const runs: any[] = [];
+  const pg: any = { run: async (q: string, ...a: any[]) => { runs.push([q, ...a]); return 1; } };
+  const push = createPush({ pg, HttpError: Error as any, send: () => {}, readJson: async () => ({ sub: {
+      endpoint: "https://fcm.googleapis.com/fcm/send/9", keys: { p256dh: ua.getPublicKey().toString("base64url"),
+      auth: Buffer.alloc(16, 2).toString("base64url") } } }),
+    sessionWallet: async () => "0xBB", keys: { pub: k.VAPID_PUBLIC_KEY, priv: k.VAPID_PRIVATE_KEY, subject: "mailto:x@y.z" }, now: () => 9000 });
+  const ok = await push.route({ method: "POST" } as any, {} as any, new URL("http://x/api/push/subscribe"));
+  check("a wallet switch on the same phone resets the cursor, the same wallet keeps it", ok && runs.length === 1
+    && /cursor_ms = case when push_subs\.wallet <> excluded\.wallet then excluded\.cursor_ms else push_subs\.cursor_ms end/.test(runs[0][0])
+    && runs[0][1] === "0xbb" && runs[0][7] === 9000, JSON.stringify(runs[0]?.slice(1)));
+}
+
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);

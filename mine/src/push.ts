@@ -170,7 +170,8 @@ export function createPush(d: PushDeps) {
       const s = subOf(body), prefs = cleanPrefs(body?.prefs);
       await d.pg.run(`insert into mine.push_subs (wallet, endpoint, p256dh, auth, prefs, created_ms, cursor_ms)
         values (?, ?, ?, ?, ?::text::jsonb, ?, ?) on conflict (endpoint) do update set wallet = excluded.wallet,
-        p256dh = excluded.p256dh, auth = excluded.auth, prefs = excluded.prefs, fails = 0`,
+        p256dh = excluded.p256dh, auth = excluded.auth, prefs = excluded.prefs, fails = 0,
+        cursor_ms = case when push_subs.wallet <> excluded.wallet then excluded.cursor_ms else push_subs.cursor_ms end`,
         wallet, s.endpoint, s.p256dh, s.auth, JSON.stringify(prefs), now(), now());
       return d.send(res, 200, { ok: true, prefs }), true;
     }
