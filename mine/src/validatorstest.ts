@@ -13,7 +13,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
-import { countedTransfers, createValidate, anchorDayData, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
+import { countedTransfers, createValidate, anchorDayData, anchorDaySignatures, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
 import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
@@ -210,6 +210,7 @@ try {
   const minerWallet: Record<string, string | null> = { m1: wallets[0], m2: wallets[1], m3: wallets[2], m4: wallets[3], m5: null };
   const credits: { miner: string; units: number; ok: boolean }[] = [];
   const posts: string[] = [];
+  const sentInputs = new Map<string, string>();
   const privs = [0, 1, 2, 3].map(() => secp256k1.utils.randomSecretKey());
   const registered = new Map(privs.map((p, i) => [keyAddr(p), wallets[i]]));
   const CONTRACT = "0x00000000000000000000000000000000000000f9";
@@ -225,7 +226,9 @@ try {
     fee: { wei: 100n * 10n ** 18n, freeDays: 30, charge: async (owner, wei, ref) => { if (!balanceOk) return false; charges.push({ owner, wei, ref }); return true; } },
     anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async (dd) => chainRoots.get(dd) ?? `0x${"0".repeat(64)}`,
       walletOfValidator: async (k) => registered.get(k.toLowerCase()) ?? null,
-      send: async (_to, data) => { posts.push(data); return `0x${"9".repeat(64)}`; } },
+      // the first anchor's hash is 0x99…9 (the proofs below expect it); later ones differ, so each tx's input can be read back
+      send: async (_to, data) => { posts.push(data); const h = posts.length === 1 ? `0x${"9".repeat(64)}` : `0x${posts.length.toString(16).padStart(64, "8")}`; sentInputs.set(h, data); return h; },
+      txInput: async (h) => sentInputs.get(h) ?? null },
   });
   const call = async (path: string, miner: string, body: any = {}, method = "POST", ip?: string) => {
     out = { status: 0, body: null };
@@ -361,6 +364,14 @@ try {
   check("signers earn 300", credits.filter((c) => c.units === 300).length === 3);
   check("an anchored day asks for no more signatures",
     !(await call("/api/validate/claim", "m4", { key: keyOf("m4") })).body.jobs.some((j: any) => j.kind === "sign" && j.day === day));
+  check("the anchor tx's signatures decode back, each signer's row marked with it",
+    JSON.stringify(anchorDaySignatures(posts[0])?.signatures) === JSON.stringify((await pg.all<{ signature: string }>(
+      "select signature from mine.anchor_signatures where day = ? order by at", day)).map((x) => x.signature.toLowerCase()))
+    && (await pg.all<{ sent_tx: string }>("select sent_tx from mine.anchor_signatures where day = ?", day)).every((x) => x.sent_tx === `0x${"9".repeat(64)}`));
+  // a signature that arrived after the day went out, and a row from before sent_tx existed (its own anchor carried it)
+  const lateSig = signDigest(privs[3], digest);
+  await pg.run("insert into mine.anchor_signatures (day, key, wallet, miner, root, signature) values (?, ?, ?, 'm4', ?, ?)", day, keyOf("m4"), wallets[3], sj.root, lateSig);
+  await pg.run("update mine.anchor_signatures set sent_tx = null where day = ? and key = ?", day, keyOf("m1"));
   {
     // two more wallets sign one stuck day: the tick finds it (it holds a quorum now) and sends it; the others stay
     const stuck = day - 3, root = `0x${String(stuck).padStart(64, "0")}`, before = posts.length;
@@ -369,6 +380,21 @@ try {
     await v.tick();
     check("the tick sends a stuck day once it holds a quorum, and only that one (the other two hold one signature each)",
       posts.length === before + 1 && posts[posts.length - 1].includes(root.slice(2)), String(posts.length - before));
+    const carried = anchorDaySignatures(posts[posts.length - 1])!, txh = `0x${posts.length.toString(16).padStart(64, "8")}`;
+    const row = async (k: string) => (await pg.one<{ sent_tx: string | null }>("select sent_tx from mine.anchor_signatures where day = ? and key = ?", day, k))?.sent_tx;
+    check("the late signature of the earlier day rides in this anchor tx, after the day's own signatures, and its row names this tx",
+      carried.day === stuck && carried.signatures.length === 4 && carried.signatures[3] === lateSig.toLowerCase() && await row(keyOf("m4")) === txh,
+      JSON.stringify({ n: carried.signatures.length, sent: await row(keyOf("m4")) }));
+    check("a row its own anchor already carried isn't carried again: it gets its own day's tx back from that tx's calldata",
+      await row(keyOf("m1")) === `0x${"9".repeat(64)}` && !carried.signatures.includes((await pg.one<{ signature: string }>(
+        "select signature from mine.anchor_signatures where day = ? and key = ?", day, keyOf("m1")))!.signature.toLowerCase()));
+    // the contract's view: under the stuck day's digest the carried signature recovers to no validator, so it doesn't count
+    const sdig = anchorDigest(4663, CONTRACT, stuck, root, 1);
+    check("under the carrying day's digest the late signature recovers to no registered validator (the contract skips it)",
+      !registered.has(recoverKey(sdig, lateSig) ?? "") && recoverKey(digest, lateSig) === keyOf("m4"));
+    const again = posts.length;
+    await v.tick();
+    check("a carried signature is carried once", posts.slice(again).every((p) => !anchorDaySignatures(p)?.signatures.includes(lateSig.toLowerCase())));
   }
 
   // ---- proofs ----

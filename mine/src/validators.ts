@@ -216,6 +216,21 @@ export function recoverKey(digest: string, signature: string): string | null {
   } catch { return null; }
 }
 
+/** The signatures in an anchorDay calldata (lower-case 0x hex), in order; null if it isn't an anchorDay call. */
+export function anchorDaySignatures(input: string): { day: number; root: string; signatures: string[] } | null {
+  const h = (input ?? "").replace(/^0x/, "").toLowerCase();
+  if (!h.startsWith(selector("anchorDay(uint32,bytes32,uint32,bytes[])").replace(/^0x/, "")) || h.length < 8 + 64 * 5) return null;
+  const b = h.slice(8), w = (i: number) => Number(BigInt("0x" + b.slice(i * 64, (i + 1) * 64)));
+  try {
+    const base = w(3) / 32, n = w(base), out: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const at = base + 1 + w(base + 1 + i) / 32, len = w(at);
+      out.push("0x" + b.slice((at + 1) * 64, (at + 1) * 64 + len * 2));
+    }
+    return { day: w(0), root: "0x" + b.slice(64, 128), signatures: out };
+  } catch { return null; }
+}
+
 /** FlyLogRootsV2.anchorDay(uint32 day, bytes32 root, uint32 agents, bytes[] signatures) calldata. */
 export function anchorDayData(day: number, root: string, agents: number, sigs: string[]): string {
   const w = (n: number | bigint) => BigInt(n).toString(16).padStart(64, "0");
@@ -246,6 +261,8 @@ export type AnchorChain = {
   /** FlyLogRootsV2.rootOf(day): what the chain already holds (0x00…: nothing) */
   rootOf(day: number): Promise<string>;
   send(to: string, data: string): Promise<string>;
+  /** a transaction's input (eth_getTransactionByHash): finds which stored signatures an anchor tx carried */
+  txInput?(hash: string): Promise<string | null>;
   /** FlyLogRootsV2.validatorCount(): wallets with a registered key */
   validatorCount?(): Promise<number>;
   /** FlyLogRootsV2.keyOf(wallet): the key a wallet registered (null: none) */
@@ -812,6 +829,28 @@ export function createValidate(d: {
     anchoring.add(day);
     try { await anchorNow(day); } finally { anchoring.delete(day); }
   }
+  const LATE_MAX = 20;
+  /**
+   * Stored signatures of other days we anchored that no tx has carried yet (sent_tx null). A day anchored before
+   * sent_tx existed is first resolved from its own anchor tx's calldata: what it carried gets that tx, the rest is late.
+   */
+  async function lateSignatures(day: number): Promise<{ day: number; key: string; signature: string }[]> {
+    if (!d.anchor?.txInput) return [];
+    const open = await d.pg.all<{ day: number; key: string; signature: string; tx: string }>(
+      `select s.day, s.key, s.signature, v.tx from mine.anchor_signatures s join mine.validated_days v on v.day = s.day and v.root = s.root
+       where s.sent_tx is null and s.day <> ? and v.tx is not null order by s.day, s.at limit 200`, day);
+    const late: { day: number; key: string; signature: string }[] = [];
+    const inputs = new Map<string, string[] | null>();
+    for (const s of open) {
+      if (!inputs.has(s.tx)) inputs.set(s.tx, anchorDaySignatures((await d.anchor.txInput(s.tx)) ?? "")?.signatures ?? null);
+      const carried = inputs.get(s.tx);
+      if (!carried) continue;                                   // its anchor tx can't be read now: try again next time
+      if (carried.includes(s.signature.toLowerCase()))
+        await d.pg.run("update mine.anchor_signatures set sent_tx = ? where day = ? and key = ? and sent_tx is null", s.tx, s.day, s.key);
+      else if (late.length < LATE_MAX && /^0x[0-9a-f]{130}$/i.test(s.signature)) late.push(s);
+    }
+    return late;
+  }
   async function anchorNow(day: number) {
     if (!d.anchor) return;
     const a = await d.pg.one<{ root: string; agents: number; tx: string | null }>("select root, agents, tx from mine.validated_days where day = ?", day);
@@ -830,8 +869,14 @@ export function createValidate(d: {
     const counting: typeof sigs = [];
     for (const s of sigs) if ((await d.anchor.walletOfValidator(s.key).catch(() => null))?.toLowerCase() === s.wallet) counting.push(s);
     if (counting.length < q) return;
-    const tx = await d.anchor.send(d.anchor.contract, anchorDayData(day, a.root, a.agents, counting.map((s) => s.signature)));
+    // signatures of earlier days that never went out (a key no longer in force, or one that arrived while that day's
+    // anchor was in flight) ride along: the contract recovers them under THIS day's digest, finds no validator and
+    // skips them, but their bytes are in this tx, so its block bounds when they were held (12-14, from Federico)
+    const late = await lateSignatures(day).catch((e) => { console.error("validate late signatures:", e instanceof Error ? e.message : e); return []; });
+    const tx = await d.anchor.send(d.anchor.contract, anchorDayData(day, a.root, a.agents, [...counting.map((s) => s.signature), ...late.map((s) => s.signature)]));
     await d.pg.run("update mine.validated_days set tx = ?, posted_at = now() where day = ?", tx, day);
+    for (const s of counting) await d.pg.run("update mine.anchor_signatures set sent_tx = ? where day = ? and key = ? and sent_tx is null", tx, day, s.key);
+    for (const s of late) await d.pg.run("update mine.anchor_signatures set sent_tx = ? where day = ? and key = ? and sent_tx is null", tx, s.day, s.key);
     for (const s of counting) d.credit(s.miner, new Date(s.at).toISOString().slice(0, 10), units.sign, true);
   }
 

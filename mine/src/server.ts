@@ -5178,6 +5178,8 @@ const validate = createValidate({
       return wallet;
     },
     validatorCount: async () => Number(BigInt(await call2(selector("validatorCount()")))),
+    // which stored signatures an anchor tx carried (validators.ts lateSignatures)
+    txInput: async (hash: string) => ((await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [hash] }) as any)?.result?.input as string | undefined) ?? null,
     // the free gas for registering a validator key (validators.ts gas)
     keyOfWallet: async (wallet: string) => {
       const k = `0x${(await call2(`${selector("keyOf(address)")}${wallet.slice(2).toLowerCase().padStart(64, "0")}`)).slice(-40)}`;
