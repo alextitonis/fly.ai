@@ -249,6 +249,10 @@ export const expClaim = () => authed<ExpClaim>("/api/pet/exp/claim", {});
 export const expEquip = (slot: ExpSlot, item: string | null) => authed<{ equipped: Partial<Record<ExpSlot, string>>; sets: string[] }>("/api/pet/exp/equip", { slot, item });
 export const expFeed = () => authed<{ fed: boolean; pet_xp: number; level: number; leveled?: boolean }>("/api/pet/exp/feed", {});
 export const expRecycle = (item: string, n: number) => authed<{ left: number; pet_xp: number; level: number; leveled: boolean }>("/api/pet/exp/recycle", { item, n });
+export const expOwner = (p = prefs()) => (p.wallet && p.fly != null ? `${p.wallet.toLowerCase()}:${p.fly}` : null);
+export const expCacheFor = (c: { v: ExpView | null; who?: string | null }, who: string | null) =>
+  (who && c.who === who ? c.v : null);
 /** the last view, so the fly wears its things at start before the server answers */
-export const expCached = (): ExpView | null => load("exp", { v: null as ExpView | null }).v;
-export const setExpCached = (v: ExpView | null) => save("exp", { v });
+export const expCached = (): ExpView | null =>
+  expCacheFor(load("exp", { v: null as ExpView | null, who: null as string | null }), expOwner());
+export const setExpCached = (v: ExpView | null, who: string | null = expOwner()) => save("exp", { v, who });
