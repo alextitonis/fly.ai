@@ -40,6 +40,21 @@ def test_trace_boolean_mask_selects_the_masked_neurons(make_brain):
         Trace(brain, idx=np.array([True, False]))
 
 
+def test_trace_refuses_an_empty_population(make_brain):
+    brain = make_brain()
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, types=["DNp1"])          # typo: the type is "DNp01"
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, idx=np.array([], np.int64))
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, idx=np.zeros(brain.n, bool))
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, types=[])
+    brain.groups["empty"] = np.array([], np.int64)
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, group="empty")
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
@@ -199,6 +214,18 @@ def test_readout_save_load_round_trip_bytesio():
     buf.seek(0)
     back = Readout.load(buf)
     assert np.allclose(back.predict(X), r.predict(X))
+
+
+@pytest.mark.parametrize("kind", ["ridge", "logistic"])
+def test_readout_refuses_zero_column_activity(kind):
+    with pytest.raises(ValueError, match="no feature columns"):
+        Readout.fit(np.zeros((10, 0)), np.arange(10) % 2, kind=kind)
+
+
+@pytest.mark.parametrize("kind", ["ridge", "logistic"])
+def test_readout_refuses_zero_row_activity(kind):
+    with pytest.raises(ValueError, match="no samples"):
+        Readout.fit(np.zeros((0, 3)), np.zeros(0), kind=kind)
 
 
 def test_readout_rejects_unknown_kind():

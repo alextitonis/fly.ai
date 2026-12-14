@@ -70,6 +70,9 @@ class Trace:
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
         self.idx = idx.astype(np.int64).ravel()
+        if self.idx.size == 0:
+            asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
+            raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
         # A neuron may appear more than once (overlapping populations concatenated):
         # keep one trace per unique neuron and expand it back in features(), so every
         # duplicate entry tracks the neuron instead of all but the last staying at 0.
@@ -255,6 +258,11 @@ class Readout:
         """
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
+        X = np.asarray(X)
+        if X.ndim == 2 and X.shape[0] == 0:
+            raise ValueError("X has no samples: cannot fit a readout on zero-row activity")
+        if X.ndim == 2 and X.shape[1] == 0:
+            raise ValueError("X has no feature columns: cannot fit a readout on zero-width activity")
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
         grid = [(k, lam) for k in components for lam in lambdas]
         y = np.asarray(y)
