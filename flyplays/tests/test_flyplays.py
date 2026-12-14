@@ -204,3 +204,36 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_web_advance_keeps_the_fractional_millisecond():
+    # The page clock takes whole milliseconds, but a brain step need not be a
+    # whole number of them: rounding each step on its own ran a dt=1/60 game
+    # 2% fast (17 ms a step, 1020 ms of page time per second of brain time)
+    # and a dt=1/70 game 2% slow, and a sub-millisecond step never advanced
+    # the page at all. The fraction carries into the next step instead, so
+    # page time and brain time stay together. No browser needed.
+    from flyplays.games.web import WebGame
+
+    class FakeClock:
+        def __init__(self):
+            self.ms = []
+
+        def run_for(self, ms):
+            self.ms.append(ms)
+
+    class FakePage:
+        def __init__(self):
+            self.clock = FakeClock()
+            self.anim = []
+
+        def evaluate(self, js, arg=None):
+            self.anim.append(arg)
+
+    for dt, steps in ((1 / 60, 60), (1 / 70, 70), (0.0004, 2500)):
+        game = WebGame()
+        game.page = FakePage()
+        for _ in range(steps):
+            game.advance(dt)
+        assert abs(sum(game.page.clock.ms) - 1000) <= 1   # within the carried fraction
+        assert game.page.anim == game.page.clock.ms
