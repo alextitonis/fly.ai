@@ -81,6 +81,19 @@ def test_complete():
     print("complete:", texts[:3])
 
 
+def test_complete_texts_pads_unsettled_trailing_jobs():
+    # only the first of three jobs settled: the trailing prompts are still
+    # answered for, as None, so texts() lines up with the prompts sent
+    from flyai_compute import Order
+    local = Fleet(server="http://localhost", admin_token="local")
+    local.upload = lambda b: "h"
+    local.create = lambda spec, wallet=None, **kw: Order(local, {"id": "o"})
+    order = local.complete(["p1", "p2", "p3", "p4", "p5"], batch=2)
+    order.results = lambda: [{"index": 0, "output": {"url": "/api/blobs/a"}}]
+    local.blob = lambda url: b'{"texts": ["a", "b"]}'
+    assert order.texts() == ["a", "b", None, None, None]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
