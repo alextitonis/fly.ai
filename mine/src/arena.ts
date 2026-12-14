@@ -719,7 +719,7 @@ export function createArena(d: ArenaDeps) {
     if (!validPotions(potions)) throw new HttpError(400, `potions is up to ${MAX_POTIONS} different ones of ${POTION_IDS.join(", ")}`);
     if (!(await d.termsAccepted(wallet))) throw new HttpError(403, "accept the terms first");
     let traits: Traits | null;
-    try { [traits] = await traitsOf([fly]); } catch (err) { throw new HttpError(502, `couldn't read the chain: ${(err as Error)?.message ?? err}`); }
+    try { [traits] = await traitsOf([fly], true); } catch (err) { throw new HttpError(502, `couldn't read the chain: ${(err as Error)?.message ?? err}`); }
     if (!traits) throw new HttpError(409, "that fly's traits can't be read");
     const id = openNow(await live()).id;
     await enterAs(id, { wallet, pass: null, fly, clientSeed, potions, traits });
@@ -780,7 +780,7 @@ export function createArena(d: ArenaDeps) {
     const already = new Set(inNow.map((e) => e.fly));
     const mine = (await fliesOf(owner)).filter((f) => !already.has(f) && (!o.flies.length || o.flies.includes(f)));
     if (!mine.length || !(await d.termsAccepted(owner))) return [];
-    const traits = await traitsOf(mine);
+    const traits = await traitsOf(mine, true);
     const forever = await foreverOf(mine);
     const order = mine.map((fly, i) => ({ fly, traits: traits[i] })).filter((x): x is { fly: number; traits: Traits } => !!x.traits)
       .sort((x, y) => o.flies.length ? o.flies.indexOf(x.fly) - o.flies.indexOf(y.fly) : strength(statsOf(y.traits)) - strength(statsOf(x.traits)) || x.fly - y.fly);

@@ -587,7 +587,13 @@ try {
   const o5 = await api("/api/admin/arena/open", null, {}, true);
   const T5 = o5.json.id;
   const cash1 = await balance(a);
+  await api("/api/arena/flies/2", null);
+  const bred = { rarity: 3, pose: 9, colorway: 1, background: 3, gear: 4, extra: 9 }, was2 = TRAITS.get(2)!;
+  TRAITS.set(2, bred);
   const e5a = await enter(a, { fly: 2, client_seed: "forever", potions: ["hopium", "copium"] });
+  check("an entry reads the fly's traits fresh, not the card's cached copy", JSON.stringify(e5a.json.entries?.[0]?.traits) === JSON.stringify(bred),
+    JSON.stringify(e5a.json.entries?.[0]?.traits));
+  TRAITS.set(2, was2);
   check("entering with a potion the fly owns: it's free, the other is paid, only the entry joins the pot", e5a.status === 200 && (await balance(a)) === cash1 - 1400 && e5a.json.pot === "1000"
     && JSON.stringify(e5a.json.entries[0].potions) === '["hopium","copium"]' && (await ledger(`arena-potion:${T5}:%`)).length === 1, JSON.stringify(e5a.json.entries?.[0]?.potions));
   check("a potion it owns is free to add too", (await api("/api/arena/potion", a, { fly: 2, potion: "hopium" })).status === 409);   // already in
