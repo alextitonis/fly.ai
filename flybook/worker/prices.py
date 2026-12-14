@@ -16,6 +16,7 @@ filling any gap (GeckoTerminal alone froze thinly traded tokens for hours). A to
 """
 from __future__ import annotations
 
+import math
 import time
 
 import requests
@@ -94,6 +95,17 @@ _gecko_cache: dict[str, tuple[float, float]] = {}   # symbol -> (price, when)
 _gecko_quiet_until = 0.0
 
 
+def _price(value: object) -> float | None:
+    """A source's price, or None when it did not really answer: "0" is a truthy string, and a zero, negative or
+    non-finite price kept as an answer blocks GeckoTerminal's gap-fill and the stable's $1 fallback, then the
+    final p > 0 filter drops the token altogether."""
+    try:
+        price = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return price if math.isfinite(price) and price > 0 else None
+
+
 def _ttl(symbol: str) -> float:
     return STABLE_TTL if BY_SYMBOL[symbol][3] == "stable" else GECKO_TTL
 
@@ -120,9 +132,10 @@ def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]
         for t in r.json().get("data", []):
             a = t.get("attributes") or {}
             symbol = BY_ADDRESS.get((a.get("address") or "").lower())
-            if symbol and a.get("price_usd"):
-                out[symbol] = float(a["price_usd"])
-                _gecko_cache[symbol] = (out[symbol], now)
+            price = _price(a.get("price_usd"))
+            if symbol and price is not None:
+                out[symbol] = price
+                _gecko_cache[symbol] = (price, now)
     return out
 
 
@@ -135,11 +148,12 @@ def _dexscreener(addresses: list[str], timeout: float) -> dict[str, float]:
     best: dict[str, tuple[float, float]] = {}                  # symbol -> (liquidity, price)
     for p in pairs:
         symbol = BY_ADDRESS.get(((p.get("baseToken") or {}).get("address") or "").lower())
-        if not symbol or not p.get("priceUsd"):
+        price = _price(p.get("priceUsd"))
+        if not symbol or price is None:
             continue
         liquidity = float((p.get("liquidity") or {}).get("usd") or 0)
         if symbol not in best or liquidity > best[symbol][0]:
-            best[symbol] = (liquidity, float(p["priceUsd"]))
+            best[symbol] = (liquidity, price)
     return {s: price for s, (_, price) in best.items()}
 
 
