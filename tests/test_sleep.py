@@ -209,7 +209,7 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     X, y = rows(400)
     s.wake(X, y, np.array(["A", "B"] * 200, dtype=object))   # B first appears, mixed with A
     rep = s.sleep()
-    assert rep["chains"]["B"]["accepted"] is True
+    assert rep["chains"][("expert", "B")]["accepted"] is True
     expert_b = s.chains[("expert", "B")]
     assert expert_b[0] is shared_last_night[0]               # extends last night's shared model
     Xt, yt = rows(1000)
@@ -240,7 +240,18 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     s.wake(*rows(400, 0, 2.0), "A")
     rep = s.sleep()
     assert rep["chains"]["all"]["accepted"] is True
-    assert rep["chains"]["B"]["accepted"] is False
+    assert rep["chains"][("expert", "B")]["accepted"] is False
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_expert_for_the_all_context_does_not_overwrite_the_shared_report():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 3))
+    s = Sleeper(RidgeHeads(), experts=True)
+    s.wake(X, X[:, 0], context="all")
+    rep = s.sleep()
+    assert set(rep["chains"]) == {"all", ("expert", "all")}
+    assert rep["chains"]["all"]["accepted"] is True
+    assert rep["chains"][("expert", "all")]["accepted"] is True

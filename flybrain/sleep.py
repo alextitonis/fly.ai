@@ -273,7 +273,7 @@ class Sleeper:
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
-                report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
+                report["chains"][("expert", c)] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
         self.memory.add(X, y, ctx)
         self._buf = []
         self.model = self.chains.get("all")
@@ -318,7 +318,7 @@ class Sleeper:
             if oX is None:
                 continue
             sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))
-            out["old"][str(c)] = {"candidate": sc, "current": so}
+            out["old"][c] = {"candidate": sc, "current": so}
             if sc < so - self.old_tol:
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
         out["accepted"], out["why"] = not why, why
