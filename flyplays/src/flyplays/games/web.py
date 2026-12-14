@@ -206,13 +206,13 @@ class PixelGame(WebGame):
         self.keys = Keys(self.page, self.keymap, self.refractory)
         self.prev = None
         self.t = 0.0
-        self.dt = 0.02
+        self.step_dt = 0.02
         self.img = self.screenshot()
         return {"alive": True, "score": 0}
 
     def tick(self, seconds: float) -> State:
         self.advance(seconds)
-        self.dt = seconds
+        self.step_dt = seconds
         self.t += seconds
         self.img = self.screenshot()
         return State(True, round(self.t, 1))     # a generic page can't say when you lose: score = time survived
@@ -256,4 +256,4 @@ class PixelGame(WebGame):
         return things
 
     def act(self, d: Decision) -> None:
-        self.keys(d, self.dt)
+        self.keys(d, self.step_dt)
