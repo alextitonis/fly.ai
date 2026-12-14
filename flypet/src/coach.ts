@@ -76,7 +76,7 @@ async function borderlessSteps(): Promise<{ game: string; steps: string } | null
 
 export function setupCoach(hooks: CoachHooks): Coach {
   let on = false, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
-  let timer = 0, loadTimer = 0, level = 0, away = false, inFlight = false;
+  let timer = 0, loadTimer = 0, level = 0, away = false, inFlight = false, asking = false;
   let prev: Uint8ClampedArray | null = null, base: Uint8ClampedArray | null = null, firstLook = false, blackRun = 0, toldBlack = false;
   let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined;
   const tiny = new OffscreenCanvas(TINY_W, TINY_H).getContext("2d", { willReadFrequently: true })!;
@@ -284,12 +284,15 @@ export function setupCoach(hooks: CoachHooks): Coach {
     if (was && !quiet) hooks.say(t("c.off"));
   }
   async function hint(question?: string, audio?: string) {
-    if (inFlight) return;
-    if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
-    const had = !!stream;
-    if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; native?.openPanel("coach"); return; }
-    await send("hint", question, audio);
-    if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
+    if (inFlight || asking) return;
+    asking = true;
+    try {
+      if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
+      const had = !!stream;
+      if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; native?.openPanel("coach"); return; }
+      await send("hint", question, audio);
+      if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
+    } finally { asking = false; }
   }
 
   // ---- 👍 / 👎 on the last tip (2026-12-10) ------------------------------------------------------------------------
