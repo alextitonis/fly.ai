@@ -684,7 +684,7 @@ export function createVaults(d: VaultsDeps) {
     if (Number(r.locked) > 0 || r.closing === true || Number(r.maker) > 0) return true;
     let own = 0;
     for (const w of r.wallet) {
-      if (w?.kind === "gas" || /gas/i.test(String(w?.label ?? ""))) continue;   // (ETH for gas, "Polygon gas (POL)")
+      if (w?.kind === "gas" || (w?.kind !== "token" && /gas/i.test(String(w?.label ?? "")))) continue;   // (ETH for gas, "Polygon gas (POL)")
       if (w?.value == null) { if (Number(w?.qty) > 0) return true; continue; }
       own += Number(w.value) || 0;
     }
