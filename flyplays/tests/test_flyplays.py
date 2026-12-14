@@ -204,3 +204,42 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_several_seeds_filmed_to_one_clip_name_keep_one_clip_each(monkeypatch):
+    # --seed 1-3 --clip fruit.mp4 used to film every seed to the same file,
+    # so only the last seed's clip survived. A clip name without {seed} now
+    # gets the seed added when several seeds are played; one seed, and a
+    # name that already carries {seed}, are unchanged. No brain needed.
+    import types
+
+    import flyplays.fly as fly_module
+    import flyplays.runner as runner_module
+    from flyplays.__main__ import run
+
+    clips = []
+
+    class FakeFly:
+        def __init__(self, flies=1, device="auto", dt=None):
+            pass
+
+    def fake_play(game, fly, seed=1, seconds=60.0, clip=None, until=None, settings=None):
+        clips.append(clip)
+        return types.SimpleNamespace(clip=clip)
+
+    monkeypatch.setattr(fly_module, "Fly", FakeFly)
+    monkeypatch.setattr(runner_module, "play", fake_play)
+    args = types.SimpleNamespace(flies=1, device="auto", dt=None, seed="1-3",
+                                 clip="fruit.mp4", seconds=1.0, until=None, set=None)
+    run(FruitFall, args)
+    assert clips == ["fruit-seed1.mp4", "fruit-seed2.mp4", "fruit-seed3.mp4"]
+
+    clips.clear()
+    args.clip = "clips/fruit-{seed}.mp4"
+    run(FruitFall, args)
+    assert clips == ["clips/fruit-1.mp4", "clips/fruit-2.mp4", "clips/fruit-3.mp4"]
+
+    clips.clear()
+    args.seed, args.clip = "7", "fruit.mp4"
+    run(FruitFall, args)
+    assert clips == ["fruit.mp4"]
