@@ -244,3 +244,29 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_composite_tuple_contexts_are_labels_not_rows():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(120, 3))
+    summer, winter = ("summer", 2026), ("winter", 2026)
+    y = np.where(np.arange(120) % 2 == 0, X[:, 0], -X[:, 0])
+    contexts = [summer, winter] * 60
+
+    m = Memory(cap=100, hold_out=0.0)
+    m.add(X, y, contexts)
+    assert m.rows(summer) == 60 and m.rows(winter) == 60
+    _, sampled = m.sample(10, only=summer)
+    assert len(sampled) == 10
+
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=100)
+    s.wake(X, y, contexts)
+    s.sleep()
+    s.wake(X, y, summer)
+    s.sleep()
+    pt = np.array([[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]])
+    assert ("expert", summer) in s.chains and ("expert", winter) in s.chains
+    assert s.predict(pt, summer)[0] > 0.5
+    assert s.predict(pt, winter)[0] < -0.5
+    mixed = s.predict(pt, [summer, winter, summer])
+    assert mixed[0] > 0.5 and mixed[1] < -0.5 and mixed[2] > 0.5
