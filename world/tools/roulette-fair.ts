@@ -36,4 +36,21 @@ const a = setup(5, await deriveRng("s", "c")), b = setup(5, await deriveRng("s",
 const same = JSON.stringify(a) === JSON.stringify(b);
 if (!same) failed++;
 console.log(`same seeds, same table: ${same ? "yes" : "NO"}  (${a.names.join(", ")}; first ${a.first})`);
+
+// a table setup() would never deal is refused before any turn is dealt
+const brain = () => ({ wing: 10, grip: 100, gf: 5, choice: "pull" as const });
+for (const [label, table] of [
+  ["empty table", { seeds: [], names: [], first: 0 }],
+  ["one fly", { seeds: [1], names: ["solo"], first: 0 }],
+  ["first shooter out of range", { seeds: [1, 2], names: ["a", "b"], first: 99 }],
+  ["names do not match seeds", { seeds: [1, 2], names: ["a"], first: 0 }],
+] as const) {
+  let refused = false;
+  try {
+    for await (const _e of playGame(table, () => 0.5, brain)) { /* a dealt turn means the table was accepted */ }
+  } catch { refused = true; }
+  if (!refused) failed++;
+  console.log(`${label}: ${refused ? "refused" : "DEALT (bad table accepted)"}`);
+}
+
 process.exit(failed ? 1 : 0);
