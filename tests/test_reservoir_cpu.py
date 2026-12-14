@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, bases_for, folds, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -263,3 +263,25 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+# ---- bases_for component counts ------------------------------------------------------------
+
+def test_bases_for_refuses_a_component_count_that_cannot_name_components():
+    X = np.random.default_rng(0).normal(size=(20, 5))
+    for k in (-1, 0, 2.5, True, "2"):
+        with pytest.raises(ValueError):
+            bases_for(X, [k])
+    # Controls: real counts keep their shapes, k=None standardises every
+    # column, and a count past the rank still caps at the components that exist.
+    assert bases_for(X, [1])[1][1].shape == (5, 1)
+    assert bases_for(X, [2])[2][1].shape == (5, 2)
+    assert bases_for(X, [None])[None][1].shape == (5, 5)
+    assert bases_for(X, [99])[99][1].shape == (5, 5)
+
+
+def test_readout_fit_refuses_a_negative_component_count():
+    X = np.random.default_rng(0).normal(size=(40, 6))
+    y = (X[:, 0] > 0).astype(float)
+    with pytest.raises(ValueError):
+        Readout.fit(X, y, components=(-1,))

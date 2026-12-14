@@ -130,6 +130,12 @@ def bases_for(X: np.ndarray, ks) -> dict:
     mu = X.mean(0)
     out, vt, rank = {}, None, 0
     for k in ks:
+        if k is not None and (isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1):
+            # A negative k would slice vt[:min(k, rank)] from the end (vt[:-1] is
+            # rank-1 components, silently the wrong model), 0 an empty basis, and
+            # a float dies cryptically in the slice. k=None (no PCA) and any
+            # positive count (capped at the rank below) are the only readings.
+            raise ValueError(f"components must be None or a positive integer, got {k!r}")
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:
