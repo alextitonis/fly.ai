@@ -180,19 +180,21 @@ export function createScan(d: {
         await q.run("update mine.scan_payments set job_id = ? where tx = ?", jobId, tx);
         return used.token;
       }
+      let refusal: string | null = null;
       for (const token of ["usdg", "flyai"] as const) {
         const got = await d.transfersIn(tx, token === "usdg" ? USDG : FLYAI);
         if (got === null) throw new HttpError(409, "that transfer isn't confirmed yet: try again in a few seconds");
-        if (!got.length) continue;
+        const mine = got.filter((t) => t.from.toLowerCase() === wallet.toLowerCase());
+        if (!mine.length) continue;
         const price = token === "flyai" ? await d.flyaiPrice().catch(() => null) : null;
-        const total = { ...got[0], value: got.reduce((s, t) => s + t.value, 0n) };
+        const total = { ...mine[0], value: mine.reduce((s, t) => s + t.value, 0n) };
         const ok = payment(total, wallet, token, price, cfg, now());
-        if (!ok.ok) throw new HttpError(402, ok.why);
+        if (!ok.ok) { refusal = ok.why; continue; }
         await q.run("insert into mine.scan_payments (tx, wallet, token, amount, usd, job_id) values (?, ?, ?, ?, ?, ?)",
           tx, wallet, token, total.value.toString(), ok.usd, jobId);
         return token;
       }
-      throw new HttpError(402, "that transaction sent no USDG or $FLYAI to the scan wallet");
+      throw new HttpError(402, refusal ?? "that transaction sent no USDG or $FLYAI to the scan wallet");
     }
     const credit = await q.one<{ tx: string; token: "usdg" | "flyai" }>(
       "select tx, token from mine.scan_payments where wallet = ? and job_id is null order by at limit 1", wallet);
