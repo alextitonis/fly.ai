@@ -727,10 +727,14 @@ export function createVaults(d: VaultsDeps) {
     if (await pg.one("select 1 from mine.vault_grants where fly_id = ? and status <> 'pending'", fly)) throw new HttpError(409, "this fly already took a FlightPass");
     const passOwner = addr(await call(CFG.flightPass, `${selector("ownerOf(uint256)")}${word(pass)}`));
     if (passOwner.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "that pass isn't yours");
-    // only 'pending' rows go, and only while the pass is still its holder's (checked above): a burnt pass is past them
-    await pg.run("delete from mine.vault_grants where status = 'pending' and (fly_id = ? or pass_id = ?)", fly, pass);
-    await pg.run(`insert into mine.vault_grants (pass_id, fly_id, holder, vault, burn_tx, status, created_at_ms)
-      values (?, ?, ?, ?, '', 'pending', ?) on conflict (pass_id) do nothing`, pass, fly, me, wallet, Date.now());
+    await pg.tx(async (q) => {
+      if (await q.one("select 1 from mine.vault_grants where fly_id = ? and status <> 'pending'", fly))
+        throw new HttpError(409, "this fly already took a FlightPass");
+      await q.run("delete from mine.vault_grants where status = 'pending' and (fly_id = ? or pass_id = ?)", fly, pass);   // only 'pending' rows go: a burnt pass is past them
+      const inserted = await q.run(`insert into mine.vault_grants (pass_id, fly_id, holder, vault, burn_tx, status, created_at_ms)
+        values (?, ?, ?, ?, '', 'pending', ?) on conflict (pass_id) do nothing`, pass, fly, me, wallet, Date.now());
+      if (inserted !== 1) throw new HttpError(409, "that pass is already registered");
+    }, `pass:${pass}`, `vault-grant-fly:${fly}`);
     return { pass, fly, wallet, send_to: DEAD };
   }
 

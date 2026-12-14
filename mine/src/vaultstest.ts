@@ -100,7 +100,7 @@ const chain = createServer((req, res) => {
       if (data.startsWith(selector("flyaiPerDollar()"))) return answer(`0x${word(PER_DOLLAR)}`);
       return revert();
     }
-    if (to === FLIGHTPASS.toLowerCase() && data.startsWith(selector("ownerOf(uint256)")) && arg === 9n) return answer(`0x${word(pass9Owner)}`);
+    if (to === FLIGHTPASS.toLowerCase() && data.startsWith(selector("ownerOf(uint256)")) && (arg === 9n || arg === 10n)) return answer(`0x${word(pass9Owner)}`);
     revert();
   });
 });
@@ -341,6 +341,12 @@ try {
   const again = await api("/api/vaults/fly/4/pass", a, { pass: 9 });
   check("a registration never burnt (cancelled in the wallet) can be made again", again.status === 200, JSON.stringify(again.json));
   check("and stays one row", (await PG.pg.all("select 1 from mine.vault_grants where fly_id = 4")).length === 1);
+  const both = await Promise.all([api("/api/vaults/fly/4/pass", a, { pass: 9 }), api("/api/vaults/fly/4/pass", a, { pass: 10 })]);
+  check("two registrations at once for one fly leave one pending row", both.every((r) => r.status === 200)
+    && (await PG.pg.all("select 1 from mine.vault_grants where fly_id = 4 and status = 'pending'")).length === 1, JSON.stringify(both.map((r) => r.status)));
+  await api("/api/vaults/fly/4/pass", a, { pass: 9 });
+  check("re-registering pass 9 leaves its row the only one", (await PG.pg.all("select 1 from mine.vault_grants where fly_id = 4 and pass_id = 9")).length === 1
+    && (await PG.pg.all("select 1 from mine.vault_grants where fly_id = 4")).length === 1);
   await sleep(2500);
   check("nothing paid before the pass is burnt", sent.length === 0);
   pass9Owner = DEAD;
