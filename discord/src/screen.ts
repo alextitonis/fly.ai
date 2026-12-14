@@ -305,8 +305,14 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
     for (const c of codes) if (c.result && c.result !== "0x") isContract.add(top[c.id]![0]);
   }
   const wallets = top.filter(([a]) => !isContract.has(a)).slice(0, TOP_CHECKED);
-  const share = (list: [string, bigint][]) => Number((list.reduce((s, [, b]) => s + b, 0n) * 10_000n) / supply) / 10_000;
-  v.top10 = share(wallets.slice(0, 10));
+  // shares keep 12 decimals, not 4: flooring to 0.01% read a top 10 holding 50.005% as 0.5, under the "at most
+  // MAX_TOP10" line, and the same band hid a grouped cluster just over MAX_CLUSTER (and just over research's 5%)
+  const total = (list: [string, bigint][]) => list.reduce((s, [, b]) => s + b, 0n);
+  const share = (sum: bigint) => Number((sum * 1_000_000_000_000n) / supply) / 1_000_000_000_000;
+  // the pass/fail lines themselves are exact on the balances: a rounded share never decides them
+  const over = (sum: bigint, max: number) => sum * 1_000_000_000_000n > supply * BigInt(Math.round(max * 1_000_000_000_000));
+  const top10Sum = total(wallets.slice(0, 10));
+  v.top10 = share(top10Sum);
 
   // groups: MIN_GROUP+ top wallets whose first tokens came in the same block, or that one wallet sent tokens to
   const grouped = new Set<string>();
@@ -328,9 +334,10 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
     const fed = [...to].filter((a) => topSet.has(a) && a !== sender);
     if (fed.length >= MIN_GROUP) [sender, ...fed].filter((a) => topSet.has(a)).forEach((a) => grouped.add(a));
   }
-  v.cluster = share(wallets.filter(([a]) => grouped.has(a)));
-  if (v.top10 > MAX_TOP10) v.why.push(`top 10 wallets hold ${pctOf(v.top10)}`);
-  if (v.cluster > MAX_CLUSTER) v.why.push(`grouped wallets hold ${pctOf(v.cluster)}`);
+  const clusterSum = total(wallets.filter(([a]) => grouped.has(a)));
+  v.cluster = share(clusterSum);
+  if (over(top10Sum, MAX_TOP10)) v.why.push(`top 10 wallets hold ${pctOf(v.top10)}`);
+  if (over(clusterSum, MAX_CLUSTER)) v.why.push(`grouped wallets hold ${pctOf(v.cluster)}`);
 }
 
 /** Top holders and wallet groups for one Robinhood token even when the feed's filter stopped earlier (a thin pool says nothing
@@ -352,4 +359,4 @@ export async function holderCheck(ca: string, bornMs = Infinity, chainKey = ""):
 }
 
 const money = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${n.toFixed(0)}`);
-const pctOf = (x: number) => `${(x * 100).toFixed(0)}%`;
+const pctOf = (x: number) => `${parseFloat((x * 100).toFixed(2))}%`;   // 50.01%, not a rounded-down "50%" on a token failed for holding over half
