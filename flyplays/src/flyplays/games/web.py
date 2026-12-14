@@ -104,6 +104,9 @@ class WebGame(Game):
             return
         if url not in self._cache:
             r = route.fetch()
+            if not 200 <= r.status < 300:
+                route.fulfill(status=r.status, headers=r.headers, body=r.body())
+                return
             self._cache[url] = (r.status, r.headers, r.body())
         status, headers, body = self._cache[url]
         route.fulfill(status=status, headers=headers, body=body)
