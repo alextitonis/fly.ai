@@ -14,6 +14,7 @@
 import { loadConnectome } from "../brainload.ts";
 import { ConnectomeBrain, cells, type ConnectomeMeta, type ConnectomeWeights } from "../connectome.ts";
 import radio from "./radio.json";
+import { Turns } from "./turns.ts";
 
 const ctx = self as unknown as {
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -33,7 +34,8 @@ interface Member { name: string; brain: ConnectomeBrain; stim: { idx: Int32Array
 let show: Show | null = null;
 let members: Member[] = [];
 let generation = 0;
-let simT = 0, speaker = 0, turnElapsed = 0, sinceCaption = 0, histAt = 0, warmLeft = 0;
+let simT = 0, sinceCaption = 0, histAt = 0, warmLeft = 0;
+let turns: Turns | null = null;
 let stepMs = 0;
 
 function caption(loud: Float32Array): [string, number] {
@@ -65,7 +67,8 @@ function start(id: string | null): void {
     stim: contextCells.get(m.context) ?? [],
     hist: new Float32Array(radio.caption_steps),
   }));
-  simT = 0; speaker = 0; turnElapsed = 0; sinceCaption = 0; histAt = 0;
+  simT = 0; sinceCaption = 0; histAt = 0;
+  turns = show.turn_seconds ? new Turns(show.turn_seconds) : null;
   warmLeft = Math.round(WARM_S / radio.dt);
   loop(generation, performance.now());
 }
@@ -97,11 +100,7 @@ function loop(gen: number, dueAt: number): void {
   }
   histAt = (histAt + steps) % radio.caption_steps;
 
-  if (s.turn_seconds) {                                   // presenter / expert take turns on the mic
-    turnElapsed += steps * radio.dt;
-    if (turnElapsed >= s.turn_seconds[speaker]) { speaker = 1 - speaker; turnElapsed = 0; }
-  }
-  const on = s.turn_seconds ? speaker : 0;
+  const on = turns ? turns.advance(steps * radio.dt) : 0;   // presenter / expert take turns on the mic
   const chunk = loud[on];
   ctx.postMessage({ type: "chunk", show: s.id, speaker: members[on].name, member: on, loud: chunk }, [chunk.buffer]);
 
