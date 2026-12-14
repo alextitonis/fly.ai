@@ -145,7 +145,7 @@ export function createTradeboard(d: {
   let salesUpTo = 0;
   const incoming = new Map<string, { list: Transfer[]; upTo: number }>();
   const contract = new Map<string, boolean>();
-  const busy = new Map<string, boolean>();
+  const busy = new Map<string, { to: Set<string>; upTo: number }>();
   const blockMs = new Map<number, number>();
   let board: Record<number, ReturnType<typeof view>> = {};
   let updated = 0;
@@ -227,15 +227,16 @@ export function createTradeboard(d: {
   /** sent $FLYAI to more than BUSY_MAX wallets: a router, solver or exchange, not a person's funding wallet */
   async function isBusy(w: string, head: number) {
     if (traders.has(w)) return false;   // a market trader funding wallets is a player, not a service (Season 4's ring)
-    if (!busy.has(w)) {
-      const to = new Set<string>();
-      for (const l of await logsRange(FLYAI, [T_TRANSFER, word(w)], TOKEN_FROM, head, span.wallet)) {
-        to.add(addr(l.topics[2]));
-        if (to.size > BUSY_MAX) break;
+    const c = busy.get(w) ?? { to: new Set<string>(), upTo: TOKEN_FROM - 1 };
+    if (c.to.size <= BUSY_MAX && c.upTo < head) {
+      for (const l of await logsRange(FLYAI, [T_TRANSFER, word(w)], c.upTo + 1, head, span.wallet)) {
+        c.to.add(addr(l.topics[2]));
+        if (c.to.size > BUSY_MAX) break;
       }
-      busy.set(w, to.size > BUSY_MAX);
+      c.upTo = head;
+      busy.set(w, c);
     }
-    return busy.get(w)!;
+    return c.to.size > BUSY_MAX;
   }
   const roots = new Map<string, string>();
   const traders = new Set<string>();   // every wallet in any $FLYAI sale on the markets
