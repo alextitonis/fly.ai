@@ -247,11 +247,20 @@ class PixelGame(WebGame):
         small = self.img[: self.img.shape[0] // g * g, : self.img.shape[1] // g * g].astype(np.float32)
         small = small.reshape(small.shape[0] // g, g, small.shape[1] // g, g, 3).mean((1, 3))
         things = []
+        target_mask = None if self.target is None else np.abs(small - self.target).sum(2) < 60
         if self.prev is not None:
             moving = np.abs(small - self.prev).mean(2) > 18
+            if target_mask is not None:
+                area = target_mask | (np.abs(self.prev - self.target).sum(2) < 60)
+                padded = np.pad(area, 1)
+                near = np.zeros_like(area)
+                for dy in range(3):
+                    for dx in range(3):
+                        near |= padded[dy:dy + area.shape[0], dx:dx + area.shape[1]]
+                moving &= ~near
             things += self._blobs(moving, "creature")
-        if self.target is not None:
-            things += self._blobs(np.abs(small - self.target).sum(2) < 60, "target")
+        if target_mask is not None:
+            things += self._blobs(target_mask, "target")
         self.prev = small
         return things
 
