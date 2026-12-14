@@ -1,4 +1,6 @@
 """Fast checks: python -m pytest tests (needs the brain files; downloads them once)."""
+import math
+
 import numpy as np
 import pytest
 
@@ -24,6 +26,47 @@ def test_inputs_go_to_the_side_they_are_on():
     fly.inputs([Thing(bearing=0.5, size=0.1, key=1)])
     fly.inputs([Thing(bearing=0.5, size=0.3, key=1)])           # it grew: looming on the right
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
+
+
+def test_straight_behind_is_the_blind_spot():
+    # GUIDE.md: the fly sees about +-165 degrees; only straight behind is
+    # blind. A creature there used to drive chase/threat (and looming, as it
+    # grew) at full strength on whichever side the sign of pi picked, so an
+    # enemy behind the player read as one charging from the side. No brain
+    # needed: inputs() only needs the cell lookup.
+    class FakeBrain:
+        dt, batch, n = 0.02, 1, 10
+
+        def cells(self, types, side=None):
+            return np.array([0])
+
+        def reset(self, seed=None):
+            pass
+
+        def step(self, eye_drive=None, inject=()):
+            return np.empty(0, np.int64)
+
+    fly = Fly(brain=FakeBrain())
+    for bearing in (math.pi, -math.pi, math.radians(170), math.radians(-170)):
+        fly.reset()
+        fly.inputs([Thing(bearing=bearing, size=0.1, key="e")])
+        fly.inputs([Thing(bearing=bearing, size=0.3, key="e")])
+        assert not any(fly.drive.values()), bearing
+    fly.reset()
+    fly.inputs([Game.thing_at(0, -100, 10, kind="creature", key="e")])
+    assert not any(fly.drive.values())
+    fly.reset()
+    fly.inputs([Thing(bearing=math.radians(160), size=0.3, key="e")])
+    assert fly.drive["chaseR"] > 0 and fly.drive["chaseL"] == 0
+    fly.reset()
+    fly.inputs([Thing(bearing=math.radians(350), size=0.1, kind="target", key="t")])
+    assert fly.drive["chaseL"] > fly.drive["chaseR"]
+    fly.reset()
+    fly.inputs([Thing(bearing=math.pi, size=0.5, key="e")])
+    fly.inputs([Thing(bearing=0.5, size=0.5, key="e")])
+    assert fly.drive["chaseR"] > 0 and fly.drive["loomR"] == 0
+    fly.inputs([Thing(bearing=0.5, size=0.7, key="e")])
+    assert fly.drive["loomR"] > 0
 
 
 def test_decision_actions():
