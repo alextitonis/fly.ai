@@ -63,6 +63,10 @@ const chain = createServer((req, res) => {
       const n = Number(BigInt(`0x${data.slice(10, 74)}`));
       return owner[n] ? answer(`0x${word(owner[n])}`) : revert();
     }
+    if (to === NFT && data.startsWith(selector("balanceOf(address)"))) {
+      const who = `0x${data.slice(34, 74)}`.toLowerCase();
+      return answer(`0x${word(Object.values(owner).filter((o) => o.toLowerCase() === who).length)}`);
+    }
     if (to === FLYAI.toLowerCase() && data.startsWith(selector("balanceOf(address)"))) {
       return answer(`0x${word(flyai[`0x${data.slice(34, 74)}`.toLowerCase()] ?? 0n)}`);
     }
@@ -90,7 +94,7 @@ try {
       ...process.env, PORT: String(PORT), MINE_DB: DB, MINE_PG_URL: PG.url, VERIFIERS: "1", CANARY_POOL: "0", CANARY_RATE: "0",
       AUDITS: "0", OPEN_TARGET: "50", ADMIN_TOKEN: ADMIN, CLAIM_CHAIN_ID: "31337", CLAIM_CHAIN_NAME: "none",
       CLAIM_RPC: "http://127.0.0.1:9", CLAIM_EXPLORER: "http://localhost", SEED_PAID: "0", ARENA_ON: "0",
-      VAULT_RPC: rpcUrl, PARTNERS_TTL_SEC: "1", PARTNER_OWNER_TTL_SEC: "1", PARTNER_OWNERS_TTL_SEC: "1",
+      VAULT_RPC: rpcUrl, PARTNERS_TTL_SEC: "1", PARTNER_OWNER_TTL_SEC: "1", PARTNER_OWNERS_TTL_SEC: "1", PARTNER_RESWEEP_MIN_SEC: "0",
     },
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -187,6 +191,9 @@ try {
   check("a holder's wallets with their curves", Object.keys(hs.tokens).join() === "7" && hs.tokens[7].curve.length === 2 && hs.tokens[7].value === 12
     && hs.tokens[7].recent === undefined, JSON.stringify(hs));
   check("nobody else's curves", Object.keys((await api(`/api/partners/testers/holder/${bob.address}/stats`, null)).json.tokens).length === 0);
+  owner[9] = alice.address;   // alice buys bob's #9 between sweeps: she already had some, the new one still shows at once
+  check("a second NFT bought between sweeps shows at once", JSON.stringify((await api(`/api/partners/testers/holder/${alice.address}`, null)).json.tokens) === "[0,7,9]");
+  owner[9] = bob.address;
   check("bob has #9",JSON.stringify((await api(`/api/partners/testers/holder/${bob.address}`, null)).json.tokens) === "[9]");
   check("leaderboard", (await api("/api/partners/testers/leaderboard", null)).json.all[0].vault === W7);
   check("the pot", (await api("/api/partners/testers/pool", null)).json.excess === 12.5);

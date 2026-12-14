@@ -164,7 +164,7 @@ export function createPartners(d: PartnersDeps) {
   const OWNER_TTL_MS = Number(d.env.PARTNER_OWNER_TTL_SEC ?? "30") * 1000;
   // a whole collection's owners (a holder's NFTs), read again after this
   const OWNERS_TTL_MS = Number(d.env.PARTNER_OWNERS_TTL_SEC ?? "600") * 1000;
-  const RESWEEP_MIN_MS = 60_000;    // a holder seen holding what the last sweep missed re-sweeps at most this often
+  const RESWEEP_MIN_MS = Number(d.env.PARTNER_RESWEEP_MIN_SEC ?? "60") * 1000;    // a holder seen holding what the last sweep missed re-sweeps at most this often
   const addressOf = (raw: string) => {
     if (!ADDRESS.test(raw)) throw new HttpError(400, "bad address");
     return checksumAddress(raw);
@@ -240,10 +240,10 @@ export function createPartners(d: PartnersDeps) {
   }
   // every NFT's owner, for "my NFTs": one Multicall3 sweep per OWNERS_TTL_MS, the last one answering meanwhile
   const sweeps = new Map<string, { at: number; byOwner: Map<string, number[]> | null; loading?: Promise<Map<string, number[]>> }>();
-  async function tokensOf(p: Partner, holder: string): Promise<{ tokens: number[]; at: number }> {
+  async function tokensOf(p: Partner, holder: string, force = false): Promise<{ tokens: number[]; at: number }> {
     const s = sweeps.get(p.id) ?? { at: 0, byOwner: null };
     sweeps.set(p.id, s);
-    if (!s.byOwner || Date.now() - s.at >= OWNERS_TTL_MS) {
+    if (!s.byOwner || force || Date.now() - s.at >= OWNERS_TTL_MS) {
       s.loading ??= (async () => {
         try {
           const ids: number[] = [], calls: { to: string; data: string }[] = [];
@@ -269,8 +269,8 @@ export function createPartners(d: PartnersDeps) {
           s.loading = undefined;
         }
       })();
-      if (!s.byOwner) {
-        try { await s.loading; } catch { throw new HttpError(502, `${p.name}'s chain can't be read right now; try again`); }
+      if (!s.byOwner || force) {
+        try { await s.loading; } catch { if (!s.byOwner) throw new HttpError(502, `${p.name}'s chain can't be read right now; try again`); }
       } else {
         s.loading.catch((err) => console.error(`partner ${p.id} owners sweep: ${(err as Error)?.message ?? err}`));
       }
@@ -279,16 +279,16 @@ export function createPartners(d: PartnersDeps) {
     // a holder the last sweep shows with none, who holds some on chain now (2026-11-21: a Bad Bunnz bought minutes
     // after a sweep stayed invisible for up to OWNERS_TTL_MS - "i can't see them"): one balanceOf per collection, and
     // a fresh sweep at once, at most every RESWEEP_MIN_MS per collection
-    if (!tokens.length && s.byOwner && !s.loading && Date.now() - s.at >= RESWEEP_MIN_MS) {
+    if (!force && s.byOwner && !s.loading && Date.now() - s.at >= RESWEEP_MIN_MS) {
       try {
-        let holds = false;
+        let holds = 0;
         for (const part of partsOf(p)) {
           const ret = await rpc(p.collection.rpc, "eth_call", [{ to: part.contract, data: `${selector("balanceOf(address)")}${word(holder)}` }, "latest"]) as string;
-          if (ret && ret.length >= 66 && BigInt(ret) > 0n) { holds = true; break; }
+          if (ret && ret.length >= 66) holds += Number(BigInt(ret));
         }
-        if (holds) {
+        if (holds !== tokens.length) {
           s.at = 0;
-          return await tokensOf(p, holder);
+          return await tokensOf(p, holder, true);
         }
       } catch { /* (the last sweep answers) */ }
     }
