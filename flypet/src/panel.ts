@@ -5,7 +5,7 @@
 //   2. pick: one of the wallet's flies or partner NFTs (the fly chat's inbox), the one that lives on the desktop
 //   3. the fly: its log, a chat (cards approved here: settings and watch lists only; money moves open the site), the alpha calls
 import { t, type Key } from "./i18n.ts";
-import { addWatch, applySettingsCard, claimRetry, watchMax } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetry, makeSerial, watchMax } from "./logic.ts";
 import {
   alphaCalls, applyLang, chatAnswer, coachForget, coachMemForget, coachMemory, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
   setPrefs, signedIn, SignedOut, type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type InboxRow, type Who,
@@ -347,8 +347,8 @@ function cardView(m: ChatMsg) {
       ? el("div", { class: "actions" }, el("span", { class: "mute" }, t("p.onSite")),
         el("button", { class: "small", type: "button", onclick: () => void open(sitePage()) }, t("p.openSite")))
       : el("div", { class: "actions" },
-        el("button", { class: "small", type: "button", onclick: () => void answer(m, true) }, t("p.approve")),
-        el("button", { class: "small plain", type: "button", onclick: () => void answer(m, false) }, t("p.decline")))
+        el("button", { class: "small", type: "button", onclick: () => void answerInTurn(() => answer(m, true)) }, t("p.approve")),
+        el("button", { class: "small plain", type: "button", onclick: () => void answerInTurn(() => answer(m, false)) }, t("p.decline")))
     : null;
   const desk = m.desk ? el("span", { class: `mute ${m.desk.verdict === "pass" ? "up" : m.desk.verdict === "fail" ? "down" : ""}` },
     m.desk.pending ? t("p.deskPending") : `${t("p.desk")} ${m.desk.text ?? ""}`) : null;
@@ -357,9 +357,12 @@ function cardView(m: ChatMsg) {
 const sitePage = () => feed?.who?.page ? SITE + feed.who.page : `${SITE}/traderflies/fly?id=${prefs().fly}`;
 
 /** approve or decline a card: settings and watch lists go through the pet's token; nothing here moves money */
+// answers run one at a time: each reads the latest settings and saves them back whole, so two in flight
+// together would read the same settings and the second save would undo the first card's change (talk.ts too)
+const answerInTurn = makeSerial();
 async function answer(m: ChatMsg, ok: boolean) {
   const id = prefs().fly;
-  if (id == null || !m.card) return;
+  if (id == null || !m.card || m.status !== "pending") return;   // a second click queued behind the first finds the card settled
   const mark = (status: string) => { m.status = status; if (status === "approved" && m.card?.kind === "watch") m.desk = { pending: true }; renderChat(); };
   const tell = (status: string) => (m.local ? Promise.resolve() : chatAnswer(id, m.id, status).catch(() => {}));
   try {
