@@ -137,6 +137,15 @@ try {
   r = await call("POST", "/api/desk-chat", { text: "hello" });
   check("a blocked wallet can't post", r.status === 403);
 
+  session = addr(0xb1);
+  held.set(addr(0xb1), 0n);
+  r = await call("GET", "/api/desk-chat/me");
+  check("sold under 10k: can't post", r.status === 200 && !r.body.can_post, JSON.stringify(r.body));
+  held.set(addr(0xb1), 2_000_000n * E18);
+  hist.set(addr(0xb1), [{ from: addr(1), to: addr(0xb1), value: 2_000_000n * E18, at: now }]);
+  r = await call("GET", "/api/desk-chat/me");
+  check("bought back the same day: holding time starts over", r.status === 200 && r.body.can_post && r.body.days === 0 && r.body.weight === 0, JSON.stringify(r.body));
+
   // the desk's reply, as flytrade/desk/chat.py writes it
   const first = await pg.one<{ id: string }>("select id from public.desk_chat where wallet = ? order by id limit 1", addr(0xb1));
   await pg.run(`insert into public.desk_chat (kind, text, reply_to, tokens, verdict, meta) values ('check', 'NVDA: a stock token', ?, '{NVDA}', 'info', '{}')`, first!.id);

@@ -144,7 +144,7 @@ export function createDeskChat(d: {
     let row = await pg.one<{ held_since: Date | null; checked_at: Date }>(
       "select held_since, checked_at from mine.chat_holders where wallet = ?", wallet);
     // read again once a day, and as soon as the cached answer can't be right (held now, but cached as not holding)
-    if (!row || now() - new Date(row.checked_at).getTime() > HOLDERS_KEEP_MS || (row.held_since === null && wei >= MIN_HOLD)) {
+    if (!row || now() - new Date(row.checked_at).getTime() > HOLDERS_KEEP_MS || (row.held_since === null && wei >= MIN_HOLD) || (row.held_since !== null && wei < MIN_HOLD)) {
       let since: number | null = null;
       try {
         since = await heldSince(chain, wallet, wei, d.staking, now());
