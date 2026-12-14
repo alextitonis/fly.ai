@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, fit_logistic, fit_ridge, folds, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -274,3 +274,32 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+# ---- fit lambda values ---------------------------------------------------------------------
+
+def test_fit_refuses_a_lambda_that_cannot_regularise():
+    rng = np.random.default_rng(0)
+    Z = rng.normal(size=(40, 4))
+    yr = 2 * Z[:, 0] - Z[:, 1]
+    yl = (Z[:, 0] > 0).astype(float)
+    for lam in (-0.5, -10.0, float("nan"), float("inf"), True, "1"):
+        with pytest.raises(ValueError, match="lambda must be a finite number"):
+            fit_ridge(Z, yr, lam)
+        with pytest.raises(ValueError, match="lambda must be a finite number"):
+            fit_logistic(Z, yl, lam)
+    # Controls: 0 is the unregularised fit and a positive strength still fits.
+    w0, _ = fit_ridge(Z, yr, 0.0)
+    assert np.allclose(w0, [2, -1, 0, 0], atol=1e-8)
+    w1, _ = fit_ridge(Z, yr, 1.0)
+    assert np.all(np.isfinite(w1)) and np.abs(w1[0]) < 2
+    wl, _ = fit_logistic(Z, yl, 1.0)
+    assert np.all(np.isfinite(wl))
+
+
+def test_readout_fit_refuses_a_negative_lambda_in_the_grid():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 6))
+    y = 2 * X[:, 0]
+    with pytest.raises(ValueError, match="lambda must be a finite number"):
+        Readout.fit(X, y, kind="ridge", components=(3,), lambdas=(-1.0,))
