@@ -204,3 +204,30 @@ def test_web_route_cache_only_caches_plain_gets():
         assert route.fulfilled == b"GET None #4"
     finally:
         WebGame._cache = saved
+
+
+def test_pixel_players_own_sprite_is_not_a_thing():
+    from flyplays.games.web import PixelGame
+
+    def frame(discs):
+        img = np.full((480, 640, 3), 240, np.uint8)
+        yy, xx = np.mgrid[:480, :640]
+        for cx, cy in discs:
+            img[(xx - cx) ** 2 + (yy - cy) ** 2 <= 18 ** 2] = (30, 30, 30)
+        return img
+
+    game = PixelGame("https://example.com/game", {"left": "ArrowLeft"}, player=(0.5, 0.85), facing="up")
+    game.prev = None
+    game.img = frame([(320, 408)])
+    assert game.sense() == []
+    game.img = frame([(320, 392)])
+    assert game.sense() == []
+    game.img = frame([(320, 392), (160, 160)])
+    things = game.sense()
+    assert [t.kind for t in things] == ["creature"] and things[0].bearing < 0
+
+    coloured = PixelGame("https://example.com/game", {"left": "ArrowLeft"}, player=(0.5, 0.85),
+                         facing="up", target_color="#1e1e1e")
+    coloured.prev = None
+    coloured.img = frame([(320, 408)])
+    assert coloured.sense() == []
