@@ -134,12 +134,16 @@ def _dexscreener(addresses: list[str], timeout: float) -> dict[str, float]:
         pairs += r.json() or []
     best: dict[str, tuple[float, float]] = {}                  # symbol -> (liquidity, price)
     for p in pairs:
-        symbol = BY_ADDRESS.get(((p.get("baseToken") or {}).get("address") or "").lower())
-        if not symbol or not p.get("priceUsd"):
+        if not p.get("priceUsd"):
             continue
         liquidity = float((p.get("liquidity") or {}).get("usd") or 0)
-        if symbol not in best or liquidity > best[symbol][0]:
-            best[symbol] = (liquidity, float(p["priceUsd"]))
+        sides = [("baseToken", float(p["priceUsd"]))]
+        if p.get("priceNative") and float(p["priceNative"]) > 0:
+            sides.append(("quoteToken", float(p["priceUsd"]) / float(p["priceNative"])))
+        for side, price in sides:
+            symbol = BY_ADDRESS.get(((p.get(side) or {}).get("address") or "").lower())
+            if symbol and (symbol not in best or liquidity > best[symbol][0]):
+                best[symbol] = (liquidity, price)
     return {s: price for s, (_, price) in best.items()}
 
 
