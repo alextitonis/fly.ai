@@ -286,3 +286,17 @@ def test_paired_runs_empty_stimulus_malecns():
     r = paired_runs(brain, [(mdn, 1.0)], [], seeds=[0, 1], steps=15, settle_s=0.2, cells=mdn)
     # injected at 1.0 V the MDNs fire (almost) every step; their inhibitory inputs can still cost a spike
     assert np.all(r.stim >= 0.9 / brain.dt) and np.all(r.delta > 0)
+
+
+def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
+    from conftest import A, B
+    brain = make_brain(batch=2)
+    mask = np.zeros(brain.n, bool)
+    mask[[A, B]] = True
+    by_mask = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=mask)
+    by_idx = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[A, B])
+    assert by_mask.cells.tolist() == [A, B]
+    assert np.array_equal(by_mask.stim, by_idx.stim)
+    assert np.array_equal(by_mask.blank, by_idx.blank)
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
