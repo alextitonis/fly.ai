@@ -159,8 +159,20 @@ def project(basis, X: np.ndarray) -> np.ndarray:
 
 # ---- fitting: linear (ridge) and logistic readouts ----------------------------------------
 
+def _check_lam(lam: float) -> float:
+    # A negative lambda anti-regularises: ridge silently returns inflated or
+    # sign-flipped weights and the logistic objective is unbounded below, so
+    # the optimiser returns weights around 1e155. NaN/inf silently yield NaN
+    # ridge weights and an all-zero logistic model. 0 (unregularised) and any
+    # finite positive strength are the only readings.
+    if isinstance(lam, bool) or not isinstance(lam, (int, float, np.integer, np.floating)) or not np.isfinite(lam) or lam < 0:
+        raise ValueError(f"lambda must be a finite number >= 0, got {lam!r}")
+    return float(lam)
+
+
 def fit_logistic(Z: np.ndarray, y: np.ndarray, lam: float):
     """L2-regularised logistic regression, y in {0, 1}. Returns (weights, bias)."""
+    lam = _check_lam(lam)
     def objective(w):
         z = Z @ w[:-1] + w[-1]
         loss = np.mean(np.logaddexp(0, z) - y * z) + 0.5 * lam * w[:-1] @ w[:-1]
@@ -175,6 +187,7 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     """Ridge regression. y is (n,) for one output or (n, outputs) for several
     (e.g. one column per class, fit jointly). Returns (weights, bias): weights
     is (features,) or (outputs, features) to match y; bias matches in the same way."""
+    lam = _check_lam(lam)
     single = y.ndim == 1
     y2 = y[:, None] if single else y
     zm, ym = Z.mean(0), y2.mean(0)
