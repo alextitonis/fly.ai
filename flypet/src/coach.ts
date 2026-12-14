@@ -75,7 +75,7 @@ async function borderlessSteps(): Promise<{ game: string; steps: string } | null
 }
 
 export function setupCoach(hooks: CoachHooks): Coach {
-  let on = false, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
+  let on = false, starting = false, startGen = 0, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
   let timer = 0, loadTimer = 0, level = 0, away = false, inFlight = false;
   let prev: Uint8ClampedArray | null = null, base: Uint8ClampedArray | null = null, firstLook = false, blackRun = 0, toldBlack = false;
   let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined;
@@ -255,8 +255,20 @@ export function setupCoach(hooks: CoachHooks): Coach {
 
   // ---- on / off ----------------------------------------------------------------------------------------------------------
   async function start() {
-    if (!(await ensureSource(true))) { pending = "on"; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
-    if (!(await open())) { pending = "on"; hooks.say(t("c.lost")); native?.openPanel("coach"); return; }
+  if (on) return;
+  starting = true;
+  const gen = ++startGen;
+  try {
+    if (!(await ensureSource(true))) {
+      if (gen === startGen) { pending = "on"; hooks.say(t("c.notFound")); native?.openPanel("coach"); }
+      return;
+    }
+    if (gen !== startGen) return;
+    if (!(await open())) {
+      if (gen === startGen) { pending = "on"; hooks.say(t("c.lost")); native?.openPanel("coach"); }
+      return;
+    }
+    if (gen !== startGen) { close(); return; }
     on = true;
     session = Math.random().toString(36).slice(2, 12);
     sessionAt = Date.now();
@@ -267,10 +279,12 @@ export function setupCoach(hooks: CoachHooks): Coach {
     void checkLoad();
     loadTimer = window.setInterval(() => void checkLoad(), LOAD_MS);
     timer = window.setTimeout(() => void look(), 1500);
+  } finally { starting = false; }
   }
   function stop(quiet = false) {
     const was = on;
-    on = false;
+on = false;
+startGen++;
     clearTimeout(timer); clearInterval(loadTimer);
     close();
     worker?.terminate(); worker = null;
@@ -331,7 +345,7 @@ export function setupCoach(hooks: CoachHooks): Coach {
   });
 
   return {
-    toggle: () => { if (on) stop(); else void start(); },
+    toggle: () => { if (on || starting) stop(); else void start(); },
     hint: (q?: string) => void hint(q),
     voice: () => void voice(),
     canRate: () => !!lastTip,
