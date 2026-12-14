@@ -29,7 +29,7 @@ export function eyes(g: Pong): { L: number; R: number } {
   if (g.wait > 0 || g.over || b.x >= flyX) return { L: 0, R: 0 };
   // bearing from the fly's line of sight (pointing left across the table); positive = the fly's left = screen down
   const bearing = Math.atan2(b.y - g.fly, flyX - b.x);
-  const left = Math.min(1, Math.max(0, 0.5 + bearing / FLY.spread));
+  const left = Math.min(1, Math.max(0, 0.5 + bearing / (2 * FLY.spread)));
   return { L: FLY.volts * left, R: FLY.volts * (1 - left) };
 }
 
