@@ -75,12 +75,16 @@ def owners(passes: list[dict]) -> dict[str, Flags]:
     listed passes are skipped (the server leaves them out too)."""
     out: dict[str, Flags] = {}
     for p in passes:
+        if not isinstance(p, dict):
+            continue                      # one malformed pass must not stop every other owner's pass
         wallet = str(p.get("owner") or "").lower()
         if not wallet.startswith("0x") or len(wallet) != 42 or p.get("listed"):
             continue
         # the mine server sends the Flybook settings themselves ({missions, duels, breed}); accept them nested too
         s = p.get("settings") or {}
-        s = s.get("flybook") or {} if "flybook" in s else s
+        s = s.get("flybook") or {} if isinstance(s, dict) and "flybook" in s else s
+        if not isinstance(s, dict):
+            continue
         f = out.setdefault(wallet, Flags())
         f.missions |= bool(s.get("missions"))
         f.duels |= bool(s.get("duels"))

@@ -71,6 +71,15 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(list(got), [WALLET])
         self.assertTrue(got[WALLET].missions and got[WALLET].duels and not got[WALLET].breed)
 
+    def test_one_malformed_pass_does_not_block_the_other_owners(self):
+        good = {"owner": "0x" + "cd" * 20, "settings": {"missions": True}}
+        for bad in ({"owner": WALLET, "settings": "missions"},
+                    {"owner": WALLET, "settings": {"flybook": "missions"}},
+                    "not a pass"):
+            got = ap.owners([bad, good])
+            self.assertEqual(list(got), [good["owner"]])
+            self.assertTrue(got[good["owner"]].missions)
+
     def test_plan_is_done_once_the_day_is(self):
         f = ap.Flags(missions=True, duels=True, breed=True)
         self.assertEqual(ap.plan(f, ap.Today()), ap.Plan(poke=True, likes=5, duel=True, breed=True))
