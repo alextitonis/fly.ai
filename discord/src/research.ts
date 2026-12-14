@@ -140,7 +140,7 @@ export async function readCollection(value: string): Promise<Nft | null> {
     chain: String(on?.chain ?? "?"), contract: m?.[2] ?? on?.address ?? null, supply: num(c.total_supply), owners: num(s?.total?.num_owners),
     floor: num(s?.total?.floor_price), volume: num(s?.total?.volume), sales7: num(span("seven_day")?.sales), sales30: num(span("thirty_day")?.sales), volume30: num(span("thirty_day")?.volume), symbol: s?.total?.floor_price_symbol ?? s?.total?.volume_symbol ?? "ETH",
     created: Number.isFinite(created) ? created : null, verified: ["verified", "approved"].includes(String(c.safelist_status)), disabled: !!c.is_disabled,
-    feePct: (c.fees ?? []).filter((f: { required?: boolean; fee?: number; recipient?: string }) => f.recipient?.toLowerCase() === String(c.owner).toLowerCase()).reduce((n: number, f: { fee?: number }) => n + Number(f.fee ?? 0), 0),
+    feePct: (c.fees ?? []).filter((f: { required?: boolean; fee?: number; recipient?: string }) => f.required).reduce((n: number, f: { fee?: number }) => n + Number(f.fee ?? 0), 0),
     website: /^https:\/\//.test(c.project_url ?? "") ? c.project_url : null, twitter: c.twitter_username || null };
 }
 
