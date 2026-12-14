@@ -180,6 +180,19 @@ def test_wilson_edges_and_arrays():
         wilson(1, 4, z=0)
 
 
+def test_wilson_rejects_infinite_inputs():
+    with pytest.raises(ValueError):
+        wilson(5, 10, z=np.inf)
+    with pytest.raises(ValueError):
+        wilson(np.inf, np.inf)
+    with pytest.raises(ValueError):
+        wilson(5, np.inf)
+    # controls: finite edges and NaN propagation are unchanged
+    assert wilson(0, 32)[0] == 0.0 and wilson(32, 32)[1] == 1.0
+    assert all(np.isnan(wilson(0, 0)))
+    assert all(np.isnan(wilson(np.nan, 10)))
+
+
 def test_settled_rule():
     # |last - first| <= max(0.25 Hz, 20% of the mean)
     assert settled(1.0, 1.2, 1.1) and not settled(1.0, 1.3, 1.1)
