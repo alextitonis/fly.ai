@@ -252,7 +252,7 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
         the brain is made), and rates are averaged over them, so the unit of replication is the seed.
     steps: length of each run in steps of brain.dt.
     settle_s: seconds of silent settle after reset (rounded to whole steps of brain.dt).
-    cells: neurons to read out (default: every neuron).
+    cells: neurons to read out, as indices or a boolean mask over all neurons (default: every neuron).
 
     Per seed: reset(seed), settle with no input, copy the settled state, run the stimulus, restore the copy,
     run the blank. `step()` draws its noise as one rng.random((n, batch)) per step whatever is injected, so
@@ -273,7 +273,15 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
         raise ValueError(f"settle_s must be >= 0, not {settle_s}")
     settle_steps = int(round(settle_s / brain.dt))
     all_cells = cells is None
-    cells = np.arange(brain.n) if all_cells else np.asarray(cells, dtype=np.int64).ravel()
+    if all_cells:
+        cells = np.arange(brain.n)
+    else:
+        cells = np.asarray(cells)
+        if cells.dtype == bool:
+            if cells.shape != (brain.n,):
+                raise ValueError(f"a boolean cells mask must have one entry per neuron ({brain.n}), got shape {cells.shape}")
+            cells = np.flatnonzero(cells)
+        cells = cells.astype(np.int64).ravel()
     if cells.size == 0:
         raise ValueError("cells is empty")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
