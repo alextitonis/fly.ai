@@ -50,9 +50,14 @@ function bioOf(traits: Traits): string {
 
 export function randomProfile(avoid: string[] = []): Profile {
   // now and then a spam mosquito: its traits (all the brain sees) are as random as anyone's
-  const bot = Math.random() < 1 / 12;
-  let name = bot ? pick(BOT_NAMES) : pick(NAMES);
-  while (avoid.includes(name)) name = bot ? pick(BOT_NAMES) : pick(NAMES);
+  let bot = Math.random() < 1 / 12;
+  let pool = (bot ? BOT_NAMES : NAMES).filter((n) => !avoid.includes(n));
+  if (!pool.length) {
+    bot = !bot;
+    pool = (bot ? BOT_NAMES : NAMES).filter((n) => !avoid.includes(n));
+  }
+  if (!pool.length) bot = false;
+  const name = pick(pool.length ? pool : NAMES);
   const traits = randomTraits();
   const reds = listOf("profile.red").sort(() => Math.random() - 0.5).slice(0, Math.random() < 0.6 ? 1 : 0);
   const q = Math.floor(Math.random() * listOf("profile.prompts").length);
