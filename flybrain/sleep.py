@@ -325,6 +325,11 @@ class Sleeper:
         if not why:
             self.chains[key] = cand
         elif key not in self.chains:                     # a refused first night for an expert: it starts as the shared one
-            self.chains[key] = cur
+            # The shared chain as it now stands, not `cur` (last night's): the
+            # candidate was built from last night's so its gate stayed held out,
+            # but pinning the refused expert there would throw away tonight's
+            # accepted shared update and leave this context predicting worse
+            # than one that has never been seen (which falls back to shared).
+            self.chains[key] = self.chains.get("all", cur)
         out["size"] = self.learner.size(self.chains[key])
         return out
