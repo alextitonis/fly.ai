@@ -92,11 +92,11 @@ export function registration(f: FlyFacts, quantum: string | null = null) {
 
 /** A tokenURI answer (data:application/json;base64,... or a URL's JSON) -> its image. */
 export function imageOf(uri: string): string | null {
-  const m = /^data:application\/json;base64,(.+)$/.exec(uri);
+  const m = /^data:application\/json(?:;charset=[^;,]+)?;base64,([\s\S]+)$/.exec(uri);
   if (!m) return null;
   try {
-    const img = JSON.parse(Buffer.from(m[1], "base64").toString("utf8"))?.image;
-    return typeof img === "string" && /^(https|ipfs):\/\//.test(img) ? img : null;
+    const img = JSON.parse(Buffer.from(m[1].replace(/\s+/g, ""), "base64").toString("utf8"))?.image;
+    return typeof img === "string" && /^(https?|ipfs):\/\//.test(img) ? img : null;
   } catch { return null; }
 }
 
