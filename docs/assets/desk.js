@@ -1092,7 +1092,7 @@
     }
     const e = p.epoch, fund = p.funded || {};
     const funded = [fund.usdg ? usd(fund.usdg) + " USDG" : "", fund.flyai ? nf(0).format(fund.flyai) + " $FLYAI" : ""].filter(Boolean).join(" + ");
-    const left = Math.max(0, e.ends * 1000 - Date.now()), d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24;
+    const left = Math.max(0, e.ends * 1000 - Date.now()), totalH = Math.ceil(left / 3_600_000), d = Math.floor(totalH / 24), h = totalH % 24;
     const when = new Date(e.ends * 1000).toLocaleString(lang(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const eps = p.epochs || [];
     const paid = eps.reduce((a, x) => a + (x.holders_usd || 0), 0);
