@@ -77,7 +77,7 @@
     const pre = data.presets || PRESETS;
     $("vote-cards").innerHTML = MODES.map((m) => {
       const u = tally.usd[m] || 0, n = tally.voters[m] || 0;
-      const share = total ? Math.round((100 * u) / total) : 0;
+      const share = total ? (u >= total ? 100 : u > 0 ? Math.min(99, Math.max(1, Math.round((100 * u) / total))) : 0) : 0;
       const on = mine === m;
       const p = pre[m] || PRESETS[m];
       const chips = [[t("chipBuy"), mult(p.buy)], [t("chipPool"), kusd(p.pool) + "+"],
