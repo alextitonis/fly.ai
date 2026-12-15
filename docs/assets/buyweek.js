@@ -13,8 +13,8 @@
   const MINE = (window.flyNav && window.flyNav.MINE_API) || "https://flyai-mine.fly.dev";
   const t = (k, v) => (window.flyI18n ? window.flyI18n.t("token.bw." + k, v) : k);
   const lang = () => (window.flyI18n && window.flyI18n.lang) || "en";
-  const n0 = (x) => new Intl.NumberFormat(lang(), { maximumFractionDigits: 0 }).format(x);
-  const usd = (x) => "$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(x);
+  const n0 = (x) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? new Intl.NumberFormat(lang(), { maximumFractionDigits: 0 }).format(x) : "—");
+  const usd = (x) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? "$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(x) : "—");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function draw(s) {
