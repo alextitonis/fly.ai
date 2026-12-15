@@ -28,7 +28,7 @@ async function call(path, body) {
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
-const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
+const short = (w) => (w && w.length > 13 ? `${w.slice(0, 6)}…${w.slice(-4)}` : w || "");
 const day = (v) => new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 const LANGS = ["zh", "ko", "tr", "es", "en", "other"];
 
