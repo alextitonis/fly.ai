@@ -50,9 +50,9 @@
     const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
     const r = new Intl.RelativeTimeFormat(lang(), { numeric: "auto", style: "short" });
     if (s < 60) return r.format(-Math.round(s), "second");
-    if (s < 3600) return r.format(-Math.round(s / 60), "minute");
-    if (s < 86400) return r.format(-Math.round(s / 3600), "hour");
-    return r.format(-Math.round(s / 86400), "day");
+    if (s < 3600) return r.format(-Math.floor(s / 60), "minute");
+    if (s < 86400) return r.format(-Math.floor(s / 3600), "hour");
+    return r.format(-Math.floor(s / 86400), "day");
   }
   const time = (iso) => new Date(iso).toLocaleString(lang(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const hhmm = (iso) => new Date(iso).toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" });
