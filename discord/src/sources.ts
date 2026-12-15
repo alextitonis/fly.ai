@@ -178,8 +178,9 @@ export const hostOf = (u: string | null | undefined) => { try { return new URL(u
 
 // hosts that hand out subdomains to anyone: x.vercel.app is as old as its owner's deploy, not as vercel.app (from #429)
 const SHARED_HOST = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com",
-  "herokuapp.com", "onrender.com", "railway.app", "fly.dev", "glitch.me", "surge.sh", "replit.app", "notion.site", "carrd.co", "webflow.io", "framer.website",
-  "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io"]);
+  "herokuapp.com", "onrender.com", "railway.app", "fly.dev", "glitch.me", "surge.sh", "replit.app", "notion.site", "carrd.co", "webflow.io", "framer.website", "framer.app",
+  "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io",
+  "deno.dev", "codeberg.page", "typedream.app", "softr.app", "w3spaces.com", "mystrikingly.com", "jimdosite.com", "webnode.page"]);
 
 const TWO_PART_SUFFIX = /^(co|com|org|net|gov|edu|ac|ne|or)\.(uk|jp|au|nz|br|in|za|kr|tr|il|id|th|sg|my|mx|ar|cn|hk|tw)$/;
 
