@@ -151,6 +151,7 @@ export async function sign(message: string): Promise<string> {
   // the server's sign-in message names the main chain (Chain ID), and Phantom refuses one that isn't the wallet's own
   // chain ("Missing or invalid parameters", 2026-10-01). connect() asks for the chain, but wagmi drops a failed switch
   // silently, so switch here, as Flybook does before it signs, and say so when the wallet won't
+  await liveWallet();          // first, so "your wallet isn't answering" isn't reworded as a chain switch below
   try {
     await onChain(chain.id);
   } catch (err) {
@@ -170,9 +171,46 @@ async function liveWallet(): Promise<void> {
     const c = current ? connections.get(current) : undefined;
     return !c || typeof c.connector.getChainId === "function";
   };
-  if (isLive()) return;
-  await Promise.race([reconnected, new Promise((r) => setTimeout(r, RECONNECT_WAIT_MS))]);
-  if (!isLive()) throw new Error("Your wallet hasn't reconnected yet. Unlock it, reload the page and try again.");
+  if (!isLive()) {
+    await Promise.race([reconnected, new Promise((r) => setTimeout(r, RECONNECT_WAIT_MS))]);
+    if (!isLive()) throw new Error("Your wallet hasn't reconnected yet. Unlock it, reload the page and try again.");
+  }
+  await answering();
+}
+
+/**
+ * Is the wallet itself still answering? (2026-12-15, the user: the wallet window "just didn't pop up ... as always i have
+ * to disconnect my wallet and reconnect it, and then it works" - a browser extension, on sign-in too.) wagmi can keep a
+ * connection whose provider no longer reaches the extension (its background worker went to sleep, or it swapped its
+ * provider object), so a request goes nowhere. Before each signature or transaction: ask for the accounts (no window)
+ * with a short limit; no answer or another account: drop the connection and connect the same, already-approved wallet
+ * again (what the holder did by hand), then ask once more. Still nothing: a plain message instead of a silent wait.
+ */
+async function answering(): Promise<void> {
+  const ask = async (ms: number): Promise<boolean> => {
+    const { current, connections } = cfg().state;
+    const c = current ? connections.get(current) : undefined;
+    if (!c) return true;                                        // not connected: the caller's own check says so
+    try {
+      const provider = (await c.connector.getProvider()) as { request?: (a: { method: string }) => Promise<unknown> } | undefined;
+      if (!provider?.request) return true;
+      const got = await Promise.race([provider.request({ method: "eth_accounts" }),
+        new Promise<never>((_, no) => setTimeout(() => no(new Error("no answer")), ms))]);
+      const me = c.accounts[0]?.toLowerCase();
+      return Array.isArray(got) && got.some((x) => String(x).toLowerCase() === me);
+    } catch {
+      return false;
+    }
+  };
+  if (await ask(2500)) return;
+  const { current, connections } = cfg().state;
+  const connector = current ? connections.get(current)?.connector : undefined;
+  if (connector) {
+    await wagmiDisconnect(cfg(), { connector }).catch(() => {});
+    await wagmiConnect(cfg(), { connector, chainId: chain.id as never }).catch(() => {});
+    if (await ask(5000)) return;                                // a sleeping extension can take a moment to wake
+  }
+  throw new Error("Your wallet isn't answering. Click the wallet extension's icon (unlock it if it asks), then try again.");
 }
 
 /** The wallet on `chainId` (switching it there, adding the chain if it must). */
