@@ -74,7 +74,8 @@ export function createAmbassadors(d: {
     const b = await d.readJson(req);
     const app: Application = {
       wallet, name: clean(b?.name, MAX.name), x: handle(b?.x, /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\//i), telegram: handle(b?.telegram, /^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//i),
-      lang: (LANGS as readonly string[]).includes(b?.lang) ? b.lang : "other",
+      lang: (LANGS as readonly string[]).includes(String(b?.lang ?? "").trim().toLowerCase())
+        ? String(b.lang).trim().toLowerCase() as Application["lang"] : "other",
       community: clean(b?.community, MAX.community), why: clean(b?.why, MAX.why), at: now(),
     };
     if (!app.name) throw new d.HttpError(400, "add your name");
