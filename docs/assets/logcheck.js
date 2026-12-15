@@ -28,7 +28,7 @@ async function loadKit() {
 }
 const utf8 = (s) => new TextEncoder().encode(s);
 const hex = (b) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-const unhex = (h) => { const s = String(h).replace(/^0x/, ""); return Uint8Array.from(s.match(/../g) || [], (x) => parseInt(x, 16)); };
+const unhex = (h) => { const s = String(h).replace(/^0x/, ""); if (s.length % 2 || /[^0-9a-fA-F]/.test(s)) throw new Error("malformed hex"); return Uint8Array.from(s.match(/../g) || [], (x) => parseInt(x, 16)); };
 
 async function check(log) {
   const { ml_dsa65, keccak_256 } = await loadKit();
