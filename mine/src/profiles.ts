@@ -170,10 +170,11 @@ export function createProfiles(d: ProfilesDeps) {
 
   /** People by nickname (a prefix, any case), each with their Fly Wallets' flies: the nav's search. */
   async function search(q: string) {
-    const s = String(q ?? "").trim().replace(/[%_\\]/g, "");
+    const s = String(q ?? "").trim();
     if (s.length < 2) return [];
+    // nicknames may hold "_": escape LIKE's wildcards instead of dropping them (from #757)
     const rows = await pg.all<{ wallet: string; nickname: string }>(
-      "select wallet, nickname from mine.profiles where lower(nickname) like lower(?) order by length(nickname) limit 8", `${s}%`);
+      "select wallet, nickname from mine.profiles where lower(nickname) like lower(?) order by length(nickname) limit 8", `${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
     const board = ((await pg.one<{ value: any }>("select value from mine.vault_public where key = 'leaderboard'"))?.value?.all ?? []) as any[];
     return rows.map((r) => ({ ...r, flies: board.filter((e) => String(e.holder ?? "").toLowerCase() === r.wallet).flatMap((e) => e.flies ?? []) }));
   }
