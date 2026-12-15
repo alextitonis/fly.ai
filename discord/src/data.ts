@@ -163,5 +163,5 @@ export async function contractOf(sym: string): Promise<string | null> {
 /** Nicknames people set on the site, lowercase address -> name; none on a failed read. */
 export async function nicknames(wallets: string[]): Promise<Record<string, string>> {
   if (!wallets.length) return {};
-  return getJSON<Record<string, string>>(`${MINE}/api/profiles?wallets=${wallets.join(",")}`).catch(() => ({}));
+  return getJSON<Record<string, string>>(`${MINE}/api/profiles?wallets=${[...new Set(wallets.map((w) => w.toLowerCase()))].join(",")}`).catch(() => ({}));
 }
