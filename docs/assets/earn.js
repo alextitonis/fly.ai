@@ -290,7 +290,7 @@
   const lang = () => (window.flyI18n && window.flyI18n.lang) || "en";
   const fmt = (x, d) => new Intl.NumberFormat(lang(), { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, 2) }).format(x);
   const pct = (x) => (x == null || !isFinite(x) ? "–" : new Intl.NumberFormat(lang(), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(x * 100) + "%");
-  const usd = (x) => (x == null || !isFinite(x) ? "–" : "$" + new Intl.NumberFormat(lang(), { notation: x >= 1e6 ? "compact" : "standard", maximumFractionDigits: x >= 1e6 ? 1 : 0 }).format(x));
+  const usd = (x) => (x == null || !isFinite(x) ? "–" : "$" + new Intl.NumberFormat(lang(), { notation: x >= 999999.5 ? "compact" : "standard", maximumFractionDigits: x >= 999999.5 ? 1 : 0 }).format(x));
   const usdgText = (raw, d) => fmt(Number(decimalOf(raw, USDG_DECIMALS, 6)), d == null ? 2 : d);
 
   // ---- storage (per browser; every access can throw in a private window) ----
