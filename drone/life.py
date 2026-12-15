@@ -76,6 +76,33 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 HERE = Path(__file__).resolve().parent
 CLIPS = HERE / "runs" / "clips" / "aerial_life"
 OUT = HERE / "runs" / "life"
@@ -410,7 +437,7 @@ def main() -> None:
     sub.add_parser("dev2")
     sub.add_parser("test2")
     f = sub.add_parser("frames")
-    f.add_argument("--clip", required=True)
+    f.add_argument("--clip", required=True, action=_SingleValueAction)
     a = ap.parse_args()
     {"dev": dev, "test": test, "dev2": dev2, "test2": test2}.get(a.what, lambda: frames(a.clip))()
 
