@@ -64,3 +64,17 @@ def test_download_survives_another_download_publishing_first(tmp_path, monkeypat
 
     assert (target / "brain.npz").read_bytes() == good
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_download_replaces_an_empty_existing_file(tmp_path, monkeypatch):
+    good, source, target = _setup(tmp_path, monkeypatch, b"")
+
+    data_mod.download(target, url=source.as_uri())
+
+    assert (target / "brain.npz").read_bytes() == good
+
+
+def test_has_data_is_false_for_an_empty_brain_file(tmp_path, monkeypatch):
+    _, _, target = _setup(tmp_path, monkeypatch, b"")
+
+    assert data_mod.has_data(target) is False
