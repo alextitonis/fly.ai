@@ -43,7 +43,9 @@
     const a = Math.abs(x);
     if (a === 0) return "$0";
     if (a < 0.0001) return "$" + x.toPrecision(3);
-    return "$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: a >= 100 ? 2 : a >= 1 ? 3 : 6 }).format(x);
+    const shown = new Intl.NumberFormat(lang(), { maximumFractionDigits: a >= 100 ? 2 : a >= 1 ? 3 : 6 }).format(x);
+    const capped = a < 1 && Math.abs(Number(shown.replace(/,/gu, ""))) >= 1 ? "0.999999" : a >= 1 && a < 100 && Math.abs(Number(shown.replace(/,/gu, ""))) >= 100 ? "99.999" : shown;
+    return "$" + (x < 0 && capped !== shown ? "-" + capped : capped);
   }
   function ago(iso) {
     if (!iso) return t("t.never");
