@@ -3,12 +3,23 @@
 // round trip, upgrade, block-header check).
 import { createHash } from "node:crypto";
 import { createBtcStamps, stampFile } from "./btcstamps.ts";
-import { parseDetached, bitcoinOf, type Node } from "./ots.ts";
+import { detached, parseDetached, bitcoinOf, type Node } from "./ots.ts";
 import { startPg } from "./pgtest.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`); if (!ok) failed++; };
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
+
+// an attestation this client doesn't know survives a parse -> write round trip whole (tag and payload),
+// alone on its node and beside a known one, instead of being dropped (or the node reading as empty)
+{
+  const dg = new Uint8Array(32).fill(7);
+  const unknown = { kind: "unknown", tag: "aabbccddeeff0011", payload: "010203" } as const;
+  const alone = parseDetached(detached(dg, { msg: dg, attestations: [unknown], ops: [] })).tree;
+  check("an unknown attestation round-trips whole", JSON.stringify(alone.attestations) === JSON.stringify([unknown]), JSON.stringify(alone.attestations));
+  const mixed = parseDetached(detached(dg, { msg: dg, attestations: [{ kind: "bitcoin", height: 930000 }, unknown], ops: [] })).tree;
+  check("an unknown attestation beside a Bitcoin one is kept too", mixed.attestations.length === 2 && bitcoinOf(mixed).length === 1, JSON.stringify(mixed.attestations));
+}
 
 const PG = await startPg(5599);
 try {
