@@ -153,7 +153,7 @@ export type Promo = { profile: boolean; boosts: number };
 export async function promoOf(chain: string, ca: string): Promise<Promo> {
   const d = await json(`https://api.dexscreener.com/orders/v1/${chain}/${ca}`);
   return { profile: (d.orders ?? []).some((o: { type?: string; status?: string }) => o.type === "tokenProfile" && o.status === "approved"),
-    boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0) };
+    boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + (Number.isFinite(Number(b.amount)) && Number(b.amount) > 0 ? Number(b.amount) : 0), 0) };
 }
 
 // a profile, link-in-bio, app-store or shortener page is on someone else's platform: its domain age isn't the project's (from #743)
