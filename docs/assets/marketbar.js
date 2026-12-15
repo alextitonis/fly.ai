@@ -85,8 +85,8 @@
   function tone(v) { return v == null || !isFinite(v) ? "" : v > 0.05 ? "up" : v < -0.05 ? "down" : ""; }
   function money(v) {
     if (v == null || !isFinite(v)) return "—";
-    if (v >= 1e12) return "$" + (v / 1e12).toFixed(2) + "T";
-    if (v >= 1e9) return "$" + (v / 1e9).toFixed(1) + "B";
+    if (v >= 999995000000) return "$" + (v / 1e12).toFixed(2) + "T";
+    if (v >= 999950000) return "$" + (v / 1e9).toFixed(1) + "B";
     if (v >= 1) return "$" + v.toLocaleString("en-US", { maximumFractionDigits: v >= 1000 ? 0 : 2 });
     return "$" + v.toPrecision(3);
   }
