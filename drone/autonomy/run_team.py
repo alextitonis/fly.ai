@@ -74,6 +74,33 @@ from .steer import PlainSteer  # noqa: E402
 from .team import LAYER, SimBus, SimLink, TeamAgent, TeamReporter, TeamRoute, TeamVehicle, pad_offsets, station_clear  # noqa: E402
 from .udp_link import DEFAULT_GROUP, UdpLink, pick_free_udp_port  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "autonomy" / "team"
 WARM = 120.0
 TOO_CLOSE = 1.0
@@ -599,13 +626,13 @@ def handoff_report(argv: list[str]) -> None:
     """With and without hand-off, link up and link down, on dev seeds. Prints the comparison table."""
     ap = argparse.ArgumentParser(description="Compare sighting hand-off on dev seeds 10001 and up")
     ap.add_argument("handoff")
-    ap.add_argument("--from-seed", type=int, default=10001)
-    ap.add_argument("--runs", type=int, default=8)
-    ap.add_argument("--minutes", type=float, default=15.0)
-    ap.add_argument("--drones", type=int, default=3)
-    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--from-seed", type=int, default=10001, action=_SingleValueAction)
+    ap.add_argument("--runs", type=int, default=8, action=_SingleValueAction)
+    ap.add_argument("--minutes", type=float, default=15.0, action=_SingleValueAction)
+    ap.add_argument("--drones", type=int, default=3, action=_SingleValueAction)
+    ap.add_argument("--workers", type=int, default=1, action=_SingleValueAction)
     ap.add_argument("--down", type=float, nargs=2, default=None, metavar=("START", "END"),
-                    help="link-down window in seconds (default 300 600 on a 15 min run, else the middle third)")
+                    help="link-down window in seconds (default 300 600 on a 15 min run, else the middle third)", action=_SingleValueAction)
     a = ap.parse_args(argv)
     if a.runs < 1 or a.drones < 1:
         ap.error("--runs and --drones must be at least 1")
@@ -663,34 +690,34 @@ def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "score":
         ap = argparse.ArgumentParser()
         ap.add_argument("score")
-        ap.add_argument("--test", type=int, required=True)
+        ap.add_argument("--test", type=int, required=True, action=_SingleValueAction)
         score(ap.parse_args().test)
         return
     if len(sys.argv) > 1 and sys.argv[1] == "handoff":
         handoff_report(sys.argv[1:])
         return
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seed", type=int, default=9900)
-    ap.add_argument("--mode", choices=("team", "alone"), default="team")
-    ap.add_argument("--link", choices=("sim", "udp"), default="sim")
-    ap.add_argument("--udp-group", default=DEFAULT_GROUP)
-    ap.add_argument("--udp-port", type=int, default=0)
-    ap.add_argument("--udp-loss", type=float, default=0.1)
-    ap.add_argument("--udp-delay", type=float, default=0.5)
-    ap.add_argument("--udp-reach", type=float, default=60.0, help="max radio range in m for --link udp (0 = unlimited)")
-    ap.add_argument("--rate", type=float, default=0.0, help="wall-clock sim speed multiplier for --link udp (0 = barrier-synced at <= udp-delay)")
-    ap.add_argument("--drones", type=int, default=3)
-    ap.add_argument("--minutes", type=float, default=15.0)
-    ap.add_argument("--down", type=float, nargs=2, default=None)
+    ap.add_argument("--seed", type=int, default=9900, action=_SingleValueAction)
+    ap.add_argument("--mode", choices=("team", "alone"), default="team", action=_SingleValueAction)
+    ap.add_argument("--link", choices=("sim", "udp"), default="sim", action=_SingleValueAction)
+    ap.add_argument("--udp-group", default=DEFAULT_GROUP, action=_SingleValueAction)
+    ap.add_argument("--udp-port", type=int, default=0, action=_SingleValueAction)
+    ap.add_argument("--udp-loss", type=float, default=0.1, action=_SingleValueAction)
+    ap.add_argument("--udp-delay", type=float, default=0.5, action=_SingleValueAction)
+    ap.add_argument("--udp-reach", type=float, default=60.0, help="max radio range in m for --link udp (0 = unlimited)", action=_SingleValueAction)
+    ap.add_argument("--rate", type=float, default=0.0, help="wall-clock sim speed multiplier for --link udp (0 = barrier-synced at <= udp-delay)", action=_SingleValueAction)
+    ap.add_argument("--drones", type=int, default=3, action=_SingleValueAction)
+    ap.add_argument("--minutes", type=float, default=15.0, action=_SingleValueAction)
+    ap.add_argument("--down", type=float, nargs=2, default=None, action=_SingleValueAction)
     ap.add_argument("--handoff", action="store_true", help="hand unconfirmed sightings to the nearest drone that can afford the detour")
-    ap.add_argument("--height", type=float, default=6.5)
-    ap.add_argument("--speed", type=float, default=1.2)
-    ap.add_argument("--size", type=float, default=28.0)
-    ap.add_argument("--fence", type=float, default=8.0)
-    ap.add_argument("--flight-time", type=float, default=240.0)
-    ap.add_argument("--charge-time", type=float, default=120.0)
-    ap.add_argument("--name", default=None)
-    ap.add_argument("--out", default=None)
+    ap.add_argument("--height", type=float, default=6.5, action=_SingleValueAction)
+    ap.add_argument("--speed", type=float, default=1.2, action=_SingleValueAction)
+    ap.add_argument("--size", type=float, default=28.0, action=_SingleValueAction)
+    ap.add_argument("--fence", type=float, default=8.0, action=_SingleValueAction)
+    ap.add_argument("--flight-time", type=float, default=240.0, action=_SingleValueAction)
+    ap.add_argument("--charge-time", type=float, default=120.0, action=_SingleValueAction)
+    ap.add_argument("--name", default=None, action=_SingleValueAction)
+    ap.add_argument("--out", default=None, action=_SingleValueAction)
     a = ap.parse_args()
     if a.drones < 1:
         ap.error(f"--drones must be at least 1, not {a.drones}")
