@@ -118,6 +118,18 @@
     ["Discord", "https://discord.gg/2KqfZs4aK8", '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.6 0L8.6 3a19.6 19.6 0 0 0-4.9 1.4C.6 9 -.3 13.5.1 18a19.8 19.8 0 0 0 6 3l1.3-2.1a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.6ZM8.3 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7.4 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>'],
     ["Telegram", "https://t.me/+Cs5zp1zmD5NjMmI1", '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.9-1.5c-1.1-.3-1.1-1.1.2-1.6L20.6 2.6c.9-.3 1.7.2 1.3 1.7Z"/></svg>'],
   ];
+  // the bar's icon buttons (2026-12-15, the user: the header "looks kinda ugly"): line icons drawn like X/Discord/Telegram
+  // beside them, not the 🔍 💬 🔔 emoji, which came out in colour and at different sizes on every system
+  const ICON = {
+    search: '<path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.3-2.2L21 21"/>',
+    chat: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5Z"/>',
+    bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Zm4 2a2 2 0 0 0 4 0"/>',
+  };
+  const navIcon = (name) => {
+    const t = document.createElement("template");
+    t.innerHTML = `<svg class="nav-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+    return t.content.firstChild;
+  };
   const SESSION_KEY = "flyai.compute.session";            // mine/web/account.ts: one session for every app
   const PENDING_KEY = "flyai.signin.pending";             // mine/web/account.ts: a sign-in on its way (claimPending)
   const REF_KEY = "flyai.ref";                             // a referral link's code, kept until sign-in (keepRef)
@@ -278,7 +290,7 @@
       burger.addEventListener("click", (e) => { e.stopPropagation(); set(panel.hidden); });
       document.addEventListener("click", (e) => { if (!panel.hidden && !panel.contains(e.target)) set(false); });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) set(false); });
-      matchMedia("(min-width: 761px)").addEventListener("change", (m) => { if (m.matches) set(false); });
+      matchMedia("(min-width: 1025px)").addEventListener("change", (m) => { if (m.matches) set(false); });
     }
   }
 
@@ -707,7 +719,7 @@
   function chatButton(el) {
     return el("li", { class: "chat", ...(session() ? {} : { hidden: "" }) },
       el("button", { class: "ddbtn ddlabel chat-btn", type: "button", "aria-label": L("chats"), title: L("chats"), "data-l-aria": "chats" },
-        "💬", el("b", { class: "chat-n", hidden: "" })));
+        navIcon("chat"), el("b", { class: "chat-n", hidden: "" })));
   }
   function wireChat(nav) {
     const li = nav.querySelector("li.chat");
@@ -803,19 +815,18 @@
     });
   }
   /**
-   * The language menu in the bar shows codes (EN, ES...) while the bar is tight (2026-11-06: under 1180 px it pushed the
-   * nav onto a second row). The full names come back on wider screens; the ☰ panel's menu always has them.
+   * The language menu in the bar shows codes (EN, ES...) (2026-11-06: under 1180 px the full names pushed the nav onto
+   * a second row; 2026-12-15: at every width, the bar had grown and "English" wrapped even at 1300 px). The ☰ panel's
+   * menu keeps the full names, and each option's title has it for a mouse.
    */
   function shortLangs(nav) {
-    const tight = matchMedia("(max-width: 1180px)");
     const apply = () => {
       for (const o of nav.querySelectorAll(".wrap > ul .langpick option")) {
-        if (!o.dataset.name) o.dataset.name = o.textContent;
-        const want = tight.matches ? o.value.replace(/^zh-Hans$/, "简").replace(/^zh-Hant$/, "繁").toUpperCase() : o.dataset.name;
+        if (!o.dataset.name) { o.dataset.name = o.textContent; o.title = o.textContent; }
+        const want = o.value.replace(/^zh-Hans$/, "简").replace(/^zh-Hant$/, "繁").toUpperCase();
         if (o.textContent !== want) o.textContent = want;   // only on a change: the watcher below would loop on its own writes
       }
     };
-    tight.addEventListener("change", apply);
     // the menu is added later by i18n.js: watch the bar's own list only, and stop once it is there
     const ul = nav.querySelector(".wrap > ul");
     if (ul && !ul.querySelector(".langpick")) {
@@ -1403,7 +1414,7 @@
   function searchBox(el) {
     return el("li", { class: "dd srch" },
       el("button", { class: "ddbtn ddlabel srch-btn", type: "button", "aria-expanded": "false", "aria-controls": "dd-srch",
-        "aria-label": L("search"), title: L("search"), "data-l-aria": "search" }, "🔍"),
+        "aria-label": L("search"), title: L("search"), "data-l-aria": "search" }, navIcon("search")),
       el("ul", { class: "ddmenu right", id: "dd-srch" },
         el("li", { class: "srch-box" }, el("input", { type: "search", id: "srch-q", placeholder: L("searchHint"), "data-l-ph": "searchHint", "aria-label": L("search"), "data-l-aria": "search", autocomplete: "off" })),
         el("li", { class: "srch-out" })));
@@ -1450,7 +1461,7 @@
   function bell(el) {
     return el("li", { class: "dd bell" },
       el("button", { class: "ddbtn ddlabel bell-btn", type: "button", "aria-expanded": "false", "aria-controls": "dd-bell",
-        "aria-label": L("notifications"), title: L("notifications"), "data-l-aria": "notifications" }, "🔔", el("b", { class: "bell-n", hidden: "" })),
+        "aria-label": L("notifications"), title: L("notifications"), "data-l-aria": "notifications" }, navIcon("bell"), el("b", { class: "bell-n", hidden: "" })),
       el("ul", { class: "ddmenu right", id: "dd-bell" }, el("li", { class: "bell-list" }, el("small", null, "…"))));
   }
   async function loadSummary() {
