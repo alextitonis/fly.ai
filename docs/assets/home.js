@@ -59,7 +59,7 @@ const tr = (k, vars, en) => {
 const shortSym = (sym) => (sym.includes(":") ? sym.split(":")[1] : sym).split(".")[0];
 const ago = (ms) => {   // "54 minutes ago" in the page's language (Intl), "{t} ago" only if Intl can't
   const m = Math.max(1, Math.round((Date.now() - ms) / 60000));
-  const [n, unit] = m < 60 ? [m, "minute"] : m < 1440 ? [Math.round(m / 60), "hour"] : [Math.round(m / 1440), "day"];
+  const [n, unit] = m < 60 ? [m, "minute"] : m < 1440 ? [Math.floor(m / 60), "hour"] : [Math.floor(m / 1440), "day"];
   try { return new Intl.RelativeTimeFormat(document.documentElement.lang || "en", { numeric: "auto" }).format(-n, unit); }
   catch { return tr("index.home.liveAgo", { t: `${n} ${unit}s` }, "{t} ago"); }
 };
