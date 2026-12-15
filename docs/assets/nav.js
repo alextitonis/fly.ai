@@ -1594,7 +1594,7 @@
     if (!fresh.length) return;
     try { localStorage.setItem("flyai.follows.notified", String(fresh[fresh.length - 1].at)); } catch {}
     for (const f of fresh.slice(-3)) {
-      const pnl = f.pnl_pct != null ? ` ${f.pnl_pct >= 0 ? "+" : ""}${Number(f.pnl_pct).toFixed(1)}%` : "";
+      const pnl = f.pnl_pct != null ? ` ${f.pnl_pct >= 0 ? "+" : ""}${(Number(f.pnl_pct) !== 0 && Math.abs(Number(f.pnl_pct)) < 0.1 ? Math.sign(Number(f.pnl_pct)) * 0.1 : Number(f.pnl_pct)).toFixed(1)}%` : "";
       const note = new Notification(`#${f.fly} ${L(f.side === "buy" ? "bought" : "sold")} ${f.symbol}${pnl}`, { body: "fly.ai", icon: "/assets/logo.webp", tag: `fly-${f.fly}-${f.at}` });
       note.onclick = () => { window.focus(); location.href = `/traderflies/fly?id=${f.fly}`; };
     }
@@ -1610,7 +1610,7 @@
     let text = "";
     if (f.kind === "trade") {
       a.href = f.fly ? `/traderflies/fly?id=${f.fly}` : "/traderflies/traders?view=mine";
-      text = `${f.fly ? "#" + f.fly + " " : ""}${L(f.side === "buy" ? "bought" : "sold")} ${f.symbol}${f.usd ? ` · $${Number(f.usd).toFixed(2)}` : ""}${f.pnl_pct != null ? ` · ${f.pnl_pct >= 0 ? "+" : ""}${Number(f.pnl_pct).toFixed(1)}%` : ""}`;
+      text = `${f.fly ? "#" + f.fly + " " : ""}${L(f.side === "buy" ? "bought" : "sold")} ${f.symbol}${f.usd ? ` · $${Number(f.usd).toFixed(2)}` : ""}${f.pnl_pct != null ? ` · ${f.pnl_pct >= 0 ? "+" : ""}${(Number(f.pnl_pct) !== 0 && Math.abs(Number(f.pnl_pct)) < 0.1 ? Math.sign(Number(f.pnl_pct)) * 0.1 : Number(f.pnl_pct)).toFixed(1)}%` : ""}`;
     } else if (f.kind === "claim") {                  // the Sunday desk payout, until its 24 h claim window closes
       a.href = "/traderflies/claim";
       const by = new Date(f.closes).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
