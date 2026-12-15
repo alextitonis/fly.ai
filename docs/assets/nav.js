@@ -1026,7 +1026,7 @@
         // 2026-11-07: a new quest for a $FLYAI burn (burn()), done or not, up to the day's limit
         const paid = t.paid;
         if (paid && paid.used < paid.max && t.eligible && !t.ended) {
-          const b = h("button", "td-reroll td-burn", `🔥 ${Math.round(paid.burn_flyai / 1000)}k`); b.type = "button";
+          const b = h("button", "td-reroll td-burn", `🔥 ${paid.burn_flyai < 1000 ? paid.burn_flyai : Math.round(paid.burn_flyai / 1000) + "k"}`); b.type = "button";
           b.title = L("todayBurnTip").replace("{n}", Number(paid.burn_flyai).toLocaleString());
           b.addEventListener("click", async () => {
             if (!confirm(L("todayBurnAsk").replace("{q}", qText(q.id)).replace("{n}", Number(paid.burn_flyai).toLocaleString()))) return;
