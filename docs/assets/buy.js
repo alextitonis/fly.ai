@@ -983,6 +983,7 @@
   }
 
   function start() {
+    if (!$("buy-amount")) return;   // pages that only borrow window.flyRelay (the Earn page) have no buy box
     addSolana();
     $("buy-amount").addEventListener("input", refresh);
     for (const b of document.querySelectorAll("#buy-route [data-route]")) {
