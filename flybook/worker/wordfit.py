@@ -47,6 +47,33 @@ from readout import BATCH, clean_set, evaluate
 from settings import PRESETS, breed, clean
 from tick import load_model
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 PRECISION = 0.95
 OUT = MODEL / "candidate-words"
 
@@ -94,11 +121,11 @@ def show(tag: str, m: dict, ok: dict, said: np.ndarray, truth: np.ndarray) -> No
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--live-flies", required=True, help="JSON list of the active live flies (senses/temperament/dials)")
-    p.add_argument("--train", type=int, default=160)
-    p.add_argument("--val", type=int, default=60)
-    p.add_argument("--test", type=int, default=60)
-    p.add_argument("--clean", type=int, default=30)
+    p.add_argument("--live-flies", required=True, help="JSON list of the active live flies (senses/temperament/dials)", action=_SingleValueAction)
+    p.add_argument("--train", type=int, default=160, action=_SingleValueAction)
+    p.add_argument("--val", type=int, default=60, action=_SingleValueAction)
+    p.add_argument("--test", type=int, default=60, action=_SingleValueAction)
+    p.add_argument("--clean", type=int, default=30, action=_SingleValueAction)
     args = p.parse_args()
 
     live = [clean({k: f.get(k) or {} for k in ("senses", "temperament", "dials")}) for f in json.load(open(args.live_flies))]
