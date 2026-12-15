@@ -61,7 +61,13 @@ export type Split = { holders: number; total: number; top10: number; rows: (Row 
 
 /** The split among holders whose average reaches MIN_HOLD: each one's share of the total of averages. */
 export function split(rows: Row[]): Split {
-  const inn = rows.filter((r) => r.avg >= MIN_HOLD).sort((a, b) => b.avg - a.avg || a.address.localeCompare(b.address));
+  const byWallet = new Map<string, Row>();
+  for (const r of rows) {
+    const address = r.address.toLowerCase();
+    const have = byWallet.get(address);
+    if (have) have.avg += r.avg; else byWallet.set(address, { address, avg: r.avg });
+  }
+  const inn = [...byWallet.values()].filter((r) => r.avg >= MIN_HOLD).sort((a, b) => b.avg - a.avg || a.address.localeCompare(b.address));
   const total = inn.reduce((s, r) => s + r.avg, 0);
   const out = inn.map((r) => ({ ...r, share: total > 0 ? r.avg / total : 0 }));
   return { holders: out.length, total, top10: out.slice(0, 10).reduce((s, r) => s + r.share, 0), rows: out };
