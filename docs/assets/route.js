@@ -182,6 +182,7 @@
   /** How much ETH / NVDA `usd` dollars buys right now (base units), from the same v3 pools (/start's $20-$250 buttons);
    *  USDG and USDC are dollars already. null when it can't tell. */
   async function usdTo(sym, usd) {
+    if (!(usd > 0) || !Number.isFinite(usd)) return null;
     const units = BigInt(Math.round(usd * 1e6));
     if (sym === "USDG" || sym === "USDC") return units;
     if (sym === "ETH") return v3Quote(T.USDG, T.WETH, 100, units).catch(() => null);
