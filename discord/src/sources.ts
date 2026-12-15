@@ -139,12 +139,18 @@ export async function launchesBy(creator: string, skip: string, now = Date.now()
 
 // ---------------------------------------------------------------- promotion, site age, code, CoinGecko
 
-export type Promo = { profile: boolean; boosts: number };
+export type Promo = { profile: boolean; boosts: number; community: boolean };
 
+/** Paid promotion on DexScreener, and who controls the profile: an approved community takeover hands
+ * the token's profile (its links, description and images) from the original team to its holders, so a
+ * community-run profile is not the project promoting itself. A takeover sits on an existing paid
+ * profile, so profile stays true; what changes is who speaks for the token there. */
 export async function promoOf(chain: string, ca: string): Promise<Promo> {
   const d = await json(`https://api.dexscreener.com/orders/v1/${chain}/${ca}`);
-  return { profile: (d.orders ?? []).some((o: { type?: string; status?: string }) => o.type === "tokenProfile" && o.status === "approved"),
-    boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0) };
+  const orders: { type?: string; status?: string }[] = d.orders ?? [];
+  const approved = (type: string) => orders.some((o) => o.type === type && o.status === "approved");
+  return { profile: approved("tokenProfile"), boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0),
+    community: approved("communityTakeover") };
 }
 
 const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;
