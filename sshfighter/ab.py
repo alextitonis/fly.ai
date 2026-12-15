@@ -20,6 +20,33 @@ from flybrain.eyes import FeatureDetectors
 from fly_fighter import Fly, play
 from reservoir import Readout
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 # (name, encoder overrides, trained readout)
 ARMS = [("loom06", {"loom_size": 0.6}, "readout-loom06.npz"),
         ("handset", {}, "readout.npz")]
@@ -27,14 +54,20 @@ ARMS = [("loom06", {"loom_size": 0.6}, "readout-loom06.npz"),
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--user", required=True)
-    p.add_argument("--identity")
-    p.add_argument("--rounds", type=int, default=12, help="matches per arm")
-    p.add_argument("--char", default="BYU")
-    p.add_argument("--opponents", default="bots", choices=["all", "humans", "bots"])
-    p.add_argument("--flies", type=int, default=8)
-    p.add_argument("--seed", type=int, default=64)
-    p.add_argument("--device", choices=["cpu", "cuda", "auto"], default="cuda")
+    p.add_argument("--user", required=True, action=_SingleValueAction)
+    p.add_argument("--identity", action=_SingleValueAction)
+    p.add_argument(
+        "--rounds", type=int, default=12, help="matches per arm", action=_SingleValueAction,
+    )
+    p.add_argument("--char", default="BYU", action=_SingleValueAction)
+    p.add_argument(
+        "--opponents", default="bots", choices=["all", "humans", "bots"], action=_SingleValueAction,
+    )
+    p.add_argument("--flies", type=int, default=8, action=_SingleValueAction)
+    p.add_argument("--seed", type=int, default=64, action=_SingleValueAction)
+    p.add_argument(
+        "--device", choices=["cpu", "cuda", "auto"], default="cuda", action=_SingleValueAction,
+    )
     p.add_argument("--dashboard", action="store_true")
     p.add_argument("--no-browser", action="store_true")
     p.add_argument("--move-readout", action="store_true",
