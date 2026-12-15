@@ -33,6 +33,33 @@ from pathlib import Path
 
 import numpy as np
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 
@@ -287,45 +314,63 @@ def main() -> None:
     sub = ap.add_subparsers(dest="what", required=True)
     for name in ("collect", "batch"):
         c = sub.add_parser(name)
-        c.add_argument("--seconds", type=float, default=240.0)
-        c.add_argument("--width", type=int, default=64)
-        c.add_argument("--height", type=int, default=48)
-        c.add_argument("--explore", type=float, default=0.2, help="brain flights: share of the time our random command flies instead")
+        c.add_argument("--seconds", type=float, default=240.0, action=_SingleValueAction)
+        c.add_argument("--width", type=int, default=64, action=_SingleValueAction)
+        c.add_argument("--height", type=int, default=48, action=_SingleValueAction)
+        c.add_argument(
+            "--explore", type=float, default=0.2, help="brain flights: share of the time our random command flies instead", action=_SingleValueAction,
+        )
         c.add_argument("--big", action="store_true", help="forest.py's 30 x 30 m forest")
         if name == "collect":
-            c.add_argument("--policy", choices=("brain", "random"), required=True)
-            c.add_argument("--seed", type=int, required=True)
+            c.add_argument(
+                "--policy", choices=("brain", "random"), required=True, action=_SingleValueAction,
+            )
+            c.add_argument("--seed", type=int, required=True, action=_SingleValueAction)
         else:
-            c.add_argument("--policy", choices=("brain", "random"), default=None)
-            c.add_argument("--first-seed", type=int, default=20001)
-            c.add_argument("--flights", type=int, default=40)
-            c.add_argument("--min-free-gb", type=float, default=6.0)
+            c.add_argument(
+                "--policy", choices=("brain", "random"), default=None, action=_SingleValueAction,
+            )
+            c.add_argument("--first-seed", type=int, default=20001, action=_SingleValueAction)
+            c.add_argument("--flights", type=int, default=40, action=_SingleValueAction)
+            c.add_argument("--min-free-gb", type=float, default=6.0, action=_SingleValueAction)
     sub.add_parser("stats")
     sub.add_parser("pack")
     f = sub.add_parser("fit")
-    f.add_argument("--name", required=True)
-    f.add_argument("--fraction", type=float, default=1.0, help="share of the training flights (nested subsets)")
-    f.add_argument("--steps", type=int, default=20000)
-    f.add_argument("--batch", type=int, default=64)
-    f.add_argument("--T", type=int, default=8, help="samples per window (0.2 s each)")
-    f.add_argument("--dim", type=int, default=128)
-    f.add_argument("--lr", type=float, default=3e-4)
-    f.add_argument("--sigreg", type=float, default=1.0)
-    f.add_argument("--ema", type=float, default=0.0, help="0 = end to end (LeWorldModel); e.g. 0.996 = EMA target encoder, the comparison")
-    f.add_argument("--every", type=int, default=1000)
-    f.add_argument("--seed", type=int, default=0)
-    f.add_argument("--pool", choices=("mean", "cols"), default="mean")
-    f.add_argument("--held-from", type=int, default=0, help="hold out every seed from here up (default: seeds ending in 0)")
+    f.add_argument("--name", required=True, action=_SingleValueAction)
+    f.add_argument(
+        "--fraction", type=float, default=1.0, help="share of the training flights (nested subsets)", action=_SingleValueAction,
+    )
+    f.add_argument("--steps", type=int, default=20000, action=_SingleValueAction)
+    f.add_argument("--batch", type=int, default=64, action=_SingleValueAction)
+    f.add_argument(
+        "--T", type=int, default=8, help="samples per window (0.2 s each)", action=_SingleValueAction,
+    )
+    f.add_argument("--dim", type=int, default=128, action=_SingleValueAction)
+    f.add_argument("--lr", type=float, default=3e-4, action=_SingleValueAction)
+    f.add_argument("--sigreg", type=float, default=1.0, action=_SingleValueAction)
+    f.add_argument(
+        "--ema", type=float, default=0.0, help="0 = end to end (LeWorldModel); e.g. 0.996 = EMA target encoder, the comparison", action=_SingleValueAction,
+    )
+    f.add_argument("--every", type=int, default=1000, action=_SingleValueAction)
+    f.add_argument("--seed", type=int, default=0, action=_SingleValueAction)
+    f.add_argument("--pool", choices=("mean", "cols"), default="mean", action=_SingleValueAction)
+    f.add_argument(
+        "--held-from", type=int, default=0, help="hold out every seed from here up (default: seeds ending in 0)", action=_SingleValueAction,
+    )
     p = sub.add_parser("probe")
-    p.add_argument("--models", nargs="+", required=True, help="the first one is the one the gate judges")
-    p.add_argument("--cap", type=int, default=40000, help="probe training samples at most")
-    p.add_argument("--pca-fit", type=int, default=8000)
-    p.add_argument("--dim-pca", type=int, default=128)
-    p.add_argument("--held-from", type=int, default=0)
-    p.add_argument("--tag", default="", help="probe<tag>.json")
+    p.add_argument(
+        "--models", nargs="+", required=True, help="the first one is the one the gate judges", action=_SingleValueAction,
+    )
+    p.add_argument(
+        "--cap", type=int, default=40000, help="probe training samples at most", action=_SingleValueAction,
+    )
+    p.add_argument("--pca-fit", type=int, default=8000, action=_SingleValueAction)
+    p.add_argument("--dim-pca", type=int, default=128, action=_SingleValueAction)
+    p.add_argument("--held-from", type=int, default=0, action=_SingleValueAction)
+    p.add_argument("--tag", default="", help="probe<tag>.json", action=_SingleValueAction)
     hd = sub.add_parser("head", help="step 4: distance-ahead head on a model's latents")
-    hd.add_argument("--model", default="cols")
-    hd.add_argument("--C", type=float, default=0.1)
+    hd.add_argument("--model", default="cols", action=_SingleValueAction)
+    hd.add_argument("--C", type=float, default=0.1, action=_SingleValueAction)
     a = ap.parse_args()
     if a.what in ("pack", "fit", "probe", "head"):
         import jepa_fit
