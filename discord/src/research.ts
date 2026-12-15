@@ -232,7 +232,7 @@ async function tokenFacts(p: DexPair, f: Facts): Promise<Deep> {
     promoOf(chain, ca).catch(() => null), oursOn(chain, ca, p.baseToken.symbol).catch(() => null)]);
   // the busiest pool, not the deepest: a one-sided band can be deep with no trades at all
   const busiest = [...pools].sort((a, b) => b.vol24 - a.vol24 || b.liq - a.liq)[0];
-  const [history, tape] = busiest ? await Promise.all([priceHistory(chain, busiest.address).catch(() => null), flow(chain, busiest.address).catch(() => null)]) : [null, null];
+  const [history, tape] = busiest ? await Promise.all([priceHistory(chain, busiest.address, busiest.quoted).catch(() => null), flow(chain, busiest.address, busiest.quoted).catch(() => null)]) : [null, null];
   const coin = info?.coin ? await coinOf(info.coin).catch(() => null) : null;
   const creator = info?.dev ?? f.verdict?.creator ?? null;
   const launches = creator && chain === "robinhood" ? await launchesBy(creator, ca).catch(() => null) : null;

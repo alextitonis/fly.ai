@@ -98,7 +98,7 @@ async function judge(ca: string, chainKey: string, minReal = MIN_REAL_LIQ_USD): 
   const res = await fetch(`https://api.dexscreener.com/tokens/v1/${v.chain}/${ca}`, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
   const pairs = ((await res.json()) as P[] | null) ?? [];
-  if (!pairs.length) return { ...v, why: ["no pool"] };
+  if (!pairs.length) return { ...v, failed: true, why: ["no pool"] };
   for (const p of pairs) {
     const liq = p.liquidity?.usd ?? 0;
     v.liq += liq;
@@ -289,9 +289,18 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
     if (from !== ZERO) (fedBy.get(from) ?? fedBy.set(from, new Set()).get(from)!).add(to);
   }
   bal.delete(ZERO);
+  const scanned = [...bal.values()].reduce((s, b) => s + b, 0n);   // every balance but 0x0's, the dead address included
   bal.delete(DEAD);
   // a whole history can't go negative: a later mint in the window isn't the token's first, so the shares would be partial (from #583)
   if ([...bal.values()].some((b) => b < 0n)) { v.holdersSkipped = "older than the scan"; return; }
+  // ...and a later mint doesn't make the history whole either: a holder who never trades in the window leaves no
+  // negative balance, just no balance at all, so the shares would be of the window's issuance, not of the supply.
+  // The scan is whole only when it adds up to the supply on chain; a supply that can't be read (an NFT with no
+  // totalSupply) keeps the mint rule above.
+  const supplyOnChain = await call<string>("eth_call", [{ to: v.ca, data: "0x18160ddd" }, "latest"], url).catch(() => null);
+  if (supplyOnChain && /^0x[0-9a-fA-F]{64}$/.test(supplyOnChain) && BigInt(supplyOnChain) !== scanned) {
+    v.holdersSkipped = "the scan doesn't add up to the supply"; return;
+  }
   const supply = [...bal.values()].reduce((s, b) => (b > 0n ? s + b : s), 0n);
   if (supply === 0n) { v.why.push("no supply held"); return; }
   const ranked = [...bal].filter(([, b]) => b > 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
