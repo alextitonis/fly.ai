@@ -82,7 +82,9 @@ export function flyToHash(p: Profile): string {
 export function flyFromHash(hash: string): Profile | null {
   const m = /fly=([^&]+)/.exec(hash);
   if (!m) return null;
-  const [name, color, seed, age, t] = decodeURIComponent(m[1]).split("~");
+  let said: string;
+  try { said = decodeURIComponent(m[1]); } catch { return null; }   // a mangled link (a cut-off % escape) is no fly, not a dead page
+  const [name, color, seed, age, t] = said.split("~");
   const vals = (t ?? "").split(".").map(Number);
   if (!name || !/^[0-9a-f]{6}$/i.test(color ?? "") || !(Number(seed) > 0) || vals.length !== 5 || vals.some((v) => !(v >= 0 && v <= 100))) return null;
   const p = randomProfile();
