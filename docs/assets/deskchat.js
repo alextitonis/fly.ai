@@ -31,7 +31,7 @@
   const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
   const num = (x, d = 0) => new Intl.NumberFormat(lang(), { maximumFractionDigits: d }).format(x || 0);
   const knum = (x) => new Intl.NumberFormat(lang(), { notation: "compact", maximumFractionDigits: 1 }).format(x || 0);
-  const pctf = (x) => new Intl.NumberFormat(lang(), { style: "percent", maximumFractionDigits: 0 }).format(x || 0);
+  const pctf = (x) => new Intl.NumberFormat(lang(), { style: "percent", maximumFractionDigits: 0 }).format(x >= 1 ? 1 : x > 0 ? Math.min(0.99, Math.max(0.01, x)) : 0);
   const session = () => (nav.session ? nav.session() : null);
 
   const rows = new Map();          // id -> row (messages and the desk's checks)
