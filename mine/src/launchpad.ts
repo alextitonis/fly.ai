@@ -19,7 +19,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import type { Pg } from "./pg.ts";
+import type { Pg, Q } from "./pg.ts";
 
 export type Log = { blockNumber: string; transactionHash: string; logIndex: string; topics: string[]; data: string; address?: string };
 /** What the indexer reads from the chain (a fake in src/launchpadtest.ts). */
@@ -111,7 +111,7 @@ export function createLaunchpad(d: {
   const lp = d.address.toLowerCase();
   const getState = async <T>(key: string): Promise<T | undefined> =>
     (await pg.one<{ value: T }>("select value from mine.launch_state where key = ?", key))?.value;
-  const setState = (key: string, value: unknown) => pg.run(`insert into mine.launch_state (key, value) values (?, ?::text::jsonb)
+  const setState = (key: string, value: unknown, q: Q = pg) => q.run(`insert into mine.launch_state (key, value) values (?, ?::text::jsonb)
     on conflict (key) do update set value = excluded.value`, key, JSON.stringify(value));
 
   const times = new Map<number, number>();
@@ -257,7 +257,7 @@ export function createLaunchpad(d: {
     await setState("pool_cursor", { block: head + 1 });
   }
 
-  async function onTransfers(logs: Log[]) {
+  async function onTransfers(logs: Log[], q: Q = pg) {
     const delta = new Map<string, bigint>();
     const add = (token: string, wallet: string, v: bigint) => {
       if (wallet === ZERO) return;
@@ -274,7 +274,7 @@ export function createLaunchpad(d: {
     for (const [k, v] of delta) {
       if (!v) continue;
       const [token, wallet] = k.split("|");
-      await pg.run(`insert into mine.launch_holders (token, wallet, balance) values (?, ?, ?::numeric)
+      await q.run(`insert into mine.launch_holders (token, wallet, balance) values (?, ?, ?::numeric)
           on conflict (token, wallet) do update set balance = mine.launch_holders.balance + excluded.balance`, token, wallet, v.toString());
     }
   }
@@ -296,10 +296,14 @@ export function createLaunchpad(d: {
         else if (t === TOPICS.graduated) await onGraduated(l);
       }
       const tokens = (await pg.all<{ token: string }>("select token from mine.launch_tokens")).map((r) => r.token);
+      const transfers: Log[] = [];
       for (let i = 0; i < tokens.length; i += 50) {
-        await onTransfers(await scan(tokens.slice(i, i + 50), [TOPICS.transfer], cur.block, head));
+        transfers.push(...await scan(tokens.slice(i, i + 50), [TOPICS.transfer], cur.block, head));
       }
-      await setState("cursor", { block: head + 1 });
+      await pg.tx(async (q) => {
+        await onTransfers(transfers, q);
+        await setState("cursor", { block: head + 1 }, q);
+      });
       await tickPools(cur.block, head);
     } catch (err) {
       console.error(`launchpad: ${err instanceof Error ? err.message : err}`);
