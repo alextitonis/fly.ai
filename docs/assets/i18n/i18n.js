@@ -24,7 +24,7 @@ export const LANGUAGES = [
 
 export const DEFAULT_LANG = "en";
 const STORAGE_KEY = "flyai.lang";
-const known = (code) => LANGUAGES.some((l) => l.code === code);
+const known = (code) => LANGUAGES.find((l) => l.code.toLowerCase() === String(code).toLowerCase())?.code ?? null;
 
 let lang = DEFAULT_LANG;
 /** namespace -> strings, for the page's language and for English */
@@ -39,9 +39,11 @@ const store = {
 export function detectLang() {
   let q = null;
   try { q = new URLSearchParams(location.search).get("lang"); } catch { /* no location (worker) */ }
-  if (q && known(q)) { store.set(q); return q; }
+  const asked = q && known(q);
+  if (asked) { store.set(asked); return asked; }
   const saved = store.get();
-  if (saved && known(saved)) return saved;
+  const kept = saved && known(saved);
+  if (kept) return kept;
   store.set(DEFAULT_LANG); // nothing (or an unknown code) saved yet: English, saved as the choice
   return DEFAULT_LANG;
 }
@@ -51,8 +53,9 @@ export const getLang = () => lang;
 
 /** Saves a language and reloads the page in it (dropping any ?lang= so the saved choice wins). */
 export function setLang(code) {
-  if (!known(code)) return;
-  store.set(code);
+  const canonical = known(code);
+  if (!canonical) return;
+  store.set(canonical);
   const url = new URL(location.href);
   url.searchParams.delete("lang");
   if (url.href === location.href) location.reload();
