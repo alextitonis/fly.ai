@@ -45,6 +45,33 @@ from PIL import Image, ImageDraw, ImageFont
 import chain
 import memes
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 FEE_TOKENS = Decimal(os.environ.get("FLYBOOK_MERCH_FEE", "50000"))          # $FLYAI per design
 FEE_WEI = int(FEE_TOKENS * 10**chain.DECIMALS)
 TREASURY = os.environ.get("FLYBOOK_MERCH_TREASURY", "0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea").lower()   # dev wallet
@@ -676,9 +703,9 @@ def main() -> None:
     sub.add_parser("payouts")
     pd = sub.add_parser("paid")
     pd.add_argument("owner")
-    pd.add_argument("--tx")
-    pd.add_argument("--tokens", type=float)
-    pd.add_argument("--note")
+    pd.add_argument("--tx", action=_SingleValueAction)
+    pd.add_argument("--tokens", type=float, action=_SingleValueAction)
+    pd.add_argument("--note", action=_SingleValueAction)
     cd = sub.add_parser("card")
     cd.add_argument("id", type=int)
     cd.add_argument("out")
