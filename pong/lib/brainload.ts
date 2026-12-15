@@ -48,7 +48,9 @@ export async function fetchGz(urls: string[], label: string, totalMb: number, re
     }
   }
   const blob = new Blob(chunks as BlobPart[]);
-  if (!(chunks[0]?.[0] === 0x1f && chunks[0]?.[1] === 0x8b)) return blob.arrayBuffer();
+  // the magic bytes are the joined stream's first two: a reader may yield a 1-byte (or empty) first chunk
+  const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  if (!(head[0] === 0x1f && head[1] === 0x8b)) return blob.arrayBuffer();
   return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 
