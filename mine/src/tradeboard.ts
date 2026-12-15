@@ -62,7 +62,7 @@ export type Chain = {
 };
 
 export type Sale = { tx: string; market: string; id: string; seller: string; buyer: string; amount: number; block: number; at: number };
-export type Transfer = { from: string; to: string; tx: string; block: number };
+export type Transfer = { from: string; to: string; tx: string; block: number; index: number };
 
 export const seasonOf = (ms: number) => Math.floor((ms - SEASON_ZERO) / SEASON_MS);
 export const seasonStart = (s: number) => SEASON_ZERO + s * SEASON_MS;
@@ -214,7 +214,7 @@ export function createTradeboard(d: {
     const c = incoming.get(w) ?? { list: [], upTo: TOKEN_FROM - 1 };
     if (c.upTo < head) {
       for (const l of await logsRange(FLYAI, [T_TRANSFER, null, word(w)], c.upTo + 1, head, span.wallet))
-        c.list.push({ from: addr(l.topics[1]), to: w, tx: l.transactionHash.toLowerCase(), block: parseInt(l.blockNumber, 16) });
+        c.list.push({ from: addr(l.topics[1]), to: w, tx: l.transactionHash.toLowerCase(), block: parseInt(l.blockNumber, 16), index: parseInt(l.logIndex, 16) });
       c.upTo = head;
       incoming.set(w, c);
     }
@@ -242,7 +242,7 @@ export function createTradeboard(d: {
   async function rootOf(w: string, head: number): Promise<string> {
     let cur = w;
     for (let hop = 0; hop < ROOT_HOPS; hop++) {
-      const first = (await inOf(cur, head)).sort((a, b) => a.block - b.block)[0];
+      const first = (await inOf(cur, head)).sort((a, b) => a.block - b.block || a.index - b.index)[0];
       const f = first?.from;
       if (!f || TEAM.has(f) || await isContract(f) || await isBusy(f, head)) break;
       cur = f;
