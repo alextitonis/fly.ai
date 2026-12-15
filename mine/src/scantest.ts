@@ -47,7 +47,7 @@ check("flyaiAmount rounds up", flyaiAmount(cfg, 0.0007) === 429 && flyaiAmount(c
 const PG = await startPg(5561);
 const pg = PG.pg;
 let now = NOW;
-const transfers = new Map<string, { token: string; t: Transfer } | null>();   // null: not mined yet
+const transfers = new Map<string, { token: string; t: Transfer | Transfer[] } | null>();   // null: not mined yet
 const holdings = new Map<string, bigint>([[W2, 250_000n * E18]]);
 const scan = createScan({
   pg, cfg, HttpError,
@@ -55,7 +55,7 @@ const scan = createScan({
   transfersIn: async (h, token) => {
     const got = transfers.get(h);
     if (got === null) return null;
-    return got && got.token === token ? [got.t] : [];
+    return got && got.token === token ? [got.t].flat() : [];
   },
   holdings: async (w) => holdings.get(w) ?? 0n,
   flyaiPrice: async () => 0.001,
@@ -77,6 +77,13 @@ try {
   transfers.set(tx(3), { token: FLYAI, t: t(300n * E18) });
   const b = await scan.create(W1, { kind: "site", target: "claim-xyz.io", tx: tx(3) });
   check("FLYAI transfer pays a site scan", b.paid_by === "flyai");
+  transfers.set(tx(4), { token: USDG, t: [t(400_000n, W2), t(100_000n)] });
+  check("another wallet's transfer in the same tx doesn't top a scan up",
+    await status(scan.create(W1, { kind: "contract", target: "0x" + "dd".repeat(20), tx: tx(4) })) === 402);
+  transfers.set(tx(5), { token: USDG, t: [t(500_000n, W2), t(500_000n)] });
+  const mixed = await scan.create(W1, { kind: "contract", target: "0x" + "dd".repeat(20), tx: tx(5) });
+  check("the payer's own transfer pays, whoever else the tx paid", mixed.paid_by === "usdg" &&
+    (await pg.one<{ amount: string }>("select amount::text as amount from mine.scan_payments where tx = ?", tx(5)))?.amount === "500000");
 
   // the worker
   check("the worker claims the oldest queued job", (await scan.claim())?.id === a.id);

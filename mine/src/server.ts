@@ -5123,7 +5123,7 @@ async function walletActivity(wallets: string[], day: number): Promise<{ sent: s
     for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
   }
   const sent = countedTransfers(logs, senders, wallets);
-  return sent ? { sent, contracts, flows: interactionLinks(all).slice(0, 5_000), executed } : null;
+  return sent ? { sent, contracts, flows: interactionLinks(all), executed } : null;
 }
 // per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
 const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");

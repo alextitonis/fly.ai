@@ -373,10 +373,15 @@ export function createExpeditions(d: ExpDeps) {
       throw new HttpError(400, `no burn of ${need.toLocaleString("en-US")} $FLYAI from your wallet in that transaction`);
     }
     return pg.tx(async (q) => {
+      const cur = await tripOf(q, w);
+      if (!cur || cur.id !== t.id || cur.ends_at <= now()) throw new HttpError(409, "your fly is already back: that burn wasn't used");
+      const used = (await q.one<{ n: number }>("select count(*)::int as n from mine.pet_speedups where wallet = ? and at >= ?::date", w, dayOf(now())))?.n ?? 0;
+      if (used >= RULES.speedMax) throw new HttpError(429, `${RULES.speedMax} speed-ups a day at most: more tomorrow`);
       const ok = await q.run(`insert into mine.pet_speedups (tx, wallet, trip, burned_wei, at) values (?, ?, ?, ?, ?) on conflict (tx) do nothing`,
         tx, w, t.id, burned.toString(), new Date(now()).toISOString());
       if (ok !== 1 || !(await claimBurn(q, tx, "speedup"))) throw new HttpError(409, "that burn was used already");   // one burn pays once, anywhere (#306)
-      await q.run("update mine.pet_trips set ends_at = ? where id = ? and claimed_at is null", new Date(now()).toISOString(), t.id);
+      const moved = await q.run("update mine.pet_trips set ends_at = ? where id = ? and claimed_at is null", new Date(now()).toISOString(), t.id);
+      if (moved !== 1) throw new HttpError(409, "your fly is already back: that burn wasn't used");
       return { trip: t.id, back: true };
     }, `pet:${w}`);
   }

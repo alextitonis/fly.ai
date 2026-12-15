@@ -684,7 +684,7 @@ export function createVaults(d: VaultsDeps) {
     if (Number(r.locked) > 0 || r.closing === true || Number(r.maker) > 0) return true;
     let own = 0;
     for (const w of r.wallet) {
-      if (w?.kind === "gas" || /gas/i.test(String(w?.label ?? ""))) continue;   // (ETH for gas, "Polygon gas (POL)")
+      if (w?.kind === "gas" || (w?.kind !== "token" && /gas/i.test(String(w?.label ?? "")))) continue;   // (ETH for gas, "Polygon gas (POL)")
       if (w?.value == null) { if (Number(w?.qty) > 0) return true; continue; }
       own += Number(w.value) || 0;
     }
@@ -767,19 +767,19 @@ export function createVaults(d: VaultsDeps) {
     for (const g of await pg.all<{ pass_id: number; fly_id: number; vault: string; pass_wei: string; grant_wei: string }>(
       "select pass_id, fly_id, vault, pass_wei, grant_wei from mine.vault_grants where status = 'claimed' order by pass_id")) {
       const amount = BigInt(g.pass_wei) + BigInt(g.grant_wei);
+      const usd = Number(amount * 10_000n / (await perDollar())) / 10_000;
       if (await pg.run("update mine.vault_grants set status = 'sending' where pass_id = ? and status = 'claimed'", g.pass_id) !== 1) continue;
       try {
         const tx = await d.granter.send(d.token, `${selector("transfer(address,uint256)")}${word(g.vault)}${word(amount)}`);
         await pg.run("update mine.vault_grants set status = 'paid', grant_tx = ?, done_at_ms = ? where pass_id = ?", tx.toLowerCase(), Date.now(), g.pass_id);
         // the desk locks it (all of it: the pass's balance and the grant, user 2026-10-02)
-        const usd = Number(amount * 10_000n / (await perDollar())) / 10_000;
         await pg.run(`insert into mine.vault_requests (wallet, chain, kind, requester, params) values (?, 'robinhood', 'pass_burn', 'mine', ?::text::jsonb)`,
           g.vault, JSON.stringify({ pass: g.pass_id, fly: g.fly_id, grant_usd: usd, wei: amount.toString(), tx }));
         console.log(`vault grant: pass #${g.pass_id} -> fly #${g.fly_id}: ${fromWei(amount)} FLYAI (${tx})`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         const unsent = (err as { unsent?: boolean }).unsent;
-        await pg.run("update mine.vault_grants set status = ?, error = ? where pass_id = ?", unsent ? "claimed" : "error", msg, g.pass_id);
+        await pg.run("update mine.vault_grants set status = ?, error = ? where pass_id = ? and status = 'sending'", unsent ? "claimed" : "error", msg, g.pass_id);
         console.error(`vault grant for pass #${g.pass_id} ${unsent ? "not sent, retried later" : "may have been sent; the operator settles it"}: ${msg}`);
         return;
       }

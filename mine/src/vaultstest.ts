@@ -52,6 +52,7 @@ const W4 = checksumAddress("0x" + "04".repeat(20));
 const FLIGHTPASS = checksumAddress("0x" + "9a".repeat(20));
 const DEAD = "0x000000000000000000000000000000000000dEaD";
 let pass9Owner = "";
+let priceDown = false;
 const sent: { to: string; data: string }[] = [];
 let nonce = 0;
 let head = 100;
@@ -97,7 +98,7 @@ const chain = createServer((req, res) => {
     const arg = BigInt(`0x${data.slice(10, 74) || "0"}`);
     if (to === TRADERFLY.toLowerCase()) {
       if (data.startsWith(selector("ownerOf(uint256)"))) return arg === 3n || arg === 4n ? answer(`0x${word(alice.address)}`) : revert();
-      if (data.startsWith(selector("flyaiPerDollar()"))) return answer(`0x${word(PER_DOLLAR)}`);
+      if (data.startsWith(selector("flyaiPerDollar()"))) return priceDown ? revert() : answer(`0x${word(PER_DOLLAR)}`);
       return revert();
     }
     if (to === FLIGHTPASS.toLowerCase() && data.startsWith(selector("ownerOf(uint256)")) && arg === 9n) return answer(`0x${word(pass9Owner)}`);
@@ -516,6 +517,23 @@ try {
     && sh[1].wallet === WB && sh[1].chain === "p_bullas", JSON.stringify(sh.map((p) => [p.wallet, p.chain])));
   check("shared cap: every book shows none left", pubS.shared?.slots === 2 && pubS.shared.left === 0 && pubS.left === 0
     && pubS.taken === 1 && pubS.partners?.bullas?.left === 0, JSON.stringify(pubS));
+
+  for (let i = 0; i < 30 && (await PG.pg.one<any>("select count(*)::int as n from mine.vault_promos where status = 'approved'"))?.n; i++) await sleep(500);
+  priceDown = true;
+  const sentG = sent.filter((x) => x.data.startsWith(transferSel)).length;
+  await PG.pg.run(`insert into mine.vault_grants (pass_id, fly_id, holder, vault, burn_tx, status, created_at_ms, pass_wei, grant_wei)
+    values (77, 3, ?, ?, 'dead', 'claimed', ?, '0', ?)`, alice.address, W3, Date.now(), (10n * PER_DOLLAR).toString());
+  await sleep(2500);
+  const g77a = await PG.pg.one<any>("select status from mine.vault_grants where pass_id = 77");
+  check("grant: an unreadable price sends nothing and leaves the grant claimed for the next tick",
+    g77a?.status === "claimed" && sent.filter((x) => x.data.startsWith(transferSel)).length === sentG, JSON.stringify(g77a));
+  priceDown = false;
+  let g77: any = null;
+  for (let i = 0; i < 30 && g77?.status !== "paid"; i++) { await sleep(500); g77 = await PG.pg.one<any>("select * from mine.vault_grants where pass_id = 77"); }
+  const lock77 = await PG.pg.one<any>("select * from mine.vault_requests where kind = 'pass_burn' and params->>'pass' = '77'");
+  check("grant: once the price reads again it pays once and asks the desk to lock it",
+    g77?.status === "paid" && sent.filter((x) => x.data.startsWith(transferSel)).length - sentG === 1
+    && lock77?.wallet === W3 && Math.abs(lock77.params.grant_usd - 10) < 0.01, JSON.stringify({ g77, lock77 }));
 } catch (err) {
   console.error(err);
   failed++;
