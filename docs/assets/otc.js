@@ -133,7 +133,7 @@ async function showSale(id) {
     ["You pay", `${units(s.price, pay.decimals)} ${pay.symbol}`],
     ["Per FLYAI", `${per.toPrecision(3)} ${pay.symbol}`],
   ];
-  if (market && pay.symbol === "USDG") rows.push(["Market now", `$${market.toPrecision(3)} (${((per / market - 1) * 100).toFixed(1)}%)`]);
+  if (market && pay.symbol === "USDG") rows.push(["Market now", `$${market.toPrecision(3)} (${(((per / market - 1) * 100) !== 0 && Math.abs((per / market - 1) * 100) < 0.1 ? Math.sign((per / market - 1) * 100) * 0.1 : (per / market - 1) * 100).toFixed(1)}%)`]);
   rows.push(["Lock", s.lockSecs ? `${Math.round(s.lockSecs / 86400)} days after paying` : "none, FLYAI arrives when you pay"]);
   if (s.expires) rows.push(["Offer ends", when(s.expires)]);
   if (s.status === 2) rows.push(["Unlocks", when(s.lockUntil)]);
@@ -223,7 +223,7 @@ function createForm() {
     const pay = payInfo(d.get("pay"));
     const a = Number(String(d.get("flyai")).replace(/,/g, "")), p = Number(String(d.get("price")).replace(/,/g, ""));
     let text = a > 0 && p > 0 ? `${(p / a).toPrecision(3)} ${pay.symbol} per FLYAI` : "";
-    if (text && market && pay.symbol === "USDG") text += ` · market $${market.toPrecision(3)} (${((p / a / market - 1) * 100).toFixed(1)}%)`;
+    if (text && market && pay.symbol === "USDG") text += ` · market $${market.toPrecision(3)} (${(((p / a / market - 1) * 100) !== 0 && Math.abs((p / a / market - 1) * 100) < 0.1 ? Math.sign((p / a / market - 1) * 100) * 0.1 : (p / a / market - 1) * 100).toFixed(1)}%)`;
     $("otc-preview").textContent = text;
   };
   f.addEventListener("input", preview);
