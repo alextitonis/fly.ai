@@ -243,7 +243,7 @@
     const kv = (k, v) => el("div", { className: "flyprof-kv" }, el("span", { textContent: k }), el("span", { textContent: v }));
     const stats = el("div", { className: "flyprof-sec" },
       kv(t("flies"), p.flies ? `${p.flies} · ${p.active ? t("active") : t("inactive")}` : "0"),
-      kv(t("streak"), p.streak_weeks || p.multiplier > 1 ? t("streakWeeks", { n: p.streak_weeks, m: p.multiplier.toFixed(1) }) : t("streakNone")),
+      kv(t("streak"), p.streak_weeks || p.multiplier > 1 ? t("streakWeeks", { n: p.streak_weeks, m: (p.multiplier > 1 ? Math.max(1.1, p.multiplier) : p.multiplier).toFixed(1) }) : t("streakNone")),
       p.ref_code ? kv(t("refCode"), p.ref_code) : null);
     const badges = el("div", { className: "flyprof-sec" }, el("h4", { textContent: t("badges") }),
       ...(p.badges.length ? badgeRow(p.badges) : [el("p", { className: "flyprof-msg", textContent: t("noBadges") })]));
