@@ -28,10 +28,10 @@
   }
   const lang = () => (window.flyI18n && window.flyI18n.lang) || "en";
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
-  const num = (x, d = 0) => new Intl.NumberFormat(lang(), { maximumFractionDigits: d }).format(x || 0);
-  const knum = (x) => new Intl.NumberFormat(lang(), { notation: "compact", maximumFractionDigits: 1 }).format(x || 0);
-  const pctf = (x) => new Intl.NumberFormat(lang(), { style: "percent", maximumFractionDigits: 0 }).format(x || 0);
+  const short = (a) => (a && a.length > 13 ? a.slice(0, 6) + "…" + a.slice(-4) : a || "");
+  const num = (x, d = 0) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? new Intl.NumberFormat(lang(), { maximumFractionDigits: d }).format(x) : "—");
+  const knum = (x) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? new Intl.NumberFormat(lang(), { notation: "compact", maximumFractionDigits: 1 }).format(x) : "—");
+  const pctf = (x) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? new Intl.NumberFormat(lang(), { style: "percent", maximumFractionDigits: 0 }).format(x) : "—");
   const session = () => (nav.session ? nav.session() : null);
 
   const rows = new Map();          // id -> row (messages and the desk's checks)
@@ -54,6 +54,7 @@
   }
 
   function when(ms) {
+    if (!Number.isFinite(Number(ms)) || ms === null || ms === undefined || ms === "") return "—";
     const s = Math.max(0, (Date.now() - ms) / 1000);
     if (s < 60) return t("now");
     if (s < 3600) return t("minAgo", { n: Math.floor(s / 60) });
