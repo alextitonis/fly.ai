@@ -171,6 +171,15 @@ export function createBoxDrop(d: {
         // the budget is one global number: read it and book against it in one transaction under the
         // boxdrop lock, or two rolls at once read the same total and both book past the cap
         const row = await pg.tx(async (q) => {
+          const drawnNow = Number((await q.one<{ n: number }>(
+            "select count(*)::int as n from mine.boxdrop_rolls where wallet = ? and (note is null or note <> 'not held')", wallet))?.n ?? 0);
+          if (drawnNow >= cfg.perWallet) return "capped" as const;
+          if (held < cfg.min * BigInt(drawnNow + 1)) {
+            const r = { tx, wallet, flyai: amount.toString(), boxes: 0, at: new Date(at).toISOString(), sent_tx: null, note: "not held" };
+            const ins = await q.run(`insert into mine.boxdrop_rolls (tx, wallet, flyai, boxes, at, note) values (?, ?, ?, ?, ?, ?) on conflict do nothing`,
+              tx, wallet, r.flyai, r.boxes, r.at, r.note);
+            return ins === 0 ? null : r;
+          }
           const given = Number((await q.one<{ n: string }>("select coalesce(sum(boxes), 0)::text as n from mine.boxdrop_rolls"))?.n ?? 0);
           let boxes = boxesFor(roll(), cfg);
           let note: string | null = null;
@@ -180,8 +189,10 @@ export function createBoxDrop(d: {
             tx, wallet, r.flyai, boxes, r.at, note);
           return ins === 0 ? null : r;
         }, "boxdrop");
+        if (row === "capped") break;
         if (!row) continue;                                             // another request rolled it first
         fresh.push(row);
+        if (row.note === "not held") continue;
         rollsSoFar++;
         left--;
       }
