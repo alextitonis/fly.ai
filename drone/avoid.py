@@ -69,6 +69,33 @@ from predict import Tracker  # noqa: E402
 from sim import ARENA, CRUISE, DroneSim, Thing  # noqa: E402
 from sim.world import BEACONS, PILLAR_RADIUS  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "avoid"
 MIN_HZ = 3.0
 FLIES, WARM, STIM = 16, 25, 50
@@ -470,39 +497,59 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     s = sub.add_parser("screen")
-    s.add_argument("--seed", type=int, default=7401)
+    s.add_argument("--seed", type=int, default=7401, action=_SingleValueAction)
     d = sub.add_parser("dose", help="bench: DNp01 jump vs turn-away neurons across drive strengths (PLAN.md 8.1)")
-    d.add_argument("--seed", type=int, default=7401)
+    d.add_argument("--seed", type=int, default=7401, action=_SingleValueAction)
     d.add_argument("--no-sensory-input", dest="sensory_input", action="store_false")
     bb = sub.add_parser("brakebench", help="bench: DNpe023 -> MDN as a brake (PLAN.md 8.4)")
-    bb.add_argument("--seed", type=int, default=7401)
+    bb.add_argument("--seed", type=int, default=7401, action=_SingleValueAction)
     bb.add_argument("--no-sensory-input", dest="sensory_input", action="store_false")
     gb = sub.add_parser("goalbench", help="bench: the goal through PFL3 vs LC10a, effect on DNa02 (PLAN.md 8.3)")
-    gb.add_argument("--seed", type=int, default=7401)
+    gb.add_argument("--seed", type=int, default=7401, action=_SingleValueAction)
     gb.add_argument("--no-sensory-input", dest="sensory_input", action="store_false")
     f = sub.add_parser("fly")
-    f.add_argument("--mode", choices=("blind", "stop", "turn"), default="turn")
-    f.add_argument("--seed", type=int, default=7451)
-    f.add_argument("--seconds", type=float, default=60.0)
+    f.add_argument(
+        "--mode", choices=("blind", "stop", "turn"), default="turn", action=_SingleValueAction,
+    )
+    f.add_argument("--seed", type=int, default=7451, action=_SingleValueAction)
+    f.add_argument("--seconds", type=float, default=60.0, action=_SingleValueAction)
     f.add_argument("--rewire", action="store_true")
-    f.add_argument("--pillars", type=int, default=8)
-    f.add_argument("--gap", type=float, default=1.0)
-    f.add_argument("--gain", type=float, default=None, help="development only")
+    f.add_argument("--pillars", type=int, default=8, action=_SingleValueAction)
+    f.add_argument("--gap", type=float, default=1.0, action=_SingleValueAction)
+    f.add_argument(
+        "--gain", type=float, default=None, help="development only", action=_SingleValueAction,
+    )
     r = sub.add_parser("run")
-    r.add_argument("--mode", choices=("blind", "stop", "turn"), default="turn")
-    r.add_argument("--seed", type=int, default=7751)
-    r.add_argument("--trials", type=int, default=15)
+    r.add_argument(
+        "--mode", choices=("blind", "stop", "turn"), default="turn", action=_SingleValueAction,
+    )
+    r.add_argument("--seed", type=int, default=7751, action=_SingleValueAction)
+    r.add_argument("--trials", type=int, default=15, action=_SingleValueAction)
     r.add_argument("--rewire", action="store_true")
-    r.add_argument("--gain", type=float, default=None)
-    r.add_argument("--cooldown", type=float, default=0.0, help="seconds after a jump before DNp01 can stop it again")
+    r.add_argument("--gain", type=float, default=None, action=_SingleValueAction)
+    r.add_argument(
+        "--cooldown", type=float, default=0.0, help="seconds after a jump before DNp01 can stop it again", action=_SingleValueAction,
+    )
     r.add_argument("--no-sensory-input", dest="sensory_input", action="store_false", help="the bench's brain")
     r.add_argument("--goal", action="store_true", help="a destination beyond the pillar, through LC10a")
-    r.add_argument("--yield-near", type=float, default=0.0, help="m: with --goal, no pull toward it while a pillar is this close ahead")
-    r.add_argument("--goal-via", choices=("lc10a", "pfl3"), default="lc10a", help="with --goal: which neurons carry it (PLAN.md 8.3)")
-    r.add_argument("--goal-volts", type=float, default=None, help="with --goal: a set voltage, split by bearing (default: LC10a as a seen Thing)")
-    r.add_argument("--brake-volts", type=float, default=0.0, help="V: a pillar close ahead drives DNpe023 (-> MDN brake) up to this (PLAN.md 8.4)")
-    r.add_argument("--loom-max", type=float, default=None, help="V: most a pillar adds to LPLC2 per step (default pilot.CAP, 0.8)")
-    r.add_argument("--threat-max", type=float, default=None, help="V: most a pillar adds to LC4 per step (default pilot.CAP, 0.8)")
+    r.add_argument(
+        "--yield-near", type=float, default=0.0, help="m: with --goal, no pull toward it while a pillar is this close ahead", action=_SingleValueAction,
+    )
+    r.add_argument(
+        "--goal-via", choices=("lc10a", "pfl3"), default="lc10a", help="with --goal: which neurons carry it (PLAN.md 8.3)", action=_SingleValueAction,
+    )
+    r.add_argument(
+        "--goal-volts", type=float, default=None, help="with --goal: a set voltage, split by bearing (default: LC10a as a seen Thing)", action=_SingleValueAction,
+    )
+    r.add_argument(
+        "--brake-volts", type=float, default=0.0, help="V: a pillar close ahead drives DNpe023 (-> MDN brake) up to this (PLAN.md 8.4)", action=_SingleValueAction,
+    )
+    r.add_argument(
+        "--loom-max", type=float, default=None, help="V: most a pillar adds to LPLC2 per step (default pilot.CAP, 0.8)", action=_SingleValueAction,
+    )
+    r.add_argument(
+        "--threat-max", type=float, default=None, help="V: most a pillar adds to LC4 per step (default pilot.CAP, 0.8)", action=_SingleValueAction,
+    )
     a = ap.parse_args()
     if a.what == "screen":
         screen(a)
