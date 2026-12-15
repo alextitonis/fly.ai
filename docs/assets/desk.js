@@ -36,7 +36,7 @@
     if (x == null) return "—";
     const a = Math.abs(x);
     const d = a >= 1000 ? 0 : a >= 1 ? 2 : a >= 0.01 ? 4 : 6;
-    return new Intl.NumberFormat(lang(), { maximumFractionDigits: d, notation: a >= 1e7 ? "compact" : "standard" }).format(x);
+    return new Intl.NumberFormat(lang(), { maximumFractionDigits: d, notation: a >= 9999999.5 ? "compact" : "standard" }).format(x);
   }
   function price(x) {
     if (x == null) return "—";
