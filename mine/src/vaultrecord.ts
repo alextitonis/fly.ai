@@ -63,6 +63,8 @@ export function createVaultRecord(d: {
     try { signer = recoverAddress(recordMessage(owner, blob, ts), signature).toLowerCase(); }
     catch { throw new HttpError(400, "bad signature"); }
     if (signer !== owner) throw new HttpError(403, "only the vault owner's wallet can store its record");
+    const kept = await get(owner);
+    if (kept && kept.blob === blob && kept.ts === ts) return { ok: true, ts };
     // one statement: the newer-than check and the write can't be split by a slow upload that lands later (from #345)
     const landed = await pg.run(`insert into mine.badge_state (key, value) values (?, ?::text::jsonb)
       on conflict (key) do update set value = excluded.value
