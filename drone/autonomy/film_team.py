@@ -31,6 +31,33 @@ from .team import APART, pad_offsets
 
 import forest  # noqa: E402  (on the path through sim_backend)
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 COLOURS = [(72, 230, 170), (90, 170, 255), (255, 130, 205), (255, 214, 64), (190, 140, 255), (255, 150, 90)]
 STATE = {"TAKEOFF": "taking off", "PATROL": "patrolling", "RETURN": "flying home", "LAND": "landing", "CHARGE": "charging",
          "EMERGENCY": "emergency", "DOWN": "down", "IDLE": "on its pad"}
@@ -289,12 +316,12 @@ class TeamDirector(Director):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seed", type=int, default=9900)
-    ap.add_argument("--drones", type=int, default=3)
-    ap.add_argument("--minutes", type=float, default=15.0, help="sim minutes (test 7 ran 15)")
-    ap.add_argument("--down", type=float, nargs=2, default=None, help="link dead from..to (s), as test 7's down runs (300 600)")
+    ap.add_argument("--seed", type=int, default=9900, action=_SingleValueAction)
+    ap.add_argument("--drones", type=int, default=3, action=_SingleValueAction)
+    ap.add_argument("--minutes", type=float, default=15.0, help="sim minutes (test 7 ran 15)", action=_SingleValueAction)
+    ap.add_argument("--down", type=float, nargs=2, default=None, help="link dead from..to (s), as test 7's down runs (300 600)", action=_SingleValueAction)
     ap.add_argument("--preview", action="store_true", help="960 x 540, no smoothing: a quick look")
-    ap.add_argument("--out", default=None)
+    ap.add_argument("--out", default=None, action=_SingleValueAction)
     a = ap.parse_args()
     offsets = pad_offsets(a.drones)
     film.TEAM = {"mates": a.drones - 1, "offsets": offsets}
