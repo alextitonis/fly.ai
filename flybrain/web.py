@@ -28,7 +28,9 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import os
 import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -100,13 +102,7 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         f.write(_varints(gaps))
         f.write(q.tobytes())
     blob = buf.getvalue()
-    parts = []
-    for start in range(0, len(blob), PART_BYTES):
-        parts.append(f"weights.{len(parts)}.bin")
-        (out / parts[-1]).write_bytes(blob[start:start + PART_BYTES])
-    for old in out.glob("weights*.bin"):
-        if old.name not in parts:
-            old.unlink()
+    parts = [f"weights.{i}.bin" for i in range((len(blob) + PART_BYTES - 1) // PART_BYTES)]
 
     cell_type = meta["cell_type"].astype(str)
     types, type_idx = np.unique(cell_type, return_inverse=True)
@@ -116,11 +112,13 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         "types": types.tolist(), "superclasses": classes.tolist(), "sensory_input": sensory_input,
         "params": {k: getattr(FlyBrain, k) for k in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp")},
     }).encode()
-    with gzip.open(out / "meta.bin", "wb", compresslevel=9) as f:
+    meta_buf = io.BytesIO()
+    with gzip.open(meta_buf, "wb", compresslevel=9) as f:
         f.write(b"FLYM" + struct.pack("<III", VERSION, n, len(header)) + header)
         f.write(type_idx.astype(np.uint16).tobytes())
         f.write(class_idx.astype(np.uint8).tobytes())
         f.write(side.tobytes())
+    meta_blob = meta_buf.getvalue()
 
     # how much the 8-bit log code moves the weights
     if nnz == 0:
@@ -133,7 +131,34 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         err_max = round(float(err.max()), 4)
     info = {"neurons": n, "connections": nnz, "ln_min": ln_min,
             "weights_mb": round(len(blob) / 1e6, 1), "parts": parts,
-            "meta_mb": round((out / "meta.bin").stat().st_size / 1e6, 2),
+            "meta_mb": round(len(meta_blob) / 1e6, 2),
             "weight_error_mean": err_mean, "weight_error_max": err_max}
-    (out / "brain.json").write_text(json.dumps(info, indent=2))
+
+    # Stage the whole set in temp files and rename it into place only once
+    # every file is complete, brain.json last, deleting stale parts after:
+    # an export that dies partway (full disk, Ctrl-C) over a live folder
+    # leaves the previous complete set the page is reading, instead of
+    # brain.json naming parts that were already replaced or deleted.
+    files = [(name, blob[i * PART_BYTES:(i + 1) * PART_BYTES])
+             for i, name in enumerate(parts)]
+    files += [("meta.bin", meta_blob),
+              ("brain.json", json.dumps(info, indent=2).encode())]
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for name, data_bytes in files:
+            fd, tmp = tempfile.mkstemp(dir=out, prefix=f"{name}.", suffix=".tmp")
+            staged.append((Path(tmp), out / name))
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data_bytes)
+                fh.flush()
+                os.fsync(fh.fileno())
+        for tmp, target in staged:
+            tmp.replace(target)
+    except BaseException:
+        for tmp, _ in staged:
+            tmp.unlink(missing_ok=True)
+        raise
+    for old in out.glob("weights*.bin"):
+        if old.name not in parts:
+            old.unlink()
     return info

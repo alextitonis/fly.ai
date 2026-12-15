@@ -169,3 +169,40 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_failed_export_keeps_previous_export_set(tmp_path, monkeypatch):
+    # Re-exporting over a live folder used to write the new weights parts and
+    # delete stale ones before meta.bin/brain.json were written, so an export
+    # that died in between left brain.json naming parts that were replaced or
+    # deleted -- a broken set for the web page. A failed export must leave
+    # the previous complete set byte-for-byte intact.
+    import gzip as gzip_mod
+
+    import pytest
+
+    from flybrain import web as web_mod
+
+    src_dir = tmp_path / "brain"
+    src_dir.mkdir()
+    rng = np.random.default_rng(0)
+    W = sparse.csr_matrix((rng.random((40, 40)) < 0.3) * rng.random((40, 40)),
+                          dtype=np.float32)
+    _write_custom_brain(src_dir, W)
+    out_dir = tmp_path / "web"
+    monkeypatch.setattr(web_mod, "PART_BYTES", 128)
+    info = export_web(out_dir, data=src_dir)
+    assert len(info["parts"]) > 1
+    before = {p.name: p.read_bytes() for p in out_dir.iterdir()}
+
+    # a different, smaller brain: fewer parts, so the old parts are stale
+    _write_custom_brain(src_dir, sparse.csr_matrix((40, 40), dtype=np.float32))
+
+    def dying_gzip_open(*args, **kwargs):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(gzip_mod, "open", dying_gzip_open)
+    with pytest.raises(OSError, match="No space left"):
+        export_web(out_dir, data=src_dir)
+
+    assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before
