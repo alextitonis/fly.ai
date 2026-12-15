@@ -86,8 +86,9 @@ function linkify(s) {
   const out = [];
   let last = 0;
   for (const m of s.matchAll(/https:\/\/[^\s<>"')]+/g)) {
-    out.push(s.slice(last, m.index), el("a", { href: m[0], target: "_blank", rel: "noopener nofollow" }, m[0]));
-    last = m.index + m[0].length;
+    const href = m[0].replace(/[.,;:!?]+$/, "");
+    out.push(s.slice(last, m.index), el("a", { href, target: "_blank", rel: "noopener nofollow" }, href));
+    last = m.index + href.length;
   }
   out.push(s.slice(last));
   return out;
