@@ -31,8 +31,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const num = (n, d) => n.toLocaleString(locale(), { maximumFractionDigits: d });   // the site language's digits
 const usd = (n, sign = false) => n == null || !isFinite(n) ? "—"
-  : `${sign && n > 0 ? "+" : n < 0 ? "−" : ""}$${num(Math.abs(n), Math.abs(n) < 100 ? 2 : 0)}`;
-const pct = (n) => n == null || !isFinite(n) ? "" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${num(Math.abs(n), Math.abs(n) < 10 ? 2 : 1)}%`;
+  : `${sign && n >= 0.005 ? "+" : n <= -0.005 ? "−" : ""}$${num(Math.abs(n) < 0.005 ? 0 : Math.abs(n), Math.abs(n) < 100 ? 2 : 0)}`;
+const pct = (n) => n == null || !isFinite(n) ? "" : `${n >= 0.005 ? "+" : n <= -0.005 ? "−" : ""}${num(Math.abs(n) < 0.005 ? 0 : Math.abs(n), Math.abs(n) < 10 ? 2 : 1)}%`;
 const hhmmss = (t) => new Date(t * 1000).toISOString().slice(11, 19);
 const ago = (t) => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? `${Math.round(s)}s` : s < 5400 ? `${Math.round(s / 60)}m` : s < 172800 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`; };
 /** "#168 took profit on FLYAI" in the page's language (fly and symbol come in as text or HTML) */
