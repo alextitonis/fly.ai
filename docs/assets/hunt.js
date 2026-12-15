@@ -43,8 +43,9 @@ function status(h) {
 }
 
 function dots(steps, solved) {
+  const at = Math.min(solved, Math.max(steps - 1, 0));
   $("hunt-dots").replaceChildren(...Array.from({ length: steps }, (_, i) =>
-    el("span", { class: i < solved ? "done" : i === solved ? "now" : "" }, String(i + 1))));
+    el("span", { class: i < at ? "done" : i === at ? "now" : "" }, String(i + 1))));
 }
 
 function msg(text, kind = "") {
@@ -86,7 +87,7 @@ function play(v) {
   const form = el("form", { class: "hunt-row", on: { submit: (e) => { e.preventDefault(); send(input.value); } } },
     input, el("button", { class: "btn red", type: "submit", id: "hunt-go" }, t("hunt.play.go")));
   body.replaceChildren(
-    el("p", { class: "eyebrow" }, t("hunt.play.clue", { n: v.solved + 1, of: v.steps })),
+    el("p", { class: "eyebrow" }, t("hunt.play.clue", { n: Math.min(v.solved + 1, Math.max(v.steps, 1)), of: v.steps })),
     el("p", { class: "hunt-clue" }, clueText(v.clue)),
     form,
     el("p", { class: "hunt-msg", id: "hunt-msg", role: "status", "aria-live": "polite" }));
