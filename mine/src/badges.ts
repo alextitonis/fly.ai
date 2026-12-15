@@ -226,6 +226,7 @@ export function createBadges(d: {
         return token !== FLYAI || owner === to ? [] : [[owner, -v, t], [to, v, t]];
       }
       const a = addressOf(l.topics[1]), b = addressOf(l.topics[2]);
+      if (a === b) return [];
       if (b === cfg.staking || a === cfg.staking || a === cfg.lock) return [];
       if (cfg.qvault && (b === cfg.qvault || a === cfg.qvault)) return [];   // in: still the owner's; out: Withdrawn above
       return [...(a !== ZERO ? [[a, -v, t] as [string, bigint, number]] : []), ...(b !== cfg.lock && b !== ZERO ? [[b, v, t] as [string, bigint, number]] : [])];
@@ -234,6 +235,7 @@ export function createBadges(d: {
     const flyMoves = [...flies].sort(order).flatMap((l): [string, number, number][] => {
       const t = timeOf(parseInt(l.blockNumber, 16));
       const a = addressOf(l.topics[1]), b = addressOf(l.topics[2]);
+      if (a === b) return [];
       return [...(a !== ZERO ? [[a, -1, t] as [string, number, number]] : []), ...(b !== ZERO ? [[b, 1, t] as [string, number, number]] : [])];
     });
     const wallets = [...new Set([...changes.map((c) => c[0]), ...flyMoves.map((c) => c[0])])];
