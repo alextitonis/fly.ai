@@ -756,7 +756,7 @@
       if (c.z != null && visited.has(c.sym)) {
         ctx.font = "500 " + small + "px " + MONO;
         ctx.fillStyle = c.z > 0.05 ? up : c.z < -0.05 ? down : dim;
-        ctx.fillText((c.z > 0 ? "▲ +" : c.z < 0 ? "▼ " : "") + c.z.toFixed(2) + "σ", c.x + p, c.y + c.h - p);
+        ctx.fillText((c.z >= 0.005 ? "▲ +" : c.z <= -0.005 ? "▼ -" : "") + Math.abs(c.z).toFixed(2) + "σ", c.x + p, c.y + c.h - p);
         const bw = Math.min(1, Math.abs(c.z) / 4) * (c.w - p * 2);
         ctx.fillStyle = rgba(c.z >= 0 ? up : down, .4);
         ctx.fillRect(c.x + p, c.y + c.h - p - small - 8, bw, 3);
