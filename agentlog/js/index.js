@@ -50,7 +50,9 @@ export const agentFileEntry = (publicKey, { wallets } = {}) => ({ postQuantum: {
  * checked on chain by validators) or any venue id. No field may contain | or a line break.
  */
 export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "" }) {
-  const t = time instanceof Date ? time.toISOString() : typeof time === "number" ? new Date(time).toISOString() : String(time);
+  const when = time instanceof Date ? time : typeof time === "number" || typeof time === "string" ? new Date(time) : null;
+  if (!when || Number.isNaN(when.getTime())) throw new Error(`not a trade time: ${time}`);
+  const t = when.toISOString();
   const fields = [t, symbol, side, qty, usd, price, tx, tag].map((f) => (f === null || f === undefined ? "" : String(f)));
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
   return fields.join("|");
