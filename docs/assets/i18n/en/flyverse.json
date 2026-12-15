@@ -673,7 +673,29 @@
     "th_what": "What",
     "th_amount": "Amount",
     "paid": "Sent {when} ✓",
-    "on_way": "On its way"
+    "on_way": "On its way",
+    "th": {
+      "tiny_world": "Tiny World",
+      "escape": "Escape",
+      "under_the_sea": "Under the Sea",
+      "haunted_house": "Haunted House",
+      "sky_islands": "Sky Islands",
+      "kitchen_chaos": "Kitchen Chaos",
+      "lost_in_space": "Lost in Space",
+      "ice_and_fire": "Ice and Fire",
+      "ancient_ruins": "Ancient Ruins",
+      "candy_factory": "Candy Factory",
+      "night_market": "Night Market",
+      "volcano": "Volcano",
+      "robot_city": "Robot City",
+      "jungle_temple": "Jungle Temple",
+      "giant_garden": "Giant Garden",
+      "speed": "Speed",
+      "pirates": "Pirates",
+      "toy_box": "Toy Box",
+      "storm": "Storm",
+      "one_switch": "One Switch"
+    }
   },
   "team": {
     "title": "Jam and prizes (team)",

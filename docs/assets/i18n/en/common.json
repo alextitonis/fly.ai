@@ -652,7 +652,10 @@
       "pause": "Pause",
       "resume": "Resume",
       "careful": "More careful",
-      "bolder": "Bolder"
+      "bolder": "Bolder",
+      "fastSwing": "Fast swing",
+      "grid": "Grid trading",
+      "proof": "My proof"
     },
     "status": {
       "approved": "Done",
@@ -667,7 +670,31 @@
       "watchNote": "Your fly trades watched tokens without its rug filters, so the risk is yours. The Fly Desk checks it too and may add it for every fly if it looks good.",
       "moneyNote": "This moves money. It goes through the normal withdrawal rules (the profit fee applies).",
       "nftSell": "Sell {name} into its best offer",
-      "nftSellNote": "Sold right away at the best offer on OpenSea, whatever it pays."
+      "nftSellNote": "Sold right away at the best offer on OpenSea, whatever it pays.",
+      "proof": "Signed day {day} · trades: {n}",
+      "proofSig": "Signed with a post-quantum key (ML-DSA-65)",
+      "proofValid": "Validators: {ok} of {n} said valid",
+      "proofInvalid": "Validators: invalid",
+      "proofOpen": "Validators: still checking",
+      "proofAnchor": "Root on Robinhood Chain",
+      "proofNoAnchor": "Root on Robinhood Chain: not posted yet",
+      "proofV2": "Validated tree: waiting for the validators' quorum",
+      "proofV2Done": "Validated tree anchored by the validators",
+      "proofBtc": "Bitcoin timestamp: block {h}",
+      "proofBtcWait": "Bitcoin timestamp: on its way",
+      "proofCheck": "Check it yourself",
+      "proofReport": "ERC-8547 report",
+      "proofRaw": "Raw data",
+      "proofNone": "No signed log for the last two days."
+    },
+    "act": {
+      "buy": "Bought {sym} · {usd}",
+      "sell": "Sold {sym} · {usd}",
+      "deposit": "Money in · {usd}",
+      "withdraw": "Withdrawal sent · {usd}",
+      "refund": "Refund in · {usd}",
+      "grant": "Bonus in · {usd}",
+      "release": "Paid out · {usd}"
     },
     "chats": "Chats",
     "chatsAria": "Your fly chats",
