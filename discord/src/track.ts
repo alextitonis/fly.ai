@@ -5,7 +5,7 @@ import { append, lines } from "./store.ts";
 const LOG = "research-log.jsonl";
 const DAY = 86_400_000;
 const DEAD_LIQ_USD = 1_000;
-const DEX_BATCH = 30, MAX_ROWS = 300;
+const DEX_BATCH = 30;
 
 export type Row = { at: number; symbol: string; chain: string; ca: string; level: string; price: number | null; liq: number | null; source?: "scout" };   // scout: src/scout.ts, not a person's ask
 export type Tally = { level: string; n: number; medianChange: number | null; dead: number };
@@ -70,7 +70,7 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
 
 export async function record(): Promise<{ total: number; week: Tally[]; month: Tally[] }> {
   const rows = await all();
-  const list = rows.slice(-MAX_ROWS);
+  const list = rows;
   const old = list.filter((r) => Date.now() - r.at >= 7 * DAY);
   const current = old.length ? await currents(old) : new Map();
   return { total: rows.length, week: tally(old, current, 7), month: tally(old, current, 30) };
