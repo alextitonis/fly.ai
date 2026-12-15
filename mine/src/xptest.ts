@@ -135,6 +135,9 @@ send(blockAt(7, 3), addr(7), B, 50_000n * E18); send(blockAt(7, 3), B, cfg.staki
 log(cfg.breeder, blockAt(8), [MERGE, `0x${num(2)}`, `0x${num(9)}`, topic(D)], num(0) + num(0) + num(0));
 log(cfg.pass, blockAt(8), [TRANSFER, topic(E), topic("0x000000000000000000000000000000000000dEaD".toLowerCase()), `0x${num(4)}`], "");
 
+// S empties its wallet by a plain transfer on day 2 and buys back on day 19: a new streak from day 19 (#730)
+const S = addr(0x51), SINK = addr(0x52);
+send(0, addr(7), S, K200); send(blockAt(2), S, SINK, K200); send(blockAt(19), addr(7), S, K200);
 let head = blockAt(20) + 100;
 const chain: Chain = {
   head: async () => head,
@@ -173,6 +176,8 @@ try {
   check("F: a Relay-route box buy (no fee leg, the box logged it) = 30", pf.sources.buy === 30, JSON.stringify(pf.sources));
   check("G: the same buy without the box's log isn't a box buy", !pgx.sources.buy, JSON.stringify(pgx.sources));
   check("C: the sell restarted the streak", c.streak_weeks === 1, String(c.streak_weeks));
+  const s = await prof(S);
+  check("S: emptying the wallet ended the streak, the buy-back starts a new one", s.streak_weeks === 0, String(s.streak_weeks));
   check("C and D: the market sale earns both sides 20", c.sources.market === 20 && dd.sources.market === 20);
   check("D: breeding = 500", dd.sources.breed === 500);
   check("E: the lock counts for the beneficiary at 1.25x", near(e.sources.hold, 400_000 / 200_000 * 10 * 1.25 * 18 * 1.1, 60) && e.sources.hold > 0, String(e.sources.hold));

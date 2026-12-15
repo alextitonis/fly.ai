@@ -241,8 +241,11 @@ export function bookLogs(cfg: XpConfig, logs: Log[], timeOf: (n: number) => numb
     if (w === ZERO || w === DEAD) return;
     const h = of(w);
     accrue(h, t, cfg.end);
+    const before = h.liquid + h.staked + h.locked;
     f(h);
-    if (h.streak === null && h.liquid + h.staked + h.locked > 0n) h.streak = t;
+    const after = h.liquid + h.staked + h.locked;
+    if (after <= 0n) h.streak = null;                          // emptied: the streak ends (from #730)
+    else if (h.streak === null || before <= 0n) h.streak = t;  // (re)starts with the first holding, also for a wallet emptied earlier
   };
   const ev = (wallet: string, source: string, l: Log, xp: number, t: number) => {
     if (wallet !== ZERO && wallet !== DEAD && xp > 0 && t <= cfg.end) events.push({ wallet, source, ref: `${l.transactionHash}:${parseInt(l.logIndex, 16)}`, xp, at: t });
