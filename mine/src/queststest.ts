@@ -367,6 +367,14 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   check("waking a partner NFT counts", pa?.done === true, JSON.stringify(pa));
 }
 
+// ---- 2026-12-16: "wake" in the daily move quests ----
+{
+  const { listsOf, QUESTS, WAKE_FROM } = await import("./quests.ts");
+  check("wake only from WAKE_FROM", !listsOf("2026-12-15").move.includes("wake") && listsOf(WAKE_FROM).move.includes("wake") && QUESTS.move.includes("wake"));
+  check("earlier days keep their lists", JSON.stringify(listsOf("2026-12-15").move) === JSON.stringify(["topup", "swap", "claimstake", "market", "feed"]));
+}
+
+
 await PG.stop();
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log("\nall passed");

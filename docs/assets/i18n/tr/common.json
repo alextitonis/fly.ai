@@ -245,6 +245,7 @@
       "q_leaderboard": "Lider tablosuna bak",
       "q_desk": "Fly Desk'e göz at",
       "q_feed": "Fly Desk'i besle",
+      "q_wake": "Bir sineği veya partner NFT'yi ajan NFT olarak uyandır",
       "q_xpost": "X'te fly.ai hakkında bir meme ya da herhangi bir şey paylaş",
       "todayBurnTip": "{n} $FLYAI yak, bu yere yeni bir görev al (tamamlanmış olsa bile)",
       "todayBurnAsk": "\"{q}\" yerine yeni bir görev için {n} $FLYAI yakılsın mı? Tamamlanmış görevde de çalışır ve yeni görev yine XP verir.",

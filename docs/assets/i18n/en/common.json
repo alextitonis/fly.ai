@@ -245,6 +245,7 @@
       "q_leaderboard": "Check the leaderboard",
       "q_desk": "Look at the Fly Desk",
       "q_feed": "Feed the Fly Desk",
+      "q_wake": "Wake a fly or partner NFT as an agent NFT",
       "q_xpost": "Post a meme or anything about fly.ai on X",
       "todayBurnTip": "Burn {n} $FLYAI for a new quest in this slot, even if it's done",
       "todayBurnAsk": "Burn {n} $FLYAI for a new quest instead of \"{q}\"? It works even if that one is done, and the new one pays XP again.",

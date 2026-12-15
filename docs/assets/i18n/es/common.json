@@ -245,6 +245,7 @@
       "q_leaderboard": "Mira la clasificación",
       "q_desk": "Echa un vistazo al Fly Desk",
       "q_feed": "Alimenta al Fly Desk",
+      "q_wake": "Despierta una mosca o NFT de socio como NFT agente",
       "q_xpost": "Publica un meme o lo que sea sobre fly.ai en X",
       "todayBurnTip": "Quema {n} $FLYAI por una misión nueva en este hueco, aunque ya esté hecha",
       "todayBurnAsk": "¿Quemar {n} $FLYAI por una misión nueva en lugar de \"{q}\"? Funciona aunque esté hecha, y la nueva vuelve a dar XP.",

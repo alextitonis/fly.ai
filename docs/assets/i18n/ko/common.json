@@ -245,6 +245,7 @@
       "q_leaderboard": "리더보드 확인하기",
       "q_desk": "Fly Desk 보기",
       "q_feed": "Fly Desk에 먹이 주기",
+      "q_wake": "파리나 파트너 NFT를 에이전트 NFT로 깨우기",
       "q_xpost": "X에 fly.ai 밈이나 아무 글이나 올리기",
       "todayBurnTip": "{n} $FLYAI를 소각하고 이 자리에 새 퀘스트 받기 (완료한 것도 가능)",
       "todayBurnAsk": "{n} $FLYAI를 소각하고 \"{q}\" 대신 새 퀘스트를 받을까요? 완료한 퀘스트도 가능하고, 새 퀘스트도 XP를 줍니다.",

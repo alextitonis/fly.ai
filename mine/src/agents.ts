@@ -142,9 +142,9 @@ export function summarize(ratings: Rating[]) {
 }
 
 type FeedbackLog = { topics: string[]; data: string; blockNumber: string; transactionHash: string };
-export type Bound = { fly: number; agent: number; by: string; block: number; tx: string };
+export type Bound = { fly: number; agent: number; by: string; block: number; tx: string; at?: number };
 /** a partner NFT bound as an agent: partner id, our id n (offset + its token), the chain */
-export type PBound = { partner: string; n: number; chain_id: number; agent: number; by: string; block: number; tx: string };
+export type PBound = { partner: string; n: number; chain_id: number; agent: number; by: string; block: number; tx: string; at?: number };
 /** Any AgentBound log for an ERC-721: the contract, its token, the agent and who sent it; anything else -> null. */
 export function decodeBinding(l: FeedbackLog) {
   if (l.topics[0] !== AGENT_BOUND || l.topics.length < 4 || BigInt(l.topics[2]) !== 0n) return null;
@@ -269,6 +269,7 @@ export function createAgents(d: {
       on conflict (key) do update set value = excluded.value, updated_at = now()`, JSON.stringify(s));
   /** one binding into the store; a token bound again follows its newest agent. true when it changed something */
   function keep(s: BoundStore, x: Bound | PBound): boolean {
+    x.at ??= now();          // when we first saw it (the daily "wake" quest, quests.ts)
     const list: (Bound | PBound)[] = "fly" in x ? s.bound : (s.partners ??= []);
     const same = (o: Bound | PBound) => "fly" in x ? (o as Bound).fly === x.fly
       : (o as PBound).partner === x.partner && (o as PBound).n === x.n;

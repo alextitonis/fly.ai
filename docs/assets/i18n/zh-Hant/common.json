@@ -245,6 +245,7 @@
       "q_leaderboard": "查看排行榜",
       "q_desk": "看看 Fly Desk",
       "q_feed": "為 Fly Desk 投餵",
+      "q_wake": "把一隻蒼蠅或合作 NFT 喚醒為代理 NFT",
       "q_xpost": "在 X 上發一個關於 fly.ai 的迷因或任何內容",
       "todayBurnTip": "銷毀 {n} $FLYAI 換一個新任務，已完成的也可以",
       "todayBurnAsk": "銷毀 {n} $FLYAI，把「{q}」換成新任務？已完成的也可以換，新任務會再次獲得 XP。",

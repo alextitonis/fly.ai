@@ -86,13 +86,22 @@ export const QUESTS_V1: Record<Group, string[]> = {
   social: ["flybook", "flychat", "rate"],
   move: ["topup", "swap", "claimstake", "market"],
 };
-export const QUESTS: Record<Group, string[]> = {
+/** the lists from QUESTS_FROM to WAKE_FROM */
+export const QUESTS_V2: Record<Group, string[]> = {
   visit: ["fly", "squads", "xp", "leaderboard", "desk"],
   social: ["flybook", "flychat", "rate", "xpost"],
   move: ["topup", "swap", "claimstake", "market", "feed"],
 };
+/** 2026-12-16 (the user: "as daily also it's good"): + wake (a fly or partner NFT woken as an ERC-8217 agent NFT from
+ *  this wallet that day, agents.ts 'agent_nfts' with its time); from the next UTC day so nobody's quest changes mid-day */
+export const QUESTS: Record<Group, string[]> = {
+  visit: ["fly", "squads", "xp", "leaderboard", "desk"],
+  social: ["flybook", "flychat", "rate", "xpost"],
+  move: ["topup", "swap", "claimstake", "market", "feed", "wake"],
+};
 export const QUESTS_FROM = "2026-11-07";
-export const listsOf = (day: string) => (day < QUESTS_FROM ? QUESTS_V1 : QUESTS);
+export const WAKE_FROM = "2026-12-16";
+export const listsOf = (day: string) => (day < QUESTS_FROM ? QUESTS_V1 : day < WAKE_FROM ? QUESTS_V2 : QUESTS);
 export const groupOf = (q: string): Group | null => GROUPS.find((g) => QUESTS[g].includes(q)) ?? null;
 
 /** "2026-11-06" for a time in ms (UTC) */
@@ -237,6 +246,10 @@ export function createQuests(d: {
       case "market": case "feed":
         return yes("select 1 from mine.xp_events where wallet = ? and source = ? and at >= ? and at < ? limit 1",
           wallet, quest, from, to);
+      case "wake":        // a wake this wallet sent today (agents.ts stamps each binding with when it was seen)
+        return yes(`select 1 from mine.vault_public v, jsonb_array_elements(coalesce(v.value->'bound', '[]'::jsonb) || coalesce(v.value->'partners', '[]'::jsonb)) b
+          where v.key = 'agent_nfts' and lower(b->>'by') = ? and (b->>'at')::float8 >= ? and (b->>'at')::float8 < ? limit 1`,
+          wallet, Date.parse(from), Date.parse(to));
       case "xpost":       // the post's own time, so a post made before a paid reroll doesn't count for it
         return yes("select 1 from mine.xp_quest_posts where wallet = ? and posted_at >= ? and posted_at < ? limit 1", wallet, from, to);
       default:
