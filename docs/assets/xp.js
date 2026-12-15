@@ -18,7 +18,7 @@ const el = (tag, attrs, ...kids) => {
 const session = NAV?.session || (() => {
   try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); return s && s.expires_at > Date.now() && s.wallet && s.token ? s : null; } catch { return null; }
 });
-const fmt = (n) => Math.round(n).toLocaleString();
+const fmt = (n) => Number.isFinite(Number(n)) && n != null && n !== "" ? Math.round(Number(n)).toLocaleString() : "—";
 const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 function msg(html, kind = "") {
   const m = $("xp-msg");
@@ -80,8 +80,8 @@ async function drawStreaks() {
 }
 $("xp-profile").addEventListener("click", () => { const s = session(); if (s) profile(s.wallet.toLowerCase()); });
 
-const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const day = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
 const who = (r) => el("a", { class: "xp-who", href: "#", title: r.wallet, "data-fly-profile": r.wallet }, r.nickname || (r.x ? `@${r.x}` : short(r.wallet)),
   r.nickname && r.x ? el("small", null, `@${r.x}`) : null);
 const avatar = (r) => (r.avatar ? el("img", { class: "xp-av", src: r.avatar, alt: "", width: "28", height: "28", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "xp-av" }));
