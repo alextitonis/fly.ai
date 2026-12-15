@@ -84,7 +84,13 @@ export function createHunt(d: {
     return [];
   }
   const liveAt = new Map<number, number>();
-  async function learn(h: Hunt, step: number, force = false) {
+  let learnChain: Promise<unknown> = Promise.resolve();
+  function learn(h: Hunt, step: number, force = false): Promise<void> {
+    const run = learnChain.then(() => learnNow(h, step, force), () => learnNow(h, step, force));
+    learnChain = run.then(() => undefined, () => undefined);
+    return run;
+  }
+  async function learnNow(h: Hunt, step: number, force = false) {
     const s = h.steps[step - 1];
     if (!s?.live || (!force && now() - (liveAt.get(step) ?? 0) < LIVE_REFRESH_MS)) return;
     liveAt.set(step, now());
