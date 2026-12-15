@@ -285,12 +285,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       return !v.failed;
     }
     const msgs = await send(callPost(c, v));
-    if (msgs) {
-      called.set(c.key, { at: Date.now(), msgs });
-      RECENT.unshift(c);
-      RECENT.length = Math.min(RECENT.length, RECENT_KEEP);
-      void shareCall(c, v);
-    }
+    if (!msgs) return false;
+    called.set(c.key, { at: Date.now(), msgs });
+    RECENT.unshift(c);
+    RECENT.length = Math.min(RECENT.length, RECENT_KEEP);
+    void shareCall(c, v);
     return true;
   }
 
