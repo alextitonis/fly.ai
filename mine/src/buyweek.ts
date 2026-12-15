@@ -180,7 +180,7 @@ export function createBuyWeek(d: {
     const rows = await pg.all<{ wallet: string; net: string }>(
       "select wallet, sum(delta)::text as net from mine.buyweek_flows where at >= ? and at < ? group by wallet having sum(delta) > 0", startIso, endIso);
     const held = rows.length ? await chain.holdings(rows.map((r) => r.wallet)) : [];
-    const counted = rows.map((r, i) => ({ wallet: r.wallet, flyai: Math.min(Number(BigInt(r.net) / E18), Number(held[i] / E18)) }))
+    const counted = rows.map((r, i) => ({ wallet: r.wallet, flyai: Math.min(Number(BigInt(r.net)) / Number(E18), Number(held[i]) / Number(E18)) }))
       .filter((c) => tierOf(c.flyai * price) > 0);
     const community = communityOf(counted.length);
     // every wallet at its own percentage: past the cap they're all scaled by the same factor, so the tiers stay apart
