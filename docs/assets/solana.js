@@ -212,7 +212,13 @@ export async function checkOrder(q, want) {
   // base units across tokens, so a quote paying 500 USDC (6 decimals) passes a want of 0.5 SOL (9 decimals) at the
   // same number, and the simulation (which watches the wanted token) never sees the USDC leave
   const inCur = inn.currency || {};
-  if (String(inCur.address || "") !== want.tokenIn || Number(inCur.chainId) !== SOLANA_CHAIN) {
+  // Relay names native SOL 11111111111111111111111111111111 (its Solana guide's token table, and what buy.js
+  // asks with); wrapped SOL is the same lamports under the wSOL mint, so a SOL want accepts either naming --
+  // the simulation already counts pre-held wSOL toward a SOL payment one for one. Any other token must match
+  // exactly, base58 being case-sensitive.
+  const paysIn = String(inCur.address || "");
+  const bound = want.tokenIn === NATIVE_MINT ? (paysIn === NATIVE_MINT || paysIn === WSOL_MINT) : paysIn === want.tokenIn;
+  if (!bound || Number(inCur.chainId) !== SOLANA_CHAIN) {
     throw new Error("the order pays in another token");
   }
   if (BigInt(inn.amount || 0) > want.amount) throw new Error("the order takes more than you pay");
@@ -321,8 +327,11 @@ async function watchedAccounts(instructions, user) {
   return out;
 }
 
-/** Runs the transaction without sending it: it must succeed and take no more than the amount paid (fees aside). */
-export async function simulate(tx, want, instructions = []) {
+/** Runs the transaction without sending it: it must succeed and take no more than the amount paid (fees aside).
+ * The instructions are required, not defaulted: without them there is nothing to watch token accounts with,
+ * and a simulation that watches nothing would pass a transaction that takes another token. */
+export async function simulate(tx, want, instructions) {
+  if (!Array.isArray(instructions)) throw new Error("simulate needs the transaction's instructions to watch its token accounts");
   const paysSol = want.tokenIn === NATIVE_MINT;
   // every token account the transaction can debit, not just the wanted token's ATA: watching only that one lets a
   // transaction take another token (a SOL payment taking USDC, a USDC payment also taking wSOL) unseen
