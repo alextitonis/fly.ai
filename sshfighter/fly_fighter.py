@@ -31,6 +31,33 @@ from flybrain import FlyBrain
 from flybrain.eyes import Eyes, FeatureDetectors, blob_for
 from reservoir import EXPLORE_P, MOVE_EXPLORE, MOVE_HOLD, Featurizer, Readout, Recorder
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 STEER_WINDOW = 25     # brain steps (0.5 s) for comparing left vs right DNa02
 STEER_MARGIN = 2      # spikes more on one side needed to walk that way
 JUMP_WINDOW = 5       # brain steps (0.1 s); DNp01 fires ~1/s at rest
@@ -499,26 +526,26 @@ def main():
     p.add_argument("--offline", action="store_true", help="play a fake opponent locally")
     p.add_argument("--replay", help="watch a match again through the brain: a recorded "
                                     "<mid>.states.jsonl.gz, a recordings folder, or a "
-                                    "logs/<stamp>-<mid>.jsonl match log; use with --dashboard")
-    p.add_argument("--speed", type=float, default=1.0, help="replay speed multiplier")
-    p.add_argument("--seconds", type=float, default=20)
-    p.add_argument("--user", help="bot handle on sshfighter.com")
-    p.add_argument("--identity", help="the bot's own SSH private key")
-    p.add_argument("--char", default="BYU")
-    p.add_argument("--opponents", default="all", choices=["all", "humans", "bots"])
-    p.add_argument("--matches", type=int, default=0, help="stop after N matches (0 = forever)")
+                                    "logs/<stamp>-<mid>.jsonl match log; use with --dashboard", action=_SingleValueAction)
+    p.add_argument("--speed", type=float, default=1.0, help="replay speed multiplier", action=_SingleValueAction)
+    p.add_argument("--seconds", type=float, default=20, action=_SingleValueAction)
+    p.add_argument("--user", help="bot handle on sshfighter.com", action=_SingleValueAction)
+    p.add_argument("--identity", help="the bot's own SSH private key", action=_SingleValueAction)
+    p.add_argument("--char", default="BYU", action=_SingleValueAction)
+    p.add_argument("--opponents", default="all", choices=["all", "humans", "bots"], action=_SingleValueAction)
+    p.add_argument("--matches", type=int, default=0, help="stop after N matches (0 = forever)", action=_SingleValueAction)
     p.add_argument("--dashboard", action="store_true", help="live brain view at http://127.0.0.1:8777")
     p.add_argument("--no-browser", action="store_true", help="don't open the dashboard automatically")
-    p.add_argument("--record", help="folder to save brain activity + outcomes (random punches/kicks)")
-    p.add_argument("--readout", help="trained readout.npz: attacks chosen from descending-neuron activity")
+    p.add_argument("--record", help="folder to save brain activity + outcomes (random punches/kicks)", action=_SingleValueAction)
+    p.add_argument("--readout", help="trained readout.npz: attacks chosen from descending-neuron activity", action=_SingleValueAction)
     p.add_argument("--no-move-readout", action="store_true",
                    help="with --readout: keep the fly's own steering instead of the trained movement readout")
-    p.add_argument("--device", choices=["cpu", "cuda", "auto"], help="where to run the brain (default: $FLY_DEVICE or cpu)")
+    p.add_argument("--device", choices=["cpu", "cuda", "auto"], help="where to run the brain (default: $FLY_DEVICE or cpu)", action=_SingleValueAction)
     p.add_argument("--flies", type=int, default=1, help="copies of the brain that vote (same wiring, own noise); "
-                   "use with --device cuda, where 8 fit in real time")
-    p.add_argument("--seed", type=int, default=64, help="brain noise seed")
+                   "use with --device cuda, where 8 fit in real time", action=_SingleValueAction)
+    p.add_argument("--seed", type=int, default=64, help="brain noise seed", action=_SingleValueAction)
     p.add_argument("--encoder", default="", help="encoder parameters, e.g. loom_size=0.3,chase_gain=0.6 "
-                   "(see flybrain.eyes.ENCODER; unset ones keep the hand-set value)")
+                   "(see flybrain.eyes.ENCODER; unset ones keep the hand-set value)", action=_SingleValueAction)
     args = p.parse_args()
     try:
         encoder = {k.strip(): float(v) for k, v in (kv.split("=") for kv in args.encoder.split(",") if kv.strip())}
