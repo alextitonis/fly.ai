@@ -26,7 +26,8 @@
       return;
     }
     if (s.excluded) { box.innerHTML = `<p class="fine">${esc(t("excluded"))}</p>`; return; }
-    const end = new Date(s.window.end).toLocaleString(lang(), { weekday: "long", hour: "2-digit", minute: "2-digit" });
+    const endDate = new Date(s.window?.end);
+    const end = isNaN(endDate) ? "—" : endDate.toLocaleString(lang(), { weekday: "long", hour: "2-digit", minute: "2-digit" });
     const lines = [];
     if (s.tier_pct) {
       lines.push(`<li><b>${esc(t("tier", { pct: s.tier_pct }))}</b></li>`);
