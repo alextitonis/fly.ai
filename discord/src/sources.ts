@@ -182,7 +182,7 @@ const SHARED_HOST = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.ap
   "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io",
   // more site builders and app hosts (from #781, #820)
   "framer.app", "deno.dev", "codeberg.page", "typedream.app", "softr.app", "w3spaces.com", "mystrikingly.com", "jimdosite.com", "webnode.page",
-  "myshopify.com", "appspot.com", "azurewebsites.net", "godaddysites.com", "amplifyapp.com", "hashnode.dev", "streamlit.app", "hf.space", "mintlify.app", "on-fleek.app",
+  "myshopify.com", "appspot.com", "azurewebsites.net", "godaddysites.com", "amplifyapp.com", "hashnode.dev", "streamlit.app", "hf.space", "mintlify.app", "on-fleek.app", "koyeb.app", "pythonanywhere.com", "srht.site", "cargo.site", "zeabur.app", // (from #853)
   // IPFS / Arweave / ENS gateways: the gateway's age, not the project's (from #758)
   "ipfs.io", "dweb.link", "cf-ipfs.com", "cloudflare-ipfs.com", "nftstorage.link", "w3s.link", "mypinata.cloud", "pinata.cloud", "arweave.net", "eth.link", "eth.limo", "infura.io", "filebase.io"]);
 
