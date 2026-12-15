@@ -24,7 +24,7 @@ export function researchOf(text: string): string | null {
   const said = legit ? legit[1]! : text;
   if (OURS.test(said)) return null;
   const name = said.replace(FILLER, " ").replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
-  return name && name.split(" ").length <= 4 ? name : null;
+  return name && name.split(" ").length <= 6 ? name : null;
 }
 
 const RULES: [RegExp, string][] = [
