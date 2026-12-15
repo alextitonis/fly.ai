@@ -44,5 +44,5 @@ export function deskLine(d: DeskView | null): string | null {
     : d.meme.ok ? "Passes its meme gate (creator, early buyers, socials, the sell path)" : "Its meme gate is still checking it");
   if (d.scan?.verdict) out.push(d.scan.verdict === "danger" ? `Fly Scan: DANGER, ${d.scan.why ?? "see the scan"}`
     : d.scan.high.length ? `Fly Scan: ${d.scan.high[0]}` : `Fly Scan: ${d.scan.verdict}`);
-  return out.length ? out.map((x) => `• ${x}`).join("\n").slice(0, 1024) : null;
+  return out.length ? out.map((x) => `• ${x}`).join("\n").slice(0, 1024).replace(/[\uD800-\uDBFF]$/, "") : null;
 }
