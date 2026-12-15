@@ -126,4 +126,4 @@ export function units(amount, decimals) {
 }
 
 /** The floor under a quote, slippage in basis points. */
-export const floorOf = (out, slipBps) => (out * (10000n - BigInt(slipBps))) / 10000n;
+export const floorOf = (out, slipBps) => { const slip = BigInt(slipBps); return (out * (10000n - (slip < 0n ? 0n : slip > 10000n ? 10000n : slip))) / 10000n; };
