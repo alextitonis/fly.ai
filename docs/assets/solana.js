@@ -49,7 +49,7 @@ export function b58encode(bytes) {
   return s;
 }
 
-const hexBytes = (h) => Uint8Array.from((String(h).replace(/^0x/, "").match(/../g) || []).map((x) => parseInt(x, 16)));
+const hexBytes = (h) => { const s = String(h).replace(/^0x/, ""); if (s.length % 2 || /[^0-9a-fA-F]/.test(s)) throw new Error("malformed hex"); return Uint8Array.from((s.match(/../g) || []).map((x) => parseInt(x, 16))); };
 const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
