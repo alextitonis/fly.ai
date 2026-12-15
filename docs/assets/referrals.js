@@ -68,7 +68,7 @@ function tiles(me) {
         mining: usd(me.earned.mining_usd ?? 0) })));
   $("ref-tiles").hidden = false;
   $("ref-next").textContent = me.next
-    ? t("referrals.tiers.next", { count: me.next.at - me.real, cut: me.next.cut_pct, fee: Math.round(me.next.fee_discount * 100) })
+    ? t("referrals.tiers.next", { count: me.next.at - me.real, cut: me.next.cut_pct, fee: me.next.fee_discount >= 1 ? 100 : me.next.fee_discount > 0 ? Math.min(99, Math.max(1, Math.round(me.next.fee_discount * 100))) : 0 })
     : t("referrals.tiers.top");
 }
 
