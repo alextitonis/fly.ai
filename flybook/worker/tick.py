@@ -49,6 +49,32 @@ from flybrain import __version__ as FLYBRAIN_VERSION
 from flybrain.reservoir import Readout
 
 
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 SEASON_BOARD_EVERY = 300.0   # seconds between refreshes of season_board_cache
 
 
@@ -767,19 +793,19 @@ def mating_pass(store, rng, mate_reads: list[str], auto: int = 0) -> int:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--json", help="write to this JSON file instead of Supabase")
-    p.add_argument("--ticks", type=int, default=1, help="ticks to run back to back (ignored with --every)")
-    p.add_argument("--every", type=float, help="run forever, one tick every this many seconds")
-    p.add_argument("--poke-poll", type=float, default=10.0, help="with --every: check for pokes this often (seconds)")
-    p.add_argument("--batch", type=int, default=12, help="flies per brain batch")
-    p.add_argument("--min-precision", type=float, default=0.6)
+    p.add_argument("--json", help="write to this JSON file instead of Supabase", action=_SingleValueAction)
+    p.add_argument("--ticks", type=int, default=1, help="ticks to run back to back (ignored with --every)", action=_SingleValueAction)
+    p.add_argument("--every", type=float, help="run forever, one tick every this many seconds", action=_SingleValueAction)
+    p.add_argument("--poke-poll", type=float, default=10.0, help="with --every: check for pokes this often (seconds)", action=_SingleValueAction)
+    p.add_argument("--batch", type=int, default=12, help="flies per brain batch", action=_SingleValueAction)
+    p.add_argument("--min-precision", type=float, default=0.6, action=_SingleValueAction)
     p.add_argument("--seed-house", action="store_true", help="upsert the house flies and patches first (off at launch)")
-    p.add_argument("--seed", type=int, help="tick RNG seed (default: clock)")
-    p.add_argument("--market-every", type=float, default=0.0, help="with --every: a fly market round this often (seconds, 0 = off)")
-    p.add_argument("--market-rounds", type=int, default=0, help="without --every: market rounds to run after the ticks")
+    p.add_argument("--seed", type=int, help="tick RNG seed (default: clock)", action=_SingleValueAction)
+    p.add_argument("--market-every", type=float, default=0.0, help="with --every: a fly market round this often (seconds, 0 = off)", action=_SingleValueAction)
+    p.add_argument("--market-rounds", type=int, default=0, help="without --every: market rounds to run after the ticks", action=_SingleValueAction)
     p.add_argument("--market-all", action="store_true", help="every active fly trades, not only holders' (local tests)")
     p.add_argument("--market-learning", help="force these learners on every fly: all, none, or a comma list of "
-                                             "dopamine,memory,tubes (default: each owner's choice)")
+                                             "dopamine,memory,tubes (default: each owner's choice)", action=_SingleValueAction)
     args = p.parse_args()
     learning = market.learning_of(args.market_learning) if args.market_learning else None
 
