@@ -75,7 +75,7 @@
   }
   /** the next step up: [FLYAI staked, boost] or null at the top */
   const nextOf = (wei) => [[STAKE_UNIT * (STAKE_CAP - 1), STAKE_CAP], ...STAKE_TIERS].find(([least]) => whole(wei) < least) || null;
-  const when = (sec) => new Date(sec * 1000).toLocaleString(lang(), { dateStyle: "medium", timeStyle: "short" });
+  const when = (sec) => { const d = new Date(sec * 1000); return isNaN(d) ? "—" : d.toLocaleString(lang(), { dateStyle: "medium", timeStyle: "short" }); };
 
   function msg(text, kind) {
     const el = $("stk-msg");
