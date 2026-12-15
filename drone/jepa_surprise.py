@@ -29,6 +29,33 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from jepa import CAMS, DATA, logging_sim  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = DATA / "surprise"
 NOVEL_PX = 20          # pixels of a novel object across the three 64 x 48 cameras: "in view" for the reported frame-level numbers
 ONSET_PX, ONSET_N = 60, 3   # the gated measure: the first 3 samples (0.6 s) of each stretch with 60+ pixels, fixed on dev 11-26
@@ -259,12 +286,12 @@ def score(a) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=("collect", "batch", "score"))
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--first-seed", type=int, default=10021)
-    ap.add_argument("--flights", type=int, default=8)
-    ap.add_argument("--seconds", type=float, default=240.0)
-    ap.add_argument("--model", default="cols")
-    ap.add_argument("--boot", type=int, default=300)
+    ap.add_argument("--seed", type=int, default=0, action=_SingleValueAction)
+    ap.add_argument("--first-seed", type=int, default=10021, action=_SingleValueAction)
+    ap.add_argument("--flights", type=int, default=8, action=_SingleValueAction)
+    ap.add_argument("--seconds", type=float, default=240.0, action=_SingleValueAction)
+    ap.add_argument("--model", default="cols", action=_SingleValueAction)
+    ap.add_argument("--boot", type=int, default=300, action=_SingleValueAction)
     a = ap.parse_args()
     if a.what == "collect":
         if not 10001 <= a.seed <= 10099:
