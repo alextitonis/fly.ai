@@ -500,17 +500,53 @@ def followup(args) -> None:
     print(f"saved follow-up into {path}")
 
 
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["pilot", "run", "report", "followup"])
-    p.add_argument("--device", default="auto")
-    p.add_argument("--batch", type=int, default=12, help="flies stepped together (a multiple of 12 balances contexts and conditions)")
-    p.add_argument("--trials", type=int, default=40)
-    p.add_argument("--perms", type=int, default=50, help="label permutations for the null")
-    p.add_argument("--dt", type=float, default=0.020, help="brain step in seconds")
+    p.add_argument("--device", default="auto", action=_SingleValueAction)
+    p.add_argument(
+        "--batch", type=int, default=12, help="flies stepped together (a multiple of 12 balances contexts and conditions)", action=_SingleValueAction,
+    )
+    p.add_argument("--trials", type=int, default=40, action=_SingleValueAction)
+    p.add_argument(
+        "--perms", type=int, default=50, help="label permutations for the null", action=_SingleValueAction,
+    )
+    p.add_argument(
+        "--dt", type=float, default=0.020, help="brain step in seconds", action=_SingleValueAction,
+    )
     p.add_argument("--fix-sensory", action="store_true", help="no synapses onto sensory neurons")
-    p.add_argument("--refractory", type=float, default=0.0, help="seconds held at 0 after a spike")
-    p.add_argument("--out", default="talk", help="results folder (relative to the repo)")
+    p.add_argument(
+        "--refractory", type=float, default=0.0, help="seconds held at 0 after a spike", action=_SingleValueAction,
+    )
+    p.add_argument(
+        "--out", default="talk", help="results folder (relative to the repo)", action=_SingleValueAction,
+    )
     args = p.parse_args()
     {"pilot": pilot, "run": run, "report": report, "followup": followup}[args.command](args)
 
