@@ -171,7 +171,8 @@ function drawBoost() {
   const b = boost && (boost.live || boost.next);
   if (!b) { box.hidden = true; return; }
   const live = !!boost.live && Date.parse(b.to) > Date.now();
-  const mult = `${b.mult}x`;
+  if (!(Number(b.mult) > 0)) { box.hidden = true; return; }
+  const mult = `${Number(b.mult)}x`;
   box.hidden = false;
   box.classList.toggle("live", live);
   box.replaceChildren(
