@@ -109,7 +109,7 @@
     const small = amount / 1000n > 0n ? amount / 1000n : 1n;
     const ref = await through(legs[best], small).catch(() => 0n);
     // impact: how much less each unit buys at this size than at a tiny size (the pools' own fees included)
-    const impact = ref > 0n ? Math.max(0, 1 - (Number(gross) / Number(amount)) / (Number(ref) / Number(small))) * 100 : null;
+    const impact = ref > 0n && small < amount ? Math.max(0, 1 - (Number(gross) / Number(amount)) / (Number(ref) / Number(small))) * 100 : null;
     return { via: "direct", sym, amount, leg: legs[best], gross, out: gross * (10000n - FEE_BPS) / 10000n, impact };
   }
 
