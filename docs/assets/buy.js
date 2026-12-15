@@ -237,7 +237,7 @@
     return v.replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ""));
   }
   const lang = () => (window.flyI18n && window.flyI18n.lang) || "en";
-  const fmt = (x, d) => new Intl.NumberFormat(lang(), { maximumFractionDigits: d }).format(x);
+  const fmt = (x, d) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? new Intl.NumberFormat(lang(), { maximumFractionDigits: d }).format(x) : "—");
 
   let wallet = null, quote = null, quoteFor = "", timer = null, busy = false;
   // the route (2026-10-07, the user: "the front-end can use our swap for USDG when selecting directly"): "best" takes
