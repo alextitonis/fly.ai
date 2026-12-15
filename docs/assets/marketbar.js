@@ -80,7 +80,7 @@
 
   function pct(v) {
     if (v == null || !isFinite(v)) return "—";
-    return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+    return (v > 0 ? "+" : "") + (v !== 0 && Math.abs(v) < 0.01 ? Math.sign(v) * 0.01 : v).toFixed(2) + "%";
   }
   function tone(v) { return v == null || !isFinite(v) ? "" : v > 0.05 ? "up" : v < -0.05 ? "down" : ""; }
   function money(v) {
