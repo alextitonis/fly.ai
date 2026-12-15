@@ -21,6 +21,33 @@ import eye as eyemod  # noqa: E402
 from fly import DEFAULT, Fly  # noqa: E402
 from game import Doom  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 STEPS_PER_TIC = 2          # brain dt = 1/70 s, Doom runs 35 tics/s
 
 
@@ -72,15 +99,15 @@ def play(brain, eye, seed: int, p: dict, level="center", mode="brain", recorder=
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["run", "clip"])
-    ap.add_argument("--seeds", default="1-5")
-    ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--level", default="center")
-    ap.add_argument("--mode", default="brain")
-    ap.add_argument("--set", nargs="*")
-    ap.add_argument("--flies", type=int, default=8)
-    ap.add_argument("--device", default="auto")
-    ap.add_argument("--max", type=float, default=60.0)
-    ap.add_argument("--out")
+    ap.add_argument("--seeds", default="1-5", action=_SingleValueAction)
+    ap.add_argument("--seed", type=int, default=1, action=_SingleValueAction)
+    ap.add_argument("--level", default="center", action=_SingleValueAction)
+    ap.add_argument("--mode", default="brain", action=_SingleValueAction)
+    ap.add_argument("--set", nargs="*", action=_SingleValueAction)
+    ap.add_argument("--flies", type=int, default=8, action=_SingleValueAction)
+    ap.add_argument("--device", default="auto", action=_SingleValueAction)
+    ap.add_argument("--max", type=float, default=60.0, action=_SingleValueAction)
+    ap.add_argument("--out", action=_SingleValueAction)
     a = ap.parse_args()
 
     from flybrain import FlyBrain
