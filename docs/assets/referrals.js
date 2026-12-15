@@ -29,8 +29,8 @@ async function call(path, body) {
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
-const usd = (v) => `$${(Number(v) || 0).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const pct = (v) => `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
+const usd = (v) => { const n = Number(v) || 0; return `$${(Math.abs(n) < 0.005 ? 0 : n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+const pct = (v) => { const n = Number(v); return `${(Math.abs(n) < 0.005 ? 0 : n).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`; };
 const day = (v) => new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 
 function tiersTable(tiers, current) {
