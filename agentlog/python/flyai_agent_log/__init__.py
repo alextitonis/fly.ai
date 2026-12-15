@@ -123,11 +123,18 @@ def _time_text(time) -> str:
     return str(time)
 
 
-def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str = "", tag: str = "") -> str:
+def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str = "", tag: str = "",
+               chain: str = "", token: str = "") -> str:
     """One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash
     (0x + 64 hex, checked on chain by validators) or any venue id. No field may contain | or a line break."""
     t = _time_text(time)
+    # the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
+    # one without the other would make a 9-field line the validators refuse
+    if bool(chain) != bool(token):
+        raise ValueError("chain and token go together (the 10-field line), or neither (8 fields)")
     fields = [t, symbol, side, _field(qty), _field(usd), _field(price), _field(tx), _field(tag)]
+    if chain:
+        fields += [chain, token]
     for f in fields:
         if re.search(r"[|\r\n]", str(f)):
             raise ValueError(f"a field can't contain | or a line break: {f!r}")
@@ -165,7 +172,7 @@ def sign_day(agent_id: int, day, lines: list[str], secret_key: str) -> dict:
     """Signs one UTC day's lines (strings from trade_line). Returns what submit_day sends."""
     d = _day_text(day)
     for l in lines:
-        if not isinstance(l, str) or len(l.split("|")) != 8 or re.search(r"[\r\n]", l) or len(l.encode("utf-16-le")) // 2 > 400:   # the validators cap a line at 400 (JS) characters
+        if not isinstance(l, str) or len(l.split("|")) not in (8, 10) or re.search(r"[\r\n]", l) or len(l.encode("utf-16-le")) // 2 > 400:   # the validators cap a line at 400 (JS) characters
             raise ValueError(f"not a trade line (8 or 10 fields, one line, at most 400 characters): {l!r}")
     root = merkle_root(lines)
     message = day_message(agent_id, d, len(lines), root)
