@@ -44,6 +44,33 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 from flybrain import FlyBrain  # noqa: E402
 from flytalk import rewire  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "compass"
 HEADINGS = np.arange(0, 360, 30)
 FIELD = 170.0           # degrees at azimuth +-1
@@ -184,14 +211,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     d = sub.add_parser("dev")
-    d.add_argument("--seed", type=int, default=9800)
-    d.add_argument("--flies", type=int, default=4)
-    d.add_argument("--reps", type=int, default=2)
-    d.add_argument("--drives", type=float, nargs="+", default=[0.3, 0.5, 0.8])
+    d.add_argument("--seed", type=int, default=9800, action=_SingleValueAction)
+    d.add_argument("--flies", type=int, default=4, action=_SingleValueAction)
+    d.add_argument("--reps", type=int, default=2, action=_SingleValueAction)
+    d.add_argument(
+        "--drives", type=float, nargs="+", default=[0.3, 0.5, 0.8], action=_SingleValueAction,
+    )
     b = sub.add_parser("bench")
-    b.add_argument("--seed", type=int, default=9801)
-    b.add_argument("--flies", type=int, default=4)
-    b.add_argument("--reps", type=int, default=3)
+    b.add_argument("--seed", type=int, default=9801, action=_SingleValueAction)
+    b.add_argument("--flies", type=int, default=4, action=_SingleValueAction)
+    b.add_argument("--reps", type=int, default=3, action=_SingleValueAction)
     a = ap.parse_args()
     {"dev": dev, "bench": bench}[a.what](a)
 
