@@ -94,7 +94,7 @@
   const isUnread = (f, s) => !!(f.last && f.last.role === "fly" && f.last.at > (s[f.fly] || 0));
   const ago = (at) => {
     const m = Math.max(1, Math.round((Date.now() - at) / 60000));
-    return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+    return !Number.isFinite(m) ? "—" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
   };
   const phone = () => matchMedia("(max-width: 720px)").matches;
   /** replaceChildren without the nulls (it would write them out as text) */
@@ -192,7 +192,7 @@
       const r = await fetch(`${NAV.MINE_READ || API}/api/pet/fly/${fly}`);
       if (!r.ok) return;
       const j = await r.json(), since = Date.now() - ACT_DAYS * 86_400_000;
-      const money = (n) => `$${Math.abs(Number(n) || 0).toFixed(2)}`;
+      const money = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined && n !== "" ? `$${Math.abs(Number(n)).toFixed(2)}` : "—");
       const sym = (x) => String(x || "").replace(/^[a-z0-9]+:/i, "").split(".")[0];
       const rows = (j.log || []).filter((x) => x.at >= since && ((x.type === "trade" && x.status === "filled" && !["earn", "gas", "cash"].includes(x.tag))
         || (x.type === "move" && ACT_MOVES.includes(x.kind)))).slice(0, ACT_MAX);
