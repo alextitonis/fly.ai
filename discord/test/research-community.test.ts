@@ -21,9 +21,8 @@ test("a takeover on a paid profile names the holders as who runs it, on the card
 
 test("a takeover with no tokenProfile order is a takeover, not a profile the card invents and the numbers deny", () => {
   const f = facts({ profile: false, boosts: 0, community: true });
-  assert.deepEqual(pastLines(f), ["Paid DexScreener promotion: community takeover (run by the token's holders, not its original team)"]);
-  assert.match(numbersOf(f), /Paid DexScreener promotion: profile no tokenProfile order \(community takeover approved: the token's holders, not its original team, control the profile and the links it lists\), 0 boosts\./);
-  assert.doesNotMatch(numbersOf(f), /profile no \(/);
+  assert.deepEqual(pastLines(f), ["Paid DexScreener promotion: community takeover approved (no paid profile order: the token's holders, not its original team, speak for it)"]);
+  assert.match(numbersOf(f), /Paid DexScreener promotion: profile no \(a community takeover is approved without a paid profile order: the token's holders, not its original team, speak for it, and there is no paid profile for them to control\), 0 boosts\./);
 });
 
 test("no takeover renders exactly as before: profile, boosts only, and neither", () => {
