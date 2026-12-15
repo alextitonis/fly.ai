@@ -43,7 +43,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---- numbers ---------------------------------------------------------------------------------------------------
 const num = (x, d = 2) => Number(x).toLocaleString(locale(), { maximumFractionDigits: d });
-const usd = (x) => (x == null ? "–" : `$${Number(x).toLocaleString(locale(), { notation: Math.abs(x) >= 100_000 ? "compact" : "standard", maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 })}`);
+const usd = (x) => (x == null ? "–" : `$${Number(x).toLocaleString(locale(), { notation: Math.abs(x) >= 99_999.5 ? "compact" : "standard", maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 })}`);
 /** A tiny price stays readable: $0.0₅164 is five zeros, then 164. */
 function price(x) {
   if (x == null || !(x > 0)) return "–";
