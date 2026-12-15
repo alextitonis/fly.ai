@@ -50,7 +50,7 @@ export function createTxWatch(d: { pg: Pg; rpc: Rpc; watched: () => Promise<stri
 
   /** One pass over the watched wallets. Returns how many transactions it found. */
   async function poll(): Promise<number> {
-    const wallets = [...new Set((await d.watched()).map((w) => w.toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w)))].slice(0, 500);
+    const wallets = [...new Set((await d.watched()).map((w) => w.toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w)))];
     if (!wallets.length) return 0;
     const head = Number(BigInt(await one("eth_blockNumber", [])));
     const hb = await one("eth_getBlockByNumber", [hx(head), false]);
