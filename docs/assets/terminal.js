@@ -324,7 +324,7 @@ function holdings() {
   }
   return [...tok.values()].sort((a, b) => b.value - a.value);
 }
-const price = (p) => p == null ? "—" : p >= 1 ? `$${num(p, 2)}` : `$${p.toPrecision(3)}`;
+const price = (p) => p == null ? "—" : p >= 1 ? `$${num(p, 2)}` : `$${Number(p.toPrecision(3)) >= 1 ? "0.999" : p.toPrecision(3)}`;
 
 function drawPulse(h) {
   $("pulse").innerHTML = h.slice(0, 8).map((x) => {
