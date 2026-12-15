@@ -58,7 +58,7 @@ function problem() {
 
 function draw() {
   const f = fields();
-  const letter = (f.symbol || f.name || "?").slice(0, 1).toUpperCase();
+  const letter = ([...(f.symbol || f.name || "?")][0] || "?").toUpperCase();
   const box = el("span", { class: "dex-logo", style: "background:hsl(165 70% 68%)", "aria-hidden": "true" }, letter);
   const src = logoSrc(f.uri);
   if (src) {
