@@ -51,7 +51,7 @@
   const mult = (x) => new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(x) + "×";
   function countdown(iso) {
     const s = Math.max(0, (Date.parse(iso) - Date.now()) / 1000);
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    const mins = Math.ceil(s / 60), h = Math.floor(mins / 60), m = mins % 60;
     return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
   }
 
