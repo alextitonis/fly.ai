@@ -129,7 +129,7 @@
     const next = nextOf(s.staked);
     tiles.innerHTML = [
       [t("staked"), flyai(s.staked) + " $FLYAI" + (stakedUsd != null && s.staked > 0n ? ` <small>${esc(window.flyUsd(stakedUsd))}</small>` : "")],
-      [t("boost"), "×" + boost.toFixed(2) + (next ? ` <small>${esc(t("boostMax", { amount: new Intl.NumberFormat(lang()).format(next[0]), cap: next[1] }))}</small>` : "")],
+      [t("boost"), "×" + (boost > 1 ? Math.max(1.01, boost) : boost).toFixed(2) + (next ? ` <small>${esc(t("boostMax", { amount: new Intl.NumberFormat(lang()).format(next[0]), cap: next[1] }))}</small>` : "")],
       [t("inWallet"), flyai(s.balance) + " $FLYAI"],
     ].map(([k, v]) => `<div class="stk-tile"><span class="vs-k">${esc(k)}</span><b class="mono">${v}</b></div>`).join("");
     // waiting to unstake: withdraw once unlocked, or put it back
