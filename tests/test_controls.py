@@ -341,6 +341,28 @@ def test_blank_rates_matches_manual_no_stimulus_runs(make_brain, batch):
     assert got.sum() > 0
 
 
+def test_blank_rates_leaves_the_brain_as_it_found_it(make_brain):
+    # Like paired_runs, measuring the blank must not move the experiment it
+    # is the blank for: voltages, last spikes, step count, refractory state
+    # and the noise generator all come back, so the run after the blank
+    # starts where the run before it left off.
+    brain = make_brain(refractory=0.04)
+    brain.reset(7)
+    for _ in range(5):
+        brain.step(inject=[(np.array([A]), 0.6)])
+    v, fired, steps = brain.v.copy(), brain.fired.copy(), brain.steps
+    last_spike = brain.last_spike.copy()
+    rng_state = brain.rng.bit_generator.state
+
+    blank_rates(brain, steps=10, seeds=[1, 2], warm=5)
+
+    assert np.array_equal(brain.v, v)
+    assert np.array_equal(brain.fired, fired)
+    assert brain.steps == steps
+    assert np.array_equal(brain.last_spike, last_spike)
+    assert brain.rng.bit_generator.state == rng_state
+
+
 def test_report_str_contains_key_fields(make_brain):
     brain = make_brain(noise=False)
     _, rep = degree_preserving(brain, seed=0)

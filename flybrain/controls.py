@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from contextlib import contextmanager
+import copy
 from dataclasses import dataclass
 import warnings
 
@@ -460,7 +461,13 @@ def blank_rates(
     warm: int = 0,
 ) -> np.ndarray:
     """Run matched no-stimulus trials on `brain` for each seed and return firing rates
-    in Hz with shape `(brain.n, len(seeds) * brain.batch)`."""
+    in Hz with shape `(brain.n, len(seeds) * brain.batch)`.
+
+    The brain's state (voltages, last spikes, step count, noise generator:
+    everything `FlyBrain.reset()` sets) is restored on return, as in
+    `flybrain.stats.paired_runs`, so measuring the blank does not move the
+    experiment it is the blank for. Parameters are not touched.
+    """
     steps = int(steps)
     warm = int(warm)
     if steps <= 0:
@@ -473,18 +480,25 @@ def blank_rates(
 
     batch = brain.batch
     window = steps * brain.dt
-    runs = []
-    for seed in seed_list:
-        brain.reset(seed)
-        for _ in range(warm):
-            brain.step()
-        counts = np.zeros((brain.n, batch), dtype=np.int32)
-        for _ in range(steps):
-            fired = brain.step()
-            if batch == 1:
-                counts[fired, 0] += 1
-            else:
-                for k, f in enumerate(fired):
-                    counts[f, k] += 1
-        runs.append(counts / window)
-    return np.concatenate(runs, axis=1)
+    saved = (brain.v.copy(), brain.fired.copy(), brain.steps, copy.deepcopy(brain.rng),
+             None if brain.last_spike is None else brain.last_spike.copy())
+    try:
+        runs = []
+        for seed in seed_list:
+            brain.reset(seed)
+            for _ in range(warm):
+                brain.step()
+            counts = np.zeros((brain.n, batch), dtype=np.int32)
+            for _ in range(steps):
+                fired = brain.step()
+                if batch == 1:
+                    counts[fired, 0] += 1
+                else:
+                    for k, f in enumerate(fired):
+                        counts[f, k] += 1
+            runs.append(counts / window)
+        return np.concatenate(runs, axis=1)
+    finally:
+        brain.v, brain.fired, brain.steps = saved[0].copy(), saved[1].copy(), saved[2]
+        brain.rng = copy.deepcopy(saved[3])
+        brain.last_spike = None if saved[4] is None else saved[4].copy()
