@@ -38,6 +38,33 @@ from flybrain import FlyBrain  # noqa: E402
 from flytalk import rewire  # noqa: E402
 from imprint import A, B, ROUNDS, Colours  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "novel"
 HUES = tuple(float((A + d) % 360) for d in range(0, 360, 30))
 LOOKS = 3
@@ -256,13 +283,15 @@ def fly(a) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seed", type=int, default=7101)
-    ap.add_argument("--flies", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=7101, action=_SingleValueAction)
+    ap.add_argument("--flies", type=int, default=8, action=_SingleValueAction)
     ap.add_argument("--screen", action="store_true", help="development seeds only")
     ap.add_argument("--fly", action="store_true", help="in flight, one seed")
-    ap.add_argument("--train", choices=("A", "B"), default="A")
-    ap.add_argument("--seconds", type=float, default=60.0)
-    ap.add_argument("--new-below", type=float, default=NEW_FLIGHT, help="in flight")
+    ap.add_argument("--train", choices=("A", "B"), default="A", action=_SingleValueAction)
+    ap.add_argument("--seconds", type=float, default=60.0, action=_SingleValueAction)
+    ap.add_argument(
+        "--new-below", type=float, default=NEW_FLIGHT, help="in flight", action=_SingleValueAction,
+    )
     a = ap.parse_args()
     if a.fly:
         print(json.dumps(fly(a)))
