@@ -755,7 +755,7 @@
   function lpChip(p) {
     if (p.lpShare == null) return "";
     return p.lpShare > 0
-      ? `<span class="mk-chip in" title="${esc(L("ui.token.lpFeesTip", "Swap fees the vault's liquidity earns here; the rest goes to GIGA DEX"))}">${h("ui.token.lpFees", "LPs earn {pct}% of fees", { pct: +p.lpShare.toFixed(1) })}</span>`
+      ? `<span class="mk-chip in" title="${esc(L("ui.token.lpFeesTip", "Swap fees the vault's liquidity earns here; the rest goes to GIGA DEX"))}">${h("ui.token.lpFees", "LPs earn {pct}% of fees", { pct: +(p.lpShare >= 100 ? 100 : Math.min(99.9, Math.max(0.1, p.lpShare))).toFixed(1) })}</span>`
       : `<span class="mk-chip out" title="${esc(L("ui.token.noLpFeesTip", "A gauged or creator pool: all swap fees go to GIGA DEX or the token's creator"))}">${h("ui.token.noLpFees", "no swap fees for LPs")}</span>`;
   }
 
