@@ -144,7 +144,7 @@
       show("ac-none", !rows.length);
       var sym = function (x) { return String(x || "").replace(/^[a-z0-9]+:/i, "").split(".")[0]; };
       $("ac-list").innerHTML = rows.map(function (r) {
-        var pnl = r.side !== "buy" && r.pnl != null ? " · " + (r.pnl >= 0 ? "+" : "") + Number(r.pnl).toFixed(1) + "%" : "";
+        var pnl = r.side !== "buy" && r.pnl != null ? " · " + (r.pnl >= 0 ? "+" : "") + (Number(r.pnl) !== 0 && Math.abs(Number(r.pnl)) < 0.1 ? Math.sign(Number(r.pnl)) * 0.1 : Number(r.pnl)).toFixed(1) + "%" : "";
         return '<a class="pm-call pm-act" href="/traderflies/fly?id=' + r.fly + '"><span>' + (r.side === "buy" ? "🟢" : "🔴") + " Fly #" + r.fly + " "
           + esc(word(r.side === "buy" ? "t-bought" : "t-sold")) + " <b>" + esc(sym(r.symbol)) + "</b> · $" + Math.abs(Number(r.usd) || 0).toFixed(2) + pnl
           + "</span><small>" + ago(r.at) + "</small></a>";
