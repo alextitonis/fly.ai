@@ -301,7 +301,7 @@ const box = {
         const inUsd = usdg != null ? Number(decimal(usdg, 6, 6)) : box.usdOf(route.tin, amount), outUsd = box.usdOf(route.tout, out);
         if (inUsd > 0 && outUsd > 0) {
           const cost = (1 - outUsd / inUsd) * 100;
-          $("swap-detail").textContent = t("dex.swap.cost", { pct: num(Math.max(0, cost), 2) });
+          $("swap-detail").textContent = t("dex.swap.cost", { pct: num(cost > 0 ? Math.min(99.99, Math.max(0.01, cost)) : 0, 2) });
           if (cost >= HIGH_COST_PCT) {
             $("swap-detail").textContent = t("dex.swap.costHigh", { pct: num(cost, 1) });
             $("swap-detail").className = "dex-detail bad";
