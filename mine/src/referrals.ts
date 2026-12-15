@@ -139,8 +139,11 @@ export function createReferrals(d: ReferralsDeps) {
     if (why === "set") throw new HttpError(409, "your referrer is already set and can't be changed");
     if (why === "old") throw new HttpError(403, "referrals are for new accounts only");
     if (why === "late") throw new HttpError(403, `a referrer can only be added in your first ${NEW_FOR_DAYS} days`);
-    const loop = await pg.one<{ wallet: string }>("select wallet from mine.referrals where wallet = ? and referrer = ?", referrer, me);
-    if (loop) throw new HttpError(400, "you referred them: they can't refer you back");
+    let up: string | null = referrer;
+    for (let hops = 0; up && hops < 1000; hops++) {
+      if (up === me) throw new HttpError(400, "you referred them: they can't refer you back");
+      up = (await pg.one<{ referrer: string }>("select referrer from mine.referrals where wallet = ?", up))?.referrer ?? null;
+    }
     const n = await pg.run("insert into mine.referrals (wallet, referrer, via) values (?, ?, ?) on conflict do nothing", me, referrer, via);
     if (!n) throw new HttpError(409, "your referrer is already set and can't be changed");
     return mine(req);
