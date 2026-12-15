@@ -141,7 +141,7 @@
   /** The transactions for a quote from `user`: Permit2 set up only as far as needed, then the swap. slipBps on the
    *  FLYAI after our fee (default 3%). */
   async function txs(user, plan, slipBps) {
-    const slip = BigInt(slipBps == null ? 300 : slipBps);
+    const slip = BigInt(Math.min(10000, Math.max(0, slipBps == null ? 300 : slipBps)));
     const minOut = plan.out * (10000n - slip) / 10000n;
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
     const out = [];
