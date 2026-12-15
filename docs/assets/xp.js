@@ -164,7 +164,7 @@ addEventListener("flyai-session", () => {
 });
 
 // 2x XP windows (mine/src/xp.ts, set by the team): the live one with its countdown, or the next one's start
-const left = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const left = (ms) => { const m = Math.max(1, Math.ceil(ms / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 let boost = null;
 function drawBoost() {
   const box = $("xp-boost");
