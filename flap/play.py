@@ -21,6 +21,33 @@ sys.path.insert(0, str(HERE))
 from fly import DEFAULT, Fly, View  # noqa: E402
 from game import Game  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 MAX_SECONDS = 90.0
 CHROME_ARGS = ["--mute-audio", "--autoplay-policy=user-gesture-required"]
 
@@ -101,10 +128,16 @@ def open_browser(pw):
 
 def add_common(ap):
     ap.add_argument("--easy", action="store_true", help="the game's own easy mode (?easy, 200 px gap)")
-    ap.add_argument("--gap", type=int, default=0, help="pipe gap in px (game default 90, easy 200)")
-    ap.add_argument("--flies", type=int, default=8, help="flies voting (brain batch)")
-    ap.add_argument("--dt", type=float, default=0.01, help="brain step, seconds")
-    ap.add_argument("--device", default="auto")
+    ap.add_argument(
+        "--gap", type=int, default=0, help="pipe gap in px (game default 90, easy 200)", action=_SingleValueAction,
+    )
+    ap.add_argument(
+        "--flies", type=int, default=8, help="flies voting (brain batch)", action=_SingleValueAction,
+    )
+    ap.add_argument(
+        "--dt", type=float, default=0.01, help="brain step, seconds", action=_SingleValueAction,
+    )
+    ap.add_argument("--device", default="auto", action=_SingleValueAction)
 
 
 def make_brain(a):
@@ -116,14 +149,18 @@ def main():
     ap = argparse.ArgumentParser()
     add_common(ap)
     ap.add_argument("cmd", choices=["run", "clip", "clips"])
-    ap.add_argument("--seeds", default="1-5")
-    ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--mode", default="brain")
-    ap.add_argument("--set", nargs="*")
-    ap.add_argument("--out")
-    ap.add_argument("--keep", type=int, default=3)
-    ap.add_argument("--max", type=float, default=20.0, help="clip length cap, seconds (clip/clips only)")
-    ap.add_argument("--until", type=int, default=0, help="end the clip just after this many pipes")
+    ap.add_argument("--seeds", default="1-5", action=_SingleValueAction)
+    ap.add_argument("--seed", type=int, default=1, action=_SingleValueAction)
+    ap.add_argument("--mode", default="brain", action=_SingleValueAction)
+    ap.add_argument("--set", nargs="*", action=_SingleValueAction)
+    ap.add_argument("--out", action=_SingleValueAction)
+    ap.add_argument("--keep", type=int, default=3, action=_SingleValueAction)
+    ap.add_argument(
+        "--max", type=float, default=20.0, help="clip length cap, seconds (clip/clips only)", action=_SingleValueAction,
+    )
+    ap.add_argument(
+        "--until", type=int, default=0, help="end the clip just after this many pipes", action=_SingleValueAction,
+    )
     a = ap.parse_args()
 
     from playwright.sync_api import sync_playwright
