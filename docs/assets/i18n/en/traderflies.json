@@ -1972,7 +1972,12 @@
       "minting": "minting…",
       "row": "cost {cost} · best offer {offer}",
       "sell": "Sell",
-      "sellAsked": "Selling {name} into its best offer: it goes at the fly's next round."
+      "sellAsked": "Selling {name} into its best offer: it goes at the fly's next round.",
+      "picks": "fly.ai's picks",
+      "free": "free",
+      "opensIn": "opens in {t}",
+      "liveFor": "minting now · {t} left",
+      "live": "minting now"
     }
   },
   "profile": {

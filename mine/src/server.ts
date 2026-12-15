@@ -4249,7 +4249,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && (p.startsWith("/api/ruyui/") || p === "/api/admin/ruyui")) {
     if (await ruyui.route(req, res, url)) return;
   }
-  if (req.method !== "OPTIONS" && (p === "/api/admin/deskmint" || p === "/api/admin/deskmint/sell")) {
+  if (req.method !== "OPTIONS" && (p === "/api/admin/deskmint" || p === "/api/admin/deskmint/sell" || p === "/api/mints/picks")) {
     if (await deskMint.route(req, res, url)) return;
   }
   if (req.method !== "OPTIONS" && (p === "/api/partners" || p.startsWith("/api/partners/") || p.startsWith("/api/partners-pool")

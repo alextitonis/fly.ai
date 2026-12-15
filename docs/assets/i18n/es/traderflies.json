@@ -1972,7 +1972,12 @@
       "minting": "minteando…",
       "row": "costo {cost} · mejor oferta {offer}",
       "sell": "Vender",
-      "sellAsked": "Vendiendo {name} a su mejor oferta: se hace en la próxima ronda de la mosca."
+      "sellAsked": "Vendiendo {name} a su mejor oferta: se hace en la próxima ronda de la mosca.",
+      "picks": "Selecciones de fly.ai",
+      "free": "gratis",
+      "opensIn": "abre en {t}",
+      "liveFor": "minteando ahora · quedan {t}",
+      "live": "minteando ahora"
     }
   },
   "profile": {

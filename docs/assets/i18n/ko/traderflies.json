@@ -1970,7 +1970,12 @@
       "minting": "민팅 중…",
       "row": "비용 {cost} · 최고 오퍼 {offer}",
       "sell": "판매",
-      "sellAsked": "{name}을(를) 최고 오퍼에 판매합니다: 플라이의 다음 라운드에 처리됩니다."
+      "sellAsked": "{name}을(를) 최고 오퍼에 판매합니다: 플라이의 다음 라운드에 처리됩니다.",
+      "picks": "fly.ai 추천",
+      "free": "무료",
+      "opensIn": "{t} 후 오픈",
+      "liveFor": "민팅 중 · {t} 남음",
+      "live": "민팅 중"
     }
   },
   "profile": {

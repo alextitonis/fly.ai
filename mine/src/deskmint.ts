@@ -6,6 +6,8 @@
  *                                   minting (desk_state "desk_mint"), its log, and the mint radar's feed
  *   POST /api/admin/deskmint        {mint: {...}} - the settings, checked and written into desk_config (the desk reads
  *                                   them on its next bar)
+ *   GET  /api/mints/picks           public (2026-12-15, "with timer and waiting for mint"): fly.ai's picks from the
+ *                                   mint radar's feed - live and upcoming public mints, for the fly page's countdown
  *   POST /api/admin/deskmint/sell   {slug, token_id} - one NFT sold into its best offer on the desk's next mint step
  *                                   (desk_state "mint_desk_sell", done once by its id)
  *
@@ -23,6 +25,26 @@ const BOUNDS: Record<string, [number, number]> = {
 };
 
 /** A watch entry: an OpenSea collection slug, or a link to it. null: not one. */
+export type MintPick = {
+  slug: string; name: string; chain: string; url: string; image: string | null; price_usd: number; free: boolean;
+  start: number | null; end: number | null; minted: number; supply: number; why: string;
+};
+
+/** The radar's team picks still to come or minting now, soonest first: what the fly page counts down. */
+export function picksOf(feed: any, now: number): { at: number | null; picks: MintPick[] } {
+  const items = Array.isArray(feed?.items) ? feed.items : [];
+  const picks: MintPick[] = items
+    .filter((i: any) => i?.team && i?.stage && !(i.stage.end && i.stage.end <= now) && !(i.supply && i.minted >= i.supply))
+    .map((i: any) => ({
+      slug: String(i.slug), name: String(i.name ?? i.slug).slice(0, 80), chain: String(i.chain ?? ""),
+      url: String(i.url ?? `https://opensea.io/collection/${i.slug}`), image: i.image ? String(i.image) : null,
+      price_usd: Number(i.price_usd ?? 0), free: !!i.free, start: i.stage.start ?? null, end: i.stage.end ?? null,
+      minted: Number(i.minted ?? 0), supply: Number(i.supply ?? 0), why: String(i.why ?? "").slice(0, 120),
+    }))
+    .sort((a: MintPick, b: MintPick) => (a.start ?? 0) - (b.start ?? 0));
+  return { at: feed?.at ?? null, picks: picks.slice(0, 12) };
+}
+
 export function slugOf(v: unknown): string | null {
   let s = String(v ?? "").trim();
   const m = /opensea\.io\/(?:[a-z-]+\/)?collection\/([^/?#\s]+)/i.exec(s);
@@ -116,6 +138,9 @@ export function createDeskMint(d: {
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const p = url.pathname;
+    if (p === "/api/mints/picks" && req.method === "GET") {
+      return d.send(res, 200, picksOf(await stateOf<any>("mint_feed"), Date.now() / 1000)), true;
+    }
     if (p === "/api/admin/deskmint" && req.method === "GET") {
       await adminOnly(req);
       return d.send(res, 200, await view()), true;

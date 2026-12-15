@@ -1972,7 +1972,12 @@
       "minting": "mintleniyor…",
       "row": "maliyet {cost} · en iyi teklif {offer}",
       "sell": "Sat",
-      "sellAsked": "{name} en iyi teklife satılıyor: sineğin bir sonraki turunda gerçekleşir."
+      "sellAsked": "{name} en iyi teklife satılıyor: sineğin bir sonraki turunda gerçekleşir.",
+      "picks": "fly.ai seçimleri",
+      "free": "ücretsiz",
+      "opensIn": "{t} sonra açılıyor",
+      "liveFor": "şimdi mintleniyor · {t} kaldı",
+      "live": "şimdi mintleniyor"
     }
   },
   "profile": {

@@ -1970,7 +1970,12 @@
       "minting": "铸造中…",
       "row": "成本 {cost} · 最高出价 {offer}",
       "sell": "卖出",
-      "sellAsked": "正在以最高出价卖出 {name}：会在苍蝇的下一轮完成。"
+      "sellAsked": "正在以最高出价卖出 {name}：会在苍蝇的下一轮完成。",
+      "picks": "fly.ai 精选",
+      "free": "免费",
+      "opensIn": "{t} 后开启",
+      "liveFor": "正在铸造 · 剩余 {t}",
+      "live": "正在铸造"
     }
   },
   "profile": {
