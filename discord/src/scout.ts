@@ -23,7 +23,7 @@ export function candidates(d: Awaited<ReturnType<typeof desk>> | null, seen: Rec
   for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token });
   for (const t of d?.alpha?.fomo?.tokens ?? []) if (t.token) out.push({ key: `robinhood:${t.token.toLowerCase()}`, ca: t.token });
   const keys = new Set<string>();
-  return out.filter((c) => !keys.has(c.key) && keys.add(c.key) && now - (seen[c.key] ?? 0) >= AGAIN_MS);
+  return out.filter((c) => { if (keys.has(c.key)) return false; keys.add(c.key); const last = seen[c.key] ?? 0; return last > now || now - last >= AGAIN_MS; });
 }
 
 async function run(): Promise<void> {
