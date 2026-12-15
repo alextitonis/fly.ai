@@ -94,7 +94,7 @@
   const isUnread = (f, s) => !!(f.last && f.last.role === "fly" && f.last.at > (s[f.fly] || 0));
   const ago = (at) => {
     const m = Math.max(1, Math.round((Date.now() - at) / 60000));
-    return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+    return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
   };
   const phone = () => matchMedia("(max-width: 720px)").matches;
   /** replaceChildren without the nulls (it would write them out as text) */
