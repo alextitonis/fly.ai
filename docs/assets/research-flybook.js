@@ -24,8 +24,8 @@ if (!window.flyI18n) await new Promise((ok) => { addEventListener("i18n:ready", 
     const r = RUNS[k];
     grid("cm-real", r.real.confusion);
     grid("cm-fake", r.rewired.confusion);
-    document.getElementById("bits-real").innerHTML = `<b>${r.real.bits.toFixed(2)}</b> bits &middot; p ${r.real.p.toFixed(2)}`;
-    document.getElementById("bits-fake").innerHTML = `<b>${r.rewired.bits.toFixed(2)}</b> bits &middot; p ${r.rewired.p.toFixed(2)}`;
+    document.getElementById("bits-real").innerHTML = `<b>${r.real.bits.toFixed(r.real.bits < 0.1 ? 3 : 2)}</b> bits &middot; p ${r.real.p.toFixed(2)}`;
+    document.getElementById("bits-fake").innerHTML = `<b>${r.rewired.bits.toFixed(r.rewired.bits < 0.1 ? 3 : 2)}</b> bits &middot; p ${r.rewired.p.toFixed(2)}`;
     document.getElementById("cm-n").textContent = t("researchFlybook.js.rowsN", { n: r.real.confusion[0].reduce((a, b) => a + b, 0) });
     document.getElementById("cm-caption").textContent = t(`researchFlybook.js.caption${k}`);
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.run === String(k))));
