@@ -98,11 +98,11 @@ export function createBoxDrop(d: {
   }
 
   /** The wallet's $FLYAI coming in since the window opened, by tx -> block. */
-  async function incoming(wallet: string): Promise<Map<string, number>> {
+  async function incoming(wallet: string): Promise<Map<string, { block: number; index: number }>> {
     const head = await chain.head();
     startBlock ??= await blockAt(cfg.start, head);
     const topic = `0x${wallet.slice(2).padStart(64, "0")}`;
-    const out = new Map<string, number>();
+    const out = new Map<string, { block: number; index: number }>();
     let from = startBlock, span = 2_000_000;
     while (from <= head) {
       const to = Math.min(head, from + span - 1);
@@ -114,7 +114,11 @@ export function createBoxDrop(d: {
         span = Math.floor(span / 4);
         continue;
       }
-      for (const l of logs) out.set(l.transactionHash.toLowerCase(), parseInt(l.blockNumber, 16));
+      for (const l of logs) {
+        const tx = l.transactionHash.toLowerCase(), at = { block: parseInt(l.blockNumber, 16), index: parseInt(l.logIndex, 16) };
+        const have = out.get(tx);
+        if (!have || at.index < have.index) out.set(tx, at);
+      }
       from = to + 1;
     }
     return out;
@@ -156,7 +160,7 @@ export function createBoxDrop(d: {
         wallet, new Date(cfg.start - WEBSITE_MS).toISOString());
       const siteAt = site.map((r) => Date.parse(r.at));
       const [held] = await chain.holdings([wallet]);
-      for (const [tx, block] of [...(await incoming(wallet))].sort((a, b) => a[1] - b[1])) {
+      for (const [tx, { block }] of [...(await incoming(wallet))].sort((a, b) => a[1].block - b[1].block || a[1].index - b[1].index)) {
         if (left <= 0 || seen.has(tx)) continue;
         const at = (await chain.blockTime(block)) * 1000;
         if (at < cfg.start || at >= cfg.end) continue;
