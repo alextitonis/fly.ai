@@ -96,9 +96,9 @@ function left(ms) {
   if (!ms) return t("bounties.card.no_deadline");
   const d = ms - Date.now();
   if (d <= 0) return t("bounties.card.closed_on", { date: new Date(ms).toLocaleDateString(locale()) });
-  const h = Math.floor(d / 3.6e6);
-  return h >= 48 ? t("bounties.card.days_left", { count: Math.floor(h / 24) }) : h >= 1 ? t("bounties.card.hours_left", { count: h })
-    : t("bounties.card.minutes_left", { count: Math.max(1, Math.floor(d / 6e4)) });
+  const mins = Math.ceil(d / 6e4), h = Math.ceil(mins / 60);
+  return h >= 48 ? t("bounties.card.days_left", { count: Math.ceil(h / 24) }) : mins >= 60 ? t("bounties.card.hours_left", { count: h })
+    : t("bounties.card.minutes_left", { count: mins });
 }
 
 let board = { bounties: [], explorer: "" }, me = null, filter = "open";
