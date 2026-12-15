@@ -76,8 +76,8 @@
   }
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids.filter((k) => k !== null && k !== undefined && k !== "")); return e; };
   const html = (tag, props, markup) => { const e = el(tag, props); e.innerHTML = markup; return e; };   // our own strings only
-  const fmt = (n) => Math.round(n).toLocaleString();
-  const short = (w) => (NAV.short ? NAV.short(w) : `${w.slice(0, 6)}…${w.slice(-4)}`);
+  const fmt = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined && n !== "" ? Math.round(Number(n)).toLocaleString() : "—");
+  const short = (w) => (NAV.short ? NAV.short(w) : w && w.length > 13 ? `${w.slice(0, 6)}…${w.slice(-4)}` : w || "");
   const badgeSrc = (id) => (SRC ? new URL(`badges/${id}.svg`, SRC).href : `/assets/badges/${id}.svg`);
   const session = () => (NAV.session ? NAV.session() : null);
 
@@ -212,7 +212,7 @@
   function logList(items) {
     const box = el("div", { className: "flyprof-sec" }, el("h4", { textContent: t("log") }));
     if (!items || !items.length) return box.append(el("p", { className: "flyprof-msg", textContent: t("noLog") })), box;
-    const date = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const date = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
     box.append(el("ul", { className: "flyprof-log" }, ...items.map((i) => el("li", null,
       // a daily row is a UTC day: show that day, not the local date of its last second
       el("time", { textContent: date(i.day ? `${i.day}T12:00:00` : i.at), dateTime: i.day || i.at }),
