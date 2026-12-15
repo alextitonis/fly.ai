@@ -93,7 +93,7 @@ function linkify(s) {
   return out;
 }
 function left(ms) {
-  if (!ms) return t("bounties.card.no_deadline");
+  if (!ms || isNaN(new Date(ms))) return t("bounties.card.no_deadline");
   const d = ms - Date.now();
   if (d <= 0) return t("bounties.card.closed_on", { date: new Date(ms).toLocaleDateString(locale()) });
   const h = Math.floor(d / 3.6e6);
@@ -204,7 +204,7 @@ const af = $("aform");
 $("idea").append(...IDEAS.map((x, i) => el("option", { value: String(i) }, `${x.category}: ${x.title}`)));
 $("idea").addEventListener("change", () => { const x = IDEAS[Number($("idea").value)]; if (x) fill({ ...x, id: "", status: "draft", deadline_ms: null }); });
 const pad = (n) => String(n).padStart(2, "0");
-const localInput = (ms) => { if (!ms) return ""; const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const localInput = (ms) => { if (!ms) return ""; const d = new Date(ms); return isNaN(d) ? "" : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 function fill(b) {
   for (const k of ["id", "title", "kind", "category", "status", "reward", "winners", "summary", "details"]) af.elements[k].value = b[k] ?? "";
   af.elements.deadline.value = localInput(b.deadline_ms);
