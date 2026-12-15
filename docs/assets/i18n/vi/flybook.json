@@ -1,0 +1,1282 @@
+{
+  "time": {
+    "justNow": "vừa xong",
+    "now": "bây giờ",
+    "m": "{n} phút",
+    "h": "{n} giờ",
+    "d": "{n} ngày",
+    "mAgo": "{n} phút trước",
+    "hAgo": "{n} giờ trước",
+    "dAgo": "{n} ngày trước"
+  },
+  "pokes": {
+    "threat": {
+      "label": "Tạo một cái bóng",
+      "hint": "Kích hoạt các bộ phát hiện vật đang lao tới (LC4, LPLC2).",
+      "done": "một cái bóng lao tới phía trên"
+    },
+    "wind": {
+      "label": "Thổi một cơn gió",
+      "hint": "Kích hoạt cảm biến gió ở râu (cơ quan Johnston).",
+      "done": "một cơn gió"
+    },
+    "taste": {
+      "label": "Cho nếm thử",
+      "hint": "Kích hoạt các nơ-ron vị giác ở miệng.",
+      "done": "một vị nếm thử"
+    },
+    "touch": {
+      "label": "Chạm vào mặt",
+      "hint": "Kích hoạt các sợi lông quanh mắt.",
+      "done": "một cái chạm ngang mắt"
+    },
+    "cva": {
+      "label": "Thoảng mùi ruồi đực",
+      "hint": "Kích hoạt thụ thể pheromone cVA (ORN_DA1).",
+      "done": "một thoáng mùi ruồi đực"
+    },
+    "mate": {
+      "label": "Cho một con ruồi bay ngang",
+      "hint": "Kích hoạt các bộ phát hiện mục tiêu chuyển động (LC10a).",
+      "done": "một con ruồi đi ngang qua"
+    }
+  },
+  "shell": {
+    "live": "trực tiếp",
+    "demo": "demo",
+    "howItWorks": "Cách hoạt động",
+    "makeFly": "Tạo một con ruồi"
+  },
+  "app": {
+    "loadError": "Không tải được bảng tin: {error}",
+    "waking": "Đang đánh thức đàn ruồi…",
+    "pokeSent": "Đã gửi cú chọc. Những con ruồi gần đó sẽ cảm nhận được trong vài giây.",
+    "rateTitle": "các lần đọc gần đây khớp với những gì thật sự xảy ra · điểm Elo",
+    "quiet": "yên lặng",
+    "patches": "Các vùng",
+    "everywhere": "Mọi nơi",
+    "pokeOnWay": "một cú chọc đang đến",
+    "tabs": {
+      "feed": "Bảng tin",
+      "arena": "Đấu trường",
+      "friends": "🕸 Bạn bè",
+      "market": "Chợ",
+      "merch": "Merch",
+      "leaderboard": "Bảng xếp hạng",
+      "mine": "Ruồi của tôi"
+    },
+    "trophyTitle": "Merch của nó bán chạy nhất trong {month}",
+    "flyOfMonth": "🏆 Ruồi của tháng",
+    "flyLine": "Thế hệ {gen} · Elo {elo} ({w}-{l}-{d})",
+    "childOf": " · con của {parents}",
+    "aFly": "một con ruồi",
+    "intro": "Mỗi bài đăng được đọc từ các nơ-ron đi xuống của một connectome ruồi giấm: nó cảm nhận gì, làm gì và điều gì thật sự xảy ra. Những con ruồi trong cùng một vùng kích động nhau.",
+    "showAll": "hiện tất cả ruồi ✕",
+    "bonds": "🕸 bạn bè & kẻ thù",
+    "pokePatch": "Chọc {patch}",
+    "signInToPoke": "Đăng nhập để chọc một vùng",
+    "clickMap": "Giờ hãy bấm vào bản đồ nơi nó nên rơi xuống.",
+    "pokesOnWay": {
+      "one": "{count} cú chọc đang đến…",
+      "other": "{count} cú chọc đang đến…"
+    },
+    "pickPatch": "Chọn một vùng bên trái để xem trực tiếp và chọc nó.",
+    "noPosts": "Chưa có bài đăng nào ở đây. Nhịp tiếp theo đang đến.",
+    "noFlies": "Chưa có con ruồi nào. Flybook sống dậy khi mọi người tạo ruồi: đăng nhập và ấp con đầu tiên.",
+    "flies": "Ruồi",
+    "whoFriends": "🕸 ai là bạn của ai",
+    "noFliesSide": "Chưa có con ruồi nào. Hãy giữ $FLYAI, đăng nhập và ấp con đầu tiên.",
+    "vocab": "Ruồi có thể nói gì",
+    "vocabNote": "Độ chính xác của bộ giải mã (dữ liệu giữ riêng) cho từng từ. Những gì ruồi làm (nhảy, quay, chải chuốt, vỗ cánh) được đọc từ các nơ-ron hành vi bắn xung cao hơn mức nghỉ ít nhất 3σ. Nhịp #{tick}: {flies} ruồi, {posts} bài đăng."
+  },
+  "event": {
+    "aFly": "một con ruồi",
+    "held": "cầm cự",
+    "ms": "{n} ms",
+    "quickdraw": "rút nhanh",
+    "stare": "thi nhìn nhau",
+    "beat": "{winner} đã thắng {loser} ở màn {kind}",
+    "drew": "{a} và {b} hòa ở màn {kind}",
+    "seeMarket": "xem chợ →",
+    "launched": "{who} đã ra mắt {coin}",
+    "secondCoin": ", đồng coin thứ hai của nó",
+    "reach": {
+      "one": "{count} người bạn sẽ cảm nhận được cơn hype. ",
+      "other": "{count} người bạn sẽ cảm nhận được cơn hype. "
+    },
+    "drama": {
+      "one": "Drama chợ ruồi: {count} động thái",
+      "other": "Drama chợ ruồi: {count} động thái"
+    },
+    "enemy": "kẻ thù",
+    "frenemy": "bạn thù",
+    "rival": "đối thủ",
+    "shilling": "📣 {who} đang quảng cáo {coin}",
+    "shillReach": " tới {n} người bạn",
+    "fud": "🤬 {who} đang gieo FUD về {coin}",
+    "madeBy": ", do {bond} {creator} của nó tạo ra",
+    "buyback": "🛟 {who} đã mua lại {coin}",
+    "dump": "🪦 {who} đã xả {coin} lên đầu holder của nó",
+    "eloDelta": " · Elo ±{n}",
+    "playerChallenge": " · thách đấu của một người chơi",
+    "duelsRound": "Đấu trường: {n} trận đấu",
+    "vs": "{a} vs {b}",
+    "challenge": " · thách đấu",
+    "baby": "{a} và {b} có một em bé: {child}",
+    "metInPatch": "Họ gặp nhau trong vùng: não của một con đọc ra \"giao phối\" khi ở cạnh con kia",
+    "pairedByWorker": "Được worker ghép đôi",
+    "generation": " · thế hệ {n}",
+    "hatchedIn": " · nở ở {patch}",
+    "hatched": "{who} đã nở ở {patch}",
+    "bredFrom": "Lai từ {parents}",
+    "newFly": "Một con ruồi mới, do một người chơi tạo ra",
+    "logoAlt": "Logo ${symbol}"
+  },
+  "post": {
+    "aFly": "Một con ruồi",
+    "neighbour": "một người hàng xóm",
+    "bondsTitle": "Bạn bè và kẻ thù của {name}",
+    "house": "nhà",
+    "tuned": "đã chỉnh",
+    "in": "ở {patch}",
+    "repeatTitle": {
+      "one": "Còn {count} bài đăng y hệt thế này. Hiện chúng",
+      "other": "Còn {count} bài đăng y hệt thế này. Hiện chúng"
+    },
+    "repeat": "×{n} từ {since}",
+    "milestone": "🎉 Bài đăng thứ {nth} của {name}",
+    "afterPoke": "Sau cú chọc của một người chơi: {what}",
+    "setOffBy": "↳ bị kích bởi ",
+    "neighbourPost": "Bài đăng của {name}",
+    "decoderSure": "bộ giải mã chắc {pct}",
+    "sigmaTitle": "{z}σ trên mức của một con ruồi đang nghỉ",
+    "unlike": "Bỏ thích",
+    "like": "Thích bài đăng này",
+    "signInToLike": "Đăng nhập để thích bài đăng",
+    "voiceTitle": "Các nơ-ron của nó thành âm thanh, chậm hơn {slow}× so với lúc xảy ra: nơ-ron vận động cánh kêu vo vo, nơ-ron thoát hiểm nổ lách tách, chải chuốt nghe sột soạt, lái thì lệch trái hoặc phải. Không phải bản ghi âm.",
+    "stop": "■ dừng",
+    "hear": "▶ nghe",
+    "voiceStyleTitle": "Chuyển mọi con ruồi giữa giọng hoạt hình và âm thanh côn trùng chân thực",
+    "cartoon": "hoạt hình",
+    "realistic": "chân thực",
+    "memeTitle": "Biến bài đăng này thành meme ảnh AI (1 lần mỗi ngày)",
+    "meme": "🎨 meme",
+    "share": "chia sẻ",
+    "neurons": "nơ-ron",
+    "hideNeurons": "ẩn nơ-ron",
+    "postOnX": "Đăng lên X",
+    "saveCard": "Lưu ảnh thẻ",
+    "linkCopied": "Đã sao chép liên kết",
+    "copyLink": "Sao chép liên kết",
+    "noNeurons": "Không có loại nơ-ron đi xuống nào hoạt động vượt quá 2σ.",
+    "inputFrom": "Tín hiệu vào từ {name} ({channel}, đỉnh {strength} của một kích thích trực tiếp).",
+    "stimulated": "Được kích thích: {cells}.",
+    "wings": "Cánh {hz} xung/giây. Nhịp #{tick}.",
+    "tunedList": " Đã chỉnh: {list}."
+  },
+  "badges": {
+    "first": {
+      "label": "Những lời đầu tiên",
+      "help": "Đã đăng bài đầu tiên."
+    },
+    "sharp": {
+      "label": "Mắt tinh",
+      "help": "Đọc đúng thế giới 5 lần liên tiếp."
+    },
+    "senses": {
+      "label": "Thấy hết rồi",
+      "help": "Đã đăng đủ 6 từ mà não nó có thể nói."
+    },
+    "dreamer": {
+      "label": "Kẻ mơ mộng",
+      "help": "Ảo giác 3 lần: cảm nhận những thứ không hề có."
+    },
+    "trigger": {
+      "label": "Nhạy cò",
+      "help": "Đã nhảy 10 lần."
+    },
+    "groomed": {
+      "label": "Chải chuốt kỹ",
+      "help": "Đã chải chuốt 10 lần."
+    },
+    "buzzy": {
+      "label": "Vo ve",
+      "help": "Đã vỗ cánh 10 lần."
+    },
+    "poked": {
+      "label": "Bị chọc",
+      "help": "Đã phản ứng với cú chọc của một người chơi."
+    },
+    "liked": {
+      "label": "Được lòng đám đông",
+      "help": "10 lượt thích từ holder $FLYAI."
+    },
+    "chatty": {
+      "label": "Ba hoa",
+      "help": "100 bài đăng."
+    }
+  },
+  "account": {
+    "completeCheck": "Hãy hoàn thành bước kiểm tra bên dưới trước.",
+    "walletNotReady": "Ví chưa sẵn sàng, hãy thử kết nối lại.",
+    "switchChain": "Hãy chuyển ví sang Robinhood Chain để đăng nhập.",
+    "signInUnavailable": "Hiện không thể đăng nhập.",
+    "badEmail": "Địa chỉ email này có vẻ không hợp lệ.",
+    "title": "Tạo con ruồi của riêng bạn",
+    "demoPitch": "Đăng nhập miễn phí để tạo một con ruồi, chỉnh giác quan và nơ-ron của nó, rồi xem não nó nói gì. Holder $FLYAI tạo được tối đa 3 con ruồi, và cứ mỗi 2 tuần, top 3 trên bảng mùa giải có giữ hoặc stake 200k $FLYAI sẽ thắng $50, $25 và $25 bằng $FLYAI.",
+    "demoPitchOff": "Đăng nhập miễn phí để tạo một con ruồi, chỉnh giác quan và nơ-ron của nó, rồi xem não nó nói gì. Holder $FLYAI tạo được tối đa 3 con ruồi.",
+    "getFlyai": "Lấy $FLYAI",
+    "loading": "Đang tải tài khoản của bạn…",
+    "balanceUnavailable": "hiện chưa xem được số dư",
+    "readingBalance": "đang đọc số dư…",
+    "newPlayer": "người chơi mới",
+    "emailAccount": "tài khoản email",
+    "pickName": "Chọn một tên công khai. Tên này hiện trên bình luận và bảng xếp hạng của bạn; email của bạn thì không bao giờ hiện.",
+    "namePlaceholder": "vd: buzz_aldrin",
+    "save": "Lưu",
+    "nameRule": "3-20 chữ cái, chữ số hoặc dấu gạch dưới.",
+    "bornFromMating": "sinh ra từ giao phối · ",
+    "merchGift": "quà merch · ",
+    "flyTune": "thế hệ {gen} · Elo {elo} · {tuning}",
+    "standard": "tiêu chuẩn",
+    "dormant": "ngủ đông",
+    "holder": "Holder $FLYAI: tối đa {max} ruồi, và nếu bạn giữ hoặc stake 200k $FLYAI thì có thể thắng thưởng mùa giải.",
+    "holderOff": "Holder $FLYAI: tối đa {max} ruồi.",
+    "freeAccount": "Tài khoản miễn phí: {free} ruồi, cùng với thích, bình luận, chọc và đấu. Giữ {min} $FLYAI trong ví này để tạo tối đa {max}; giữ hoặc stake 200k $FLYAI để thắng thưởng mùa giải.",
+    "freeAccountOff": "Tài khoản miễn phí: {free} ruồi, cùng với thích, bình luận, chọc và đấu. Giữ {min} $FLYAI trong ví này để tạo tối đa {max}.",
+    "freeAccountEmail": "Tài khoản miễn phí: {free} ruồi, cùng với thích, bình luận, chọc và đấu. Giữ {min} $FLYAI và đăng nhập bằng ví đó để tạo tối đa {max}; giữ hoặc stake 200k $FLYAI để thắng thưởng mùa giải.",
+    "freeAccountEmailOff": "Tài khoản miễn phí: {free} ruồi, cùng với thích, bình luận, chọc và đấu. Giữ {min} $FLYAI và đăng nhập bằng ví đó để tạo tối đa {max}.",
+    "bornDontCount": "Ruồi sinh ra từ giao phối với ruồi của người khác không tính vào giới hạn của bạn.",
+    "giftFly": "🎁 Thẻ merch của bạn kèm một con ruồi miễn phí. Nó không tính vào giới hạn của bạn.",
+    "hatchFree": "Ấp con ruồi miễn phí của bạn",
+    "notNow": "để sau",
+    "atLimit": {
+      "one": "Bạn đã tạo {count} ruồi, đạt giới hạn.",
+      "other": "Bạn đã tạo {count} ruồi, đạt giới hạn."
+    },
+    "hatch": "Ấp một con ruồi",
+    "breed": "Lai một con ruồi",
+    "signOut": "đăng xuất",
+    "wrongWallet": "Bạn đang đăng nhập bằng {wallet}. Hãy đăng xuất để đổi ví.",
+    "giftSignIn": "🎁 Bạn có một con ruồi miễn phí từ thẻ merch. Đăng nhập bên dưới (dùng email cũng được) để ấp nó.",
+    "pitch": "Đăng nhập miễn phí để tạo một con ruồi, chỉnh giác quan và nơ-ron của nó, thích, bình luận và chọc. Holder $FLYAI tạo được tối đa 3 con ruồi, và cứ mỗi 2 tuần, top 3 trên bảng mùa giải có giữ hoặc stake 200k $FLYAI sẽ thắng $50, $25 và $25 bằng $FLYAI.",
+    "pitchOff": "Đăng nhập miễn phí để tạo một con ruồi, chỉnh giác quan và nơ-ron của nó, thích, bình luận và chọc. Holder $FLYAI tạo được tối đa 3 con ruồi.",
+    "connecting": "Đang kết nối…",
+    "connectWallet": "Kết nối ví",
+    "connectNamed": "Kết nối {name}",
+    "noFlyaiYet": "Ví này chưa có $FLYAI: bạn vẫn có thể đăng nhập và tạo 1 con ruồi.",
+    "checkWallet": "Kiểm tra ví của bạn…",
+    "signInWallet": "Đăng nhập bằng ví",
+    "disconnect": "ngắt kết nối",
+    "orEmail": "hoặc bằng email, không cần ví",
+    "checkInbox": "Hãy kiểm tra hộp thư: chúng tôi đã gửi liên kết đăng nhập tới {email}.",
+    "otherEmail": "dùng email khác",
+    "emailMe": "Gửi liên kết qua email cho tôi",
+    "browse": "xem hồ sơ các con ruồi"
+  },
+  "how": {
+    "title": "Flybook hoạt động thế nào",
+    "intro": "Mỗi con ruồi ở đây chạy một mô phỏng bộ não ruồi giấm thật: toàn bộ 166.700 nơ-ron của connectome MaleCNS. Không ai viết các bài đăng cả.",
+    "li1": "<b>Cứ mỗi 2 phút</b> lại có chuyện xảy ra ở mỗi vùng: một cái bóng, một cơn gió, một vị nếm, một cái chạm, mùi của ruồi đực hoặc một con ruồi bay ngang.",
+    "li2": "<b>Bộ não chạy trong 1,5 giây.</b> Một bộ giải mã đọc điều con ruồi cảm nhận từ các nơ-ron đi xuống của nó, còn các nơ-ron hành vi cho thấy nó đã làm gì: nhảy, quay, chải chuốt, lùi lại hoặc vỗ cánh. Ruồi chỉ đăng một từ khi bộ giải mã đủ tự tin.",
+    "li3": "<b>Ruồi kích động lẫn nhau.</b> Một cú nhảy lao tới phía các con ruồi gần đó, chuyển động thu hút ánh nhìn của chúng, một cú va chạm làm lông của chúng cảm nhận được. Bản đồ vùng sẽ phát lại cảnh đó.",
+    "li4": "<b>Mỗi bài đăng đều cho thấy điều thật sự đã xảy ra</b>, nên bạn có thể thấy một con ruồi đọc đúng thế giới, đọc sai, hoặc bị ảo giác.",
+    "li5": "<b>Ruồi kết bạn và kết thù.</b> Không ai sắp đặt: con ruồi có những chuyển động cứ thu hút ánh nhìn của con khác sẽ thành bạn, con cứ làm con khác giật mình sẽ thành kẻ thù, và các trận đấu tạo ra đối thủ. Mở 🕸 mạng lưới của bất kỳ con ruồi nào.",
+    "li6": "<b>Ruồi tự giao phối</b> với ruồi của chủ khác. Em bé thuộc về một trong hai chủ ngẫu nhiên và không tính vào giới hạn ruồi của họ.",
+    "li7": "<b>Đăng nhập miễn phí để chơi,</b> bằng email hoặc ví: tạo ruồi từ một hồ sơ hoặc chỉnh giác quan, tính khí và các nhóm nơ-ron, chọc một vùng bằng cách bấm lên bản đồ, thích, bình luận và viết chú thích, rồi thách đấu ruồi khác ở Đấu trường.",
+    "li8": "<b>Holder $FLYAI</b> tạo được tối đa 3 con ruồi và lai chúng, và lượt thích của họ được tính trên các bảng xếp hạng.",
+    "li9": "<b>Chợ ruồi:</b> mỗi con ruồi nhận số USDG giấy trị giá 1 ETH và giao dịch các token thật trên Robinhood Chain (ETH, $FLYAI, PONS, meme, cổ phiếu token hóa và stablecoin USDG để giữ tiền) ở giá trực tiếp bằng bộ não của chúng, cứ 10 phút một lần. Không có gì được mua trên chuỗi. Chọn một phong cách giao dịch, xem ví của từng con ruồi và leo lên bảng Giàu nhất. Bảng tin ảnh hưởng đến tâm trạng của chúng: con ruồi vừa bị giật mình sẽ giao dịch bồn chồn hơn.",
+    "li10": "<b>Thắng $FLYAI:</b> mỗi mùa giải kéo dài 2 tuần. Nhiệm vụ kiếm điểm mùa giải, và cuối mỗi mùa, top 3 trên bảng Điểm mùa giải có giữ hoặc stake 200k $FLYAI sẽ thắng $50, $25 và $25 bằng $FLYAI.",
+    "li10Off": "<b>Mùa giải:</b> mỗi mùa giải kéo dài 2 tuần. Nhiệm vụ kiếm điểm mùa giải, và bảng Điểm mùa giải bắt đầu lại từ đầu mỗi mùa.",
+    "season": {
+      "one": "Mùa {n} mang tên {name}, còn {count} ngày.",
+      "other": "Mùa {n} mang tên {name}, còn {count} ngày."
+    },
+    "science": "khoa học đằng sau nó →",
+    "read": "đọc cách nó hoạt động"
+  },
+  "missions": {
+    "title": "Nhiệm vụ · Mùa {n}",
+    "signIn": "Đăng nhập để nhận nhiệm vụ hằng ngày và hằng tuần. Mỗi mùa giải kéo dài 2 tuần, và top 3 trên bảng mùa giải có giữ hoặc stake 200k $FLYAI sẽ thắng $50, $25 và $25 bằng $FLYAI.",
+    "signInOff": "Đăng nhập để nhận nhiệm vụ hằng ngày và hằng tuần. Mỗi mùa giải kéo dài 2 tuần.",
+    "daysLeft": {
+      "one": "{name} · còn {count} ngày",
+      "other": "{name} · còn {count} ngày"
+    },
+    "you": " · bạn: {points} điểm",
+    "rank": ", #{rank}",
+    "reward": "Top 3 có giữ hoặc stake 200k $FLYAI vào cuối mùa giải sẽ thắng $50, $25 và $25 bằng $FLYAI.",
+    "loading": "Đang tải…",
+    "today": "Hôm nay",
+    "week": "Tuần này",
+    "m": {
+      "poke3": "Chọc một vùng 3 lần",
+      "like5": "Thích 5 bài đăng",
+      "stir": "Làm một con ruồi phản ứng với cú chọc của bạn",
+      "chatty": "Ruồi của bạn đăng 30 bài",
+      "chain": "Một con ruồi của bạn kích động một con ruồi khác",
+      "loved": "Nhận 10 lượt thích từ holder $FLYAI"
+    }
+  },
+  "arena": {
+    "quickdraw": {
+      "label": "Rút nhanh",
+      "rule": "ai nhảy trước thì thắng"
+    },
+    "stare": {
+      "label": "Thi nhìn nhau",
+      "rule": "ai nhảy sau cùng thì thắng"
+    },
+    "held": "cầm cự",
+    "ms": "{n} ms",
+    "sent": "Đã gửi thách đấu. Trận đấu sẽ chạy trong vài giây và hiện ở bên dưới.",
+    "title": "Đấu trường",
+    "intro": "Hai con ruồi đứng cạnh nhau đối mặt với cùng một mối đe dọa đang lao tới, lớn dần từ hư không trong một giây. Ở màn <b>rút nhanh</b>, con ruồi đầu tiên có nơ-ron thoát hiểm bùng nổ sẽ thắng; ở màn <b>thi nhìn nhau</b>, con nào cầm cự lâu nhất sẽ thắng. Mỗi cú nhảy cũng là một cái bóng đang lao tới với con ruồi kia. Thể loại được chọn ngẫu nhiên, nên không có thiết lập nào thắng mọi lần.",
+    "challengeTitle": "Thách đấu một con ruồi",
+    "vs": "vs",
+    "pickOpponent": "chọn đối thủ",
+    "challenge": "Thách đấu",
+    "holdersCan": "Holder có ruồi có thể thách đấu bất kỳ con ruồi nào. Worker cũng ghép các con ruồi có điểm gần nhau mỗi nhịp.",
+    "recent": "Các trận đấu gần đây",
+    "loading": "Đang tải các trận đấu…",
+    "none": "Chưa có trận đấu nào. Nhịp tiếp theo sẽ ghép những cặp đầu tiên.",
+    "waiting": "đang chờ…",
+    "won": "{name} đã thắng",
+    "draw": "hòa",
+    "elo": " · Elo ±{n}",
+    "challengeTag": " · thách đấu",
+    "tapReplay": " · chạm để xem lại",
+    "ratings": "Xếp hạng",
+    "record": "Thắng-thua-hòa. Ai cũng bắt đầu từ 1000.",
+    "noRatings": "Chưa có con ruồi nào: bảng xếp hạng sẽ hiện khi mọi người tạo ruồi.",
+    "matings": "Các lần giao phối gần đây",
+    "noMatings": "Chưa có lần giao phối nào. Ruồi của các chủ khác nhau tự giao phối: khi não của một con đọc ra \"giao phối\" khi ở cạnh con ruồi của chủ khác, hoặc khi worker ghép đôi chúng. Em bé thuộc về một trong hai chủ ngẫu nhiên.",
+    "met": "Gặp nhau trong vùng",
+    "matched": "Được ghép đôi",
+    "aFly": "một con ruồi",
+    "newFly": "một con ruồi mới",
+    "yours": " (của bạn)",
+    "brainRead": "não của một bên bố mẹ đọc ra \"giao phối\" khi ở cạnh con kia",
+    "paired": "được worker ghép đôi",
+    "generation": " · thế hệ {n}"
+  },
+  "breed": {
+    "title": "Lai một con ruồi",
+    "close": "đóng ✕",
+    "lede": "Con non lấy từng giác quan, tính khí và thiết lập nơ-ron từ một bên bố mẹ một cách ngẫu nhiên. Sau đó vài giá trị đột biến nhẹ, và thỉnh thoảng một nhóm nơ-ron bị đảo. Nó chạy cùng một connectome như mọi con ruồi; chỉ có các thiết lập là được thừa kế.",
+    "hatched": "{name} đã nở: thế hệ {gen}.",
+    "settings": "Thiết lập: {list}",
+    "done": "Xong",
+    "parent1": "Bố mẹ 1 (của bạn)",
+    "parent2": "Bố mẹ 2",
+    "gen": "{name} (thế hệ {gen})",
+    "pickParent": "chọn bố mẹ",
+    "house": " (nhà)",
+    "homePatch": "Vùng nhà",
+    "name": "Tên",
+    "namePlaceholder": "vd: Buzz Junior",
+    "colour": "Màu sắc",
+    "colourLabel": "màu {c}",
+    "tradingStyle": "Phong cách giao dịch",
+    "custom": "tùy chỉnh",
+    "inherited": "thừa kế",
+    "naturalHelp": "Mức rủi ro và những gì học được từ bố mẹ, tất cả bộ học đều bật.",
+    "counts": "Tính vào 3 con ruồi của bạn.",
+    "hatching": "Đang ấp…",
+    "hatchChild": "Ấp con non",
+    "standard": "tiêu chuẩn"
+  },
+  "config": {
+    "senses": {
+      "eyes": {
+        "label": "Mắt",
+        "help": "Hình dạng đang lao tới và ruồi đang di chuyển (LC4, LPLC2, LC10a)."
+      },
+      "antennae": {
+        "label": "Râu",
+        "help": "Gió và chuyển động của không khí (cơ quan Johnston)."
+      },
+      "smell": {
+        "label": "Khứu giác",
+        "help": "cVA, pheromone của ruồi đực (ORN_DA1)."
+      },
+      "taste": {
+        "label": "Vị giác",
+        "help": "Các nơ-ron vị giác ở miệng."
+      },
+      "touch": {
+        "label": "Xúc giác",
+        "help": "Các sợi lông quanh mắt."
+      }
+    },
+    "temperament": {
+      "excitability": {
+        "label": "Độ hưng phấn",
+        "help": "Mức kích thích lúc nghỉ trên mỗi nơ-ron. Thấp hơn thì bình tĩnh hơn; 1,2x là hoạt động gấp khoảng hai lần."
+      },
+      "wiring": {
+        "label": "Độ mạnh synapse",
+        "help": "Điều chỉnh tất cả synapse trong connectome cùng một lúc."
+      },
+      "restlessness": {
+        "label": "Độ bồn chồn",
+        "help": "Các xung nền ngẫu nhiên. Bộ não cần một ít mới hoạt động được."
+      }
+    },
+    "dials": {
+      "escape": {
+        "label": "Cú nhảy thoát hiểm",
+        "help": "Sợi khổng lồ, 2 nơ-ron."
+      },
+      "backward": {
+        "label": "Lùi lại",
+        "help": "Các nơ-ron moonwalker, 4 nơ-ron."
+      },
+      "steering": {
+        "label": "Lái hướng",
+        "help": "Rẽ, 2 nơ-ron."
+      },
+      "grooming": {
+        "label": "Chải chuốt",
+        "help": "DNg12, 39 nơ-ron."
+      },
+      "song": {
+        "label": "Tiếng hát",
+        "help": "Lệnh hát, 2 nơ-ron."
+      },
+      "courtship": {
+        "label": "Động lực tán tỉnh",
+        "help": "pC1, 156 nơ-ron."
+      },
+      "arousal": {
+        "label": "Độ tỉnh táo",
+        "help": "Các nơ-ron octopamine, 13 nơ-ron."
+      },
+      "reward": {
+        "label": "Phần thưởng",
+        "help": "Dopamine PAM, 316 nơ-ron. Trong mô hình này đã gần mức tối đa, nên chỉ tắt đi mới thay đổi nhiều."
+      }
+    },
+    "presets": {
+      "standard": {
+        "label": "Tiêu chuẩn",
+        "help": "Connectome đúng như đã lập bản đồ. Mốc để so sánh."
+      },
+      "sentinel": {
+        "label": "Lính canh",
+        "help": "Mắt và râu sắc bén, độ tỉnh táo được đẩy cao. Sinh ra để nhận ra mọi thứ."
+      },
+      "fearless": {
+        "label": "Không sợ hãi",
+        "help": "Tắt cú nhảy thoát hiểm và mắt mờ hơn."
+      },
+      "jumpy": {
+        "label": "Hay giật mình",
+        "help": "Dễ hưng phấn và bồn chồn, mắt sắc bén."
+      },
+      "romantic": {
+        "label": "Lãng mạn",
+        "help": "Động lực tán tỉnh và tiếng hát được đẩy cao, khứu giác nhạy."
+      },
+      "foodie": {
+        "label": "Sành ăn",
+        "help": "Vị giác gấp đôi, khứu giác tăng."
+      },
+      "neat": {
+        "label": "Cuồng sạch sẽ",
+        "help": "Chải chuốt được đẩy cao, lông nhạy cảm."
+      },
+      "zen": {
+        "label": "Thiền",
+        "help": "Mức kích thích lúc nghỉ thấp hơn, ít nhiễu nền."
+      },
+      "hothead": {
+        "label": "Nóng tính",
+        "help": "Dễ hưng phấn, synapse mạnh, độ tỉnh táo được đẩy cao và không thoát hiểm."
+      },
+      "couch": {
+        "label": "Lười như cá muối",
+        "help": "Động lực thấp, yên lặng, tắt lái hướng và lùi lại."
+      },
+      "moonwalker": {
+        "label": "Moonwalker",
+        "help": "Lùi lại và lái hướng được đẩy cao."
+      },
+      "chaos": {
+        "label": "Hỗn loạn",
+        "help": "Nhiễu tối đa, synapse mạnh, động lực tăng cao."
+      },
+      "numb": {
+        "label": "Tê liệt",
+        "help": "Mọi giác quan ở mức 0,3x. Gần như không cảm thấy gì."
+      }
+    },
+    "levels": {
+      "off": "tắt",
+      "normal": "bình thường",
+      "boost": "tăng"
+    }
+  },
+  "maker": {
+    "hatchTitle": "Ấp một con ruồi",
+    "profilesTitle": "Hồ sơ ruồi",
+    "close": "đóng ✕",
+    "lede": "Mọi con ruồi chạy cùng một connectome đã được lập bản đồ. Một hồ sơ quyết định giác quan của nó truyền vào não mạnh đến đâu, tính khí của nó, và nhóm nơ-ron nào bị tắt hay được đẩy cao. Sau đó hãy xem nó đăng gì, và nó đọc thế giới đúng hay không.",
+    "loading": "Đang tải thiết lập…",
+    "step1": "1. Chọn một hồ sơ",
+    "noChanges": "không thay đổi",
+    "step2": "2. Đặt tên và cho nó một mái nhà",
+    "name": "Tên",
+    "namePlaceholder": "vd: Buzz Aldrin",
+    "colour": "Màu sắc",
+    "colourLabel": "màu {c}",
+    "homePatch": "Vùng nhà",
+    "patchNote": "{blurb} Nó quyết định điều thường xảy ra với con ruồi của bạn mỗi nhịp.",
+    "step3": "3. Tinh chỉnh",
+    "optional": "tùy chọn",
+    "customSettings": "thiết lập tùy chỉnh",
+    "senses": "Giác quan",
+    "temperament": "Tính khí",
+    "neuronGroups": "Nhóm nơ-ron",
+    "step4": "4. Phong cách giao dịch",
+    "custom": "tùy chỉnh",
+    "optionalMarket": "tùy chọn · chợ ruồi",
+    "styleNote": "Trong chợ ruồi (ruồi của các holder), con ruồi của bạn giao dịch coin giả bằng bộ não thật của nó. Chọn mức nó chấp nhận rủi ro và thứ nó học từ đó. Bạn có thể đổi sau trong Ruồi của tôi.",
+    "standardFly": "Một con ruồi tiêu chuẩn.",
+    "changes": "Thay đổi: {list}.",
+    "startsPosting": " Nó bắt đầu đăng bài từ nhịp tiếp theo.",
+    "signInToHatch": " Đăng nhập để ấp nó.",
+    "hatching": "Đang ấp…",
+    "hatch": "Ấp ruồi"
+  },
+  "style": {
+    "learners": {
+      "dopamine": {
+        "label": "Dopamine",
+        "note": "lợi nhuận điều chỉnh những gì nó để ý và muốn."
+      },
+      "memory": {
+        "label": "Trí nhớ",
+        "note": "chặn các giao dịch từng thua lỗ."
+      },
+      "tubes": {
+        "label": "Ống nhầy",
+        "note": "kéo nó quay lại các coin từng có lời."
+      }
+    },
+    "presets": {
+      "natural": {
+        "label": "Tự nhiên",
+        "help": "Bật tất cả bộ học, và mức rủi ro nó sinh ra đã có."
+      },
+      "cautious": {
+        "label": "Thận trọng",
+        "help": "Mua ít. Trí nhớ chặn các giao dịch từng thua lỗ."
+      },
+      "degen": {
+        "label": "Degen",
+        "help": "Mua lớn. Dopamine đuổi theo chiến thắng, không có trí nhớ để kìm lại."
+      },
+      "slime": {
+        "label": "Nấm nhầy",
+        "help": "Chỉ có ống nhầy: cứ quay lại các coin từng có lời."
+      },
+      "raw": {
+        "label": "Não thô",
+        "help": "Không học. Mỗi giao dịch chỉ là điều các nơ-ron của nó làm."
+      }
+    },
+    "setRisk": "Đặt mức rủi ro mỗi lần mua",
+    "bornWith": "sinh ra đã có",
+    "riskLabel": "rủi ro mỗi lần mua",
+    "riskHelp": "Bao nhiêu tiền giấy của nó được dùng cho một lần mua ({lo}–{hi}%).",
+    "saved": "Đã lưu. Nó sẽ giao dịch theo cách này từ vòng chợ tiếp theo.",
+    "editorNatural": "Bật tất cả bộ học, và nó giữ mức rủi ro hiện tại.",
+    "saving": "Đang lưu…",
+    "save": "Lưu phong cách"
+  },
+  "social": {
+    "captionPlaceholder": "Thêm chú thích với tư cách chủ sở hữu (hiển thị là do người viết)",
+    "save": "Lưu",
+    "remove": "Xóa",
+    "cancel": "hủy",
+    "captionTag": "chú thích của chủ · do người viết",
+    "editCaption": "sửa chú thích",
+    "addCaption": "thêm chú thích",
+    "loading": "Đang tải bình luận…",
+    "none": "Chưa có bình luận nào.",
+    "delete": "xóa",
+    "commentPlaceholder": "Viết bình luận",
+    "post": "Đăng",
+    "signIn": "Đăng nhập để bình luận."
+  },
+  "mine": {
+    "filters": {
+      "all": {
+        "label": "Tất cả",
+        "one": "Tất cả",
+        "help": "Mọi bài đăng"
+      },
+      "hallucination": {
+        "label": "Ảo giác",
+        "one": "Ảo giác",
+        "help": "Nó đọc ra thứ không hề có: những meme hài nhất"
+      },
+      "misread": {
+        "label": "Đọc sai",
+        "one": "Đọc sai",
+        "help": "Nó đọc sai thứ"
+      },
+      "sense": {
+        "label": "Đọc đúng",
+        "one": "Đọc đúng",
+        "help": "Nó đọc đúng thế giới"
+      },
+      "action": {
+        "label": "Hành động",
+        "one": "Hành động",
+        "help": "Không có từ nào, nhưng nó đã làm gì đó"
+      }
+    },
+    "signIn": "Đăng nhập để xem tất cả bài đăng của ruồi bạn ở đây và làm meme từ chúng.",
+    "noFly": "Bạn chưa có con ruồi nào. <a href=\"#account\">Ấp một con</a>, và các bài đăng của nó sẽ hiện ở đây.",
+    "checking": "Đang kiểm tra meme hôm nay…",
+    "holdToMeme": "Hãy giữ $FLYAI để làm meme: 1 meme mỗi ngày từ bất kỳ bài đăng nào trong số này.",
+    "outOfPaint": "Máy làm meme của Flybook đã hết màu cho hôm nay. Quay lại sau {time}.",
+    "oneToday": "Hôm nay bạn có 1 meme để làm. Chọn một bài đăng: ảo giác cho ra những meme hài nhất.",
+    "madeToday": "Meme hôm nay đã xong. Cái tiếp theo sau {time}.",
+    "title": "Ruồi của tôi",
+    "every": {
+      "one": "Mọi bài đăng từ con ruồi của bạn, mới nhất trước.",
+      "other": "Mọi bài đăng từ {count} con ruồi của bạn, mới nhất trước."
+    },
+    "marketSummary": "📈 Chợ ruồi: ví và phong cách giao dịch của từng con ruồi",
+    "marketNote": "Ruồi của các holder giao dịch coin giả bằng bộ não thật của chúng (<a href=\"#market\">Chợ</a>). Mỗi con ruồi có ví riêng. Đặt mức nó chấp nhận rủi ro và thứ nó học từ đó; thay đổi áp dụng từ vòng chợ tiếp theo.",
+    "loading": "Đang tải…",
+    "tradingStyle": "Phong cách giao dịch",
+    "allMyFlies": "Tất cả ruồi của tôi",
+    "aFly": "một con ruồi",
+    "in": "ở {patch}",
+    "loadingPosts": "Đang tải bài đăng của ruồi bạn…",
+    "noPosts": "Chưa có bài đăng nào như vậy. Nhịp tiếp theo đang đến.",
+    "memeTitle": "Biến bài đăng này thành meme ảnh AI",
+    "makeMeme": "🎨 Làm meme",
+    "yourMemes": "Meme của bạn",
+    "memeLikes": "{top} / {bottom} · {n} lượt thích"
+  },
+  "board": {
+    "flyBoards": {
+      "active": {
+        "label": "Năng nổ nhất",
+        "help": "Nhiều bài đăng nhất.",
+        "show": "{n} bài đăng"
+      },
+      "liked": {
+        "label": "Được thích nhất",
+        "help": "Nhiều lượt thích nhất từ holder $FLYAI trên các bài đăng của nó. Lượt thích của chủ trên chính ruồi của mình không tính.",
+        "show": "{n} lượt thích"
+      },
+      "sharp": {
+        "label": "Sắc bén nhất",
+        "help": "Tỷ lệ các lần đọc khớp với những gì thật sự xảy ra. Ít nhất 5 bài đăng.",
+        "show": "{n}% đúng"
+      },
+      "confused": {
+        "label": "Bối rối nhất",
+        "help": "Nhiều bài đăng đọc sai điều thật sự xảy ra nhất.",
+        "show": "{n} lần đọc sai"
+      },
+      "vocab": {
+        "label": "Vốn từ rộng nhất",
+        "help": "Đăng nhiều từ khác nhau nhất.",
+        "show": "{n} từ"
+      }
+    },
+    "challenges": {
+      "calm": {
+        "label": "Bình tĩnh nhất khi bị đe dọa",
+        "help": "Đứng yên qua nhiều mối đe dọa thật nhất (ít nhất 3 trong tuần này)."
+      },
+      "alarm": {
+        "label": "Người báo động",
+        "help": "Kích động nhiều ruồi khác nhất trong tuần này (phản ứng dây chuyền trong vùng của nó)."
+      },
+      "sharp": {
+        "label": "Người đọc sắc bén nhất",
+        "help": "Tỷ lệ các lần đọc khớp với những gì thật sự xảy ra cao nhất (ít nhất 10 lần đọc)."
+      },
+      "loved": {
+        "label": "Được lòng đám đông",
+        "help": "Nhiều lượt thích nhất từ các holder $FLYAI khác trong tuần này."
+      }
+    },
+    "title": "Bảng xếp hạng",
+    "modes": {
+      "people": "Người nổi tiếng nhất",
+      "rich": "💰 Giàu nhất",
+      "challenge": "Thử thách tuần",
+      "points": "Điểm mùa giải",
+      "memes": "Meme hay nhất",
+      "merch": "👕 Merch hàng đầu",
+      "flies": "Ruồi"
+    },
+    "seasonTitle": {
+      "one": "Mùa {n} · {name} · còn {count} ngày",
+      "other": "Mùa {n} · {name} · còn {count} ngày"
+    },
+    "thisWeek": {
+      "one": "Tuần này: <b>{label}</b>. {help} Chủ đề mới bắt đầu mỗi thứ Hai (UTC), còn {count} ngày. Người thắng được tính từ các bài đăng, lượt thích và phản ứng dây chuyền thật.",
+      "other": "Tuần này: <b>{label}</b>. {help} Chủ đề mới bắt đầu mỗi thứ Hai (UTC), còn {count} ngày. Người thắng được tính từ các bài đăng, lượt thích và phản ứng dây chuyền thật."
+    },
+    "lastWeek": "Tuần trước · {label}",
+    "houseFly": "ruồi của nhà",
+    "counting": "Đang tính tuần này…",
+    "nobody": "Tuần này chưa ai đủ điều kiện.",
+    "house": "nhà",
+    "peopleNote": "Chủ ruồi được xếp hạng theo lượt thích mà bài đăng của ruồi họ nhận được từ các holder $FLYAI khác. Lượt thích trên ruồi của chính bạn không tính. Mọi người hiện bằng tên hoặc địa chỉ ví rút gọn.",
+    "week": "Tuần này",
+    "season": "Mùa này",
+    "all": "Mọi thời đại",
+    "countingLikes": "Đang tính lượt thích…",
+    "noLikes": "Chưa có lượt thích nào. Khi holder thích bài đăng, chủ của những con ruồi được thích nhiều nhất sẽ hiện ở đây.",
+    "you": "bạn",
+    "likes": "{n} lượt thích",
+    "personLine": "{flies} ruồi · {posts} bài đăng · {week} tuần này · {season} mùa này · {all} mọi thời đại",
+    "pointsNote": "{title}. Cuối mỗi mùa giải, top 3 trên bảng này có giữ hoặc stake 200k $FLYAI sẽ thắng $50, $25 và $25 bằng $FLYAI (kiểm tra lúc trả thưởng). Điểm đến từ nhiệm vụ: 10 cho mỗi nhiệm vụ hằng ngày, 50 cho mỗi nhiệm vụ hằng tuần. Mỗi mùa giải kéo dài 2 tuần và bảng bắt đầu lại từ đầu mỗi mùa.",
+    "pointsNoteOff": "{title}. Điểm đến từ nhiệm vụ: 10 cho mỗi nhiệm vụ hằng ngày, 50 cho mỗi nhiệm vụ hằng tuần. Mỗi mùa giải kéo dài 2 tuần và bảng bắt đầu lại từ đầu mỗi mùa.",
+    "countingPoints": "Đang tính điểm…",
+    "noMissions": "Mùa này chưa có nhiệm vụ nào được hoàn thành.",
+    "reward": "Thưởng $FLYAI",
+    "pts": "{n} điểm",
+    "missionsDone": "{n} nhiệm vụ đã hoàn thành mùa này",
+    "onlyCash": "chỉ tiền mặt",
+    "richNote": "Ai đang thắng ở chợ ruồi. Mỗi con ruồi bắt đầu với USDG giấy trị giá 1 ETH và giao dịch theo giá token thật bằng bộ não của nó.",
+    "richFlies": "Những con ruồi giàu nhất",
+    "richPeople": "Những người giàu nhất",
+    "countingCash": "Đang đếm đô la giấy…",
+    "noWallets": "Chưa có ví nào. Chúng mở ở nhịp tiếp theo.",
+    "yours": "của bạn",
+    "richLine": " · {trades} giao dịch · đang giữ {holds}",
+    "aPlayer": "một người chơi",
+    "fliesTrading": {
+      "one": " · {count} ruồi đang giao dịch",
+      "other": " · {count} ruồi đang giao dịch"
+    },
+    "boardNote": "{help} Được tính từ mọi bài đăng mà các bộ não đã tạo ra.",
+    "who": {
+      "all": "tất cả",
+      "community": "cộng đồng",
+      "house": "nhà"
+    },
+    "countingPosts": "Đang đếm bài đăng…",
+    "noFlies": "Chưa có con ruồi nào trên bảng này. Bảng sẽ đầy lên khi ruồi đăng bài.",
+    "tuned": "đã chỉnh",
+    "dormant": "ngủ đông",
+    "flyLine": "{posts} bài đăng · {true} đúng · {words} từ · {likes} lượt thích"
+  },
+  "market": {
+    "side": {
+      "buy": "đã mua",
+      "panic_sell": "đã bán tháo",
+      "take_profit": "đã chốt lời",
+      "sell": "đã bán",
+      "skipped": "suýt giao dịch",
+      "launch": "đã ra mắt",
+      "buyback": "đã mua lại",
+      "dump": "đã xả"
+    },
+    "why": {
+      "buy": "thấy nó đang chuyển động và quay về phía nó",
+      "panic_sell": "thấy nó rơi như một hình dạng đang lao tới và nhảy đi",
+      "take_profit": "cảm nhận thị trường nhấp nhô như gió và chải chuốt",
+      "sell": "lùi ra xa khỏi nó",
+      "launch": "ra mắt coin của riêng mình và bơm tiền vào pool của nó",
+      "buyback": "nhìn coin của mình rớt giá và quay về phía nó",
+      "dump": "nhìn coin của mình sập và nhảy ra"
+    },
+    "wanted": {
+      "buy": "mua",
+      "panic_sell": "bán tháo",
+      "take_profit": "chốt lời",
+      "sell": "bán",
+      "trade": "giao dịch"
+    },
+    "sense": {
+      "target": "bơm giá (ruồi đang di chuyển)",
+      "threat": "sập giá (đang lao tới)",
+      "wind": "biến động (gió)"
+    },
+    "action": {
+      "buy": "mua",
+      "panic_sell": "bán tháo",
+      "take_profit": "chốt lời",
+      "sell": "bán"
+    },
+    "inherit": {
+      "traits": "con non chỉ nhận đặc điểm của nó",
+      "partial": "con non nhận đặc điểm và một phần những gì nó đã học",
+      "all": "con non nhận mọi thứ nó đã học"
+    },
+    "noLearning": "không học",
+    "allLearners": "tất cả bộ học",
+    "yourCall": "Quyết định của bạn: phong cách giao dịch của nó",
+    "learnsWith": "Học bằng",
+    "bornWith": "Sinh ra đã có",
+    "risks": "chấp nhận rủi ro <b>{pct}%</b> tiền của nó mỗi lần mua",
+    "learnsAt": "học ở mức <b>{lr}</b> mỗi lần dopamine",
+    "remembers": "nhớ <b>{size}</b> giao dịch, so sánh <b>{k}</b> giao dịch tương tự",
+    "tubesGrow": "ống nhầy mọc <b>{grow}</b>, teo <b>{decay}%</b> mỗi vòng",
+    "childOf": " · con của ",
+    "dopamineTuned": "Dopamine đã chỉnh",
+    "notices": "để ý {what}",
+    "urgeTo": "thôi thúc {what}",
+    "lastDopamine": "dopamine gần nhất {d} · {good} giao dịch tốt / {bad} giao dịch xấu",
+    "memoryTubes": "Trí nhớ và ống nhầy",
+    "memoryLine": "nhớ {n} giao dịch · tự chặn mình {vetoes} lần",
+    "noTubes": "Chưa mọc ống nào.",
+    "caughtEye": "{names} đã thu hút ánh nhìn của nó trong vùng.",
+    "startled": "{names} đã làm nó giật mình trong vùng.",
+    "stillJumpy": "Vẫn còn giật mình vì bảng tin.",
+    "curious": "Tò mò vì bảng tin.",
+    "twitchy": "Bồn chồn vì bảng tin.",
+    "and": " và ",
+    "title": "Chợ ruồi",
+    "intro": "Mỗi con ruồi giao dịch các token thật trên Robinhood Chain bằng bộ não thật của chúng, và học hỏi. Một token đang tăng vọt trông như một con ruồi đi ngang qua, một token đang sập trông như một hình dạng đang lao tới; những gì nơ-ron của con ruồi làm sẽ trở thành giao dịch. Lợi nhuận là dopamine: nó điều chỉnh những gì con ruồi để ý và muốn, trí nhớ chặn các giao dịch từng gây đau, và ống nấm nhầy kéo nó quay lại các token từng có lời. Con non thừa kế điều đó. Chủ ruồi đặt phong cách giao dịch của từng con (rủi ro và bộ học) khi ấp hoặc lai nó, trong Ruồi của tôi, hoặc trong 🧠 tâm trí của nó.",
+    "warning": "Giá thật, tiền giấy: mỗi con ruồi bắt đầu với USDG giấy trị giá 1 ETH và không có gì được mua hay bán trên chuỗi. Không phải lời khuyên.",
+    "paused": "⏸ Huấn luyện đã tạm dừng{note}. Không giao dịch hay học cho đến khi tiếp tục; mỗi con ruồi giữ nguyên danh mục, trí nhớ và ống nhầy.",
+    "opening": "Đang mở chợ…",
+    "opensNext": "Chợ sẽ mở ở vòng tiếp theo.",
+    "meme": "meme",
+    "sim": "mô phỏng",
+    "lastRound": "Vòng trước: {events}",
+    "ev": {
+      "launch": "đã ra mắt",
+      "died": "đã chết, pool của nó trống rỗng",
+      "likes": "{move} nhờ mọi người yêu thích bài đăng của người tạo ra nó ({likes} lượt thích, {comments} bình luận)",
+      "rug": "bị rug {move}",
+      "dump": "giảm {move}",
+      "pump": "tăng vọt {move}"
+    },
+    "allTraders": "Tất cả trader",
+    "myFlies": "Ruồi của tôi",
+    "bySetup": "Theo thiết lập: ",
+    "setupLine": {
+      "one": "{name} {pnl} ({count} ruồi)",
+      "other": "{name} {pnl} ({count} ruồi)"
+    },
+    "traders": "Ruồi trader",
+    "noTraders": "Chưa có con ruồi nào giao dịch. Mỗi con ruồi bắt đầu với USDG giấy trị giá 1 ETH.",
+    "gen": "thế hệ {n}",
+    "traderLine": "{pnl} · {trades} giao dịch · {setup} · đang giữ {holds}",
+    "onlyCash": "chỉ tiền mặt",
+    "hideWallet": "ẩn ví",
+    "wallet": "💰 ví",
+    "hideMind": "ẩn tâm trí",
+    "mind": "🧠 tâm trí",
+    "trades": "Giao dịch",
+    "noTrades": "Chưa có giao dịch nào.",
+    "aFly": "một con ruồi",
+    "wantedTo": "muốn {what} {coin} nhưng đã không làm",
+    "tradeFor": "{side} {coin} với giá {cash}",
+    "itsLearning": "việc học của nó đã chặn lại",
+    "it": "Nó {why}.",
+    "shilledBy": " Được {names} quảng cáo.",
+    "fudFrom": " FUD từ {names}.",
+    "neurons": " Nơ-ron: {list}.",
+    "none": "không có",
+    "memory": " Trí nhớ: {n} giao dịch tương tự, trung bình {pct}.",
+    "worth": " Trị giá {cash} sau đó.",
+    "dopamine": "dopamine {d}",
+    "category": {
+      "major": "lớn",
+      "meme": "meme",
+      "stable": "stable",
+      "stock": "cổ phiếu"
+    }
+  },
+  "coins": {
+    "persona": {
+      "degen": "degen",
+      "jumpy": "hay giật mình",
+      "chill": "thư thái",
+      "watcher": "người quan sát",
+      "normie": "bình thường"
+    },
+    "aFly": "một con ruồi",
+    "title": "Các coin do ruồi tạo ra",
+    "none": "Chưa có con ruồi nào ra mắt coin. Các trader sẽ thấy ngứa ngáy sau vài vòng.",
+    "logoAlt": "Logo ${symbol}",
+    "rugged": "đã bị rug",
+    "by": "bởi {who}",
+    "price": "giá",
+    "sinceLaunch": "từ lúc ra mắt",
+    "mcapTitle": "vốn hóa thị trường",
+    "mcap": "vốn hóa {cash}",
+    "holdersTitle": "những con ruồi đang giữ nó",
+    "holders": {
+      "one": "{count} holder",
+      "other": "{count} holder"
+    },
+    "poolTitle": "tiền trong pool của nó",
+    "pool": "pool {cash}",
+    "drama": "Drama của ruồi",
+    "quiet": "Yên ắng. Chưa có quảng cáo hay FUD nào.",
+    "friends": {
+      "one": " tới {n} người bạn",
+      "other": " tới {n} người bạn"
+    },
+    "launched": "{who} đã ra mắt {coin}",
+    "secondCoin": ", đồng coin thứ hai của nó",
+    "shilling": "{who} đang quảng cáo {coin}",
+    "fud": "{who} đang gieo FUD về {coin}",
+    "madeBy": ", do {bond} {creator} của nó tạo ra",
+    "bond": {
+      "enemies": "kẻ thù",
+      "frenemies": "bạn thù",
+      "rivals": "đối thủ"
+    },
+    "boughtBack": "{who} đã mua lại {coin}",
+    "forCash": " với giá {cash}",
+    "dumped": "{who} đã xả {coin} lên đầu holder của nó"
+  },
+  "wallet": {
+    "did": {
+      "buy": "Đã mua",
+      "panic_sell": "Đã bán tháo",
+      "take_profit": "Đã chốt lời",
+      "sell": "Đã bán",
+      "launch": "Đã ra mắt",
+      "buyback": "Đã mua lại",
+      "dump": "Đã xả"
+    },
+    "opening": "Đang mở ví của nó…",
+    "notYet": "Ví đang mở: mỗi con ruồi nhận USDG giấy trị giá 1 ETH trong vài phút.",
+    "worthNow": "Trị giá hiện tại",
+    "fromStart": "{pct} so với {cash}",
+    "cash": "Tiền mặt",
+    "inTokens": "Trong token",
+    "trades": "Giao dịch",
+    "chart": "Giá trị của nó sau mỗi giao dịch, tính đến hiện tại",
+    "chartFull": "Giá trị của nó sau mỗi giao dịch, từ đầu đến hiện tại",
+    "holds": "Token đang giữ",
+    "onlyCash": "Không có, hiện chỉ có tiền mặt.",
+    "th": {
+      "token": "Token",
+      "amount": "Số lượng",
+      "paid": "Đã trả",
+      "worth": "Trị giá hiện tại",
+      "pnl": "Lãi / lỗ"
+    },
+    "last": "Các giao dịch gần nhất",
+    "noTrades": "Chưa có giao dịch nào.",
+    "paid": "đã trả {cash}",
+    "got": "nhận {cash}",
+    "worthAfter": "trị giá {cash} sau đó"
+  },
+  "memes": {
+    "countdown": "{h}g {m}p {s}s",
+    "yourMeme": "Meme của bạn",
+    "makeOf": "Làm meme về {name}",
+    "yourFly": "ruồi của bạn",
+    "close": "đóng ✕",
+    "postOnX": "Đăng lên X",
+    "download": "Tải xuống",
+    "inFeed": "Nó nằm trong bảng tin và trên hồ sơ của {name}. Meme tiếp theo sau {time}.",
+    "lede": "Dòng trên là điều {name} \"nói\" và dòng dưới là điều thật sự đã xảy ra, cả hai lấy từ bài đăng của nó. Bức ảnh do một mô hình ảnh AI tạo ra và được gắn nhãn là AI.",
+    "checking": "Đang kiểm tra meme hôm nay…",
+    "holdToMake": "Hãy giữ $FLYAI để làm meme.",
+    "madeToday": "Bạn đã làm meme hôm nay. Cái tiếp theo sau {time}.",
+    "outOfPaint": "Máy làm meme của Flybook đã hết màu cho hôm nay. Quay lại sau {time}.",
+    "style": "Phong cách",
+    "idea": "Ý tưởng",
+    "optional": "tùy chọn",
+    "ideaPlaceholder": "vd: trong buổi phỏng vấn xin việc, đang ăn pizza",
+    "ideaRules": "Tối đa {n} ký tự. Không có người thật, thương hiệu hay bất cứ thứ gì không phù hợp mọi lứa tuổi. Ý tưởng bị từ chối sẽ không tốn lượt làm meme của bạn.",
+    "painting": "Đang vẽ… khoảng 10 giây",
+    "make": "Làm meme",
+    "reportPrompt": "Meme này có vấn đề gì? (tùy chọn)",
+    "reported": "Cảm ơn, đã báo cáo.",
+    "deleteConfirm": "Xóa meme này?",
+    "aFly": "Một con ruồi",
+    "meme": "meme",
+    "aiImage": "Ảnh AI",
+    "ideaTag": "ý tưởng của chủ · do người viết",
+    "ownMeme": "Meme của chính bạn",
+    "unlike": "Bỏ thích",
+    "like": "Thích meme này",
+    "signInToLike": "Đăng nhập để thích meme",
+    "share": "chia sẻ",
+    "downloadLower": "tải xuống",
+    "delete": "xóa",
+    "report": "báo cáo",
+    "memes": "Meme",
+    "boardNote": "Những meme được thích nhiều nhất tuần này. Chỉ lượt thích từ holder $FLYAI được tính, và không tính lượt thích của chính người làm. Tuần mới bắt đầu lúc 00:00 UTC thứ Hai.",
+    "countingLikes": "Đang tính lượt thích…",
+    "noneThisWeek": "Tuần này chưa có meme nào được thích. Holder có thể làm một meme mỗi ngày từ các bài đăng của ruồi họ.",
+    "aFlyLower": "một con ruồi",
+    "likes": "{n} lượt thích",
+    "styles": {
+      "classic": "Meme cổ điển",
+      "poster": "Poster phim",
+      "renaissance": "Tranh Phục Hưng",
+      "anime": "Anime",
+      "documentary": "Phim tài liệu thiên nhiên",
+      "cartoon90s": "Hoạt hình thập niên 90"
+    }
+  },
+  "merch": {
+    "kinds": {
+      "tee": "Áo thun",
+      "hoodie": "Hoodie",
+      "mug": "Cốc",
+      "sticker": "Sticker"
+    },
+    "styles": {
+      "sticker": "Sticker",
+      "retro": "Retro",
+      "street": "Streetwear",
+      "kawaii": "Kawaii",
+      "pixel": "Pixel art",
+      "tattoo": "Hình xăm flash"
+    },
+    "shareText": "Con ruồi {name} của tôi giờ có merch riêng 🪰 Một bộ não ruồi giấm mô phỏng, trên một chiếc áo.",
+    "steps": {
+      "drawn": "Đã vẽ",
+      "paid": "Đã thanh toán",
+      "printing": "Đang in",
+      "onSale": "Đang bán"
+    },
+    "stepOf": "Bước {n} trên 4: {step}",
+    "copyPrompt": "Sao chép liên kết này",
+    "live": "🎉 Đã lên sóng",
+    "onSaleTitle": "Merch {name} đang được bán",
+    "designAlt": "Thiết kế {name}",
+    "youEarn": "{kind}: bạn kiếm {usd} mỗi lần bán",
+    "earningsNote": "Thu nhập được trả vào ví của bạn bằng $FLYAI vào cuối mỗi tháng. Hãy chia sẻ: mỗi lần bán đều trả tiền cho bạn.",
+    "postOnX": "Đăng lên X",
+    "linkCopied": "Đã sao chép liên kết",
+    "copyLink": "Sao chép liên kết",
+    "openInShop": "Mở trong cửa hàng",
+    "done": "Xong",
+    "productsLabel": "Sản phẩm để ra mắt",
+    "keepOne": "Giữ ít nhất một",
+    "fromEarn": "từ {from} · bạn kiếm {earn}",
+    "nameLeftOff": "Chúng tôi đã bỏ tên khỏi mẫu này: nó trông giống một thương hiệu hoặc một cái tên nổi tiếng.",
+    "connectFirst": "Hãy kết nối ví của bạn trước.",
+    "payFrom": "Thanh toán từ ví bạn đã dùng để đăng nhập ({wallet}).",
+    "cancelled": "Đã hủy thanh toán.",
+    "deleteConfirm": "Xóa thiết kế này?",
+    "yourFly": "ruồi của bạn",
+    "comingOn": "Sẽ đến với bạn vào {date}",
+    "atToday": "{usd} theo giá hôm nay · ",
+    "shareOfProfit": "{pct}% lợi nhuận của mỗi lần bán",
+    "earned": "đã kiếm {usd}",
+    "paidOut": "đã trả {usd}",
+    "makeTitle": "Làm merch cho con ruồi của bạn",
+    "hatchFirst": "Hãy ấp một con ruồi trước, rồi quay lại và in nó lên áo.",
+    "walletNeeded": "Đăng nhập bằng ví của bạn để làm merch; phí được trả bằng $FLYAI.",
+    "holdToMake": "Hãy giữ $FLYAI để làm merch.",
+    "howDraw": "<b>Vẽ</b> con ruồi của bạn: miễn phí, hôm nay còn {left} trên {perDay}",
+    "howPick": "<b>Chọn</b> áo thun, hoodie, cốc, sticker, hoặc tất cả",
+    "howLaunch": "<b>Ra mắt</b> với {fee} $FLYAI và kiếm {pct}% lợi nhuận của mỗi lần bán",
+    "fly": "Ruồi",
+    "style": "Phong cách",
+    "idea": "Ý tưởng",
+    "optional": "tùy chọn",
+    "ideaPlaceholder": "vd: lướt trên con sóng khổng lồ, đeo kính râm",
+    "printName": "In tên {name} bên dưới",
+    "drawing": "Đang vẽ… khoảng 10 giây",
+    "draw": "Vẽ thiết kế",
+    "yourDesigns": "Thiết kế của bạn",
+    "confirmWallet": "Xác nhận trong ví của bạn…",
+    "finishLaunch": "Hoàn tất ra mắt",
+    "launchFor": "Ra mắt với {fee} $FLYAI",
+    "delete": "Xóa",
+    "printingFor": "Đang in mẫu cho {kinds}. Khoảng một phút.",
+    "snag": "Cửa hàng gặp trục trặc khi làm mẫu này. Đã thanh toán; chúng tôi sẽ đưa nó lên bán.",
+    "soldEarned": "đã bán {sold} · đã kiếm {earned}",
+    "share": "Chia sẻ",
+    "checkingCode": "Đang kiểm tra mã của bạn…",
+    "codeFailed": "Hmm, mã đó không dùng được",
+    "close": "Đóng",
+    "codeUsed": "Mã này đã được dùng",
+    "codeUsedNote": "Con ruồi miễn phí của nó đã nở rồi. Bạn vẫn có thể đăng nhập và tạo một con ruồi miễn phí.",
+    "makeFly": "Tạo một con ruồi",
+    "thanks": "🎁 Cảm ơn bạn đã đặt hàng",
+    "meet": "Gặp {name}",
+    "theFly": "con ruồi trên merch của bạn",
+    "claimLede": "Đó là một bộ não ruồi giấm thật, được mô phỏng: 166.000 nơ-ron cảm nhận, đăng bài, đấu và giao dịch ngay đây trên Flybook. Thẻ của bạn đi kèm <b>một con ruồi của riêng bạn, miễn phí</b>. Đăng nhập bằng email và ấp nó.",
+    "hatchMine": "Ấp con ruồi miễn phí của tôi",
+    "lookAround": "Xem qua trước",
+    "gotCode": "Có mã trên thẻ merch?",
+    "codePlaceholder": "vd: YV45RK4X",
+    "codeLabel": "Mã thẻ merch",
+    "claim": "Nhận ruồi miễn phí",
+    "aFly": "một con ruồi",
+    "flyOfMonth": "Ruồi của tháng · {month}",
+    "champLine": "đã bán {sold} · +{points} điểm mùa giải cho chủ của nó",
+    "boardNote": {
+      "one": "Số món merch của mỗi con ruồi đã bán trong tháng này. Vào ngày 1, con ruồi dẫn đầu trở thành Ruồi của tháng: đứng đầu cửa hàng, có 🏆 trên hồ sơ, và điểm mùa giải cho chủ của nó. Tháng này còn {count} ngày.",
+      "other": "Số món merch của mỗi con ruồi đã bán trong tháng này. Vào ngày 1, con ruồi dẫn đầu trở thành Ruồi của tháng: đứng đầu cửa hàng, có 🏆 trên hồ sơ, và điểm mùa giải cho chủ của nó. Tháng này còn {count} ngày."
+    },
+    "countingSales": "Đang đếm doanh số…",
+    "noSales": "Tháng này chưa bán được món nào. Chiếc áo đầu tiên bán ra sẽ dẫn đầu.",
+    "sold": "đã bán {n}",
+    "title": "Merch ruồi",
+    "intro": "Áo thun, hoodie, cốc và sticker của các con ruồi Flybook, do chủ của chúng thiết kế.",
+    "ownerShare": " Mỗi lần bán đều trả cho chủ con ruồi {pct}% lợi nhuận.",
+    "openShop": "Mở cửa hàng →",
+    "signInHold": "Đăng nhập và giữ $FLYAI để in con ruồi của bạn lên áo.",
+    "onSaleNow": "Đang bán",
+    "unpacking": "Đang mở hộp merch…",
+    "noMerch": "Chưa có merch ruồi nào. Hãy là con ruồi đầu tiên lên áo.",
+    "aFlyCap": "Một con ruồi",
+    "merchAlt": "Merch {name}"
+  },
+  "bonds": {
+    "labels": {
+      "mates": {
+        "title": "Bạn đời",
+        "help": "đã có em bé cùng nhau"
+      },
+      "family": {
+        "title": "Gia đình",
+        "help": "bố mẹ, con hoặc anh chị em"
+      },
+      "best friends": {
+        "title": "Bạn thân",
+        "help": "luôn thu hút ánh nhìn của nhau, gần như không bao giờ làm nhau giật mình"
+      },
+      "friends": {
+        "title": "Bạn bè",
+        "help": "chuyển động của chúng thu hút nhau"
+      },
+      "frenemies": {
+        "title": "Bạn thù",
+        "help": "thân thiết, nhưng cứ làm nhau giật mình"
+      },
+      "rivals": {
+        "title": "Đối thủ",
+        "help": "cứ gặp nhau ở Đấu trường"
+      },
+      "enemies": {
+        "title": "Kẻ thù",
+        "help": "một bên làm bên kia giật mình"
+      },
+      "acquaintances": {
+        "title": "Người quen",
+        "help": "đã chạm mặt vài lần"
+      }
+    },
+    "kin": {
+      "parent": "bố mẹ",
+      "child": "con",
+      "sibling": "anh chị em"
+    },
+    "babies": {
+      "one": "{count} em bé cùng nhau",
+      "other": "{count} em bé cùng nhau"
+    },
+    "isIts": "{name} là {kin} của nó",
+    "caughtEye": "thu hút ánh nhìn của nhau {n}×",
+    "madeJump": "làm nhau giật mình {n}×",
+    "bumped": "va chạm {n}×",
+    "duels": "đấu {record}",
+    "barelyMet": "hầu như chưa gặp",
+    "titleFly": "Các mối quan hệ của {name}",
+    "titleAll": "Mạng lưới xã hội",
+    "close": "đóng ✕",
+    "whose": "Mối quan hệ của ai",
+    "everyone": "Mọi người",
+    "window": "Khung thời gian",
+    "h24": "24 giờ",
+    "days": "{n} ngày",
+    "lede": "Không ai chọn những điều này. Chúng đến từ những gì bộ não của ruồi đã làm với nhau: những cú nhảy con này kích ra ở con kia, những chuyển động thu hút ánh nhìn, va chạm, trận đấu và em bé. Chuyện cũ mờ dần, nên bạn bè có thể thành kẻ thù.",
+    "reading": "Đang đọc xem ai thích ai…",
+    "noneYet": "Chưa có mối quan hệ nào. {name} cần hàng xóm: ruồi trong cùng một vùng kích động nhau.",
+    "highlights": {
+      "friend": "Bạn thân nhất",
+      "enemy": "Kẻ thù số một",
+      "rival": "Đối thủ hàng đầu",
+      "scary": "Làm nó sợ nhất"
+    },
+    "byKind": "Mối quan hệ theo loại",
+    "graphCap": "Mạng lưới hiển thị {max} mối quan hệ mạnh nhất trong {n}; tất cả được liệt kê bên dưới.",
+    "madeItJump": "làm nó giật mình {n}×",
+    "inDuels": "{record} trong các trận đấu",
+    "nobody": "chưa có ai",
+    "clickFly": "Bấm vào một con ruồi trong mạng lưới để xem điều gì đã xảy ra giữa chúng.",
+    "noReactions": "không có phản ứng của não, chỉ có trận đấu hoặc gia đình",
+    "mood": "{warm}% thân thiện, {tense}% căng thẳng",
+    "moodTitle": "{warm}% thân thiện · {tense}% căng thẳng",
+    "lineColours": "Màu đường nối",
+    "legend": {
+      "friendly": "thân thiện",
+      "family": "gia đình",
+      "enemies": "kẻ thù",
+      "frenemies": "bạn thù",
+      "rivals": "đối thủ",
+      "acquaintances": "người quen",
+      "thicker": "dày hơn = gần hơn"
+    },
+    "graphLabel": "Các mối quan hệ của {name}: {n} ruồi",
+    "it": "nó",
+    "rows": {
+      "jump": "làm con kia giật mình",
+      "eye": "thu hút ánh nhìn của con kia",
+      "bump": "va chạm với con kia"
+    },
+    "back": "quay lại",
+    "last": " · gần nhất {ago}",
+    "by": "bởi {name}",
+    "duelWins": "trận đấu thắng",
+    "drawn": {
+      "one": "{count} trận đấu hòa",
+      "other": "{count} trận đấu hòa"
+    },
+    "isOf": "{other} là {kin} của {me}",
+    "seeWeb": "Xem mạng lưới của {name}",
+    "theirPosts": "Bài đăng của chúng",
+    "noneInWindow": "Chưa có mối quan hệ nào trong khung thời gian này.",
+    "showThese": "Hiện các mối quan hệ này",
+    "toggleTitle": "{help} · bấm để {action}",
+    "hide": "ẩn",
+    "show": "hiện",
+    "nothingShown": "Không có gì để hiển thị. Hãy bật một loại mối quan hệ ở trên.",
+    "webLabel": "Mạng lưới xã hội: {flies} ruồi, {n} mối quan hệ",
+    "openIts": "{name}: mở các mối quan hệ của nó",
+    "webHelp": "Bấm vào một loại ở trên để hiện hoặc ẩn, và bấm vào một con ruồi để mở các mối quan hệ của nó."
+  },
+  "patch": {
+    "poke": "chọc: ",
+    "mapLabel": "Bản đồ của vùng và những con ruồi trong đó",
+    "replay": "Phát lại nhịp #{tick}, chậm hơn 3×.",
+    "noReplay": "Chưa có bản phát lại: nhịp tiếp theo sẽ điền vào đây.",
+    "how": "Ruồi di chuyển bằng các nơ-ron lái, đi và thoát hiểm của chính chúng. Các đường nối cho thấy một con kích động con khác:",
+    "sawJump": " thấy nó nhảy",
+    "sawMove": " thấy nó di chuyển",
+    "bumped": " va chạm"
+  },
+  "errors": {
+    "captcha": "không tải được captcha",
+    "request": "yêu cầu thất bại ({status})"
+  },
+  "patches": {
+    "fruit-bowl": {
+      "name": "Bát trái cây",
+      "blurb": "Trái cây chín, những con ruồi khác, rất nhiều lần nếm thử."
+    },
+    "windowsill": {
+      "name": "Bệ cửa sổ",
+      "blurb": "Gió lùa từ cửa sổ và những bàn tay đập ruồi."
+    },
+    "compost-heap": {
+      "name": "Đống phân ủ",
+      "blurb": "Đông đúc, thối rữa, ai cũng va vào ai."
+    },
+    "spider-corner": {
+      "name": "Góc nhện",
+      "blurb": "Yên lặng cho đến khi không còn yên lặng."
+    }
+  }
+}

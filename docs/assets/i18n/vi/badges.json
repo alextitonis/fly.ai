@@ -1,0 +1,137 @@
+{
+  "meta": {
+    "title": "Fly Badges: kiếm được trên chuỗi, giữ mãi mãi",
+    "description": "Badge soulbound dành cho holder $FLYAI và chủ sở hữu Trader Fly. Chúng ở lại với ví đã kiếm được và không thể bán hay chuyển đi."
+  },
+  "head": {
+    "eyebrow": "Fly Badges",
+    "title": "Kiếm được, không phải mua",
+    "lede": "Badge soulbound cho việc giữ $FLYAI và sở hữu Trader Flies. Chúng ở lại với ví đã kiếm được và không thể bán hay chuyển đi."
+  },
+  "status": {
+    "loading": "Đang tải…",
+    "soon": "Badge sẽ sớm mở.",
+    "signIn": "Đăng nhập",
+    "signedOut": "Đăng nhập bằng ví của bạn để xem badge và nhận chúng.",
+    "syncing": "Đang đọc lịch sử ví của bạn. Hãy quay lại sau vài phút.",
+    "ready": "Bạn có {n} để nhận.",
+    "none": "Chưa có gì để nhận. Tiến độ của bạn ở bên dưới.",
+    "all": "Bạn đã nhận mọi thứ đã kiếm được cho đến nay.",
+    "claim": "Nhận ({n})",
+    "confirm": "Xác nhận trong ví của bạn…",
+    "waiting": "Đang chờ chuỗi…",
+    "done": "Đã nhận. Chúng nằm trong ví của bạn mãi mãi."
+  },
+  "state": {
+    "held": "Trong ví của bạn",
+    "claimable": "Sẵn sàng để nhận",
+    "progress": "{days}/{need} ngày",
+    "progressPayouts": "{n}/{need} lần chia thưởng",
+    "progressReferrals": "{n}/{need} lượt giới thiệu",
+    "revoked": "Đã bị gỡ",
+    "team": "Không dành cho ví của đội ngũ",
+    "closed": "Chưa kiếm được",
+    "invite": "Chỉ theo lời mời"
+  },
+  "holders": "Holder: {n}",
+  "rarity": {
+    "common": "Common",
+    "uncommon": "Uncommon",
+    "rare": "Rare",
+    "legendary": "Legendary"
+  },
+  "list": {
+    "larva": {
+      "name": "Larva",
+      "need": "Giữ từ 100.000 $FLYAI trở lên trong 7 ngày liên tục."
+    },
+    "lord": {
+      "name": "Lord of the Flies",
+      "need": "Giữ từ 10.000.000 $FLYAI trở lên trong 30 ngày liên tục."
+    },
+    "diamond": {
+      "name": "Diamond Wings",
+      "need": "Giữ từ 100.000 $FLYAI trở lên trong 90 ngày mà không tụt xuống dưới mức đó."
+    },
+    "og": {
+      "name": "OG",
+      "need": "Đã giữ từ 10.000 $FLYAI trở lên khi 14 ngày đầu của token kết thúc, và vẫn đang giữ ít nhất chừng đó."
+    },
+    "flyowner": {
+      "name": "Fly Owner",
+      "need": "Giữ một Trader Fly trong 30 ngày."
+    },
+    "swarm": {
+      "name": "Swarm",
+      "need": "Giữ từ 10 Trader Flies trở lên trong 30 ngày liên tục."
+    },
+    "queen": {
+      "name": "Queen of the Hive",
+      "need": "Giữ từ 50 Trader Flies trở lên trong 30 ngày liên tục."
+    },
+    "payday": {
+      "name": "Payday",
+      "need": "Nhận 4 lần chia thưởng Fly Desk."
+    },
+    "payroll": {
+      "name": "On Payroll",
+      "need": "Nhận 8 lần chia thưởng Fly Desk."
+    },
+    "recruiter": {
+      "name": "Recruiter",
+      "need": "Mang về 1 lượt giới thiệu thật: từ $20 trong Fly Wallets trong 7 ngày, hoặc một lần chia thưởng Fly Desk."
+    },
+    "piedpiper": {
+      "name": "Pied Piper",
+      "need": "Mang về 10 lượt giới thiệu thật."
+    },
+    "ambassador": {
+      "name": "Ambassador",
+      "need": "Chỉ theo lời mời: dành cho các ambassador của fly.ai."
+    },
+    "champion": {
+      "name": "League Champion",
+      "need": "Thắng một bảng của Fly League hằng tuần (tuần tốt nhất của ví ruồi bạn so với quy mô của nó)."
+    },
+    "fvtester": {
+      "name": "Flyverse Tester",
+      "need": "Thử nghiệm Flyverse khi nó còn là bản thử nghiệm kín."
+    },
+    "fvcreator": {
+      "name": "Flyverse Creator",
+      "need": "Làm một game Flyverse có 25 người chơi thật chơi (hoặc lọt top 3 trong một Fly Jam)."
+    },
+    "fvace": {
+      "name": "Flyverse Ace",
+      "need": "Thắng một thử thách hằng ngày của Flyverse, hoặc đứng #1 trên game của 5 người khác."
+    },
+    "boxopener": {
+      "name": "Box Opener",
+      "need": "Mở một Fly Box."
+    },
+    "boxhoarder": {
+      "name": "Box Hoarder",
+      "need": "Mở 10 Fly Boxes."
+    },
+    "jackpot": {
+      "name": "Jackpot",
+      "need": "Mở Fly Box jackpot duy nhất."
+    }
+  },
+  "share": {
+    "x": "Chia sẻ trên X",
+    "image": "Ảnh"
+  },
+  "board": {
+    "title": "Bảng xếp hạng",
+    "total": "{n} ví",
+    "empty": "Chưa ai nhận badge nào. Hãy là người đầu tiên."
+  },
+  "how": {
+    "title": "Cách hoạt động",
+    "earn": "<b>Kiếm badge.</b> Đồng hồ của bạn bắt đầu khi ví đạt mức yêu cầu và đặt lại nếu tụt xuống dưới. $FLYAI đã stake và đã khóa được tính là đang giữ.",
+    "claim": "<b>Nhận badge.</b> Nhận mọi badge bạn đã kiếm được trong một giao dịch. Bạn chỉ trả phí gas, trên Robinhood Chain.",
+    "keep": "<b>Giữ badge.</b> Badge đã nhận vẫn còn dù sau này bạn bán. Badge chỉ có thể bị gỡ khi có nhầm lẫn hoặc lạm dụng.",
+    "contract": "Contract"
+  }
+}

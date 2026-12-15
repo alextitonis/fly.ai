@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "title": "Cuộc săn của Santa: năm manh mối, hai món quà",
+    "description": "Santa đã giấu hai món quà miễn phí trên fly.ai. Giải năm manh mối theo thứ tự: hai ví đầu tiên hoàn thành sẽ mỗi ví nhận một món."
+  },
+  "head": {
+    "eyebrow": "Fly Hunt",
+    "title": "Cuộc săn của Santa",
+    "lede": "Santa đã giấu hai món quà miễn phí trên fly.ai. Năm manh mối, mỗi đáp án mở khóa manh mối tiếp theo. Hai ví đầu tiên giải xong tất cả sẽ nhận một món quà."
+  },
+  "status": {
+    "loading": "Đang tải…",
+    "none": "Hiện không có cuộc săn nào. Hãy theo dõi @flydotai để biết cuộc tiếp theo.",
+    "live": "Cuộc săn đang diễn ra, đến {end}",
+    "soon": "Cuộc săn bắt đầu {start}",
+    "ended": "Cuộc săn này đã kết thúc. Cảm ơn bạn đã chơi!",
+    "found": "Đã tìm thấy {n}/{of}",
+    "error": "Không tải được cuộc săn. Hãy thử lại sau giây lát."
+  },
+  "play": {
+    "signedOut": "Đăng nhập bằng ví của bạn để nhận manh mối và trả lời.",
+    "signIn": "Đăng nhập",
+    "placeholder": "Đáp án của bạn",
+    "go": "Trả lời",
+    "clue": "Manh mối {n}/{of}",
+    "wrong": "Chưa đúng. Còn {n} lượt thử cho manh mối này trong giờ này.",
+    "right": "Đúng rồi! Đây là manh mối tiếp theo.",
+    "lockedOut": "Sai quá nhiều lần. Thử lại sau {min} phút.",
+    "won": "Bạn đã tìm thấy món quà của Santa! Bạn là #{n}.",
+    "wonNext": "Team sẽ kiểm tra những người hoàn thành, rồi gửi quà vào ví này. Hãy theo dõi 🔔 của bạn.",
+    "finished": "Bạn hoàn thành thứ #{n}.",
+    "finishedNext": "Hai món quà đã thuộc về những thợ săn nhanh hơn, nhưng nếu một trong hai bị loại sau khi kiểm tra, người hoàn thành kế tiếp sẽ được lên thay."
+  },
+  "how": {
+    "title": "Cách hoạt động",
+    "clues": "<b>Manh mối.</b> Mỗi manh mối đưa bạn đến một nơi trên fly.ai. Một số đáp án thay đổi theo dữ liệu trực tiếp: khi đó đáp án đúng trong lúc cuộc săn diễn ra vẫn được tính.",
+    "answers": "<b>Trả lời.</b> Chữ hoa, chữ thường, khoảng trắng và dấu # hay $ ở đầu không quan trọng. 10 giây được thử một lần, và mỗi manh mối được sai năm lần mỗi giờ.",
+    "prize": "<b>Giải thưởng.</b> Hai ví đầu tiên giải xong manh mối cuối cùng mỗi ví nhận một món quà từ Santa, gửi vào chính ví đó.",
+    "fair": "<b>Chơi công bằng.</b> Mỗi người một ví. Những người hoàn thành sẽ được kiểm tra trước khi gửi bất cứ thứ gì: các nhóm ví liên kết và đáp án chia sẻ giữa các ví liên quan sẽ bị loại, và người hoàn thành kế tiếp sẽ được lên thay."
+  }
+}

@@ -164,7 +164,7 @@
       cTitle: "Connect your accounts", cHint: "Open your profile to connect. Leaving the group or server takes the XP back.",
       c_x: "Connect your X", c_telegram: "Connect Telegram and join the group", c_discord: "Connect Discord and join the server",
       x_expired: "That took too long, try again", x_taken: "That X account is linked to another wallet", x_failed: "X didn't answer, try again" };
-  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es"];   // i18n.js LANGUAGES
+  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"];   // i18n.js LANGUAGES
   const NAV_SRC = document.currentScript && document.currentScript.src;   // welcome.js sits beside it
   let acctText = ACCT_EN;
 
@@ -692,7 +692,7 @@
     if (!chatJs) {
       chatJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flychat.js?v=20261215a", NAV_SRC).href : "/assets/flychat.js?v=20261215a";
+        tag.src = NAV_SRC ? new URL("flychat.js?v=20261215b", NAV_SRC).href : "/assets/flychat.js?v=20261215b";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);
@@ -1179,7 +1179,7 @@
     try { force = new URLSearchParams(location.search).has("welcome"); seen = !!localStorage.getItem("flyai.welcome.seen"); } catch { return; }
     if (!force && (seen || session() || window.top !== window || navigator.webdriver || /^\/(start|onepager)(\.html)?\/?$/.test(location.pathname))) return;   // (the one-pager: a link sent to people, 2026-11-06)
     const s = document.createElement("script");
-    s.src = NAV_SRC ? new URL("welcome.js?v=20261118a", NAV_SRC).href : "/assets/welcome.js?v=20261118a";
+    s.src = NAV_SRC ? new URL("welcome.js?v=20261215a", NAV_SRC).href : "/assets/welcome.js?v=20261215a";
     (document.body || document.head).append(s);
   }
   function pendingRef() {

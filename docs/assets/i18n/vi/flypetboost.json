@@ -1,0 +1,16 @@
+{
+  "title": "Đưa con ruồi của bạn về nhà ngay",
+  "lede": "Con ruồi của bạn đang đi thám hiểm trong Fly Pet. Đốt một ít $FLYAI và nó sẽ về ngay cùng những thứ tìm được.",
+  "signin": "Đăng nhập bằng ví mà thú cưng của bạn đang dùng.",
+  "button": "Đăng nhập",
+  "none": "Con ruồi của bạn hiện không đi chuyến nào. Hãy cho nó ra ngoài từ Fly Pet (🧭 Thám hiểm).",
+  "out": "Đang ở {place} · về sau {time}",
+  "price": "Đốt {n} $FLYAI (khoảng ${usd}) để đưa nó về nhà ngay.",
+  "go": "🔥 Đốt và đưa nó về nhà",
+  "limit": "Còn {left} trên {max} lượt tăng tốc hôm nay.",
+  "used": "Hôm nay hết lượt tăng tốc: nó sẽ tự về nhà.",
+  "wallet": "Xác nhận việc đốt trong ví của bạn…",
+  "wait": "Đang chờ giao dịch đốt hoàn tất…",
+  "done": "Nó về nhà rồi! Mở Fly Pet để xem nó tìm được gì.",
+  "note": "$FLYAI bị đốt (gửi tới 0x0) và mất vĩnh viễn. $0,25 mỗi giờ còn lại, tính theo giá khi bạn mở trang này."
+}

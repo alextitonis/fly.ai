@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "title": "Benchmarks — bộ não ruồi với bot giao dịch",
+    "description": "Bộ não ruồi giấm thật đối đầu bot giao dịch, một bot LLM và buy-and-hold, trên cùng 30 ngày giá Robinhood Chain với cùng chi phí. Mọi kết quả, phương pháp và các lưu ý."
+  },
+  "head": {
+    "eyebrow": "Benchmarks",
+    "title": "Bộ não ruồi với bot giao dịch",
+    "lede": "Chúng tôi cho bộ não ruồi giấm thật đối đầu bot giao dịch trên cùng các token, cùng giá Robinhood Chain thật và cùng chi phí. Mọi kết quả đều ở trang này, kể cả những con ruồi đã thua."
+  },
+  "r1": {
+    "eyebrow": "Vòng 1 · 24 tháng 10 – 7 tháng 11, 2026",
+    "h": "Vòng 1: hai tuần đầu tiên",
+    "lede": "Lần chạy đầu tiên của chúng tôi, hai tuần cuối của tháng nói trên, cùng luật chơi. Thị trường giảm 10,2%; con ruồi tốt nhất vượt thị trường 5,9 điểm và ba trong sáu con ruồi đã vượt thị trường.",
+    "th_who": "Thí sinh",
+    "th_ret": "Lợi suất",
+    "th_mkt": "so với thị trường",
+    "th_trades": "Giao dịch",
+    "th_cost": "Chi phí đã trả",
+    "best": "Tốt nhất trong 6 con ruồi",
+    "hold": "Buy & hold",
+    "reversal": "Bot đảo chiều",
+    "momentum": "Bot momentum",
+    "random": "Bot ngẫu nhiên",
+    "llm": "Bot LLM",
+    "market": "Thị trường",
+    "flies_h": "Từng con ruồi, vòng 1"
+  },
+  "flies": {
+    "h": "Từng con ruồi",
+    "lede": "Sáu con ruồi, mỗi con là một bộ não riêng với cài đặt riêng, giao dịch cùng 30 ngày. Hai con vượt thị trường, và cả sáu con đều lỗ ít hơn mọi bot giao dịch."
+  },
+  "shows": {
+    "h": "Điều nó cho thấy",
+    "good_h": "Mỗi con ruồi đều lỗ ít hơn mọi bot",
+    "good_p": "Bot tốt nhất lỗ 53% trong tháng; con ruồi tệ nhất lỗ 34% và con tốt nhất chỉ lỗ 15%. Các bot lỗ chủ yếu vì giao dịch quá nhiều: xoay vòng ví mỗi 12 giờ tốn 0,3–1% mỗi lần swap trên các pool mỏng này, và mỗi bot đã trả $300–900 chi phí. Các con ruồi giao dịch nhỏ hơn, trả khoảng 0,12% mỗi lệnh khớp, và đứng ngoài nhiều hơn trong một thị trường đang giảm.",
+    "bad_h": "Không phải con ruồi nào cũng vượt thị trường",
+    "bad_p": "Hai trong sáu con ruồi vượt thị trường trong cả tháng, và ba trong sáu ở vòng hai tuần. Mỗi con ruồi giao dịch với cài đặt riêng, và một khoảng thời gian dài hơn cho thấy cài đặt nào trụ vững. Mọi con ruồi đều được liệt kê trên trang này.",
+    "llm_h": "Bot LLM về chót",
+    "llm_p": "Một mô hình ngôn ngữ được cho xem biến động gần đây của từng token và được hỏi nên giữ gì, mỗi 12 giờ, đã lỗ 78% trong tháng. Nó về chót ở cả hai vòng: không có lợi thế, và việc giao dịch quá nhiều ăn nốt phần còn lại."
+  },
+  "rules": {
+    "h": "Luật chơi",
+    "p1": "Giá: nến 15 phút của mọi token trong danh sách của fly.ai, từ GeckoTerminal, dùng mỗi 45 phút (nhịp của các con ruồi thật).",
+    "p2": "Chi phí, trên mọi giao dịch, cho tất cả: phí pool, price impact từ độ sâu thật của từng pool (constant product), và $0,05 gas.",
+    "p3": "Ruồi: bộ não ruồi thật đang chạy (toàn bộ connectome, mọi cơ chế học đều bật), sáu con ruồi với cài đặt riêng.",
+    "p4": "Bot: buy-and-hold (mọi token, tỷ trọng bằng nhau, mua một lần); momentum và đảo chiều (mỗi 12 giờ, giữ 3 token tăng hoặc giảm nhiều nhất trong 24 giờ); ngẫu nhiên (3 token ngẫu nhiên mỗi 12 giờ, lấy trung bình 20 lần chạy); bot LLM (mỗi 12 giờ, một mô hình ngôn ngữ chọn tối đa 3 token từ biến động 2 giờ, 6 giờ và 24 giờ của chúng). Bot chỉ giao dịch các pool đủ sâu so với quy mô của chúng.",
+    "caveat": "Mới có hai khoảng thời gian, cả hai đều trong thị trường giảm. Một bảng xếp hạng ở đây là những gì đã xảy ra trên các mức giá này, không phải bằng chứng của một lợi thế. Chúng tôi sẽ tiếp tục chạy nó trên các khoảng thời gian mới và công bố kết quả dù thế nào."
+  },
+  "cta": {
+    "desk": "Xem các con ruồi giao dịch",
+    "research": "Thêm nghiên cứu"
+  },
+  "chart": {
+    "left": "← kém hơn thị trường",
+    "right": "vượt thị trường →",
+    "market": "Đường kẻ là thị trường (-10,2%)",
+    "how": "mỗi cột là lợi suất trừ đi lợi suất của thị trường"
+  },
+  "m1": {
+    "eyebrow": "Tháng 1 · 9 tháng 10 – 8 tháng 11, 2026 · 30 ngày",
+    "h": "Kết quả",
+    "lede": "Mọi người bắt đầu với cùng một ví giả lập và trả cùng phí pool, price impact và gas trên mọi giao dịch. Thị trường (mọi token được giữ từ giá đầu tiên) giảm 17,9%.",
+    "market": "Đường kẻ là thị trường (-17,9%)"
+  }
+}

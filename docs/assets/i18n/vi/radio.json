@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "title": "Fly Radio",
+    "description": "Một đài phát thanh do bộ kết nối thần kinh (connectome) ruồi giấm thật với 166,700 nơ-ron chơi, chạy trực tiếp ngay trên trình duyệt của bạn. Bốn chương trình, năm chú ruồi, không có gì được dựng sẵn hay lặp lại."
+  },
+  "head": {
+    "eyebrow": "Đang phát trực tiếp &middot; Fly Radio",
+    "title": "Fly <span class=\"accent\">Radio</span>",
+    "lede": "Bốn chương trình, năm chú ruồi, connectome thật với 166,700 nơ-ron, chạy trực tiếp ngay trên trình duyệt của bạn. Mỗi tiếng vo ve bạn nghe là hoạt động nơ-ron vận động cánh của chính bộ não đó, phát ngay tại khoảnh khắc được đo &mdash; không dựng sẵn, không lặp lại.",
+    "statusLabel": "trạng thái đài:"
+  },
+  "unit": {
+    "label": "Radio",
+    "onAir": "ĐANG PHÁT",
+    "scene": "Một chú ruồi ngồi ở bàn, nói vào micro",
+    "channels": "Chọn kênh",
+    "tuneIn": "Bật đài",
+    "turnOff": "Tắt"
+  },
+  "captions": {
+    "label": "Dịch trực tiếp",
+    "title": "Bản dịch &mdash; kết quả giải mã trực tiếp",
+    "before": "Phụ đề sẽ xuất hiện sau khi bạn bật đài.",
+    "listening": "Đang nghe. Kết quả đầu tiên xuất hiện sau một giây của chương trình.",
+    "reads": "đọc là {context}"
+  },
+  "context": {
+    "baseline": "nghỉ",
+    "mate": "bạn tình",
+    "threat": "mối đe dọa",
+    "food": "thức ăn"
+  },
+  "note": "Mọi tiếng vo ve ở trên đều là thật: biên độ lấy thẳng từ connectome MaleCNS thật với 166,700 nơ-ron, tải một lần (58&nbsp;MB, cùng các tệp với phần Mô phỏng) và chạy từng bước trực tiếp trên thiết bị của bạn &mdash; cụ thể là các xung của nơ-ron vận động cánh của từng thành viên trong dàn nhân vật, cao hơn mức nghỉ (\"bài hát\" mà <code>flytalk.py</code> đo được). Không có gì được dựng sẵn hay lặp lại. Âm sin ~190&nbsp;Hz mà đường bao đó đi kèm, cùng tên và thương hiệu các chương trình, là phần sonification (chuyển dữ liệu thành âm thanh) thêm vào bên trên &mdash; do chúng tôi bịa ra, nói thẳng, giống các bản demo khác của dự án. Phụ đề là kết quả giải mã trực tiếp thật (một bộ đọc được kiểm chứng chéo, hiệu chỉnh trên các ngữ cảnh thật), không phải tiếng vọng của ngữ cảnh đang điều khiển chú ruồi, nên có thể hiện độ tin cậy thấp hoặc ngữ cảnh \"sai\" một cách hoàn toàn bình thường.",
+  "status": {
+    "press": "nhấn Bật đài",
+    "loading": "đang tải bộ não ruồi: {progress}",
+    "error": "không tải được bộ não: {error}",
+    "ready": "sẵn sàng: {n} nơ-ron",
+    "onAir": "đang phát",
+    "onAirPerf": "đang phát · {ms} ms mỗi bước của bộ não",
+    "loadingOnce": "đang tải bộ não ruồi (58 MB, chỉ một lần)",
+    "off": "tắt",
+    "labels": "nhãn {mb} MB",
+    "connectome": "connectome {mb} MB",
+    "wiring": "nối 25 M synapse"
+  },
+  "shows": {
+    "static": {
+      "name": "Nhiễu Trắng",
+      "tagline": "Đường dây im lìm. Chỉ có tiếng xì xì lúc nghỉ của một bộ não ruồi không bị kích thích.",
+      "cast": {
+        "0": "Không ai cả"
+      }
+    },
+    "buzzkill": {
+      "name": "Buzzkill",
+      "tagline": "Chuyện tội phạm cỡ ruồi. Tối nay: có thứ gì đó đang lao tới.",
+      "cast": {
+        "0": "Kẻ Tình Nghi"
+      }
+    },
+    "rotten_and_tasty": {
+      "name": "Thối và Ngon",
+      "tagline": "Một chú ruồi, một cái đĩa, không chút bình tĩnh.",
+      "cast": {
+        "0": "Nhà Phê Bình"
+      }
+    },
+    "mating_call": {
+      "name": "Tiếng Gọi Bạn Tình",
+      "tagline": "Buzzy Buzz hỏi. Dr. Buzziam Buzz trả lời.",
+      "cast": {
+        "0": "Buzzy Buzz",
+        "1": "Dr. Buzziam Buzz"
+      }
+    }
+  }
+}

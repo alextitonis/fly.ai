@@ -1,0 +1,65 @@
+{
+  "title": "Fly Pet: con ruồi của bạn trên màn hình máy tính",
+  "head": {
+    "eyebrow": "Ứng dụng máy tính miễn phí · Windows, macOS và Linux",
+    "title": "Fly Pet",
+    "lede": "Một con ruồi nhỏ sống trên màn hình máy tính của bạn. Nó trò chuyện với bạn, cho bạn biết Trader Fly của bạn đang làm gì, chia sẻ alpha call, và huấn luyện bạn khi chơi game."
+  },
+  "dl": {
+    "win": "Tải cho Windows",
+    "mac": "Hiện chỉ có Windows · macOS và Linux sắp ra mắt",
+    "linux": "Linux: sắp ra mắt",
+    "note": "Bản trên Microsoft Store được Microsoft ký và tự cập nhật. Tệp .exe từ GitHub chưa được ký: nếu Windows cảnh báo, hãy nhấn \"More info\", rồi \"Run anyway\".",
+    "store": "Tải từ Microsoft Store",
+    "exe": "Tải .exe",
+    "code": "Mã nguồn",
+    "phone": "Trên điện thoại của bạn",
+    "macBtn": "Tải cho Mac",
+    "linuxBtn": "Linux (.AppImage)",
+    "debBtn": "Linux (.deb)",
+    "macNote": "Mac: ứng dụng chưa được Apple ký, nên lần đầu macOS sẽ chặn nó (xem bên dưới). Với game coach, hãy cho phép Screen Recording khi được hỏi. Linux: hãy cấp quyền thực thi cho tệp .AppImage, hoặc cài .deb. Trên Mac và Linux, bạn tự chọn cửa sổ game cho coach (tự động nhận diện chỉ có trên Windows). Để hỏi coach bằng giọng nói, hãy cho phép cả Microphone.",
+    "macHelpT": "Mac báo không kiểm tra được Fly Pet có mã độc hay không và không chịu mở?",
+    "macHelp1": "Nhấp đúp Fly Pet trong Applications, rồi nhấn <b>Done</b> trên cảnh báo.",
+    "macHelp2": "Mở <b>System Settings → Privacy &amp; Security</b> và cuộn xuống tới “Fly Pet was blocked”.",
+    "macHelp3": "Nhấn <b>Open Anyway</b> và nhập mật khẩu Mac của bạn. Từ đó nó mở bình thường.",
+    "macHelpTerm": "Hoặc dán lệnh này vào Terminal (nó cũng sửa lỗi “Fly Pet is damaged”):"
+  },
+  "f": {
+    "desk": {
+      "t": "Nó sống trên màn hình máy tính của bạn",
+      "p": "Một con ruồi nhỏ đi loanh quanh gần chỗ bạn đặt nó, luôn nằm trên các cửa sổ của bạn, ngủ vào ban đêm và vẫy chào buổi sáng. Hãy nắm nó, tung nó, cho nó ăn."
+    },
+    "chat": {
+      "t": "Trò chuyện với con ruồi của bạn",
+      "p": "Nhấn vào con ruồi và nói chuyện với Trader Fly hoặc NFT đối tác của bạn: hỏi vì sao nó giao dịch, bảo nó cần đổi gì. Nó chỉ đề xuất: không có gì thay đổi cho đến khi bạn phê duyệt."
+    },
+    "alerts": {
+      "t": "Giao dịch và cảnh báo giá",
+      "p": "Nó phản ứng với các lệnh mua bán của chính nó, lãi và lỗ, và những biến động lớn của $FLYAI, bằng một bong bóng chat và một thông báo nếu bạn muốn."
+    },
+    "alpha": {
+      "t": "Alpha call",
+      "p": "Cùng các call như trên Discord của chúng tôi, ngay trong khung chat của nó, với các nút Watch, Chart và Copy."
+    },
+    "coach": {
+      "t": "Huấn luyện viên game",
+      "p": "Đang chơi game? Con ruồi của bạn tự tìm ra nó và cho bạn biết lựa chọn tốt nhất cùng lý do khi một cửa hàng, phần thưởng hoặc lên cấp mở ra. Hỏi nó bất cứ điều gì, gõ chữ hoặc nói thành tiếng (Alt+Shift+V): nó tra cứu boss, vật phẩm và build, nhớ bạn đã đi đâu và đã hoàn thành gì, và đi các nước cờ thật từ engine trên các trang cờ vua. Mỗi ngày có gợi ý miễn phí; Coach mode theo dõi suốt phiên chơi với Coach pass, cảnh báo khi bạn gặp nguy hiểm và đánh giá từng lượt chơi."
+    },
+    "safe": {
+      "t": "An toàn từ thiết kế",
+      "p": "Bạn đăng nhập bằng ví trên flyaiworld.com: ứng dụng nhận một khóa pet có thể chat và đổi cài đặt cho con ruồi của bạn, không bao giờ chuyển tiền, và không bao giờ hỏi cụm từ khôi phục. Coach chỉ nhìn vào đúng một cửa sổ game, và không bao giờ chạm vào game của bạn."
+    }
+  },
+  "coach": {
+    "eyebrow": "Huấn luyện viên game",
+    "title": "Nó đề xuất. Bạn quyết định mọi nước đi."
+  },
+  "start": {
+    "title": "Bắt đầu",
+    "s1": "Tải và mở Fly Pet. Con ruồi xuất hiện ở cuối màn hình của bạn.",
+    "s2": "Nhấn Connect và phê duyệt trong trình duyệt của bạn trên flyaiworld.com.",
+    "s3": "Chọn con ruồi nào của bạn (hoặc NFT đối tác) sống trên màn hình máy tính.",
+    "s4": "Nhấn vào con ruồi để chat. Đang chơi game? Nhấn \"Coach mode\" trong khung chat của nó, nhấn Alt+Shift+C để lấy gợi ý, hoặc Alt+Shift+V để hỏi bằng giọng nói.",
+    "close": "Để đóng nó: nhấp chuột phải vào con ruồi, hoặc dùng biểu tượng của nó trong khay hệ thống."
+  }
+}

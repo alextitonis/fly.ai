@@ -18,7 +18,7 @@
   const API = NAV.MINE_API || "https://flyai-mine.fly.dev";
   const SESSION_KEY = "flyai.compute.session";
   const SEEN_KEY = "flyai.chat.seen", CLOSED_KEY = "flychat:closed", LAST_KEY = "flychat:fly";
-  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es"];
+  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"];
   const WATCH_MAX = 5;
   // chat packs (2026-11-05, flytrade/UTILITY-PLAN.md): past the free messages, a pack is bought by burning $FLYAI
   const ACCOUNT_JS = "/compute/mine/web/account.js";

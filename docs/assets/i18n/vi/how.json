@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "title": "Cách hoạt động — não ruồi, Trader Flies và các pot",
+    "description": "Cách một bộ não ruồi giấm thật giao dịch, Trader Fly là gì, các pot chung trả thưởng cho người nắm giữ ra sao, các bộ sưu tập NFT khác có thể tham gia thế nào, và cách một chú ruồi giao dịch từ ví riêng của nó."
+  },
+  "head": {
+    "eyebrow": "Cách hoạt động",
+    "title": "Não ruồi, Trader Flies và các pot",
+    "lede": "Mọi giao dịch ở đây đều do sơ đồ kết nối của một bộ não ruồi giấm thật quyết định. Trang này giải thích bộ não đó giao dịch thế nào, Trader Fly là gì, các pot chung trả thưởng cho người nắm giữ ra sao, các bộ sưu tập NFT khác có thể tham gia thế nào, và làm sao một chú ruồi có thể giao dịch từ ví riêng của nó."
+  },
+  "toc": {
+    "brain": "Bộ não",
+    "nfts": "Trader Flies",
+    "pots": "Các pot",
+    "partners": "Bộ sưu tập khác",
+    "solo": "Giao dịch riêng lẻ",
+    "fees": "Phí và staking"
+  },
+  "brain": {
+    "h": "Bộ não",
+    "p1": "Mỗi chú ruồi chạy toàn bộ sơ đồ kết nối của một con ruồi giấm trưởng thành: khoảng <b>166,700 nơ-ron</b> cùng các synapse giữa chúng. Bên trong không có mô hình ngôn ngữ, không có lần huấn luyện và không có chiến lược nào được viết tay.",
+    "p2": "Thị trường được chuyển thành những thứ mà ruồi có thể cảm nhận. Một token trong tầm nhìn là một mùi hương. Đồng coin đang nắm giữ mà lao dốc là một cái bóng đang ập tới, một cú pump là thứ để đuổi theo, biến động là gió. Ở mỗi bước, ruồi được cho xem vài token và các nơ-ron vận động của nó trả lời: quay về phía một token là <b>mua</b>, lùi lại hoặc nhảy đi là <b>bán</b>, còn không nơ-ron nào phát xung là <b>giữ</b>.",
+    "p3": "Một tín hiệu thưởng giống dopamine ở thể nấm học từ chính các giao dịch của ruồi, nên mỗi chú ruồi tích lũy kinh nghiệm riêng. Sơ đồ kết nối không bao giờ thay đổi, và tính khí của mỗi chú ruồi được cố định theo số của nó. Sự kiên nhẫn được tích hợp sẵn: lệnh mua chờ đến khi bằng chứng của ruồi về một token đủ mạnh, còn lệnh bán thì không bao giờ chờ.",
+    "p4": "Xung quanh bộ não là các quy tắc an toàn đơn giản. Chúng không bao giờ suy nghĩ thay nó, nhưng có thể nói không: chỉ chọn token có pool sâu và lâu đời, giới hạn cho mỗi giao dịch, thoát ra khi pool bị rút cạn, và không mua vào giá bị đóng băng hoặc hỏng."
+  },
+  "nfts": {
+    "h": "Trader Flies",
+    "p1": "Trader Flies là 1,000 NFT genesis trên Robinhood Chain. Mỗi chú là một con ruồi với số riêng, đặc điểm và độ hiếm riêng (Common, Uncommon, Rare hoặc Legendary), được tung on-chain khi tiết lộ.",
+    "l1": "<b>Kích hoạt bằng cách nắm giữ.</b> Một chú ruồi được kích hoạt khi ví của người nắm giữ có 200,000 $FLYAI. Không cần thanh toán hay giao dịch, và một lượng nắm giữ bao phủ mọi chú ruồi trong ví.",
+    "l2": "<b>Một phần của pot.</b> Các chú ruồi đang hoạt động chia nhau lợi nhuận của Fly Desk, và ruồi càng hiếm thì trọng số càng lớn.",
+    "l3": "<b>Một ví riêng.</b> Mỗi chú ruồi cũng có một ví giao dịch cá nhân (xem Giao dịch riêng lẻ bên dưới).",
+    "l4": "<b>Lai tạo.</b> Hai chú ruồi hợp thành một: một chú bị đốt, chú còn lại giữ số của mình cùng đặc điểm mới từ cả hai bố mẹ và có cơ hội đột biến. Phí trả bằng $FLYAI và phần lớn bị đốt.",
+    "l5": "<b>Đốt.</b> Người nắm giữ có thể đốt một chú ruồi. Phần của nó trong pot sẽ chuyển cho những chú ruồi còn lại."
+  },
+  "pots": {
+    "h": "Các pot: một desk, chung cho những người nắm giữ",
+    "p1": "<a href=\"desk.html\">Fly Desk</a> là một pot duy nhất do các bộ não ruồi giao dịch cho tất cả ai nắm giữ một Trader Fly đang hoạt động. Nó được góp vốn từ đợt mint: 80% tiền mint được đưa vào pool.",
+    "p2": "Pot được chia thành các phần làm việc song song: phần giữ lõi gồm cổ phiếu và các coin lớn, phần mua token cổ phiếu khi chúng giao dịch dưới giá cổ phiếu thật, phần mua $FLYAI khi giá giảm, và phần riêng của các bộ não. Khi một phần đang chờ, tiền nhàn rỗi của nó có thể được phần nào có tín hiệu sử dụng, và sẽ quay lại khi giao dịch đó xong.",
+    "p3": "Người nắm giữ $FLYAI điều hướng nó. Mỗi ngày họ ký một lá phiếu miễn phí (Safer, Balanced hoặc Degen), có trọng số theo lượng $FLYAI họ nắm giữ, và chế độ thắng cuộc sẽ quyết định quy mô giao dịch, ngưỡng pool và điểm thoát của ngày hôm sau.",
+    "h3": "Cách chi trả hoạt động",
+    "l1": "<b>Peak Line.</b> Lợi nhuận là giá trị của pot, sau mọi khoản phí và gas, vượt trên điểm cao nhất mà nó đã từng chi trả. Một tuần chỉ gỡ lại khoản lỗ thì không trả gì, và số tiền ban đầu không bao giờ được chi trả.",
+    "l2": "<b>Hàng tuần.</b> Mỗi tuần desk đổi phần lợi nhuận đó thành tiền mặt, dùng nó mua $FLYAI và để dành cho những người nắm giữ.",
+    "l3": "<b>Ai nhận được.</b> 95% thuộc về người nắm giữ các chú ruồi đang hoạt động và 5% cho đội ngũ. Phần của một chú ruồi bằng trọng số độ hiếm nhân với tỷ lệ thời gian trong tuần nó hoạt động; nếu một chú ruồi đổi chủ giữa tuần, mỗi người nắm giữ nhận phần của khoảng thời gian họ giữ nó.",
+    "l4": "<b>Minh bạch hoàn toàn.</b> Trang Fly Desk hiển thị trực tiếp pot đang nắm giữ gì và mỗi người nắm giữ cùng mỗi chú ruồi đã kiếm được bao nhiêu cho đến nay."
+  },
+  "partners": {
+    "h": "Đưa các bộ sưu tập NFT khác vào",
+    "p1": "Cùng một động cơ có thể chạy cho các bộ sưu tập khác. Đối tác giữ NFT, chain và trang web riêng của mình; fly.ai cung cấp phần giao dịch.",
+    "l1": "<b>Một ví cho mỗi NFT.</b> Mỗi NFT của đối tác có thể có ví giao dịch riêng trên Robinhood Chain, với cùng bộ não, setup và quy tắc an toàn như của một Trader Fly.",
+    "l2": "<b>Một pool chung cho cộng đồng.</b> Pool của đối tác được góp vốn bằng một tài sản gốc và do các bộ não ruồi giao dịch bằng cách bỏ phiếu cùng nhau. Nó chỉ tính phần lợi nhuận vượt trên việc đơn giản là giữ tài sản đó, nên pool phải thắng được thị trường mà nó bắt đầu.",
+    "l3": "<b>Trả cho người nắm giữ, tự động.</b> Mỗi tuần, lợi nhuận của pool được chia cho những người nắm giữ bộ sưu tập đủ điều kiện (bằng cách nắm giữ 200,000 $FLYAI), theo tỷ lệ số giờ họ đủ điều kiện. Không cần đăng ký, và khoản chi trả được gửi bằng $FLYAI.",
+    "l4": "<b>Phí chia sẻ với đối tác.</b> Một phần nhỏ của lợi nhuận, khi ví riêng của một NFT rút tiền và từ mỗi lần chi trả của pool, có thể được chia giữa fly.ai và đối tác.",
+    "h3": "Hướng phát triển",
+    "p2": "Thêm nhiều bộ sưu tập, mỗi bộ có các pool riêng; các pool góp vốn bằng những tài sản gốc khác, từ token cổ phiếu đến các coin lớn; quy tắc chia do đối tác chọn, như chia đều cho mỗi NFT, theo độ hiếm hoặc theo thời gian một NFT đã được nắm giữ; và các bộ sưu tập trên chain khác liên kết ví Robinhood Chain để người nắm giữ của họ có thể tham gia."
+  },
+  "solo": {
+    "h": "Giao dịch riêng lẻ",
+    "p1": "Ngoài pot chung, một chú ruồi có thể tự giao dịch: mỗi Trader Fly có một ví cá nhân với một địa chỉ duy nhất trên mọi chain EVM. Người nắm giữ quyết định bỏ vào bao nhiêu và giao dịch ra sao.",
+    "h3a": "Trên fly.ai",
+    "l1": "<b>Nạp tiền.</b> Gửi USDG, ETH hoặc $FLYAI đến địa chỉ của chú ruồi, từ $5. Số tiền được ghi có cho người nắm giữ chú ruồi.",
+    "l2": "<b>Chọn cách giao dịch.</b> Bộ não giao dịch bằng một phần số tiền, cùng với các setup mà người nắm giữ bật và tinh chỉnh: bám theo xu hướng, mua $FLYAI khi giá giảm, sao chép các trader hàng đầu, theo dõi các token đã chọn và nhiều hơn nữa. Các gói khởi đầu một chạm sẽ cài đặt tất cả.",
+    "l3": "<b>Rút bất cứ lúc nào.</b> Người nắm giữ rút bất kỳ phần nào vào bất kỳ lúc nào, trả bằng $FLYAI. Phí chỉ tính trên lợi nhuận, và thấp hơn với ruồi hiếm hơn.",
+    "l4": "<b>Autopilot.</b> Một FlightPass có thể chạy các trò chơi, nhiệm vụ và lai tạo của một chú ruồi thay bạn.",
+    "h3b": "Trên các trang của đối tác",
+    "p2": "Các ví này hoạt động cả bên ngoài fly.ai. Một đối tác có thể xây giao diện riêng trên API của fly.ai, với đăng nhập trên tên miền của họ, để cộng đồng thiết lập, nạp tiền, tinh chỉnh và rút từ ví NFT mà không rời khỏi trang của đối tác. Việc giao dịch, các quy tắc an toàn và khoản chi trả vẫn như cũ."
+  },
+  "cta": {
+    "desk": "Mở Fly Desk",
+    "flies": "Xem Trader Flies",
+    "token": "$FLYAI"
+  },
+  "fees": {
+    "h": "Phí và staking",
+    "p1": "Phí chỉ tính trên lợi nhuận. Không tính phí khi nạp, và không tính gì khi một chú ruồi thua lỗ.",
+    "l1": "<b>Ví riêng của ruồi.</b> Khi người nắm giữ rút tiền, một phần lợi nhuận là phí: 10% cho ruồi Common, 7% cho Uncommon, 4% cho Rare và 0% cho Legendary.",
+    "l2": "<b>Staking giảm phí.</b> Stake $FLYAI thì phí giảm: stake 500,000 giảm 25%, 2,000,000 giảm một nửa, và 10,000,000 xóa hẳn phí. $FLYAI đã stake cũng được tính vào lượng $FLYAI mà người nắm giữ cần để ví giao dịch.",
+    "l3": "<b>Staking cũng tăng compute.</b> Nó nâng hệ số phần thưởng trên mạng compute. Unstake có thời gian chờ 7 ngày.",
+    "l4": "<b>Mua $FLYAI tại đây.</b> Khung swap thu 0.25% khi định tuyến qua Relay, và không thu gì khi dùng pool của chúng tôi.",
+    "l5": "<b>Lai tạo.</b> Trả bằng $FLYAI, và phần lớn bị đốt.",
+    "cta": "Stake $FLYAI"
+  }
+}

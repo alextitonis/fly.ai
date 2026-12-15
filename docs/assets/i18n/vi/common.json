@@ -1,0 +1,694 @@
+{
+  "nav": {
+    "menu": {
+      "research": "Nghiên cứu",
+      "apps": "Ứng dụng",
+      "token": "$FLYAI",
+      "traderflies": "Trader Flies",
+      "nfts": "NFT",
+      "flydesk": "Fly Desk",
+      "market": "Chợ",
+      "partners": "Đối tác",
+      "more": "Thêm",
+      "build": "Xây dựng & đối tác",
+      "flypet": "Fly Pet"
+    },
+    "home": {
+      "label": "Trang chủ"
+    },
+    "letitfly": {
+      "label": "Let it fly",
+      "desc": "Con ruồi của bạn giao dịch thay bạn"
+    },
+    "research": {
+      "label": "Mọi phát hiện",
+      "desc": "Chiến đấu, thế giới 3D, những gì thất bại"
+    },
+    "research_flybook": {
+      "label": "Ruồi biết nói",
+      "desc": "Flybook: hai bộ não có thể truyền tín hiệu cho nhau không?"
+    },
+    "research_radio": {
+      "label": "Đang phát sóng",
+      "desc": "Đài phát thanh do não ruồi thật điều khiển hoạt động thế nào"
+    },
+    "roadmap": {
+      "label": "Lộ trình",
+      "desc": "Đã xong gì và sắp làm gì"
+    },
+    "changelog": {
+      "label": "Nhật ký cập nhật",
+      "desc": "Mọi thứ chúng tôi đã ra mắt, từng ngày"
+    },
+    "simulation": {
+      "label": "Mô phỏng",
+      "desc": "Ruồi có não thật trong thế giới 3D"
+    },
+    "flybook": {
+      "label": "Flybook",
+      "desc": "Bảng tin trực tiếp do não ruồi viết"
+    },
+    "radio": {
+      "label": "Fly Radio",
+      "desc": "Một đài phát thanh do não ruồi thật chơi nhạc"
+    },
+    "roulette": {
+      "label": "Fly Roulette",
+      "desc": "Não ruồi đấu với súng đồ chơi"
+    },
+    "slots": {
+      "label": "Fly Slots",
+      "desc": "Quay các cuộn, não ruồi phản ứng"
+    },
+    "race": {
+      "label": "Fly Race",
+      "desc": "Sáu bộ não ruồi đua đến trái cây"
+    },
+    "colosseum": {
+      "label": "Fly Colosseum",
+      "desc": "Các trận đấu theo mùa để giành $FLYAI"
+    },
+    "flinder": {
+      "label": "Flinder",
+      "desc": "Một bộ não ruồi vuốt hồ sơ hẹn hò"
+    },
+    "desk": {
+      "label": "Fly Desk",
+      "desc": "Não ruồi thật giao dịch trực tiếp; Trader Flies chia lợi nhuận"
+    },
+    "traderflies": {
+      "label": "Trader Flies",
+      "desc": "Bộ sưu tập và những con ruồi của bạn"
+    },
+    "compute": {
+      "label": "Compute",
+      "desc": "Đào bằng trình duyệt, nhận $FLYAI"
+    },
+    "token": {
+      "label": "Token",
+      "desc": "Trạng thái, hợp đồng, phí và đốt token"
+    },
+    "maker": {
+      "label": "Fly Maker",
+      "desc": "Tạo lập thị trường cho token của bạn"
+    },
+    "earn": {
+      "label": "Earn",
+      "desc": "Cho vay USDG từ ví của bạn"
+    },
+    "shop": {
+      "label": "Merch",
+      "desc": "Áo ruồi và nhiều thứ khác"
+    },
+    "agents": {
+      "label": "Cho Agent",
+      "desc": "Cho Claude nói chuyện như một con ruồi"
+    },
+    "bounties": {
+      "label": "Bounty",
+      "desc": "Nhận $FLYAI khi làm meme, bot, nghiên cứu"
+    },
+    "follow": {
+      "label": "Theo dõi @flydotai"
+    },
+    "traderflies_traders": {
+      "label": "Trader",
+      "desc": "Tất cả ruồi của bạn và ví của chúng"
+    },
+    "traderflies_market": {
+      "label": "Fly Market",
+      "desc": "Mua và bán Trader Flies"
+    },
+    "opensea": {
+      "label": "OpenSea",
+      "desc": "Trader Flies trên OpenSea"
+    },
+    "traderflies_breed": {
+      "label": "Lai tạo",
+      "desc": "Ghép hai con ruồi thành một"
+    },
+    "traderflies_claim": {
+      "label": "Nhận",
+      "desc": "Nhận $FLYAI của ruồi bạn"
+    },
+    "traderflies_pets": {
+      "label": "NFT phần cứng",
+      "desc": "FLYAI pets: đặt trước một con ruồi bỏ túi"
+    },
+    "traderflies_pass": {
+      "label": "FlightPass",
+      "desc": "Cho ruồi của bạn chạy tự động"
+    },
+    "traderflies_inventory": {
+      "label": "Kho đồ",
+      "desc": "Ruồi của bạn và ví của chúng"
+    },
+    "traderflies_leaderboard": {
+      "label": "Bảng xếp hạng",
+      "desc": "Những Fly Wallet tốt nhất, trực tiếp"
+    },
+    "acct": {
+      "badgesBtn": "🏅 Huy hiệu",
+      "signInHint": "Đăng nhập ở góc trên bên phải ↗",
+      "signIn": "Đăng nhập",
+      "myFlies": "Ruồi của tôi",
+      "leaderboard": "Bảng xếp hạng",
+      "nickname": "Biệt danh",
+      "nickHint": "3-20 chữ cái",
+      "save": "Lưu",
+      "saved": "Đã lưu",
+      "compute": "Compute & số dư",
+      "signOut": "Đăng xuất",
+      "search": "Tìm kiếm",
+      "searchHint": "Ứng dụng, #fly, mọi người",
+      "openFly": "Mở con ruồi",
+      "flies": "Ruồi",
+      "noResults": "Không tìm thấy gì",
+      "notifications": "Thông báo",
+      "nothingYet": "Chưa có gì: hãy nạp tiền cho một con ruồi hoặc chơi một game",
+      "bought": "đã mua",
+      "sold": "đã bán",
+      "colosseum": "Colosseum",
+      "place": "hạng {n}",
+      "finished": "đã kết thúc",
+      "payout": "Chia thưởng",
+      "deskClaim": "Khoản chia của Fly Desk đang chờ nhận",
+      "claimBy": "nhận trước {t}",
+      "b_nickname": "Đã đặt tên",
+      "b_funded": "Đã nạp tiền cho ruồi",
+      "b_profit": "Đang có lãi",
+      "b_trader": "10+ giao dịch",
+      "b_gladiator": "Đấu sĩ",
+      "b_champion": "Nhà vô địch",
+      "b_player": "Người chơi",
+      "b_regular": "Khách quen",
+      "referrals": "Giới thiệu",
+      "refBy": "Được giới thiệu bởi",
+      "refHint": "Mã hoặc biệt danh của một người bạn",
+      "refSet": "Đặt",
+      "refLocked": "Đã chốt vĩnh viễn",
+      "refJoined": "Bạn đã tham gia qua liên kết của {name}",
+      "xLabel": "Tài khoản X",
+      "connectX": "Kết nối X",
+      "unlinkX": "Hủy liên kết",
+      "x_linked": "Đã kết nối X",
+      "x_denied": "Đã hủy trên X",
+      "x_expired": "Quá lâu rồi, hãy thử lại",
+      "x_taken": "Tài khoản X đó đã liên kết với ví khác",
+      "x_failed": "X không phản hồi, hãy thử lại",
+      "whatsNew": "Mới",
+      "xpBtn": "⭐ XP & hồ sơ",
+      "profileBtn": "👤 Hồ sơ",
+      "tgLabel": "Telegram",
+      "tgIn": "Trong nhóm fly.ai · +50 XP",
+      "tgOut": "Chưa ở trong nhóm",
+      "tgJoin": "Vào nhóm",
+      "tgCheck": "Kiểm tra lại",
+      "chats": "Trò chuyện",
+      "xpChip": "Cấp XP, chuỗi ngày và hồ sơ của bạn",
+      "xpLevel": "Cấp {n}",
+      "levelUp": "Cấp {n}!",
+      "levelUpText": "Bạn đã đạt cấp XP {n}. Nó được tính cho airdrop.",
+      "levelUpSee": "Xem hồ sơ của bạn",
+      "xpSoon": "+{n} XP sắp tới",
+      "close": "Đóng",
+      "todayTitle": "Hôm nay",
+      "todayResets": "Ngày mới sau {h} giờ {m} phút",
+      "todayEnded": "Mùa đã kết thúc: không còn điểm danh hay nhiệm vụ.",
+      "todayGate": "Giữ {n} $FLYAI hoặc một Trader Fly để điểm danh và làm nhiệm vụ.",
+      "todayBuy": "Mua $FLYAI",
+      "todayStreak": "ngày liên tiếp · cao nhất {best}",
+      "todayFreezeTip": "Đóng băng chuỗi: một lượt cho mỗi 7 ngày liên tiếp, tối đa 2. Một ngày bỏ lỡ sẽ dùng một lượt thay vì làm đứt chuỗi của bạn.",
+      "todayNext": "Thưởng tiếp theo: ngày {n}, +{xp} XP",
+      "todayChecked": "Đã điểm danh ✓",
+      "todayCheckin": "Điểm danh · +{xp} XP",
+      "todayMilestone": "{n} ngày liên tiếp! +{xp} XP",
+      "todayFreezeUsed": "Đóng băng chuỗi đã bù {n} ngày bỏ lỡ.",
+      "todayQuests": "Nhiệm vụ hôm nay",
+      "todayReroll": "Đổi nhiệm vụ này (một lần mỗi ngày)",
+      "todayAll": "Xong cả 3",
+      "todayProfile": "Hồ sơ của bạn",
+      "todayRules": "Nhiệm vụ hoạt động thế nào",
+      "q_fly": "Mở một trong những con ruồi của bạn",
+      "q_squads": "Xem bảng Squads",
+      "q_xp": "Ghé trang XP",
+      "q_flybook": "Thích, bình luận hoặc chọc trên Flybook",
+      "q_flychat": "Gửi tin nhắn cho ruồi của bạn trong Fly chat",
+      "q_rate": "Đánh giá một con ruồi",
+      "q_topup": "Nạp thêm $10 trở lên cho một con ruồi",
+      "q_swap": "Mua $FLYAI trong khung swap",
+      "q_claimstake": "Nhận và stake khoản chia của bạn",
+      "q_market": "Mua hoặc bán trên Fly Market",
+      "todaySwap": "Đổi",
+      "todaySwapAsk": "Đổi \"{q}\" sang nhiệm vụ khác? Bạn được đổi một lần mỗi ngày.",
+      "todayLag": "Được tính sau bạn làm vài phút",
+      "q_leaderboard": "Xem bảng xếp hạng",
+      "q_desk": "Xem Fly Desk",
+      "q_feed": "Nuôi Fly Desk",
+      "q_wake": "Đánh thức một NFT ruồi hoặc NFT đối tác thành NFT agent",
+      "q_xpost": "Đăng một meme hoặc bất cứ điều gì về fly.ai trên X",
+      "todayBurnTip": "Đốt {n} $FLYAI để có nhiệm vụ mới ở ô này, kể cả khi đã xong",
+      "todayBurnAsk": "Đốt {n} $FLYAI để có nhiệm vụ mới thay cho \"{q}\"? Cách này dùng được cả khi nhiệm vụ đó đã xong, và nhiệm vụ mới lại cho XP.",
+      "todayBurnWallet": "Xác nhận việc đốt trong ví của bạn…",
+      "todayBurnWait": "Đang chờ giao dịch đốt hoàn tất…",
+      "todayBurnDone": "🔥 Đã đốt. Đây là nhiệm vụ mới của bạn.",
+      "todayBurnLeft": "🔥 Nhiệm vụ mới nhờ đốt: còn {n} trên {max} hôm nay",
+      "todayPostNight": "Được tính qua đêm: mỗi bài đăng từ tài khoản X đã kết nối của bạn (không tính trả lời) được +20 XP, tối đa 5 bài mỗi ngày, và tích nhiệm vụ này vào sáng hôm sau",
+      "todayRefTitle": "Nhiệm vụ giới thiệu",
+      "todayRefQuest": "Mang về {n} lượt giới thiệu thật",
+      "todayRefHint": "Mỗi nhiệm vụ một lần. Một người bạn được tính khi giữ từ $20 trở lên trong Fly Wallets trong 7 ngày.",
+      "jTitle": "Bắt đầu",
+      "jHint": "Mỗi bước một lần. Mỗi bước đều là việc giúp con ruồi của bạn thật sự giao dịch.",
+      "j_hold": "Giữ 200,000 $FLYAI (trong ví, đã stake hoặc đã khóa)",
+      "j_own": "Sở hữu một Trader Fly hoặc một NFT đối tác",
+      "j_fund": "Nạp từ $5 trở lên vào ví của ruồi bạn",
+      "j_trade": "Xem con ruồi của bạn thực hiện giao dịch đầu tiên",
+      "j_claim": "Nhận và stake một khoản chia hằng tuần",
+      "jAll": "Xong cả 5",
+      "kTitle": "Giữ lại",
+      "kHint": "Từ ${usd} trở lên trong ví ruồi của bạn mà không rút. Một lần rút sẽ bắt đầu đếm lại.",
+      "kDays": "Đã giữ {n} ngày",
+      "kNow": "Hiện tại: ${usd}, {d} ngày",
+      "kNone": "Hiện tại: chưa giữ gì",
+      "b_fvtester": "Người thử nghiệm",
+      "b_fvcreator": "Người sáng tạo",
+      "b_fvace": "Cao thủ",
+      "dcLabel": "Discord",
+      "connectDc": "Kết nối Discord",
+      "dcIn": "Trong máy chủ fly.ai · +50 XP",
+      "dcOut": "Chưa ở trong máy chủ",
+      "dcJoin": "Vào máy chủ",
+      "dcHolder": "Vai trò người giữ $FLYAI ✓",
+      "dcNotHolder": "Vai trò người giữ $FLYAI: giữ {n} $FLYAI",
+      "dc_linked": "Đã kết nối Discord",
+      "dc_denied": "Đã hủy trên Discord",
+      "dc_expired": "Quá lâu rồi, hãy thử lại",
+      "dc_taken": "Tài khoản Discord đó đã liên kết với ví khác",
+      "dc_failed": "Discord không phản hồi, hãy thử lại",
+      "aTitle": "Đánh thức một NFT agent",
+      "a_wake": "Đánh thức một con ruồi hoặc NFT đối tác của bạn thành NFT agent",
+      "aHint": "Một lần. Trên trang của nó: Wake as agent NFT (một giao dịch). Nó sẽ được niêm yết trên agentnfts.io.",
+      "cTitle": "Kết nối tài khoản của bạn",
+      "cHint": "Mở hồ sơ để kết nối. Rời nhóm hoặc máy chủ sẽ thu lại XP.",
+      "c_x": "Kết nối X của bạn",
+      "c_telegram": "Kết nối Telegram và vào nhóm",
+      "c_discord": "Kết nối Discord và vào máy chủ",
+      "dcFly": "Vai trò Fly Holder ✓",
+      "dcNotFly": "Vai trò Fly Holder: sở hữu một Trader Fly"
+    },
+    "terminal": {
+      "label": "Fly Terminal",
+      "desc": "Xem ruồi giao dịch trực tiếp"
+    },
+    "how": {
+      "label": "Cách hoạt động",
+      "desc": "Bộ não, các pot, khoản chia và đối tác"
+    },
+    "traderflies_partner": {
+      "label": "Bullas",
+      "desc": "NFT Bullas: ví giao dịch riêng và một pot chung"
+    },
+    "enjoyoors": {
+      "label": "Enjoyoors",
+      "desc": "NFT Enjoyoors: ví giao dịch riêng"
+    },
+    "waifus": {
+      "label": "Waifus",
+      "desc": "NFT Waifus: ví giao dịch riêng"
+    },
+    "badbunnz": {
+      "label": "Bad Bunnz",
+      "desc": "NFT Bad Bunnz: ví giao dịch riêng"
+    },
+    "t00ns": {
+      "label": "just t00ns",
+      "desc": "NFT just t00ns: ví giao dịch riêng"
+    },
+    "lpcg": {
+      "label": "Lost Pixel City",
+      "desc": "NFT Lost Pixel City: ví giao dịch riêng"
+    },
+    "ruyui": {
+      "label": "RUYUI",
+      "desc": "NFT RUYUI: ví giao dịch riêng"
+    },
+    "newTag": "Mới",
+    "fights": {
+      "label": "Robot Fights",
+      "desc": "Đặt cược các trận robot bằng USDG, FLYAI hoặc ETH"
+    },
+    "stake": {
+      "label": "Stake",
+      "desc": "Stake $FLYAI để nhận khoản chia hằng tuần lớn hơn"
+    },
+    "referrals": {
+      "label": "Giới thiệu",
+      "desc": "Mời bạn bè, nhận từ phí của họ"
+    },
+    "buy": {
+      "label": "Mua $FLYAI"
+    },
+    "buyMenu": {
+      "label": "Mua $FLYAI",
+      "desc": "Swap từ ví của bạn, từ bất kỳ chain nào"
+    },
+    "deskOverview": {
+      "label": "Tổng quan",
+      "desc": "Desk là gì, giao dịch và chia thưởng thế nào"
+    },
+    "myFlies": {
+      "label": "Ruồi của tôi",
+      "desc": "Ruồi của bạn, ví của chúng, bước tiếp theo"
+    },
+    "flyMarket": {
+      "label": "Chợ",
+      "desc": "Mua và bán Trader Flies"
+    },
+    "performance": {
+      "label": "Hiệu suất",
+      "desc": "Kết quả của mọi Fly Wallet, trực tiếp"
+    },
+    "github": {
+      "label": "GitHub"
+    },
+    "badges": {
+      "label": "Huy hiệu",
+      "desc": "Huy hiệu soulbound dành cho người giữ"
+    },
+    "researchAll": {
+      "label": "Nghiên cứu",
+      "desc": "Phát hiện: chiến đấu, thế giới 3D, những gì thất bại"
+    },
+    "leaderboard": {
+      "label": "Bảng xếp hạng",
+      "desc": "Kết quả của mọi Fly Wallet, trực tiếp"
+    },
+    "benchmarks": {
+      "label": "Benchmark",
+      "desc": "Não ruồi đấu với bot giao dịch, mọi kết quả"
+    },
+    "scan": {
+      "label": "Fly Scan",
+      "desc": "Kiểm tra token hoặc trang web trước khi bạn ký"
+    },
+    "start": "Bắt đầu từ đây",
+    "xp": {
+      "label": "Mùa XP",
+      "desc": "Kiếm XP để nhận airdrop"
+    },
+    "ambassadors": {
+      "label": "Đại sứ",
+      "desc": "Đại diện fly.ai bằng ngôn ngữ của bạn"
+    },
+    "flypetDownload": {
+      "label": "Tải về",
+      "desc": "Con ruồi trên máy tính của bạn: trò chuyện, cảnh báo, huấn luyện game"
+    },
+    "flypetPhone": {
+      "label": "Trên điện thoại",
+      "desc": "Trò chuyện và cảnh báo giao dịch trên điện thoại"
+    },
+    "coachPass": {
+      "label": "Coach pass",
+      "desc": "Chế độ huấn luyện: ruồi của bạn huấn luyện bạn suốt phiên"
+    },
+    "faq": {
+      "label": "FAQ",
+      "desc": "Giải đáp đơn giản: bắt đầu, chi phí, rủi ro"
+    },
+    "flyverse": {
+      "label": "Flyverse",
+      "desc": "Tạo game 3D bằng cách gõ chữ. Chơi miễn phí"
+    },
+    "flyBoxes": {
+      "label": "Fly Boxes",
+      "desc": "Hộp quà niêm phong, mở ngày 12/12"
+    },
+    "buzz": {
+      "label": "Buzz",
+      "desc": "Đoán lên hay xuống. Blitz, vòng, thị trường"
+    },
+    "quantumVault": {
+      "label": "Quantum Vault",
+      "desc": "Khóa token sau một khóa hậu lượng tử"
+    },
+    "postQuantum": {
+      "label": "Hậu lượng tử",
+      "desc": "Vault, nhật ký có chữ ký, validator, ERC-8547"
+    },
+    "explorer": {
+      "label": "Agent explorer",
+      "desc": "Mọi giao dịch có chữ ký, đã kiểm tra và neo lại"
+    }
+  },
+  "footer": {
+    "license": "Giấy phép MIT",
+    "credit": "Dữ liệu connectome: MaleCNS v1.0 của FlyEM (HHMI Janelia) và các cộng sự, dùng theo CC BY 4.0. Mã nguồn theo giấy phép MIT."
+  },
+  "words": {
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "live": "trực tiếp",
+    "prelaunch": "trước ra mắt",
+    "loading": "Đang tải…",
+    "close": "Đóng",
+    "language": "Ngôn ngữ",
+    "buy": "Mua $FLYAI",
+    "notDeployed": "Chưa triển khai",
+    "explorer": "Xem trên explorer",
+    "buyOnPons": "Mua $FLYAI trên Pons",
+    "notDeployedLong": "Chưa triển khai — liên kết mua sẽ xuất hiện ở đây và trên @flydotai khi ra mắt.",
+    "buyHere": "Mua $FLYAI",
+    "stakedNote": "+ {amount} đã stake{usd}"
+  },
+  "soulbound": {
+    "progressReferrals": "{n} trên {need} lượt giới thiệu",
+    "holders": "Người giữ: {n}",
+    "common": "Phổ thông",
+    "uncommon": "Không phổ biến",
+    "rare": "Hiếm",
+    "legendary": "Huyền thoại",
+    "title": "Huy hiệu của bạn",
+    "count": "{n} trên {of} trong ví của bạn",
+    "loading": "Đang tải…",
+    "soon": "Huy hiệu sắp mở.",
+    "ready": "{n} sẵn sàng để nhận",
+    "open": "Xem tất cả huy hiệu",
+    "close": "Đóng",
+    "failed": "Không tải được huy hiệu của bạn.",
+    "held": "Trong ví của bạn",
+    "claimable": "Sẵn sàng để nhận",
+    "progress": "{days} trên {need} ngày",
+    "progressPayouts": "{n} trên {need} lần chia",
+    "revoked": "Đã bị gỡ",
+    "team": "Không dành cho ví của đội",
+    "closed": "Chưa đạt",
+    "invite": "Chỉ theo lời mời"
+  },
+  "lock": {
+    "button": "🔒 {amount} FLYAI đã khóa",
+    "title": "FLYAI đã khóa",
+    "intro": "FLYAI được gửi cho bạn ở dạng khóa. Mỗi khoản mở khóa sau 7 ngày kể từ khi nhận, và được tính như stake trong thời gian đó.",
+    "unlocksAt": "mở khóa {t}",
+    "ready": "sẵn sàng",
+    "total": "Sẵn sàng để rút: {amount} FLYAI",
+    "withdraw": "Rút",
+    "nothingReady": "Chưa có gì sẵn sàng",
+    "confirm": "Xác nhận trong ví của bạn…",
+    "waiting": "Đang chờ chain…",
+    "done": "Đã rút về ví của bạn",
+    "close": "Đóng"
+  },
+  "xp": {
+    "loading": "Đang tải…",
+    "failed": "Không tải được hồ sơ này.",
+    "close": "Đóng",
+    "help": "Cách kiếm XP",
+    "level": "Cấp {n}",
+    "xp": "{xp} XP",
+    "toNext": "{n} XP nữa để lên cấp {level}",
+    "rank": "#{rank} trên {of}",
+    "unranked": "Chưa có thứ hạng",
+    "team": "Ví của đội: không xếp hạng",
+    "flies": "Ruồi",
+    "active": "đang hoạt động",
+    "inactive": "không giao dịch (giữ 200k $FLYAI)",
+    "streak": "Chuỗi",
+    "streakWeeks": "{n} tuần không bán · x{m}",
+    "streakNone": "Bắt đầu khi bạn giữ $FLYAI",
+    "badges": "Huy hiệu",
+    "noBadges": "Chưa có huy hiệu",
+    "sources": "XP đến từ đâu",
+    "noXp": "Chưa có XP",
+    "refCode": "Mã giới thiệu",
+    "board": "Bảng xếp hạng XP",
+    "share": "Chia sẻ trên X",
+    "shareHint": "Đăng về fly.ai (@flydotai, $FLYAI hoặc fly.ai) từ tài khoản X đã liên kết của bạn: bài đăng được tính qua đêm, +20 XP cho mỗi bài (không tính trả lời), tối đa 5 bài mỗi ngày.",
+    "sharePh": "https://x.com/you/status/…",
+    "shareBtn": "Thêm",
+    "shareOk": "+{n} XP",
+    "shareDone": "Đã tính trong 2 ngày qua: {n} bài đăng, +{xp} XP.",
+    "connectX": "Kết nối tài khoản X của bạn ở trên để nhận XP cho bài đăng.",
+    "seasonEnds": "XP được tính cho airdrop.",
+    "seasonOver": "Mùa 1 đã kết thúc. XP đã được tính cho airdrop.",
+    "s_hold": "Giữ $FLYAI",
+    "s_flies": "Ruồi đang hoạt động",
+    "s_deposits": "Nạp vào ví ruồi",
+    "s_feed": "Nuôi Fly Desk",
+    "s_market": "Giao dịch trên chợ",
+    "s_buy": "Mua qua khung swap",
+    "s_claimstake": "Nhận và stake",
+    "s_breed": "Lai tạo",
+    "s_passburn": "Đốt FlightPass",
+    "s_bug": "Lỗi đã tìm ra",
+    "s_badges": "Huy hiệu",
+    "s_referrals": "Giới thiệu",
+    "s_x": "Đã kết nối X",
+    "s_share": "Bài đăng trên X",
+    "s_flybook": "Ngày dùng Flybook",
+    "h_title": "Cách kiếm XP",
+    "h_intro": "XP cộng dồn suốt Mùa 1 và được tính cho airdrop. Nó cập nhật khoảng mỗi 10 phút.",
+    "h_hold": "<b>Giữ $FLYAI</b>: 10 XP mỗi ngày cho mỗi 200k. Đã stake hoặc đã khóa: 12.5.",
+    "h_flies": "<b>Trader Flies đang hoạt động</b>: mỗi con 10 XP mỗi ngày, khi ví của bạn giữ 200k $FLYAI.",
+    "h_streak": "<b>Chuỗi</b>: +10% cho XP giữ token và XP ruồi với mỗi tuần bạn không bán, tối đa 2x. Một lần bán sẽ bắt đầu lại.",
+    "h_deposits": "<b>Nạp vào ví ruồi</b> từ $10 trở lên: 10 XP cho mỗi $1. Rút khoản nạp ra sẽ lấy lại XP của nó; lợi nhuận thì không.",
+    "h_feed": "<b>Nuôi Fly Desk</b>: 10 XP cho mỗi $1 con ruồi của bạn để lại.",
+    "h_market": "<b>Chợ</b>: 1 XP cho mỗi 10k $FLYAI giao dịch, cho cả người mua và người bán.",
+    "h_buy": "<b>Mua $FLYAI trong khung swap của chúng tôi</b> (/start): 1 XP cho mỗi 10k đã mua.",
+    "h_claimstake": "<b>Nhận và stake</b> khoản chia của Fly Desk trong vòng một giờ: 50 XP.",
+    "h_breed": "<b>Lai tạo</b> hai con ruồi: 500 XP.",
+    "h_passburn": "<b>Đốt một FlightPass</b> (gửi đến 0x…dEaD): 100 XP.",
+    "h_bug": "<b>Tìm ra một lỗi</b> và báo cho đội: XP tùy mức độ nghiêm trọng, trao thủ công.",
+    "h_badges": "<b>Huy hiệu</b> bạn nhận: phổ thông 25, không phổ biến 100, hiếm 250, huyền thoại 500.",
+    "h_referrals": "<b>Giới thiệu</b>: +10% XP của mọi người bạn mang về và trở thành lượt giới thiệu thật.",
+    "h_x": "<b>X</b>: 50 XP khi kết nối tài khoản, 20 XP cho mỗi bài đăng về fly.ai, tối đa 5 bài mỗi ngày (tự động tính qua đêm).",
+    "h_flybook": "<b>Flybook</b>: 5 XP mỗi ngày bạn thích, bình luận, chọc hoặc viết chú thích (cho người giữ token và chủ ruồi).",
+    "h_foot": "Ví của đội và ví ruồi không được xếp hạng. Cấp: cấp 1 ở 50 XP, cấp 2 ở 200, cấp 3 ở 450, cấp 10 ở 5,000.",
+    "log": "Nhật ký XP",
+    "logBefore": "mọi thứ đến {date}",
+    "noLog": "Chưa ghi gì.",
+    "logTx": "giao dịch",
+    "logPost": "bài đăng",
+    "account": "Tài khoản của bạn",
+    "badgesBtn": "🏅 Huy hiệu",
+    "referralsBtn": "Giới thiệu",
+    "s_telegram": "Trong nhóm Telegram",
+    "h_telegram": "<b>Telegram</b>: 50 XP khi tài khoản đã kết nối của bạn ở trong nhóm fly.ai (kiểm tra hằng ngày).",
+    "s_boost": "Thưởng XP 2x",
+    "s_penalty": "2x XP: bán và rút",
+    "logBoost": "{mult}x",
+    "h_boost": "<b>Khung giờ XP 2x</b>: có ngày đội nhân đôi XP cho mua, nạp, nuôi, giao dịch, lai tạo và đốt pass. Khi đó bán và rút cũng bị trừ gấp đôi, và một lần bán trong vòng 3 ngày sau sẽ thu lại phần thưởng.",
+    "s_ambassador": "Đại sứ",
+    "s_refquest": "Nhiệm vụ giới thiệu",
+    "h_refquest": "<b>Nhiệm vụ giới thiệu</b>: XP một lần ở mốc 1, 3, 5, 10 và 25 lượt giới thiệu thật: 25, 50, 100, 250 và 500.",
+    "h_ambassador": "<b>Đại sứ</b>: 50 XP mỗi ngày khi bạn giữ huy hiệu Đại sứ.",
+    "badgeTap": "Chạm vào huy hiệu để xem nó là gì và cách nhận.",
+    "b_larva": "Ấu trùng",
+    "bn_larva": "Giữ 100,000+ $FLYAI liên tục 7 ngày.",
+    "b_lord": "Chúa tể loài ruồi",
+    "bn_lord": "Giữ 10,000,000+ $FLYAI liên tục 30 ngày.",
+    "b_diamond": "Cánh kim cương",
+    "bn_diamond": "Giữ 100,000+ $FLYAI trong 90 ngày mà không tụt xuống dưới mức đó.",
+    "b_og": "OG",
+    "bn_og": "Đã giữ 10,000+ $FLYAI khi 14 ngày đầu của token kết thúc, và vẫn đang giữ ít nhất bằng đó.",
+    "b_flyowner": "Chủ ruồi",
+    "bn_flyowner": "Giữ một Trader Fly trong 30 ngày.",
+    "b_swarm": "Bầy đàn",
+    "bn_swarm": "Giữ 10+ Trader Flies liên tục 30 ngày.",
+    "b_queen": "Nữ hoàng của tổ",
+    "bn_queen": "Giữ 50+ Trader Flies liên tục 30 ngày.",
+    "b_payday": "Ngày lãnh lương",
+    "bn_payday": "Nhận 4 khoản chia của Fly Desk.",
+    "b_payroll": "Trong bảng lương",
+    "bn_payroll": "Nhận 8 khoản chia của Fly Desk.",
+    "b_recruiter": "Người tuyển mộ",
+    "bn_recruiter": "Mang về 1 lượt giới thiệu thật: $20+ trong Fly Wallets trong 7 ngày, hoặc một khoản chia của Fly Desk.",
+    "b_piedpiper": "Người thổi sáo",
+    "bn_piedpiper": "Mang về 10 lượt giới thiệu thật.",
+    "b_ambassador": "Đại sứ",
+    "bn_ambassador": "Chỉ theo lời mời: trao cho các đại sứ của fly.ai.",
+    "s_quest": "Nhiệm vụ",
+    "s_partners": "NFT đối tác đang giao dịch",
+    "h_partners": "<b>NFT đối tác</b>: 10 XP mỗi ngày cho mỗi NFT đối tác (Bullas, Enjoyoors, Waifus, RUYUI...) có ví riêng đang giao dịch, như một con ruồi đang hoạt động.",
+    "b_champion": "Nhà vô địch League",
+    "bn_champion": "Thắng một bảng đấu của Fly League hằng tuần",
+    "b_fvtester": "Người thử Flyverse",
+    "bn_fvtester": "Thử nghiệm Flyverse khi còn là bản thử kín",
+    "b_fvcreator": "Người sáng tạo Flyverse",
+    "bn_fvcreator": "Làm một game Flyverse có 25 người chơi thật chơi (hoặc vào top 3 của một Fly Jam)",
+    "b_fvace": "Cao thủ Flyverse",
+    "bn_fvace": "Thắng một thử thách hằng ngày của Flyverse, hoặc đứng #1 ở game của 5 người khác",
+    "b_boxopener": "Người mở hộp",
+    "bn_boxopener": "Mở một Fly Box",
+    "b_boxhoarder": "Người tích hộp",
+    "bn_boxhoarder": "Mở 10 Fly Box",
+    "b_jackpot": "Jackpot",
+    "bn_jackpot": "Mở Fly Box jackpot duy nhất",
+    "s_discord": "Trong máy chủ Discord",
+    "h_discord": "<b>Discord</b>: 50 XP khi tài khoản đã kết nối của bạn ở trong máy chủ fly.ai. Giữ 10,000 $FLYAI nhận vai trò người giữ, và sở hữu một Trader Fly nhận vai trò Fly Holder.",
+    "s_validator": "Khóa Fly Validator",
+    "h_validator": "<b>Fly Validator</b>: 100 XP một lần khi đăng ký khóa validator của trình duyệt này trên /compute, để nó đồng ký root hằng ngày của nhật ký có chữ ký của ruồi."
+  },
+  "flychat": {
+    "title": "Fly #{id}",
+    "close": "Đóng",
+    "hello": "Chào bạn! Hãy hỏi tại sao tôi giao dịch (hoặc không), hoặc bảo tôi cần đổi gì. Chạm vào một nút bên dưới cho những thay đổi quen thuộc. Tôi chỉ đề xuất: không có gì xảy ra cho đến khi bạn chấp thuận.",
+    "placeholder": "Hỏi hoặc bảo ruồi của bạn…",
+    "resting": "Hôm nay nghỉ rồi: các nút vẫn dùng được",
+    "send": "Gửi",
+    "doneToday": "Hôm nay hết rồi: mai quay lại nhé",
+    "needHold": "Nạp tiền vào ví của con ruồi này hoặc giữ 200k $FLYAI để trò chuyện.",
+    "cantLoad": "Không tải được cuộc trò chuyện",
+    "quickAsk": "{what}? Đây là những gì sẽ thay đổi:",
+    "approve": "Chấp thuận",
+    "decline": "Từ chối",
+    "desk": "Fly Desk:",
+    "deskPending": "Đã gửi cho Fly Desk để kiểm tra rug…",
+    "q": {
+      "earn": "Chỉ cho vay",
+      "letItFly": "Let it fly",
+      "safe": "Chơi an toàn",
+      "stocks": "Cổ phiếu",
+      "pause": "Tạm dừng",
+      "resume": "Tiếp tục",
+      "careful": "Cẩn trọng hơn",
+      "bolder": "Táo bạo hơn"
+    },
+    "status": {
+      "approved": "Xong",
+      "declined": "Đã từ chối",
+      "failed": "Không thực hiện được",
+      "pending": ""
+    },
+    "cardText": {
+      "withdraw": "Rút {pct}% trên {chain}",
+      "move": "Chuyển ${usd} từ {from} sang {to}",
+      "watch": "Luôn theo dõi token này",
+      "watchNote": "Ruồi của bạn giao dịch các token được theo dõi mà không qua bộ lọc rug, nên rủi ro là của bạn. Fly Desk cũng kiểm tra nó và có thể thêm cho mọi con ruồi nếu trông ổn.",
+      "moneyNote": "Việc này di chuyển tiền. Nó đi theo các quy tắc rút thông thường (áp dụng phí lợi nhuận).",
+      "nftSell": "Bán {name} vào mức chào mua tốt nhất",
+      "nftSellNote": "Bán ngay ở mức chào mua tốt nhất trên OpenSea, bất kể giá bao nhiêu."
+    },
+    "chats": "Trò chuyện",
+    "chatsAria": "Các cuộc trò chuyện với ruồi của bạn",
+    "back": "Quay lại các cuộc trò chuyện",
+    "flyPage": "Trang ruồi",
+    "noFlies": "Chưa có ruồi để trò chuyện. Hãy lấy một Trader Fly và nạp tiền vào ví của nó, hoặc giữ 200k $FLYAI.",
+    "getFly": "Trader Flies",
+    "signIn": "Đăng nhập ở góc trên bên phải để trò chuyện với ruồi của bạn.",
+    "noMsgs": "Chào đi nào",
+    "you": "Bạn",
+    "card": "Thẻ",
+    "left": "Còn {n} trên {max} tin nhắn hôm nay · {gap} giây một tin",
+    "freeLeft": "Còn {n} trên {max} tin nhắn miễn phí hôm nay",
+    "packLeft": "{n} từ gói",
+    "gapNote": "{gap} giây một tin",
+    "freeDone": "{max} tin nhắn miễn phí hôm nay đã dùng hết.",
+    "buyPack": "Mua {n} tin nhắn · đốt {flyai} $FLYAI",
+    "buyConfirm": "Đốt {flyai} $FLYAI (gửi đến 0x…dEaD) để có {n} tin nhắn trò chuyện? Tin nhắn không bao giờ hết hạn.",
+    "buyWallet": "Xác nhận việc đốt trong ví của bạn…",
+    "buyWaiting": "Đang chờ chain…",
+    "buyDone": "+{n} tin nhắn",
+    "nftPage": "Trang NFT"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "Fly DEX: các token ra mắt trên fly.ai",
+    "description": "Mọi token ra mắt trên fly.ai, được niêm yết tự động với giá, khối lượng, thanh khoản và số người nắm giữ theo thời gian thực. Giao dịch từ ví của chính bạn."
+  },
+  "head": {
+    "eyebrow": "Fly DEX",
+    "title": "Mọi token ra mắt trên fly.ai",
+    "lede": "Được niêm yết tự động ngay từ lúc ra mắt. Giá, khối lượng, thanh khoản và số người nắm giữ theo thời gian thực, giao dịch từ ví của chính bạn.",
+    "launch": "Ra mắt token"
+  },
+  "closed": { "title": "Chưa mở", "body": "Fly DEX sẽ mở cùng với launchpad." },
+  "list": {
+    "sortAria": "Sắp xếp",
+    "filterAria": "Lọc",
+    "search": "Tên, ký hiệu hoặc địa chỉ",
+    "note": "Ai cũng có thể ra mắt token ở đây. Việc niêm yết là tự động và không phải là sự bảo chứng. Luôn kiểm tra địa chỉ.",
+    "empty": "Chưa có token nào ra mắt.",
+    "noMatch": "Không có token nào khớp."
+  },
+  "sort": { "trending": "Thịnh hành", "new": "Mới", "volume": "Khối lượng", "mcap": "Vốn hóa", "gainers": "Tăng mạnh" },
+  "state": { "all": "Tất cả", "curve": "Trên đường cong", "graduated": "Đã tốt nghiệp", "tagGraduated": "Đã tốt nghiệp", "tagSoldOut": "Sắp tốt nghiệp", "tagOwn": "fly.ai" },
+  "col": { "token": "Token", "price": "Giá", "change": "24h", "volume": "Khối lượng 24h", "traders": "Người giao dịch", "liquidity": "Thanh khoản", "mcap": "Vốn hóa", "holders": "Người nắm giữ" },
+  "totals": { "launches": "Lượt ra mắt", "graduated": "Đã tốt nghiệp", "volume": "Tổng khối lượng" },
+  "time": { "s": "{n} giây trước", "m": "{n} phút trước", "h": "{n} giờ trước", "d": "{n} ngày trước" },
+  "token": {
+    "back": "Tất cả token",
+    "trades": "Giao dịch",
+    "holders": "Người nắm giữ hàng đầu",
+    "noChart": "Biểu đồ bắt đầu sau những giao dịch đầu tiên.",
+    "noTrades": "Chưa có giao dịch nào.",
+    "chartAria": "Biểu đồ giá",
+    "points": "{n} giao dịch",
+    "volume": "Tổng khối lượng",
+    "tradeCount": "Giao dịch",
+    "creatorTax": "Thuế người tạo",
+    "taxNone": "Không",
+    "bundled": "Nhiều ví đã mua lần đầu trong cùng một block ngay sau khi mở. Có thể chỉ là một người mua.",
+    "progress": "Đã huy động {raised} trên {target}. Khi đường cong bán hết, số tiền huy động được tự động đổi sang FLYAI và token chuyển sang pool FLYAI riêng của nó trên GIGA."
+  },
+  "trades": { "when": "Khi nào", "side": "Chiều", "usd": "USD", "price": "Giá", "venue": "Ở đâu", "wallet": "Ví", "pool": "Pool", "curve": "Đường cong" },
+  "swap": {
+    "sideAria": "Mua hoặc bán",
+    "buy": "Mua",
+    "sell": "Bán",
+    "pay": "Bạn trả",
+    "youSell": "Bạn bán",
+    "payAria": "Thanh toán bằng",
+    "get": "Bạn nhận khoảng",
+    "max": "Tối đa",
+    "slippage": "Giới hạn trượt giá",
+    "connect": "Kết nối ví",
+    "balance": "Số dư: {amt}",
+    "cost": "Phí và tác động giá: khoảng {pct}%",
+    "costHigh": "Phí và tác động giá: khoảng {pct}%. Con số này cao với pool này, hãy thử số lượng nhỏ hơn.",
+    "noQuote": "Hiện chưa có báo giá cho số lượng này.",
+    "noWallet": "Không tìm thấy ví nào trong trình duyệt này.",
+    "notEnough": "Vượt quá số dư của bạn.",
+    "paused": "Giao dịch trên đường cong đang tạm dừng.",
+    "confirm": "Xác nhận bước {n} trên {of} trong ví của bạn…",
+    "waiting": "Đang chờ chuỗi…",
+    "done": "Xong.",
+    "viewTx": "Xem giao dịch",
+    "cancelled": "Đã hủy.",
+    "failed": "Thất bại: {why}",
+    "feesPool": "Cặp của token này là FLYAI. Pool thu phí 1% cho mỗi giao dịch, và fly.ai không cộng thêm gì.",
+    "feesCurve": "Phí giao dịch 1% và thuế người tạo {tax}% trên đường cong, được trừ từ giao dịch của bạn."
+  }
+}

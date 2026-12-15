@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "title": "Bộ tài liệu báo chí fly.ai: logo, màu sắc, mô tả và thông tin",
+    "description": "Mọi thứ bạn cần để viết về fly.ai: mô tả dùng sẵn, thông tin chính, contract $FLYAI, logo, màu thương hiệu, phông chữ và hình ảnh."
+  },
+  "head": {
+    "eyebrow": "Báo chí",
+    "title": "Bộ tài liệu báo chí fly.ai",
+    "lede": "Mọi thứ bạn cần để viết về fly.ai: mô tả để sao chép, thông tin chính, logo, màu sắc, phông chữ và hình ảnh."
+  },
+  "copy": "Sao chép",
+  "desc": {
+    "title": "Mô tả fly.ai",
+    "short": "Trong một dòng",
+    "long": "Trong một đoạn",
+    "line": "fly.ai chạy toàn bộ bộ não của một con ruồi giấm thật, 166.700 nơ-ron từ connectome MaleCNS, dưới dạng phần mềm mã nguồn mở, và để nó giao dịch trên Robinhood Chain.",
+    "para": "fly.ai mô phỏng toàn bộ hệ thần kinh trung ương của một con ruồi giấm đực trưởng thành từ connectome MaleCNS v1.0: 166.700 nơ-ron và 25,6 triệu kết nối, mã nguồn mở theo giấy phép MIT. Chính bộ não đó điều khiển Trader Flies, những NFT mà mỗi con tự giao dịch bằng ví on-chain riêng, và Fly Desk, một quỹ chung do các bộ não fly giao dịch, trả cho các Trader Flies đang hoạt động mỗi tuần. $FLYAI, token của nó trên Robinhood Chain, tài trợ cho công việc này."
+  },
+  "facts": {
+    "title": "Thông tin chính",
+    "name": "Tên",
+    "nameNote": "(viết thường, có dấu chấm)",
+    "token": "Token",
+    "tokenNote": "(một token trên Robinhood Chain, ra mắt trên Pons)",
+    "contract": "Contract",
+    "brain": "Bộ não",
+    "brainV": "166.700 nơ-ron, 25.582.938 kết nối: connectome MaleCNS v1.0 của FlyEM (HHMI Janelia) và các cộng sự, CC BY 4.0",
+    "code": "Mã nguồn",
+    "terms": "Điều khoản token",
+    "links": "Liên kết",
+    "note": "Vui lòng gọi $FLYAI là một token, và chỉ liên kết tới contract ở trên: mọi địa chỉ khác không phải của chúng tôi."
+  },
+  "logos": {
+    "title": "Logo",
+    "black": "Trên nền đen",
+    "clear": "Trong suốt (cho nền tối)",
+    "icon": "Biểu tượng"
+  },
+  "brand": {
+    "title": "Màu sắc và phông chữ",
+    "fonts": "Tiêu đề dùng <b>Outfit</b>, văn bản dùng <b>Inter</b>, số và mã dùng <b>JetBrains Mono</b> (đều trên Google Fonts)."
+  },
+  "images": {
+    "title": "Hình ảnh",
+    "note": "Dùng miễn phí cho các bài viết về fly.ai. Nhấp vào một ảnh để tải xuống."
+  },
+  "contact": {
+    "title": "Liên hệ",
+    "text": "Cách nhanh nhất để liên lạc với chúng tôi là nhắn tin trực tiếp trên <a href=\"https://x.com/flydotai\" target=\"_blank\" rel=\"noopener\">X @flydotai</a> hoặc <a href=\"https://discord.gg/2KqfZs4aK8\" target=\"_blank\" rel=\"noopener\">Discord</a> của chúng tôi."
+  }
+}

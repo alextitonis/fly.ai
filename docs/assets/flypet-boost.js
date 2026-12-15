@@ -6,7 +6,7 @@ const NAV = window.flyNav;
 const API = NAV?.MINE_API || "https://flyai-mine.fly.dev";
 const ACCOUNT_JS = "/compute/mine/web/account.js";   // the shared sign-in and wallet calls (as nav.js's quest burns)
 const CHAIN = 4663;
-const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es"];
+const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"];
 if (!window.flyI18n) await new Promise((r) => { addEventListener("i18n:ready", r, { once: true }); setTimeout(r, 3000); });
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +35,7 @@ async function draw() {
   if (!out) return;
   const lang = LANGS.indexOf(document.documentElement.lang);
   const place = view.places.find((p) => p.id === tr.place);
-  $("fb-where").textContent = t("flypetboost.out", { place: place ? place.names[lang >= 0 ? lang : 0] : tr.place, time: left(tr.ends_at - Date.now()) });
+  $("fb-where").textContent = t("flypetboost.out", { place: place ? (place.names[lang] || place.names[0]) : tr.place, time: left(tr.ends_at - Date.now()) });
   const can = sp && sp.flyai != null && sp.used < sp.max;
   $("fb-price").textContent = sp && sp.flyai != null ? t("flypetboost.price", { n: sp.flyai.toLocaleString(), usd: sp.usd.toFixed(2) }) : "";
   $("fb-limit").textContent = sp ? (sp.used < sp.max ? t("flypetboost.limit", { left: sp.max - sp.used, max: sp.max }) : t("flypetboost.used")) : "";

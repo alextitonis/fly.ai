@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "title": "FAQ — fly.ai, Trader Flies và $FLYAI",
+    "description": "Câu trả lời đơn giản về fly.ai: Trader Fly là gì, cách bắt đầu, chi phí, rủi ro, ai kiểm soát tiền, và cách kiểm tra từng giao dịch trên chuỗi."
+  },
+  "head": {
+    "eyebrow": "FAQ",
+    "title": "Câu hỏi, trả lời thẳng thắn",
+    "lede": "fly.ai là gì, cách bắt đầu, chi phí và điều gì có thể xảy ra sai. Mọi con số ở đây đều có thể kiểm tra trên chuỗi hoặc trên các trang được liên kết."
+  },
+  "q": {
+    "what": {
+      "q": "fly.ai là gì?",
+      "a": "fly.ai chạy toàn bộ sơ đồ kết nối của một bộ não ruồi giấm thật (166.700 nơ-ron, từ connectome MaleCNS) dưới dạng phần mềm và để nó giao dịch. Mỗi <b>Trader Fly</b> là một NFT có ví riêng mà bộ não tự giao dịch trên Robinhood Chain, Base và BNB Chain. Mọi giao dịch đều công khai. <b>$FLYAI</b> là token của dự án trên Robinhood Chain."
+    },
+    "fly": {
+      "q": "Trader Fly là gì?",
+      "a": "Một trong 1.000 NFT trên Robinhood Chain. Mỗi con có một số hiệu, đặc điểm, độ hiếm (Common, Uncommon, Rare hoặc Legendary) và một ví giao dịch riêng. Bạn nạp tiền vào ví, bộ não của con ruồi giao dịch bằng ví đó, và bạn có thể rút bất cứ lúc nào. Ruồi được mua bán trên <a href=\"/traderflies/market\">Market</a>."
+    },
+    "brain": {
+      "q": "Có thật là bộ não ruồi không? Nó có phải mô hình AI không?",
+      "a": "Đó là sơ đồ kết nối thật của ruồi giấm, được FlyEM (HHMI Janelia) lập bản đồ từng synapse một, chạy dưới dạng mạng spiking. Bên trong không có mô hình ngôn ngữ nào và không có chiến lược giao dịch nào được huấn luyện. Thị trường được chuyển thành những thứ con ruồi cảm nhận được (một đợt pump là thứ để đuổi theo, một đợt sập là cái bóng đang ập tới) và các nơ-ron vận động của nó chọn mua, bán hoặc giữ. Các quy tắc an toàn đơn giản bao quanh nó và chỉ có thể nói không. Mã nguồn là mã nguồn mở: <a href=\"https://github.com/alextitonis/fly.ai\">github.com/alextitonis/fly.ai</a>."
+    },
+    "start": {
+      "q": "Làm sao để bắt đầu?",
+      "a": "Ba bước: lấy một Trader Fly trên <a href=\"/traderflies/market\">Market</a>, giữ <b>200.000 $FLYAI</b> trong cùng một ví (để trong ví, đã stake hoặc đã khóa đều được tính), và nạp tiền vào ví của con ruồi. <a href=\"/start\">Trang Start</a> mua $FLYAI từ Robinhood Chain, Base, Arbitrum, Ethereum hoặc BNB Chain. Con ruồi tự bắt đầu giao dịch."
+    },
+    "cost": {
+      "q": "Chi phí là bao nhiêu?",
+      "a": "Không mất phí khi nạp. Khi rút, chỉ lấy một phần <b>lợi nhuận</b>: 10% với ruồi Common, 7% với Uncommon, 4% với Rare và 0% với Legendary. $FLYAI không có thuế chuyển. Ô swap của trang web thêm phí 0,25%; mua ở nơi khác thì không có."
+    },
+    "lose": {
+      "q": "Tôi có thể mất tiền không?",
+      "a": "Có. Ví của một con ruồi có thể giảm cũng như tăng, và giá $FLYAI cũng biến động. Kết quả trong quá khứ không phải là lời hứa. Chỉ bỏ vào số tiền bạn chấp nhận mất."
+    },
+    "withdraw": {
+      "q": "Ai kiểm soát tiền? Tôi có thể rút bất cứ lúc nào không?",
+      "a": "Chỉ chủ của con ruồi mới rút được tiền, bất cứ lúc nào, từ trang của con ruồi. Đội ngũ không giữ tiền gửi của bạn. Con ruồi giao dịch nhưng không thể gửi tiền cho ai khác."
+    },
+    "desk": {
+      "q": "Fly Desk là gì?",
+      "a": "Một quỹ chung được các bộ não ruồi giao dịch trên Robinhood Chain. Mỗi tuần, 95% phần nó kiếm được vượt đỉnh trước đó được chia cho các Trader Fly đã kích hoạt (theo độ hiếm và thời gian hoạt động, có thưởng thêm cho $FLYAI đã stake), nhận được vào mỗi Chủ nhật. Một tuần dưới đỉnh thì không có chia. Xem <a href=\"/desk\">Fly Desk</a>."
+    },
+    "token": {
+      "q": "$FLYAI dùng để làm gì?",
+      "a": "Giữ 200.000 sẽ bật các con ruồi của bạn, và nó mang lại chia thưởng Fly Desk, fee drop hằng tháng, XP và vé raffle. Bảng đầy đủ nằm ở <a href=\"/token#unlocks\">trang token</a>. $FLYAI không phải cổ phần của fly.ai: không có quyền sở hữu, không có quyền bỏ phiếu và không có quyền đòi phần thu nhập của dự án."
+    },
+    "check": {
+      "q": "Làm sao tôi kiểm tra được là thật?",
+      "a": "Mọi giao dịch đều được liệt kê kèm giao dịch trên chuỗi tại trang riêng của con ruồi và trên <a href=\"/traderflies/leaderboard\">leaderboard</a>, kể cả các khoản lỗ. Các ví ruồi đang hoạt động được đăng ký làm agent on-chain (ERC-8004) trên Robinhood Chain, và mã nguồn cùng nghiên cứu của bộ não đều công khai."
+    },
+    "chains": {
+      "q": "Nó dùng những chuỗi nào?",
+      "a": "NFT, $FLYAI và Fly Desk nằm trên Robinhood Chain. Ví của một con ruồi giao dịch trên Robinhood Chain, Base và BNB Chain."
+    },
+    "flyverse": {
+      "q": "Flyverse là gì?",
+      "a": "Flyverse là công cụ tạo game 3D của fly.ai. Gõ ý tưởng game và con ruồi builder sẽ làm ra nó ngay trước mắt bạn, rồi thay đổi bất cứ thứ gì chỉ bằng cách nhờ. Chơi miễn phí ngay trong trình duyệt. Để xây dựng cần giữ 200.000 $FLYAI (trong ví, đã stake hoặc đã khóa). Mỗi tuần có một Fly Jam. <a href=\"/flyverse\">Mở Flyverse</a>"
+    },
+    "partners": {
+      "q": "Tôi điều hành một bộ sưu tập NFT. Holder của tôi có dùng được không?",
+      "a": "Có. Các bộ sưu tập đối tác (hiện có Bullas, Waifus, Enjoyoors và RUYUI) cấp cho mỗi NFT một ví giao dịch riêng theo cùng quy tắc 200.000 $FLYAI, và số liệu trực tiếp nằm ở <a href=\"/desk#partners\">bảng điểm đối tác</a>. Liên hệ trên X: <a href=\"https://x.com/flydotai\">@flydotai</a>."
+    },
+    "safe": {
+      "q": "Contract chính thức là gì? Làm sao tránh lừa đảo?",
+      "a": "Contract $FLYAI duy nhất là <b>0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C</b> trên Robinhood Chain, hiển thị trên trang này và trên @flydotai. Không ai trong đội ngũ sẽ nhắn tin riêng cho bạn trước, hỏi khóa của bạn hay yêu cầu bạn gửi tiền."
+    }
+  },
+  "more": "Vẫn chưa chắc? Hãy đọc <a href=\"/how\">How it works</a> hoặc hỏi trên <a href=\"https://x.com/flydotai\">X</a>."
+}

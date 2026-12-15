@@ -20,6 +20,7 @@ export const LANGUAGES = [
   { code: "ko", name: "한국어" },
   { code: "tr", name: "Türkçe" },
   { code: "es", name: "Español" },
+  { code: "vi", name: "Tiếng Việt" },
 ];
 
 export const DEFAULT_LANG = "en";

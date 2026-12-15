@@ -1,0 +1,81 @@
+{
+  "meta": {
+    "title": "Ra mắt một token trên fly.ai",
+    "description": "Ra mắt một token trên Robinhood Chain. Token giao dịch trên bonding curve, sau đó tốt nghiệp vào pool FLYAI riêng của nó với thanh khoản bị khóa."
+  },
+  "head": {
+    "eyebrow": "Fly launchpad",
+    "title": "Ra mắt một token",
+    "lede": "Token giao dịch trên bonding curve ngay từ phút đầu tiên. Khi đường cong bán hết, nó tốt nghiệp vào pool FLYAI riêng của nó với thanh khoản bị khóa."
+  },
+  "closed": {
+    "title": "Chưa mở",
+    "body": "Launchpad chưa mở."
+  },
+  "form": {
+    "name": "Tên",
+    "namePh": "Fruit Market",
+    "symbol": "Ký hiệu",
+    "symbolPh": "FRUIT",
+    "logo": "Logo (tùy chọn)",
+    "logoHelp": "Logo được lưu trên chuỗi cùng với token và không thể thay đổi sau này.",
+    "tax": "Thuế người tạo của bạn",
+    "taxHelp": "Được thu trên mọi giao dịch trên đường cong và trả cho bạn. Dừng khi token tốt nghiệp và không thể thay đổi.",
+    "dev": "Lần mua đầu tiên của bạn bằng USDG (tùy chọn)",
+    "devHelp": "Tối đa ${max} ({pct}% nguồn cung). Được giữ cho bạn đến khi tốt nghiệp.",
+    "devGets": "Bạn nhận khoảng {tokens} token ({pct}% nguồn cung), được giữ cho bạn đến khi tốt nghiệp.",
+    "connect": "Kết nối ví",
+    "go": "Ra mắt với {fee} ETH",
+    "paused": "Việc ra mắt đang tạm dừng",
+    "drop": "Thả ảnh PNG vào đây, hoặc nhấp để chọn",
+    "dropHint": "PNG, JPEG, WebP hoặc GIF, tối đa 1 MB. Ảnh vuông là tốt nhất.",
+    "orLink": "Hoặc dán một liên kết",
+    "logoLink": "Liên kết logo"
+  },
+  "preview": {
+    "title": "Xem trước",
+    "name": "Token của bạn",
+    "symbol": "SYMBOL"
+  },
+  "rules": {
+    "title": "Quy tắc",
+    "fee": "Tạo một token tốn {fee} ETH.",
+    "supply": "1 tỷ token: 800M trên đường cong, 200M cho pool khi tốt nghiệp. Không ai có thể mint thêm.",
+    "open": "Giao dịch mở sau khi bạn ra mắt {secs} giây. Thuế chống sniping bắt đầu ở {snipe}% và giảm về 0 trong {mins} phút.",
+    "limit": "Trong {mins} phút đầu, một ví chỉ có thể nắm giữ tối đa {pct}% nguồn cung và mua một lần mỗi block.",
+    "trade": "Phí {fee}% cho mỗi giao dịch: 70% cho bạn, 20% cho fly.ai, 10% cho các Trader Flies đã kích hoạt.",
+    "grad": "Khi huy động được {target}, số tiền huy động tự động đổi sang FLYAI và token chuyển sang pool FLYAI riêng của nó. Thanh khoản bị khóa vĩnh viễn.",
+    "dev": "Lần mua đầu tiên của chính bạn được giữ đến khi tốt nghiệp, nên bạn không thể bán nó trên đường cong."
+  },
+  "problem": {
+    "name": "Đặt tên tối đa 32 ký tự, không có khoảng trắng ở đầu hoặc cuối.",
+    "symbol": "Ký hiệu gồm 1 đến 10 chữ cái in hoa hoặc chữ số.",
+    "reserved": "Tên đó thuộc về token riêng của fly.ai. Hãy chọn tên khác.",
+    "logo": "Liên kết logo phải bắt đầu bằng https:// hoặc ipfs://.",
+    "tax": "Thuế người tạo tối đa là 2%.",
+    "dev": "Lần mua đầu tiên đó không phải là một con số.",
+    "devMax": "Lần mua đầu tiên đó vượt quá giới hạn.",
+    "eth": "Ví của bạn không đủ ETH để trả phí.",
+    "usdg": "Ví của bạn không đủ USDG cho lần mua đầu tiên đó."
+  },
+  "msg": {
+    "confirm": "Xác nhận bước {n} trên {of} trong ví của bạn…",
+    "waiting": "Đang chờ chuỗi…",
+    "done": "Đã ra mắt!",
+    "view": "Mở trang của token",
+    "noToken": "Giao dịch đã thành công, nhưng chúng tôi không đọc được địa chỉ của token. Hãy kiểm tra giao dịch trong ví của bạn.",
+    "noWallet": "Không tìm thấy ví nào trong trình duyệt này.",
+    "cancelled": "Đã hủy.",
+    "failed": "Thất bại: {why}"
+  },
+  "upload": {
+    "type": "Đó không phải là PNG, JPEG, WebP hay GIF.",
+    "size": "Ảnh đó vượt quá 1 MB.",
+    "signIn": "Đăng nhập để tải lên…",
+    "needSignIn": "Hãy đăng nhập trước để tải logo lên.",
+    "sending": "Đang tải lên IPFS…",
+    "done": "Đã tải lên.",
+    "failed": "Tải lên thất bại: {why}",
+    "wait": "Hãy chờ logo tải lên xong."
+  }
+}

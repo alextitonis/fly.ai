@@ -10,7 +10,7 @@ i18n.d.ts      its types, for the TypeScript apps that bundle it
 boot.js        <head> script for pages with static text: hides a non-English page until it is translated
 page.js        the docs pages' setup (<html data-i18n-ns="token"> names the page's strings file)
 en/            English, the source of truth: one file per part of the site ("namespace")
-zh-Hans/ zh-Hant/ ko/ tr/ es/    the same files, translated
+zh-Hans/ zh-Hant/ ko/ tr/ es/ vi/    the same files, translated
 ```
 
 The language is chosen in the menu at the end of the site nav (or in each app's header). It is saved in

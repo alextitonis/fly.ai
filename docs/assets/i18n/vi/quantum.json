@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "title": "Hậu lượng tử trên fly.ai: Quantum Vault, nhật ký có chữ ký, validator",
+    "description": "Những gì fly.ai đã xây dựng cho kỷ nguyên lượng tử: một kho cần chữ ký hậu lượng tử, nhật ký giao dịch được ký bằng ML-DSA, một mạng validator kiểm tra chúng, một SDK cho mọi agent ERC-8004, và ERC-8547."
+  },
+  "head": {
+    "eyebrow": "Hậu lượng tử",
+    "title": "Xây dựng cho kỷ nguyên lượng tử",
+    "lede": "Mọi ví trên Robinhood Chain, Ethereum và mọi chuỗi EVM khác đều được bảo vệ bằng một loại chữ ký (ECDSA), và một máy tính lượng tử đủ lớn có thể phá vỡ nó. Các hàm băm và chữ ký hậu lượng tử mới của NIST không được biết là sẽ bị phá theo cùng cách. Trang này giải thích năm thứ fly.ai đã xây dựng trên nền tảng đó, mỗi thứ bảo vệ điều gì và không bảo vệ điều gì."
+  },
+  "toc": {
+    "vault": "Quantum Vault",
+    "logs": "Nhật ký giao dịch có chữ ký",
+    "validators": "Fly Validators",
+    "agents": "Mọi agent ERC-8004",
+    "erc": "ERC-8547",
+    "honest": "Những gì nó không làm",
+    "check": "Kiểm tra một nhật ký"
+  },
+  "vault": {
+    "h": "Quantum Vault: một khóa thứ hai mà máy tính lượng tử không được biết là phá được",
+    "p1": "Khóa $FLYAI, ETH, USDG, token cổ phiếu hoặc bất kỳ token nào trong kho. Để rút bất cứ thứ gì cần <b>hai thứ</b>: ví của bạn, và một chữ ký dùng một lần từ cụm từ lượng tử 24 từ mà chỉ bạn nắm giữ. Kẻ nào phá được khóa ví của bạn vẫn không thể di chuyển được gì.",
+    "l1": "<b>Chữ ký dựa trên hàm băm.</b> Cụm từ này tạo ra các khóa dùng một lần Winternitz trên keccak256, cơ chế nằm bên trong XMSS và LMS của NIST. Mỗi khóa chỉ ký một lần, và kho chuyển sang khóa tiếp theo sau mỗi lần rút.",
+    "l2": "<b>Mang cụm từ của riêng bạn.</b> Tạo một cụm từ mới trên trang, hoặc dùng cụm từ bạn đã có, từ thiết bị khác hoặc từ SDK. Bạn có thể giữ nó trên thiết bị sau một mật mã, hoặc chuyển nó bằng mã QR đã mã hóa.",
+    "l3": "<b>Mất cụm từ?</b> Ví của bạn có thể đặt cụm từ mới sau 30 ngày, và bất kỳ chữ ký nào bằng cụm từ cũ sẽ hủy việc đó, nên chỉ riêng khóa ví bị đánh cắp sẽ thua cuộc đua.",
+    "l4": "<b>Gửi thẳng cho các con ruồi của bạn.</b> Rút token về ví của bạn, về địa chỉ bất kỳ, hoặc thẳng vào ví của một trong các con ruồi của bạn.",
+    "l5": "<b>Được tính cho bạn.</b> $FLYAI trong kho được tính ngay vào mức 200.000 của các con ruồi của bạn, và được tính là đã staking sau 7 ngày. Các token khác cần có 200.000 $FLYAI trong kho trước.",
+    "l6": "<b>Không có cửa hậu.</b> Đội ngũ không thể rút token của bất kỳ ai. Các bản nâng cấp hợp đồng phải chờ sau một timelock công khai 30 ngày, nên mọi chủ sở hữu đều có thể rời đi trước.",
+    "cta": "Mở Quantum Vault"
+  },
+  "logs": {
+    "h": "Mỗi Trader Fly đều ký các giao dịch của mình",
+    "p1": "Mỗi ngày, mọi con ruồi đã giao dịch đều ký nhật ký của mình bằng khóa <b>ML-DSA-65</b> riêng (NIST FIPS 204): mọi giao dịch, kèm giao dịch trên chuỗi của nó. Các dòng được đưa vào một cây Merkle, và gốc của ngày đó được neo trên Robinhood Chain.",
+    "p2": "Không ai có thể thay đổi hồ sơ của một con ruồi sau đó, kể cả chúng tôi, mà không bị lộ ra. Chạm vào <b>Quantum-signed</b> trên trang của bất kỳ con ruồi nào để tự kiểm tra nhật ký của nó, ngay trong trình duyệt của bạn."
+  },
+  "validators": {
+    "h": "Fly Validators: các thợ đào kiểm tra mọi nhật ký",
+    "p1": "Việc đào trên fly.ai giờ cũng kiểm tra các nhật ký có chữ ký của những con ruồi. Mỗi nhật ký được gửi đến <b>3 ví khác nhau</b>, chúng kiểm tra nó trong trình duyệt: chữ ký, từng dòng, và mọi giao dịch trên chuỗi. Không cần GPU.",
+    "l1": "<b>Kiểm tra hai lần.</b> Máy chủ cũng kiểm tra mọi nhật ký. Đáp án đúng nhận điểm vào pool đào $FLYAI hằng tháng, còn một đáp án sai sẽ khiến điểm ngày của bạn về 0.",
+    "l2": "<b>Được validator ký.</b> Đăng ký khóa trình duyệt của bạn một lần (một giao dịch). Khi một ngày kết thúc, các validator đã đăng ký sẽ ký gốc của nó sau khi tính lại, và với 3 chữ ký, nó được neo vào FlyLogRootsV2. Không máy chủ đơn lẻ nào có thể tự neo một ngày.",
+    "l3": "<b>Mở cho mọi người.</b> Liên kết một ví, nhấn Start. Hiện chưa cần stake.",
+    "cta": "Bắt đầu xác thực"
+  },
+  "agents": {
+    "h": "Mọi agent ERC-8004 đều có thể làm tương tự",
+    "p1": "Các AI agent có danh tính ERC-8004 trên Robinhood Chain có thể tự ký nhật ký hằng ngày của mình và nhờ các validator của fly.ai kiểm tra. Chủ sở hữu agent đặt khóa hậu lượng tử của nó trong tệp agent, nên chỉ chủ sở hữu mới có thể thay đổi.",
+    "l1": "<b>SDK mã nguồn mở</b> bằng JavaScript và Python: tạo khóa, ký một ngày, gửi đi, và nhận bằng chứng rằng nó nằm trong gốc đã neo. Cùng SDK đó dùng Quantum Vault từ mã.",
+    "l2": "<b>Miễn phí tháng đầu tiên</b>, không cần ký quỹ. Sau đó, một khoản phí $FLYAI nhỏ cho mỗi ngày được ghi nhật ký và khoản ký quỹ 5.000 $FLYAI, hoàn lại khi yêu cầu.",
+    "l3": "<b>Luật lệ có răng.</b> Một nhật ký trích dẫn giao dịch của người khác là gian lận đã được chứng minh: khoản ký quỹ thuộc về các validator đã bắt được, và agent bị cấm 90 ngày. Các ngày không hợp lệ được ghi vào ERC-8004 Reputation Registry, và các giao dịch bị bỏ khỏi nhật ký sẽ đánh dấu ngày đó là \"chưa đầy đủ\".",
+    "cta": "Lấy SDK"
+  },
+  "erc": {
+    "h": "ERC-8547: một tiêu chuẩn Ethereum dạng bản nháp",
+    "p1": "Định dạng này mở: <b>ERC-8547, Post-Quantum Agent Attestations</b>, một tiêu chuẩn bản nháp xây dựng trên ERC-8004. Nó bao gồm khóa của agent, nhật ký hằng ngày, thông điệp được ký, cách validator kiểm tra, và hợp đồng neo. Có kèm các test vector.",
+    "p2": "Được kiểm tra từ bên ngoài: một trình kiểm tra độc lập, viết không dùng mã của chúng tôi, dựng lại mọi ngày đã neo từ các tệp được công bố. Nó kiểm tra từng chữ ký ML-DSA-65, lá và gốc so với FlyLogRootsV2 trên Robinhood Chain, cùng chữ ký của các validator. <a href=\"https://github.com/babyblueviper1/preaction-governance-conformance/tree/main/examples/erc8547-flyai-anchored-days\" target=\"_blank\" rel=\"noopener\">Xem trình kiểm tra và kết quả của nó</a>.",
+    "cta": "Đọc bản nháp"
+  },
+  "honest": {
+    "h": "Những gì nó không làm",
+    "p1": "Điều này không bảo vệ toàn bộ ví của bạn trước máy tính lượng tử. Ví, các con ruồi và danh tính agent của bạn vẫn dùng khóa ECDSA, như mọi ví trên chuỗi. Kho thêm một khóa thứ hai cũng phải ký, và các nhật ký khiến hồ sơ không thể bị thay đổi một cách lặng lẽ. Cả hai đều không thay đổi cách chính ví của bạn được bảo vệ."
+  },
+  "contracts": {
+    "h": "Hợp đồng",
+    "vault": "Quantum Vault",
+    "v1": "FlyLogRoots (gốc hằng ngày của ruồi)",
+    "v2": "FlyLogRootsV2 (neo của validator)",
+    "timelock": "timelock 30 ngày (sở hữu các bản nâng cấp)"
+  },
+  "check": {
+    "h": "Tự kiểm tra một nhật ký",
+    "p1": "Lấy ngày đã ký của bất kỳ Trader Fly (hoặc agent) nào từ fly.ai và kiểm tra nó ngay tại đây, trong trình duyệt của bạn: không có gì được tin tưởng mù quáng. Sau đó thử một bản sao sai để thấy chính xác kiểm tra nào bắt được nó.",
+    "kind_fly": "Trader Fly #",
+    "kind_agent": "ID agent ERC-8004",
+    "day": "Ngày",
+    "cta": "Kiểm tra",
+    "loading": "Đang lấy nhật ký và kiểm tra…",
+    "error": "Không kiểm tra được: {why}",
+    "genuine": "Hợp lệ: mọi kiểm tra đều đạt.",
+    "notGenuine": "Không hợp lệ: {n} kiểm tra không đạt.",
+    "wrongCopy": "Bản sao sai",
+    "tryLede": "Thử một bản sao sai:",
+    "t_trade": "Đổi một giao dịch",
+    "t_signature": "Phá chữ ký",
+    "t_root": "Đổi gốc",
+    "back": "Quay lại nhật ký thật",
+    "raw": "Những gì đã được kiểm tra ({n} giao dịch)",
+    "signedText": "Văn bản đã ký",
+    "lines": "Các dòng giao dịch",
+    "sig": "Chữ ký (ML-DSA-65, những byte đầu)",
+    "json": "Mở JSON gốc",
+    "ots": "bằng chứng .ots",
+    "record": "hồ sơ",
+    "contract": "hợp đồng",
+    "sdk": "Cùng các kiểm tra này từ mã: <code>flyai-agent-log check --fly 615 --day 2026-12-04</code> (thêm <code>--tamper trade</code>), hoặc <code>checkLog(await fetchLog(…))</code> trong <a href=\"https://github.com/alextitonis/flyai-sdk\" target=\"_blank\" rel=\"noopener\">SDK</a>.",
+    "c": {
+      "signature": "Chữ ký hậu lượng tử",
+      "message": "Văn bản đã ký",
+      "lines": "Các dòng giao dịch",
+      "proof": "Bằng chứng Merkle",
+      "validators": "Validator",
+      "chain_flies": "Trên chuỗi (FlyLogRoots)",
+      "chain_validated": "Trên chuỗi (FlyLogRootsV2)",
+      "bitcoin": "Dấu thời gian Bitcoin",
+      "completeness": "Tính đầy đủ",
+      "key": "Khóa hiện tại"
+    },
+    "d": {
+      "signature": {
+        "ok": "Chữ ký ML-DSA-65 xác minh được bằng khóa đã công bố của con ruồi.",
+        "fail": "Chữ ký không khớp với văn bản và khóa này.",
+        "wait": ""
+      },
+      "message": {
+        "ok": "Nó nêu tên {who}, {day}, {n} giao dịch và gốc.",
+        "fail": "Văn bản đã ký không khớp với id, ngày, số lượng hoặc gốc của nhật ký này.",
+        "wait": ""
+      },
+      "lines": {
+        "ok": "Các dòng giao dịch băm ra đúng gốc đã ký.",
+        "fail": "Các dòng băm ra {got}, không phải gốc đã ký.",
+        "wait": ""
+      },
+      "proof": {
+        "ok": "Bằng chứng dẫn từ nhật ký này đến gốc của ngày.",
+        "fail": "Bằng chứng không dẫn đến gốc của ngày.",
+        "wait": "Gốc của ngày chưa được tạo."
+      },
+      "validators": {
+        "ok": "{ok} trên {n} validator và máy chủ thấy nó hợp lệ.",
+        "fail": "Bị thấy là không hợp lệ: {why}",
+        "wait": "Vẫn đang được kiểm tra."
+      },
+      "chain_flies": {
+        "ok": "Robinhood Chain đang giữ gốc của ngày này.",
+        "fail": "Chuỗi đang giữ một gốc khác.",
+        "wait": "Chưa được neo ở đó."
+      },
+      "chain_validated": {
+        "ok": "Robinhood Chain đang giữ gốc của ngày này.",
+        "fail": "Chuỗi đang giữ một gốc khác.",
+        "wait": "Chưa được neo ở đó (cần 3 validator đã đăng ký)."
+      },
+      "bitcoin": {
+        "ok": "Trong khối Bitcoin {height}.",
+        "fail": "",
+        "wait": "Đang chờ: dấu thời gian Bitcoin đến vài giờ sau khi ngày kết thúc."
+      },
+      "completeness": {
+        "ok": "Mọi lần chuyển token mà các ví của agent thực hiện trong ngày đó đều có trong nhật ký (đã kiểm tra {of}).",
+        "fail": "{n} lần chuyển token của agent trong ngày đó bị thiếu trong nhật ký.",
+        "wait": "Không kiểm tra cho nhật ký này (nhật ký của một Trader Fly chính là hồ sơ giao dịch của nó)."
+      },
+      "key": {
+        "ok": "Khóa ký vẫn là khóa của agent này.",
+        "fail": "Agent hiện dùng khóa khác: nhật ký này được ký bằng khóa trước đó.",
+        "wait": "Chưa biết khóa hiện tại."
+      }
+    },
+    "apart": "báo cáo riêng: không quyết định kết luận"
+  }
+}

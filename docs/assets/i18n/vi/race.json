@@ -1,0 +1,181 @@
+{
+  "meta": {
+    "title": "Fly Race",
+    "description": "Sáu chú ruồi đua tới một quả chín, mỗi chú được điều khiển bởi bộ não ruồi thật của riêng mình theo mùi hương. Đua cho vui hoặc bằng $FLYAI: công bằng có thể kiểm chứng, cược người thắng ở mức 5.7x hoặc top 3 ở mức 1.9x."
+  },
+  "head": {
+    "title": "Fly <span>Race</span>",
+    "sub": "Sáu chú ruồi, một quả chín. Ở mỗi chặng, bộ não thật của từng chú ruồi ngửi mùi quả và các nơ-ron vận động của chính nó quyết định chạy được bao xa. Chọn một chú ruồi và đặt cược."
+  },
+  "mode": {
+    "label": "Cách chơi",
+    "fun": "Chơi cho vui",
+    "bet": "Chơi bằng $FLYAI"
+  },
+  "status": {
+    "loading": "đang đánh thức sáu bộ não ruồi…",
+    "progress": "{text}",
+    "labels": "nhãn",
+    "brain": "não ruồi",
+    "wiring": "đang nối 25 M synapse",
+    "ready": "não ruồi đã thức: mỗi bộ có {n} nơ-ron",
+    "error": "não ruồi không tải được trên thiết bị này"
+  },
+  "track": {
+    "label": "Đường đua",
+    "leg": "Chặng {leg} / {legs}",
+    "sniff": "đang đánh hơi…",
+    "ready": "Vào vị trí",
+    "finish": "Về đích"
+  },
+  "pick": {
+    "title": "Chọn chú ruồi của bạn",
+    "lane": "Làn {n}",
+    "mystery": "một chú ruồi mới",
+    "yours": "của bạn"
+  },
+  "deck": {
+    "balance": "Số dư",
+    "coins": "xu chơi thử",
+    "flyai": "FLYAI",
+    "signedOut": "đăng nhập",
+    "bet": "Cược",
+    "win": "Thắng",
+    "winText": "hạng nhất",
+    "podium": "Top 3",
+    "podiumText": "top 3",
+    "stake": "Tiền cược",
+    "lower": "Giảm tiền cược",
+    "higher": "Tăng tiền cược",
+    "race": "Đua",
+    "pays": "Trả {mult}x · {total}",
+    "speedNormal": "Tốc độ: 1x",
+    "speedFast": "Tốc độ: 2x",
+    "soundOn": "Âm thanh: bật",
+    "soundOff": "Âm thanh: tắt"
+  },
+  "msg": {
+    "ready": "Chọn một chú ruồi, chọn kiểu cược, rồi bấm Đua.",
+    "pickFirst": "Hãy chọn một chú ruồi trước.",
+    "racing": "Xuất phát!",
+    "won": "{name} về {place}! +{amount}",
+    "lost": "{name} về {place}. Chúc bạn may mắn hơn ở cuộc đua sau.",
+    "broke": "Số dư không đủ cho mức cược này.",
+    "brokeFun": "Hết xu chơi thử: bấm Nạp lại.",
+    "stakeBad": "Nhập số tiền cược nguyên và lớn hơn 0.",
+    "noBrain": "Não ruồi không tải được trên thiết bị này nên không thể đua miễn phí. Chơi bằng $FLYAI vẫn dùng được: máy chủ sẽ chạy bộ não.",
+    "brainLoading": "Não ruồi vẫn đang thức dậy…",
+    "signInFirst": "Hãy đăng nhập ở bảng $FLYAI để đua thật.",
+    "betClosed": "Các cuộc đua $FLYAI đang đóng. Chế độ chơi cho vui vẫn mở.",
+    "stuck": "Cuộc đua đã dừng: {error}"
+  },
+  "place": {
+    "1": "nhất",
+    "2": "nhì",
+    "3": "ba",
+    "4": "tư",
+    "5": "năm",
+    "6": "sáu"
+  },
+  "podium": {
+    "wins": "{name} thắng!",
+    "yourWin": "Chú ruồi của bạn đã thắng!",
+    "yourPodium": "Chú ruồi của bạn lọt top 3!",
+    "yourLoss": "Chú ruồi của bạn về hạng {place}."
+  },
+  "fun": {
+    "title": "Xu chơi thử",
+    "text": "Chơi miễn phí: không tốn tiền, chỉ là xu trên thiết bị này. Cùng bộ não, cùng đường đua, cùng mức trả như thật.",
+    "refill": "Nạp lại lên {n}",
+    "stats": "cuộc đua {races} · cược thắng {wins} · xu thắng {won}"
+  },
+  "brain": {
+    "title": "Bên trong đầu chúng",
+    "note": "Số xung của nơ-ron vận động ở mỗi chặng, từ sáu connectome ruồi thật với 166,700 nơ-ron chạy ngay trong trình duyệt của bạn. Mạch đi bộ của ruồi càng phát xung mạnh trước mùi hương, nó chạy càng xa.",
+    "idle": "đang chờ xuất phát",
+    "spikes": "xung"
+  },
+  "recent": {
+    "title": "Các cuộc đua gần đây",
+    "none": "Chưa có cuộc đua nào.",
+    "row": "{bet} cho {name}: {place}"
+  },
+  "how": {
+    "title": "Một cuộc đua hoạt động thế nào",
+    "h1": "<b>Năm chặng.</b> Ở mỗi chặng, mọi chú ruồi đều ngửi mùi quả; độ đậm của mùi thay đổi theo từng làn và từng chặng.",
+    "h2": "<b>Não thật.</b> Mỗi chú ruồi là một bản sao connectome ruồi giấm riêng, với nhiễu thần kinh riêng. Xung của các nơ-ron đi bộ quyết định nó di chuyển được bao xa.",
+    "h3": "<b>Không ai điều khiển.</b> Không có luật nào của trò chơi đẩy ruồi đi; thứ tự về đích hoàn toàn do bộ não quyết định."
+  },
+  "bet": {
+    "title": "Chơi bằng $FLYAI",
+    "loading": "Đang mở đường đua $FLYAI…",
+    "closed": "Các cuộc đua $FLYAI chưa mở. Chế độ chơi cho vui đang bật.",
+    "unreachable": "Hiện không kết nối được các cuộc đua $FLYAI; chơi cho vui vẫn dùng được.",
+    "intro": "Đua bằng $FLYAI thật từ số dư fly.ai của bạn, cùng số dư với Fly Roulette, Fly Slots và compute.",
+    "signIn": "Đăng nhập bằng ví của bạn",
+    "deposit": "Nạp",
+    "withdraw": "Rút",
+    "signOut": "Đăng xuất",
+    "depositLabel": "Gửi $FLYAI từ ví của bạn vào số dư",
+    "withdrawLabel": "Yêu cầu rút $FLYAI về ví của bạn",
+    "amount": "số lượng",
+    "send": "Gửi",
+    "ask": "Yêu cầu",
+    "withdrawNote": "Lệnh rút được gửi thủ công, thường trong vòng một ngày.",
+    "withdrawAsked": "Bạn đã yêu cầu rút {amount} FLYAI; khoản này được gửi thủ công, thường trong vòng một ngày.",
+    "limits": "Cược từ {min} đến {max} FLYAI mỗi cuộc · tối đa {day} một ngày · hôm nay đã cược {staked}",
+    "paused": "Các cuộc đua $FLYAI đang tạm dừng; hãy thử lại sau.",
+    "commit": "commit của cuộc đua này:",
+    "noneYet": "chưa có",
+    "locking": "đang khóa seed của máy chủ…",
+    "commitShown": "commit (hiển thị trước cuộc đua)",
+    "serverSeed": "seed của máy chủ (tiết lộ sau)",
+    "yourSeed": "seed của bạn",
+    "verifyBtn": "Xác minh cuộc đua này",
+    "notRevealed": "chưa được tiết lộ",
+    "resWon": "Cuộc đua #{id}: thắng <b>+{amount} FLYAI</b>",
+    "resLost": "Cuộc đua #{id}: thua <b>{amount} FLYAI</b>",
+    "resVoid": "Cuộc đua #{id}: đã hủy, tiền cược được hoàn lại",
+    "toBalance": "+{amount} FLYAI vào số dư của bạn",
+    "vBadSeed": "✗ seed của máy chủ không khớp với commit",
+    "vBadCommit": "✗ đây không phải commit được hiển thị trước cuộc đua",
+    "vBadTable": "✗ hai seed cho ra các chú ruồi khác nhau",
+    "vLoading": "Não ruồi vẫn đang tải trong trình duyệt này; hãy thử lại sau giây lát.",
+    "vNoBrain": "Seed khớp với commit, nhưng trình duyệt này không tải được não ruồi để chạy lại cuộc đua.",
+    "vStart": "đang chạy lại cuộc đua trên não ruồi của trình duyệt này…",
+    "vProgress": "đang chạy lại chặng {k} trên {n}…",
+    "vOk": "✓ công bằng: seed khớp với commit, và chính não ruồi của trình duyệt này đã chạy cả {n} chặng ra đúng cùng một cuộc đua",
+    "vDiff": "✗ bản chạy lại khác với máy chủ ở bước {k}",
+    "yourRaces": "Các cuộc đua của bạn",
+    "noRaces": "Chưa có cuộc đua nào.",
+    "live": "đang chạy…",
+    "refunded": "đã hoàn tiền",
+    "raceVoid": "cuộc đua đã bị hủy; tiền cược của bạn được hoàn lại",
+    "stakeRange": "Tiền cược phải nằm trong khoảng {min} đến {max} FLYAI.",
+    "overBalance": "Vượt quá số dư của bạn.",
+    "overDay": "Mức này sẽ vượt giới hạn {day} FLYAI của hôm nay.",
+    "sessionExpired": "phiên đăng nhập của bạn đã hết hạn; hãy đăng nhập lại",
+    "enterAmount": "nhập số lượng",
+    "mining": "đang chờ giao dịch được xác nhận…",
+    "deposited": "✓ đã cộng {amount} FLYAI",
+    "withdrawOk": "✓ đã yêu cầu; khoản này được gửi thủ công về ví của bạn, thường trong vòng một ngày",
+    "howTitle": "Các cuộc đua $FLYAI hoạt động thế nào",
+    "how1": "<b>Chơi cho vui luôn miễn phí.</b> Xu chơi thử không bao giờ liên quan đến tiền; cuộc đua thật chỉ diễn ra ở chế độ này.",
+    "how2": "<b>Bạn đấu với nhà cái.</b> Mỗi lần cược là một cuộc đua riêng của bạn. Cược thắng trả {win}x, cược top 3 trả {podium}x, đã gồm tiền cược; phần còn lại là lợi thế của nhà cái.",
+    "how3": "<b>Số dư của bạn</b> chính là số dư $FLYAI mà Fly Roulette, Fly Slots và compute dùng: tiền nạp, tiền thắng và tiền hoàn đều vào đó.",
+    "how4": "<b>Công bằng có thể kiểm chứng.</b> Máy chủ cam kết seed của mình trước cuộc đua của bạn và tiết lộ sau đó; \"Xác minh cuộc đua này\" chạy lại cả sáu bộ não từ hai seed ngay trong trình duyệt của bạn.",
+    "footer": "<a href=\"/roulette-terms\">Điều khoản</a> · chỉ từ 18 tuổi · chơi có trách nhiệm"
+  },
+  "terms": {
+    "title": "Trước cuộc đua thật đầu tiên",
+    "t1": "Bạn đua bằng $FLYAI thật từ số dư của mình. Bạn có thể mất toàn bộ.",
+    "t2": "Bộ não của những chú ruồi quyết định cuộc đua. Cược thắng trả {win}x và cược top 3 trả {podium}x; phần còn lại là lợi thế của nhà cái.",
+    "t3": "Máy chủ cam kết seed của mình trước mỗi cuộc đua và tiết lộ sau đó, nên bạn có thể kiểm tra từng cuộc đua.",
+    "t4": "Tiền thắng được cộng vào số dư của bạn. Lệnh rút được gửi thủ công và có thể mất một ngày.",
+    "t5": "Cá cược có thể là bất hợp pháp ở nơi bạn sống. Bạn có trách nhiệm tuân thủ luật pháp địa phương.",
+    "over18": "Tôi từ 18 tuổi trở lên",
+    "accept": "Tôi chấp nhận <a href=\"/roulette-terms\" target=\"_blank\" rel=\"noopener\">điều khoản</a> (cùng điều khoản với Fly Roulette)",
+    "cancel": "Hủy",
+    "continue": "Tiếp tục"
+  }
+}

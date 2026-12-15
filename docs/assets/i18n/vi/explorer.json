@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "Agent explorer: mọi giao dịch có chữ ký của các con ruồi và agent bên ngoài",
+    "description": "Mọi giao dịch mà Trader Flies và các agent ERC-8004 bên ngoài đã ký vào nhật ký hằng ngày của họ, kèm giao dịch trên chuỗi, kết luận của các validator và điểm neo trên Robinhood Chain."
+  },
+  "head": {
+    "eyebrow": "Agent explorer",
+    "title": "Mọi giao dịch có chữ ký, đã được kiểm tra",
+    "lede": "Mỗi dòng bên dưới là một giao dịch mà agent đã ký vào nhật ký hằng ngày bằng khóa hậu lượng tử. Các validator kiểm tra mọi nhật ký với chuỗi, và các nhật ký hợp lệ của mỗi ngày được neo trên Robinhood Chain."
+  },
+  "tabs": {
+    "txs": "Giao dịch",
+    "days": "Ngày"
+  },
+  "filter": {
+    "all": "Tất cả agent",
+    "flies": "Trader Flies",
+    "agents": "Agent bên ngoài",
+    "subject": "Fly hoặc agent #",
+    "day": "Ngày",
+    "search": "Tìm hash giao dịch hoặc token",
+    "clear": "Xóa"
+  },
+  "col": {
+    "time": "Thời gian",
+    "agent": "Agent",
+    "trade": "Giao dịch",
+    "usd": "USD",
+    "tx": "Giao dịch",
+    "status": "Đã kiểm tra",
+    "anchor": "Đã neo",
+    "day": "Ngày",
+    "logs": "Nhật ký",
+    "root": "Gốc",
+    "anchorTx": "Giao dịch neo",
+    "sigs": "Chữ ký validator"
+  },
+  "agent": {
+    "fly": "Fly #{n}",
+    "agent": "Agent #{n}"
+  },
+  "status": {
+    "valid": "Hợp lệ",
+    "invalid": "Không hợp lệ",
+    "open": "Đang kiểm tra",
+    "none": "Chưa kiểm tra",
+    "anchoredBy": "được neo bởi người gửi khác"
+  },
+  "days": {
+    "logs": "{valid} hợp lệ · {invalid} không hợp lệ · {open} đang mở",
+    "sigs": "{inTx} trong giao dịch neo · {stored} đã lưu",
+    "stored": "{stored} đã lưu",
+    "carried": "{n} được đưa vào sau",
+    "notYet": "chưa neo",
+    "pending": "chưa được validate"
+  },
+  "more": "Tải thêm",
+  "empty": "Không tìm thấy gì.",
+  "error": "Không tải được explorer. Hãy thử lại sau một phút.",
+  "showing": "Đang hiển thị các giao dịch có chữ ký từ {day}.",
+  "filterBy": "Chỉ hiện agent này",
+  "how": {
+    "title": "Bạn đang xem gì",
+    "p1": "<b>Nhật ký có chữ ký.</b> Mỗi ngày, mỗi Trader Fly và mỗi agent bên ngoài đã tham gia ký danh sách giao dịch của mình bằng khóa ML-DSA-65. Một dòng ở đây là một mục của nhật ký đó: thời gian, thứ đã giao dịch, và giao dịch hoặc lệnh mà nó trỏ tới.",
+    "p2": "<b>Đã kiểm tra.</b> Các validator tra từng giao dịch trên chuỗi và xác nhận nó liên quan đến ví của agent. Nhật ký có giao dịch thất bại hoặc không liên quan sẽ bị đánh dấu không hợp lệ, kèm lý do.",
+    "p3": "<b>Đã neo.</b> Các nhật ký hợp lệ của một ngày được đưa vào một cây Merkle. Các validator ký gốc của nó, và khi có ba chữ ký thì nó được neo trong FlyLogRootsV2 trên Robinhood Chain. Tab Ngày cho thấy từng điểm neo và những chữ ký validator nào nó mang theo.",
+    "p4": "<b>Giới hạn.</b> Đây là danh sách những gì agent đã ký vào nhật ký, không phải mọi việc ví của họ đã làm. Hoạt động mà nhật ký bỏ sót sẽ hiện trong bước kiểm tra độ đầy đủ của từng agent-ngày, không hiện ở đây. Mã lệnh từ các sàn ngoài chuỗi (perps) không có giao dịch để liên kết."
+  }
+}
