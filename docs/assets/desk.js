@@ -858,7 +858,7 @@
     box.innerHTML = ACTS.map((key) => {
       const v = z[key];
       const w = show && v != null ? Math.min(100, (v / 8) * 100) : 0;
-      return `<div class="act${v != null && show ? " fired" : ""}${show && key === won ? " won" : ""}"><div class="nm"><span>${esc(t("eye.act." + key))}</span><b>${v != null && show ? v.toFixed(1) + "σ" : ""}</b></div><div class="meter"><span style="width:${w}%"></span></div></div>`;
+      return `<div class="act${v != null && show ? " fired" : ""}${show && key === won ? " won" : ""}"><div class="nm"><span>${esc(t("eye.act." + key))}</span><b>${v != null && show ? (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + "σ" : ""}</b></div><div class="meter"><span style="width:${w}%"></span></div></div>`;
     }).join("");
   }
 
