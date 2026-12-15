@@ -422,7 +422,7 @@
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
+  const short = (a) => (a && a.length > 13 ? a.slice(0, 6) + "…" + a.slice(-4) : a || "");
   const link = (a, label) => `<a class="mono" href="${EXPLORER}/address/${esc(a)}" target="_blank" rel="noopener">${esc(label || short(a))}</a>`;
   const txLink = (h) => `<a class="mono" href="${EXPLORER}/tx/${esc(h)}" target="_blank" rel="noopener">${esc(h.slice(0, 10))}…</a>`;
   const fmt = (x, d) => (x == null || !Number.isFinite(x) ? "–" : x >= 1e6 ? (x / 1e6).toFixed(2) + "M" : x >= 1e3 ? x.toLocaleString("en-US", { maximumFractionDigits: 0 }) : x.toLocaleString("en-US", { maximumSignificantDigits: d || 4 }));
