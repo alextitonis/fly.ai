@@ -160,6 +160,7 @@
       dcHolder: "$FLYAI holder role ✓", dcNotHolder: "$FLYAI holder role: hold {n} $FLYAI", dcFly: "Fly Holder role ✓", dcNotFly: "Fly Holder role: own a Trader Fly",
       dc_linked: "Discord connected", dc_denied: "Cancelled on Discord", dc_expired: "That took too long, try again",
       dc_taken: "That Discord account is linked to another wallet", dc_failed: "Discord didn't answer, try again",
+      aTitle: "Wake an agent NFT", a_wake: "Wake one of your flies or partner NFTs as an agent NFT", aHint: "One time. On its page: Wake as agent NFT (one transaction). It gets listed on agentnfts.io.",
       cTitle: "Connect your accounts", cHint: "Open your profile to connect. Leaving the group or server takes the XP back.",
       c_x: "Connect your X", c_telegram: "Connect Telegram and join the group", c_discord: "Connect Discord and join the server",
       x_expired: "That took too long, try again", x_taken: "That X account is linked to another wallet", x_failed: "X didn't answer, try again" };
@@ -1087,6 +1088,15 @@
           cl.append(li);
         }
         box.append(cl, h("small", "td-reset", L("cHint")));
+      }
+      // agent NFT (2026-12-15, quests.ts agentNft): one time, wake a fly or partner NFT as an ERC-8217 agent NFT
+      if (t.agent_nft) {
+        box.append(h("h4", "td-sub", L("aTitle")));
+        const al = h("ul", "td-quests td-refq"), li = h("li", t.agent_nft.done ? "done" : "");
+        const a = h("a", "td-q", L("a_wake")); a.href = t.agent_nft.link || "/traderflies/";
+        li.append(h("span", "td-tick", t.agent_nft.done ? "✓" : "🤖"), a, h("small", "td-xp", `+${t.agent_nft.xp} XP`));
+        al.append(li);
+        box.append(al, h("small", "td-reset", L("aHint")));
       }
       // referral quests (2026-11-09): one-off XP at 1, 3, 5, 10 and 25 real referrals, not part of the daily three
       if (t.referrals && t.referrals.quests && t.referrals.quests.length) {

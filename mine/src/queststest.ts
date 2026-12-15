@@ -341,6 +341,32 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   check("team wallets book no getting-started XP", Number((await pg.one<{ n: number }>("select count(*)::int as n from mine.xp_events where wallet = ? and ref like 'journey:%'", team))!.n) === 0 && !!tt.journey);
 }
 
+// ---- 2026-12-15: wake a fly as an agent NFT (one time) ----
+{
+  const holder = `0x${"a7".repeat(20)}`, nobody = `0x${"a8".repeat(20)}`;
+  await pg.run("insert into mine.xp_flies (id, owner) values (701, ?), (702, ?)", holder, holder);
+  check("no flies, never woke: no agent quest", (await Q.today(nobody)).agent_nft === null);
+  let a = (await Q.today(holder)).agent_nft;
+  check("a holder sees it, linked to a fly", a?.done === false && a.fly === 701 && a.xp === 50 && a.link === "/traderflies/fly?id=701", JSON.stringify(a));
+  await pg.run(`insert into mine.vault_public (key, value) values ('agent_nfts', ?::text::jsonb)
+    on conflict (key) do update set value = excluded.value`, JSON.stringify({ cursor: 1, bound: [{ fly: 701, agent: 9, by: holder, block: 1, tx: "0x1" }] }));
+  a = (await Q.today(holder)).agent_nft;
+  await Q.today(holder);
+  const n = Number((await pg.one<{ n: number }>("select coalesce(sum(xp), 0)::int as n from mine.xp_events where ref = ?", `agentnft:${holder}`))!.n);
+  check("woken: done, booked once, links the fly not woken yet", a?.done === true && a.fly === 702 && n === 50, `${JSON.stringify(a)} ${n}`);
+  // a partner NFT holder: sees it linked to the partner page, and waking a partner NFT counts
+  const ph = `0x${"a9".repeat(20)}`, pw = `0x${"aa".repeat(20)}`;
+  await pg.run(`insert into mine.vault_wallets (id, fly_id, address, enc_key, nonce) values ('p_bullas:12', null, ?, 'x', 'x')`, pw).catch(async () =>
+    pg.run(`insert into mine.vault_wallets (id, address, enc_key, nonce) values ('p_bullas:12', ?, 'x', 'x')`, pw));
+  await pg.run("insert into mine.vault_ledger (wallet, chain, holder) values (?, 'p_bullas', ?)", pw, ph);
+  let pa = (await Q.today(ph)).agent_nft;
+  check("a partner holder sees it, linked to the partner page", pa?.done === false && pa.link === "/traderflies/partner?p=bullas&n=12", JSON.stringify(pa));
+  await pg.run(`update mine.vault_public set value = jsonb_set(value, '{partners}', ?::text::jsonb) where key = 'agent_nfts'`,
+    JSON.stringify([{ partner: "bullas", n: 12, chain_id: 4663, agent: 10, by: ph, block: 2, tx: "0x2" }]));
+  pa = (await Q.today(ph)).agent_nft;
+  check("waking a partner NFT counts", pa?.done === true, JSON.stringify(pa));
+}
+
 await PG.stop();
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log("\nall passed");

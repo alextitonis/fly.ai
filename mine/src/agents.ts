@@ -25,9 +25,14 @@
  * the holder (or a delegate.xyz delegate) may call it, so the site's "Wake as agent" button sends it from their wallet.
  *   GET /api/agents/fly/<fly>/nft[?fresh=1] -> { adapter, agent_id | null, tx, by, uri }
  * Read from the adapter's AgentBound logs (bound contract = the Trader Fly); a fly bound again follows its newest agent.
+ * Partner NFTs too (2026-12-15, the user: "also partner nfts should be able to do it"): each partner NFT on our wallets
+ * gets its own file and wake button (GET /api/agents/partner/<id>/<n>.json and .../nft). Robinhood Chain partner
+ * collections are found by the same scan; any chain's wake is also reported by the page (POST /api/agents/nft/seen
+ * { chain_id, tx }: the receipt is read from that chain and only its adapter's AgentBound logs for our collections count).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg } from "./pg.ts";
+import { locate, partsOf, type Partner } from "./partners.ts";
 
 export const REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
 export const CHAIN_ID = 4663;
@@ -41,6 +46,9 @@ const RATINGS_FROM = 105_858_000;
 /** the ERC-8217 adapter on Robinhood Chain (docs.adapterscan.com, v0.0.17) and its AgentBound(uint256 indexed agentId,
  *  uint8 indexed standard, address indexed boundAddress, uint256 tokenId, address registeredBy) */
 export const ADAPTER = "0x000000009d62675362a58911e3f32FEcf46F5E18";
+/** the adapter on each chain (docs.adapterscan.com Deployments): Robinhood Chain, Ethereum, Base */
+export const ADAPTERS: Record<number, string> = { 4663: ADAPTER, 1: "0xde152AfB7db5373F34876E1499fbD893A82dD336",
+  8453: "0x270d25D2c59A8bcA1B0f40ad95fF7806c0025c27" };
 export const AGENT_BOUND = "0x1cb39fc13e08b8994b5bc1afdfe2cc88d223e5e855bfafa4b959fcdf8025664c";
 const BOUND_FROM = 138_500_000;            // 12-15: no fly bound before this
 const MINE_URL = "https://flyai-mine.fly.dev";
@@ -135,14 +143,30 @@ export function summarize(ratings: Rating[]) {
 
 type FeedbackLog = { topics: string[]; data: string; blockNumber: string; transactionHash: string };
 export type Bound = { fly: number; agent: number; by: string; block: number; tx: string };
+/** a partner NFT bound as an agent: partner id, our id n (offset + its token), the chain */
+export type PBound = { partner: string; n: number; chain_id: number; agent: number; by: string; block: number; tx: string };
+/** Any AgentBound log for an ERC-721: the contract, its token, the agent and who sent it; anything else -> null. */
+export function decodeBinding(l: FeedbackLog) {
+  if (l.topics[0] !== AGENT_BOUND || l.topics.length < 4 || BigInt(l.topics[2]) !== 0n) return null;
+  return { contract: `0x${l.topics[3].slice(-40)}`.toLowerCase(), token: word(l.data, 0), agent: Number(BigInt(l.topics[1])),
+    by: `0x${l.data.slice(2 + 64 + 24, 2 + 128)}`.toLowerCase(), block: Number(l.blockNumber), tx: l.transactionHash };
+}
 /** An adapter AgentBound log for a Trader Fly (ERC721) -> the binding; anything else -> null. */
 export function decodeBound(l: FeedbackLog, traderFly = TRADERFLY): Bound | null {
-  if (l.topics[0] !== AGENT_BOUND || l.topics.length < 4) return null;
-  if (BigInt(l.topics[2]) !== 0n || `0x${l.topics[3].slice(-40)}`.toLowerCase() !== traderFly.toLowerCase()) return null;
-  const fly = word(l.data, 0);
-  if (fly < 1n || fly > 1_000_000n) return null;
-  return { fly: Number(fly), agent: Number(BigInt(l.topics[1])), by: `0x${l.data.slice(2 + 64 + 24, 2 + 128)}`.toLowerCase(),
-    block: Number(l.blockNumber), tx: l.transactionHash };
+  const b = decodeBinding(l);
+  if (!b || b.contract !== traderFly.toLowerCase() || b.token < 1n || b.token > 1_000_000n) return null;
+  return { fly: Number(b.token), agent: b.agent, by: b.by, block: b.block, tx: b.tx };
+}
+/** A binding of one of the partners' collections on `chainId` -> the partner NFT it is; else null. */
+export function partnerBound(b: NonNullable<ReturnType<typeof decodeBinding>>, chainId: number, all: Iterable<Partner>): PBound | null {
+  for (const p of all) {
+    if (p.collection.chain_id !== chainId) continue;
+    for (const part of partsOf(p)) {
+      if (part.contract.toLowerCase() !== b.contract || b.token < BigInt(part.first_id) || b.token > BigInt(part.last_id)) continue;
+      return { partner: p.id, n: part.offset + Number(b.token), chain_id: chainId, agent: b.agent, by: b.by, block: b.block, tx: b.tx };
+    }
+  }
+  return null;
 }
 export function createAgents(d: {
   pg: Pg;
@@ -157,8 +181,13 @@ export function createAgents(d: {
   quantumKey?: (fly: number) => string | null;
   /** tests: the registry's feedback logs and block times */
   chain?: { head(): Promise<number>; logs(from: number, to: number): Promise<FeedbackLog[]>; blockTime(n: number): Promise<number>;
-    boundLogs?(from: number, to: number): Promise<FeedbackLog[]> };
+    boundLogs?(from: number, to: number, contracts: string[]): Promise<FeedbackLog[]> };
+  /** the partner rows (partners.ts), for their NFTs' files and wake buttons */
+  partners?: () => Promise<Map<string, Partner>>;
+  /** tests: a transaction's logs on a chain */
+  receipt?: (chainId: number, tx: string) => Promise<FeedbackLog[] | null>;
 }) {
+  const partnerRows = async () => (d.partners ? [...(await d.partners().catch(() => new Map<string, Partner>())).values()] : []);
   const now = d.now ?? Date.now;
   const team = new Set((d.exclude ?? []).map((w) => w.toLowerCase()));
   /** team wallets that may still rate flies they own (the user's personal wallet); RATE_OWNER_OK overrides */
@@ -177,9 +206,22 @@ export function createAgents(d: {
       fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]) as Promise<FeedbackLog[]>,
     blockTime: async (n: number) => Number((await rpc("eth_getBlockByNumber", [`0x${n.toString(16)}`, false])).timestamp) * 1000,
   };
-  const boundLogs = d.chain?.boundLogs ?? ((from: number, to: number) => rpc("eth_getLogs", [{ address: ADAPTER,
-    topics: [AGENT_BOUND, null, `0x${"0".repeat(64)}`, `0x${TRADERFLY.slice(2).padStart(64, "0")}`],
+  const boundLogs = d.chain?.boundLogs ?? ((from: number, to: number, contracts: string[]) => rpc("eth_getLogs", [{ address: ADAPTER,
+    topics: [AGENT_BOUND, null, `0x${"0".repeat(64)}`, contracts.map((c) => `0x${c.slice(2).toLowerCase().padStart(64, "0")}`)],
     fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]) as Promise<FeedbackLog[]>);
+  /** a chain's RPC: ours for Robinhood Chain, else a partner's on that chain */
+  const rpcOf = async (chainId: number) => chainId === CHAIN_ID ? d.rpc
+    : (await partnerRows()).find((p) => p.collection.chain_id === chainId)?.collection.rpc ?? null;
+  const receipt = d.receipt ?? (async (chainId: number, tx: string) => {
+    const url = await rpcOf(chainId);
+    if (!url) return null;
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "user-agent": "fly.ai agents" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [tx] }), signal: AbortSignal.timeout(15_000) });
+    const rc = (await r.json() as { result?: { status: string; logs: (FeedbackLog & { address: string })[] } | null }).result;
+    if (!rc || rc.status !== "0x1") return null;
+    return rc.logs.filter((l) => l.address.toLowerCase() === ADAPTERS[chainId]?.toLowerCase())
+      .map((l) => ({ ...l, blockNumber: l.blockNumber, transactionHash: tx }));
+  });
   const art = new Map<number, { at: number; image: string | null }>();
 
   const tokenUri = d.tokenUri ?? (async (fly: number) => {
@@ -220,36 +262,110 @@ export function createAgents(d: {
   }
 
   // ---- agent NFTs (ERC-8217 adapter) ----
-  type BoundStore = { cursor: number; bound: Bound[] };
+  type BoundStore = { cursor: number; bound: Bound[]; partners?: PBound[] };
   const loadBound = async (): Promise<BoundStore> =>
     (await d.pg.one<{ value: BoundStore }>("select value from mine.vault_public where key = 'agent_nfts'"))?.value ?? { cursor: BOUND_FROM, bound: [] };
+  const saveBound = (s: BoundStore) => d.pg.run(`insert into mine.vault_public (key, value, updated_at) values ('agent_nfts', ?::text::jsonb, now())
+      on conflict (key) do update set value = excluded.value, updated_at = now()`, JSON.stringify(s));
+  /** one binding into the store; a token bound again follows its newest agent. true when it changed something */
+  function keep(s: BoundStore, x: Bound | PBound): boolean {
+    const list: (Bound | PBound)[] = "fly" in x ? s.bound : (s.partners ??= []);
+    const same = (o: Bound | PBound) => "fly" in x ? (o as Bound).fly === x.fly
+      : (o as PBound).partner === x.partner && (o as PBound).n === x.n;
+    const old = list.findIndex(same);
+    if (old < 0) { list.push(x); return true; }
+    if (list[old].tx === x.tx || list[old].block > x.block) return false;
+    list[old] = x;
+    return true;
+  }
   let boundAt = 0;
   async function scanBound() {
     const s = await loadBound();
+    const rows = await partnerRows();
+    const contracts = [TRADERFLY, ...rows.filter((p) => p.collection.chain_id === CHAIN_ID).flatMap((p) => partsOf(p).map((x) => x.contract))];
     const head = (await chain.head()) - 2;
     let a = s.cursor, span = LOG_SPAN;
     while (a <= head) {
       const b = Math.min(head, a + span - 1);
       let logs: FeedbackLog[];
-      try { logs = await boundLogs(a, b); } catch (err) {
+      try { logs = await boundLogs(a, b, contracts); } catch (err) {
         if (span <= 500) throw err;
         span = Math.floor(span / 4);
         continue;
       }
       for (const l of logs) {
         const x = decodeBound(l);
-        if (!x) continue;
-        const old = s.bound.findIndex((o) => o.fly === x.fly);
-        if (old < 0) s.bound.push(x);
-        else if (s.bound[old].block <= x.block && s.bound[old].tx !== x.tx) s.bound[old] = x;     // the newest agent
+        if (x) { keep(s, x); continue; }
+        const raw = decodeBinding(l);
+        const pb = raw && partnerBound(raw, CHAIN_ID, rows);
+        if (pb) keep(s, pb);
       }
       a = b + 1;
       span = Math.min(LOG_SPAN, span * 2);
     }
     s.cursor = a;
-    await d.pg.run(`insert into mine.vault_public (key, value, updated_at) values ('agent_nfts', ?::text::jsonb, now())
-      on conflict (key) do update set value = excluded.value, updated_at = now()`, JSON.stringify(s));
+    await saveBound(s);
     boundAt = now();
+  }
+  /** a wake the page just sent, on any adapter chain: its receipt's AgentBound logs for a fly or a partner NFT */
+  async function seen(chainId: number, tx: string) {
+    if (!ADAPTERS[chainId] || !/^0x[0-9a-f]{64}$/i.test(tx)) return { ok: false, found: 0 };
+    const logs = await receipt(chainId, tx).catch(() => null);
+    if (!logs) return { ok: false, found: 0 };
+    const rows = await partnerRows();
+    const found: (Bound | PBound)[] = [];
+    for (const l of logs) {
+      const fly = chainId === CHAIN_ID ? decodeBound(l) : null;
+      const raw = fly ? null : decodeBinding(l);
+      const x = fly ?? (raw && partnerBound(raw, chainId, rows));
+      if (x) found.push(x);
+    }
+    if (found.length) {
+      const s = await loadBound();
+      if (found.map((x) => keep(s, x)).some(Boolean)) await saveBound(s);
+    }
+    return { ok: true, found: found.length };
+  }
+
+  // ---- a partner NFT's file and binding ----
+  async function partnerOf(id: string, n: number) {
+    const p = (await partnerRows()).find((x) => x.id === id);
+    const at = p && locate(p, n);
+    if (!p || !at) return null;
+    const w = await d.pg.one<{ address: string }>("select address from mine.vault_wallets where id = ?", `${p.book}:${n}`).catch(() => null);
+    return { p, part: at.part, token: at.token, wallet: w?.address ?? null };
+  }
+  const partnerFile = (id: string, n: number) => `${MINE_URL}/api/agents/partner/${id}/${n}.json`;
+  async function partnerRegistration(id: string, n: number) {
+    const x = await partnerOf(id, n);
+    if (!x) return null;
+    const b = ((await loadBound()).partners ?? []).find((o) => o.partner === id && o.n === n);
+    const name = `${x.part.name} #${x.token}`;
+    return {
+      type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+      name,
+      description: `${name}, an NFT trading on fly.ai: it has its own wallet${x.wallet ? ` (${x.wallet})` : ""}, run by a real `
+        + `fruit-fly connectome. Its holder funds it; the fly's brain makes the calls, and every trade is public on chain.`,
+      image: x.part.image ?? x.p.collection.image ?? `${SITE}/assets/og/traderflies.jpg`,
+      supportedTrust: ["reputation"],
+      services: [
+        { name: "web", endpoint: `${SITE}/traderflies/partner?p=${id}&n=${n}` },
+        ...(x.wallet ? [{ name: "agentWallet", endpoint: `eip155:${CHAIN_ID}:${x.wallet}` }] : []),
+      ],
+      x402Support: false,
+      active: true,
+      registrations: b ? [{ agentId: b.agent, agentRegistry: `eip155:${b.chain_id}:${REGISTRY}` }] : [],
+    };
+  }
+  async function partnerNft(id: string, n: number) {
+    const x = await partnerOf(id, n);
+    if (!x) return null;
+    const b = ((await loadBound()).partners ?? []).find((o) => o.partner === id && o.n === n) ?? null;
+    const chainId = x.p.collection.chain_id;
+    return { partner: id, n, chain_id: chainId, adapter: ADAPTERS[chainId] ?? null, contract: x.part.contract, token: x.token,
+      uri: partnerFile(id, n), agent_id: b?.agent ?? null, tx: b?.tx ?? null, by: b?.by ?? null,
+      agentnfts: "https://agentnfts.io/",
+      adapterscan: `https://adapterscan.com/collection/${chainId === 1 ? "mainnet" : chainId === 8453 ? "base" : "robinhood"}/${x.part.contract.toLowerCase()}` };
   }
   let binding: Promise<void> | null = null;
   const refreshBound = () => (binding ??= scanBound().catch((err) => console.error(`agents nft: ${err instanceof Error ? err.message : err}`))
@@ -386,7 +502,24 @@ export function createAgents(d: {
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    if (req.method === "POST" && url.pathname === "/api/agents/nft/seen") {
+      let body: any = null;
+      try {
+        let raw = "";
+        for await (const c of req) { raw += c; if (raw.length > 2_000) break; }
+        body = JSON.parse(raw);
+      } catch { /* below */ }
+      const r = await seen(Number(body?.chain_id), String(body?.tx ?? ""));
+      d.send(res, r.ok ? 200 : 400, r);
+      return true;
+    }
     if (req.method !== "GET") return false;
+    const pm = /^\/api\/agents\/partner\/([a-z][a-z0-9]{1,19})\/(\d{1,10})(\.json|\/nft)?$/.exec(url.pathname);
+    if (pm) {
+      const r = pm[3] === "/nft" ? await partnerNft(pm[1], Number(pm[2])) : await partnerRegistration(pm[1], Number(pm[2]));
+      d.send(res, r ? 200 : 404, r ?? { error: "no such partner NFT" });
+      return true;
+    }
     const nm = /^\/api\/agents\/fly\/(\d{1,6})\/nft$/.exec(url.pathname);
     if (nm) {
       if (url.searchParams.get("fresh") === "1" && now() - boundAt > FRESH_MS) await refreshBound();
@@ -432,5 +565,5 @@ export function createAgents(d: {
     return false;
   }
 
-  return { route, facts, scan, scanBound, nftOf, start, ratingsOf, rater, raterKind };
+  return { route, facts, scan, scanBound, seen, nftOf, partnerNft, partnerRegistration, start, ratingsOf, rater, raterKind };
 }

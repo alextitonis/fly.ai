@@ -5214,7 +5214,8 @@ if (MINING && process.env.BTC_STAMPS !== "0") {
   setTimeout(() => void btcStamps.tick(), 90_000);
   setInterval(() => void btcStamps.tick(), 10 * 60_000).unref();
 }
-const agents = createAgents({ pg, send, rpc: CLAIMS.rpc, exclude: xpConfig(process.env).exclude, quantumKey: quantum.publicKey });
+const agents = createAgents({ pg, send, rpc: CLAIMS.rpc, exclude: xpConfig(process.env).exclude, quantumKey: quantum.publicKey,
+  partners: () => partners.partners() });
 if (USER) agents.start();      // ratings from the ERC-8004 Reputation Registry, every 3 minutes
 // Fly Launchpad (src/launchpad.ts): indexes the FlyLaunchpad contract once LAUNCHPAD_ADDRESS is set
 const launchpad = /^0x[0-9a-fA-F]{40}$/.test(process.env.LAUNCHPAD_ADDRESS ?? "")

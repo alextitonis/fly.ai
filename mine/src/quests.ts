@@ -150,7 +150,17 @@ export type Today = {
   journey: { steps: { id: string; xp: number; done: boolean }[]; all_xp: number; all_done: boolean };
   keep: { usd: number; days: number | null; min_usd: number; quests: { days: number; xp: number; done: boolean }[] };
   connect: { id: "x" | "telegram" | "discord"; xp: number; done: boolean }[];
+  /** wake a fly as an agent NFT (null: the wallet holds no Trader Fly and never woke one) */
+  agent_nft: { xp: number; done: boolean; fly: number | null; link: string } | null;
 };
+
+/**
+ * Agent NFT quest (2026-12-15, the user: "add also in quests to do it"): one time, AGENT_NFT_XP when a fly this wallet
+ * held was woken as an ERC-8217 agent NFT FROM this wallet (agents.ts books the adapter's AgentBound logs into
+ * vault_public 'agent_nfts', `by` = the sender). Partner NFTs count too (the user: "also partner nfts should be able
+ * to do it"). Source 'quest', ref "agentnft:<wallet>". `link` = the page of one of its flies or partner NFTs not woken yet.
+ */
+export const AGENT_NFT_XP = 50;
 
 /**
  * Connect your accounts (2026-12-07, the user: "the way we have telegram and x connect your account, for discord and a
@@ -319,7 +329,37 @@ export function createQuests(d: {
       referrals: { real, quests: REF_QUESTS.map(([need, xp]) => ({ need, xp, done: refDone.has(`refquest:${wallet}:${need}`) })) },
       ...(await journey(wallet)),
       connect: await connect(wallet),
+      agent_nft: await agentNft(wallet),
     };
+  }
+
+  async function agentNft(wallet: string): Promise<Today["agent_nft"]> {
+    type Store = { bound?: { fly: number; by: string }[]; partners?: { partner: string; n: number; by: string }[] };
+    const [store, owned, theirs] = await Promise.all([
+      pg.one<{ value: Store }>("select value from mine.vault_public where key = 'agent_nfts'").then((r) => r?.value ?? {}).catch(() => ({} as Store)),
+      pg.all<{ id: number }>("select id from mine.xp_flies where lower(owner) = ? order by id", wallet)
+        .then((r) => r.map((x) => Number(x.id))).catch(() => [] as number[]),
+      pg.all<{ id: string }>(`select w.id from mine.vault_wallets w join mine.vault_ledger l on lower(l.wallet) = lower(w.address)
+        where lower(l.holder) = ? and (left(l.chain, 2) = 'p_' or l.chain = 'ruyui') order by w.id`, wallet)
+        .then((r) => r.map((x) => { const m = /^(?:p_)?([a-z][a-z0-9]*):(\d+)$/.exec(x.id); return m ? { partner: m[1], n: Number(m[2]) } : null; })
+          .filter((x): x is { partner: string; n: number } => !!x)).catch(() => [] as { partner: string; n: number }[]),
+    ]);
+    const bound = store.bound ?? [], pbound = store.partners ?? [];
+    const woke = [...bound, ...pbound].some((b) => (b.by ?? "").toLowerCase() === wallet);
+    const ref = `agentnft:${wallet}`;
+    if (woke && on && !ended() && !d.exclude.includes(wallet)) {
+      await pg.run("insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, ?) on conflict (ref) do nothing",
+        wallet, ref, AGENT_NFT_XP, new Date(now()).toISOString()).catch(() => null);
+    }
+    const paid = await pg.one("select 1 from mine.xp_events where ref = ?", ref).then((r) => !!r).catch(() => false);
+    if (!woke && !paid && !owned.length && !theirs.length) return null;
+    const awake = new Set(bound.map((b) => Number(b.fly)));
+    const pAwake = new Set(pbound.map((b) => `${b.partner}:${b.n}`));
+    const fly = owned.find((f) => !awake.has(f)) ?? null;
+    const pn = theirs.find((x) => !pAwake.has(`${x.partner}:${x.n}`)) ?? null;
+    const link = fly != null ? `/traderflies/fly?id=${fly}` : pn ? `/traderflies/partner?p=${pn.partner}&n=${pn.n}`
+      : owned.length ? `/traderflies/fly?id=${owned[0]}` : "/traderflies/";
+    return { xp: AGENT_NFT_XP, done: woke || paid, fly, link };
   }
 
   async function connect(wallet: string): Promise<Today["connect"]> {

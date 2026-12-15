@@ -1851,9 +1851,9 @@
     "agent": "AI 代理 #{id}",
     "agentHint": "這隻蒼蠅的鏈上 AI 代理編號：它用自己的錢包在 Robinhood Chain 的 ERC-8004 代理註冊表中完成了註冊。",
     "nftAgent": "代理 NFT #{id}",
-    "nftHint": "這隻 Trader Fly 已綁定為代理 NFT（ERC-8217）：它的鏈上代理歸持有這隻蒼蠅的人所有，並在 agentnfts.io 上展示。",
+    "nftHint": "這個 NFT 已綁定為代理 NFT（ERC-8217）：它的鏈上代理歸持有者所有，並在 agentnfts.io 上展示。",
     "nftWake": "喚醒為代理 NFT",
-    "nftWakeHint": "透過 Robinhood Chain 上的 ERC-8217 轉接器把這隻 Trader Fly 綁定為代理 NFT，讓它出現在 agentnfts.io 上。從你的錢包發一筆交易；賣出蒼蠅時代理隨之轉移。",
+    "nftWakeHint": "透過所在鏈上的 ERC-8217 轉接器把這個 NFT 綁定為代理 NFT，讓它出現在 agentnfts.io 上。從你的錢包發一筆交易；賣出 NFT 時代理隨之轉移。",
     "nftDone": "已喚醒。大約 15 分鐘內會出現在 agentnfts.io 上。",
     "withdrawAck": "我明白：在 {date} 之前提領任何金額（即使只是 1 美元利潤），都會退回我鎖定的 {usd} 獎勵。",
     "elysium": {
