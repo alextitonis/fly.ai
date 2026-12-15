@@ -122,6 +122,33 @@ from .report import Reporter  # noqa: E402
 from .sim_backend import GAP, HERE, SimPadFinder, SimTruthDetector, _footprint, sim_hardware  # noqa: E402
 from .steer import BrainSteer, PlainSteer  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "autonomy"
 
 
@@ -214,28 +241,28 @@ def run(a, on_tick=None) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seed", type=int, default=9900)
-    ap.add_argument("--minutes", type=float, default=10.0)
-    ap.add_argument("--steer", choices=("plain", "brain"), default="plain")
+    ap.add_argument("--seed", type=int, default=9900, action=_SingleValueAction)
+    ap.add_argument("--minutes", type=float, default=10.0, action=_SingleValueAction)
+    ap.add_argument("--steer", choices=("plain", "brain"), default="plain", action=_SingleValueAction)
     ap.add_argument("--rewire", action="store_true")
     ap.add_argument("--no-gps", action="store_true")
-    ap.add_argument("--gps-lost-at", type=float, default=None)
+    ap.add_argument("--gps-lost-at", type=float, default=None, action=_SingleValueAction)
     ap.add_argument("--wind", action="store_true")
     ap.add_argument("--no-beacon", action="store_true", help="no light on the dock (tests 1-3 had none)")
     ap.add_argument("--old-drift", action="store_true", help="the localizer and patrol before 12-01 (no along-path error, no look-back)")
-    ap.add_argument("--pad", choices=("truth", "aruco"), default="truth", help="aruco: land on the real down-camera picture (640 x 480, 10 fps)")
-    ap.add_argument("--height", type=float, default=6.5)
-    ap.add_argument("--speed", type=float, default=1.2)
-    ap.add_argument("--size", type=float, default=28.0, help="m: side of the square patrolled, from home")
-    ap.add_argument("--flight-time", type=float, default=240.0, help="s on a full battery (Crazyflie ~420); short so a 10 min run charges")
-    ap.add_argument("--charge-time", type=float, default=120.0, help="s from empty to full (real: 40 min; short so runs stay short)")
-    ap.add_argument("--fence", type=float, default=8.0, help="m of geofence buffer round the patrol area (sim world allows ~13)")
-    ap.add_argument("--name", default=None)
-    ap.add_argument("--folder", default=None, help="save the JSON into runs/autonomy/<folder>/<name>.json")
+    ap.add_argument("--pad", choices=("truth", "aruco"), default="truth", help="aruco: land on the real down-camera picture (640 x 480, 10 fps)", action=_SingleValueAction)
+    ap.add_argument("--height", type=float, default=6.5, action=_SingleValueAction)
+    ap.add_argument("--speed", type=float, default=1.2, action=_SingleValueAction)
+    ap.add_argument("--size", type=float, default=28.0, help="m: side of the square patrolled, from home", action=_SingleValueAction)
+    ap.add_argument("--flight-time", type=float, default=240.0, help="s on a full battery (Crazyflie ~420); short so a 10 min run charges", action=_SingleValueAction)
+    ap.add_argument("--charge-time", type=float, default=120.0, help="s from empty to full (real: 40 min; short so runs stay short)", action=_SingleValueAction)
+    ap.add_argument("--fence", type=float, default=8.0, help="m of geofence buffer round the patrol area (sim world allows ~13)", action=_SingleValueAction)
+    ap.add_argument("--name", default=None, action=_SingleValueAction)
+    ap.add_argument("--folder", default=None, help="save the JSON into runs/autonomy/<folder>/<name>.json", action=_SingleValueAction)
     if len(sys.argv) > 1 and sys.argv[1] == "score":
         sp = argparse.ArgumentParser()
         sp.add_argument("score")
-        sp.add_argument("--test", type=int, required=True)
+        sp.add_argument("--test", type=int, required=True, action=_SingleValueAction)
         score(sp.parse_args().test)
         return
     a = ap.parse_args()
