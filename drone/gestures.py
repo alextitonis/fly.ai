@@ -37,6 +37,33 @@ sys.path.insert(0, str(HERE.parent))
 from flybrain import FlyBrain  # noqa: E402
 from flybrain.data import DATA  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 GESTURES = ["still", "swipe left", "swipe right", "swipe up", "swipe down", "push", "pull"]
 W, H = 64, 48            # the picture the retina model sees
 FPS = 25                 # camera frames a second
@@ -400,16 +427,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("measure")
-    m.add_argument("--train", type=int, default=60, help="clips per gesture")
-    m.add_argument("--test", type=int, default=30)
-    m.add_argument("--batch", type=int, default=24)
-    m.add_argument("--seed", type=int, default=2026)
-    m.add_argument("--clips", help="your recordings instead of rendered hands")
+    m.add_argument("--train", type=int, default=60, help="clips per gesture", action=_SingleValueAction)
+    m.add_argument("--test", type=int, default=30, action=_SingleValueAction)
+    m.add_argument("--batch", type=int, default=24, action=_SingleValueAction)
+    m.add_argument("--seed", type=int, default=2026, action=_SingleValueAction)
+    m.add_argument("--clips", help="your recordings instead of rendered hands", action=_SingleValueAction)
     r = sub.add_parser("record")
-    r.add_argument("--takes", type=int, default=12)
-    r.add_argument("--camera", type=int, default=0)
+    r.add_argument("--takes", type=int, default=12, action=_SingleValueAction)
+    r.add_argument("--camera", type=int, default=0, action=_SingleValueAction)
     li = sub.add_parser("live")
-    li.add_argument("--camera", type=int, default=0)
+    li.add_argument("--camera", type=int, default=0, action=_SingleValueAction)
     args = ap.parse_args()
     {"measure": measure, "record": record, "live": live}[args.cmd](args)
 
