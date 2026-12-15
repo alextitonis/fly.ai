@@ -340,7 +340,7 @@
     const sec = $("records");
     if (!r || !r.best) { sec.hidden = true; return; }
     sec.hidden = false;
-    const dur = (h) => (h < 1 ? t("rec.min", { n: Math.max(1, Math.round(h * 60)) }) : t("rec.hours", { n: nf(h < 10 ? 1 : 0).format(h) }));
+    const dur = (h) => (h < 1 ? t("rec.min", { n: Math.min(59, Math.max(1, Math.round(h * 60))) }) : t("rec.hours", { n: nf(h < 10 ? 1 : 0).format(h) }));
     const tok = (c) => "$" + String(c.symbol).split(".")[0];
     const card = (label, big, sub) =>
       `<div class="kpi"><span class="k">${esc(label)}</span><b>${big}</b><span class="rec-sub">${esc(sub)}</span></div>`;
