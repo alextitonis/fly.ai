@@ -56,8 +56,15 @@ export const fromWei = (wei: bigint): string => {
  * remainders (ties by address), so the amounts add up to the pool exactly and the split is reproducible.
  */
 export function allocate(entries: { wallet: string; points: number }[], pool: bigint): Allocation[] {
-  const scaled = entries
-    .map((e) => ({ wallet: checksumAddress(e.wallet), points: e.points, p: BigInt(Math.round(e.points * 10_000)) }))
+  const byWallet = new Map<string, { wallet: string; points: number }>();
+  for (const e of entries) {
+    const wallet = checksumAddress(e.wallet);
+    const row = byWallet.get(wallet.toLowerCase());
+    if (row) row.points += e.points;
+    else byWallet.set(wallet.toLowerCase(), { wallet, points: e.points });
+  }
+  const scaled = [...byWallet.values()]
+    .map((e) => ({ wallet: e.wallet, points: e.points, p: BigInt(Math.round(e.points * 10_000)) }))
     .filter((e) => e.p > 0n);
   const total = scaled.reduce((s, e) => s + e.p, 0n);
   if (total === 0n) return [];
