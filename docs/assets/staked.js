@@ -60,7 +60,7 @@
   window.flyStakedNote = function (st) {
     if (!st || !st.wei) return "";
     const x = Number(st.wei / WEI) + Number(st.wei % WEI) / 1e18;
-    const amount = new Intl.NumberFormat(lang(), x >= 1e6 ? { notation: "compact", maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).format(x);
+    const amount = new Intl.NumberFormat(lang(), x >= 1e6 ? { notation: "compact", maximumFractionDigits: 2 } : x < 1 ? { maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).format(x);
     return t("stakedNote", { amount, usd: st.usd == null ? "" : " (" + window.flyUsd(st.usd) + ")" });
   };
 })();
