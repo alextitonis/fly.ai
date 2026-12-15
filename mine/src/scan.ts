@@ -14,6 +14,10 @@
  *
  *   GET  /api/scan/config                  prices, the $FLYAI amount for a scan now, where to pay, the chains
  *   GET  /api/scan/recent                  the latest finished scans (public)
+ *   GET  /api/scan/nft-flags               NFT drops a new holder can't sell on OpenSea (public; 2026-12-15, the user:
+ *                                          "when you find such scam honeypot mints, put them in the rug checker"): the mint
+ *                                          radar's finds (desk_state "nft_flags") and the team's own, with the reasoning
+ *                                          (desk_state "nft_flags_manual"), newest first
  *   GET  /api/scan/job/<id>                one scan: status, and the report when done (public)
  *   GET  /api/scan/lookup?kind=&target=&chain=   the latest fresh report of a target, or null
  *   GET  /api/scan/me                      the signed-in wallet's scans, its free scan today, a payment to spend
@@ -55,6 +59,32 @@ export type ScanConfig = {
   botPerDay: number;
   partners: Map<string, { name: string; perDay: number }>;   // token -> partner
 };
+export type NftFlag = { slug: string; name: string; chain: string; url: string; contract: string | null; why: string;
+  minted: number | null; at: number; source: "radar" | "team" };
+
+/** The radar's and the team's NFT honeypot finds as one list: a slug the team wrote up keeps the team's reasoning (and
+ *  the earlier "found" time of the two), newest first. */
+export function nftFlags(auto: any, manual: any): NftFlag[] {
+  const out = new Map<string, NftFlag>();
+  const add = (f: any, source: "radar" | "team") => {
+    if (!f || typeof f.slug !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(f.slug)) return;
+    const old = out.get(f.slug);
+    const at = Number(f.at) || 0;
+    out.set(f.slug, {
+      slug: f.slug, name: String(f.name ?? f.slug).slice(0, 80), chain: String(f.chain ?? "").slice(0, 24),
+      url: `https://opensea.io/collection/${f.slug}`, contract: typeof f.contract === "string" ? f.contract : null,
+      why: String(f.why ?? "").slice(0, 600), minted: f.minted == null ? null : Number(f.minted),
+      at: old ? Math.min(old.at || at, at || old.at) : at, source,
+    });
+  };
+  // a collection made non-transferable on purpose (a soulbound pass, "Transfers disabled") can't be sold either, but it isn't a
+  // trap: the radar's finds with that reason stay off the honeypot list (2026-12-15: Collectr, a non-transferable pass on Base)
+  const byDesign = (f: any) => /transfers?\s+(are\s+)?disabled|soul\s*bound|non.?transferable|not\s+transferable/i.test(String(f?.why ?? ""));
+  for (const f of Object.values(auto ?? {})) if (!byDesign(f)) add(f, "radar");
+  for (const f of Array.isArray(manual) ? manual : Object.values(manual ?? {})) add(f, "team");
+  return [...out.values()].sort((a, b) => b.at - a.at).slice(0, 100);
+}
+
 export function scanConfig(env: NodeJS.ProcessEnv): ScanConfig {
   return {
     payTo: (env.SCAN_PAY_TO ?? "0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea").toLowerCase(),   // the dev wallet, as the fees
@@ -315,6 +345,13 @@ export function createScan(d: {
     const p = url.pathname;
     if (req.method === "GET" && p === "/api/scan/config") { d.send(res, 200, await config()); return true; }
     if (req.method === "GET" && p === "/api/scan/recent") { d.send(res, 200, await recent()); return true; }
+    if (req.method === "GET" && p === "/api/scan/nft-flags") {
+      const rows = await pg.all<{ key: string; value: any }>(
+        "select key, value from public.desk_state where key in ('nft_flags', 'nft_flags_manual')");
+      const of = (k: string) => rows.find((x) => x.key === k)?.value;
+      d.send(res, 200, { flags: nftFlags(of("nft_flags"), of("nft_flags_manual")) });
+      return true;
+    }
     if (req.method === "GET" && p.startsWith("/api/scan/job/")) { d.send(res, 200, await job(p.slice("/api/scan/job/".length))); return true; }
     if (req.method === "GET" && p === "/api/scan/lookup") {
       let n;

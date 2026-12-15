@@ -46,6 +46,8 @@ export type Facts = {
   copies?: number;                     // other tokens with this ticker
   links?: string[];                    // what the token lists: unverified
   nft?: Nft;
+  nftCheck?: NftCheck | null;          // the NFT rug check (x402 /nft, flytrade/desk/nftcheck.py); null: it couldn't run
+  nftFlag?: { why: string } | null;    // on fly.ai's caught list (Fly Scan's NFT honeypots)
   x?: XProfile | null;                 // undefined: none to read. null: asked for one that can't be read
   xListedFailed?: string;              // the X account the token lists couldn't be read just now (not held against it)
   deep?: Deep;
@@ -55,6 +57,10 @@ export type Deep = { info?: TokenInfo | null; pools?: Pool[]; history?: PriceHis
   website?: string | null; domainDays?: number | null; code?: Code | null; coin?: Coin | null; ours?: Ours | null };
 export type Nft = { slug: string; name: string; url: string; image?: string; chain: string; contract: string | null; supply: number | null; owners: number | null;
   floor: number | null; volume: number | null; sales7: number | null; sales30: number | null; volume30: number | null; symbol: string; created: number | null; verified: boolean; disabled: boolean; feePct: number; website: string | null; twitter: string | null };
+/** Can a new holder sell it on OpenSea (2026-12-15, the user: the research command "should also have these new features"):
+ *  the same check as the mint radar's, Fly Scan's and x402's, asked of the x402 service with the internal key. */
+export type NftCheck = { verdict: string; sellable: boolean | null; revert: string | null; top_bid: number | null; mint_price: number | null; coin: string;
+  insiders: { sellers_checked: number; sellers_who_can_sell: number; bidders_checked: number; bidders_who_can_sell: number } };
 export type XProfile = { handle: string; name: string; followers: number; posts: number; joined: number | null; bio: string; website: string | null; protected: boolean };
 
 const DRIED_USD = 10_000;              // a day's volume: above this, a slower month is just a slower month
@@ -130,6 +136,34 @@ export async function collectionOfContract(address: string): Promise<string | nu
   return null;
 }
 
+const X402 = (process.env.X402_URL ?? "https://flyai-x402.fly.dev").replace(/\/$/, "");
+const MINE = (process.env.MINE_URL ?? "https://flyai-mine.fly.dev").replace(/\/$/, "");
+
+/** The NFT rug check for one collection, or null when it can't run (no key here, the service is down, a chain it doesn't read). */
+export async function nftRugCheck(slug: string, fetcher: typeof fetch = fetch): Promise<NftCheck | null> {
+  const key = process.env.X402_INTERNAL_KEY;
+  if (!key) return null;
+  try {
+    const r = await fetcher(`${X402}/nft/${encodeURIComponent(slug)}`, { headers: { "X-Internal-Key": key }, signal: AbortSignal.timeout(45_000) });
+    if (!r.ok) return null;
+    const j = await r.json() as NftCheck;
+    return typeof j?.verdict === "string" ? j : null;
+  } catch { return null; }
+}
+
+let flagsCache: { at: number; flags: { slug: string; why: string }[] } | null = null;
+/** On fly.ai's caught list (Fly Scan's NFT honeypots, read at most every 5 minutes)? */
+export async function caughtHoneypot(slug: string, fetcher: typeof fetch = fetch): Promise<{ why: string } | null> {
+  if (!flagsCache || Date.now() - flagsCache.at > 300_000) {
+    try {
+      const r = await fetcher(`${MINE}/api/scan/nft-flags`, { signal: AbortSignal.timeout(10_000) });
+      flagsCache = { at: Date.now(), flags: r.ok ? ((await r.json()) as { flags?: { slug: string; why: string }[] }).flags ?? [] : flagsCache?.flags ?? [] };
+    } catch { return null; }
+  }
+  const hit = flagsCache.flags.find((f) => f.slug.toLowerCase() === slug.toLowerCase());
+  return hit ? { why: hit.why } : null;
+}
+
 export async function readCollection(value: string): Promise<Nft | null> {
   let slug: string | null = value;
   const m = /^([a-z_]+):(0x[0-9a-fA-F]{40})$/.exec(value);
@@ -159,6 +193,9 @@ export async function gather(t: Target): Promise<Facts> {
     const n = await readCollection(t.value);
     if (!n) return facts;
     facts.nft = n;
+    const [check, flag] = await Promise.all([nftRugCheck(n.slug), caughtHoneypot(n.slug)]);
+    facts.nftCheck = check;
+    facts.nftFlag = flag;
     if (n.twitter) {
       const read = await readX(n.twitter);
       if (read) facts.x = read; else facts.xListedFailed = n.twitter;
@@ -332,6 +369,16 @@ export function grade(f: Facts, now = Date.now()): Grade {
   if (f.nft) {
     const n = f.nft, days = n.created ? (now - n.created) / 86_400_000 : null;
     if (n.disabled) bad.push("OpenSea has disabled this collection");
+    // can a new holder sell it (the sale simulated from a fresh wallet), and fly.ai's caught list
+    const c = f.nftCheck, ins = c?.insiders;
+    if (c?.sellable === false) {
+      bad.push(`A new holder can't sell it on OpenSea: the contract refuses OpenSea's approval (${c.revert ?? "reverted"})`);
+      if (ins && ins.sellers_who_can_sell + ins.bidders_who_can_sell > 0)
+        bad.push(`Only an inner circle can sell: ${ins.sellers_who_can_sell} of ${ins.sellers_checked} recent sellers and ${ins.bidders_who_can_sell} of ${ins.bidders_checked} bidders are on the contract's own sell list, so the bids are bait`);
+    } else if (c?.sellable) good.push("A new holder can sell it on OpenSea (sale simulated from a fresh wallet)");
+    if (f.nftFlag) bad.push(c?.sellable === false ? "It's on fly.ai's caught list of NFT honeypots" : `fly.ai caught it as an NFT honeypot: ${f.nftFlag.why}`);
+    if (c?.sellable && c.mint_price && (c.top_bid ?? 0) < c.mint_price)
+      careful.push(`Bids sit under the mint price (${(c.top_bid ?? 0).toPrecision(2)} vs ${c.mint_price.toPrecision(2)} ${c.coin}): minting to flip loses money`);
     // (grouped wallets: see bundle(); a concentrated top 10 is common in a young collection)
     for (const w of f.verdict?.why ?? []) (/^(grouped wallets|top 10 wallets)/.test(w) ? careful : bad).push(w.replace(/^grouped wallets hold (\S+)$/, "Wallets one wallet sent items to hold $1"));
     const b = bundle(f);

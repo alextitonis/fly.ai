@@ -4,7 +4,7 @@
  * a failed scan gives its payment back, stale jobs are retried, and the bot has its own daily cap.
  *   npm run test:scan
  */
-import { createScan, normalize, payment, scanConfig, flyaiAmount, USDG, FLYAI } from "./scan.ts";
+import { createScan, normalize, nftFlags, payment, scanConfig, flyaiAmount, USDG, FLYAI } from "./scan.ts";
 import type { Transfer } from "./orders.ts";
 import { startPg } from "./pgtest.ts";
 
@@ -24,6 +24,20 @@ async function status(p: Promise<unknown>): Promise<number> {
 }
 
 // --- pure parts ---
+// NFT honeypots on Fly Scan (2026-12-15): the radar's finds and the team's write-ups as one list, newest first
+{
+  const auto = { brilhanteart: { slug: "brilhanteart", name: "Brilhante", chain: "robinhood", why: "custom error 0x3b7e9193", at: 200 },
+                 later: { slug: "later", name: "Later", chain: "robinhood", why: "Approvals are blocked", at: 300 },
+                 "bad slug!": { slug: "bad slug!", at: 400 } };
+  const manual = [{ slug: "brilhanteart", name: "Brilhante", chain: "robinhood", why: "insider list sells; outsiders can't", at: 100 }];
+  const f = nftFlags(auto, manual);
+  check("nft flags: newest first, a bad slug left out", JSON.stringify(f.map((x) => x.slug)) === JSON.stringify(["later", "brilhanteart"]));
+  check("nft flags: the team's reasoning wins, the earlier time kept", f[1].why.startsWith("insider") && f[1].at === 100 && f[1].source === "team");
+  check("nft flags: url from the slug", f[0].url === "https://opensea.io/collection/later");
+  check("nft flags: nothing saved yet", nftFlags(undefined, undefined).length === 0);
+  check("nft flags: a pass made non-transferable on purpose isn't a honeypot",
+    nftFlags({ collectr: { slug: "collectr", why: "Transfers disabled", at: 500 } }, []).length === 0);
+}
 check("contract: lowercased, default chain robinhood", JSON.stringify(normalize("contract", " 0x" + "AB".repeat(20) + " ")) ===
   JSON.stringify({ kind: "contract", target: "0x" + "ab".repeat(20), chain: "robinhood" }));
 check("contract: unknown chain refused", (() => { try { normalize("contract", TOKEN, "solana"); return false; } catch { return true; } })());
