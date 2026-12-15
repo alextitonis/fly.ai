@@ -211,14 +211,42 @@ def run(args) -> dict:
             "stopped": round(stops / len(da), 3), "crashes": crashes, "value": {str(k): round(v, 2) for k, v in chooser.value.items()}}
 
 
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--train", choices=("A", "B", "none"), default="A", help="A = green, B = pink")
+    ap.add_argument(
+        "--train", choices=("A", "B", "none"), default="A", help="A = green, B = pink", action=_SingleValueAction,
+    )
     ap.add_argument("--people", action="store_true")
-    ap.add_argument("--seconds", type=float, default=60)
-    ap.add_argument("--seed", type=int, default=301)
+    ap.add_argument("--seconds", type=float, default=60, action=_SingleValueAction)
+    ap.add_argument("--seed", type=int, default=301, action=_SingleValueAction)
     ap.add_argument("--no-video", action="store_true")
-    ap.add_argument("--out", default=str(HERE / "runs" / "choose.mp4"))
+    ap.add_argument("--out", default=str(HERE / "runs" / "choose.mp4"), action=_SingleValueAction)
     print(json.dumps(run(ap.parse_args())))
 
 
