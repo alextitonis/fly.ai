@@ -125,7 +125,7 @@ function card(key, mine, claimed, total) {
     el("img", { src: `assets/badges/${IDS[key]}.svg`, alt: "", loading: "lazy", width: "512", height: "512" }),
     el("h3", null, t(`badges.list.${key}.name`)),
     el("p", { class: "badge-need" }, t(`badges.list.${key}.need`)),
-    state === "working" && p ? el("div", { class: "badge-progress", "aria-hidden": "true" }, el("span", { style: `width:${Math.min(100, (done / p.need) * 100)}%` })) : null,
+    state === "working" && p ? el("div", { class: "badge-progress", "aria-hidden": "true" }, el("span", { style: `width:${p.need > 0 ? Math.min(100, Math.max(0, (done / p.need) * 100)) : 0}%` })) : null,
     line ? el("span", { class: `badge-state ${state}` }, line) : null,
     state === "held" ? shareRow(key) : null,
     claimed !== null ? el("span", { class: "badge-claimed" },
