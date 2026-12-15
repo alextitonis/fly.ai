@@ -485,10 +485,15 @@ export function createQuests(d: {
   async function streaks() {
     if (board && now() - board.at < 60_000) return board.value;
     const day = dayOf(now());
-    const rows = await pg.all<Row>(`select wallet, days, best, freezes, to_char(last_day, 'YYYY-MM-DD') as last_day from mine.xp_checkins
-      where days > 0 order by days desc limit 300`);
-    const list = rows.filter((r) => !d.exclude.includes(r.wallet)).map((r) => ({ wallet: r.wallet, ...standing(streakOf(r), day) }))
-      .filter((r) => r.days > 0).sort((a, b) => b.days - a.days || b.best - a.best).slice(0, 50)
+    const alive: ({ wallet: string } & Streak)[] = [];
+    for (let offset = 0; alive.length < 50; offset += 300) {
+      const rows = await pg.all<Row>(`select wallet, days, best, freezes, to_char(last_day, 'YYYY-MM-DD') as last_day from mine.xp_checkins
+        where days > 0 order by days desc, wallet limit 300 offset ?`, offset);
+      alive.push(...rows.filter((r) => !d.exclude.includes(r.wallet)).map((r) => ({ wallet: r.wallet, ...standing(streakOf(r), day) }))
+        .filter((r) => r.days > 0));
+      if (rows.length < 300) break;
+    }
+    const list = alive.sort((a, b) => b.days - a.days || b.best - a.best).slice(0, 50)
       .map((r, i) => ({ rank: i + 1, wallet: r.wallet, days: r.days, best: r.best }));
     board = { at: now(), value: { day, rows: list } };
     return board.value;
