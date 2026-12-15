@@ -14,7 +14,7 @@ if (s && s.expires_at > Date.now() && s.wallet) {
   // the numbers come with the nav's one summary read (nav.js loadSummary)
   const fill = (v) => {
     if (!v || !v.wallets || !v.wallets.count) return;
-    const usd = (n) => `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const usd = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined && n !== "" ? `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—");
     const sum = $("you-sum");
     sum.removeAttribute("data-i18n");   // live numbers, not the placeholder line
     const vars = { n: v.wallets.count, value: usd(v.wallets.value), profit: `${v.wallets.profit >= 0 ? "+" : "−"}${usd(Math.abs(v.wallets.profit))}` };
