@@ -148,7 +148,7 @@
     $("stk-go").textContent = busy ? t("busy") : t(mode === "stake" ? "buttonStake" : "buttonUnstake");
     $("stk-go").disabled = busy;
     $("stk-max").disabled = busy;
-    $("stk-hint").textContent = mode === "stake" ? t("hintStake") : t("hintUnstake", { days: Math.round((s.cooldown || 604800) / 86400) });
+    $("stk-hint").textContent = mode === "stake" ? t("hintStake") : t("hintUnstake", { days: Math.ceil((s.cooldown || 604800) / 86400) });
   }
 
   // ---- sending ----
@@ -220,7 +220,7 @@
     } else {
       // a second request restarts the cooldown for everything already waiting: say so before sending
       if (s.pending > 0n && !confirm(t("restartWarn", { amount: flyai(s.pending) }))) return;
-      run(() => send(STAKING, data(SEL.requestUnstake, v)), t("doneUnstake", { amount: flyai(v), days: Math.round((s.cooldown || 604800) / 86400) }));
+      run(() => send(STAKING, data(SEL.requestUnstake, v)), t("doneUnstake", { amount: flyai(v), days: Math.ceil((s.cooldown || 604800) / 86400) }));
     }
   }
 
