@@ -55,7 +55,7 @@
   };
 
   window.flyaiUsd = flyaiUsd;
-  window.flyUsd = (usd) => (usd == null ? "" : "~$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: usd >= 100 ? 0 : 2 }).format(usd));
+  window.flyUsd = (usd) => (usd == null || usd === "" || !Number.isFinite(Number(usd)) ? "" : "~$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: Number(usd) >= 100 ? 0 : 2 }).format(Number(usd)));
 
   window.flyStakedNote = function (st) {
     if (!st || !st.wei) return "";
