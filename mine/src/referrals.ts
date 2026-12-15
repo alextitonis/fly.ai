@@ -58,7 +58,12 @@ export function createReferrals(d: ReferralsDeps) {
     const had = await pg.one<{ code: string }>("select code from mine.ref_codes where wallet = ?", wallet);
     if (had) return had.code;
     for (let i = 0; i < 8; i++) {
-      const code = Array.from(randomBytes(8), (b) => ALPHABET[b % ALPHABET.length]).join("");
+      let code = "";
+      while (code.length < 8) for (const b of randomBytes(8)) {
+        if (b >= 248) continue;
+        code += ALPHABET[b % ALPHABET.length];
+        if (code.length === 8) break;
+      }
       const n = await pg.run("insert into mine.ref_codes (wallet, code) values (?, ?) on conflict do nothing", wallet, code);
       if (n) return code;
       const now = await pg.one<{ code: string }>("select code from mine.ref_codes where wallet = ?", wallet);
