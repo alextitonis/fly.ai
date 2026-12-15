@@ -205,7 +205,7 @@ function factsGrid(j) {
     const pool = (f.pools || [])[0];
     if (pool) cell("pool", `$${Math.round(pool.liquidity_usd || 0).toLocaleString(locale())} · ${pool.dex}`);
   } else {
-    cell("domainAge", f.domain_age_days === null || f.domain_age_days === undefined ? t("scan.facts.unknown") : t("scan.facts.days", { n: Math.round(f.domain_age_days) }));
+    cell("domainAge", f.domain_age_days === null || f.domain_age_days === undefined ? t("scan.facts.unknown") : t("scan.facts.days", { n: Math.floor(f.domain_age_days) }));
     const lists = Object.entries(f.lists || {}).filter(([k]) => k !== "allowed").map(([k]) => k);
     cell("lists", lists.length ? lists.join(", ") : t("scan.facts.notListed"));
     cell("lookalike", f.lookalike || t("scan.facts.no"));
