@@ -68,8 +68,10 @@ export function merkleRoot(lines) {
 }
 
 /** The exact text that is signed: binds the agent, the registry, the chain, the day, the count and the root. */
-export const dayMessage = (agentId, day, trades, root) =>
-  JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
+export const dayMessage = (agentId, day, trades, root) => {
+  if (!Number.isSafeInteger(Number(agentId)) || Number(agentId) < 0) throw new Error(`not an agent id: ${agentId}`);
+  return JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
+};
 
 const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
 
