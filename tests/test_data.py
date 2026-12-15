@@ -5,6 +5,8 @@ the build time), so a mismatch must warn, not overwrite.
 """
 import hashlib
 
+import pytest
+
 from flybrain import data as data_mod
 
 
@@ -64,3 +66,30 @@ def test_download_survives_another_download_publishing_first(tmp_path, monkeypat
 
     assert (target / "brain.npz").read_bytes() == good
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_download_force_failure_keeps_the_existing_pair(tmp_path, monkeypatch):
+    # brain.npz and weights.npz are a matched pair: if the second download
+    # fails verification, the first must not already have replaced the
+    # existing file, or has_data() would accept a mismatched pair.
+    good_brain = b"the real brain bytes"
+    good_weights = b"the real weights bytes"
+    monkeypatch.setattr(data_mod, "FILES", {
+        "brain.npz": hashlib.sha256(good_brain).hexdigest(),
+        "weights.npz": hashlib.sha256(good_weights).hexdigest(),
+    })
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "brain.npz").write_bytes(good_brain)
+    (source / "weights.npz").write_bytes(b"corrupt weights")
+    target = tmp_path / "data"
+    target.mkdir()
+    (target / "brain.npz").write_bytes(b"old brain")
+    (target / "weights.npz").write_bytes(b"old weights")
+
+    with pytest.raises(RuntimeError, match="weights.npz.*wrong checksum"):
+        data_mod.download(target, url=source.as_uri(), force=True)
+
+    assert (target / "brain.npz").read_bytes() == b"old brain"
+    assert (target / "weights.npz").read_bytes() == b"old weights"
+    assert sorted(p.name for p in target.iterdir()) == ["brain.npz", "weights.npz"]
