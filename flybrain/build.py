@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -41,16 +42,23 @@ def download_all(raw: Path) -> None:
         target = raw / name
         if target.exists():
             continue
-        partial = target.with_suffix(target.suffix + ".part")
         print(f"downloading {name}")
 
         def progress(blocks, block_size, total):
             if total > 0:
                 print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
 
-        urllib.request.urlretrieve(url, partial, progress)
-        print()
-        partial.replace(target)
+        # A unique partial per download, as in data.download: two builds into
+        # the same folder sharing one `.part` path move it out from under
+        # each other, and the loser dies (or publishes a half-written table).
+        with tempfile.NamedTemporaryFile(dir=raw, prefix=f"{name}.", suffix=".part", delete=False) as tmp:
+            partial = Path(tmp.name)
+        try:
+            urllib.request.urlretrieve(url, partial, progress)
+            print()
+            partial.replace(target)
+        finally:
+            partial.unlink(missing_ok=True)
 INHIBITORY = "gaba|glutamate|histamine"
 
 # Descending neurons (brain -> body commands) used as motor read-outs.
