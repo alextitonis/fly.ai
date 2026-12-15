@@ -156,7 +156,8 @@ export async function promoOf(chain: string, ca: string): Promise<Promo> {
     boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0) };
 }
 
-const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;
+// a profile, link-in-bio, app-store or shortener page is on someone else's platform: its domain age isn't the project's (from #743)
+const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io|facebook\.com|reddit\.com|twitch\.tv|threads\.(net|com)|bsky\.app|warpcast\.com|farcaster\.xyz|hey\.xyz|discordapp\.com|beacons\.ai|bio\.link|taplink\.cc|allmylinks\.com|campsite\.bio|hoo\.be|solo\.to|linkin\.bio|substack\.com|notion\.(so|site)|apps\.apple\.com|play\.google\.com|sites\.google\.com|bit\.ly|tinyurl\.com|cutt\.ly|rebrand\.ly)$/i;
 
 // Data pages, launchpads, swap pages and explorers a token lists beside its own links: the page is about
 // the token, it is not the project's site, so its domain's age (CoinMarketCap's, an explorer's) must not
