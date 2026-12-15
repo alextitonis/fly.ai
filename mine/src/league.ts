@@ -159,12 +159,12 @@ export function createLeague(d: {
     return { week: dayKey(start), start, end, closed, at: now(), brackets: ranked, entries: entries.length };
   }
 
-  let live: { at: number; v: WeekResult } | null = null;
+  let live: { at: number; start: number; v: WeekResult } | null = null;
   async function current() {
     const t = now();
-    if (!live || t - live.at > 300) {
-      const start = mondayOf(t);
-      live = { at: t, v: await standings(start, t, false) };
+    const start = mondayOf(t);
+    if (!live || live.start !== start || t - live.at > 300) {
+      live = { at: t, start, v: await standings(start, t, false) };
     }
     return live.v;
   }
