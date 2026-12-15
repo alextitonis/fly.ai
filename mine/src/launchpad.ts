@@ -454,7 +454,7 @@ export function createLaunchpad(d: {
     const skip = notHolders(r);
     const flyUsd = await flyaiNow();
     const top = await pg.all<{ wallet: string; balance: string }>(`select wallet, balance::text from mine.launch_holders
-      where token = ? and balance > 0 order by balance desc limit 60`, addr);
+      where token = ? and balance > 0 and wallet <> all(?::text[]) order by balance desc limit 50`, addr, `{${skip.join(",")}}`);
     return {
       ...summary(r, flyUsd), rules: r.rules, explorer: d.explorer, launchpad: lp, flyai: FLYAI, flyai_usd: flyUsd, pool_fee: POOL_FEE,
       paused: ((await chainSettings().catch(() => null)) as { paused?: boolean } | null)?.paused ?? null,
