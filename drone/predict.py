@@ -66,6 +66,33 @@ import pilot as pilot_module  # noqa: E402
 from sim import DroneSim, Thing  # noqa: E402
 from sim.world import BEACONS  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "predict"
 HOLD_S = 10.0           # seconds it keeps looking with nothing seen: a full turn at the LC10a turn rate fits in this
 FOV_EDGE = np.radians(40)   # inside this a prediction should be visible
@@ -436,15 +463,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     b = sub.add_parser("bench")
-    b.add_argument("--seed", type=int, default=7501)
-    b.add_argument("--flies", type=int, default=8)
-    b.add_argument("--reps", type=int, default=6)
+    b.add_argument("--seed", type=int, default=7501, action=_SingleValueAction)
+    b.add_argument("--flies", type=int, default=8, action=_SingleValueAction)
+    b.add_argument("--reps", type=int, default=6, action=_SingleValueAction)
     f = sub.add_parser("fly")
-    f.add_argument("--mode", choices=tuple(LAYOUTS), default="one_predict")
-    f.add_argument("--seed", type=int, default=7551)
-    f.add_argument("--seconds", type=float, default=60.0)
+    f.add_argument(
+        "--mode", choices=tuple(LAYOUTS), default="one_predict", action=_SingleValueAction,
+    )
+    f.add_argument("--seed", type=int, default=7551, action=_SingleValueAction)
+    f.add_argument("--seconds", type=float, default=60.0, action=_SingleValueAction)
     f.add_argument("--rewire", action="store_true")
-    f.add_argument("--out", help="also record a video to post")
+    f.add_argument("--out", help="also record a video to post", action=_SingleValueAction)
     f.add_argument("--plain", action="store_true", help="with --out: no words or cards, and with sound")
     f.add_argument("--no-sensory-input", dest="sensory_input", action="store_false", help="the bench's brain: no synapses onto sensory neurons")
     a = ap.parse_args()
