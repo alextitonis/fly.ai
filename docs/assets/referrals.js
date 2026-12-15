@@ -29,9 +29,9 @@ async function call(path, body) {
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
-const usd = (v) => `$${(Number(v) || 0).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const pct = (v) => `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
-const day = (v) => new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+const usd = (v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== "" ? `$${Number(v).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—");
+const pct = (v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== "" ? `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 2 })}%` : "—");
+const day = (v) => { const d = new Date(v); return isNaN(d) ? "—" : d.toLocaleDateString(locale(), { day: "numeric", month: "short" }); };
 
 function tiersTable(tiers, current) {
   const head = el("tr", null, ...["at", "cut", "fee"].map((k) => el("th", null, t(`referrals.tiers.th.${k}`))));
