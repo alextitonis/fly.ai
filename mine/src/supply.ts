@@ -34,8 +34,10 @@ export function createSupply(d: {
   send: (res: ServerResponse, status: number, body: unknown) => void;
 }) {
   const ttl = Number(d.env.SUPPLY_TTL_MS ?? 300_000);
+  const lockedByLower = new Map(Object.entries(LOCKED).map(([a, label]) => [a.toLowerCase(), label]));
   const excluded: [string, string][] = d.env.SUPPLY_EXCLUDE
-    ? d.env.SUPPLY_EXCLUDE.split(",").map((a) => a.trim()).filter(Boolean).map((a) => [a, LOCKED[a] ?? "excluded"])
+    ? [...new Map(d.env.SUPPLY_EXCLUDE.split(",").map((a) => a.trim()).filter(Boolean)
+        .map((a) => [a.toLowerCase(), [a, lockedByLower.get(a.toLowerCase()) ?? "excluded"]] as [string, [string, string]])).values()]
     : Object.entries(LOCKED);
   const mc = multicall(d.rpcUrl);
   let cached: { at: number; view: SupplyView } | null = null;
