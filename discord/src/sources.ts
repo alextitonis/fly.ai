@@ -52,15 +52,21 @@ export async function tokenInfo(chain: string, ca: string): Promise<TokenInfo | 
     holders: num(a.holders?.count), launchpad: !!a.launchpad_details, graduated: !!a.launchpad_details?.completed, coin: a.coingecko_coin_id ?? null, website: a.websites?.[0] ?? null, twitter: a.twitter_handle ?? null };
 }
 
-export type Pool = { address: string; name: string; ageDays: number | null; liq: number; vol24: number; buys: number; sells: number; buyers: number; sellers: number; h24: number | null };
+export type Pool = { address: string; name: string; ageDays: number | null; liq: number; vol24: number; buys: number; sells: number; buyers: number; sellers: number; h24: number | null; quoted: boolean };
 
 export async function poolsOf(chain: string, ca: string, now = Date.now()): Promise<Pool[]> {
   if (!NET[chain]) return [];
   const rows: any[] = (await gt(`/${NET[chain]}/tokens/${ca}/pools?page=1`)).data ?? [];
   return rows.map((p) => {
     const a = p.attributes ?? {}, t = a.transactions?.h24 ?? {}, born = Date.parse(a.pool_created_at ?? "");
+    // GeckoTerminal counts a pool's buys, sells and price change from its base token's side, and a token's pools
+    // include pools where it is the quote token (SOL/USDC read as USDC, a pool quoted in another memecoin): there
+    // the token's buys are the pool's sells, and its price move is the reciprocal of the pool's.
+    const quoted = String(p.relationships?.quote_token?.data?.id ?? "").toLowerCase().endsWith(ca.toLowerCase());
+    const h24 = num(a.price_change_percentage?.h24);
     return { address: String(a.address ?? ""), name: String(a.name ?? "?"), ageDays: Number.isFinite(born) ? (now - born) / DAY : null, liq: num(a.reserve_in_usd) ?? 0, vol24: num(a.volume_usd?.h24) ?? 0,
-      buys: num(t.buys) ?? 0, sells: num(t.sells) ?? 0, buyers: num(t.buyers) ?? 0, sellers: num(t.sellers) ?? 0, h24: num(a.price_change_percentage?.h24) };
+      buys: num(quoted ? t.sells : t.buys) ?? 0, sells: num(quoted ? t.buys : t.sells) ?? 0, buyers: num(quoted ? t.sellers : t.buyers) ?? 0, sellers: num(quoted ? t.buyers : t.sellers) ?? 0,
+      h24: quoted ? (h24 != null && h24 > -100 ? (1 / (1 + h24 / 100) - 1) * 100 : null) : h24, quoted };
   }).filter((p) => p.address);
 }
 
@@ -81,18 +87,21 @@ export function historyOf(rows: number[][], now = Date.now()): PriceHistory | nu
     vol7: sum(7, 0) / 7, volBefore: days[0]![0]! <= at(37) ? sum(37, 7) / 30 : null };
 }
 
-export const priceHistory = async (chain: string, pool: string) => historyOf((await gt(`/${NET[chain]}/pools/${pool}/ohlcv/day?limit=180`)).data?.attributes?.ohlcv_list ?? []);
+// The closes are the base token's price in the quote token, so a quoted token's closes are their reciprocals.
+export const priceHistory = async (chain: string, pool: string, quoted = false) => historyOf(((await gt(`/${NET[chain]}/pools/${pool}/ohlcv/day?limit=180`)).data?.attributes?.ohlcv_list ?? [])
+  .map((r: number[]) => (quoted && r[4]! > 0 ? [...r.slice(0, 4), 1 / r[4]!, ...r.slice(5)] : r)));
 
 export type Flow = { trades: number; wallets: number; top3: number; buyUsd: number; sellUsd: number };
 
 /** Who's trading it: a few wallets making nearly all the volume is what wash trading looks like. */
-export function flowOf(rows: { kind?: string; volume_in_usd?: string; tx_from_address?: string }[]): Flow | null {
+export function flowOf(rows: { kind?: string; volume_in_usd?: string; tx_from_address?: string }[], quoted = false): Flow | null {
   if (!rows.length) return null;
   const by = new Map<string, number>();
   let buyUsd = 0, sellUsd = 0;
   for (const t of rows) {
     const usd = num(t.volume_in_usd) ?? 0;
-    if (t.kind === "buy") buyUsd += usd; else sellUsd += usd;
+    // A trade's kind is from the pool's base token's side too: in a quoted pool a "buy" bought the base token with this one.
+    if ((t.kind === "buy") !== quoted) buyUsd += usd; else sellUsd += usd;
     const who = String(t.tx_from_address ?? "?").toLowerCase();
     by.set(who, (by.get(who) ?? 0) + usd);
   }
@@ -101,7 +110,7 @@ export function flowOf(rows: { kind?: string; volume_in_usd?: string; tx_from_ad
   return { trades: rows.length, wallets: by.size, top3: total ? top / total : 0, buyUsd, sellUsd };
 }
 
-export const flow = async (chain: string, pool: string) => flowOf(((await gt(`/${NET[chain]}/pools/${pool}/trades`)).data ?? []).map((t: any) => t.attributes ?? {}));
+export const flow = async (chain: string, pool: string, quoted = false) => flowOf(((await gt(`/${NET[chain]}/pools/${pool}/trades`)).data ?? []).map((t: any) => t.attributes ?? {}), quoted);
 
 // ---------------------------------------------------------------- who made it, and what else they launched
 
