@@ -35,7 +35,7 @@ export function tally(list: Row[], current: Map<string, { price: number | null; 
     const c = current.get(`${r.chain}:${r.ca}`), t = out.get(r.level) ?? { changes: [], n: 0, dead: 0 };
     t.n++;
     if (!c || c.liq < DEAD_LIQ_USD) t.dead++;
-    if (c?.price != null && r.price) t.changes.push(c.price / r.price - 1);
+    if (c?.price != null && r.price && Number.isFinite(c.price / r.price - 1)) t.changes.push(c.price / r.price - 1);
     out.set(r.level, t);
   }
   return [...out].map(([level, t]) => {
