@@ -11,6 +11,7 @@ import { atlasInputs, atlasOrders, ATLAS_PREFIX, foldAtlas } from "../scripts/at
 import { csvSplit, foldPairs, pairInputs, pairsOrders, PAIRS_PREFIX, withInteraction } from "../scripts/pairs.ts";
 import { gzipSync } from "node:zlib";
 import { cells } from "../../world/src/connectome.ts";
+import { csvCell } from "./fold.ts";
 import { loadModel } from "./load.ts";
 import { houseJob, houseSpec } from "./orders.ts";
 
@@ -20,6 +21,7 @@ const check = (name: string, ok: boolean, detail = "") => {
   if (!ok) failed++;
 };
 
+check("csv: a lone carriage return is quoted", csvCell("bad\rretry") === '"bad\rretry"');
 const { meta } = loadModel(fileURLToPath(new URL("../../world/public/connectome/", import.meta.url)));
 const inputs = atlasInputs(meta);
 const orders = atlasOrders(meta) as { label: string; spec: any }[];
