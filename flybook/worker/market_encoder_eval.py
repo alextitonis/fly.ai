@@ -38,6 +38,33 @@ from actions import ActionReader, profile_key
 from episode import Episodes
 from settings import clean
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 COHORTS = {"v1": "v1", "v2": "v2"}
 MIX = ["buy", "panic_sell", "take_profit", "sell"]
 
@@ -78,11 +105,11 @@ def pick_ref(eps: Episodes, reader: ActionReader, flies: list[dict], seed: int) 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("flies_json")
-    p.add_argument("--paths", type=int, default=3)
-    p.add_argument("--rounds", type=int, default=40)
-    p.add_argument("--flies", type=int, default=12)
-    p.add_argument("--path-seed", type=int, default=2026)
-    p.add_argument("--out", default="market_encoder_eval.json")
+    p.add_argument("--paths", type=int, default=3, action=_SingleValueAction)
+    p.add_argument("--rounds", type=int, default=40, action=_SingleValueAction)
+    p.add_argument("--flies", type=int, default=12, action=_SingleValueAction)
+    p.add_argument("--path-seed", type=int, default=2026, action=_SingleValueAction)
+    p.add_argument("--out", default="market_encoder_eval.json", action=_SingleValueAction)
     args = p.parse_args()
 
     source = json.load(open(args.flies_json))
