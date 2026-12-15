@@ -30,6 +30,33 @@ from imprint import KC_OFFSET, Colours  # noqa: E402
 from flybrain import FlyBrain  # noqa: E402
 import learning  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 W, H = 128, 72
 TOWARD = 8.0      # degrees: off-centre by more than this, a turn has a right answer
 
@@ -37,12 +64,12 @@ TOWARD = 8.0      # degrees: off-centre by more than this, a turn has a right an
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("clip")
-    ap.add_argument("--train", type=float, required=True, help="hue rewarded")
-    ap.add_argument("--against", type=float, required=True, help="hue punished")
-    ap.add_argument("--person-hue", type=float, default=None, help="for scoring: the person's clothes")
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--train", type=float, required=True, help="hue rewarded", action=_SingleValueAction)
+    ap.add_argument("--against", type=float, required=True, help="hue punished", action=_SingleValueAction)
+    ap.add_argument("--person-hue", type=float, default=None, help="for scoring: the person's clothes", action=_SingleValueAction)
+    ap.add_argument("--seed", type=int, default=1, action=_SingleValueAction)
     ap.add_argument("--mirror", action="store_true", help="the control: flip the picture, and the turns must flip")
-    ap.add_argument("--out", default="")
+    ap.add_argument("--out", default="", action=_SingleValueAction)
     a = ap.parse_args()
 
     learning.reset()
