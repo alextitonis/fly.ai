@@ -345,15 +345,16 @@ export function createQuests(d: {
       yes(`select 1 from mine.vault_trades t join mine.vault_ledger l on lower(l.wallet) = lower(t.vault)
         where lower(l.holder) = ? and t.status = 'filled' and t.side in ('buy', 'sell') limit 1`, wallet),
       yes("select 1 from mine.xp_events where wallet = ? and source in ('claimstake', 'feed') limit 1", wallet),
-      pg.one<{ usd: number; first: string | null; last_out: string | null }>(`select
+      pg.one<{ usd: number; first: string | null }>(`select
           (select coalesce(sum(principal_usd), 0)::float8 from mine.vault_ledger where lower(holder) = ?) as usd,
-          (select min(at)::text from mine.vault_moves where kind in ('deposit', 'sol_deposit') and lower(holder) = ?) as first,
-          (select max(at)::text from mine.vault_moves where kind in ('withdraw', 'sol_withdraw') and lower(holder) = ?) as last_out`,
+          (select min(at)::text from mine.vault_moves where kind in ('deposit', 'sol_deposit') and lower(holder) = ?
+            and at > coalesce((select max(at) from mine.vault_moves where kind in ('withdraw', 'sol_withdraw') and lower(holder) = ?),
+              '-infinity'::timestamptz)) as first`,
         wallet, wallet, wallet).catch(() => null),
     ]);
     const done: Record<string, boolean> = { hold: held, own: owns, fund: funded, trade: traded, claim: claimed };
     const usd = money?.usd ?? 0;
-    const since = money?.first ? Math.max(Date.parse(money.first), money.last_out ? Date.parse(money.last_out) : 0) : null;
+    const since = money?.first ? Date.parse(money.first) : null;
     const days = since != null && usd >= KEEP_USD ? Math.floor((now() - since) / DAY_MS) : null;
     const books = !(!on || ended() || d.exclude.includes(wallet));
     const at = new Date(now()).toISOString();
