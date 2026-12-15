@@ -403,7 +403,7 @@ export function createLaunchpad(d: {
         select token, sum(usd) as volume, count(distinct trader) as traders, count(*) filter (where buy) as buys, count(*) filter (where not buy) as sells
           from mine.launch_fills where at > ?::timestamptz - interval '24 hours' and at <= ?::timestamptz group by token
       ) a on a.token = t.token
-      where ${state} and ${search} order by t.created_block desc limit 500`, ...args);
+      where ${state} and ${search} order by t.created_block desc`, ...args);
     const flyUsd = await flyaiNow();
     const listed = rows.map((r) => {
       const s = summary(r, flyUsd);
