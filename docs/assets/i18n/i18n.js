@@ -103,7 +103,9 @@ function lookup(set, key) {
 
 function format(v, vars, code) {
   if (isPlural(v)) {
-    const n = Number(vars?.count ?? 0);
+    const raw = Number(vars?.count ?? 0);
+    const n = Number.isFinite(raw) && raw > 0 ? raw : 0;
+    vars = { ...vars, count: n };
     const form = n === 0 && v.zero != null ? "zero" : new Intl.PluralRules(code).select(n);
     v = v[form] ?? v.other;
   }
