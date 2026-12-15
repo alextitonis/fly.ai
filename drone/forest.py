@@ -55,6 +55,33 @@ from predict import Tracker  # noqa: E402
 from sim import CRUISE, DroneSim, Thing  # noqa: E402
 from sim.world import EYE_FOVY, MODEL, PILLAR_RADIUS  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "forest"
 HALF = 8.0                # m: half width of the forest
 START = np.array([-7.0, -7.0])
@@ -623,30 +650,30 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     f = sub.add_parser("fly")
-    f.add_argument("--seed", type=int, default=9301)
-    f.add_argument("--seconds", type=float, default=240.0)
+    f.add_argument("--seed", type=int, default=9301, action=_SingleValueAction)
+    f.add_argument("--seconds", type=float, default=240.0, action=_SingleValueAction)
     f.add_argument("--rewire", action="store_true")
     f.add_argument("--big", action="store_true", help="the search test's forest: 30 x 30 m, the fire at least 15 m off")
     f.add_argument("--real-fire", action="store_true", help="flame.py's stop and look instead of the colour stand-in")
     f.add_argument("--decoys", action="store_true", help="autumn trees: not until the real fire step exists")
     f.add_argument("--no-fire", action="store_true")
-    f.add_argument("--cameras", choices=("one", "two", "front_back"), default="two", help="two = both forward, angled 45 degrees out: on front_back it hit trees it couldn't see at its sides (seed 9303)")
+    f.add_argument("--cameras", choices=("one", "two", "front_back"), default="two", help="two = both forward, angled 45 degrees out: on front_back it hit trees it couldn't see at its sides (seed 9303)", action=_SingleValueAction)
     f.add_argument("--sensory-input", action="store_true", help="the original brain; the default is the bench's")
-    f.add_argument("--turn-gain", type=float, default=TURN_GAIN)
-    f.add_argument("--avoid-gain", type=float, default=0.7, help=f"avoid.py's was {AVOID_GAIN}; 0.7 from seeds 9302-9303")
-    f.add_argument("--speed", type=float, default=0.55)
-    f.add_argument("--out", default="")
-    f.add_argument("--guard", choices=("none", "jepa", "plain"), default="none", help="PLAN.md 9.4: brake from the JEPA's look ahead, or from the pixel step")
-    f.add_argument("--guard-model", default="cols")
-    f.add_argument("--guard-volts", type=float, default=0.8)
-    f.add_argument("--guard-thr", type=float, default=0.5)
+    f.add_argument("--turn-gain", type=float, default=TURN_GAIN, action=_SingleValueAction)
+    f.add_argument("--avoid-gain", type=float, default=0.7, help=f"avoid.py's was {AVOID_GAIN}; 0.7 from seeds 9302-9303", action=_SingleValueAction)
+    f.add_argument("--speed", type=float, default=0.55, action=_SingleValueAction)
+    f.add_argument("--out", default="", action=_SingleValueAction)
+    f.add_argument("--guard", choices=("none", "jepa", "plain"), default="none", help="PLAN.md 9.4: brake from the JEPA's look ahead, or from the pixel step", action=_SingleValueAction)
+    f.add_argument("--guard-model", default="cols", action=_SingleValueAction)
+    f.add_argument("--guard-volts", type=float, default=0.8, action=_SingleValueAction)
+    f.add_argument("--guard-thr", type=float, default=0.5, action=_SingleValueAction)
     p = sub.add_parser("picture")
-    p.add_argument("--seed", type=int, default=9301)
+    p.add_argument("--seed", type=int, default=9301, action=_SingleValueAction)
     p.add_argument("--decoys", action="store_true")
     s = sub.add_parser("score")
-    s.add_argument("--folder", default="test")
-    s.add_argument("--first-seed", type=int, default=9311)
-    s.add_argument("--test", choices=("first", "search", "fire"), default="first")
+    s.add_argument("--folder", default="test", action=_SingleValueAction)
+    s.add_argument("--first-seed", type=int, default=9311, action=_SingleValueAction)
+    s.add_argument("--test", choices=("first", "search", "fire"), default="first", action=_SingleValueAction)
     s.add_argument("--big", action="store_true")
     a = ap.parse_args()
     if a.what == "fly":
