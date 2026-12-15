@@ -242,7 +242,8 @@ export function bookLogs(cfg: XpConfig, logs: Log[], timeOf: (n: number) => numb
     const h = of(w);
     accrue(h, t, cfg.end);
     f(h);
-    if (h.streak === null && h.liquid + h.staked + h.locked > 0n) h.streak = t;
+    if (h.liquid + h.staked + h.locked > 0n) { if (h.streak === null) h.streak = t; }
+    else h.streak = null;
   };
   const ev = (wallet: string, source: string, l: Log, xp: number, t: number) => {
     if (wallet !== ZERO && wallet !== DEAD && xp > 0 && t <= cfg.end) events.push({ wallet, source, ref: `${l.transactionHash}:${parseInt(l.logIndex, 16)}`, xp, at: t });
