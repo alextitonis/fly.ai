@@ -39,6 +39,33 @@ import gestures as g  # noqa: E402
 from flybrain import FlyBrain  # noqa: E402
 from flytalk import rewire  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 CLIPS = HERE / "runs" / "clips" / "forest"
 OUT = HERE / "runs" / "fire"
 FIRE, NOT_FIRE = ("fire", "smoke", "aerial_fire"), ("no_fire", "tricky")
@@ -195,7 +222,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     c = sub.add_parser("clips")
-    c.add_argument("--seed", type=int, default=9201)
+    c.add_argument("--seed", type=int, default=9201, action=_SingleValueAction)
     c.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     clips(a)
