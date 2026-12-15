@@ -79,12 +79,14 @@
   }
 
   function pct(v) {
-    if (v == null || !isFinite(v)) return "—";
+    if (v == null || v === "" || !isFinite(Number(v))) return "—";
+    v = Number(v);
     return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
   }
   function tone(v) { return v == null || !isFinite(v) ? "" : v > 0.05 ? "up" : v < -0.05 ? "down" : ""; }
   function money(v) {
-    if (v == null || !isFinite(v)) return "—";
+    if (v == null || v === "" || !isFinite(Number(v))) return "—";
+    v = Number(v);
     if (v >= 1e12) return "$" + (v / 1e12).toFixed(2) + "T";
     if (v >= 1e9) return "$" + (v / 1e9).toFixed(1) + "B";
     if (v >= 1) return "$" + v.toLocaleString("en-US", { maximumFractionDigits: v >= 1000 ? 0 : 2 });
