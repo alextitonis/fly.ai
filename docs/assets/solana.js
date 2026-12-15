@@ -86,7 +86,7 @@ function onCurve(bytes) {
   if (y >= ED_P) return false;
   const y2 = y * y % ED_P, u = (y2 - 1n + ED_P) % ED_P, v = (ED_D * y2 + 1n) % ED_P;
   const x2 = u * powMod(v, ED_P - 2n, ED_P) % ED_P;
-  return x2 === 0n || powMod(x2, (ED_P - 1n) / 2n, ED_P) === 1n;
+  return x2 === 0n ? (bytes[31] & 0x80) === 0 : powMod(x2, (ED_P - 1n) / 2n, ED_P) === 1n;
 }
 
 /** The wallet's associated token account for a mint (the address every wallet and Relay use). */
