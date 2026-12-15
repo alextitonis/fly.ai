@@ -23,6 +23,33 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from play import add_common, make_brain, open_browser, play, seeds, settings  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 GRID = {"threshold": [3.0, 6.0, 10.0], "spread": [0.2, 0.35], "refractory": [0.15, 0.25]}
 OUT = HERE / "results"
 
@@ -38,10 +65,12 @@ def main():
     ap = argparse.ArgumentParser()
     add_common(ap)
     ap.add_argument("cmd", choices=["grid", "eval"])
-    ap.add_argument("--seeds")
-    ap.add_argument("--set", nargs="*")
-    ap.add_argument("--grid", help='JSON, e.g. {"pitch": [0, 20]}')
-    ap.add_argument("--name", help="results file name (default grid / eval)")
+    ap.add_argument("--seeds", action=_SingleValueAction)
+    ap.add_argument("--set", nargs="*", action=_SingleValueAction)
+    ap.add_argument("--grid", help='JSON, e.g. {"pitch": [0, 20]}', action=_SingleValueAction)
+    ap.add_argument(
+        "--name", help="results file name (default grid / eval)", action=_SingleValueAction,
+    )
     a = ap.parse_args()
     grid = json.loads(a.grid) if a.grid else GRID
     a.name = a.name or a.cmd
