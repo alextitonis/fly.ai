@@ -14,7 +14,7 @@ if (s && s.expires_at > Date.now() && s.wallet) {
   // the numbers come with the nav's one summary read (nav.js loadSummary)
   const fill = (v) => {
     if (!v || !v.wallets || !v.wallets.count) return;
-    const usd = (n) => `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const usd = (n) => `$${(Math.abs(Number(n)) < 0.005 ? 0 : Number(n)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const sum = $("you-sum");
     sum.removeAttribute("data-i18n");   // live numbers, not the placeholder line
     const vars = { n: v.wallets.count, value: usd(v.wallets.value), profit: `${v.wallets.profit >= 0 ? "+" : "−"}${usd(Math.abs(v.wallets.profit))}` };
@@ -97,7 +97,7 @@ async function liveTrade() {
   if (!t) return;
   // token symbols are chosen by whoever deploys the token: escaped before they reach innerHTML
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const sym = esc(shortSym(t.symbol)), usd = `$${Number(t.usd || 0).toFixed(2)}`;
+  const sym = esc(shortSym(t.symbol)), usd = `$${(Math.abs(Number(t.usd || 0)) < 0.005 ? 0 : Number(t.usd || 0)).toFixed(2)}`;
   const pct = t.pnl_pct == null ? null : Number(t.pnl_pct);
   const pctHtml = pct == null ? usd : `<b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%</b>`;
   // the feed can answer before page.js has loaded the strings: wait for them, or the line stays English
