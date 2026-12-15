@@ -11,9 +11,11 @@
   let usd = 50;
 
   function decimal(raw, decimals, keep) {
-    const one = 10n ** BigInt(decimals);
-    const frac = (raw % one).toString().padStart(decimals, "0").slice(0, keep).replace(/0+$/, "");
-    return (raw / one).toString() + (frac ? "." + frac : "");
+    const drop = decimals - keep;
+    const scaled = drop > 0 ? (raw + 5n * 10n ** BigInt(drop - 1)) / 10n ** BigInt(drop) : raw * 10n ** BigInt(-drop);
+    const one = 10n ** BigInt(keep);
+    const frac = (scaled % one).toString().padStart(keep, "0").replace(/0+$/, "");
+    return (scaled / one).toString() + (frac ? "." + frac : "");
   }
 
   async function fill() {
