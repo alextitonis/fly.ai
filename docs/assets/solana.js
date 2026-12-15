@@ -4,9 +4,10 @@
  * one lookup table, and everything here is checked by a simulation before the wallet is asked to sign.
  *
  * Relay's answer can't be read like an EVM transaction (relayCheck in buy.js), so a Solana order gets its own checks:
- *  - the quote says what was asked: this payer, this recipient, $FLYAI on Robinhood Chain, this amount
+ *  - the quote says what was asked: this payer, this recipient, $FLYAI on Robinhood Chain, paid in this token, this amount
  *  - only Relay's depository (matched against GET /chains) and harmless helper programs run, and only the payer signs
- *  - a simulation on a public RPC: it succeeds, and the wallet loses no more than the amount paid (plus fees in SOL)
+ *  - a simulation on a public RPC: it succeeds, and the wallet loses no more than the amount paid (plus fees in SOL) -
+ *    in the token paid with, and in no other token the transaction can debit
  *
  * Wallets are found through the Wallet Standard (Phantom, Solflare, Backpack, ...), which takes the transaction as bytes.
  */
@@ -23,6 +24,9 @@ export const MIN_GAS = 2_000_000n;                                 // 0.002 SOL:
 // api.mainnet-beta refuses browsers (403), publicnode has no getTokenAccountsByOwner (so tokenAccounts derives the address)
 const RPCS = ["https://solana-rpc.publicnode.com", "https://public.rpc.solanavibestation.com"];
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+const WSOL_MINT = "So11111111111111111111111111111111111111112";   // wrapped SOL: a SOL payment may pass through it
+const SOLANA_CHAIN = 792703809;                                    // Relay's id for Solana (buy.js SOLANA)
 const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const ED_P = 2n ** 255n - 19n, ED_D = 37095705934669439343138083508754565189542113879843219016388785533085940283555n;
 
@@ -190,7 +194,7 @@ let depository = null;
 async function relayDepository() {
   if (depository) return depository;
   const r = await fetch("https://api.relay.link/chains");
-  const c = ((await r.json()).chains || []).find((x) => x.vmType === "svm" && Number(x.id) === 792703809);
+  const c = ((await r.json()).chains || []).find((x) => x.vmType === "svm" && Number(x.id) === SOLANA_CHAIN);
   depository = c && c.protocol && c.protocol.v2 && c.protocol.v2.depository;
   if (!depository) throw new Error("Relay does not list its Solana program");
   return depository;
@@ -203,6 +207,13 @@ export async function checkOrder(q, want) {
   if (String(d.recipient || "").toLowerCase() !== want.recipient.toLowerCase()) throw new Error("the order delivers to another address");
   if (String((out.currency || {}).address || "").toLowerCase() !== want.tokenOut.toLowerCase() || Number((out.currency || {}).chainId) !== want.chainOut) {
     throw new Error("the order delivers another token");
+  }
+  // the token paid with, bound like relayCheck binds tokenIn on EVM: without this the amount cap below compares
+  // base units across tokens, so a quote paying 500 USDC (6 decimals) passes a want of 0.5 SOL (9 decimals) at the
+  // same number, and the simulation (which watches the wanted token) never sees the USDC leave
+  const inCur = inn.currency || {};
+  if (String(inCur.address || "") !== want.tokenIn || Number(inCur.chainId) !== SOLANA_CHAIN) {
+    throw new Error("the order pays in another token");
   }
   if (BigInt(inn.amount || 0) > want.amount) throw new Error("the order takes more than you pay");
   const items = (q.steps || []).flatMap((s) => {
@@ -286,27 +297,58 @@ export function compile(payer, blockhash, instructions, tables) {
   return tx;
 }
 
+/**
+ * The payer's token accounts this transaction can debit: the writable keys that are token accounts (either token
+ * program) whose authority is the payer, as owner or as delegate. Only these can lose tokens to the payer's
+ * signature, so only these need watching; the depository's own accounts (they gain) are not the payer's.
+ * A token account is mint (32) | owner (32) | amount (u64 at 64) | delegate COption (tag u32 at 72, key at 76).
+ */
+async function watchedAccounts(instructions, user) {
+  const keys = [...new Set(instructions.flatMap((ix) => (ix.keys || []).filter((k) => k.isWritable).map((k) => k.pubkey)))]
+    .filter((a) => a !== user);
+  if (!keys.length) return [];
+  const r = await rpc("getMultipleAccountsInfo", [keys, { encoding: "base64", commitment: "confirmed" }]);
+  const out = [];
+  (r.value || []).forEach((v, i) => {
+    if (!v || (v.owner !== TOKEN_PROGRAM && v.owner !== TOKEN_2022)) return;
+    const raw = fromB64(v.data[0]);
+    if (raw.length < 72) return;
+    const dv = new DataView(raw.buffer, raw.byteOffset);
+    const delegate = raw.length >= 108 && dv.getUint32(72, true) === 1 ? b58encode(raw.slice(76, 108)) : null;
+    if (b58encode(raw.slice(32, 64)) !== user && delegate !== user) return;
+    out.push({ address: keys[i], mint: b58encode(raw.slice(0, 32)), amount: amountOf(raw) });
+  });
+  return out;
+}
+
 /** Runs the transaction without sending it: it must succeed and take no more than the amount paid (fees aside). */
-export async function simulate(tx, want) {
+export async function simulate(tx, want, instructions = []) {
   const paysSol = want.tokenIn === NATIVE_MINT;
-  const accounts = paysSol ? [] : await tokenAccounts(want.user, want.tokenIn);
-  const addresses = [want.user, ...accounts.map((a) => a.address)];
+  // every token account the transaction can debit, not just the wanted token's ATA: watching only that one lets a
+  // transaction take another token (a SOL payment taking USDC, a USDC payment also taking wSOL) unseen
+  const watched = await watchedAccounts(instructions, want.user);
+  const addresses = [want.user, ...watched.map((a) => a.address)];
   const lamports = await balance(want.user);
   const r = await rpc("simulateTransaction", [toB64(tx), { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true,
     commitment: "confirmed", accounts: { encoding: "base64", addresses } }]);
   const v = r.value;
   if (v.err) throw new Error("the simulation failed: " + JSON.stringify(v.err).slice(0, 120));
   const after = v.accounts || [];
-  const solLost = lamports - BigInt((after[0] || {}).lamports || 0);
+  let solLost = lamports - BigInt((after[0] || {}).lamports || 0);
+  let tokenLost = 0n;
+  watched.forEach((a, i) => {
+    const st = after[i + 1];
+    const raw = st && st.data ? fromB64(st.data[0]) : null;
+    const now = raw && raw.length >= 72 ? amountOf(raw) : 0n;   // closed or gone after: nothing left in it
+    const lost = a.amount - now;
+    if (lost <= 0n) return;
+    // wrapped SOL spent from an account the payer already held is SOL paid, one lamport for one
+    if (paysSol && a.mint === WSOL_MINT) solLost += lost;
+    else if (!paysSol && a.mint === want.tokenIn) tokenLost += lost;
+    else throw new Error("the simulation took another token");
+  });
   if (solLost > (paysSol ? want.amount : 0n) + FEE_ROOM) throw new Error("the simulation took too much SOL");
-  if (!paysSol) {
-    let lost = 0n;
-    accounts.forEach((a, i) => {
-      const raw = after[i + 1] && after[i + 1].data ? fromB64(after[i + 1].data[0]) : new Uint8Array(72);
-      lost += a.amount - amountOf(raw);
-    });
-    if (lost > want.amount) throw new Error("the simulation took too much");
-  }
+  if (tokenLost > want.amount) throw new Error("the simulation took too much");
   return v;
 }
 
@@ -319,7 +361,7 @@ export async function depositTx(from, to, lamports) {
   const ix = { programId: NATIVE_MINT, data, keys: [{ pubkey: from, isSigner: true, isWritable: true }, { pubkey: to, isSigner: false, isWritable: true }] };
   const latest = await rpc("getLatestBlockhash", [{ commitment: "confirmed" }]);
   const tx = compile(from, latest.value.blockhash, [ix], []);
-  await simulate(tx, { user: from, tokenIn: NATIVE_MINT, amount });
+  await simulate(tx, { user: from, tokenIn: NATIVE_MINT, amount }, [ix]);
   return tx;
 }
 
@@ -331,6 +373,6 @@ export async function prepare(q, want) {
     rpc("getLatestBlockhash", [{ commitment: "confirmed" }]),
   ]);
   const tx = compile(want.user, latest.value.blockhash, data.instructions, tables);
-  await simulate(tx, want);
+  await simulate(tx, want, data.instructions);
   return tx;
 }
