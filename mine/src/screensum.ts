@@ -30,12 +30,13 @@ export const emptySpread = (groups: number): Spread =>
 
 export function addSpread(s: Spread, r: { base: number[]; stim: number[] }): void {
   s.n++;
-  r.base.forEach((x, g) => { s.base[g] += x; s.base2[g] += x * x; });
-  r.stim.forEach((x, g) => { s.stim[g] += x; s.stim2[g] += x * x; });
+  const grow = (a: number[], g: number) => { while (a.length <= g) a.push(0); };
+  r.base.forEach((x, g) => { grow(s.base, g); grow(s.base2, g); s.base[g] += x; s.base2[g] += x * x; });
+  r.stim.forEach((x, g) => { grow(s.stim, g); grow(s.stim2, g); s.stim[g] += x; s.stim2[g] += x * x; });
 }
 
 /** Sample standard deviation per group; null under two seeds. */
 export function spreadSd(n: number, sum: number[], sum2: number[]): number[] | null {
   if (n < 2) return null;
-  return sum.map((x, g) => Math.sqrt(Math.max(0, (sum2[g] - (x * x) / n) / (n - 1))));
+  return sum.map((x, g) => Math.sqrt(Math.max(0, ((sum2[g] ?? 0) - (x * x) / n) / (n - 1))));
 }
