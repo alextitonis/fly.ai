@@ -143,6 +143,8 @@ class Fly:
         d = {k: 0.0 for k in self.drive}
         seen = {}
         for i, t in enumerate(things):
+            if abs(t.bearing) > math.radians(165):
+                continue    # the blind spot straight behind: a fly sees about +-165 degrees (see Thing)
             key = t.key if t.key is not None else ("_", i)
             left = min(1.0, max(0.0, 0.5 - t.bearing / p["spread"]))      # share going to the left eye
             growth = max(0.0, t.size - self.prev_size.get(key, t.size))
