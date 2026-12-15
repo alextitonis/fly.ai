@@ -251,7 +251,7 @@ function drawKpis() {
   if (dayT.length) tween("k-trades", dayT.length, (x) => num(Math.round(x), 0)); else set("k-trades", "—");
   $("k-last").textContent = all[0] ? t("terminal.kpis.last", { ago: ago(all[0].at) }) : t("terminal.kpis.lastNone");
   const closed = all.filter((x) => isSell(x.side) && x.pnl_pct != null), wins = closed.filter((x) => x.pnl_pct > 0).length;
-  if (closed.length) tween("k-hit", (wins / closed.length) * 100, (x) => `${Math.round(x)}%`); else set("k-hit", "—");
+  if (closed.length) tween("k-hit", (wins / closed.length) * 100, (x) => `${x >= 100 ? 100 : x > 0 ? Math.min(99, Math.max(1, Math.round(x))) : 0}%`); else set("k-hit", "—");
   $("k-wl").textContent = closed.length ? t("terminal.kpis.wl", { w: wins, l: closed.length - wins }) : t("terminal.kpis.closedNone");
 }
 function set(id, text, sign) {
