@@ -1845,7 +1845,7 @@
         "down": "{symbol} 뉴스: 약세"
       },
       "close": "청산",
-      "closeAsk": "{{symbol}} {{side}} 포지션을 지금 시장가로 청산할까요?",
+      "closeAsk": "{symbol} {side} 포지션을 지금 시장가로 청산할까요?",
       "closed": "청산했습니다. 자금은 다음 거래를 위해 Perps에 남아 있습니다."
     },
     "agent": "AI 에이전트 #{id}",
@@ -1936,8 +1936,8 @@
       "auto": "자동 ($25 미만)",
       "on": "풀 참여",
       "off": "풀 미참여",
-      "line": "Fly Pool 참여 중: 풀의 {{pct}}%, 가치 {{usd}}. 아래 보유 자산과 거래는 내 몫입니다.",
-      "home": "{{usd}} 돌아오는 중"
+      "line": "Fly Pool 참여 중: 풀의 {pct}%, 가치 {usd}. 아래 보유 자산과 거래는 내 몫입니다.",
+      "home": "{usd} 돌아오는 중"
     },
     "split": "트레이딩 {trading} · $FLYAI 가격 {flyai}",
     "quantum": {

@@ -1847,7 +1847,7 @@
         "down": "{symbol} haberleri: düşüş"
       },
       "close": "Kapat",
-      "closeAsk": "{{symbol}} {{side}} pozisyonu şimdi piyasa fiyatından kapatılsın mı?",
+      "closeAsk": "{symbol} {side} pozisyonu şimdi piyasa fiyatından kapatılsın mı?",
       "closed": "Kapatıldı. Para, sineğin bir sonraki işlemi için Perps'te kalır."
     },
     "agent": "AI ajanı #{id}",
@@ -1938,8 +1938,8 @@
       "auto": "Otomatik (25$ altı)",
       "on": "Havuzda",
       "off": "Havuz dışında",
-      "line": "Fly Pool'da: %{{pct}} payın, değeri {{usd}}. Aşağıdaki varlıklar ve işlemler senin payın.",
-      "home": "{{usd}} geri dönüyor"
+      "line": "Fly Pool'da: %{pct} payın, değeri {usd}. Aşağıdaki varlıklar ve işlemler senin payın.",
+      "home": "{usd} geri dönüyor"
     },
     "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}",
     "quantum": {

@@ -1847,7 +1847,7 @@
         "down": "News on {symbol}: bearish"
       },
       "close": "Close",
-      "closeAsk": "Close the {{side}} {{symbol}} position now at the market price?",
+      "closeAsk": "Close the {side} {symbol} position now at the market price?",
       "closed": "Closed. The money stays in Perps for the fly's next trade."
     },
     "agent": "AI agent #{id}",
@@ -1938,8 +1938,8 @@
       "auto": "Automatic (under $25)",
       "on": "In the pool",
       "off": "Out of the pool",
-      "line": "In the Fly Pool: {{pct}}% of it, worth {{usd}}. Its holdings and trades below are your share.",
-      "home": "{{usd}} on its way home"
+      "line": "In the Fly Pool: {pct}% of it, worth {usd}. Its holdings and trades below are your share.",
+      "home": "{usd} on its way home"
     },
     "split": "Trading {trading} · $FLYAI price {flyai}",
     "quantum": {

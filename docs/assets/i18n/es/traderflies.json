@@ -1847,7 +1847,7 @@
         "down": "Noticias de {symbol}: bajistas"
       },
       "close": "Cerrar",
-      "closeAsk": "¿Cerrar ahora la posición {{side}} de {{symbol}} a precio de mercado?",
+      "closeAsk": "¿Cerrar ahora la posición {side} de {symbol} a precio de mercado?",
       "closed": "Cerrada. El dinero se queda en Perps para la próxima operación de la mosca."
     },
     "agent": "Agente IA #{id}",
@@ -1938,8 +1938,8 @@
       "auto": "Automático (menos de $25)",
       "on": "En el pool",
       "off": "Fuera del pool",
-      "line": "En el Fly Pool: {{pct}}% de él, vale {{usd}}. Sus tenencias y operaciones de abajo son tu parte.",
-      "home": "{{usd}} en camino de vuelta"
+      "line": "En el Fly Pool: {pct}% de él, vale {usd}. Sus tenencias y operaciones de abajo son tu parte.",
+      "home": "{usd} en camino de vuelta"
     },
     "split": "Trading {trading} · precio de $FLYAI {flyai}",
     "quantum": {
