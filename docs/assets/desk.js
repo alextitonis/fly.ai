@@ -545,7 +545,7 @@
     const logo = (u) => (u && u.startsWith("ipfs://") ? "https://gateway.pinata.cloud/ipfs/" + u.slice(7) : "");
     const next = live && raw.next_at ? raw.next_at * 1000 - Date.now() : null;
     $("launch-next").textContent = next == null ? "" : next > 0
-      ? t("launch.next", { d: Math.max(1, Math.round(next / 86400000)) }) : t("launch.ready");
+      ? t("launch.next", { d: Math.max(1, Math.ceil(next / 86400000)) }) : t("launch.ready");
     $("launch-list").innerHTML = items.length ? items.slice().reverse().map((l) => {
       const pct = l.graduated ? 100 : Math.round(100 * (l.progress || 0));
       const link = l.token ? `https://www.ponsfamily.com/launchpad/${l.token}` : "";
