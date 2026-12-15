@@ -95,10 +95,12 @@ export function perchSpot(w: Win, f: Floor, r: number): { x: number; y: number }
 }
 /** when it hops down by itself: 45 to 120 s after it landed (r in [0, 1)) */
 export const perchUntil = (now: number, r: number) => now + 45_000 + r * 75_000;
-/** whether a new front window means it falls off: its window went away, or moved more than 3 px, or another came in
+/** whether a new front window means it falls off: its window went away, or moved more than 3 px, or was narrowed
+ * from the right by more than 3 px (the top edge it sits on no longer reaches it), or another came in
  * front after its own was reported (a 1-2 px jitter keeps it sitting) */
 export function fallsOff(perched: Win, was: Win | null, w: Win | null): boolean {
-  const moved = !w || w.id !== perched.id || Math.abs(w.x - perched.x) > 3 || Math.abs(w.y - perched.y) > 3;
+  const moved = !w || w.id !== perched.id || Math.abs(w.x - perched.x) > 3 || Math.abs(w.y - perched.y) > 3
+    || w.width < perched.width - 3;
   return moved && (was?.id === perched.id || !w);
 }
 
