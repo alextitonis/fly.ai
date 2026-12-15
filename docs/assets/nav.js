@@ -942,7 +942,7 @@
       head.append(title, x);
       box.append(head);
       if (!t) { box.append(h("p", "td-note", "…")); return; }
-      const left = Math.max(0, Date.parse(t.resets_at) - Date.now()), hrs = Math.floor(left / 3_600_000), mins = Math.floor(left / 60_000) % 60;
+      const left = Math.max(0, Date.parse(t.resets_at) - Date.now()), totalMins = Math.ceil(left / 60_000), hrs = Math.floor(totalMins / 60), mins = totalMins % 60;
       box.append(h("small", "td-reset", L("todayResets").replace("{h}", hrs).replace("{m}", mins)));
       if (t.ended) box.append(h("p", "td-note", L("todayEnded")));
       else if (!t.eligible) {
