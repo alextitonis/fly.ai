@@ -145,6 +145,12 @@ assert.equal(fallsOff(sat, sat, win(398, 498)), false);
 assert.equal(fallsOff(sat, sat, win(403, 497)), false);              // 3 px is still inside
 assert.equal(fallsOff(sat, sat, win(404, 500)), true);
 assert.equal(fallsOff(sat, sat, win(400, 496)), true);
+// narrowed from the right: the top edge it sits on no longer reaches it, so it falls;
+// 3 px narrower is still jitter, and a wider window keeps the edge under it
+assert.equal(fallsOff(sat, sat, win(400, 500, 300)), true);
+assert.equal(fallsOff(sat, sat, win(400, 500, 797)), false);
+assert.equal(fallsOff(sat, sat, win(400, 500, 796)), true);
+assert.equal(fallsOff(sat, sat, win(400, 500, 1000)), false);
 // its window went away
 assert.equal(fallsOff(sat, sat, null), true);
 assert.equal(fallsOff(sat, win(0, 0, 800, "b"), null), true);
