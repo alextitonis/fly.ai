@@ -159,10 +159,10 @@ export async function promoOf(chain: string, ca: string): Promise<Promo> {
 // a profile, link-in-bio, app-store or shortener page is on someone else's platform: its domain age isn't the project's (from #743)
 const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io|facebook\.com|reddit\.com|twitch\.tv|threads\.(net|com)|bsky\.app|warpcast\.com|farcaster\.xyz|hey\.xyz|discordapp\.com|beacons\.ai|bio\.link|taplink\.cc|allmylinks\.com|campsite\.bio|hoo\.be|solo\.to|linkin\.bio|substack\.com|notion\.(so|site)|apps\.apple\.com|play\.google\.com|sites\.google\.com|bit\.ly|tinyurl\.com|cutt\.ly|rebrand\.ly)$/i;
 
-// Data pages, launchpads, swap pages and explorers a token lists beside its own links: the page is about
-// the token, it is not the project's site, so its domain's age (CoinMarketCap's, an explorer's) must not
-// read as the project's track record, and Fly Scan must not scan it as the project's site.
-const THIRD_PARTY = /(^|\.)(coinmarketcap\.com|geckoterminal\.com|dextools\.io|birdeye\.so|pump\.fun|raydium\.io|jup\.ag|uniswap\.org|pancakeswap\.finance|solscan\.io|etherscan\.io|bscscan\.com|basescan\.org|arbiscan\.io|polygonscan\.com|forms\.gle)$/i;
+// Data pages, launchpads, swap pages, explorers and marketplaces a token lists beside its own links: the
+// page is about the token, it is not the project's site, so its domain's age (CoinMarketCap's, an
+// explorer's) must not read as the project's track record, and Fly Scan must not scan it as the project's site.
+const THIRD_PARTY = /(^|\.)(coinmarketcap\.com|geckoterminal\.com|dextools\.io|birdeye\.so|dex\.guru|gmgn\.ai|pump\.fun|four\.meme|(letsbonk|bonk)\.fun|raydium\.io|jup\.ag|uniswap\.org|pancakeswap\.finance|solscan\.io|solana\.fm|etherscan\.io|bscscan\.com|basescan\.org|arbiscan\.io|polygonscan\.com|tronscan\.(org|io)|magiceden\.io|forms\.gle)$/i;
 const SHARED_DOCS = /^(docs|drive)\.google\.com$/i;
 
 /** The project's own site out of what it lists, if any: socials and data pages aren't one. */
