@@ -36,7 +36,7 @@ export type HuntStep = { clue: Clue; hashes: string[]; live?: (typeof LIVE_KINDS
 export type Hunt = { id: string; start: number; end: number; winners: number; salt: string; steps: HuntStep[] };
 
 /** "#12", "$ABC", "x7 q2" -> "12", "abc", "x7q2": case, spaces, punctuation and a leading # / $ don't matter */
-export const norm = (s: unknown) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s#$,._'"`·-]/g, "").slice(0, 80);
+export const norm = (s: unknown) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s#$,._'"`·-]/g, "");
 export const hashOf = (salt: string, answer: unknown) => createHash("sha256").update(`${salt}:${norm(answer)}`).digest("hex");
 const short = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 
