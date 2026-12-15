@@ -216,7 +216,7 @@ function drawToken(m) {
     el("td", {}, el("a", { href: `${explorer}/address/${x.trader}`, target: "_blank", rel: "noopener" }, short(x.trader)))));
   $("dex-trades").replaceChildren(...(trades.length ? trades : [el("tr", {}, el("td", { class: "dex-empty", colspan: "6" }, t("dex.token.noTrades")))]));
   $("dex-holders").replaceChildren(...m.holders_top.slice(0, 15).map((h) => el("li", {},
-    el("a", { href: `${explorer}/address/${h.wallet}`, target: "_blank", rel: "noopener" }, short(h.wallet)), el("span", {}, `${num(h.pct, 2)}%`))));
+    el("a", { href: `${explorer}/address/${h.wallet}`, target: "_blank", rel: "noopener" }, short(h.wallet)), el("span", {}, `${num(h.pct >= 100 ? 100 : h.pct > 0 ? Math.min(99.99, Math.max(0.01, h.pct)) : h.pct, 2)}%`))));
 }
 async function loadToken(addr) {
   try {
