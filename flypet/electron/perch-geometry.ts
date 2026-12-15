@@ -26,8 +26,11 @@ export function owningDisplay(box: Box, displays: DisplayLike[]): DisplayLike | 
 export function isMaximized(box: Box, displays: DisplayLike[]): boolean {
   const d = owningDisplay(box, displays);   // the display the window sits on, not any display
   if (!d) return false;
-  const s = d.scaleFactor || 1;
-  return box.width >= d.workArea.width * s && box.height >= d.workArea.height * s;
+  const s = d.scaleFactor || 1, wa = d.workArea, slack = 8;   // a few px: some WMs offset a maximized frame
+  // it must also sit on the work area: a work-area-sized window pushed down (bottom off screen) isn't maximized (from #928)
+  return box.width >= wa.width * s && box.height >= wa.height * s &&
+    box.x <= wa.x * s + slack && box.y <= wa.y * s + slack &&
+    box.x + box.width >= (wa.x + wa.width) * s - slack && box.y + box.height >= (wa.y + wa.height) * s - slack;
 }
 
 /** a window's frame extents from xprop, or null when the WM doesn't set the property (some don't):
