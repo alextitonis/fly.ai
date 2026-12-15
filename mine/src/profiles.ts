@@ -132,7 +132,7 @@ export function createProfiles(d: ProfilesDeps) {
           join mine.arena_tournaments t on t.id = e.tournament
           where lower(e.wallet) = ? and t.done_at is not null order by t.done_at desc limit 8`, me),
       pg.all<{ amount_wei: string; done_at: number }>(`select amount_wei, done_at from mine.flightpass_withdrawals
-          where lower(wallet) = ? and status = 'done' and done_at is not null order by done_at desc limit 5`, me),
+          where lower(wallet) = ? and status = 'paid' and done_at is not null order by done_at desc limit 5`, me),
       d.deskClaims ? d.deskClaims().catch(() => null) : null,   // a reminder is a nicety: the desk being down costs nothing
       // the team's notes to this wallet (mine.notices, 2026-10-22: a refund), 60 days
       pg.all<{ at: string; text: string; href: string | null }>(`select at, text, href from mine.notices
