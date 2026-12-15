@@ -146,23 +146,23 @@ export function createCoachPass(d: {
     const rec = await receipt(tx);
     if (!rec) throw new HttpError(409, "the payment isn't mined yet: try again in a moment");
     if (rec.status !== "0x1") throw new HttpError(400, "the payment failed on chain");
-    let found: { token: Token; from: string; units: bigint } | null = null;
-    for (const token of Object.keys(TOKENS) as Token[]) {
-      const p = paidIn(rec, TOKENS[token].address, cfg.payTo)[0];
-      if (p) { found = { token, ...p }; break; }
+    const px = await d.flyaiUsd().catch(() => 0);
+    const candidates = (Object.keys(TOKENS) as Token[]).flatMap((token) =>
+      paidIn(rec, TOKENS[token].address, cfg.payTo).map((p) => {
+        const amount = Number(p.units) / 10 ** TOKENS[token].decimals;
+        return { token, ...p, amount, usd: token === "USDG" ? amount : amount * px };
+      }));
+    if (!candidates.length) throw new HttpError(400, `no USDG or $FLYAI sent to ${cfg.payTo} in that transaction`);
+    if (!(px > 0) && candidates.every((c) => c.token === "FLYAI")) {
+      throw new HttpError(503, "no $FLYAI price right now: try again in a moment");
     }
-    if (!found) throw new HttpError(400, `no USDG or $FLYAI sent to ${cfg.payTo} in that transaction`);
+    const found = candidates.sort((a, b) => b.usd - a.usd)[0]!;
     const payer = found.from;
-    const [px, staked] = await Promise.all([d.flyaiUsd().catch(() => 0), d.stakeOf(payer).catch(() => 0)]);
+    const staked = await d.stakeOf(payer).catch(() => 0);
     const stakeOff = discountFor(cfg, staked), promo = promoOff(cfg, now()), off = totalOff(stakeOff, promo);
     const need = Math.round((kind === "pass" ? cfg.passUsd : cfg.topupUsd) * (100 - off)) / 100;
-    const amount = Number(found.units) / 10 ** TOKENS[found.token].decimals;
-    let usd: number;
-    if (found.token === "USDG") usd = amount;
-    else {
-      if (!(px > 0)) throw new HttpError(503, "no $FLYAI price right now: try again in a moment");
-      usd = amount * px;
-    }
+    const amount = found.amount;
+    const usd = found.usd;
     const slack = found.token === "USDG" ? 0.01 : cfg.priceSlack;
     if (usd < need * (1 - slack)) {
       throw new HttpError(400, `that paid $${usd.toFixed(2)}; the ${kind === "pass" ? "pass" : "top-up"} is $${need.toFixed(2)}`
