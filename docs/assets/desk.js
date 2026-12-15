@@ -28,9 +28,9 @@
   // ------------------------------------------------------------------ numbers
   const lang = () => (window.flyI18n && window.flyI18n.lang) || "en";
   const nf = (d) => new Intl.NumberFormat(lang(), { minimumFractionDigits: d, maximumFractionDigits: d });
-  const usd = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x < 0 ? "-$" : "$") + nf(d).format(Math.abs(x)));
-  const susd = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 ? "+" : x < 0 ? "-" : "") + "$" + nf(d).format(Math.abs(x)));
-  const pct = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 ? "+" : x < 0 ? "-" : "") + nf(d).format(Math.abs(x)) + "%");
+  const usd = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x < 0 && Number(nf(d).format(Math.abs(x))) > 0 ? "-$" : "$") + nf(d).format(Math.abs(x)));
+  const susd = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 && Number(nf(d).format(Math.abs(x))) > 0 ? "+" : x < 0 && Number(nf(d).format(Math.abs(x))) > 0 ? "-" : "") + "$" + nf(d).format(Math.abs(x)));
+  const pct = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 && Number(nf(d).format(Math.abs(x))) > 0 ? "+" : x < 0 && Number(nf(d).format(Math.abs(x))) > 0 ? "-" : "") + nf(d).format(Math.abs(x)) + "%");
   const cls = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
   function qty(x) {
     if (x == null) return "—";
