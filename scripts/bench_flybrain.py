@@ -28,6 +28,32 @@ import time
 import numpy as np
 
 
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 # ---- machine info ---------------------------------------------------------------------------
 
 def cpu_name() -> str:
@@ -165,10 +191,10 @@ def bench(device: str, steps: int, warmup: int, batches: list[int], deterministi
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--steps", type=int, default=50, help="timed steps per measurement (default 50)")
-    ap.add_argument("--warmup", type=int, default=10)
-    ap.add_argument("--device", default="both", choices=["cpu", "cuda", "both"])
-    ap.add_argument("--batches", default="1,8,32")
+    ap.add_argument("--steps", type=int, default=50, help="timed steps per measurement (default 50)", action=_SingleValueAction)
+    ap.add_argument("--warmup", type=int, default=10, action=_SingleValueAction)
+    ap.add_argument("--device", default="both", choices=["cpu", "cuda", "both"], action=_SingleValueAction)
+    ap.add_argument("--batches", default="1,8,32", action=_SingleValueAction)
     ap.add_argument("--deterministic", action="store_true",
                     help="bench the opt-in thread-independent path instead of the default scatter")
     args = ap.parse_args()
