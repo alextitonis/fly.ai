@@ -99,7 +99,7 @@ async function liveTrade() {
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const sym = esc(shortSym(t.symbol)), usd = `$${Number(t.usd || 0).toFixed(2)}`;
   const pct = t.pnl_pct == null ? null : Number(t.pnl_pct);
-  const pctHtml = pct == null ? usd : `<b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%</b>`;
+  const pctHtml = pct == null ? usd : `<b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "+" : "−"}${(pct !== 0 ? Math.max(0.1, Math.abs(pct)) : 0).toFixed(1)}%</b>`;
   // the feed can answer before page.js has loaded the strings: wait for them, or the line stays English
   if (!window.flyI18n) await new Promise((r) => { addEventListener("i18n:ready", r, { once: true }); setTimeout(r, 3000); });
   const text = t.perp ? tr(`index.home.${PERP[t.side][0]}`, { n: t.fly, sym, usd, pct: pctHtml }, PERP[t.side][1])
