@@ -29,6 +29,33 @@ from .sim_backend import HERE, _footprint
 
 import forest  # noqa: E402  (on the path through sim_backend)
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 FPS = 30
 G = forest.FILM_ONLY
 N_BEACONS = 24
@@ -492,16 +519,16 @@ class Director:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seed", type=int, default=9900)
+    ap.add_argument("--seed", type=int, default=9900, action=_SingleValueAction)
     ap.add_argument("--preview", action="store_true", help="960 x 540, no smoothing: a quick look")
-    ap.add_argument("--after", type=float, default=25.0, help="s of the second patrol to film before the end card")
-    ap.add_argument("--out", default=None)
+    ap.add_argument("--after", type=float, default=25.0, help="s of the second patrol to film before the end card", action=_SingleValueAction)
+    ap.add_argument("--out", default=None, action=_SingleValueAction)
     ap.add_argument("--no-gps", action="store_true")
-    ap.add_argument("--pad", choices=("truth", "aruco"), default="truth")
+    ap.add_argument("--pad", choices=("truth", "aruco"), default="truth", action=_SingleValueAction)
     # 12-04 (the brain video): film test 2's brain-steered runs, and the scrambled-wiring control, with the test's settings
-    ap.add_argument("--steer", choices=("plain", "brain"), default="plain")
+    ap.add_argument("--steer", choices=("plain", "brain"), default="plain", action=_SingleValueAction)
     ap.add_argument("--rewire", action="store_true", help="with --steer brain: the same brain, its wiring scrambled")
-    ap.add_argument("--minutes", type=float, default=40.0, help="sim minutes (test 2 ran 6)")
+    ap.add_argument("--minutes", type=float, default=40.0, help="sim minutes (test 2 ran 6)", action=_SingleValueAction)
     a = ap.parse_args()
     run_args = argparse.Namespace(seed=a.seed, minutes=a.minutes, steer=a.steer, rewire=a.rewire, no_gps=a.no_gps, gps_lost_at=None, wind=False, height=6.5,
                                   speed=1.2, size=28.0, flight_time=240.0, charge_time=120.0, fence=8.0, name=f"film{a.seed}", film=True, pad=a.pad)
