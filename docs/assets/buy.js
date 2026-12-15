@@ -434,7 +434,7 @@
 
   function compact(raw, decimals) {                     // what the balance line shows: 12.4M, 1,234.5, 0.0031
     const x = Number(decimalOf(raw, decimals, 8));
-    if (x >= 1e6) return new Intl.NumberFormat(lang(), { notation: "compact", maximumFractionDigits: 2 }).format(x);
+    if (x >= 999999.5) return new Intl.NumberFormat(lang(), { notation: "compact", maximumFractionDigits: 2 }).format(x);
     return fmt(x, x >= 1000 ? 0 : x >= 1 ? 2 : 6);
   }
 
