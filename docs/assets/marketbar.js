@@ -56,7 +56,9 @@
         return { fng: Number(r.value), fngClass: r.value_classification };
       }),
       getJSON("https://api.dexscreener.com/latest/dex/tokens/" + FLYAI).then(function (j) {
-        var best = (j.pairs || []).sort(function (a, b) {
+        var best = (j.pairs || []).filter(function (p) {
+          return p.chainId === "robinhood" && p.baseToken && String(p.baseToken.address || "").toLowerCase() === FLYAI.toLowerCase();
+        }).sort(function (a, b) {
           return ((b.liquidity || {}).usd || 0) - ((a.liquidity || {}).usd || 0);
         })[0];
         return best ? { flyai: Number(best.priceUsd), flyaiPct: (best.priceChange || {}).h24 } : {};
