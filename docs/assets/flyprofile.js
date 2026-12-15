@@ -212,7 +212,7 @@
   function logList(items) {
     const box = el("div", { className: "flyprof-sec" }, el("h4", { textContent: t("log") }));
     if (!items || !items.length) return box.append(el("p", { className: "flyprof-msg", textContent: t("noLog") })), box;
-    const date = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const date = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
     box.append(el("ul", { className: "flyprof-log" }, ...items.map((i) => el("li", null,
       // a daily row is a UTC day: show that day, not the local date of its last second
       el("time", { textContent: date(i.day ? `${i.day}T12:00:00` : i.at), dateTime: i.day || i.at }),
