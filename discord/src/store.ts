@@ -1,6 +1,7 @@
 // What has to outlive a restart: the day's read count, saved reads, the log of research verdicts. Plain files on the Fly volume
 // (fly.toml [mounts], DATA_DIR). No DATA_DIR, or a failed write: everything still works, it's just forgotten on restart.
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 const DIR = process.env.DATA_DIR ?? null;
@@ -12,7 +13,7 @@ export async function load<T>(name: string, fallback: T): Promise<T> {
 
 export async function save(name: string, value: unknown): Promise<void> {
   if (!DIR) return;
-  const path = join(DIR, name), tmp = `${path}.tmp`;   // a crash mid-write leaves the old file whole
+  const path = join(DIR, name), tmp = `${path}.${randomUUID()}.tmp`;   // a crash mid-write leaves the old file whole
   await mkdir(DIR, { recursive: true }).then(() => writeFile(tmp, JSON.stringify(value))).then(() => rename(tmp, path))
     .catch((err) => console.error("save failed", name, (err as Error).message));
 }
