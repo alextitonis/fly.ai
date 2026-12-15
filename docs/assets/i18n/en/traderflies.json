@@ -1852,6 +1852,11 @@
     },
     "agent": "AI agent #{id}",
     "agentHint": "This fly's on-chain AI agent ID: it registered itself from its own wallet in the ERC-8004 agent registry on Robinhood Chain.",
+    "nftAgent": "Agent NFT #{id}",
+    "nftHint": "This Trader Fly is bound as an agent NFT (ERC-8217): its on-chain agent belongs to whoever holds the fly, and it is listed on agentnfts.io.",
+    "nftWake": "Wake as agent NFT",
+    "nftWakeHint": "Binds this Trader Fly as an agent NFT through the ERC-8217 adapter on Robinhood Chain, so it is listed on agentnfts.io. One transaction from your wallet; the agent goes with the fly if you sell it.",
+    "nftDone": "Woken. It shows on agentnfts.io within about 15 minutes.",
     "withdrawAck": "I understand: any withdrawal before {date}, even $1 of profit, sends my locked {usd} bonus back.",
     "elysium": {
       "titleSoon": "Elysium (launching November 9)",

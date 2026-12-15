@@ -1850,6 +1850,11 @@
     },
     "agent": "AI 에이전트 #{id}",
     "agentHint": "이 파리의 온체인 AI 에이전트 ID: 자신의 지갑으로 Robinhood Chain의 ERC-8004 에이전트 레지스트리에 직접 등록했습니다.",
+    "nftAgent": "에이전트 NFT #{id}",
+    "nftHint": "이 Trader Fly는 에이전트 NFT(ERC-8217)로 연결되어 있습니다: 온체인 에이전트는 파리를 보유한 사람의 것이며 agentnfts.io에 표시됩니다.",
+    "nftWake": "에이전트 NFT로 깨우기",
+    "nftWakeHint": "Robinhood Chain의 ERC-8217 어댑터로 이 Trader Fly를 에이전트 NFT로 연결해 agentnfts.io에 표시합니다. 내 지갑에서 트랜잭션 한 번; 파리를 팔면 에이전트도 함께 넘어갑니다.",
+    "nftDone": "깨웠습니다. 약 15분 안에 agentnfts.io에 표시됩니다.",
     "withdrawAck": "이해했습니다: {date} 전에 출금하면 수익 1달러라도 잠긴 {usd} 보너스가 회수됩니다.",
     "elysium": {
       "titleSoon": "Elysium (11월 9일 출시)",

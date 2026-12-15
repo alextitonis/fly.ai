@@ -18,6 +18,13 @@
  * its wallet, or the community (200k+ $FLYAI or a fly of their own). Anyone can call the registry directly, so the
  * kind is worked out HERE when a rating is indexed, never taken from tag2; ratings from nobody (or the team) are shown
  * as unverified and left out of the stars. A wallet's latest rating of a fly is the one that counts; revoked ones go.
+ *
+ * Agent NFTs (ERC-8217, 2026-12-15, the user: "a basic implementation and make a post about it"): the fly's HOLDER can
+ * bind it as an agent through the shared ERC-8217 adapter (agentnfts.io lists every NFT bound there). The adapter mints
+ * a second ERC-8004 agent it keeps itself, controlled by whoever holds the Trader Fly; its URI is this same file. Only
+ * the holder (or a delegate.xyz delegate) may call it, so the site's "Wake as agent" button sends it from their wallet.
+ *   GET /api/agents/fly/<fly>/nft[?fresh=1] -> { adapter, agent_id | null, tx, by, uri }
+ * Read from the adapter's AgentBound logs (bound contract = the Trader Fly); a fly bound again follows its newest agent.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg } from "./pg.ts";
@@ -30,7 +37,14 @@ const ART_MS = 24 * 3_600_000;
 export const REPUTATION = "0x8004baa17c55a88189ae136b182e5fda19de9b63";
 export const NEW_FEEDBACK = "0x6a4a61743519c9d648a14e6493f47dbe3ff1aa29e7785c96c8326a205e58febc";
 export const REVOKED = "0x25156fd3288212246d8b008d5921fde376c71ed14ac2e072a506eb06fde6d09d";
-const RATINGS_FROM = 105_858_000;          // the first fly registered at 105,858,944 (11-04)
+const RATINGS_FROM = 105_858_000;
+/** the ERC-8217 adapter on Robinhood Chain (docs.adapterscan.com, v0.0.17) and its AgentBound(uint256 indexed agentId,
+ *  uint8 indexed standard, address indexed boundAddress, uint256 tokenId, address registeredBy) */
+export const ADAPTER = "0x000000009d62675362a58911e3f32FEcf46F5E18";
+export const AGENT_BOUND = "0x1cb39fc13e08b8994b5bc1afdfe2cc88d223e5e855bfafa4b959fcdf8025664c";
+const BOUND_FROM = 138_500_000;            // 12-15: no fly bound before this
+const MINE_URL = "https://flyai-mine.fly.dev";
+export const agentFileUrl = (fly: number) => `${MINE_URL}/api/agents/fly/${fly}.json`;          // the first fly registered at 105,858,944 (11-04)
 const SCAN_MS = 180_000, FRESH_MS = 15_000, LOG_SPAN = 50_000;
 const ACTIVE_AT = 200_000n * 10n ** 18n;
 export type RaterKind = "owner" | "former" | "community";
@@ -40,7 +54,7 @@ const STRATEGY: Record<string, string> = { stock_swing: "stock swing", let_it_fl
   snipe: "sniper", core: "core", solana: "Solana" };
 
 export type FlyFacts = { fly: number; wallet: string; agentId: number | null; strategy: string | null; active: boolean;
-  trades: number | null; image: string | null };
+  trades: number | null; image: string | null; nftAgentId?: number | null };
 
 /** The ERC-8004 registration file for one fly. `quantum`: its ML-DSA public key (src/quantum.ts, 2026-12-05) - every
  *  day's trade log is signed with it and anchored on chain. */
@@ -59,7 +73,8 @@ export function registration(f: FlyFacts, quantum: string | null = null) {
     ],
     x402Support: false,
     active: f.active,
-    registrations: f.agentId === null ? [] : [{ agentId: f.agentId, agentRegistry: `eip155:${CHAIN_ID}:${REGISTRY}` }],
+    registrations: [f.agentId, f.nftAgentId ?? null].filter((id): id is number => id !== null)
+      .map((agentId) => ({ agentId, agentRegistry: `eip155:${CHAIN_ID}:${REGISTRY}` })),
     ...(quantum ? { quantum: { alg: "ML-DSA-65", standard: "NIST FIPS 204", publicKey: quantum,
       signs: "each UTC day's trade log, anchored on chain in FlyLogRoots",
       attest: `https://flyai-mine.fly.dev/api/agents/fly/${f.fly}/attest?day=YYYY-MM-DD`,
@@ -119,6 +134,16 @@ export function summarize(ratings: Rating[]) {
 }
 
 type FeedbackLog = { topics: string[]; data: string; blockNumber: string; transactionHash: string };
+export type Bound = { fly: number; agent: number; by: string; block: number; tx: string };
+/** An adapter AgentBound log for a Trader Fly (ERC721) -> the binding; anything else -> null. */
+export function decodeBound(l: FeedbackLog, traderFly = TRADERFLY): Bound | null {
+  if (l.topics[0] !== AGENT_BOUND || l.topics.length < 4) return null;
+  if (BigInt(l.topics[2]) !== 0n || `0x${l.topics[3].slice(-40)}`.toLowerCase() !== traderFly.toLowerCase()) return null;
+  const fly = word(l.data, 0);
+  if (fly < 1n || fly > 1_000_000n) return null;
+  return { fly: Number(fly), agent: Number(BigInt(l.topics[1])), by: `0x${l.data.slice(2 + 64 + 24, 2 + 128)}`.toLowerCase(),
+    block: Number(l.blockNumber), tx: l.transactionHash };
+}
 export function createAgents(d: {
   pg: Pg;
   send: (res: ServerResponse, status: number, body: unknown) => void;
@@ -131,7 +156,8 @@ export function createAgents(d: {
   /** the fly's ML-DSA public key for its registration file (src/quantum.ts); null/absent = not shown */
   quantumKey?: (fly: number) => string | null;
   /** tests: the registry's feedback logs and block times */
-  chain?: { head(): Promise<number>; logs(from: number, to: number): Promise<FeedbackLog[]>; blockTime(n: number): Promise<number> };
+  chain?: { head(): Promise<number>; logs(from: number, to: number): Promise<FeedbackLog[]>; blockTime(n: number): Promise<number>;
+    boundLogs?(from: number, to: number): Promise<FeedbackLog[]> };
 }) {
   const now = d.now ?? Date.now;
   const team = new Set((d.exclude ?? []).map((w) => w.toLowerCase()));
@@ -151,6 +177,9 @@ export function createAgents(d: {
       fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]) as Promise<FeedbackLog[]>,
     blockTime: async (n: number) => Number((await rpc("eth_getBlockByNumber", [`0x${n.toString(16)}`, false])).timestamp) * 1000,
   };
+  const boundLogs = d.chain?.boundLogs ?? ((from: number, to: number) => rpc("eth_getLogs", [{ address: ADAPTER,
+    topics: [AGENT_BOUND, null, `0x${"0".repeat(64)}`, `0x${TRADERFLY.slice(2).padStart(64, "0")}`],
+    fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]) as Promise<FeedbackLog[]>);
   const art = new Map<number, { at: number; image: string | null }>();
 
   const tokenUri = d.tokenUri ?? (async (fly: number) => {
@@ -186,7 +215,50 @@ export function createAgents(d: {
     const row = board?.row ?? null;
     const id = agent?.value?.agent_id;
     return { fly, wallet, agentId: Number.isInteger(id) ? id : null, strategy: row?.starter ?? null,
-      active: Boolean(row?.active) && !row?.closing, trades: row ? Number(row.trades ?? 0) : null, image: await image(fly) };
+      active: Boolean(row?.active) && !row?.closing, trades: row ? Number(row.trades ?? 0) : null, image: await image(fly),
+      nftAgentId: (await loadBound()).bound.find((b) => b.fly === fly)?.agent ?? null };
+  }
+
+  // ---- agent NFTs (ERC-8217 adapter) ----
+  type BoundStore = { cursor: number; bound: Bound[] };
+  const loadBound = async (): Promise<BoundStore> =>
+    (await d.pg.one<{ value: BoundStore }>("select value from mine.vault_public where key = 'agent_nfts'"))?.value ?? { cursor: BOUND_FROM, bound: [] };
+  let boundAt = 0;
+  async function scanBound() {
+    const s = await loadBound();
+    const head = (await chain.head()) - 2;
+    let a = s.cursor, span = LOG_SPAN;
+    while (a <= head) {
+      const b = Math.min(head, a + span - 1);
+      let logs: FeedbackLog[];
+      try { logs = await boundLogs(a, b); } catch (err) {
+        if (span <= 500) throw err;
+        span = Math.floor(span / 4);
+        continue;
+      }
+      for (const l of logs) {
+        const x = decodeBound(l);
+        if (!x) continue;
+        const old = s.bound.findIndex((o) => o.fly === x.fly);
+        if (old < 0) s.bound.push(x);
+        else if (s.bound[old].block <= x.block && s.bound[old].tx !== x.tx) s.bound[old] = x;     // the newest agent
+      }
+      a = b + 1;
+      span = Math.min(LOG_SPAN, span * 2);
+    }
+    s.cursor = a;
+    await d.pg.run(`insert into mine.vault_public (key, value, updated_at) values ('agent_nfts', ?::text::jsonb, now())
+      on conflict (key) do update set value = excluded.value, updated_at = now()`, JSON.stringify(s));
+    boundAt = now();
+  }
+  let binding: Promise<void> | null = null;
+  const refreshBound = () => (binding ??= scanBound().catch((err) => console.error(`agents nft: ${err instanceof Error ? err.message : err}`))
+    .finally(() => { binding = null; }));
+  async function nftOf(fly: number) {
+    const b = (await loadBound()).bound.find((o) => o.fly === fly) ?? null;
+    return { fly, adapter: ADAPTER, chain_id: CHAIN_ID, trader_fly: TRADERFLY, uri: agentFileUrl(fly),
+      agent_id: b?.agent ?? null, tx: b?.tx ?? null, by: b?.by ?? null,
+      agentnfts: "https://agentnfts.io/", adapterscan: `https://adapterscan.com/collection/robinhood/${TRADERFLY}` };
   }
 
   // ---- ratings ----
@@ -273,6 +345,8 @@ export function createAgents(d: {
   function start() {
     setTimeout(refresh, 20_000).unref();
     setInterval(refresh, SCAN_MS).unref();
+    setTimeout(refreshBound, 40_000).unref();
+    setInterval(refreshBound, SCAN_MS).unref();
   }
 
   async function names(wallets: string[]) {
@@ -313,6 +387,12 @@ export function createAgents(d: {
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     if (req.method !== "GET") return false;
+    const nm = /^\/api\/agents\/fly\/(\d{1,6})\/nft$/.exec(url.pathname);
+    if (nm) {
+      if (url.searchParams.get("fresh") === "1" && now() - boundAt > FRESH_MS) await refreshBound();
+      d.send(res, 200, await nftOf(Number(nm[1])));
+      return true;
+    }
     const rm = /^\/api\/agents\/fly\/(\d{1,6})\/(ratings|rater)$/.exec(url.pathname);
     if (rm) {
       const fly = Number(rm[1]);
@@ -334,14 +414,16 @@ export function createAgents(d: {
       return true;
     }
     if (url.pathname === "/api/agents") {
-      const [rows, store] = await Promise.all([
-        d.pg.all<{ key: string; value: any }>("select key, value from mine.vault_public where key like 'vault:agent:%'"), load()]);
+      const [rows, store, nfts] = await Promise.all([
+        d.pg.all<{ key: string; value: any }>("select key, value from mine.vault_public where key like 'vault:agent:%'"), load(), loadBound()]);
+      const nftOfFly = new Map(nfts.bound.map((b) => [b.fly, b.agent]));
       const byAgent = new Map<number, Rating[]>();
       for (const r of store.ratings) (byAgent.get(r.agent) ?? byAgent.set(r.agent, []).get(r.agent)!).push(r);
       d.send(res, 200, { registry: REGISTRY, reputation: REPUTATION, chain_id: CHAIN_ID, agents: rows
         .map((r) => {
           const s = summarize(byAgent.get(r.value?.agent_id) ?? []);
           return { fly: r.value?.fly, wallet: r.key.slice("vault:agent:".length), agent_id: r.value?.agent_id,
+            nft_agent_id: nftOfFly.get(Number(r.value?.fly)) ?? null,
             rating: s.count ? { stars: s.stars, count: s.count } : null };
         })
         .sort((a, b) => a.fly - b.fly) });
@@ -350,5 +432,5 @@ export function createAgents(d: {
     return false;
   }
 
-  return { route, facts, scan, start, ratingsOf, rater, raterKind };
+  return { route, facts, scan, scanBound, nftOf, start, ratingsOf, rater, raterKind };
 }

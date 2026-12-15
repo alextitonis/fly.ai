@@ -4,7 +4,7 @@
  *   npm run test:agents
  */
 import type { ServerResponse } from "node:http";
-import { NEW_FEEDBACK, REGISTRY, REVOKED, commentOf, createAgents, decodeFeedback, imageOf, registration } from "./agents.ts";
+import { AGENT_BOUND, NEW_FEEDBACK, REGISTRY, REVOKED, commentOf, createAgents, decodeBound, decodeFeedback, imageOf, registration } from "./agents.ts";
 import { startPg } from "./pgtest.ts";
 
 let failed = 0;
@@ -127,6 +127,34 @@ try {
   check("other team wallets still out", (await c.rater(122, TEAM))?.who === null);
   const list = await (async () => { await b.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents")); return out.body; })();
   check("stars in the list", list.agents[0].rating?.stars === 5 && list.agents[0].rating.count === 1, JSON.stringify(list.agents[0]));
+
+  // ERC-8217: the holder binds fly #122 through the adapter; another collection's and a non-ERC721 binding are ignored
+  const TF = "0x18d4d831ca89672126172b73ba05f5a318ad5a72", HOLDER = `0x${"ab".repeat(20)}`;
+  const pad = (x: string | bigint) => `0x${(typeof x === "bigint" ? x.toString(16) : x.slice(2)).padStart(64, "0")}`;
+  const boundLog = (agent: bigint, std: bigint, at: string, token: bigint, block: number, tx: string) => ({
+    topics: [AGENT_BOUND, pad(agent), pad(std), pad(at)], data: `0x${token.toString(16).padStart(64, "0")}${HOLDER.slice(2).padStart(64, "0")}`,
+    blockNumber: `0x${block.toString(16)}`, transactionHash: tx });
+  const bl = [boundLog(900n, 0n, TF, 122n, 138_600_000, "0xb1"), boundLog(901n, 0n, `0x${"cd".repeat(20)}`, 122n, 138_600_001, "0xb2"),
+    boundLog(902n, 1n, TF, 122n, 138_600_002, "0xb3")];
+  const one = decodeBound(bl[0]);
+  check("bound log decoded", one?.fly === 122 && one.agent === 900 && one.by === HOLDER, JSON.stringify(one));
+  check("other collection / standard ignored", decodeBound(bl[1]) === null && decodeBound(bl[2]) === null);
+  let nHead = 138_600_100;
+  const n = createAgents({ pg, send, rpc: "", tokenUri: async () => uri, chain: { head: async () => nHead, logs: async () => [], blockTime: async () => 0,
+    boundLogs: async (from, to) => bl.filter((l) => Number(l.blockNumber) >= from && Number(l.blockNumber) <= to) } });
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/122/nft"));
+  check("not bound before the scan", out.body.agent_id === null && /\/api\/agents\/fly\/122\.json$/.test(out.body.uri), JSON.stringify(out.body));
+  await n.scanBound();
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/122/nft"));
+  check("bound after the scan", out.body.agent_id === 900 && out.body.tx === "0xb1", JSON.stringify(out.body));
+  bl.push(boundLog(950n, 0n, TF, 122n, 138_600_150, "0xb4"));
+  nHead = 138_600_200;
+  await n.scanBound();
+  check("bound again follows the newest", (await n.nftOf(122)).agent_id === 950);
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/122.json"));
+  check("file lists both agents", out.body.registrations.map((r: any) => r.agentId).join() === "42,950", JSON.stringify(out.body.registrations));
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents"));
+  check("list has the nft agent", out.body.agents[0].nft_agent_id === 950, JSON.stringify(out.body.agents[0]));
 } finally {
   await PG.stop();
 }
