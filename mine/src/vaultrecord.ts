@@ -45,8 +45,8 @@ export function createVaultRecord(d: {
     const hour = now() - 3_600_000;
     const h = (hits.get(k) ?? []).filter((t) => t > hour);
     if (h.length >= n) throw new HttpError(429, "too many requests from this address, try later");
-    h.push(now()); hits.set(k, h);
-    if (hits.size > 50_000) hits.clear();
+    h.push(now()); hits.delete(k); hits.set(k, h);
+    while (hits.size > 50_000) { const oldest = hits.keys().next().value; if (oldest === undefined) break; hits.delete(oldest); }
   };
 
   async function get(owner: string): Promise<Kept | null> {
