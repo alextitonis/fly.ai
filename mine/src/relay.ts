@@ -106,7 +106,7 @@ export class Relayer {
   /**
    * Simulate, sign, send and wait for one call. A call that would revert (a bad or used signature, too little USDC)
    * throws before any gas is spent. Resolves with the transaction hash once it's mined successfully. An error marked
-   * `unsent` means nothing reached the chain; any other may have been sent.
+   * `unsent` means nothing of value left the wallet (never sent, or mined and reverted); any other may have been sent.
    */
   send(to: string, data: string, value = 0n): Promise<string> {
     const run = this.queue.then(() => this.sendNow(to, data, value));
@@ -125,7 +125,7 @@ export class Relayer {
     for (let i = 0; i < 120; i++) {
       const receipt = await rpc(this.rpcUrl, "eth_getTransactionReceipt", [hash]);
       if (receipt) {
-        if (receipt.status !== "0x1") throw new Error(`the transfer reverted on-chain (${hash})`);
+        if (receipt.status !== "0x1") throw Object.assign(new Error(`the transfer reverted on-chain (${hash})`), { reverted: true, unsent: true });
         return hash;
       }
       await new Promise((r) => setTimeout(r, 1000));
