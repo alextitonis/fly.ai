@@ -979,7 +979,7 @@
         `<td class="r"><b class="${o.usd > 0 ? "up" : ""}">${esc(usd(o.usd))}</b></td></tr>`).join("")
         : `<tr class="empty"><td colspan="7">${esc(t("pay.empty"))}</td></tr>`) + "</tbody>";
     const when = new Date(p.settles_at * 1000);
-    const left = Math.max(0, p.settles_at * 1000 - Date.now()), d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24;
+    const left = Math.max(0, p.settles_at * 1000 - Date.now()), totalH = Math.ceil(left / 3_600_000), d = Math.floor(totalH / 24), h = totalH % 24;
     $("pay-when").textContent = t("pay.when", { date: when.toLocaleString(lang(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), in: d ? `${d}d ${h}h` : `${h}h` });
     $("pay-sum").innerHTML = p.profit_usd > 0
       ? t("pay.sum", { profit: `<b class="up">${esc(usd(p.profit_usd))}</b>`, share: Math.round(p.holders_share * 100), holders: `<b class="up">${esc(usd(p.holders_usd))}</b>`, n: p.active })
