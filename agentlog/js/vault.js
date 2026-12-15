@@ -154,6 +154,7 @@ const WITHDRAW = k(utf8("QuantumVault.withdraw"));
 const CANCEL = k(utf8("QuantumVault.cancelRecovery"));
 
 export function withdrawDigest({ owner, index, key, tokens, amounts, to, deadline, nextKey, chainId = CHAIN_ID, vault = VAULT }) {
+  if (!tokens?.length || tokens.length !== amounts?.length) throw new Error("tokens and amounts: same non-zero length");
   return hex(k(cat(WITHDRAW, uint(chainId), address(vault), address(owner), uint(index, 64), b32(key),
     k(cat(...tokens.map(address))), k(cat(...amounts.map((a) => uint(a)))), address(to), uint(deadline, 64), b32(nextKey))));
 }
