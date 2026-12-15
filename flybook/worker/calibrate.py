@@ -19,6 +19,33 @@ import numpy as np
 from episode import CONFIG, HERE, ROOT, Episodes, features
 from flybrain.reservoir import Readout
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 MODEL = HERE / "model"
 
 
@@ -44,9 +71,15 @@ def collect(eps: Episodes, trials: int, seed0: int, tag: str) -> tuple[np.ndarra
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--train", type=int, default=48, help="training episodes per word")
-    p.add_argument("--test", type=int, default=24, help="held-out episodes per word (fresh seeds)")
-    p.add_argument("--per-batch", type=int, default=4, help="flies per word in each batched episode")
+    p.add_argument(
+        "--train", type=int, default=48, help="training episodes per word", action=_SingleValueAction,
+    )
+    p.add_argument(
+        "--test", type=int, default=24, help="held-out episodes per word (fresh seeds)", action=_SingleValueAction,
+    )
+    p.add_argument(
+        "--per-batch", type=int, default=4, help="flies per word in each batched episode", action=_SingleValueAction,
+    )
     args = p.parse_args()
 
     eps = Episodes(batch=args.per_batch * len(CONFIG["senses"]))
