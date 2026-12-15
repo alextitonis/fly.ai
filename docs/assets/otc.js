@@ -134,7 +134,7 @@ async function showSale(id) {
     ["Per FLYAI", `${per.toPrecision(3)} ${pay.symbol}`],
   ];
   if (market && pay.symbol === "USDG") rows.push(["Market now", `$${market.toPrecision(3)} (${((per / market - 1) * 100).toFixed(1)}%)`]);
-  rows.push(["Lock", s.lockSecs ? `${Math.round(s.lockSecs / 86400)} days after paying` : "none, FLYAI arrives when you pay"]);
+  rows.push(["Lock", s.lockSecs ? `${Math.ceil(s.lockSecs / 86400)} days after paying` : "none, FLYAI arrives when you pay"]);
   if (s.expires) rows.push(["Offer ends", when(s.expires)]);
   if (s.status === 2) rows.push(["Unlocks", when(s.lockUntil)]);
   rows.push(["Paid to", s.payTo]);
