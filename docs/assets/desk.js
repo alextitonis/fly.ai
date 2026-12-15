@@ -54,8 +54,8 @@
     if (s < 86400) return r.format(-Math.round(s / 3600), "hour");
     return r.format(-Math.round(s / 86400), "day");
   }
-  const time = (iso) => new Date(iso).toLocaleString(lang(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const hhmm = (iso) => new Date(iso).toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" });
+  const time = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleString(lang(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+  const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" }); };
 
   // ------------------------------------------------------------------ data
   async function fetchBoard() {
@@ -948,7 +948,7 @@
         if (board) renderPayout(board.payout, board.nft);
       }).catch(() => {});
   }
-  const shortAddr = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "—");
+  const shortAddr = (a) => (a && a.length > 13 ? a.slice(0, 6) + "…" + a.slice(-4) : a || "—");
 
   function renderPayout(p, nft) {
     const box = $("payout");
