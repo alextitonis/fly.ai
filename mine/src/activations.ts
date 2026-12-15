@@ -68,12 +68,23 @@ export function createActivations(d: ActivationsDeps) {
   async function scan(): Promise<Unit[]> {
     const live = await liveUnits();
     const at = now();
-    const known = new Set((await pg.all<{ unit: string }>("select unit from mine.activations")).map((r) => r.unit));
+    const known = new Map((await pg.all<{ unit: string; holder: string | null }>("select unit, holder from mine.activations"))
+      .map((r) => [r.unit, r.holder?.toLowerCase() ?? null]));
     const first = known.size === 0;
     const fresh: (Unit & { new_holder: boolean })[] = [];
     for (const u of live) {
       if (known.has(u.unit)) {
-        await pg.run("update mine.activations set last_ms = ?, live = true, holder = coalesce(?, holder) where unit = ?", at, u.holder, u.unit);
+        const prev = known.get(u.unit);
+        if (u.holder && prev && prev !== u.holder) {
+          const seen = await pg.one<{ fresh: boolean }>(
+            `select (not old and first_seen > now() - interval '${NEW_HOLDER_DAYS} days') as fresh from mine.wallets_seen where wallet = ?`, u.holder);
+          const newHolder = !!seen?.fresh;
+          await pg.run(`update mine.activations set first_ms = ?, last_ms = ?, live = true, holder = ?, seeded = false, new_holder = ?
+            where unit = ?`, at, at, u.holder, newHolder, u.unit);
+          fresh.push({ ...u, new_holder: newHolder });
+        } else {
+          await pg.run("update mine.activations set last_ms = ?, live = true, holder = coalesce(?, holder) where unit = ?", at, u.holder, u.unit);
+        }
         continue;
       }
       const seen = u.holder ? await pg.one<{ fresh: boolean }>(
@@ -85,7 +96,7 @@ export function createActivations(d: ActivationsDeps) {
       if (added === 1 && !first) fresh.push({ ...u, new_holder: newHolder });
     }
     const liveSet = new Set(live.map((u) => u.unit));
-    const gone = [...known].filter((k) => !liveSet.has(k));
+    const gone = [...known.keys()].filter((k) => !liveSet.has(k));
     for (const k of gone) await pg.run("update mine.activations set live = false where unit = ? and live", k);
     if (fresh.length) await capture(fresh, at);
     board = null;                                          // (the first scan's seed too: the board read before it showed zeros)
