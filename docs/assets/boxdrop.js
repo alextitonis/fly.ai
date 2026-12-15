@@ -38,7 +38,7 @@
     return s;
   }
   function left(ms) {
-    var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    var mins = Math.max(0, Math.ceil(ms / 60000)), h = Math.floor(mins / 60), m = mins % 60;
     return h + "h " + m + "m";
   }
   var css = document.createElement("style");
