@@ -344,7 +344,13 @@
       if (S.fly === fly) {
         S.msgs = [...S.msgs.filter((m) => m.id !== id), ...r.messages];
         S.wait = (S.me && S.me.gap_s) || 30;
-        if (S.me) S.me.left_today = Math.max(0, S.me.left_today - 1);
+        // mirror the server's spend order (flychat.ts talk): a free message first, then one off the packs --
+        // the reply carries no fresh counts, and free_left/credits gate the counter and the buy-a-pack button
+        if (S.me) {
+          if (S.me.free_left > 0) S.me.free_left -= 1;
+          else if (S.me.credits > 0) S.me.credits -= 1;
+          S.me.left_today = Math.max(0, S.me.left_today - 1);
+        }
       }
       const row = (S.inbox || []).find((f) => f.fly === fly);
       const last = r.messages[r.messages.length - 1];
