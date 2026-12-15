@@ -42,3 +42,8 @@ test("promoOf reads the orders answer: an approved profile, and only the boosts 
   }) })) as typeof fetch;
   assert.deepEqual(await promoOf("solana", "DTpb42Q9HCnYwWMm1eoEE2CV3BgMD5DpkkSjhWw6pump", NOW), { profile: true, boosts: 100 });
 });
+
+test("a pack dated in the future has not started, so it is not on the token yet", () => {
+  assert.equal(boostsActive([{ amount: 100, paymentTimestamp: NOW + HOUR }], NOW), 0);
+  assert.equal(boostsActive([pack(100, 0)], NOW), 100);   // bought this instant: on
+});

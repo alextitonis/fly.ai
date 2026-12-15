@@ -147,7 +147,7 @@ export type Promo = { profile: boolean; boosts: number };
 export function boostsActive(boosts: { amount?: number; paymentTimestamp?: number }[], now = Date.now()): number {
   return boosts.reduce((s, b) => {
     const amount = Number(b.amount ?? 0), at = Number(b.paymentTimestamp ?? 0);
-    return s + (amount > 0 && at > 0 && now - at < (amount >= 100 ? 24 : 12) * 3_600_000 ? amount : 0);
+    return s + (amount > 0 && at > 0 && at <= now && now - at < (amount >= 100 ? 24 : 12) * 3_600_000 ? amount : 0);   // a future-dated pack has not started: bad data or clock skew, not a boost on the token
   }, 0);
 }
 
