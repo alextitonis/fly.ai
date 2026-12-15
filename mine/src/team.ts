@@ -69,7 +69,7 @@ export function createTeam(d: {
     return w;
   }
 
-  const clean = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, max);
+  const clean = (v: unknown, max: number) => [...String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim()].slice(0, max).join("");
   function links(v: unknown): string[] {
     const raw = Array.isArray(v) ? v : String(v ?? "").split(/[\s,]+/);
     const out: string[] = [];
