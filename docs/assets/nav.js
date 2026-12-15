@@ -1350,7 +1350,7 @@
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {}
     sessionChanged();
   }
-  function short(w) { return `${w.slice(0, 6)}…${w.slice(-4)}`; }
+  function short(w) { return w && w.length > 13 ? `${w.slice(0, 6)}…${w.slice(-4)}` : w || ""; }
   /** wallet (lowercase) -> nickname for a list of wallets, one /api/profiles call per uncached batch; never throws. */
   async function names(wallets) {
     const want = [...new Set((wallets || []).filter(Boolean).map((w) => String(w).toLowerCase()))];
@@ -1593,9 +1593,9 @@
     const a = document.createElement("a");
     const ago = (t) => {
       const m = Math.max(1, Math.round((Date.now() - t) / 60000));
-      return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+      return !Number.isFinite(m) ? "—" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
     };
-    const flai = (wei) => Math.round(Number(BigInt(wei || "0") / 10n ** 15n) / 1000).toLocaleString();
+    const flai = (wei) => { try { return Math.round(Number(BigInt(wei || "0") / 10n ** 15n) / 1000).toLocaleString(); } catch { return "—"; } };
     let text = "";
     if (f.kind === "trade") {
       a.href = f.fly ? `/traderflies/fly?id=${f.fly}` : "/traderflies/traders?view=mine";
