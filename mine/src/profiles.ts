@@ -39,7 +39,7 @@ export const CLAIM_WINDOW_MS = 24 * 3600_000;
  */
 export function claimRow(c: DeskClaims | null, me: string, now = Date.now()) {
   const at = Date.parse(String(c?.settled_at ?? ""));
-  if (!c || !Number.isFinite(at) || now > at + CLAIM_WINDOW_MS) return null;
+  if (!c || !Number.isFinite(at) || now < at || now > at + CLAIM_WINDOW_MS) return null;
   const mine = c.leaves.filter((l) => String(l.account).toLowerCase() === me && BigInt(l.epoch_wei || "0") > 0n);
   if (!mine.length) return null;
   const wei = mine.reduce((s, l) => s + BigInt(l.epoch_wei || "0"), 0n);
