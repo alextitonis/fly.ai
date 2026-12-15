@@ -94,13 +94,15 @@ export function createBounties(d: BountiesDeps) {
       `select bounty_id, stage, count(*)::int as n from mine.bounty_entries where status <> 'rejected' group by bounty_id, stage`);
     // winners are public (handle, link, reward, tx); wallets shortened; pending work stays private so nobody copies it
     const won = await pg.all<Entry>(`select * from mine.bounty_entries where status in ('approved', 'paid', 'picked') order by updated_at_ms`);
+    const finals = new Set(won.filter((e) => e.stage === "final").map((e) => `${e.bounty_id}:${e.wallet}`));
+    const shown = won.filter((e) => e.status !== "picked" || !finals.has(`${e.bounty_id}:${e.wallet}`));
     return {
       explorer: d.explorer,
       bounties: bounties.map((b) => ({
         ...bountyOut(b),
         assignee: b.assignee ? short(b.assignee) : null,
         entries: counts.filter((c) => c.bounty_id === b.id && c.stage !== "final").reduce((x, c) => x + c.n, 0),
-        winners_list: won.filter((e) => e.bounty_id === b.id).map((e) => ({
+        winners_list: shown.filter((e) => e.bounty_id === b.id).map((e) => ({
           x_handle: e.x_handle, wallet: short(e.wallet), stage: e.stage, status: e.status,
           link: e.status === "picked" ? null : e.link, reward: e.reward, tx_hash: e.tx_hash,
         })),

@@ -734,10 +734,11 @@ export function deltaAgree(a: Uint8Array, b: Uint8Array, P: number, min: number)
     nx += x[i] * x[i];
     ny += y[i] * y[i];
   }
-  if (nx === 0 && ny === 0) return true;
-  if (!(dot / Math.sqrt(nx * ny) >= min)) return false;
-  // the norms too: a cosine alone would accept a change scaled by any factor
-  if (!(Math.abs(Math.sqrt(nx) - Math.sqrt(ny)) <= 1e-3 * Math.max(Math.sqrt(nx), Math.sqrt(ny)))) return false;
+  if (nx !== 0 || ny !== 0) {
+    if (!(dot / Math.sqrt(nx * ny) >= min)) return false;
+    // the norms too: a cosine alone would accept a change scaled by any factor
+    if (!(Math.abs(Math.sqrt(nx) - Math.sqrt(ny)) <= 1e-3 * Math.max(Math.sqrt(nx), Math.sqrt(ny)))) return false;
+  }
   for (let i = P; i < x.length; i++) if (!(Math.abs(x[i] - y[i]) <= 1e-3 * Math.max(1, Math.abs(x[i])))) return false;
   return true;
 }

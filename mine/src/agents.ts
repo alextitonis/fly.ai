@@ -108,8 +108,8 @@ const starsOf = (score: number) => Math.round(Math.max(0, Math.min(100, score)) 
 /** A fly's stars from its ratings: each wallet's latest, unrevoked; unverified ones (who null) counted apart. */
 export function summarize(ratings: Rating[]) {
   const latest = new Map<string, Rating>();
-  for (const r of [...ratings].sort((a, b) => a.block - b.block || a.index - b.index)) latest.set(r.client, r);
-  const live = [...latest.values()].filter((r) => !r.revoked);
+  for (const r of ratings.filter((r) => !r.revoked).sort((a, b) => a.block - b.block || a.index - b.index)) latest.set(r.client, r);
+  const live = [...latest.values()];
   const ok = live.filter((r) => r.who);
   const by: Record<string, number> = {};
   for (const r of ok) by[r.who!] = (by[r.who!] ?? 0) + 1;

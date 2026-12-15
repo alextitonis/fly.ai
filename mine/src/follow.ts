@@ -181,7 +181,8 @@ export function createFollow(d: {
   /** Start copying (free, idempotent): a 'copy' row with no end, and this fly's wallet into the follower's "track". */
   async function copy(req: IncomingMessage, fly: number, body: any) {
     const f = await follower(req, fly, body);
-    const owner = (await ownerOf(fly).catch(() => null))?.toLowerCase() ?? f.me;
+    const ownerRead = (await ownerOf(fly).catch(() => null))?.toLowerCase() ?? null;
+    const owner = ownerRead ?? f.me;
     const at = new Date(now()).toISOString();
     const row = await pg.tx(async (q) => {
       const live = await q.one<{ id: number; starts_at: Date }>("select id, starts_at from mine.follow_passes where follower_wallet = ? and target_wallet = ? and ends_at > ? order by id desc limit 1",
@@ -189,7 +190,8 @@ export function createFollow(d: {
       // in the same transaction: a full track list (5 wallets) refuses the copy too
       await track(f.wallet, f.target, f.me, f.vault, q);
       if (live) {
-        await q.run("update mine.follow_passes set ends_at = ?, kind = 'copy' where id = ?", FOREVER, live.id);
+        // a re-copy after the fly changed hands names the new holder as payer, so it shows in their copies (from #679)
+        await q.run("update mine.follow_passes set ends_at = ?, kind = 'copy', payer = ?, owner = coalesce(?, owner) where id = ?", FOREVER, f.me, ownerRead, live.id);
         return { id: live.id, starts_at: live.starts_at };
       }
       return q.one<{ id: number; starts_at: Date }>(`insert into mine.follow_passes (follower_fly, follower_partner, follower_token, follower_wallet, target_fly, target_wallet,

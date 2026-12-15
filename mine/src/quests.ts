@@ -208,7 +208,7 @@ export function createQuests(d: {
         return yes("select 1 from mine.fly_chat where wallet = ? and role = 'user' and at >= ? and at < ? limit 1", wallet, from, to);
       case "rate":
         return yes(`select 1 from mine.vault_public v, jsonb_array_elements(v.value->'ratings') r where v.key = 'agent_ratings'
-          and lower(r->>'client') = ? and (r->>'at')::float8 >= ? and (r->>'at')::float8 < ? limit 1`, wallet, dayMs(day), dayMs(day) + DAY_MS);
+          and lower(r->>'client') = ? and (r->>'at')::float8 >= ? and (r->>'at')::float8 < ? limit 1`, wallet, Date.parse(from), Date.parse(to));
       case "topup":
         return yes(`select 1 from mine.vault_moves where kind in ('deposit', 'sol_deposit') and lower(holder) = ? and usd >= ? and at >= ? and at < ? limit 1`,
           wallet, QUEST_RATES.topupUsd, from, to);
@@ -223,7 +223,7 @@ export function createQuests(d: {
         return (await yes("select 1 from mine.xp_events where wallet = ? and source = 'claimstake' and at >= ? and at < ? limit 1",
           wallet, from, to))
           || yes("select 1 from mine.xp_events where wallet = ? and source = 'feed' and at >= ? and at < ? limit 1",
-            wallet, new Date(Date.parse(from) - DAY_MS).toISOString(), to);
+            wallet, new Date(Date.parse(from) - (since ? 0 : DAY_MS)).toISOString(), to);
       case "market": case "feed":
         return yes("select 1 from mine.xp_events where wallet = ? and source = ? and at >= ? and at < ? limit 1",
           wallet, quest, from, to);

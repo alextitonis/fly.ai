@@ -89,7 +89,7 @@ check("context: numbers and log lines", /profit \$1\.5/.test(context({ fly: 7, s
 const PG = await startPg(5552);
 try {
   const { pg } = PG;
-  for (const f of ["20261026120000_desk_chat.sql", "20261027130000_mine_fly_chat.sql", "20261105140000_mine_chat_packs.sql"]) {
+  for (const f of ["20261026120000_desk_chat.sql", "20261027130000_mine_fly_chat.sql", "20261105140000_mine_chat_packs.sql", "20261215120000_mine_fly_chat_paid.sql"]) {
     const sql = readFileSync(new URL(`../../flybook/supabase/migrations/${f}`, import.meta.url), "utf8").replace(/do \$\$[\s\S]*?end \$\$;/, "");
     for (const s of sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").split(";").map((x) => x.trim()).filter(Boolean)) await pg.run(s);
   }
@@ -265,6 +265,12 @@ try {
     p = await call("POST", "/api/flychat/7", { text: "from the pack" });
     g = await call("GET", "/api/flychat/7");
     check("past the free ones a message takes one off the pack", p.status === 200 && g.body.me.credits === 299 && g.body.me.free_left === 0, JSON.stringify(g.body.me));
+    now += 86_400_000 - 60_000;                                        // the free ones age out; the pack message is still in the window
+    g = await call("GET", "/api/flychat/7");
+    check("a pack message doesn't eat the next day's free ones", g.body.me.free_left === 5 && g.body.me.credits === 299, JSON.stringify(g.body.me));
+    p = await call("POST", "/api/flychat/7", { text: "free again" });
+    g = await call("GET", "/api/flychat/7");
+    check("the next message is free, not off the pack", p.status === 200 && g.body.me.credits === 299 && g.body.me.free_left === 4, JSON.stringify(g.body.me));
     session = WHALE;
     g = await call("GET", "/api/flychat/8");
     check("a big holder gets the same 5 free a day (no 500k bonus)", g.body.me.free_per_day === 5 && g.body.me.left_today === 5, JSON.stringify(g.body.me));

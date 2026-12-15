@@ -719,7 +719,7 @@ export function createArena(d: ArenaDeps) {
     if (!validPotions(potions)) throw new HttpError(400, `potions is up to ${MAX_POTIONS} different ones of ${POTION_IDS.join(", ")}`);
     if (!(await d.termsAccepted(wallet))) throw new HttpError(403, "accept the terms first");
     let traits: Traits | null;
-    try { [traits] = await traitsOf([fly]); } catch (err) { throw new HttpError(502, `couldn't read the chain: ${(err as Error)?.message ?? err}`); }
+    try { [traits] = await traitsOf([fly], true); } catch (err) { throw new HttpError(502, `couldn't read the chain: ${(err as Error)?.message ?? err}`); }
     if (!traits) throw new HttpError(409, "that fly's traits can't be read");
     const id = openNow(await live()).id;
     await enterAs(id, { wallet, pass: null, fly, clientSeed, potions, traits });
@@ -780,7 +780,7 @@ export function createArena(d: ArenaDeps) {
     const already = new Set(inNow.map((e) => e.fly));
     const mine = (await fliesOf(owner)).filter((f) => !already.has(f) && (!o.flies.length || o.flies.includes(f)));
     if (!mine.length || !(await d.termsAccepted(owner))) return [];
-    const traits = await traitsOf(mine);
+    const traits = await traitsOf(mine, true);
     const forever = await foreverOf(mine);
     const order = mine.map((fly, i) => ({ fly, traits: traits[i] })).filter((x): x is { fly: number; traits: Traits } => !!x.traits)
       .sort((x, y) => o.flies.length ? o.flies.indexOf(x.fly) - o.flies.indexOf(y.fly) : strength(statsOf(y.traits)) - strength(statsOf(x.traits)) || x.fly - y.fly);
@@ -826,7 +826,10 @@ export function createArena(d: ArenaDeps) {
     if (inNow.length >= t.max_per_wallet || (inNow.length && !left.length)) return out("entered", { n: inNow.length, seats: t.max_per_wallet });
     if (!left.length) return out("no_flies");
     if (!(await d.termsAccepted(owner))) return out("terms");
-    if (balance < BigInt(t.entry_wei)) return out("low_balance", { need: fromWei(BigInt(t.entry_wei)) });
+    const forever = await foreverOf(left);
+    const paidCounts = left.map((f) => potionList(forever.get(f) ?? [], o.potions).filter((p) => !(forever.get(f) ?? []).includes(p)).length);
+    const need = BigInt(t.entry_wei) + BigInt(t.potion_wei) * BigInt(Math.min(...paidCounts));
+    if (balance < need) return out("low_balance", { need: fromWei(need) });
     return out("waiting", { n: inNow.length, seats: t.max_per_wallet });
   }
 
