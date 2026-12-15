@@ -32,6 +32,7 @@ async function signIn() {
 const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 const ago = (ms) => {
   if (!ms) return "never";
+  if (ms > Date.now()) return "just now";
   const m = Math.floor((Date.now() - ms) / 60000);
   return m < 60 ? `${Math.max(1, m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
 };
