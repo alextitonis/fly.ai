@@ -165,8 +165,8 @@ def sign_day(agent_id: int, day, lines: list[str], secret_key: str) -> dict:
     """Signs one UTC day's lines (strings from trade_line). Returns what submit_day sends."""
     d = _day_text(day)
     for l in lines:
-        if not isinstance(l, str) or len(l.split("|")) != 8 or re.search(r"[\r\n]", l):
-            raise ValueError(f"not a trade line: {l!r}")
+        if not isinstance(l, str) or len(l.split("|")) != 8 or re.search(r"[\r\n]", l) or len(l.encode("utf-16-le")) // 2 > 400:   # the validators cap a line at 400 (JS) characters
+            raise ValueError(f"not a trade line (8 or 10 fields, one line, at most 400 characters): {l!r}")
     root = merkle_root(lines)
     message = day_message(agent_id, d, len(lines), root)
     sig = ML_DSA_65.sign(_unhex(secret_key), message.encode(), deterministic=True)
