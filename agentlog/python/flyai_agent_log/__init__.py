@@ -112,11 +112,11 @@ def _field(v) -> str:
 
 
 def _time_text(time) -> str:
-    """As JavaScript's toISOString: a number is Unix milliseconds, a datetime without a zone is taken as UTC."""
+    """As JavaScript's toISOString: a number is Unix time (seconds in the seconds range, else milliseconds), a datetime without a zone is taken as UTC."""
     if isinstance(time, bool):
         raise ValueError("time is an ISO string, a datetime or Unix milliseconds")
     if isinstance(time, (int, float)):
-        time = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=int(time))
+        time = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=int(time * 1000) if 1_000_000_000 <= time < 100_000_000_000 else int(time))
     if isinstance(time, datetime):
         u = (time if time.tzinfo else time.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
         return u.strftime("%Y-%m-%dT%H:%M:%S.") + f"{u.microsecond // 1000:03d}Z"
