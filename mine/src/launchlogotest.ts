@@ -60,6 +60,21 @@ check(`${LOGOS_PER_WALLET} a wallet a day, then 429`, (await status(logo.upload(
 check("another wallet still can", (await status(logo.upload(req(GIF, "0x2" + "0".repeat(39))))) === 200);
 clock += 86_400_001;
 check("a day later the wallet can again", (await status(logo.upload(req(WEBP, W)))) === 200);
+// the limit holds under concurrency: recording only after the pin let a whole burst pass the check
+let slowPins = 0;
+const burst = createLaunchLogo({
+  pin: async () => { await new Promise((r) => setTimeout(r, 20)); return `cid-burst-${++slowPins}`; },
+  sessionWallet: async () => W, HttpError, send: () => {}, now: () => clock,
+});
+const burstResults = await Promise.all(Array.from({ length: LOGOS_PER_WALLET + 5 }, () => status(burst.upload(req(PNG, W)))));
+check("a concurrent burst stops at the wallet limit", burstResults.filter((s) => s === 200).length === LOGOS_PER_WALLET
+  && burstResults.filter((s) => s === 429).length === 5 && slowPins === LOGOS_PER_WALLET, JSON.stringify(burstResults));
+let tries = 0;
+const flaky = createLaunchLogo({
+  pin: async () => { if (++tries === 1) throw new Error("down"); return "cid-flaky"; },
+  sessionWallet: async () => W, HttpError, send: () => {}, now: () => clock,
+});
+check("a failed pin gives its slot back", (await status(flaky.upload(req(PNG, W)))) === 502 && (await status(flaky.upload(req(PNG, W)))) === 200);
 const off = createLaunchLogo({ pin: null, sessionWallet: async () => W, HttpError, send: () => {} });
 check("no Pinata key: 503", (await status(off.upload(req(PNG, W)))) === 503);
 const failing = createLaunchLogo({ pin: async () => { throw new Error("down"); }, sessionWallet: async () => W, HttpError, send: () => {} });
