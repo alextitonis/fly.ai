@@ -377,7 +377,7 @@ export function embedTexts(bytes: Uint8Array): string[] {
 
 /** Whether two embed answers agree: same shape, and every row's vectors at least `min` cosine-similar. */
 export function cosineAgree(a: Uint8Array, b: Uint8Array, dim: number, min: number): boolean {
-  if (a.length !== b.length || a.length % (dim * 4)) return false;
+  if (!a.length || a.length !== b.length || a.length % (dim * 4)) return false;
   const x = new Float32Array(a.buffer.slice(a.byteOffset, a.byteOffset + a.length));
   const y = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   for (let row = 0; row < x.length; row += dim) {
@@ -753,7 +753,7 @@ export const openMinBid = (cfg: OrderConfig, spec: OpenSpec): string =>
 
 /** Whether two shader outputs agree: equal length, and every f32 within the tolerance (NaN only matches NaN). */
 export function f32Agree(a: Uint8Array, b: Uint8Array, tolerance: number): boolean {
-  if (a.length !== b.length) return false;
+  if (!a.length || a.length !== b.length) return false;
   const n = a.length >> 2;
   const x = new Float32Array(a.buffer.slice(a.byteOffset, a.byteOffset + n * 4));
   const y = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + n * 4));
