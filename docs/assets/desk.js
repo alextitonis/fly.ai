@@ -1065,8 +1065,8 @@
     const since = $("pp-score-since");
     if (since) since.textContent = sc && sc.since ? potSay("scoreSince", { date: new Date(sc.since).toLocaleDateString(lang(), { day: "numeric", month: "short" }) }) : "";
   }
-  const potPrice = (n) => (n == null ? "—" : n >= 1 ? usd(n) : "$" + Number(n).toPrecision(3));
-  const potPct = (x) => (x > 0 ? "+" : "") + nf(2).format(x) + "%";
+  const potPrice = (n) => (n == null ? "—" : n >= 1 ? usd(n) : "$" + (Number(Number(n).toPrecision(3)) >= 1 ? "0.999" : Number(n).toPrecision(3)));
+  const potPct = (x) => (x >= 0.005 ? "+" : "") + nf(2).format(Math.abs(x) < 0.005 ? 0 : x) + "%";
   function potChart(curve) {
     const pts = (curve || []).filter((p) => p && p.value > 0);
     if (pts.length < 2) return "";
