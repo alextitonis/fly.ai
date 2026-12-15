@@ -17,6 +17,32 @@ from pathlib import Path
 import sys
 
 
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 def seeds(text: str) -> list[int]:
     out = []
     for part in str(text).split(","):
@@ -44,14 +70,14 @@ def value(v: str):
 
 
 def common(ap):
-    ap.add_argument("--seed", default="1", help="a seed, or a range like 1-10")
-    ap.add_argument("--seconds", type=float, default=60.0, help="stop after this much game time")
-    ap.add_argument("--until", type=float, help="stop shortly after reaching this score")
-    ap.add_argument("--clip", help="film to this .mp4 (9:16); with several seeds, {seed} is replaced")
-    ap.add_argument("--flies", type=int, default=1, help="flies voting (a brain batch; best on a GPU)")
-    ap.add_argument("--device", default="auto", help="auto | cpu | cuda")
-    ap.add_argument("--dt", type=float, help="brain step in seconds (default 0.02)")
-    ap.add_argument("--set", nargs="*", help="interface settings, e.g. threshold=8 escape=60 (see flyplays.fly.DEFAULT)")
+    ap.add_argument("--seed", default="1", help="a seed, or a range like 1-10", action=_SingleValueAction)
+    ap.add_argument("--seconds", type=float, default=60.0, help="stop after this much game time", action=_SingleValueAction)
+    ap.add_argument("--until", type=float, help="stop shortly after reaching this score", action=_SingleValueAction)
+    ap.add_argument("--clip", help="film to this .mp4 (9:16); with several seeds, {seed} is replaced", action=_SingleValueAction)
+    ap.add_argument("--flies", type=int, default=1, help="flies voting (a brain batch; best on a GPU)", action=_SingleValueAction)
+    ap.add_argument("--device", default="auto", help="auto | cpu | cuda", action=_SingleValueAction)
+    ap.add_argument("--dt", type=float, help="brain step in seconds (default 0.02)", action=_SingleValueAction)
+    ap.add_argument("--set", nargs="*", help="interface settings, e.g. threshold=8 escape=60 (see flyplays.fly.DEFAULT)", action=_SingleValueAction)
 
 
 def run(game_factory, a, game_dt=None) -> None:
@@ -74,17 +100,17 @@ def main(argv=None) -> None:
     sub.add_parser("list", help="the built-in games")
     p = sub.add_parser("play", help="play a built-in game or your own (module:Class)")
     p.add_argument("game")
-    p.add_argument("--opt", nargs="*", help="game options, e.g. level=e1m1 easy=true")
+    p.add_argument("--opt", nargs="*", help="game options, e.g. level=e1m1 easy=true", action=_SingleValueAction)
     common(p)
     w = sub.add_parser("web", help="play any web game, seen through its pixels")
     w.add_argument("url")
     w.add_argument("--keys", required=True, help="action=key pairs: left=ArrowLeft,right=ArrowRight,escape=Space "
-                                                 "(add :tap or :hold; escape taps, left/right hold by default)")
-    w.add_argument("--player", default="0.5,0.5", help="where the player is, as x,y fractions of the screen")
-    w.add_argument("--facing", default="up", choices=["up", "right"], help="up = top-down, right = side-scroller")
-    w.add_argument("--target-color", help="colour of things to go to, e.g. #ff3030")
-    w.add_argument("--start-keys", default="Space", help="keys pressed once to start the game (comma-separated)")
-    w.add_argument("--size", default="640,480", help="browser window, width,height")
+                                                 "(add :tap or :hold; escape taps, left/right hold by default)", action=_SingleValueAction)
+    w.add_argument("--player", default="0.5,0.5", help="where the player is, as x,y fractions of the screen", action=_SingleValueAction)
+    w.add_argument("--facing", default="up", choices=["up", "right"], help="up = top-down, right = side-scroller", action=_SingleValueAction)
+    w.add_argument("--target-color", help="colour of things to go to, e.g. #ff3030", action=_SingleValueAction)
+    w.add_argument("--start-keys", default="Space", help="keys pressed once to start the game (comma-separated)", action=_SingleValueAction)
+    w.add_argument("--size", default="640,480", help="browser window, width,height", action=_SingleValueAction)
     common(w)
     sub.add_parser("install-browser", help="download Chromium for web games (once)")
     a = ap.parse_args(argv)
