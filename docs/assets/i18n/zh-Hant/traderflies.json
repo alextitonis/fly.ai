@@ -1845,7 +1845,7 @@
         "down": "{symbol} 新聞：利空"
       },
       "close": "平倉",
-      "closeAsk": "現在以市價平掉 {{symbol}} 的{{side}}倉位？",
+      "closeAsk": "現在以市價平掉 {symbol} 的{side}倉位？",
       "closed": "已平倉。資金留在 Perps 中，供蒼蠅下次交易。"
     },
     "agent": "AI 代理 #{id}",
@@ -1936,8 +1936,8 @@
       "auto": "自動（低於 $25）",
       "on": "加入資金池",
       "off": "不加入資金池",
-      "line": "在 Fly Pool 中：佔 {{pct}}%，價值 {{usd}}。下方的持倉和交易是你的份額。",
-      "home": "{{usd}} 正在返回"
+      "line": "在 Fly Pool 中：佔 {pct}%，價值 {usd}。下方的持倉和交易是你的份額。",
+      "home": "{usd} 正在返回"
     },
     "split": "交易 {trading} · $FLYAI 價格 {flyai}",
     "quantum": {

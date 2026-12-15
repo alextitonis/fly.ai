@@ -1847,7 +1847,7 @@
         "down": "Tin về {symbol}: tiêu cực"
       },
       "close": "Đóng",
-      "closeAsk": "Đóng vị thế {{side}} {{symbol}} ngay bây giờ theo giá thị trường?",
+      "closeAsk": "Đóng vị thế {side} {symbol} ngay bây giờ theo giá thị trường?",
       "closed": "Đã đóng. Tiền vẫn ở trong Perps cho giao dịch tiếp theo của ruồi."
     },
     "agent": "AI agent #{id}",
@@ -1938,8 +1938,8 @@
       "auto": "Tự động (dưới $25)",
       "on": "Trong pool",
       "off": "Ngoài pool",
-      "line": "Trong Fly Pool: {{pct}}% của nó, trị giá {{usd}}. Các khoản nắm giữ và giao dịch của nó bên dưới là phần của bạn.",
-      "home": "{{usd}} đang trên đường về"
+      "line": "Trong Fly Pool: {pct}% của nó, trị giá {usd}. Các khoản nắm giữ và giao dịch của nó bên dưới là phần của bạn.",
+      "home": "{usd} đang trên đường về"
     },
     "split": "Giao dịch {trading} · giá $FLYAI {flyai}",
     "quantum": {
