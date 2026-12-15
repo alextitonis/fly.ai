@@ -652,7 +652,10 @@
       "pause": "Tạm dừng",
       "resume": "Tiếp tục",
       "careful": "Cẩn trọng hơn",
-      "bolder": "Táo bạo hơn"
+      "bolder": "Táo bạo hơn",
+      "fastSwing": "Lướt sóng nhanh",
+      "grid": "Giao dịch lưới",
+      "proof": "Bằng chứng của tôi"
     },
     "status": {
       "approved": "Xong",
@@ -667,7 +670,22 @@
       "watchNote": "Ruồi của bạn giao dịch các token được theo dõi mà không qua bộ lọc rug, nên rủi ro là của bạn. Fly Desk cũng kiểm tra nó và có thể thêm cho mọi con ruồi nếu trông ổn.",
       "moneyNote": "Việc này di chuyển tiền. Nó đi theo các quy tắc rút thông thường (áp dụng phí lợi nhuận).",
       "nftSell": "Bán {name} vào mức chào mua tốt nhất",
-      "nftSellNote": "Bán ngay ở mức chào mua tốt nhất trên OpenSea, bất kể giá bao nhiêu."
+      "nftSellNote": "Bán ngay ở mức chào mua tốt nhất trên OpenSea, bất kể giá bao nhiêu.",
+      "proof": "Ngày {day} đã ký · giao dịch: {n}",
+      "proofSig": "Ký bằng khóa hậu lượng tử (ML-DSA-65)",
+      "proofValid": "Trình xác thực: {ok}/{n} xác nhận hợp lệ",
+      "proofInvalid": "Trình xác thực: không hợp lệ",
+      "proofOpen": "Trình xác thực: vẫn đang kiểm tra",
+      "proofAnchor": "Gốc trên Robinhood Chain",
+      "proofNoAnchor": "Gốc trên Robinhood Chain: chưa đăng",
+      "proofV2": "Cây đã xác thực: đang chờ đủ số trình xác thực",
+      "proofV2Done": "Cây đã xác thực được các trình xác thực neo lên chuỗi",
+      "proofBtc": "Dấu thời gian Bitcoin: khối {h}",
+      "proofBtcWait": "Dấu thời gian Bitcoin: đang được ghi",
+      "proofCheck": "Tự kiểm tra",
+      "proofReport": "Báo cáo ERC-8547",
+      "proofRaw": "Dữ liệu thô",
+      "proofNone": "Không có nhật ký đã ký trong hai ngày qua."
     },
     "chats": "Trò chuyện",
     "chatsAria": "Các cuộc trò chuyện với ruồi của bạn",
@@ -689,6 +707,15 @@
     "buyWallet": "Xác nhận việc đốt trong ví của bạn…",
     "buyWaiting": "Đang chờ chain…",
     "buyDone": "+{n} tin nhắn",
-    "nftPage": "Trang NFT"
+    "nftPage": "Trang NFT",
+    "act": {
+      "buy": "Đã mua {sym} · {usd}",
+      "sell": "Đã bán {sym} · {usd}",
+      "deposit": "Tiền vào · {usd}",
+      "withdraw": "Đã gửi khoản rút · {usd}",
+      "refund": "Hoàn tiền vào · {usd}",
+      "grant": "Thưởng vào · {usd}",
+      "release": "Đã chi trả · {usd}"
+    }
   }
 }

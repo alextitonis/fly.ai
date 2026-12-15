@@ -20,11 +20,14 @@ const warnings = [];
 const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 
 /** key path -> value, for strings and plural objects */
+// a plural object holds only CLDR forms; an object that merely has an "other" key (a language list, say) is ordinary nesting (from #939)
+const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
+const isPlural = (v) => v && typeof v === "object" && !Array.isArray(v) && typeof v.other === "string" && Object.entries(v).every(([f, s]) => PLURAL_FORMS.has(f) && typeof s === "string");
 function flatten(obj, prefix = "", out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") out[key] = v;
-    else if (v && typeof v === "object" && typeof v.other === "string") for (const [f, s] of Object.entries(v)) out[`${key}#${f}`] = s;
+    else if (isPlural(v)) for (const [f, s] of Object.entries(v)) out[`${key}#${f}`] = s;
     else if (v && typeof v === "object") flatten(v, key, out);
   }
   return out;

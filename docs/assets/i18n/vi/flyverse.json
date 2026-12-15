@@ -673,7 +673,29 @@
     "th_what": "Gì",
     "th_amount": "Số lượng",
     "paid": "Đã gửi {when} ✓",
-    "on_way": "Đang trên đường"
+    "on_way": "Đang trên đường",
+    "th": {
+      "tiny_world": "Thế giới tí hon",
+      "escape": "Thoát hiểm",
+      "under_the_sea": "Dưới đáy biển",
+      "haunted_house": "Ngôi nhà ma ám",
+      "sky_islands": "Đảo trên trời",
+      "kitchen_chaos": "Căn bếp hỗn loạn",
+      "lost_in_space": "Lạc giữa không gian",
+      "ice_and_fire": "Băng và lửa",
+      "ancient_ruins": "Tàn tích cổ",
+      "candy_factory": "Nhà máy kẹo",
+      "night_market": "Chợ đêm",
+      "volcano": "Núi lửa",
+      "robot_city": "Thành phố robot",
+      "jungle_temple": "Đền trong rừng",
+      "giant_garden": "Khu vườn khổng lồ",
+      "speed": "Tốc độ",
+      "pirates": "Cướp biển",
+      "toy_box": "Hộp đồ chơi",
+      "storm": "Bão tố",
+      "one_switch": "Một nút bấm"
+    }
   },
   "team": {
     "title": "Jam và giải thưởng (team)",
