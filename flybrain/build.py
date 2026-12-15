@@ -12,7 +12,9 @@ Output: <DATA>/brain.npz  (weights as CSR, neuron groups, eye azimuths)
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -189,15 +191,43 @@ def build(data: Path | str = DATA) -> None:
     if any(len(g) == 0 for g in groups.values()):
         raise RuntimeError("a motor group resolved to zero neurons; check MOTOR_TYPES")
 
-    sparse.save_npz(data / "weights.npz", W, compressed=False)
-    np.savez(data / "brain.npz", ids=ids, visual=visual, azimuth=azimuth,
-             cell_type=cell_type.to_numpy().astype(str), side=side.to_numpy().astype(str),
-             positions=positions, superclass=ann["superclass"].to_numpy().astype(str),
-             **{f"group_{k}": v for k, v in groups.items()})
-    (data / "brain.json").write_text(json.dumps(
+    _save_outputs(data, W, dict(
+        ids=ids, visual=visual, azimuth=azimuth,
+        cell_type=cell_type.to_numpy().astype(str), side=side.to_numpy().astype(str),
+        positions=positions, superclass=ann["superclass"].to_numpy().astype(str),
+        **{f"group_{k}": v for k, v in groups.items()}),
         {"neurons": n, "connections": int(W.nnz), "photoreceptors": int(len(visual)),
-         "groups": {k: int(len(v)) for k, v in groups.items()}}, indent=2))
+         "groups": {k: int(len(v)) for k, v in groups.items()}})
     print(f"saved to {data}")
+
+
+def _save_outputs(data: Path, W, brain_fields: dict, info: dict) -> None:
+    """Write weights.npz, brain.npz and brain.json into `data`.
+
+    Each file is staged in a temp file in the same folder and renamed over
+    the old one only once all three are complete, brain.json last: a rebuild
+    that dies mid-write (full disk, Ctrl-C) leaves the previous working
+    brain untouched instead of a truncated brain.npz beside new weights,
+    which `ensure_data` would keep because both files exist."""
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for name, write in (
+            ("weights.npz", lambda fh: sparse.save_npz(fh, W, compressed=False)),
+            ("brain.npz", lambda fh: np.savez(fh, **brain_fields)),
+            ("brain.json", lambda fh: fh.write(json.dumps(info, indent=2).encode())),
+        ):
+            fd, tmp = tempfile.mkstemp(dir=data, prefix=f"{name}.", suffix=".tmp")
+            staged.append((Path(tmp), data / name))
+            with os.fdopen(fd, "wb") as fh:
+                write(fh)
+                fh.flush()
+                os.fsync(fh.fileno())
+        for tmp, target in staged:
+            tmp.replace(target)
+    except BaseException:
+        for tmp, _ in staged:
+            tmp.unlink(missing_ok=True)
+        raise
 
 
 if __name__ == "__main__":
