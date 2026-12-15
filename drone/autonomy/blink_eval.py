@@ -35,6 +35,33 @@ import numpy as np
 
 from .blink import BIT_S, CODE, PERIOD, BlinkReader, ForwardCamera, blink_on, paint_lamp
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 # MATCH_PX lives here: a hit is the lamp's own centre, not a neighbour.
 MATCH_PX = 3.0
 SIZES = (1, 2, 3, 4, 6, 8, 12, 16)
@@ -260,10 +287,10 @@ def run_clip(path: Path, fps: float, cam: ForwardCamera, lamps, seconds: float |
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "fly-ai-dock-blink")
-    ap.add_argument("--max-fps", type=float, default=25.0)
+    ap.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "fly-ai-dock-blink", action=_SingleValueAction)
+    ap.add_argument("--max-fps", type=float, default=25.0, action=_SingleValueAction)
     ap.add_argument("--only", action="append", default=None, help="slug, repeatable; default is every clip")
-    ap.add_argument("--seconds", type=float, default=None, help="stop each clip early; not the measurement")
+    ap.add_argument("--seconds", type=float, default=None, help="stop each clip early; not the measurement", action=_SingleValueAction)
     ap.add_argument("--skip-licence-check", action="store_true")
     args = ap.parse_args()
     want = set(args.only) if args.only else None
