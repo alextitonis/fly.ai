@@ -236,7 +236,7 @@
     const pct = Math.max(0, Math.min(100, ((p.xp - prev) / Math.max(1, p.next - prev)) * 100));
     const level = [
       el("div", { className: "flyprof-level" }, el("b", { textContent: t("level", { n: p.level }) }), el("span", { textContent: t("xp", { xp: fmt(p.xp) }) })),
-      el("div", { className: "flyprof-bar" }, el("span", { style: `width:${pct.toFixed(1)}%` })),
+      el("div", { className: "flyprof-bar" }, el("span", { style: `width:${(pct > 0 && pct < 100 ? Math.min(99.9, Math.max(0.1, pct)) : pct).toFixed(1)}%` })),
       el("p", { className: "flyprof-sub", textContent: `${t("toNext", { n: fmt(p.next - p.xp), level: p.level + 1 })} · ${
         p.team ? t("team") : p.rank ? t("rank", { rank: p.rank, of: p.of }) : t("unranked")}` }),
     ];
