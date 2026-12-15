@@ -581,7 +581,7 @@
   // ---- views ----
   function setView(html) { $("mk-view").innerHTML = html; }
   function msg(id, text, kind) { const el = $(id); if (el) { el.textContent = text || ""; el.className = "mk-msg" + (kind ? " " + kind : ""); } }
-  const feeTier = (f) => (f / 10000).toFixed(f < 100 ? 3 : 2) + "%";
+  const feeTier = (f) => parseFloat((f / 10000).toFixed(4)) + "%";
 
   async function viewHome() {
     setView(`
