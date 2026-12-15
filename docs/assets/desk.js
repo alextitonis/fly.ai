@@ -982,7 +982,7 @@
     const left = Math.max(0, p.settles_at * 1000 - Date.now()), d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24;
     $("pay-when").textContent = t("pay.when", { date: when.toLocaleString(lang(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), in: d ? `${d}d ${h}h` : `${h}h` });
     $("pay-sum").innerHTML = p.profit_usd > 0
-      ? t("pay.sum", { profit: `<b class="up">${esc(usd(p.profit_usd))}</b>`, share: Math.round(p.holders_share * 100), holders: `<b class="up">${esc(usd(p.holders_usd))}</b>`, n: p.active })
+      ? t("pay.sum", { profit: `<b class="up">${esc(usd(p.profit_usd))}</b>`, share: p.holders_share >= 1 ? 100 : p.holders_share > 0 ? Math.min(99, Math.max(1, Math.round(p.holders_share * 100))) : 0, holders: `<b class="up">${esc(usd(p.holders_usd))}</b>`, n: p.active })
       : t("pay.none", { gap: `<b>${esc(usd(p.peak_usd - p.pot_usd))}</b>`, n: p.active });
     // activated Bullas / RUYUIs share it as Common flies (flytrade/desk/partnerflies.py, 2026-10-26)
     const pc = p.partners || {};
