@@ -33,7 +33,7 @@
   const fmt = (wei) => {
     const n = Number(wei / WEI) + Number(wei % WEI) / 1e18;
     try {
-      return new Intl.NumberFormat(lang(), { notation: n >= 1e6 ? "compact" : "standard", maximumFractionDigits: n >= 1e6 ? 2 : 0 }).format(n);
+      return new Intl.NumberFormat(lang(), { notation: n >= 999999.5 ? "compact" : "standard", maximumFractionDigits: n >= 999999.5 ? 2 : 0 }).format(n);
     } catch { return Math.round(n).toLocaleString(); }
   };
   const when = (sec) => {
