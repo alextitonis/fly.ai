@@ -547,7 +547,7 @@
     $("launch-next").textContent = next == null ? "" : next > 0
       ? t("launch.next", { d: Math.max(1, Math.round(next / 86400000)) }) : t("launch.ready");
     $("launch-list").innerHTML = items.length ? items.slice().reverse().map((l) => {
-      const pct = l.graduated ? 100 : Math.round(100 * (l.progress || 0));
+      const pct = l.graduated ? 100 : Math.min(99, Math.round(100 * (l.progress || 0)));
       const link = l.token ? `https://www.ponsfamily.com/launchpad/${l.token}` : "";
       const name = `<b>$${esc(l.symbol)}</b>${esc(l.name || "")}`;
       const when = ago(new Date(l.at * 1000).toISOString());
