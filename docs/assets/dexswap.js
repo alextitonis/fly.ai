@@ -121,7 +121,7 @@ export function createTxs({ launchpad, fee, allowance = 0n, ...args }) {
 /** "12.5" -> 12500000n, no float rounding; null when it isn't a number. */
 export function units(amount, decimals) {
   const [i, f = "", extra] = String(amount).trim().split(".");
-  if (extra !== undefined || !/^\d*$/.test(i) || !/^\d*$/.test(f) || (i === "" && f === "")) return null;
+  if (extra !== undefined || !/^\d*$/.test(i) || !/^\d*$/.test(f) || (i === "" && f === "") || /[1-9]/.test(f.slice(decimals))) return null;
   return BigInt(i || "0") * 10n ** BigInt(decimals) + BigInt((f + "0".repeat(decimals)).slice(0, decimals) || "0");
 }
 
