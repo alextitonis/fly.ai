@@ -12,7 +12,7 @@ export function usd(n: number): string {
 }
 
 export const signed = (n: number) => `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}`;
-export const pct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+export const pct = (n: number) => { const v = Number(n.toFixed(2)); return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`; };
 export const short = (addr: string) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 const CHAINS: Record<string, string> = { base: "Base", bsc: "BNB", arbitrum: "Arbitrum" };
 
