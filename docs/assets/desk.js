@@ -30,7 +30,7 @@
   const nf = (d) => new Intl.NumberFormat(lang(), { minimumFractionDigits: d, maximumFractionDigits: d });
   const usd = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x < 0 ? "-$" : "$") + nf(d).format(Math.abs(x)));
   const susd = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 ? "+" : x < 0 ? "-" : "") + "$" + nf(d).format(Math.abs(x)));
-  const pct = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 ? "+" : x < 0 ? "-" : "") + nf(d).format(Math.abs(x)) + "%");
+  const pct = (x, d = 2) => (x == null || isNaN(x) ? "—" : (x > 0 ? "+" : x < 0 ? "-" : "") + nf(d).format(x !== 0 ? Math.max(10 ** -d, Math.abs(x)) : 0) + "%");
   const cls = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
   function qty(x) {
     if (x == null) return "—";
