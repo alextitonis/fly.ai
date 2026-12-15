@@ -1855,6 +1855,7 @@
     "nftWake": "에이전트 NFT로 깨우기",
     "nftWakeHint": "이 NFT를 해당 체인의 ERC-8217 어댑터로 에이전트 NFT로 연결해 agentnfts.io에 표시합니다. 내 지갑에서 트랜잭션 한 번; NFT를 팔면 에이전트도 함께 넘어갑니다.",
     "nftDone": "깨웠습니다. 약 15분 안에 agentnfts.io에 표시됩니다.",
+    "nftNotHolder": "지금 이 NFT를 보유한 지갑만 깨울 수 있습니다. 리스팅·스테이킹 중이거나 다른 지갑에 있다면 그 지갑에서 깨우세요.",
     "withdrawAck": "이해했습니다: {date} 전에 출금하면 수익 1달러라도 잠긴 {usd} 보너스가 회수됩니다.",
     "elysium": {
       "titleSoon": "Elysium (11월 9일 출시)",

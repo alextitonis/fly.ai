@@ -1855,6 +1855,7 @@
     "nftWake": "唤醒为代理 NFT",
     "nftWakeHint": "通过所在链上的 ERC-8217 适配器把这个 NFT 绑定为代理 NFT，让它出现在 agentnfts.io 上。从你的钱包发一笔交易；卖出 NFT 时代理随之转移。",
     "nftDone": "已唤醒。大约 15 分钟内会出现在 agentnfts.io 上。",
+    "nftNotHolder": "只有当前持有这个 NFT 的钱包才能唤醒它。如果它已上架、质押或在另一个钱包里，请从那里唤醒。",
     "withdrawAck": "我明白：在 {date} 之前提取任何金额（哪怕只是 1 美元利润），都会退回我锁定的 {usd} 奖励。",
     "elysium": {
       "titleSoon": "Elysium（11 月 9 日上线）",

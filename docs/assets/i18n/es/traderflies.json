@@ -1857,6 +1857,7 @@
     "nftWake": "Despertar como NFT agente",
     "nftWakeHint": "Vincula este NFT como NFT agente mediante el adaptador ERC-8217 de su cadena, para que aparezca en agentnfts.io. Una transacción desde tu billetera; el agente va con el NFT si lo vendes.",
     "nftDone": "Despertada. Aparece en agentnfts.io en unos 15 minutos.",
+    "nftNotHolder": "Solo la billetera que tiene este NFT ahora mismo puede despertarlo. Si está listado, en staking o en otra billetera, despiértalo desde allí.",
     "withdrawAck": "Entiendo: cualquier retiro antes del {date}, aunque sea $1 de ganancia, devuelve mi bono bloqueado de {usd}.",
     "elysium": {
       "titleSoon": "Elysium (llega el 9 de noviembre)",
