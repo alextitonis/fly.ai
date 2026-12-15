@@ -841,7 +841,7 @@
     const top = (l.acts || []).slice().sort((a, b) => b.z - a.z)[0];
     const lead = bookLabel("fly:" + l.fly) + " · " + time(l.at) + " · ";
     if (!top) return lead + t("eye.capQuiet");
-    const what = t("eye.capFired", { act: t("eye.act." + top.key), z: top.z.toFixed(1) });
+    const what = t("eye.capFired", { act: t("eye.act." + top.key), z: (top.z !== 0 && Math.abs(top.z) < 0.1 ? Math.sign(top.z) * 0.1 : top.z).toFixed(1) });
     if (l.action === "skipped") return lead + what + " — " + t("eye.capSkipped", { why: l.why || "" });
     if (!l.symbol || l.action === "hold") return lead + what + " — " + t("eye.capHeld");
     return lead + what + " → " + sideName(l.action) + " " + l.symbol + (l.usd ? " (" + usd(l.usd) + ")" : "");
@@ -858,7 +858,7 @@
     box.innerHTML = ACTS.map((key) => {
       const v = z[key];
       const w = show && v != null ? Math.min(100, (v / 8) * 100) : 0;
-      return `<div class="act${v != null && show ? " fired" : ""}${show && key === won ? " won" : ""}"><div class="nm"><span>${esc(t("eye.act." + key))}</span><b>${v != null && show ? v.toFixed(1) + "σ" : ""}</b></div><div class="meter"><span style="width:${w}%"></span></div></div>`;
+      return `<div class="act${v != null && show ? " fired" : ""}${show && key === won ? " won" : ""}"><div class="nm"><span>${esc(t("eye.act." + key))}</span><b>${v != null && show ? (v !== 0 && Math.abs(v) < 0.1 ? Math.sign(v) * 0.1 : v).toFixed(1) + "σ" : ""}</b></div><div class="meter"><span style="width:${w}%"></span></div></div>`;
     }).join("");
   }
 
