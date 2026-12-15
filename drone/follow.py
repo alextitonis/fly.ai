@@ -44,6 +44,33 @@ import pilot as pilot_module  # noqa: E402
 from pilot import CAP, LOOM_GAIN, THREAT_NEAR, Pilot, Senses  # noqa: E402
 from flybrain import FlyBrain  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 FOLLOW_SPEED = 0.55   # m/s: a little faster than the leader's 0.45, so it can catch up
 CLOSE = 1.0           # m: "with the leader"
 RETURN_RATE = 1.0     # 1/s: how fast it comes back to cruise height after an escape
@@ -277,17 +304,23 @@ def run(args) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seconds", type=float, default=60.0)
-    ap.add_argument("--condition", choices=("real", "decoy", "blind"), default="real")
-    ap.add_argument("--eyes", choices=("camera", "exact"), default="camera")
+    ap.add_argument("--seconds", type=float, default=60.0, action=_SingleValueAction)
+    ap.add_argument(
+        "--condition", choices=("real", "decoy", "blind"), default="real", action=_SingleValueAction,
+    )
+    ap.add_argument(
+        "--eyes", choices=("camera", "exact"), default="camera", action=_SingleValueAction,
+    )
     ap.add_argument("--rewire", action="store_true")
-    ap.add_argument("--flies", type=int, default=1, help="brains averaged (same wiring, own noise)")
-    ap.add_argument("--device", default="cpu")
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument(
+        "--flies", type=int, default=1, help="brains averaged (same wiring, own noise)", action=_SingleValueAction,
+    )
+    ap.add_argument("--device", default="cpu", action=_SingleValueAction)
+    ap.add_argument("--seed", type=int, default=1, action=_SingleValueAction)
     ap.add_argument("--no-video", action="store_true")
-    ap.add_argument("--out", default=str(HERE / "runs" / "follow.mp4"))
-    ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--turn-gain", type=float, default=TURN_GAIN)
+    ap.add_argument("--out", default=str(HERE / "runs" / "follow.mp4"), action=_SingleValueAction)
+    ap.add_argument("--fps", type=int, default=30, action=_SingleValueAction)
+    ap.add_argument("--turn-gain", type=float, default=TURN_GAIN, action=_SingleValueAction)
     args = ap.parse_args()
     pilot_module.TURN_GAIN = args.turn_gain
     print(json.dumps(run(args)))
