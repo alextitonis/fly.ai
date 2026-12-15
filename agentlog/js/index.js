@@ -43,7 +43,7 @@ export function generateKey(seed) {
  * your ERC-8004 agentWallet or one of these, or validators treat the log as citing someone else's trades.
  */
 export const agentFileEntry = (publicKey, { wallets } = {}) => ({ postQuantum: { alg: ALG, publicKey: String(publicKey).toLowerCase(),
-  ...(wallets?.length ? { wallets: wallets.map((w) => { if (!/^0x[0-9a-fA-F]{40}$/.test(String(w))) throw new Error(`not an address: ${w}`); return String(w).toLowerCase(); }) } : {}) } });
+  ...(wallets?.length ? { wallets: [...new Set(wallets.map((w) => { if (!/^0x[0-9a-fA-F]{40}$/.test(String(w))) throw new Error(`not an address: ${w}`); return String(w).toLowerCase(); }))] } : {}) } });
 
 /**
  * One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash (0x + 64 hex,
