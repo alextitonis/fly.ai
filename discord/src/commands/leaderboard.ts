@@ -18,7 +18,10 @@ export const leaderboard: Command = {
   usage: "[24h|7d|all]",
   description: "The best Fly Wallets by profit",
   async run(message, args) {
-    const w = WINDOWS[args[0]?.toLowerCase() ?? "all"] ?? WINDOWS.all!;
+    const asked = args[0]?.toLowerCase() ?? "all";
+    // only the three windows: a plain record lookup also finds Object.prototype keys ("constructor", "__proto__"),
+    // which have no key/profit and crashed the command instead of falling back to all time like any unknown word
+    const w = (asked === "24h" || asked === "7d" || asked === "all" ? WINDOWS[asked] : WINDOWS.all)!;
     // a partner whose board can't be read is left out this time, as on the site
     const [b, parts] = await Promise.all([board(), partners().catch(() => [])]);
     const others = (await Promise.all(parts.filter((p) => p.wallets.on).map((p) => partnerBoard(p.id).then((pb: Board) => ({ name: p.name, pb })).catch(() => null))))
