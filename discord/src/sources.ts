@@ -162,7 +162,7 @@ const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg
 // Data pages, launchpads, swap pages and explorers a token lists beside its own links: the page is about
 // the token, it is not the project's site, so its domain's age (CoinMarketCap's, an explorer's) must not
 // read as the project's track record, and Fly Scan must not scan it as the project's site.
-const THIRD_PARTY = /(^|\.)(coinmarketcap\.com|geckoterminal\.com|dextools\.io|birdeye\.so|pump\.fun|raydium\.io|jup\.ag|uniswap\.org|pancakeswap\.finance|solscan\.io|etherscan\.io|bscscan\.com|basescan\.org|arbiscan\.io|polygonscan\.com|forms\.gle)$/i;
+const THIRD_PARTY = /(^|\.)(coinmarketcap\.com|geckoterminal\.com|dextools\.io|birdeye\.so|pump\.fun|raydium\.io|jup\.ag|uniswap\.org|pancakeswap\.finance|solscan\.io|etherscan\.io|bscscan\.com|basescan\.org|arbiscan\.io|polygonscan\.com|forms\.gle|dex\.guru|gmgn\.ai|four\.meme|(letsbonk|bonk)\.fun|solana\.fm|tronscan\.(org|io)|magiceden\.io)$/i;
 const SHARED_DOCS = /^(docs|drive)\.google\.com$/i;
 
 /** The project's own site out of what it lists, if any: socials and data pages aren't one. */
@@ -179,7 +179,12 @@ export const hostOf = (u: string | null | undefined) => { try { return new URL(u
 // hosts that hand out subdomains to anyone: x.vercel.app is as old as its owner's deploy, not as vercel.app (from #429)
 const SHARED_HOST = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com",
   "herokuapp.com", "onrender.com", "railway.app", "fly.dev", "glitch.me", "surge.sh", "replit.app", "notion.site", "carrd.co", "webflow.io", "framer.website",
-  "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io"]);
+  "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io",
+  // more site builders and app hosts (from #781, #820)
+  "framer.app", "deno.dev", "codeberg.page", "typedream.app", "softr.app", "w3spaces.com", "mystrikingly.com", "jimdosite.com", "webnode.page",
+  "myshopify.com", "appspot.com", "azurewebsites.net", "godaddysites.com", "amplifyapp.com", "hashnode.dev", "streamlit.app", "hf.space", "mintlify.app", "on-fleek.app",
+  // IPFS / Arweave / ENS gateways: the gateway's age, not the project's (from #758)
+  "ipfs.io", "dweb.link", "cf-ipfs.com", "cloudflare-ipfs.com", "nftstorage.link", "w3s.link", "mypinata.cloud", "pinata.cloud", "arweave.net", "eth.link", "eth.limo", "infura.io", "filebase.io"]);
 
 const TWO_PART_SUFFIX = /^(co|com|org|net|gov|edu|ac|ne|or)\.(uk|jp|au|nz|br|in|za|kr|tr|il|id|th|sg|my|mx|ar|cn|hk|tw)$/;
 
