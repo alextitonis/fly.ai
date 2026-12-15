@@ -67,7 +67,16 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
       for (const t of f.trades) if (t.at > since && (t.usd ?? 0) >= opts.minUsd) fresh.push({ fly: f.id, t });
     }
     lastAt[f.id] = Math.max(since ?? 0, ...f.trades.map((t) => t.at));
-    if (f.trades.length) lastKeys[f.id] = f.trades.filter((t) => t.at === lastAt[f.id]).map(tradeKey);
+    const batch = f.trades.filter((t) => t.at === lastAt[f.id]).map(tradeKey);
+    if (since == null || lastAt[f.id] > since) lastKeys[f.id] = batch;
+    else if (batch.length) {
+      // a poll cut short may show only part of the batch at lastAt (or only older trades, batch empty):
+      // keep the keys already told there, plus any new one, or the rest is told again when it shows
+      // up — as moneyMoves keeps its keys (#423, #447)
+      const kept = [...(lastKeys[f.id] ?? batch)];
+      for (const k of batch) if (batch.filter((x) => x === k).length > kept.filter((x) => x === k).length) kept.push(k);
+      lastKeys[f.id] = kept;
+    }
   }
   fresh.sort((a, b) => a.t.at - b.t.at);
 
