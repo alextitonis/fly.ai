@@ -149,11 +149,17 @@ export async function promoOf(chain: string, ca: string): Promise<Promo> {
 
 const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;
 
+// Data pages, launchpads, swap pages and explorers a token lists beside its own links: the page is about
+// the token, it is not the project's site, so its domain's age (CoinMarketCap's, an explorer's) must not
+// read as the project's track record, and Fly Scan must not scan it as the project's site.
+const THIRD_PARTY = /(^|\.)(coinmarketcap\.com|geckoterminal\.com|dextools\.io|birdeye\.so|pump\.fun|raydium\.io|jup\.ag|uniswap\.org|pancakeswap\.finance|solscan\.io|etherscan\.io|bscscan\.com|basescan\.org|arbiscan\.io|polygonscan\.com|forms\.gle)$/i;
+const SHARED_DOCS = /^(docs|drive)\.google\.com$/i;
+
 /** The project's own site out of what it lists, if any: socials and data pages aren't one. */
 export function websiteOf(urls: (string | null | undefined)[]): string | null {
   for (const u of urls) {
     const host = hostOf(u);
-    if (host && !SOCIAL.test(host)) return u!;
+    if (host && !SOCIAL.test(host) && !THIRD_PARTY.test(host) && !SHARED_DOCS.test(host)) return u!;
   }
   return null;
 }
