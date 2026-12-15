@@ -56,9 +56,10 @@ export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", 
   // chain and token name the trade together or not at all: a 10-field line with an empty half names no token
   // to bundlecheck's involves (its token test fails), yet still takes the stricter 10-field path, so a wallet
   // that only appears in the token's Transfer topics would read as not involved. Refuse the half-named line.
+  // Both halves empty (or null) count as neither: the 8-field line, never a 10-field line naming no token.
   if ((chain == null || chain === "") !== (token == null || token === "")) throw new Error("chain and token name a trade together: pass both or neither");
   const tok = token != null && /^0x[0-9a-fA-F]{40}$/.test(String(token)) ? String(token).toLowerCase() : token;
-  const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain !== undefined ? [chain, tok] : [])]
+  const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain != null && chain !== "" ? [chain, tok] : [])]
     .map((f) => (f === null || f === undefined ? "" : String(f)));
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
   return fields.join("|");

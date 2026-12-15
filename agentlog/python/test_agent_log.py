@@ -163,6 +163,7 @@ def test_ten_field_lines_and_signed_sets():
             assert False
         except ValueError:
             pass
+    assert len(trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x", chain="", token="").split("|")) == 8
     assert not verify_day({**s2, "signed_wallets": ["0x" + "44" * 20]}, 7, k["publicKey"])
     assert verify_day({**s2, "signed_wallets": s2["wallets"]}, 7, k["publicKey"])
 

@@ -81,6 +81,7 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a chain without its token is refused", threwHalf);
   let threwHalf2 = false; try { tradeLine({ time: "2026-12-03T04:00:00.000Z", symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10, tx: "0x" + "cd".repeat(32), tag: "x", token: "0x" + "AB".repeat(20) }); } catch { threwHalf2 = true; }
   check("a token without its chain is refused", threwHalf2);
+  check("both halves empty emit the 8-field line, not a 10-field line naming no token", tradeLine({ time: "2026-12-03T04:00:00.000Z", symbol: "NVDA", side: "buy", qty: 1, usd: 10, price: 10, tx: "0x" + "cd".repeat(32), tag: "x", chain: "", token: "" }).split("|").length === 8);
   check("a day whose wallets and signed_wallets disagree fails", !verifyDay({ ...s2, signed_wallets: ["0x" + "44".repeat(20)] }, 7, k.publicKey));
   check("a day carrying the same set under both names verifies", verifyDay({ ...s2, signed_wallets: s2.wallets }, 7, k.publicKey));
 }

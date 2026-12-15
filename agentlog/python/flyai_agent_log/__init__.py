@@ -133,11 +133,12 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
     # chain and token name the trade together or not at all: a 10-field line with an empty half names no token
     # to bundlecheck's involves (its token test fails), yet still takes the stricter 10-field path, so a wallet
     # that only appears in the token's Transfer topics would read as not involved. Refuse the half-named line.
+    # Both halves empty (or None) count as neither: the 8-field line, never a 10-field line naming no token.
     if (chain is None or chain == "") != (token is None or token == ""):
         raise ValueError("chain and token name a trade together: pass both or neither")
     tok = token.lower() if isinstance(token, str) and re.fullmatch(r"0x[0-9a-fA-F]{40}", token) else token
     fields = [t, symbol, side, _field(qty), _field(usd), _field(price), _field(tx), _field(tag)]
-    if chain is not None:
+    if chain is not None and chain != "":
         fields += [str(chain), str(tok)]
     for f in fields:
         if re.search(r"[|\r\n]", str(f)):
