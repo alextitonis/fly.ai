@@ -33,7 +33,7 @@ async function rpc(method, params) {
   return d.result;
 }
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const num = (x, d = 2) => Number(x).toLocaleString(locale(), { maximumFractionDigits: d });
+const num = (x, d = 2) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? Number(x).toLocaleString(locale(), { maximumFractionDigits: d }) : "—");
 const msg = (text, kind = "") => { $("lc-msg").textContent = text || ""; $("lc-msg").className = `dex-msg${kind ? ` ${kind}` : ""}`; };
 const carry = LOCAL && PARAMS.get("api") ? `&api=${encodeURIComponent(PARAMS.get("api"))}${PARAMS.get("rpc") ? `&rpc=${encodeURIComponent(PARAMS.get("rpc"))}` : ""}` : "";
 const tokenLink = (token) => `dex?t=${token}${carry}`;
