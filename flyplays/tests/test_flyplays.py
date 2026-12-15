@@ -26,6 +26,16 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_a_thing_behind_the_fly_drives_no_eye():
+    fly = Fly(device="cpu")
+    fly.inputs([Thing(bearing=np.pi, kind="target")])            # straight behind: the blind spot
+    assert fly.drive["chaseL"] == 0 and fly.drive["chaseR"] == 0
+    fly.inputs([Thing(bearing=-np.pi, size=0.5, key=1)])
+    assert not any(fly.drive.values())
+    fly.inputs([Thing(bearing=np.radians(165), kind="target")])  # the edge of sight is still seen
+    assert fly.drive["chaseR"] > 0
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
