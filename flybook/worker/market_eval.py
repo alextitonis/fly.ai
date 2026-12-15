@@ -43,6 +43,33 @@ from actions import ActionReader
 from episode import Episodes
 from settings import clean
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 COHORTS = {
     "frozen": {"dopamine": False, "memory": False, "tubes": False},
     "dopamine": {"dopamine": True, "memory": False, "tubes": False},
@@ -66,18 +93,18 @@ def save(path: Path, data: dict) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("flies_json", help="JSON list of flies (their senses, temperament and dials are used)")
-    p.add_argument("--paths", type=int, default=3)
-    p.add_argument("--rounds", type=int, default=40)
-    p.add_argument("--flies", type=int, default=12)
-    p.add_argument("--out", default="market_eval.json")
-    p.add_argument("--path-seed", type=int, default=777, help="seed base for price paths and brain seeds")
-    p.add_argument("--save-every", type=int, default=5, help="rounds between checkpoints")
+    p.add_argument("--paths", type=int, default=3, action=_SingleValueAction)
+    p.add_argument("--rounds", type=int, default=40, action=_SingleValueAction)
+    p.add_argument("--flies", type=int, default=12, action=_SingleValueAction)
+    p.add_argument("--out", default="market_eval.json", action=_SingleValueAction)
+    p.add_argument("--path-seed", type=int, default=777, help="seed base for price paths and brain seeds", action=_SingleValueAction)
+    p.add_argument("--save-every", type=int, default=5, help="rounds between checkpoints", action=_SingleValueAction)
     p.add_argument("--resume", action="store_true", help="continue from OUT.checkpoint.json")
-    p.add_argument("--stop-after", type=int, default=0, help="pause as if Ctrl+C after this many rounds (tests resume)")
-    p.add_argument("--prices-json", help="optional chronological JSON export of recorded bars ({prices: {symbol: USD price}}); runs one real-price replay path")
-    p.add_argument("--max-bars", type=int, default=200, help="keep only the newest N bars in a recorded-price replay (default 200)")
+    p.add_argument("--stop-after", type=int, default=0, help="pause as if Ctrl+C after this many rounds (tests resume)", action=_SingleValueAction)
+    p.add_argument("--prices-json", help="optional chronological JSON export of recorded bars ({prices: {symbol: USD price}}); runs one real-price replay path", action=_SingleValueAction)
+    p.add_argument("--max-bars", type=int, default=200, help="keep only the newest N bars in a recorded-price replay (default 200)", action=_SingleValueAction)
     p.add_argument("--cohorts", default="frozen,dopamine,memory,tubes,all",
-                   help="comma-separated cohorts to run; use frozen,all for the direct learning comparison")
+                   help="comma-separated cohorts to run; use frozen,all for the direct learning comparison", action=_SingleValueAction)
     args = p.parse_args()
     rounds_this_run = 0
 
