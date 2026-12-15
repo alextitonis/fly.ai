@@ -168,10 +168,10 @@
       const to = t.to.toLowerCase(), sel = t.data.slice(0, 10).toLowerCase(), val = BigInt(t.value || 0);
       if (val > (plan.sym === "ETH" ? plan.amount : 0n)) throw new Error("it would send more coin than you pay");
       if (sel === "0x095ea7b3") {
-        if (to !== T[plan.sym].toLowerCase() || "0x" + t.data.slice(34, 74) !== PERMIT2.toLowerCase() ||
+        if (to !== T[plan.sym].toLowerCase() || ("0x" + t.data.slice(34, 74)).toLowerCase() !== PERMIT2.toLowerCase() ||
             BigInt("0x" + t.data.slice(74, 138)) > plan.amount) throw new Error("an unexpected approve");
       } else if (sel === "0x87517c45") {
-        if (to !== PERMIT2.toLowerCase() || "0x" + t.data.slice(98, 138) !== UR.toLowerCase() ||
+        if (to !== PERMIT2.toLowerCase() || ("0x" + t.data.slice(98, 138)).toLowerCase() !== UR.toLowerCase() ||
             BigInt("0x" + t.data.slice(138, 202)) > plan.amount) throw new Error("an unexpected Permit2 approval");
       } else if (!(to === UR.toLowerCase() && sel === "0x3593564c")) {
         throw new Error("a call to " + to + ", not the Universal Router");
