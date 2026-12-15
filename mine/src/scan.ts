@@ -68,11 +68,12 @@ export function nftFlags(auto: any, manual: any): NftFlag[] {
   const out = new Map<string, NftFlag>();
   const add = (f: any, source: "radar" | "team") => {
     if (!f || typeof f.slug !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(f.slug)) return;
-    const old = out.get(f.slug);
+    const slug = f.slug.toLowerCase();   // OpenSea slugs are lowercase: "BrilhanteArt" written up by the team is the radar's "brilhanteart"
+    const old = out.get(slug);
     const at = Number(f.at) || 0;
-    out.set(f.slug, {
-      slug: f.slug, name: String(f.name ?? f.slug).slice(0, 80), chain: String(f.chain ?? "").slice(0, 24),
-      url: `https://opensea.io/collection/${f.slug}`, contract: typeof f.contract === "string" ? f.contract : null,
+    out.set(slug, {
+      slug, name: String(f.name ?? slug).slice(0, 80), chain: String(f.chain ?? "").slice(0, 24),
+      url: `https://opensea.io/collection/${slug}`, contract: typeof f.contract === "string" ? f.contract : null,
       why: String(f.why ?? "").slice(0, 600), minted: f.minted == null ? null : Number(f.minted),
       at: old ? Math.min(old.at || at, at || old.at) : at, source,
     });
