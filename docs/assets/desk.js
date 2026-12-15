@@ -1150,7 +1150,7 @@
     $("k-paid-sub").textContent = paid.length ? t("fd.weeks", { n: paid.length }) : "";
     const p = b.payout;
     if (!p || !p.settles_at) { $("k-next").textContent = "—"; $("k-next-sub").textContent = ""; return; }
-    const left = Math.max(0, p.settles_at * 1000 - Date.now()), d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24;
+    const left = Math.max(0, p.settles_at * 1000 - Date.now()), totalH = Math.ceil(left / 3_600_000), d = Math.floor(totalH / 24), h = totalH % 24;
     $("k-next").textContent = d ? `${d}d ${h}h` : `${h}h`;
     $("k-next-sub").innerHTML = p.holders_usd > 0
       ? esc(t("fd.onTrack", { usd: usd(p.holders_usd, 0) })) : esc(t("fd.belowHigh"));
