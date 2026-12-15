@@ -40,7 +40,7 @@ export async function toDesk(source: "ask" | "scout", f: Facts, g: Grade, waitMs
 export function deskLine(d: DeskView | null): string | null {
   if (!d) return null;
   const out: string[] = [];
-  if (d.meme) out.push(d.meme.ok === false ? `Its meme gate would refuse it: ${d.meme.why.replace(/^meme gate: /, "")}`
+  if (d.meme) out.push(d.meme.ok === false ? (d.meme.why ? `Its meme gate would refuse it: ${String(d.meme.why).replace(/^meme gate: /, "")}` : "Its meme gate would refuse it")
     : d.meme.ok ? "Passes its meme gate (creator, early buyers, socials, the sell path)" : "Its meme gate is still checking it");
   if (d.scan?.verdict) out.push(d.scan.verdict === "danger" ? `Fly Scan: DANGER, ${d.scan.why ?? "see the scan"}`
     : d.scan.high.length ? `Fly Scan: ${d.scan.high[0]}` : `Fly Scan: ${d.scan.verdict}`);
