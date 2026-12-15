@@ -146,28 +146,31 @@ export function createCoachPass(d: {
     const rec = await receipt(tx);
     if (!rec) throw new HttpError(409, "the payment isn't mined yet: try again in a moment");
     if (rec.status !== "0x1") throw new HttpError(400, "the payment failed on chain");
-    let found: { token: Token; from: string; units: bigint } | null = null;
-    for (const token of Object.keys(TOKENS) as Token[]) {
-      const p = paidIn(rec, TOKENS[token].address, cfg.payTo)[0];
-      if (p) { found = { token, ...p }; break; }
+    const cands = (Object.keys(TOKENS) as Token[]).flatMap((token) =>
+      paidIn(rec, TOKENS[token].address, cfg.payTo).map((p) => ({ token, ...p, amount: Number(p.units) / 10 ** TOKENS[token].decimals })));
+    if (!cands.length) throw new HttpError(400, `no USDG or $FLYAI sent to ${cfg.payTo} in that transaction`);
+    const px = await d.flyaiUsd().catch(() => 0);
+    const base = kind === "pass" ? cfg.passUsd : cfg.topupUsd;
+    const promo = promoOff(cfg, now());
+    const minNeed = Math.round(base * (100 - totalOff(Math.max(0, ...cfg.discounts.map((x) => x.off)), promo))) / 100;
+    const valued = cands.map((c) => ({ ...c, slack: c.token === "USDG" ? 0.01 : cfg.priceSlack,
+      usd: c.token === "USDG" ? c.amount : px > 0 ? c.amount * px : null }));
+    const bestUsd = Math.max(...valued.map((c) => c.usd ?? -1));
+    const priced = await Promise.all(valued.map(async (c) => {
+      const worth = c.usd != null && (c.usd >= minNeed * (1 - c.slack) || c.usd === bestUsd);
+      const stakeOff = worth ? discountFor(cfg, await d.stakeOf(c.from).catch(() => 0)) : 0;
+      const off = totalOff(stakeOff, promo);
+      const need = Math.round(base * (100 - off)) / 100;
+      return { ...c, stakeOff, off, need, ok: worth && c.usd! >= need * (1 - c.slack) };
+    }));
+    const found = priced.find((c) => c.ok);
+    if (!found) {
+      if (priced.some((c) => c.usd == null)) throw new HttpError(503, "no $FLYAI price right now: try again in a moment");
+      const best = priced.reduce((a, b) => (b.usd! > a.usd! ? b : a));
+      throw new HttpError(400, `that paid $${best.usd!.toFixed(2)}; the ${kind === "pass" ? "pass" : "top-up"} is $${best.need.toFixed(2)}`
+        + (best.stakeOff || promo ? ` after ${[best.stakeOff ? `your ${best.stakeOff}% staker discount` : "", promo ? `the ${promo}% ${cfg.promo.name} offer` : ""].filter(Boolean).join(" and ")}` : ""));
     }
-    if (!found) throw new HttpError(400, `no USDG or $FLYAI sent to ${cfg.payTo} in that transaction`);
-    const payer = found.from;
-    const [px, staked] = await Promise.all([d.flyaiUsd().catch(() => 0), d.stakeOf(payer).catch(() => 0)]);
-    const stakeOff = discountFor(cfg, staked), promo = promoOff(cfg, now()), off = totalOff(stakeOff, promo);
-    const need = Math.round((kind === "pass" ? cfg.passUsd : cfg.topupUsd) * (100 - off)) / 100;
-    const amount = Number(found.units) / 10 ** TOKENS[found.token].decimals;
-    let usd: number;
-    if (found.token === "USDG") usd = amount;
-    else {
-      if (!(px > 0)) throw new HttpError(503, "no $FLYAI price right now: try again in a moment");
-      usd = amount * px;
-    }
-    const slack = found.token === "USDG" ? 0.01 : cfg.priceSlack;
-    if (usd < need * (1 - slack)) {
-      throw new HttpError(400, `that paid $${usd.toFixed(2)}; the ${kind === "pass" ? "pass" : "top-up"} is $${need.toFixed(2)}`
-        + (stakeOff || promo ? ` after ${[stakeOff ? `your ${stakeOff}% staker discount` : "", promo ? `the ${promo}% ${cfg.promo.name} offer` : ""].filter(Boolean).join(" and ")}` : ""));
-    }
+    const payer = found.from, amount = found.amount, usd = found.usd!, off = found.off;
     const hours = kind === "pass" ? cfg.passHours : cfg.topupHours;
     await pg.tx(async (q) => {
       const again = await q.one<{ n: number }>("select count(*)::int as n from mine.coach_passes where tx = ?", tx);
