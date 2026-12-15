@@ -691,7 +691,7 @@
     if (!chatJs) {
       chatJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flychat.js?v=20261208a", NAV_SRC).href : "/assets/flychat.js?v=20261208a";
+        tag.src = NAV_SRC ? new URL("flychat.js?v=20261215a", NAV_SRC).href : "/assets/flychat.js?v=20261215a";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);
@@ -1474,7 +1474,12 @@
       // the account's own news and the followed flies' trades, newest first (one row per trade)
       // a note with the same words shows once (the newest), so a note the server sent twice doesn't double up (12-09)
       const key = (f) => (f.kind === "notice" ? `notice:${f.text}:${f.href}` : `${f.kind}:${f.fly}:${f.at}:${f.id || f.symbol}`);
-      const feed = [...new Map([...((v && v.feed) || []), ...followed, ...news].map((f) => [key(f), f])).values()]
+      const byKey = new Map();
+      for (const f of [...((v && v.feed) || []), ...followed, ...news]) {
+        const had = byKey.get(key(f));
+        if (!had || f.at > had.at) byKey.set(key(f), f);
+      }
+      const feed = [...byKey.values()]
         .sort((a, b) => (b.kind === "claim") - (a.kind === "claim") || b.at - a.at).slice(0, 30);   // an open claim stays on top
       let seen = 0;
       try { seen = Number(localStorage.getItem("flyai.notif.seen") || 0); } catch {}
