@@ -74,16 +74,24 @@ export function createLaunchLogo(d: {
     all = recent(all);
     if (mine.length >= LOGOS_PER_WALLET) throw new HttpError(429, "that's a lot of logos today: try again tomorrow");
     if (all.length >= LOGOS_PER_DAY) throw new HttpError(429, "logo uploads are busy: try again later");
-    const bytes = await body(req);
-    const kind = imageKind(bytes);
-    if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
-    const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
-      console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
-      throw new HttpError(502, "the upload didn't go through: try again");
-    });
-    byWallet.set(wallet, [...mine, now()]);
-    all.push(now());
-    return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
+    const slot = now();
+    byWallet.set(wallet, [...mine, slot]);
+    all = [...all, slot];
+    try {
+      const bytes = await body(req);
+      const kind = imageKind(bytes);
+      if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
+      const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
+        console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
+        throw new HttpError(502, "the upload didn't go through: try again");
+      });
+      return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
+    } catch (err) {
+      byWallet.set(wallet, (byWallet.get(wallet) ?? []).filter((t) => t !== slot));
+      const at = all.indexOf(slot);
+      if (at >= 0) all = [...all.slice(0, at), ...all.slice(at + 1)];
+      throw err;
+    }
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
