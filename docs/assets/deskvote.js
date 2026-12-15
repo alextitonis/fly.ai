@@ -21,8 +21,8 @@
   }
   const lang = () => (window.flyI18n && window.flyI18n.lang) || "en";
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const usd = (x) => "$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: x >= 100 ? 0 : 2 }).format(x || 0);
-  const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+  const usd = (x) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? "$" + new Intl.NumberFormat(lang(), { maximumFractionDigits: x >= 100 ? 0 : 2 }).format(x) : "—");
+  const short = (a) => (a && a.length > 13 ? a.slice(0, 6) + "…" + a.slice(-4) : a || "");
   const MODES = ["safe", "balanced", "risky"];
 
   let data = null;       // GET /public/votes.json
