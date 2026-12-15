@@ -75,6 +75,33 @@ from .patrol import Lawnmower  # noqa: E402
 from .report import Reporter  # noqa: E402
 from .steer import PlainSteer  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = Path(__file__).resolve().parents[1] / "runs" / "autonomy" / "px4"
 
 
@@ -162,19 +189,19 @@ def main() -> None:
         score(int(sys.argv[sys.argv.index("--test") + 1]))
         return
     ap = argparse.ArgumentParser()
-    ap.add_argument("--address", required=True, help="pymavlink address, e.g. udpout:172.x.x.x:14580")
-    ap.add_argument("--minutes", type=float, default=10.0)
-    ap.add_argument("--size", type=float, default=20.0)
-    ap.add_argument("--fence", type=float, default=5.0)
-    ap.add_argument("--height", type=float, default=6.5)
-    ap.add_argument("--speed", type=float, default=1.2)
-    ap.add_argument("--flight-time", type=float, default=180.0)
-    ap.add_argument("--touch-dist", type=float, default=0.3)
-    ap.add_argument("--centred", type=float, default=0.6, help="m: Lander.centred (half of it below 1.2 m)")
-    ap.add_argument("--lander-gain", type=float, default=0.8, help="Lander.gain: forward m/s per m off the pad")
-    ap.add_argument("--face", type=float, default=1.0, help="Lander.face: turn to face the pad before closing in (12-10)")
+    ap.add_argument("--address", required=True, help="pymavlink address, e.g. udpout:172.x.x.x:14580", action=_SingleValueAction)
+    ap.add_argument("--minutes", type=float, default=10.0, action=_SingleValueAction)
+    ap.add_argument("--size", type=float, default=20.0, action=_SingleValueAction)
+    ap.add_argument("--fence", type=float, default=5.0, action=_SingleValueAction)
+    ap.add_argument("--height", type=float, default=6.5, action=_SingleValueAction)
+    ap.add_argument("--speed", type=float, default=1.2, action=_SingleValueAction)
+    ap.add_argument("--flight-time", type=float, default=180.0, action=_SingleValueAction)
+    ap.add_argument("--touch-dist", type=float, default=0.3, action=_SingleValueAction)
+    ap.add_argument("--centred", type=float, default=0.6, help="m: Lander.centred (half of it below 1.2 m)", action=_SingleValueAction)
+    ap.add_argument("--lander-gain", type=float, default=0.8, help="Lander.gain: forward m/s per m off the pad", action=_SingleValueAction)
+    ap.add_argument("--face", type=float, default=1.0, help="Lander.face: turn to face the pad before closing in (12-10)", action=_SingleValueAction)
     ap.add_argument("--lateral", action="store_true", help="Lander slides onto the pad sideways, no turning (12-10)")
-    ap.add_argument("--name")
+    ap.add_argument("--name", action=_SingleValueAction)
     a = ap.parse_args()
     out = run(a)
     print(json.dumps({k: v for k, v in out.items() if k not in ("events", "px4_text")}, indent=1))
