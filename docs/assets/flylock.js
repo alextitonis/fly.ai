@@ -37,8 +37,10 @@
     } catch { return Math.round(n).toLocaleString(); }
   };
   const when = (sec) => {
-    try { return new Intl.DateTimeFormat(lang(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(sec * 1000)); }
-    catch { return new Date(sec * 1000).toLocaleString(); }
+    const d = new Date(sec * 1000);
+    if (isNaN(d)) return "—";
+    try { return new Intl.DateTimeFormat(lang(), { dateStyle: "medium", timeStyle: "short" }).format(d); }
+    catch { return d.toLocaleString(); }
   };
 
   const word = (v) => (typeof v === "string" ? v.replace(/^0x/, "").toLowerCase().padStart(64, "0") : v.toString(16).padStart(64, "0"));
