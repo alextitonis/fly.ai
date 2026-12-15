@@ -29,7 +29,7 @@ async function call(path, body) {
   return j;
 }
 const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
-const day = (v) => new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+const day = (v) => { const d = new Date(v); return isNaN(d) ? "—" : d.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }); };
 const LANGS = ["zh", "ko", "tr", "es", "en", "other"];
 
 async function people() {
@@ -37,7 +37,7 @@ async function people() {
     const d = await call("/api/ambassadors");
     if (!d.ambassadors?.length) return;
     $("amb-list").replaceChildren(el("ul", { class: "amb-people" }, ...d.ambassadors.map((a) => el("li", null,
-      el("a", { href: "#", "data-fly-profile": a.wallet, title: a.wallet }, a.name || (a.x ? `@${a.x}` : short(a.wallet))),
+      el("a", { href: "#", "data-fly-profile": a.wallet, title: a.wallet }, a.name || (a.x ? `@${String(a.x).replace(/^@+/, "")}` : short(a.wallet))),
       a.lang ? el("span", { class: "tag" }, t(`ambassadors.apply.langs.${a.lang}`)) : null,
       el("small", null, t("ambassadors.list.since", { date: day(a.since) }))))));
   } catch { /* the "none yet" line stays */ }
@@ -48,8 +48,8 @@ function form(me) {
   if (me.ambassador) return $("amb-form").replaceChildren(el("p", { class: "amb-msg" }, t("ambassadors.apply.already")));
   const field = (key, input) => el("label", null, t(`ambassadors.apply.${key}`), input);
   const name = el("input", { maxlength: 60, value: app?.name || "", autocomplete: "nickname" });
-  const x = el("input", { maxlength: 40, value: app?.x ? `@${app.x}` : "", placeholder: "@" });
-  const tg = el("input", { maxlength: 40, value: app?.telegram ? `@${app.telegram}` : "", placeholder: "@" });
+  const x = el("input", { maxlength: 40, value: app?.x ? `@${String(app.x).replace(/^@+/, "")}` : "", placeholder: "@" });
+  const tg = el("input", { maxlength: 40, value: app?.telegram ? `@${String(app.telegram).replace(/^@+/, "")}` : "", placeholder: "@" });
   const lang = el("select", null, ...LANGS.map((l) => el("option", { value: l, selected: (app?.lang || "zh") === l }, t(`ambassadors.apply.langs.${l}`))));
   const community = el("textarea", { maxlength: 400 }); community.value = app?.community || "";
   const why = el("textarea", { maxlength: 800 }); why.value = app?.why || "";
