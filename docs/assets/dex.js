@@ -55,7 +55,7 @@ function price(x) {
   const sub = String(zeros).replace(/\d/g, (c) => "₀₁₂₃₄₅₆₇₈₉"[Number(c)]);
   return zeros >= 3 ? `$0.0${sub}${digits}` : `$${x.toFixed(zeros + 3)}`;
 }
-const change = (x) => (x == null ? "–" : `${x > 0 ? "+" : ""}${num(x, Math.abs(x) >= 100 ? 0 : 1)}%`);
+const change = (x) => { if (x == null) return "–"; const s = num(x, Math.abs(x) >= 100 ? 0 : 1); return Number(s.replace(/[^0-9.]/g, "")) === 0 ? "0%" : `${x > 0 ? "+" : ""}${s}%`; };
 const changeClass = (x) => (x == null || x === 0 ? "" : x > 0 ? "up" : "down");
 const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 function ago(v) {
