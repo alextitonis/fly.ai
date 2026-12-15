@@ -252,14 +252,14 @@ async function loadRecent() {
 }
 
 // NFT drops a new holder can't sell (mine /api/scan/nft-flags, 2026-12-15): the mint radar's finds and the team's
-const CHAIN_NAMES = { robinhood: "Robinhood Chain", base: "Base", bsc: "BNB Chain", arbitrum: "Arbitrum", ethereum: "Ethereum" };
+const NFT_CHAINS = { ...CHAIN_NAMES, ethereum: "Ethereum" };   // (CHAIN_NAMES is the scan form's, above: 12-15's redeclaration broke the page)
 async function loadNft() {
   try {
     const j = await call("/api/scan/nft-flags");
     $("scan-nft").replaceChildren(...(j.flags.length ? j.flags.map((f) => el("li", null,
       el("div", { class: "scan-nft-row" },
         el("a", { href: f.url, target: "_blank", rel: "noopener nofollow" }, f.name),
-        el("small", null, [CHAIN_NAMES[f.chain] || f.chain, f.at ? t("scan.nft.found", { at: when(f.at * 1000) }) : null].filter(Boolean).join(" · ")),
+        el("small", null, [NFT_CHAINS[f.chain] || f.chain, f.at ? t("scan.nft.found", { at: when(f.at * 1000) }) : null].filter(Boolean).join(" · ")),
         el("p", null, f.why || t("scan.nft.noReason"))),
       el("span", { class: "scan-dot danger" }, t("scan.nft.tag")))) : [el("li", { class: "scan-muted" }, t("scan.nft.empty"))]));
   } catch { $("scan-nft").replaceChildren(el("li", { class: "scan-muted" }, "—")); }
