@@ -164,7 +164,14 @@ export function createSlots(d: SlotsDeps) {
    * FlightPass on autopilot); `termsWallet` is the person who accepted the terms (the pass's owner). `maxDay` can
    * only lower the house's daily limit.
    */
-  async function settle(o: { wallet: string; termsWallet: string; commitId: string; clientSeed: string; stake: bigint; maxDay: bigint }) {
+  let settleChain: Promise<unknown> = Promise.resolve();
+  function settle(o: { wallet: string; termsWallet: string; commitId: string; clientSeed: string; stake: bigint; maxDay: bigint }) {
+    const run = settleChain.then(() => settleNow(o), () => settleNow(o));
+    settleChain = run.then(() => undefined, () => undefined);
+    return run;
+  }
+  async function settleNow(o: { wallet: string; termsWallet: string; commitId: string; clientSeed: string; stake: bigint; maxDay: bigint }) {
+    if (await paused()) throw new HttpError(503, "slots are paused for now; try again later");
     const { wallet, clientSeed, stake } = o;
     const maxDay = o.maxDay < CFG.maxDay ? o.maxDay : CFG.maxDay;
     const c = await pg.one<{ id: string; wallet: string; server_seed: string; hash: string; created_at: number; used: number }>(
