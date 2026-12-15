@@ -33,6 +33,33 @@ from urllib.parse import quote
 
 import requests
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 MINE_URL = os.environ.get("MINE_URL", "https://flyai-mine.fly.dev").rstrip("/")
 WORKER_KEY = os.environ.get("FLIGHTPASS_WORKER_KEY", "")
 POKES_DAY = 3          # the "Poke a patch 3 times" mission
@@ -246,7 +273,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--once", action="store_true", help="one pass, then exit")
     ap.add_argument("--loop", action="store_true", help="forever, one pass every --every seconds")
-    ap.add_argument("--every", type=float, default=300.0, help="seconds between passes (pokes are one per pass)")
+    ap.add_argument("--every", type=float, default=300.0, help="seconds between passes (pokes are one per pass)", action=_SingleValueAction)
     ap.add_argument("--dry-run", action="store_true", help="read and print what it would do; write nothing")
     args = ap.parse_args()
     rng, http = random.Random(), requests.Session()
