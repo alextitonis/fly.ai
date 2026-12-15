@@ -175,7 +175,7 @@ export function createPet(d: PetDeps) {
       head: s(body?.head, 160), why: body?.why ? s(body.why, 200) : null, mcap: num(body?.mcap), liq: num(body?.liq), vol24: num(body?.vol24),
       image: /^https:\/\//.test(String(body?.image ?? "")) ? s(body.image, 300) : null };
     if (!c.symbol || !/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(c.ca)) throw new d.HttpError(400, "symbol and ca");
-    const calls = [c, ...(await alphaList()).filter((x) => !(x.ca.toLowerCase() === c.ca.toLowerCase() && x.chain === c.chain))].slice(0, ALPHA_KEEP);
+    const calls = [c, ...(await alphaList()).filter((x) => !(x.ca.toLowerCase() === c.ca.toLowerCase() && x.chain.trim().toLowerCase() === c.chain.trim().toLowerCase()))].slice(0, ALPHA_KEEP);
     await d.pg.run(`insert into mine.vault_public (key, value, updated_at) values ('pet:alpha', ?::text::jsonb, now())
       on conflict (key) do update set value = excluded.value, updated_at = now()`, JSON.stringify({ calls }));
     return { ok: true, n: calls.length };
