@@ -96,7 +96,8 @@ export function normalize(kind: string, raw: string, chain?: string | null): { k
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || /^\d+(\.\d+)+$/.test(host) || host.includes("[")) throw new Error("not a public website address");
   if (/(^|\.)(localhost|local|internal|lan|home|corp|intranet|fly\.dev\.internal)$/.test(host)) throw new Error("not a public website address");
   const path = u.pathname.replace(/\/+$/, "") || "";
-  const target = `${u.protocol}//${host}${path}${u.search}`.slice(0, 400);
+  const target = `${u.protocol}//${host}${path}${u.search}`;
+  if (target.length > 400) throw new Error("that website address is too long to scan");
   return { kind: "site", target, chain: null };
 }
 
