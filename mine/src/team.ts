@@ -45,6 +45,12 @@ export function createTeam(d: {
   async function members(): Promise<Record<string, Member>> {
     return (await pg.one<{ value: Record<string, Member> }>("select value from mine.badge_state where key = ?", MEMBERS_KEY))?.value ?? {};
   }
+  let memberChain: Promise<unknown> = Promise.resolve();
+  function withMembers<T>(fn: () => Promise<T>): Promise<T> {
+    const run = memberChain.then(fn, fn);
+    memberChain = run.then(() => undefined, () => undefined);
+    return run;
+  }
   async function saveMembers(m: Record<string, Member>) {
     await pg.run(`insert into mine.badge_state (key, value) values (?, ?::text::jsonb)
       on conflict (key) do update set value = excluded.value`, MEMBERS_KEY, JSON.stringify(m));
@@ -140,19 +146,23 @@ export function createTeam(d: {
     if (!WALLET.test(wallet)) throw new HttpError(400, "not a wallet address");
     const name = clean(b?.name, 60);
     if (!name) throw new HttpError(400, "add a name");
-    const m = await members();
-    m[wallet] = { name, added_at: m[wallet]?.added_at ?? now() };
-    await saveMembers(m);
-    return { ok: true, members: m };
+    return withMembers(async () => {
+      const m = await members();
+      m[wallet] = { name, added_at: m[wallet]?.added_at ?? now() };
+      await saveMembers(m);
+      return { ok: true, members: m };
+    });
   }
   async function removeMember(req: IncomingMessage) {
     await adminOnly(req);
     const wallet = String((await d.readJson(req))?.wallet ?? "").trim().toLowerCase();
-    const m = await members();
-    if (!m[wallet]) throw new HttpError(404, "not on the list");
-    delete m[wallet];
-    await saveMembers(m);
-    return { ok: true, members: m };
+    return withMembers(async () => {
+      const m = await members();
+      if (!m[wallet]) throw new HttpError(404, "not on the list");
+      delete m[wallet];
+      await saveMembers(m);
+      return { ok: true, members: m };
+    });
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
