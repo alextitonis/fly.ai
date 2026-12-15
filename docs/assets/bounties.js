@@ -119,7 +119,7 @@ function entryForm(b) {
   if (!s) return el("div", null, el("button", { class: "btn red", type: "button", on: { click: signIn } }, t("bounties.form.sign_in")));
   const stage = final ? "final" : b.kind === "apply" ? "apply" : "entry";
   const had = me?.entries.find((e) => e.bounty_id === b.id && e.stage === stage);
-  const handle = had?.x_handle || me?.entries[0]?.x_handle || "";
+  const handle = (had?.x_handle || me?.entries[0]?.x_handle || "").replace(/^@+/, "");
   const msg = el("p", { class: "msg" });
   const f = el("form", { class: "bform" },
     el("label", null, t("bounties.form.handle"), el("input", { name: "x_handle", placeholder: "@you", value: handle ? "@" + handle : "", required: true, maxlength: "16" })),
@@ -169,7 +169,7 @@ function renderList() {
         picked ? el("p", { class: "msg" }, t("bounties.card.building", { handle: picked.x_handle })) : null,
         winners.length ? el("div", null, el("h4", { style: "margin: 0 0 8px" }, t("bounties.card.winners_title")),
           el("ul", { class: "winners" }, ...winners.map((w) => el("li", null,
-            el("a", { href: `https://x.com/${w.x_handle}`, target: "_blank", rel: "noopener" }, `@${w.x_handle}`), " ",
+            el("a", { href: `https://x.com/${String(w.x_handle).replace(/^@+/, "")}`, target: "_blank", rel: "noopener" }, `@${String(w.x_handle).replace(/^@+/, "")}`), " ",
             w.link ? el("a", { href: w.link, target: "_blank", rel: "noopener nofollow" }, t("bounties.card.work")) : null,
             w.reward ? ` · ${w.reward}` : "", w.tx_hash ? [" · ", txLink(w.tx_hash)] : w.status === "approved" ? ` · ${t("bounties.card.payout_coming")}` : "")))) : null,
         entryForm(b)));
@@ -248,7 +248,7 @@ async function loadAdmin() {
         const btn = (label, status) => el("button", { class: "btn sm", type: "button", on: { click: () => review(e.id, { status, reward: reward.value, review_note: note.value }, msg) } }, label);
         return el("div", { class: "adm-entry" },
           el("div", null, el("b", { style: "color: var(--text)" }, `${e.stage} · ${e.status}`), " · ",
-            el("a", { href: `https://x.com/${e.x_handle}`, target: "_blank", rel: "noopener" }, `@${e.x_handle}`), " · ",
+            el("a", { href: `https://x.com/${String(e.x_handle).replace(/^@+/, "")}`, target: "_blank", rel: "noopener" }, `@${String(e.x_handle).replace(/^@+/, "")}`), " · ",
             el("code", null, e.wallet), e.wallet_entries > 3 ? el("span", { class: "flag" }, ` · ${e.wallet_entries} entries from this wallet`) : null),
           el("div", null, el("a", { href: e.link, target: "_blank", rel: "noopener nofollow" }, e.link)),
           e.note ? el("div", { class: "details" }, e.note) : null,
