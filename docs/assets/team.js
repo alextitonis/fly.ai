@@ -29,14 +29,14 @@ async function call(path, body) {
 async function signIn() {
   try { const acct = await import(ACCOUNT_JS); if (await acct.signIn()) location.reload(); } catch (e) { alert(String(e.message || e)); }
 }
-const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
+const short = (w) => (w && w.length > 13 ? `${w.slice(0, 6)}…${w.slice(-4)}` : w || "");
 const ago = (ms) => {
   if (!ms) return "never";
   const m = Math.floor((Date.now() - ms) / 60000);
   return m < 60 ? `${Math.max(1, m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
 };
-const day = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const time = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const day = (ms) => { const d = new Date(ms); return isNaN(d) ? "—" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }); };
+const time = (ms) => { const d = new Date(ms); return isNaN(d) ? "—" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); };
 
 let me = null;
 
