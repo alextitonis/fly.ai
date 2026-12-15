@@ -1592,8 +1592,8 @@
   function feedRow(f, isNew) {
     const a = document.createElement("a");
     const ago = (t) => {
-      const m = Math.max(1, Math.round((Date.now() - t) / 60000));
-      return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+      const m = Math.max(1, Math.floor((Date.now() - t) / 60000));
+      return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
     };
     const flai = (wei) => Math.round(Number(BigInt(wei || "0") / 10n ** 15n) / 1000).toLocaleString();
     let text = "";
