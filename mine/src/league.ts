@@ -135,7 +135,9 @@ export function createLeague(d: {
     if (now() > start + 6 * HOUR) return null;               // too late in the week to call this its start
     const out: Opens = {};
     for (const w of await wallets()) {
-      const p = [...w.curve].sort((a, b) => a.t - b.t).filter((x) => x.t <= start).pop() ?? [...w.curve].sort((a, b) => a.t - b.t).find((x) => x.t >= start);
+      const sorted = [...w.curve].sort((a, b) => a.t - b.t);
+      const before = sorted.filter((x) => x.t <= start).pop();
+      const p = before && before.t >= start - 2 * HOUR ? before : sorted.find((x) => x.t >= start);
       if (p && p.t >= start - 2 * HOUR && p.t <= start + 2 * HOUR) out[w.key] = { profit: p.profit, value: p.value, holder: w.holder };
     }
     await put(key, out);
