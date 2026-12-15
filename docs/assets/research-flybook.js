@@ -74,7 +74,7 @@ if (!window.flyI18n) await new Promise((ok) => { addEventListener("i18n:ready", 
         const food = p.neurons.food_pn !== undefined ? `<span><b>${t("researchFlybook.js.facts.foodRelay")}</b> ${p.neurons.food_pn}</span>` : "";
         return `<article class="post">
           <div class="who">${facet(p.fly)}<div><div class="name">${flies[p.fly].name}</div><div class="meta">${t("researchFlybook.js.postMeta", { t: p.t.toFixed(1), round: p.round + 1 })}</div></div>
-            <div class="conf">${t("researchFlybook.js.confidence")}<br><b>${Math.round(p.confidence * 100)}%</b></div></div>
+            <div class="conf">${t("researchFlybook.js.confidence")}<br><b>${(p.confidence > 0 && p.confidence < 1 ? Math.min(99, Math.max(1, Math.round(p.confidence * 100))) : Math.round(p.confidence * 100))}%</b></div></div>
           <p class="says">${SAYS[p.word] ?? p.word}<small>${t("researchFlybook.js.translatedFrom", { word: ctx(p.word) })}</small></p>
           ${spark(p.envelope)}
           <div class="facts"><span><b>${t("researchFlybook.js.facts.wingMN")}</b> ${p.neurons.wing_mn} sp/s</span><span><b>${t("researchFlybook.js.facts.escape")}</b> ${p.neurons.escape}</span><span><b>${t("researchFlybook.js.facts.songCmd")}</b> ${p.neurons.song_cmd}</span><span><b>${t("researchFlybook.js.facts.courtship")}</b> ${p.neurons.courtship}</span>${food}</div>
