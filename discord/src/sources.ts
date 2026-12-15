@@ -141,10 +141,20 @@ export async function launchesBy(creator: string, skip: string, now = Date.now()
 
 export type Promo = { profile: boolean; boosts: number };
 
-export async function promoOf(chain: string, ca: string): Promise<Promo> {
+/** The boosts still on a token: DexScreener sells packs that run 12 hours (10/30/50) or 24 hours (100/500),
+ * and the orders answer lists every pack ever bought, so summing it reads packs that ran out long ago as
+ * boosts the token still has. Only a pack inside its window counts, which is the number DexScreener shows. */
+export function boostsActive(boosts: { amount?: number; paymentTimestamp?: number }[], now = Date.now()): number {
+  return boosts.reduce((s, b) => {
+    const amount = Number(b.amount ?? 0), at = Number(b.paymentTimestamp ?? 0);
+    return s + (amount > 0 && at > 0 && now - at < (amount >= 100 ? 24 : 12) * 3_600_000 ? amount : 0);
+  }, 0);
+}
+
+export async function promoOf(chain: string, ca: string, now = Date.now()): Promise<Promo> {
   const d = await json(`https://api.dexscreener.com/orders/v1/${chain}/${ca}`);
   return { profile: (d.orders ?? []).some((o: { type?: string; status?: string }) => o.type === "tokenProfile" && o.status === "approved"),
-    boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0) };
+    boosts: boostsActive(d.boosts ?? [], now) };
 }
 
 const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;
