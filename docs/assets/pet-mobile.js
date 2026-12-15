@@ -110,7 +110,7 @@
 
   // ---- the alpha calls
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function money(n) { return n == null ? "" : n >= 1e6 ? "$" + (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? "$" + Math.round(n / 1e3) + "k" : "$" + Math.round(n); }
+  function money(n) { return n == null ? "" : n >= 1e6 ? "$" + (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? "$" + Math.min(999, Math.round(n / 1e3)) + "k" : "$" + Math.round(n); }
   fetch(READ() + "/api/pet/alpha").then(function (r) { return r.json(); }).then(function (j) {
     var calls = (j.calls || []).slice(0, 8);
     $("al-list").innerHTML = calls.length ? calls.map(function (c) {
