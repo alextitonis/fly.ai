@@ -168,9 +168,9 @@ const left = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)); return m 
 let boost = null;
 function drawBoost() {
   const box = $("xp-boost");
-  const b = boost && (boost.live || boost.next);
+  const live = !!(boost?.live && Date.parse(boost.live.to) > Date.now());
+  const b = boost && (live ? boost.live : boost.next && Date.parse(boost.next.to) > Date.now() ? boost.next : null);
   if (!b) { box.hidden = true; return; }
-  const live = !!boost.live && Date.parse(b.to) > Date.now();
   const mult = `${b.mult}x`;
   box.hidden = false;
   box.classList.toggle("live", live);
