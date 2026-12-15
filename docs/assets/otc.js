@@ -223,7 +223,7 @@ function createForm() {
     const pay = payInfo(d.get("pay"));
     const a = Number(String(d.get("flyai")).replace(/,/g, "")), p = Number(String(d.get("price")).replace(/,/g, ""));
     let text = a > 0 && p > 0 ? `${(p / a).toPrecision(3)} ${pay.symbol} per FLYAI` : "";
-    if (text && market && pay.symbol === "USDG") text += ` · market $${market.toPrecision(3)} (${((p / a / market - 1) * 100).toFixed(1)}%)`;
+    if (text && market && pay.symbol === "USDG") { const diff = ((p / a / market - 1) * 100).toFixed(1); text += ` · market $${market.toPrecision(3)} (${diff === "-0.0" ? "0.0" : diff}%)`; }
     $("otc-preview").textContent = text;
   };
   f.addEventListener("input", preview);
