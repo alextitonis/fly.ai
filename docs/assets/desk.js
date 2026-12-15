@@ -401,7 +401,7 @@
   /** Polymarket: the flies' bets on outcomes - a share bought at 44% pays $1 if that outcome happens, $0 if not,
    * and it runs to the result (no reflex sells a bet). Open bets, then the settled ones. */
   function renderBets(k, c, head) {
-    const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
+    const pct = (p) => (p == null ? "—" : `${p >= 1 ? 100 : p > 0 ? Math.min(99, Math.max(1, Math.round(p * 100))) : 0}%`);
     const open = (c.bets || []).map((x) => `<tr><td><span class="swatch" style="background:${flyColor(x.book)}"></span>${esc(bookLabel(x.book))}</td>
       <td class="strong">${tok(x.symbol)}</td><td class="r">${usd(x.stake)}</td><td class="r">${pct(x.odds)}</td>
       <td class="r strong">${usd(x.pays)}</td><td class="r">${pct(x.now)}</td></tr>`).join("");
