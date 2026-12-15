@@ -31,5 +31,5 @@ export const burnCall = (wei: bigint) => `${BURN_SELECTOR}${wei.toString(16).pad
 
 /** One burn pays for one thing (#306): claim `tx` inside the caller's transaction; false = it already paid for something. */
 export async function claimBurn(q: { run: (sql: string, ...args: any[]) => Promise<number> }, tx: string, what: string): Promise<boolean> {
-  return (await q.run("insert into mine.burn_spends (tx, what) values (?, ?) on conflict (tx) do nothing", tx, what)) === 1;
+  return (await q.run("insert into mine.burn_spends (tx, what) values (?, ?) on conflict (tx) do nothing", tx.toLowerCase(), what)) === 1;
 }
