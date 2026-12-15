@@ -38,6 +38,33 @@ from brainview import BrainView  # noqa: E402
 from flybrain import FlyBrain  # noqa: E402
 from flybrain.eyes import FeatureDetectors  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 CRUISE_SPEED = 0.6   # m/s
 WINDOW = 25          # brain steps (0.5 s) for steering
 TURN_GAIN = 0.5      # rad/s per spike of DNa02 left-minus-right in the window
@@ -151,12 +178,14 @@ def hud(frame: np.ndarray, sim: DroneSim, pilot: Pilot, crashes: int, font) -> n
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seconds", type=float, default=30.0)
-    ap.add_argument("--flies", type=int, default=1, help="brains averaged (same wiring, own noise)")
-    ap.add_argument("--device", default="cpu", help="cpu, cuda or auto")
-    ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--out", default=str(HERE / "runs" / "flight.mp4"))
-    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--seconds", type=float, default=30.0, action=_SingleValueAction)
+    ap.add_argument(
+        "--flies", type=int, default=1, help="brains averaged (same wiring, own noise)", action=_SingleValueAction,
+    )
+    ap.add_argument("--device", default="cpu", help="cpu, cuda or auto", action=_SingleValueAction)
+    ap.add_argument("--seed", type=int, default=1, action=_SingleValueAction)
+    ap.add_argument("--out", default=str(HERE / "runs" / "flight.mp4"), action=_SingleValueAction)
+    ap.add_argument("--fps", type=int, default=30, action=_SingleValueAction)
     ap.add_argument("--no-gusts", action="store_true")
     args = ap.parse_args()
 
