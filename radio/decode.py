@@ -10,6 +10,7 @@ read low-confidence, or as a context other than the one actually driving it.
 """
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import json
 import sys
@@ -21,6 +22,33 @@ import numpy as np
 
 from flybrain.reservoir import Readout  # noqa: E402  (path insert must come first)
 from flytalk import BIN_S, CONTEXTS, NAMES, sound_of, speak, windows  # noqa: E402
+
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
 
 CALIBRATION_TRIALS = 8
 
@@ -115,13 +143,11 @@ def caption(readout: Readout, loudness_window: np.ndarray, dt: float) -> tuple[s
 
 
 if __name__ == "__main__":
-    import argparse
-
     from flybrain import FlyBrain
 
     p = argparse.ArgumentParser(description="calibrate + sanity-check the caption readout")
-    p.add_argument("--device", default="auto")
-    p.add_argument("--trials", type=int, default=CALIBRATION_TRIALS)
+    p.add_argument("--device", default="auto", action=_SingleValueAction)
+    p.add_argument("--trials", type=int, default=CALIBRATION_TRIALS, action=_SingleValueAction)
     p.add_argument("--cache", action="store_true",
                    help="also save the result to radio/model/readout.npz, "
                         "so radio/server.py's calibrate_cached() picks it up on the next start "
