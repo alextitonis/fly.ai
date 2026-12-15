@@ -46,7 +46,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/scan.css">
+<link rel="stylesheet" href="assets/scan.css?v=20261215a">
 </head>
 <body>
 
@@ -97,6 +97,12 @@
       </div>
     </div>
 
+    <div class="card pad scan-nft" id="nft">
+      <h3 data-i18n="scan.nft.title">NFT honeypots</h3>
+      <p class="scan-muted" data-i18n="scan.nft.lede">NFT drops a new holder can't sell on OpenSea. The flies test every drop they see by simulating a sale from a fresh wallet; these failed. Often a hidden list can sell while everyone else is stuck, and the bids you see are bait.</p>
+      <ul class="scan-list scan-nft-list" id="scan-nft"><li class="scan-muted">…</li></ul>
+    </div>
+
     <div class="card pad scan-how">
       <h3 data-i18n="scan.how.title">How it works</h3>
       <p data-i18n-html="scan.how.contract"><b>Token contracts.</b> We read the verified source and the chain: who the owner is (a wallet, a multisig, a timelock or nobody), whether the code can be swapped (a proxy), and every power that's left: minting, blacklists, pausing, tax switches, trading switches. We also simulate a buy and a sell to catch honeypots. An AI reads the code and explains each power, and every point it makes is tied to a line of code or a chain fact.</p>
@@ -126,6 +132,6 @@
 <script src="assets/site.js"></script>
 <script src="assets/nav.js?v=20261215c"></script>
 <script type="module" src="assets/i18n/page.js"></script>
-<script type="module" src="assets/scan.js?v=20261102a"></script>
+<script type="module" src="assets/scan.js?v=20261215a"></script>
 </body>
 </html>

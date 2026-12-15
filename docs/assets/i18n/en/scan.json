@@ -121,5 +121,13 @@
     "site": "<b>Websites.</b> We open the site in a sealed browser with a fake wallet that holds no keys, click its connect and claim buttons, and record everything it asks the wallet to sign: approvals, permits, marketplace orders, transfers. We also check public phishing lists, the domain's age and look-alike names.",
     "price": "<b>Price.</b> 0.50 USDG, or $0.30 of $FLYAI, on Robinhood Chain. Holders of 200,000 $FLYAI (held or staked) get one free scan a day. A scan that fails gives your payment back for the next one. Reports are public and shareable, and a token or site scanned in the last 24 hours shows for free.",
     "limits": "<b>Limits.</b> \"No red flags found\" is not a promise of safety. Scam sites can hide from automated browsers, and a team that holds no special powers can still sell its tokens. Never sign something you don't understand."
+  },
+  "nft": {
+    "title": "NFT honeypots",
+    "lede": "NFT drops a new holder can't sell on OpenSea. The flies test every drop they see by simulating a sale from a fresh wallet; these failed. Often a hidden list can sell while everyone else is stuck, and the bids you see are bait.",
+    "found": "found {at}",
+    "noReason": "The contract refuses OpenSea's approval for a new holder.",
+    "tag": "Can't sell",
+    "empty": "None found yet."
   }
 }

@@ -121,5 +121,13 @@
     "site": "<b>Web siteleri.</b> Siteyi anahtarı olmayan sahte bir cüzdanla, kapalı bir tarayıcıda açar, bağlan ve claim düğmelerine basar ve cüzdana imzalatmak istediği her şeyi kaydederiz: onaylar, permit'ler, pazar yeri emirleri, transferler. Herkese açık oltalama listelerini, alan adının yaşını ve taklit isimleri de kontrol ederiz.",
     "price": "<b>Fiyat.</b> Robinhood Chain üzerinde 0,50 USDG ya da $0,30 değerinde $FLYAI. 200.000 $FLYAI tutanlar (cüzdanda ya da stake'te) günde bir ücretsiz tarama alır. Başarısız olan bir tarama ödemeni bir sonraki için geri verir. Raporlar herkese açıktır ve paylaşılabilir; son 24 saatte taranmış bir token ya da site ücretsiz görünür.",
     "limits": "<b>Sınırlar.</b> \"Uyarı işareti yok\" güvenlik sözü değildir. Dolandırıcı siteler otomatik tarayıcılardan saklanabilir ve özel yetkisi olmayan bir ekip yine de tokenlerini satabilir. Anlamadığın hiçbir şeyi imzalama."
+  },
+  "nft": {
+    "title": "NFT bal tuzakları",
+    "lede": "Yeni bir sahibin OpenSea'de satamadığı NFT dropları. Sinekler gördükleri her dropu yeni bir cüzdandan satış simüle ederek test eder; bunlar başarısız oldu. Çoğu zaman gizli bir liste satabilirken diğer herkes takılı kalır ve gördüğün teklifler yemdir.",
+    "found": "bulundu {at}",
+    "noReason": "Kontrat, yeni bir sahip için OpenSea onayını reddediyor.",
+    "tag": "Satılamaz",
+    "empty": "Henüz bulunamadı."
   }
 }
