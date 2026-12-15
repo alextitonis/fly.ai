@@ -426,7 +426,7 @@
   const link = (a, label) => `<a class="mono" href="${EXPLORER}/address/${esc(a)}" target="_blank" rel="noopener">${esc(label || short(a))}</a>`;
   const txLink = (h) => `<a class="mono" href="${EXPLORER}/tx/${esc(h)}" target="_blank" rel="noopener">${esc(h.slice(0, 10))}…</a>`;
   const fmt = (x, d) => (x == null || !Number.isFinite(x) ? "–" : x >= 1e6 ? (x / 1e6).toFixed(2) + "M" : x >= 1e3 ? x.toLocaleString("en-US", { maximumFractionDigits: 0 }) : x.toLocaleString("en-US", { maximumSignificantDigits: d || 4 }));
-  const pct = (x, d) => (x == null || !Number.isFinite(x) ? "–" : (x * 100).toFixed(d == null ? 2 : d) + "%");
+  const pct = (x, d) => (x == null || !Number.isFinite(x) ? "–" : (x !== 0 && Math.abs(x * 100) < 10 ** -(d == null ? 2 : d) ? Math.sign(x) * 10 ** -(d == null ? 2 : d) : x * 100).toFixed(d == null ? 2 : d) + "%");
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
   // ---- words: maker.<key> from assets/i18n/<lang>/maker.json (page.js loads it); the English here is the fallback.
