@@ -89,7 +89,7 @@ export function decodeFeedback(l: { topics: string[]; data: string }) {
   if (v >= 1n << 255n) v -= 1n << 256n;                     // int128, sign-extended into its word
   const dec = Number(word(l.data, 2));
   return { agent: Number(BigInt(l.topics[1])), client: `0x${l.topics[2].slice(-40)}`.toLowerCase(), index: Number(word(l.data, 0)),
-    score: Number(v) / 10 ** Math.min(dec, 18), tag1: stringAt(l.data, 3), tag2: stringAt(l.data, 4), uri: stringAt(l.data, 6) };
+    score: Number(v) / 10 ** dec, tag1: stringAt(l.data, 3), tag2: stringAt(l.data, 4), uri: stringAt(l.data, 6) };
 }
 /** The comment in a feedback's data: URI, made safe to show: plain text, no links, 200 characters. */
 export function commentOf(uri: string): string | null {
