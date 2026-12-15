@@ -76,7 +76,7 @@ export interface OrderSpec { params: { conditions: { name: string; stimuli: any[
 /** rest | early | late, delta and its sd over seeds, for one readout group: spikes per neuron per second. */
 function seedStats(g: Readout, list: Uint16Array[], width: number, binSteps: number): number[] {
   const secs = binSteps * DT_S * g.columns.length;
-  const rate = (u: Uint16Array, bin: number) => { let s = 0; for (const col of g.columns) s += u[bin * width + col]; return s / secs; };
+  const rate = (u: Uint16Array, bin: number) => { let s = 0; for (const col of g.columns) s += u[bin * width + col] ?? 0; return s / secs; };
   const rest = list.map((u) => rate(u, 0)), early = list.map((u) => rate(u, 1)), late = list.map((u) => rate(u, 2));
   const delta = list.map((_, i) => (early[i] + late[i]) / 2 - rest[i]);
   return [list.length, r3(mean(rest)), r3(mean(early)), r3(mean(late)), r3(mean(delta)), r3(sd(delta))];
