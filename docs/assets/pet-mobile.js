@@ -125,7 +125,8 @@
   // notifications open this list (#activity)
   function ago(at) {
     var m = Math.max(1, Math.round((Date.now() - at) / 60000));
-    return m < 60 ? m + "m" : Math.round(m / 60) + "h";
+    var h = Math.floor(m / 60);
+    return m < 60 ? m + "m" : h < 24 ? h + "h" : Math.floor(h / 24) + "d";
   }
   var actFor = null;
   function loadActivity() {
