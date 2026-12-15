@@ -375,7 +375,8 @@ export function createPassFights(d: PassFightsDeps) {
       else state = "waiting";
     }
     // when the next fight's betting hour starts (the pass bets then, if a side is worth it)
-    const nextWindow = openNow.length ? Math.min(...openNow.map((f) => f.closeAt * 1000 - CFG.windowMs)) : null;
+    const upcoming = openNow.map((f) => f.closeAt * 1000 - CFG.windowMs).filter((t) => t > Date.now());
+    const nextWindow = upcoming.length ? Math.min(...upcoming) : null;
     return { state, min: fromWei(CFG.minBet), max: fromWei(CFG.maxBet), open_fights: openNow.length, jev: !!CFG.jevKey,
              window_min: CFG.windowMs / 60_000, min_mult: CFG.minMult, next_window_at: nextWindow, bets: history };
   }
