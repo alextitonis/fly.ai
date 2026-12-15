@@ -58,7 +58,7 @@
 
   function badge(b, holders, total) {
     const p = b.progress;
-    const line = b.state !== "working" || !p ? t(b.state)
+    const line = b.state !== "working" || !p || !(p.need > 0) ? t(b.state)
       : p.referrals !== undefined ? t("progressReferrals", { n: Math.min(p.referrals, p.need), need: p.need })
       : p.payouts !== undefined ? t("progressPayouts", { n: Math.min(p.payouts, p.need), need: p.need })
       : t("progress", { days: Math.min(p.days, p.need), need: p.need });
