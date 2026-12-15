@@ -203,7 +203,7 @@ function factsGrid(j) {
     cell("source", f.source?.verified ? t("scan.facts.verified", { via: f.source.via }) : t("scan.facts.unverified"));
     cell("sell", f.sim?.ran ? (f.sim.blocked ? t("scan.facts.sellBlocked") : t("scan.facts.sellOk")) : t("scan.facts.sellNotRun"));
     const pool = (f.pools || [])[0];
-    if (pool) cell("pool", `$${Math.round(pool.liquidity_usd || 0).toLocaleString(locale())} · ${pool.dex}`);
+    if (pool) cell("pool", `$${pool.liquidity_usd > 0 && pool.liquidity_usd < 1 ? Math.min(0.99, Math.max(0.01, pool.liquidity_usd)).toFixed(2) : Math.round(pool.liquidity_usd || 0).toLocaleString(locale())} · ${pool.dex}`);
   } else {
     cell("domainAge", f.domain_age_days === null || f.domain_age_days === undefined ? t("scan.facts.unknown") : t("scan.facts.days", { n: Math.round(f.domain_age_days) }));
     const lists = Object.entries(f.lists || {}).filter(([k]) => k !== "allowed").map(([k]) => k);
