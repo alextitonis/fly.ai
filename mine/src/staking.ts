@@ -34,11 +34,24 @@ export const LOCKED_OF = selector("lockedOf(address)");
 /** The lock contracts in a `lock` argument: one address or a comma list (FlyLock + the Quantum Vault, server.ts). An
  *  entry may name its read after a "#": "0xVault#maturedOf" reads maturedOf(address) instead of lockedOf(address). */
 export const lockList = (lock: string | null | undefined): string[] =>
-  (lock ? lock.split(",").map((s) => s.trim().split("#")[0]).filter(Boolean) : []);
+  (lock ? [...new Map(lock.split(",").map((s) => s.trim().split("#")[0].trim()).filter(Boolean)
+    .map((a) => [a.toLowerCase(), a] as const)).values()] : []);
 /** lockList with each entry's read: [{ to, sel }]. */
-export const lockReads = (lock: string | null | undefined): { to: string; sel: string }[] =>
-  (lock ? lock.split(",").map((s) => s.trim()).filter(Boolean)
-    .map((s) => { const [to, fn] = s.split("#"); return { to, sel: fn ? selector(`${fn}(address)`) : LOCKED_OF }; }) : []);
+export const lockReads = (lock: string | null | undefined): { to: string; sel: string }[] => {
+  if (!lock) return [];
+  const seen = new Set<string>();
+  const out: { to: string; sel: string }[] = [];
+  for (const s of lock.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const [toRaw, fnRaw] = s.split("#");
+    const to = toRaw.trim();
+    const fn = fnRaw?.trim();
+    const key = `${to.toLowerCase()}#${fn ?? ""}`;
+    if (!to || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ to, sel: fn ? selector(`${fn}(address)`) : LOCKED_OF });
+  }
+  return out;
+};
 
 /** Selectors the /stake page calls through the wallet. */
 export const STAKE_SELECTORS = {
