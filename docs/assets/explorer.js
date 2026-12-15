@@ -22,7 +22,7 @@ const el = (tag, attrs, ...kids) => {
 };
 const short = (h, a = 6, b = 4) => h && h.length > a + b + 3 ? `${h.slice(0, a)}…${b ? h.slice(-b) : ""}` : h || "";
 const link = (href, text, cls) => el("a", { href, target: "_blank", rel: "noopener", class: cls }, text);
-const num = (v, max = 2) => { const n = Number(v); return Number.isFinite(n) ? n.toLocaleString(locale(), { maximumFractionDigits: max }) : v || ""; };
+const num = (v, max = 2) => { const n = Number(v); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? "–" : n.toLocaleString(locale(), { maximumFractionDigits: max }); };
 const when = (iso) => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }); };
 
 function txCell(r) {
