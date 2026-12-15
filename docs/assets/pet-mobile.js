@@ -110,7 +110,7 @@
 
   // ---- the alpha calls
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function money(n) { return n == null ? "" : n >= 1e6 ? "$" + (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? "$" + Math.round(n / 1e3) + "k" : "$" + Math.round(n); }
+  function money(n) { return n == null || n === "" || !Number.isFinite(Number(n)) ? "—" : Number(n) >= 1e6 ? "$" + (Number(n) / 1e6).toFixed(1) + "M" : Number(n) >= 1e3 ? "$" + Math.round(Number(n) / 1e3) + "k" : "$" + Math.round(Number(n)); }
   fetch(READ() + "/api/pet/alpha").then(function (r) { return r.json(); }).then(function (j) {
     var calls = (j.calls || []).slice(0, 8);
     $("al-list").innerHTML = calls.length ? calls.map(function (c) {
@@ -125,7 +125,7 @@
   // notifications open this list (#activity)
   function ago(at) {
     var m = Math.max(1, Math.round((Date.now() - at) / 60000));
-    return m < 60 ? m + "m" : Math.round(m / 60) + "h";
+    return !Number.isFinite(m) ? "—" : m < 60 ? m + "m" : Math.round(m / 60) + "h";
   }
   var actFor = null;
   function loadActivity() {
