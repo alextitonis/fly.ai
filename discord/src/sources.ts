@@ -147,7 +147,11 @@ export async function promoOf(chain: string, ca: string): Promise<Promo> {
     boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0) };
 }
 
-const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;
+// Profile and listing pages on someone else's platform: a social profile, a link-aggregator page, an
+// app-store listing, a shortener redirect. The page may be the project's, but the domain is the
+// platform's, so its age (Facebook's, Apple's, a shortener's) is not the project's track record, and
+// Fly Scan must not scan the platform's page as the project's site.
+const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io|facebook\.com|reddit\.com|twitch\.tv|threads\.(net|com)|bsky\.app|warpcast\.com|farcaster\.xyz|hey\.xyz|discordapp\.com|beacons\.ai|bio\.link|taplink\.cc|allmylinks\.com|campsite\.bio|hoo\.be|solo\.to|linkin\.bio|substack\.com|notion\.(so|site)|apps\.apple\.com|play\.google\.com|sites\.google\.com|bit\.ly|tinyurl\.com|cutt\.ly|rebrand\.ly)$/i;
 
 /** The project's own site out of what it lists, if any: socials and data pages aren't one. */
 export function websiteOf(urls: (string | null | undefined)[]): string | null {
