@@ -28,7 +28,7 @@ async function call(path, body) {
   if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status });
   return j;
 }
-const when = (v) => new Date(v).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (v) => { const d = new Date(v); return isNaN(d) ? "—" : d.toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
 const clueText = (c) => (c && (c[locale()] || c.en)) || "";
 let hunt = null;
 let waitTimer = null;
