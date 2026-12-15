@@ -2856,7 +2856,7 @@ async function signedAction(id: string, action: "fund" | "stop", body: any, req?
   return order(id);
 }
 
-const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+const csvCell = (v: unknown) => (/[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 /**
  * An order's settled jobs with their motor spike counts (never hashes), in settle order after `after`, at most `limit`.
