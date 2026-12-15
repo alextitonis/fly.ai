@@ -47,7 +47,7 @@ const usd = (x) => (x == null ? "–" : `$${Number(x).toLocaleString(locale(), {
 /** A tiny price stays readable: $0.0₅164 is five zeros, then 164. */
 function price(x) {
   if (x == null || !(x > 0)) return "–";
-  if (x >= 0.01) return `$${num(x, x >= 1 ? 2 : 4)}`;
+  if (x >= 0.01) return `$${x < 1 && Number(num(x, 4)) >= 1 ? "0.9999" : num(x, x >= 1 ? 2 : 4)}`;
   let zeros = Math.ceil(-Math.log10(x)) - 1;
   let digits = Math.round(x * 10 ** (zeros + 3));
   if (digits >= 1000) { digits = 100; zeros -= 1; }
