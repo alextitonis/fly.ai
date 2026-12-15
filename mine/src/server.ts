@@ -2337,10 +2337,12 @@ function refill(id: string): void {
     const embed = program && spec.kind === "embed"
       ? { output_bytes: textCount(input) * EMBED_MODELS[spec.program].dim * 4, compare: { ...spec.compare, dim: EMBED_MODELS[spec.program].dim } }
       : {};
+    // a complete answer is exactly one text per prompt; how many goes with the compare rule, like an embed's dim
+    const complete = program && spec.kind === "complete" ? { compare: { ...spec.compare, texts: promptCount(input) } } : {};
     const params = program
       ? JSON.stringify({ kind: spec.kind, order: id, index: cursor, program: spec.program, input,
         timeout_s: spec.timeout_s, redundancy: spec.redundancy, compare: spec.compare, dispatch: spec.dispatch, output_bytes: spec.output_bytes,
-        ...embed, ...(isHouseKind(spec.kind) ? { job: houseJob(spec, cursor) } : {}) })
+        ...embed, ...complete, ...(isHouseKind(spec.kind) ? { job: houseJob(spec, cursor) } : {}) })
       : JSON.stringify(sweep![cursor]);
     if (program && left - BigInt(out + 1) * bid < 0n) break;
     // house programs earn points (o.house_units); paid programs pay their miners from the charge instead
@@ -3140,6 +3142,18 @@ function textCount(hash: string): number {
   return n;
 }
 
+/** How many prompts a complete input holds (checked when it was ordered), remembered by hash. */
+const promptCounts = new Map<string, number>();
+function promptCount(hash: string): number {
+  let n = promptCounts.get(hash);
+  if (n === undefined) {
+    n = completePrompts(readFileSync(blobPath(hash))).length;
+    if (promptCounts.size > 50_000) promptCounts.clear();
+    promptCounts.set(hash, n);
+  }
+  return n;
+}
+
 const uploads = new Map<string, { at: number; bytes: number }[]>();
 /** Whether the request carries the admin token (the house bridges do), without throwing. */
 function isAdmin(req: IncomingMessage): boolean {
@@ -3536,18 +3550,34 @@ function programAnswer(raw: any, params: any): string {
   const bytes = Buffer.from(raw.output, "base64");
   const limit = params.output_bytes ?? MAX_OUTPUT_BYTES;
   if (params.output_bytes ? bytes.length !== limit : bytes.length > limit) throw new HttpError(400, `output must be ${params.output_bytes ? "exactly" : "at most"} ${limit} bytes`);
+  if (params.kind === "complete") {
+    // one text per prompt, as embed answers are exactly one vector per text: a short answer must not settle the job
+    let texts: unknown;
+    try { texts = JSON.parse(bytes.toString("utf8")).texts; } catch { texts = null; }
+    const expected = params.compare?.texts ?? promptCount(params.input);
+    if (!Array.isArray(texts) || texts.length !== expected || texts.some((t) => typeof t !== "string")) {
+      throw new HttpError(400, `a complete answer is {"texts": [...]} with one text per prompt (${expected})`);
+    }
+  }
   const hash = putBlob(bytes);
   if (orderRow(params.order)?.house) db.prepare("update blobs set keep = 1 where hash = ?").run(hash);
   return JSON.stringify({ output: hash, size: bytes.length });
 }
 
 function answersAgree(a: string, b: string, compare: OpenSpec["compare"] | { cosine: number; dim: number }): boolean {
+  if (compare !== "exact" && "prefix" in compare) {
+    // even identical complete answers must carry one text per prompt, so this runs before the a === b shortcut
+    const x = JSON.parse(a);
+    const y = JSON.parse(b);
+    if (!x.output || !y.output) return false;
+    return prefixAgree(readFileSync(blobPath(x.output)), readFileSync(blobPath(y.output)), compare.prefix, compare.share ?? 1,
+      (compare as { texts?: number }).texts);
+  }
   if (a === b) return true;
   if (compare === "exact") return false;
   const x = JSON.parse(a);
   const y = JSON.parse(b);
   if (!x.output || !y.output) return false;
-  if ("prefix" in compare) return prefixAgree(readFileSync(blobPath(x.output)), readFileSync(blobPath(y.output)), compare.prefix, compare.share ?? 1);
   if (x.size !== y.size) return false;
   if ("f64_rel" in compare) return T.scoresAgree(readFileSync(blobPath(x.output)), readFileSync(blobPath(y.output)), compare.f64_rel);
   if ("delta_cosine" in compare) return T.deltaAgree(readFileSync(blobPath(x.output)), readFileSync(blobPath(y.output)), compare.params, compare.delta_cosine);

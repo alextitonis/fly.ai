@@ -316,7 +316,7 @@ export function completePrompts(bytes: Uint8Array): { system?: string; prompt: s
  * Whether two complete answers agree: the same number of texts, and at least `share` of the pairs sharing at least
  * `min` of the longer one's characters as a common start.
  */
-export function prefixAgree(a: Uint8Array, b: Uint8Array, min: number, share = 1): boolean {
+export function prefixAgree(a: Uint8Array, b: Uint8Array, min: number, share = 1, expected?: number): boolean {
   let x: unknown;
   let y: unknown;
   try {
@@ -326,10 +326,12 @@ export function prefixAgree(a: Uint8Array, b: Uint8Array, min: number, share = 1
     return false;
   }
   if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length || !x.length) return false;
+  if (expected !== undefined && x.length !== expected) return false;
   let matched = 0;
   for (let i = 0; i < x.length; i++) {
-    const s = String(x[i]);
-    const t = String(y[i]);
+    if (typeof x[i] !== "string" || typeof y[i] !== "string") return false;
+    const s = x[i] as string;
+    const t = y[i] as string;
     const longer = Math.max(s.length, t.length);
     let k = 0;
     while (k < s.length && k < t.length && s.charCodeAt(k) === t.charCodeAt(k)) k++;
