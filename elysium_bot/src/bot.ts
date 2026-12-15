@@ -238,6 +238,7 @@ export class Bot {
       for (const x of results) {
         if (!x || !this.budgetLeft().ok) continue;
         this.cands.delete(x.c.found.id);
+        if (this.state.open.some((h) => h.route.token.toLowerCase() === x.c.found.route.token.toLowerCase())) continue;
         try {
           await this.enter(x.c, buy, x.trip.got, x.g.taxRatio ?? 1, x.g.why);
         } catch (e: any) {
