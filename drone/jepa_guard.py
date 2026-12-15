@@ -11,12 +11,41 @@ DNpe023 by how close it is. Comparing the two tells whether the JEPA's look ahea
 """
 from __future__ import annotations
 
+import argparse
+
 from collections import deque
 
 import numpy as np
 
 from jepa import CAMS, SAMPLE_S
 from jepa_fit import CLOSE, CMD_SCALE, MODELS, build_model
+
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
 
 HISTORY = 3          # latents of context (0.6 s); with 5 imagined steps that fills the predictor's 8 positions
 AHEAD = 5            # imagined steps of 0.2 s: 1 s
@@ -272,15 +301,15 @@ def main() -> None:
     import json
     ap = argparse.ArgumentParser(description="PLAN.md 9.4: head-on trunk trials in the forest, with or without a guard")
     ap.add_argument("what", choices=("headon", "score"))
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--folder", default="headon_test")
-    ap.add_argument("--first-seed", type=int, default=10011)
-    ap.add_argument("--seeds", type=int, default=8)
-    ap.add_argument("--trials", type=int, default=15)
-    ap.add_argument("--guard", choices=("none", "jepa", "plain"), default="none")
-    ap.add_argument("--model", default="cols")
-    ap.add_argument("--volts", type=float, default=0.8)
-    ap.add_argument("--thr", type=float, default=0.5)
+    ap.add_argument("--seed", type=int, default=0, action=_SingleValueAction)
+    ap.add_argument("--folder", default="headon_test", action=_SingleValueAction)
+    ap.add_argument("--first-seed", type=int, default=10011, action=_SingleValueAction)
+    ap.add_argument("--seeds", type=int, default=8, action=_SingleValueAction)
+    ap.add_argument("--trials", type=int, default=15, action=_SingleValueAction)
+    ap.add_argument("--guard", choices=("none", "jepa", "plain"), default="none", action=_SingleValueAction)
+    ap.add_argument("--model", default="cols", action=_SingleValueAction)
+    ap.add_argument("--volts", type=float, default=0.8, action=_SingleValueAction)
+    ap.add_argument("--thr", type=float, default=0.5, action=_SingleValueAction)
     ap.add_argument("--rewire", action="store_true")
     ap.add_argument("--blind", action="store_true", help="no trunks given to the brain")
     a = ap.parse_args()
