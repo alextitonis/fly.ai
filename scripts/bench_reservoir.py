@@ -77,6 +77,33 @@ from scipy.stats import ttest_rel
 import flybrain
 from flybrain import Blob, Eyes, FlyBrain, Readout, Trace, run
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 SEEDS_DEFAULT = 5
 TRACE_TAU = 0.1
 NETWORKS = ("connectome", "weight-shuffle", "rewired", "erdos-renyi")
@@ -368,9 +395,9 @@ def report_paired(task, left_name, right_name, left, right):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--seeds", type=int, default=SEEDS_DEFAULT, help="reported seeds 0..N-1 per network")
-    ap.add_argument("--digits", type=int, default=600, help="digit images (of 1797) per run")
-    ap.add_argument("--tasks", default="all", help="comma list of: digits,eye-position")
+    ap.add_argument("--seeds", type=int, default=SEEDS_DEFAULT, help="reported seeds 0..N-1 per network", action=_SingleValueAction)
+    ap.add_argument("--digits", type=int, default=600, help="digit images (of 1797) per run", action=_SingleValueAction)
+    ap.add_argument("--tasks", default="all", help="comma list of: digits,eye-position", action=_SingleValueAction)
     args = ap.parse_args()
     seeds = list(range(args.seeds))
     wanted = None if args.tasks == "all" else {t.strip() for t in args.tasks.split(",")}
