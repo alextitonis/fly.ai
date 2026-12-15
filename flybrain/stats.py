@@ -284,6 +284,8 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
         cells = cells.astype(np.int64).ravel()
     if cells.size == 0:
         raise ValueError("cells is empty")
+    if np.any((cells < 0) | (cells >= brain.n)):
+        raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {cells.tolist()}")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
     stim, blank = list(stim), list(blank)
     window = steps * brain.dt
