@@ -199,7 +199,7 @@
       if (S.fly !== fly) return;
       S.act = rows.map((x) => {
         if (x.type === "move") return { at: x.at, act: true, text: `${x.kind === "withdraw" || x.kind === "release" ? "📤" : "💰"} ${t(`act.${x.kind}`, { usd: money(x.usd) })}` };
-        const pnl = x.side !== "buy" && x.pnl_pct != null ? ` · ${x.pnl_pct >= 0 ? "+" : ""}${Number(x.pnl_pct).toFixed(1)}%` : "";
+        const pnl = x.side !== "buy" && x.pnl_pct != null ? ` · ${Number(x.pnl_pct).toFixed(1) === "0.0" || Number(x.pnl_pct).toFixed(1) === "-0.0" ? "0.0" : `${x.pnl_pct >= 0 ? "+" : ""}${Number(x.pnl_pct).toFixed(1)}`}%` : "";
         return { at: x.at, act: true, text: `${x.side === "buy" ? "🟢" : "🔴"} ${t(x.side === "buy" ? "act.buy" : "act.sell", { sym: sym(x.symbol), usd: money(x.usd) })}${pnl}` };
       });
       render();
