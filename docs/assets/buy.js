@@ -386,7 +386,7 @@
     const imp = q.details.totalImpact && Number(q.details.totalImpact.percent);
     $("buy-detail").textContent = t("detail", {
       usd: fmt(Number(out.amountUsd || 0), 2), fee: fmt(fee, 2),
-      impact: imp == null || isNaN(imp) ? "-" : fmt(Math.abs(imp), 2),
+      impact: imp == null || isNaN(imp) ? "-" : fmt(Math.abs(imp) >= 100 ? Math.abs(imp) : Math.abs(imp) > 0 ? Math.min(99.99, Math.max(0.01, Math.abs(imp))) : 0, 2),
     }) + " · " + t(q.gasless ? "routeGasless" : "routeRelay");
     // no gas on the chain paid from, and no gasless way there: say so before the click
     if (q.gasLow) msg(t("gasLow", { chain: CHAIN_NAMES[origin()] || "", coin: Object.keys(ORIGINS[origin()].pay).find(isNative) || "ETH" }), "err", null, GAS_HELP);
