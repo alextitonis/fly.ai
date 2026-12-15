@@ -46,9 +46,11 @@ export function toWei(tokens: string): bigint {
 }
 
 export const fromWei = (wei: bigint): string => {
-  const whole = wei / 10n ** DECIMALS;
-  const frac = (wei % 10n ** DECIMALS).toString().padStart(18, "0").replace(/0+$/, "");
-  return frac ? `${whole}.${frac}` : String(whole);
+  const sign = wei < 0n ? "-" : "";
+  const abs = wei < 0n ? -wei : wei;
+  const whole = abs / 10n ** DECIMALS;
+  const frac = (abs % 10n ** DECIMALS).toString().padStart(18, "0").replace(/0+$/, "");
+  return frac ? `${sign}${whole}.${frac}` : `${sign}${whole}`;
 };
 
 /**
