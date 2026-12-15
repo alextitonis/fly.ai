@@ -37,7 +37,7 @@ export function multicall(rpcUrl: string) {
       const ret = (await call(MULTICALL3, AGGREGATE3 + word(32) + word(part.length) + heads.join("") + bodies.join(""))).slice(2);
       const w = (pos: number) => BigInt(`0x${ret.slice(pos * 2, pos * 2 + 64)}`);
       const base = Number(w(0)) + 32; // the array's content starts after its length word
-      const n = Number(w(Number(w(0))));
+      const n = Math.min(Number(w(Number(w(0)))), part.length);
       for (let k = 0; k < n; k++) {
         const t = base + Number(w(base + k * 32));
         const ok = w(t) !== 0n;
@@ -45,6 +45,7 @@ export function multicall(rpcUrl: string) {
         const len = Number(w(p));
         out.push(ok ? `0x${ret.slice((p + 32) * 2, (p + 32 + len) * 2)}` : null);
       }
+      while (out.length < i + part.length) out.push(null);
     }
     return out;
   }
