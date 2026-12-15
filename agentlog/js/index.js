@@ -122,11 +122,16 @@ export const ANCHORS = {
 export const RPC = "https://rpc.mainnet.chain.robinhood.com";
 
 /** The exact text a Trader Fly's key signs for a day. */
-export const flyMessage = (fly, day, trades, root) => JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: Number(fly), day, trades, root });
+export const flyMessage = (fly, day, trades, root) => {
+  if (!Number.isSafeInteger(Number(fly)) || Number(fly) < 0 || String(fly).trim() === "") throw new Error(`not a fly id: ${fly}`);
+  return JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: Number(fly), day, trades, root });
+};
 
 /** A signed day as fly.ai publishes it: the lines, message, signature, key, validation, proof and Bitcoin stamp. */
 export async function fetchLog({ fly, agent, day, server = SERVER }) {
-  const path = fly != null ? `fly/${Number(fly)}` : `agents/${Number(agent)}`;
+  const id = Number(fly ?? agent);
+  if (!Number.isSafeInteger(id) || id < 0 || String(fly ?? agent).trim() === "") throw new Error(`not a ${fly != null ? "fly" : "agent"} id: ${fly ?? agent}`);
+  const path = fly != null ? `fly/${id}` : `agents/${id}`;
   const res = await fetch(`${server.replace(/\/$/, "")}/api/validate/${path}/days/${dayText(day)}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? `HTTP ${res.status}`), { status: res.status });
