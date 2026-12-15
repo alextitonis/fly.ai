@@ -27,6 +27,7 @@ example of a visual encoder for SSH Fighter.
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from typing import BinaryIO
 
@@ -312,10 +313,37 @@ class Readout:
         out = expit(raw) if self.kind == "logistic" else raw
         return out[0] if single else out
 
-    def save(self, path: str | Path) -> None:
-        np.savez(path, kind=self.kind, mu=self.basis[0], P=self.basis[1], sd=self.basis[2],
-                 w=self.w, b=np.asarray(self.b), cv_score=self.cv_score,
-                 components=self.components if self.components is not None else -1, lam=self.lam)
+    def save(self, path: str | Path | BinaryIO) -> None:
+        fields = dict(kind=self.kind, mu=self.basis[0], P=self.basis[1], sd=self.basis[2],
+                      w=self.w, b=np.asarray(self.b), cv_score=self.cv_score,
+                      components=self.components if self.components is not None else -1,
+                      lam=self.lam)
+        if not isinstance(path, (str, os.PathLike)):
+            np.savez(path, **fields)   # a stream has no previous file to protect
+            return
+        target = Path(path)
+        if not target.name.endswith(".npz"):
+            # np.savez appends .npz to a bare path ("readout" -> "readout.npz",
+            # "readout.v2" -> "readout.v2.npz"); load() looks for that name.
+            target = target.with_name(target.name + ".npz")
+        # Write to a temp file in the same directory and rename over the
+        # target, so a crash or full disk mid-write cannot destroy the last
+        # good readout a caller is overwriting in place (radio/decode.py's
+        # cached caption readout). Passing the open handle keeps np.savez
+        # from appending .npz to the temp name.
+        fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=target.name + ".", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                np.savez(fh, **fields)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, target)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except FileNotFoundError:
+                pass
+            raise
 
     @classmethod
     def load(cls, path: str | os.PathLike | BinaryIO) -> "Readout":

@@ -216,6 +216,35 @@ def test_readout_save_load_round_trip_bytesio():
     assert np.allclose(back.predict(X), r.predict(X))
 
 
+def test_readout_failed_save_keeps_previous_file(tmp_path, monkeypatch):
+    # radio/decode.py overwrites its cached readout in place on recalibration.
+    # save() used to write straight onto that path, so a crash or full disk
+    # mid-write destroyed the last good readout and the next start died in
+    # Readout.load instead of reusing it. A failed save must leave the
+    # previous file byte-for-byte intact (and no temp file behind).
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    path = tmp_path / "readout.npz"
+    r.save(path)
+    before = path.read_bytes()
+
+    def dying_savez(file, **kwargs):
+        if hasattr(file, "write"):
+            file.write(b"partial")
+        else:
+            with open(file, "wb") as fh:
+                fh.write(b"partial")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(np, "savez", dying_savez)
+    with pytest.raises(OSError, match="disk full"):
+        r.save(path)
+    assert path.read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == ["readout.npz"]
+    monkeypatch.undo()
+    assert np.allclose(Readout.load(path).predict(X), r.predict(X))
+
+
 @pytest.mark.parametrize("kind", ["ridge", "logistic"])
 def test_readout_refuses_zero_column_activity(kind):
     with pytest.raises(ValueError, match="no feature columns"):
