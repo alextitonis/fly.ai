@@ -3,6 +3,33 @@
 import argparse, base64, json, mimetypes, os, sys, time, urllib.request, urllib.error
 from pathlib import Path
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 API = "https://openrouter.ai/api/v1"
 KEY = os.environ.get("OPENROUTER_API_KEY")
 
@@ -86,18 +113,18 @@ p = argparse.ArgumentParser()
 sub = p.add_subparsers(dest="cmd", required=True)
 sub.add_parser("list").set_defaults(fn=cmd_list)
 g = sub.add_parser("gen")
-g.add_argument("--model", required=True)
-g.add_argument("--prompt", required=True)
-g.add_argument("--duration", type=int, default=5)
-g.add_argument("--aspect", default="9:16")
-g.add_argument("--resolution", default="480p")
-g.add_argument("--image")
-g.add_argument("--seed", type=int)
+g.add_argument("--model", required=True, action=_SingleValueAction)
+g.add_argument("--prompt", required=True, action=_SingleValueAction)
+g.add_argument("--duration", type=int, default=5, action=_SingleValueAction)
+g.add_argument("--aspect", default="9:16", action=_SingleValueAction)
+g.add_argument("--resolution", default="480p", action=_SingleValueAction)
+g.add_argument("--image", action=_SingleValueAction)
+g.add_argument("--seed", type=int, action=_SingleValueAction)
 g.add_argument("--no-audio", action="store_true")
-g.add_argument("--out", default="videos")
+g.add_argument("--out", default="videos", action=_SingleValueAction)
 g.set_defaults(fn=cmd_gen)
 f = sub.add_parser("fetch")
 f.add_argument("job_id")
-f.add_argument("--out", default="videos")
+f.add_argument("--out", default="videos", action=_SingleValueAction)
 f.set_defaults(fn=cmd_fetch)
 a = p.parse_args(); a.fn(a)
