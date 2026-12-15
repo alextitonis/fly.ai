@@ -38,8 +38,8 @@ let acct = null;
 const loadAcct = () => (acct ? Promise.resolve(acct) : import(ACCOUNT_JS).then((m) => (acct = m)).catch(() => null));
 const word = (v) => (typeof v === "string" ? v.replace(/^0x/, "").toLowerCase().padStart(64, "0") : v.toString(16).padStart(64, "0"));
 const short = (w) => (w && w.length > 14 ? `${w.slice(0, 6)}…${w.slice(-4)}` : w);
-const when = (v) => new Date(v).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const money = (v) => Number(v).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const when = (v) => { const d = new Date(v); return isNaN(d) ? "—" : d.toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+const money = (v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== "" ? Number(v).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—");
 const msg = (text, kind = "") => { $("scan-msg").textContent = text || ""; $("scan-msg").className = `scan-msg${kind ? ` ${kind}` : ""}`; };
 const CHAIN_NAMES = { robinhood: "Robinhood Chain", base: "Base", bsc: "BNB Chain", arbitrum: "Arbitrum" };
 
