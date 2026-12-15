@@ -22,6 +22,33 @@ import numpy as np
 import gestures as g
 from flybrain import FlyBrain
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 TYPES = ["DNg41", "DNb03"]
 OFFSET = -1.78       # Hz: this brain's lean at rest, from the still clips of the gesture run (development data)
 DEAD = 3.0           # Hz: inside this it goes straight
@@ -117,9 +144,9 @@ def clip_test(args) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--clip")
+    ap.add_argument("--clip", action=_SingleValueAction)
     ap.add_argument("--mirror", action="store_true")
-    ap.add_argument("--seed", type=int, default=3031)
+    ap.add_argument("--seed", type=int, default=3031, action=_SingleValueAction)
     a = ap.parse_args()
     (clip_test if a.clip else measure)(a)
 
