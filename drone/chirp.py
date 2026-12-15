@@ -63,6 +63,33 @@ import pilot as pilot_module  # noqa: E402
 from pilot import CAP, ESCAPE_SPIKES, ESCAPE_WINDOW, GROUPS, WINDOW, Pilot  # noqa: E402
 from sim import ARENA, DroneSim  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 OUT = HERE / "runs" / "chirp"
 REACH = 0.5           # m
 TRIAL_S = 20.0
@@ -363,21 +390,25 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     al = sub.add_parser("alert")
-    al.add_argument("--seed", type=int, default=9411)
+    al.add_argument("--seed", type=int, default=9411, action=_SingleValueAction)
     f = sub.add_parser("fly")
-    f.add_argument("--mode", choices=("sound", "silent", "mirror"), default="sound")
-    f.add_argument("--seed", type=int, default=8951)
-    f.add_argument("--trials", type=int, default=15)
+    f.add_argument(
+        "--mode", choices=("sound", "silent", "mirror"), default="sound", action=_SingleValueAction,
+    )
+    f.add_argument("--seed", type=int, default=8951, action=_SingleValueAction)
+    f.add_argument("--trials", type=int, default=15, action=_SingleValueAction)
     f.add_argument("--rewire", action="store_true")
-    f.add_argument("--noise", type=float, default=NOISE)
-    f.add_argument("--speed", type=float, default=SPEED)
-    f.add_argument("--yaw-gain", type=float, default=YAW_GAIN, help="development only")
+    f.add_argument("--noise", type=float, default=NOISE, action=_SingleValueAction)
+    f.add_argument("--speed", type=float, default=SPEED, action=_SingleValueAction)
+    f.add_argument(
+        "--yaw-gain", type=float, default=YAW_GAIN, help="development only", action=_SingleValueAction,
+    )
     f.add_argument("--no-sensory-input", dest="sensory_input", action="store_false", help="the bench's brain: no synapses onto sensory neurons")
     s = sub.add_parser("score")
-    s.add_argument("--folder", default="test")
-    s.add_argument("--first-seed", type=int, default=9001)
+    s.add_argument("--folder", default="test", action=_SingleValueAction)
+    s.add_argument("--first-seed", type=int, default=9001, action=_SingleValueAction)
     c = sub.add_parser("codes")
-    c.add_argument("--seed", type=int, default=9101)
+    c.add_argument("--seed", type=int, default=9101, action=_SingleValueAction)
     a = ap.parse_args()
     if a.what == "fly":
         print(json.dumps(fly(a)))
