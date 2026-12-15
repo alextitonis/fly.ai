@@ -175,4 +175,26 @@ setLang("en");
   assert.equal(moneyMoves(part.last, part.lastKeys, log, true).reactions.length, 0);
 }
 
+// a poll cut short (only older trades, or part of the newest batch) must not forget the keys
+// told at lastAt: when the full log returns, those trades must not be told again
+{
+  const full = [trade(20, "buy"), trade(20, "sell", 4), trade(10, "buy")];
+  let q = readFlies(NO_SEEN, [fly(full, 1)], opts);
+  assert.equal(q.reactions.length, 0);
+  q = readFlies(q.seen, [fly([trade(10, "buy")], 1)], opts);          // only the older trade shows
+  assert.equal(q.reactions.length, 0);
+  q = readFlies(q.seen, [fly(full, 1)], opts);
+  assert.equal(q.reactions.length, 0);
+  q = readFlies(q.seen, [fly([trade(20, "buy")], 1)], opts);          // part of the newest batch
+  assert.equal(q.reactions.length, 0);
+  q = readFlies(q.seen, [fly(full, 1)], opts);
+  assert.equal(q.reactions.length, 0);
+  // a genuinely new trade at the same timestamp after a cut-short poll is still told, once
+  q = readFlies(q.seen, [fly([trade(10, "buy")], 1)], opts);
+  q = readFlies(q.seen, [fly([...full, trade(20, "sell", -4)], 1)], opts);
+  assert.deepEqual(q.reactions.map((x) => x.mood), ["sad"]);
+  q = readFlies(q.seen, [fly([...full, trade(20, "sell", -4)], 1)], opts);
+  assert.equal(q.reactions.length, 0);
+}
+
 console.log("all passed");
