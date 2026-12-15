@@ -826,7 +826,10 @@ export function createArena(d: ArenaDeps) {
     if (inNow.length >= t.max_per_wallet || (inNow.length && !left.length)) return out("entered", { n: inNow.length, seats: t.max_per_wallet });
     if (!left.length) return out("no_flies");
     if (!(await d.termsAccepted(owner))) return out("terms");
-    if (balance < BigInt(t.entry_wei)) return out("low_balance", { need: fromWei(BigInt(t.entry_wei)) });
+    const forever = await foreverOf(left);
+    const paidCounts = left.map((f) => potionList(forever.get(f) ?? [], o.potions).filter((p) => !(forever.get(f) ?? []).includes(p)).length);
+    const need = BigInt(t.entry_wei) + BigInt(t.potion_wei) * BigInt(Math.min(...paidCounts));
+    if (balance < need) return out("low_balance", { need: fromWei(need) });
     return out("waiting", { n: inNow.length, seats: t.max_per_wallet });
   }
 
