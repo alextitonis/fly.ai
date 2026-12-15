@@ -31,6 +31,33 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from sim import DroneSim  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 DECISION_S = 0.2
 GAMMA = 0.97
 HOLD_S = 0.6            # exploration holds a random move this long
@@ -278,25 +305,37 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
-    c.add_argument("--kind", choices=("fly", "raw", "hybrid"), required=True)
-    c.add_argument("--nudge", type=float, default=NUDGE)
-    c.add_argument("--route", choices=("lc10a", "dna02"), default="lc10a")
-    c.add_argument("--minutes", type=float, default=8)
-    c.add_argument("--seed", type=int, default=1)
-    c.add_argument("--out", required=True)
+    c.add_argument(
+        "--kind", choices=("fly", "raw", "hybrid"), required=True, action=_SingleValueAction,
+    )
+    c.add_argument("--nudge", type=float, default=NUDGE, action=_SingleValueAction)
+    c.add_argument(
+        "--route", choices=("lc10a", "dna02"), default="lc10a", action=_SingleValueAction,
+    )
+    c.add_argument("--minutes", type=float, default=8, action=_SingleValueAction)
+    c.add_argument("--seed", type=int, default=1, action=_SingleValueAction)
+    c.add_argument("--out", required=True, action=_SingleValueAction)
     f = sub.add_parser("fit")
-    f.add_argument("--kind", choices=("fly", "raw", "hybrid"), required=True)
-    f.add_argument("--data", nargs="+", required=True)
-    f.add_argument("--epochs", type=int, default=120)
-    f.add_argument("--out", required=True)
+    f.add_argument(
+        "--kind", choices=("fly", "raw", "hybrid"), required=True, action=_SingleValueAction,
+    )
+    f.add_argument("--data", nargs="+", required=True, action=_SingleValueAction)
+    f.add_argument("--epochs", type=int, default=120, action=_SingleValueAction)
+    f.add_argument("--out", required=True, action=_SingleValueAction)
     y = sub.add_parser("fly")
-    y.add_argument("--policy", choices=("fly", "flyplan", "raw", "hybrid"), required=True)
-    y.add_argument("--model")
-    y.add_argument("--nudge", type=float, default=NUDGE)
-    y.add_argument("--route", choices=("lc10a", "dna02"), default="lc10a")
-    y.add_argument("--margin", type=float, default=0.0, help="how much better a move must look than doing nothing")
-    y.add_argument("--seed", type=int, default=301)
-    y.add_argument("--seconds", type=float, default=60)
+    y.add_argument(
+        "--policy", choices=("fly", "flyplan", "raw", "hybrid"), required=True, action=_SingleValueAction,
+    )
+    y.add_argument("--model", action=_SingleValueAction)
+    y.add_argument("--nudge", type=float, default=NUDGE, action=_SingleValueAction)
+    y.add_argument(
+        "--route", choices=("lc10a", "dna02"), default="lc10a", action=_SingleValueAction,
+    )
+    y.add_argument(
+        "--margin", type=float, default=0.0, help="how much better a move must look than doing nothing", action=_SingleValueAction,
+    )
+    y.add_argument("--seed", type=int, default=301, action=_SingleValueAction)
+    y.add_argument("--seconds", type=float, default=60, action=_SingleValueAction)
     args = ap.parse_args()
     {"collect": collect, "fit": fit, "fly": fly}[args.cmd](args)
 
