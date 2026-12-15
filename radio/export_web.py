@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 
 import channels  # noqa: E402
 import decode  # noqa: E402
-from flytalk import CONTEXTS, NAMES, WING_MN, windows  # noqa: E402
+from flytalk import BIN_S, CONTEXTS, NAMES, WING_MN, windows  # noqa: E402
 
 OUT = HERE.parent / "world" / "src" / "radio" / "radio.json"
 
@@ -30,9 +30,17 @@ def main() -> None:
     d = np.load(decode.READOUT_PATH, allow_pickle=False)
     dt = float(meta["fingerprint"]["dt"])
     steps = windows(dt)[1]
+    # The readout is fitted on BIN_S-binned loudness (decode.bin_envelope), so
+    # its feature count is the caption window's bin count, not its step count:
+    # the two only agree at dt == BIN_S. At a finer step (dt=0.002: 500 steps)
+    # a correctly calibrated readout has 50 features, and one with 500 would
+    # not match the binned window the caption decode feeds it.
+    per = max(1, int(round(BIN_S / dt)))
+    bins = (steps - steps % per) // per
     P = d["P"]
-    if P.shape[0] != steps:
-        raise SystemExit(f"readout expects {P.shape[0]} features, the caption window is {steps} steps")
+    if P.shape[0] != bins:
+        raise SystemExit(f"readout expects {P.shape[0]} features, the caption window is "
+                         f"{steps} steps binned into {bins} features")
     channels.assign_columns()
     out = {
         "dt": dt,
