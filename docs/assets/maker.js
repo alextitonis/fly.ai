@@ -902,7 +902,7 @@
     const tot = plan.total == null ? L("ui.p.everything", "everything in the vault")
       : decimalOf(plan.total, plan.side === "buy" ? q.decimals : t.decimals, 6) + " " + (plan.side === "buy" ? q.symbol : t.symbol);
     return [[L("ui.p.side", "Side"), plan.side === "buy" ? L("ui.p.buy", "Buy (accumulate)") : L("ui.p.sell", "Sell (distribute)")], [L("ui.p.total", "Total"), tot],
-      [L("ui.p.duration", "Duration"), L("ui.p.hours", "{n} h", { n: (plan.duration_s / 3600).toFixed(plan.duration_s % 3600 ? 2 : 0) })],
+      [L("ui.p.duration", "Duration"), L("ui.p.hours", "{n} h", { n: (plan.duration_s > 0 && plan.duration_s < 3600 ? Math.min(0.99, plan.duration_s / 3600) : plan.duration_s / 3600).toFixed(plan.duration_s % 3600 ? 2 : 0) })],
       [L("ui.p.every", "A slice every"), L("ui.p.everyV", "{n} min ±20%", { n: Math.round(plan.every_s / 60) })],
       [L("ui.p.limit", "Limit price"), plan.limit_price == null ? L("ui.p.none", "none") : pyFloat(plan.limit_price) + " " + q.symbol],
       [L("ui.p.starts", "Starts"), new Date(Number(plan.start) * 1000).toLocaleString()]];
