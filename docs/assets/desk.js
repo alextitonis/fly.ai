@@ -972,7 +972,7 @@
     loadNames(holders.map((o) => o.holder).filter((h) => h !== "?"));
     const who = (h) => (h === "?" ? "—" : `<span title="${esc(h)}">${esc(names[h] || shortAddr(h))}</span>`);
     // the stake boost (2026-10-14, the user: "show these % in the flydesk dashboard"): x1 = no stake counted this week
-    const boostCell = (b) => (b > 1 ? `<b class="up">×${nf(2).format(b)}</b>` : `<span class="dim">×1</span>`);
+    const boostCell = (b) => (b > 1 ? `<b class="up">×${nf(2).format(Math.max(1.01, b))}</b>` : `<span class="dim">×1</span>`);
     $("pay-holders").innerHTML = `<thead><tr><th>#</th><th>${esc(t("pay.thHolder"))}</th><th class="r">${esc(t("pay.thFlies"))}</th><th class="r">${esc(t("pay.thWeightSum"))}</th><th class="r">${esc(t("pay.thStake"))}</th><th class="r">${esc(t("pay.thShare"))}</th><th class="r">${esc(t("pay.thUsd"))}</th></tr></thead><tbody>` +
       (holders.length ? holders.map((o, i) => `<tr><td>${i + 1}</td><td>${who(o.holder)}</td>` +
         `<td class="r">${o.flies.length}</td><td class="r">×${nf(2).format(o.weight)}</td><td class="r">${boostCell(o.boost)}</td><td class="r">${nf(2).format(o.share)}%</td>` +
