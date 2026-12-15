@@ -55,7 +55,7 @@ if (!window.flyI18n) await new Promise((ok) => { addEventListener("i18n:ready", 
 
     function spark(env) {
       const W = 600, H = 58, pad = 3, n = env.length;
-      const x = (i) => pad + (i / (n - 1)) * (W - 2 * pad);
+      const x = (i) => (n === 1 ? W / 2 : pad + (i / (n - 1)) * (W - 2 * pad));
       const y = (v) => H - pad - (Math.min(v, PEAK) / PEAK) * (H - 2 * pad);
       const pts = env.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
       const top = env.indexOf(Math.max(...env));
