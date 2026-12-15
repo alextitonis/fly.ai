@@ -37,7 +37,7 @@ const el = (tag, attrs, ...kids) => {
   return e;
 };
 const lc = (a) => String(a || "").toLowerCase();
-const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
+const short = (a) => (a && a.length > 13 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "");
 const word = (v) => (typeof v === "string" ? v.replace(/^0x/, "").toLowerCase().padStart(64, "0") : BigInt(v).toString(16).padStart(64, "0"));
 const addr = (w) => "0x" + w.toString(16).padStart(64, "0").slice(24);
 const payInfo = (a) => PAY.find((p) => lc(p.address) === lc(a)) || { address: a, symbol: short(a), decimals: 18 };
@@ -55,7 +55,7 @@ function parseUnits(s, dec) {                  // "1,234.5" -> bigint, or null
   if (f.length > dec) return null;
   return BigInt(w || "0") * 10n ** BigInt(dec) + BigInt((f + "0".repeat(dec)).slice(0, dec) || "0");
 }
-const when = (sec) => new Date(Number(sec) * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (sec) => { const d = new Date(Number(sec) * 1000); return isNaN(d) ? "—" : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
 
 async function call(to, data) {
   const r = await fetch(RPC, { method: "POST", headers: { "Content-Type": "application/json" },
