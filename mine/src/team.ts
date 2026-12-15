@@ -80,7 +80,8 @@ export function createTeam(d: {
       try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { throw new HttpError(400, `not a link: ${s.slice(0, 80)}`); }
       if (u.protocol !== "https:" && u.protocol !== "http:") throw new HttpError(400, `not a link: ${s.slice(0, 80)}`);
       if (!u.hostname.includes(".")) throw new HttpError(400, `not a link: ${s.slice(0, 80)}`);
-      const href = u.href.slice(0, 500);
+      const href = u.href;
+      if (href.length > 500) throw new HttpError(400, `link too long: ${s.slice(0, 80)}`);
       if (!out.includes(href)) out.push(href);
     }
     if (out.length > MAX_LINKS) throw new HttpError(400, `${MAX_LINKS} links at most`);
