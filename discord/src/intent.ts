@@ -23,7 +23,8 @@ export function researchOf(text: string): string | null {
   if (exact) return exact.kind === "x" ? `@${exact.value}` : exact.value;
   const said = legit ? legit[1]! : text;
   if (OURS.test(said)) return null;
-  const name = said.replace(FILLER, " ").replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
+  const stripped = said.replace(FILLER, " ").replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
+  const name = stripped || said.replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
   return name && name.split(" ").length <= 4 ? name : null;
 }
 
