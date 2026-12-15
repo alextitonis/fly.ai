@@ -19,6 +19,9 @@ const small = { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 
 const big = { bounds: { x: 800, y: 0, width: 1920, height: 1080 }, workArea: { x: 800, y: 0, width: 1920, height: 1040 }, scaleFactor: 1 };
 assert.equal(isMaximized({ x: 900, y: 0, width: 800, height: 600 }, [small, big]), false);
 assert.equal(isMaximized({ x: 0, y: 0, width: 800, height: 600 }, [small, big]), true);
+// a work-area-sized window pushed down fills nothing: its top edge is a perch, not a maximized top
+assert.equal(isMaximized({ x: 0, y: 200, width: 1920, height: 1040 }, [plain]), false);
+assert.equal(isMaximized({ x: 0, y: 0, width: 1920, height: 1040 }, [plain]), true);
 
 // the nalaa-tralalaa review on PR #80: xwininfo reports the client box only, so the frame (a 28 px
 // title bar here) is added back before the maximized / DIP checks, like GetWindowRect on Windows
