@@ -35,8 +35,8 @@
       if (s.tickets) lines.push(`<li>${esc(t("tickets", { n: s.tickets }))}</li>`);
     }
     const next = [];
-    if (s.next_tier) next.push(t("nextTier", { usd: usd(s.next_tier.need_usd), pct: s.next_tier.pct }));
-    if (s.next_community) next.push(t("nextCommunity", { n: s.next_community.need, pct: s.next_community.pct }));
+    if (s.next_tier && s.next_tier.need_usd > 0) next.push(t("nextTier", { usd: usd(s.next_tier.need_usd), pct: s.next_tier.pct }));
+    if (s.next_community && s.next_community.need > 0) next.push(t("nextCommunity", { n: s.next_community.need, pct: s.next_community.pct }));
     box.innerHTML = `
       <h3>${esc(s.tier_pct ? t("inTitle") : t("notYetTitle"))}</h3>
       <p class="bw-big"><b>${esc(n0(s.counted_flyai))} $FLYAI</b> <span class="fine">≈ ${esc(usd(s.usd))} · ${esc(t("held"))}</span></p>
