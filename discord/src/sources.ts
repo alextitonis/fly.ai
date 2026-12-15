@@ -143,14 +143,32 @@ export type Promo = { profile: boolean; boosts: number; community: boolean };
 
 /** Paid promotion on DexScreener, and who controls the profile: an approved community takeover hands
  * the token's profile (its links, description and images) from the original team to its holders, so a
- * community-run profile is not the project promoting itself. A takeover sits on an existing paid
- * profile, so profile stays true; what changes is who speaks for the token there. */
+ * community-run profile is not the project promoting itself. A takeover usually sits on an existing
+ * paid profile, but it can be approved with no profile order on file; the renderers below word that
+ * case separately instead of claiming a profile that is not there. */
 export async function promoOf(chain: string, ca: string): Promise<Promo> {
   const d = await json(`https://api.dexscreener.com/orders/v1/${chain}/${ca}`);
   const orders: { type?: string; status?: string }[] = d.orders ?? [];
   const approved = (type: string) => orders.some((o) => o.type === type && o.status === "approved");
   return { profile: approved("tokenProfile"), boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0),
     community: approved("communityTakeover") };
+}
+
+/** The promo's segment in the past-lines list: a takeover on a paid profile is a community-run
+ * profile; a takeover with no profile order is named as a takeover, not as a profile. */
+export function promoSegment(p: Promo): string {
+  if (p.community && p.profile) return "profile (community takeover: run by the token's holders, not its original team)";
+  if (p.community) return "community takeover approved (no paid profile order: the token's holders, not its original team, speak for it)";
+  return p.profile ? "profile" : "";
+}
+
+/** The promo's wording in the deep numbers, kept consistent with the profile yes/no it follows. */
+export function promoDeep(p: Promo): string {
+  const base = `profile ${p.profile ? "yes" : "no"}`;
+  if (!p.community) return base;
+  return p.profile
+    ? `${base} (community takeover approved: the token's holders, not its original team, control the profile and the links it lists)`
+    : `${base} (a community takeover is approved without a paid profile order: the token's holders, not its original team, speak for it, and there is no paid profile for them to control)`;
 }
 
 const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;

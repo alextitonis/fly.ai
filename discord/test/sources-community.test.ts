@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { promoOf } from "../src/sources.ts";
+import { promoDeep, promoOf, promoSegment } from "../src/sources.ts";
 
 const answer = (d: unknown) => {
   globalThis.fetch = (async () => ({ ok: true, status: 200, json: async () => d })) as typeof fetch;
@@ -29,4 +29,21 @@ test("a takeover that was not approved hands over nothing", async () => {
 test("a takeover approved without a profile order still names who controls the profile", async () => {
   answer({ orders: [{ type: "communityTakeover", status: "approved" }], boosts: [] });
   assert.deepEqual(await promoOf("solana", "5dAtf9m4ibT8AExdz3RD1g6wukQz5rPtj9ovFZSzr8kZ"), { profile: false, boosts: 0, community: true });
+});
+
+test("a takeover with no profile order renders as a takeover, not as a profile", () => {
+  const promo = { profile: false, boosts: 0, community: true };
+  assert.equal(promoSegment(promo), "community takeover approved (no paid profile order: the token's holders, not its original team, speak for it)");
+  const deep = promoDeep(promo);
+  assert.ok(deep.startsWith("profile no"), deep);
+  assert.ok(deep.includes("without a paid profile order"), deep);
+  assert.ok(!deep.includes("control the profile"), deep);
+});
+
+test("a takeover on a paid profile still renders as a community-run profile", () => {
+  const promo = { profile: true, boosts: 0, community: true };
+  assert.equal(promoSegment(promo), "profile (community takeover: run by the token's holders, not its original team)");
+  assert.ok(promoDeep(promo).startsWith("profile yes (community takeover approved:"), promoDeep(promo));
+  assert.equal(promoSegment({ profile: true, boosts: 5, community: false }), "profile");
+  assert.equal(promoDeep({ profile: false, boosts: 0, community: false }), "profile no");
 });

@@ -6,6 +6,7 @@ import { deskLine, toDesk, type DeskView } from "../deskfeed.ts";
 import { canRead, chatter, readsBackAt, readsReady, readsSpent, type Chatter } from "../chatter.ts";
 import { before, log, type Row } from "../track.ts";
 import { scan, siteRead, type SiteRead } from "./scan.ts";
+import { promoDeep, promoSegment } from "../sources.ts";
 import type { Command } from "./index.ts";
 
 // !research <name | $TICKER | 0x… | @x | site>, or tagging the bot with "can you check this project X" (src/intent.ts).
@@ -38,7 +39,7 @@ export function pastLines(f: Facts, last?: Row | null, now = Date.now()): string
     const names = l.others.slice(0, 3).map((o) => `$${escapeMarkdown(o.symbol)} (${big(o.liq)})`).join(", ");
     out.push(`Its creator launched ${l.count} other token${l.count > 1 ? "s" : ""}, ${l.dead} now under $1k${names ? `: ${names}` : ""}`);
   } else if (l) out.push("No other launches by its creator on Pons");
-  if (d?.promo?.profile || d?.promo?.boosts || d?.promo?.community) out.push(`Paid DexScreener promotion: ${[d.promo.community ? "profile (community takeover: run by the token's holders, not its original team)" : d.promo.profile ? "profile" : "", d.promo.boosts ? `${d.promo.boosts} boosts` : ""].filter(Boolean).join(", ")}`);
+  if (d?.promo?.profile || d?.promo?.boosts || d?.promo?.community) out.push(`Paid DexScreener promotion: ${[promoSegment(d.promo), d.promo.boosts ? `${d.promo.boosts} boosts` : ""].filter(Boolean).join(", ")}`);
   if (d?.domainDays != null) out.push(`Website domain registered ${when(d.domainDays)}`);
   if (d?.code) out.push(`Code: ${d.code.url}, last pushed ${d.code.pushedDays != null ? when(d.code.pushedDays) : "?"}`);
   if (last) out.push(`We checked this ${when((now - last.at) / 86_400_000)}: it was ${WORDS[last.level as keyof typeof WORDS] ?? last.level}${last.price && f.token?.price ? `, price ${pct(Number(f.token.price) / last.price - 1)} since` : ""}`);
@@ -192,7 +193,7 @@ function deepNumbers(f: Facts): string {
   if (d.history) out.push(`Price history of its busiest pool, the last ${d.history.days} days only: ${Math.round(d.history.fromPeak * 100)}% from that period's high ${d.history.peakDaysAgo} days ago${d.history.change30d != null ? `, ${Math.round(d.history.change30d * 100)}% in 30 days` : ""}. Average daily volume ${Math.round(d.history.vol7)} USD last week${d.history.volBefore != null ? `, ${Math.round(d.history.volBefore)} USD the month before` : ""}.`);
   if (d.info) out.push(`GeckoTerminal: score ${d.info.score != null ? Math.round(d.info.score) : "?"}/100, developer holds ${d.info.devPct ?? "?"}%, top 10 hold ${d.info.top10 ?? "?"}% counting pools and lockers (the wallet figure above leaves those out, so the two differ by design), launchpad ${d.info.launchpad ? (d.info.graduated ? "graduated" : "still on the curve") : "no"}.`);
   if (d.launches) out.push(`Its creator's other launches on Pons (none is neutral, not a missing track record: most creators launch once): ${d.launches.count}, ${d.launches.last7d} in the last week, ${d.launches.dead} now under 1000 USD in pools${d.launches.others.length ? ` (${d.launches.others.map((o) => `${o.symbol}: ${Math.round(o.liq)} USD`).join(", ")})` : ""}.`);
-  if (d.promo) out.push(`Paid DexScreener promotion: profile ${d.promo.profile ? "yes" : "no"}${d.promo.community ? " (community takeover approved: the token's holders, not its original team, control the profile and the links it lists)" : ""}, ${d.promo.boosts} boosts.`);
+  if (d.promo) out.push(`Paid DexScreener promotion: ${promoDeep(d.promo)}, ${d.promo.boosts} boosts.`);
   if (d.domainDays != null) out.push(`Website domain registered ${Math.round(d.domainDays)} days ago.`);
   if (d.code) out.push(`Public code ${d.code.url}: last pushed ${d.code.pushedDays != null ? Math.round(d.code.pushedDays) : "?"} days ago, ${d.code.stars} stars.`);
   if (d.coin) out.push(`CoinGecko: ${d.coin.athChange != null ? `${Math.round(d.coin.athChange)}% from its all-time high` : "listed"}${d.coin.categories.length ? `, categories ${d.coin.categories.join(", ")}` : ""}.`);
