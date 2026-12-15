@@ -185,8 +185,9 @@ export function createLeague(d: {
           await pg.run("insert into mine.badge_earned (wallet, badge, earned_at) values (?, 'champion', now()) on conflict do nothing", s.holder).catch(() => null);
         }
         if (s.place != null && s.place <= 3 && s.xp > 0) {
-          await pg.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", s.holder,
-            `Fly League: #${s.place} in ${b.id} this week, +${s.xp} XP${s.place === 1 ? " and the Champion badge" : ""}.`,
+          const text = `Fly League: #${s.place} in ${b.id} this week, +${s.xp} XP${s.place === 1 ? " and the Champion badge" : ""}.`;
+          const sent = await pg.one("select 1 from mine.notices where wallet = ? and text = ?", s.holder, text).catch(() => null);
+          if (!sent) await pg.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", s.holder, text,
             `/traderflies/leaderboard?board=league`).catch(() => null);
         }
       }
