@@ -42,8 +42,8 @@ const ethCall = (to, data) => rpc("eth_call", [{ to, data }, "latest"]);
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---- numbers ---------------------------------------------------------------------------------------------------
-const num = (x, d = 2) => Number(x).toLocaleString(locale(), { maximumFractionDigits: d });
-const usd = (x) => (x == null ? "–" : `$${Number(x).toLocaleString(locale(), { notation: Math.abs(x) >= 100_000 ? "compact" : "standard", maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 })}`);
+const num = (x, d = 2) => (Number.isFinite(Number(x)) && x !== null && x !== undefined && x !== "" ? Number(x).toLocaleString(locale(), { maximumFractionDigits: d }) : "–");
+const usd = (x) => (x == null || !Number.isFinite(Number(x)) || x === "" ? "–" : `$${Number(x).toLocaleString(locale(), { notation: Math.abs(x) >= 100_000 ? "compact" : "standard", maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 })}`);
 /** A tiny price stays readable: $0.0₅164 is five zeros, then 164. */
 function price(x) {
   if (x == null || !(x > 0)) return "–";
@@ -55,9 +55,9 @@ function price(x) {
   const sub = String(zeros).replace(/\d/g, (c) => "₀₁₂₃₄₅₆₇₈₉"[Number(c)]);
   return zeros >= 3 ? `$0.0${sub}${digits}` : `$${x.toFixed(zeros + 3)}`;
 }
-const change = (x) => (x == null ? "–" : `${x > 0 ? "+" : ""}${num(x, Math.abs(x) >= 100 ? 0 : 1)}%`);
+const change = (x) => (x == null || !Number.isFinite(Number(x)) || x === "" ? "–" : `${x > 0 ? "+" : ""}${num(x, Math.abs(x) >= 100 ? 0 : 1)}%`);
 const changeClass = (x) => (x == null || x === 0 ? "" : x > 0 ? "up" : "down");
-const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
+const short = (w) => (w && w.length > 13 ? `${w.slice(0, 6)}…${w.slice(-4)}` : w || "");
 function ago(v) {
   const s = Math.max(0, (Date.now() - new Date(v).getTime()) / 1000);
   if (s < 60) return t("dex.time.s", { n: Math.floor(s) });
