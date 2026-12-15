@@ -34,6 +34,33 @@ from brainview import BrainView  # noqa: E402
 from sim import CRUISE, DroneSim  # noqa: E402
 from flybrain import FlyBrain  # noqa: E402
 
+
+class _SingleValueAction(argparse.Action):
+    """Store a scalar option, rejecting a repeated occurrence.
+
+    Plain ``argparse`` silently keeps the last value when a scalar
+    option is given twice, so a duplicated flag (for example from a
+    copied command line) would quietly discard the first value
+    instead of failing closed like the rest of this CLI.
+    """
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = getattr(namespace, "_single_value_options_seen", None)
+        if seen is None:
+            seen = set()
+            namespace._single_value_options_seen = seen
+        if self.dest in seen:
+            parser.error(f"argument {option_string}: may only be given once")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 SPEED = 0.25          # m/s
 TURN_GAIN = 0.12      # rad/s per Hz of signal
 WINDOW = 30           # brain steps (0.6 s) the signal is read over
@@ -63,12 +90,16 @@ def recorded(path: str) -> list[np.ndarray]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--clip", help="a recorded hand instead of rendered ones")
-    ap.add_argument("--swipes", type=int, default=12, help="left and right swipes each")
-    ap.add_argument("--seed", type=int, default=4041)
+    ap.add_argument(
+        "--clip", help="a recorded hand instead of rendered ones", action=_SingleValueAction,
+    )
+    ap.add_argument(
+        "--swipes", type=int, default=12, help="left and right swipes each", action=_SingleValueAction,
+    )
+    ap.add_argument("--seed", type=int, default=4041, action=_SingleValueAction)
     ap.add_argument("--rewire", action="store_true")
     ap.add_argument("--no-video", action="store_true")
-    ap.add_argument("--out", default=str(HERE / "runs" / "swipe.mp4"))
+    ap.add_argument("--out", default=str(HERE / "runs" / "swipe.mp4"), action=_SingleValueAction)
     a = ap.parse_args()
 
     brain = FlyBrain(batch=1, sensory_input=False)
