@@ -49,6 +49,27 @@ DEFAULT = {
 }
 
 
+# `spread`, `rate_tau` and `threat` are divided by, so zero crashes a step and a negative value inverts
+# it; the rest are volts or Hz thresholds, where a negative value fires both sides at once (a negative
+# `threshold` makes left and right true together) or drives an eye backwards. None may be NaN or inf:
+# NaN comparisons are all false, so a NaN setting silently reads as "never" or, through min/max, as
+# the cap. Reject all of that where the settings arrive, before a brain is made or a play is tuned.
+_POSITIVE = ("spread", "rate_tau", "threat")
+
+
+def _check_settings(settings: dict) -> None:
+    unknown = set(settings) - set(DEFAULT)
+    if unknown:
+        raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
+    for name, value in settings.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"setting {name!r} must be a finite number, got {value!r}")
+        if name in _POSITIVE and value <= 0:
+            raise ValueError(f"setting {name!r} must be positive, got {value!r}")
+        if name not in _POSITIVE and value < 0:
+            raise ValueError(f"setting {name!r} must not be negative, got {value!r}")
+
+
 @dataclass
 class Thing:
     """Something the fly can see, relative to the player.
@@ -103,15 +124,13 @@ class Fly:
     dt: float | None = None
 
     def __post_init__(self):
+        _check_settings(self.settings)
         if self.brain is None:
             from flybrain import FlyBrain
             kw = {"device": self.device, "batch": self.flies}
             if self.dt:
                 kw["dt"] = self.dt
             self.brain = FlyBrain(**kw)
-        unknown = set(self.settings) - set(DEFAULT)
-        if unknown:
-            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
         self.p = {**DEFAULT, **self.settings}
         b = self.brain
         self.see = {ch: {s: b.cells(t, s) for s in "LR"} for ch, t in SEE.items()}
@@ -132,9 +151,7 @@ class Fly:
         self.last = Decision()
 
     def configure(self, **settings) -> None:
-        unknown = set(settings) - set(DEFAULT)
-        if unknown:
-            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
+        _check_settings(settings)      # before updating, so a bad override leaves the tuning as it was
         self.p.update(settings)
 
     def inputs(self, things) -> list:
