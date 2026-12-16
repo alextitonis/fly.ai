@@ -56,9 +56,18 @@ export const fromWei = (wei: bigint): string => {
  * remainders (ties by address), so the amounts add up to the pool exactly and the split is reproducible.
  */
 export function allocate(entries: { wallet: string; points: number }[], pool: bigint): Allocation[] {
-  const scaled = entries
-    .map((e) => ({ wallet: checksumAddress(e.wallet), points: e.points, p: BigInt(Math.round(e.points * 10_000)) }))
-    .filter((e) => e.p > 0n);
+  // One row per wallet: the same wallet listed twice (in any case) is one allocation, not two
+  // leaves for an account that can claim once.
+  const byWallet = new Map<string, { wallet: string; points: number; p: bigint }>();
+  for (const e of entries) {
+    const wallet = checksumAddress(e.wallet);
+    const p = BigInt(Math.round(e.points * 10_000));
+    if (p <= 0n) continue;
+    const held = byWallet.get(wallet);
+    if (held) { held.points += e.points; held.p += p; }
+    else byWallet.set(wallet, { wallet, points: e.points, p });
+  }
+  const scaled = [...byWallet.values()];
   const total = scaled.reduce((s, e) => s + e.p, 0n);
   if (total === 0n) return [];
   const rows = scaled.map((e) => ({ ...e, amount: (pool * e.p) / total, rem: (pool * e.p) % total }));
