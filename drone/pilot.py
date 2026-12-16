@@ -63,7 +63,7 @@ class Senses:
         fd = FeatureDetectors(brain)
         self.cells = {"chase": fd.chase, "loom": fd.loom, "threat": fd.cells["threat"],
                       "antenna": {s: brain.cells(JO, s) for s in "LR"}}
-        self.prev: dict[int, float] = {}
+        self.prev: list[tuple[float, float]] = []    # (bearing, size) of each pillar last step, matched by bearing
         self.last: dict[str, float] = {}
 
     def inject(self, things: list[Thing], wind: tuple[float, float] | None = None) -> list:
@@ -74,15 +74,30 @@ class Senses:
             left = float(np.clip(0.5 + t.bearing / 0.35, 0, 1))       # dead ahead drives both sides
             amount = min(CAP, 0.55 + 1.5 * t.size)
             drive["chaseL"], drive["chaseR"] = amount * left, amount * (1 - left)
-        seen = {}
-        for i, t in enumerate(x for x in things if x.kind == "pillar"):
-            seen[i] = t.size
+        pillars = [t for t in things if t.kind == "pillar"]
+        # Match each pillar to itself last step by where it is, not by list position: things() drops
+        # pillars past the field edge, so positions shift as the drone turns and a pillar would
+        # inherit another pillar's last size, looming at full strength or not at all. follow.py
+        # matches its camera pillars by bearing the same way. No match (just entered): no growth.
+        pairs = []
+        for j, t in enumerate(pillars):
+            for k, (b, was) in enumerate(self.prev):
+                gap = abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi)
+                if gap < 0.1:
+                    pairs.append((gap + abs(t.size - was), j, k))
+        matched: dict[int, float] = {}
+        used: set[int] = set()
+        for _, j, k in sorted(pairs):
+            if j not in matched and k not in used:
+                matched[j] = self.prev[k][1]
+                used.add(k)
+        for j, t in enumerate(pillars):
             side = "L" if t.bearing > 0 else "R"
-            growth = max(0.0, t.size - self.prev.get(i, t.size))
+            growth = max(0.0, t.size - matched[j]) if j in matched else 0.0
             drive[f"loom{side}"] = max(drive[f"loom{side}"], min(CAP, growth * LOOM_GAIN))
             if t.distance < THREAT_NEAR and abs(t.bearing) < np.radians(70):
                 drive[f"threat{side}"] = max(drive[f"threat{side}"], CAP * (1 - t.distance / THREAT_NEAR))
-        self.prev = seen
+        self.prev = [(t.bearing, t.size) for t in pillars]
         if wind is not None:                           # the antenna facing the wind gets most of it
             bearing, strength = wind
             left = float(np.clip(0.5 + np.sin(bearing), 0, 1))
