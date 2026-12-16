@@ -33,7 +33,11 @@ export function createSupply(d: {
   HttpError: new (status: number, message: string) => Error;
   send: (res: ServerResponse, status: number, body: unknown) => void;
 }) {
-  const ttl = Number(d.env.SUPPLY_TTL_MS ?? 300_000);
+  // A TTL that is not a finite, non-negative number (a typo like "5m" parses to NaN, and
+  // every age compares false against NaN) must not switch the cache off: the listings
+  // poll, and each poll would be a multicall. Fall back to the default instead.
+  const ttlParsed = Number(d.env.SUPPLY_TTL_MS ?? 300_000);
+  const ttl = Number.isFinite(ttlParsed) && ttlParsed >= 0 ? ttlParsed : 300_000;
   const excluded: [string, string][] = d.env.SUPPLY_EXCLUDE
     ? d.env.SUPPLY_EXCLUDE.split(",").map((a) => a.trim()).filter(Boolean).map((a) => [a, LOCKED[a] ?? "excluded"])
     : Object.entries(LOCKED);
