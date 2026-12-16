@@ -65,7 +65,13 @@ const sd = (xs: number[]) => {
   const m = mean(xs);
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1));
 };
-export const csvCell = (v: unknown) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+// A text cell a spreadsheet would run as a formula (=, +, -, @ after any leading blanks) is marked
+// with a leading apostrophe, the usual CSV-injection guard; numbers stay numbers (delta_hz is
+// negative half the time).
+export const csvCell = (v: unknown) => {
+  const s = typeof v === "string" && /^\s*[=+\-@]/.test(v) ? `'${v}` : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
 
 export const ATLAS_HEADER = "input_class,input_type,input_side,input_cells,amount,readout_set,readout_type,readout_side,readout_cells,n_seeds,rest_hz,early_hz,late_hz,delta_hz,delta_sd_hz";
 
