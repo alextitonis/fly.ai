@@ -55,7 +55,10 @@ export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", 
   // one without the other would make a 9-field line the validators refuse
   if (!!chain !== !!token) throw new Error("chain and token go together (the 10-field line), or neither (8 fields)");
   const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain ? [chain, token] : [])]
-    .map((f) => (f === null || f === undefined ? "" : String(f)));
+    .map((f) => {   // the Python package refuses these too: "NaN"/"Infinity" is not a number a validator can read
+      if (typeof f === "number" && !Number.isFinite(f)) throw new Error("numbers must be finite");
+      return f === null || f === undefined ? "" : String(f);
+    });
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
   return fields.join("|");
 }
