@@ -75,12 +75,19 @@ export function merkleRoot(lines) {
 export const dayMessage = (agentId, day, trades, root) =>
   JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
 
-const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
+const dayText = (day) => {
+  const d = day instanceof Date && !Number.isNaN(day.getTime()) ? day.toISOString().slice(0, 10) : String(day);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  // the shape alone is not a day: 2026-02-31 matches it, and signing that names a day that never
+  // happens, which no validator or anchor can ever match. Round-trip through a real date.
+  const real = m && Number(m[1]) >= 1 && (() => { const t = new Date(0); t.setUTCFullYear(+m[1], +m[2] - 1, +m[3]); return t.toISOString().slice(0, 10) === d; })();
+  if (!real) throw new Error("day is YYYY-MM-DD (UTC)");
+  return d;
+};
 
 /** Signs one UTC day's lines (strings from tradeLine). Returns what submitDay sends. */
 export function signDay({ agentId, day, lines, secretKey }) {
   const d = dayText(day);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("day is YYYY-MM-DD (UTC)");
   for (const l of lines) if (typeof l !== "string" || ![8, 10].includes(l.split("|").length) || /[\r\n]/.test(l) || l.length > 400) throw new Error(`not a trade line (8 or 10 fields, one line, at most 400 characters as the validators require): ${l}`);
   const root = merkleRoot(lines);
   const message = dayMessage(agentId, d, lines.length, root);
