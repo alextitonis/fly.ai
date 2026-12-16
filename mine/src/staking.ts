@@ -34,11 +34,11 @@ export const LOCKED_OF = selector("lockedOf(address)");
 /** The lock contracts in a `lock` argument: one address or a comma list (FlyLock + the Quantum Vault, server.ts). An
  *  entry may name its read after a "#": "0xVault#maturedOf" reads maturedOf(address) instead of lockedOf(address). */
 export const lockList = (lock: string | null | undefined): string[] =>
-  (lock ? lock.split(",").map((s) => s.trim().split("#")[0]).filter(Boolean) : []);
+  (lock ? lock.split(",").map((s) => s.trim().split("#")[0]!.trim()).filter(Boolean) : []);
 /** lockList with each entry's read: [{ to, sel }]. */
 export const lockReads = (lock: string | null | undefined): { to: string; sel: string }[] =>
   (lock ? lock.split(",").map((s) => s.trim()).filter(Boolean)
-    .map((s) => { const [to, fn] = s.split("#"); return { to, sel: fn ? selector(`${fn}(address)`) : LOCKED_OF }; }) : []);
+    .map((s) => { const [to, fn] = s.split("#").map((part) => part.trim()); return { to: to!, sel: fn ? selector(`${fn}(address)`) : LOCKED_OF }; }) : []);
 
 /** Selectors the /stake page calls through the wallet. */
 export const STAKE_SELECTORS = {
