@@ -36,6 +36,7 @@ check("not hot: only 2 wins", !flyLevel({ ...s, recent: [sell(5, 2), sell(4, 1)]
 check("hot reads newest first whatever the order", flyLevel({ ...s, recent: [sell(1, -5), sell(2, 1), sell(3, 1), sell(4, 1)] }, m, NOW).titles.includes("hot"));
 check("sniper: +50% sell", flyLevel({ ...s, recent: [sell(1, 50)] }, m, NOW).titles.includes("sniper"));
 check("no sniper at +49.9%", !flyLevel({ ...s, recent: [sell(1, 49.9)] }, m, NOW).titles.includes("sniper"));
+check("buy rows with pnl_pct earn no hot or sniper", (() => { const t = flyLevel({ ...s, recent: [{ at: 3, side: "buy", pnl_pct: 60 }, { at: 2, side: "buy", pnl_pct: 60 }, { at: 1, side: "buy", pnl_pct: 60 }] }, m, NOW).titles; return !t.includes("hot") && !t.includes("sniper"); })());
 check("grinder: 100 trades", flyLevel({ ...s, trades: 100 }, m, NOW).titles.includes("grinder") && !l.titles.includes("grinder"));
 
 // squads: A has 2 flies (levels 3 + 1), B one fly at level 3 with more XP; team off the board
