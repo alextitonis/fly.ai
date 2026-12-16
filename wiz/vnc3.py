@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from flybrain import FlyBrain
-from probe import groups, run
+from probe import groups, paired_t, run
 from vnc import COMMANDS, DN_VOLTS, motor_keys, verdict
 
 SETTINGS = [(0.020, 0.0), (0.005, 0.004), (0.002, 0.004)]
@@ -56,8 +56,7 @@ def measure(brain: FlyBrain, g: dict, vnc: np.ndarray, seed: int) -> dict:
         row = {}
         for k, p in pos.items():
             d = hz(after[p]).mean(0) - hz(before[p]).mean(0)
-            sd = d.std(ddof=1)
-            row[k] = {"delta": float(d.mean()), "t": float(d.mean() / (sd / np.sqrt(len(d)))) if sd > 0 else 0.0}
+            row[k] = {"delta": float(d.mean()), "t": paired_t(d)}
         out[name] = row
     return out
 

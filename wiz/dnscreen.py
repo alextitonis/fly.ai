@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from flybrain import FlyBrain
-from probe import STEPS, cells, run
+from probe import STEPS, cells, paired_t, run
 
 WALK = {"forward": ["DNg100", "oDN1", "DNp09"], "backward": ["MDN"]}
 VOLTS = 0.5
@@ -67,8 +67,7 @@ def main() -> None:
         row = {}
         for k, p in pos.items():
             d = hz(after[p]).mean(0) - hz(before[p]).mean(0)
-            sd = d.std(ddof=1)
-            t = float(d.mean() / (sd / np.sqrt(len(d)))) if sd > 0 else 0.0
+            t = paired_t(d)
             if d.mean() >= 3 and t >= 4:
                 row[k] = {"base_hz": round(float(hz(before[p]).mean()), 2), "delta_hz": round(float(d.mean()), 2), "t": round(t, 1)}
         results[name] = row

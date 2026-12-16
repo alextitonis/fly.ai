@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from flybrain import FlyBrain
-from probe import STEPS, groups, run
+from probe import STEPS, groups, paired_t, run
 
 TONIC = [0.0, 0.01, 0.02, 0.03, 0.035]
 GAIN = [1.0, 2.0, 4.0, 8.0]
@@ -62,8 +62,7 @@ def measure(brain: FlyBrain, g: dict, vnc: np.ndarray, tonic: float, seed: int) 
         row = {}
         for k, p in pos.items():
             d = hz(after[p]).mean(0) - hz(before[p]).mean(0)
-            sd = d.std(ddof=1)
-            row[k] = {"delta": float(d.mean()), "t": float(d.mean() / (sd / np.sqrt(len(d)))) if sd > 0 else 0.0}
+            row[k] = {"delta": float(d.mean()), "t": paired_t(d)}
         out[name] = row
     return out
 

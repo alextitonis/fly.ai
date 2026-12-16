@@ -75,6 +75,16 @@ def groups(brain: FlyBrain) -> dict[str, np.ndarray]:
     return {k: v for k, v in out.items() if len(v)}
 
 
+def paired_t(d: np.ndarray) -> float:
+    """Paired t of per-fly deltas. Every fly moving by exactly the same amount is not
+    t = 0: the standard error is 0, so t is infinite (counts are whole Hz for a
+    one-neuron group, so identical deltas really happen)."""
+    sd = d.std(ddof=1)
+    if sd > 0:
+        return float(d.mean() / (sd / np.sqrt(len(d))))
+    return 0.0 if d.mean() == 0 else float("inf") if d.mean() > 0 else float("-inf")
+
+
 def cells(brain: FlyBrain, types, side) -> np.ndarray:
     if types == "SNta*":
         ct = brain.cell_type.astype(str)
@@ -122,7 +132,7 @@ def main() -> None:
             hz0 = before[p].mean(0) / (STEPS * brain.dt)   # per fly, mean over the group's neurons
             hz1 = after[p].mean(0) / (STEPS * brain.dt)
             d = hz1 - hz0
-            t = float(d.mean() / (d.std(ddof=1) / np.sqrt(len(d)))) if d.std() > 0 else (0.0 if d.mean() == 0 else float("inf"))
+            t = paired_t(d)
             row[k] = {"base_hz": round(float(hz0.mean()), 2), "stim_hz": round(float(hz1.mean()), 2),
                       "delta_hz": round(float(d.mean()), 2), "t": round(t, 1)}
         results[name] = row
