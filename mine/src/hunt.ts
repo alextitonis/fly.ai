@@ -22,7 +22,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
-import type { Pg } from "./pg.ts";
+import type { Pg, Q } from "./pg.ts";
 
 export const LANGS = ["en", "es", "ko", "tr", "zh-Hans", "zh-Hant"] as const;
 export const TRY_GAP_MS = 10_000;
@@ -58,8 +58,8 @@ export function createHunt(d: {
 }) {
   const { pg, HttpError } = d;
   const now = d.now ?? Date.now;
-  const getState = async <T>(key: string) => (await pg.one<{ value: T }>("select value from mine.hunt_state where key = ?", key))?.value;
-  const setState = (key: string, value: unknown) => pg.run(`insert into mine.hunt_state (key, value, updated_at) values (?, ?::text::jsonb, now())
+  const getState = async <T>(key: string, q: Q = pg) => (await q.one<{ value: T }>("select value from mine.hunt_state where key = ?", key))?.value;
+  const setState = (key: string, value: unknown, q: Q = pg) => q.run(`insert into mine.hunt_state (key, value, updated_at) values (?, ?::text::jsonb, now())
     on conflict (key) do update set value = excluded.value, updated_at = now()`, key, JSON.stringify(value));
 
   let cached: { at: number; hunt: Hunt | null } | null = null;
@@ -71,43 +71,43 @@ export function createHunt(d: {
   }
 
   // ---- live answers ----
-  async function liveAnswers(h: Hunt, kind: HuntStep["live"]): Promise<string[]> {
+  async function liveAnswers(h: Hunt, kind: HuntStep["live"], q: Q = pg): Promise<string[]> {
     if (kind === "leader") {
-      const b = (await pg.one<{ value: any }>("select value from mine.vault_public where key = 'leaderboard'"))?.value ?? {};
+      const b = (await q.one<{ value: any }>("select value from mine.vault_public where key = 'leaderboard'"))?.value ?? {};
       return ["all", "d7", "h24"].flatMap((tab) => (b[tab]?.[0]?.flies ?? []).map(String));
     }
     if (kind === "scan") {
-      const rows = await pg.all<{ title: string | null }>(`select title from mine.scan_jobs where status = 'done' and kind = 'contract'
+      const rows = await q.all<{ title: string | null }>(`select title from mine.scan_jobs where status = 'done' and kind = 'contract'
         and done_at > ?`, new Date(h.start - 86_400_000).toISOString());
       return rows.flatMap((r) => scanNames(r.title));
     }
     return [];
   }
   const liveAt = new Map<number, number>();
-  async function learn(h: Hunt, step: number, force = false) {
+  async function learn(h: Hunt, step: number, force = false, q: Q = pg) {
     const s = h.steps[step - 1];
     if (!s?.live || (!force && now() - (liveAt.get(step) ?? 0) < LIVE_REFRESH_MS)) return;
     liveAt.set(step, now());
     const key = `live:${h.id}:${step}`;
-    const have = new Set((await getState<string[]>(key)) ?? []);
+    const have = new Set((await getState<string[]>(key, q)) ?? []);
     const before = have.size;
-    for (const a of await liveAnswers(h, s.live)) if (norm(a)) have.add(hashOf(h.salt, a));
-    if (have.size !== before) await setState(key, [...have]);
+    for (const a of await liveAnswers(h, s.live, q)) if (norm(a)) have.add(hashOf(h.salt, a));
+    if (have.size !== before) await setState(key, [...have], q);
   }
-  async function accepts(h: Hunt, step: number, answer: string): Promise<boolean> {
+  async function accepts(h: Hunt, step: number, answer: string, q: Q): Promise<boolean> {
     const s = h.steps[step - 1];
     const x = hashOf(h.salt, answer);
     if (s.hashes.includes(x)) return true;
     if (!s.live) return false;
-    const live = async () => ((await getState<string[]>(`live:${h.id}:${step}`)) ?? []).includes(x);
+    const live = async () => ((await getState<string[]>(`live:${h.id}:${step}`, q)) ?? []).includes(x);
     if (await live()) return true;
-    await learn(h, step);                                 // the leader may have changed since the last tick
+    await learn(h, step, false, q);                                 // the leader may have changed since the last tick
     return live();
   }
 
   // ---- what a wallet sees ----
-  async function finishers(h: Hunt) {
-    return pg.all<{ wallet: string; at: string }>(`select wallet, at from mine.hunt_progress where hunt = ? and step = ?
+  async function finishers(h: Hunt, q: Q = pg) {
+    return q.all<{ wallet: string; at: string }>(`select wallet, at from mine.hunt_progress where hunt = ? and step = ?
       order by at, wallet`, h.id, h.steps.length);
   }
   async function publicView() {
@@ -122,71 +122,78 @@ export function createHunt(d: {
       clue: now() >= h.start ? h.steps[0].clue : null,
     };
   }
-  async function tries(h: Hunt, wallet: string, step: number) {
+  async function tries(h: Hunt, wallet: string, step: number, q: Q = pg) {
     const [last, wrong] = await Promise.all([
-      pg.one<{ at: string }>("select at from mine.hunt_tries where hunt = ? and wallet = ? order by at desc limit 1", h.id, wallet),
-      pg.one<{ n: number }>(`select count(*)::int as n from mine.hunt_tries where hunt = ? and wallet = ? and step = ? and not ok
+      q.one<{ at: string }>("select at from mine.hunt_tries where hunt = ? and wallet = ? order by at desc limit 1", h.id, wallet),
+      q.one<{ n: number }>(`select count(*)::int as n from mine.hunt_tries where hunt = ? and wallet = ? and step = ? and not ok
         and at > ?`, h.id, wallet, step, new Date(now() - 3_600_000).toISOString()),
     ]);
     const waitGap = last ? Math.max(0, new Date(last.at).getTime() + TRY_GAP_MS - now()) : 0;
     let waitHour = 0;
     if ((wrong?.n ?? 0) >= WRONG_PER_HOUR) {
-      const oldest = await pg.one<{ at: string }>(`select at from mine.hunt_tries where hunt = ? and wallet = ? and step = ? and not ok
+      const oldest = await q.one<{ at: string }>(`select at from mine.hunt_tries where hunt = ? and wallet = ? and step = ? and not ok
         and at > ? order by at limit 1`, h.id, wallet, step, new Date(now() - 3_600_000).toISOString());
       waitHour = oldest ? Math.max(0, new Date(oldest.at).getTime() + 3_600_000 - now()) : 0;
     }
     return { left: Math.max(0, WRONG_PER_HOUR - (wrong?.n ?? 0)), wait_s: Math.ceil(Math.max(waitGap, waitHour) / 1000) };
   }
-  async function solved(h: Hunt, wallet: string) {
-    const rows = await pg.all<{ step: number; at: string }>("select step, at from mine.hunt_progress where hunt = ? and wallet = ? order by step",
+  async function solved(h: Hunt, wallet: string, q: Q = pg) {
+    const rows = await q.all<{ step: number; at: string }>("select step, at from mine.hunt_progress where hunt = ? and wallet = ? order by step",
       h.id, wallet);
     let n = 0;
     for (const r of rows) if (r.step === n + 1) n++;
     return { n, doneAt: rows.find((r) => r.step === h.steps.length)?.at ?? null };
   }
-  async function rankOf(h: Hunt, wallet: string) {
-    const done = await finishers(h);
+  async function rankOf(h: Hunt, wallet: string, q: Q = pg) {
+    const done = await finishers(h, q);
     const i = done.findIndex((r) => r.wallet === wallet);
     return i < 0 ? null : i + 1;
   }
-  async function me(wallet: string) {
+  async function me(wallet: string, q: Q = pg) {
     const h = await hunt();
     if (!h) return { on: false };
-    const { n } = await solved(h, wallet);
+    const { n } = await solved(h, wallet, q);
     const done = n >= h.steps.length;
     return {
       on: true, id: h.id, started: now() >= h.start, ended: now() >= h.end, steps: h.steps.length, solved: n, done,
       clue: !done && now() >= h.start ? h.steps[n].clue : null,
-      rank: done ? await rankOf(h, wallet) : null, winners: h.winners,
-      tries: done ? null : await tries(h, wallet, n + 1),
+      rank: done ? await rankOf(h, wallet, q) : null, winners: h.winners,
+      tries: done ? null : await tries(h, wallet, n + 1, q),
     };
   }
-  async function answer(wallet: string, body: any) {
+  async function answerLocked(wallet: string, body: any, q: Q) {
     const h = await hunt();
     if (!h) throw new HttpError(404, "no hunt");
     if (now() < h.start) throw new HttpError(409, "the hunt hasn't started");
     if (now() >= h.end) throw new HttpError(409, "the hunt is over");
     const text = String(body?.answer ?? "").slice(0, 200);
     if (!norm(text)) throw new HttpError(400, "an answer, please");
-    const { n } = await solved(h, wallet);
-    if (n >= h.steps.length) return me(wallet);
+    const { n } = await solved(h, wallet, q);
+    if (n >= h.steps.length) return me(wallet, q);
     const step = n + 1;
-    const t = await tries(h, wallet, step);
+    const t = await tries(h, wallet, step, q);
     if (t.wait_s > 0) return { ok: false, wait_s: t.wait_s, tries: t };
-    const ok = await accepts(h, step, text);
+    const ok = await accepts(h, step, text, q);
     const at = new Date(now()).toISOString();
-    await pg.run("insert into mine.hunt_tries (hunt, wallet, step, ok, answer, at) values (?, ?, ?, ?, ?, ?)", h.id, wallet, step, ok,
+    await q.run("insert into mine.hunt_tries (hunt, wallet, step, ok, answer, at) values (?, ?, ?, ?, ?, ?)", h.id, wallet, step, ok,
       text.slice(0, 80), at);
-    if (!ok) return { ok: false, tries: await tries(h, wallet, step) };
-    await pg.run("insert into mine.hunt_progress (hunt, wallet, step, at) values (?, ?, ?, ?) on conflict do nothing", h.id, wallet, step, at);
+    if (!ok) return { ok: false, tries: await tries(h, wallet, step, q) };
+    await q.run("insert into mine.hunt_progress (hunt, wallet, step, at) values (?, ?, ?, ?) on conflict do nothing", h.id, wallet, step, at);
     if (step === h.steps.length) {
-      const rank = await rankOf(h, wallet);
+      const rank = await rankOf(h, wallet, q);
       if (rank !== null && rank <= h.winners) {
-        await pg.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", wallet,
+        await q.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", wallet,
           `You finished the Fly Hunt #${rank}! The team checks the finishers, then sends your Trader Fly.`, "/hunt");
       }
     }
-    return { ok: true, ...(await me(wallet)) };
+    return { ok: true, ...(await me(wallet, q)) };
+  }
+
+  // One wallet's answers one at a time, under its advisory lock: the try limits are check-then-record,
+  // so answers fired in parallel would each pass tries() before any of them is recorded and the gap /
+  // wrong-per-hour limits would not bind at all (a burst of guesses at a step, for the winners' prize).
+  async function answer(wallet: string, body: any) {
+    return pg.tx((q) => answerLocked(wallet, body, q), `hunt:${wallet.toLowerCase()}`);
   }
 
   // ---- the team's side ----
