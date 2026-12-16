@@ -124,7 +124,7 @@ def clean(raw, strict: bool = False) -> dict:
         given = {}
     for dial in DIALS:
         level = given.get(dial["key"], "normal")
-        if level not in DIAL_LEVELS:
+        if not isinstance(level, str) or level not in DIAL_LEVELS:
             fail(f"{dial['label']} must be one of {', '.join(DIAL_LEVELS)}")
             continue
         if level != "normal":
@@ -165,3 +165,18 @@ def public_spec() -> dict:
         "dials": [{k: d[k] for k in ("key", "label", "help")} for d in DIALS],
         "dial_levels": list(DIAL_LEVELS), "presets": PRESETS,
     }
+
+
+if __name__ == "__main__":
+    # A dial level that is not a string (a list/dict from a JSON body) is invalid
+    # input, not a crash: strict raises ValueError, the tick drops it.
+    for bad in (["off"], {"level": "off"}):
+        try:
+            clean({"dials": {"escape": bad}}, strict=True)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"strict clean accepted dial level {bad!r}")
+        assert clean({"dials": {"escape": bad}})["dials"] == {}
+    assert clean({"dials": {"escape": "off"}})["dials"] == {"escape": "off"}
+    print("self-test OK")
