@@ -23,7 +23,8 @@ export function researchOf(text: string): string | null {
   if (exact) return exact.kind === "x" ? `@${exact.value}` : exact.value;
   const said = legit ? legit[1]! : text;
   if (OURS.test(said)) return null;
-  const name = said.replace(FILLER, " ").replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
+  // a hex blob (a tx hash) is not a project name
+  const name = said.replace(/0x[0-9a-fA-F]+/g, " ").replace(FILLER, " ").replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
   return name && name.split(" ").length <= 4 ? name : null;
 }
 
@@ -48,7 +49,7 @@ export function intentOf(text: string): Intent | null {
   const t = text.replace(/\s+/g, " ").trim();
   if (!t) return null;
   // a scan needs the word and something to scan: a site or a contract, never just a mention of an address
-  const target = /\b(scan|rug ?check|is .* safe)\b/i.test(t) ? /0x[0-9a-fA-F]{40}/.exec(t)?.[0] : null;
+  const target = /\b(scan|rug ?check|is .* safe)\b/i.test(t) ? /(?<![0-9a-fA-F])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/.exec(t)?.[0] : null;
   if (target) {
     const chain = /\b(robinhood|base|bsc|arbitrum)\b/i.exec(t)?.[1]?.toLowerCase();
     return { command: "scan", args: chain ? [target, chain] : [target] };
