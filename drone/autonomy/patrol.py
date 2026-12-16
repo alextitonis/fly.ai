@@ -29,6 +29,8 @@ class Lawnmower(Route):
         pts = []
         lo, hi = min(y0, y1), max(y0, y1)
         ys = np.arange(lo + swath / 2, hi, swath)
+        if not len(ys):      # a rectangle no taller than half a swath still gets one row, down its middle:
+            ys = np.array([(lo + hi) / 2])   # without it the route has no waypoints and progress divides by zero
         if len(ys) and ys[-1] + swath / 2 < hi - 1e-9:      # the far-edge strip no row reaches (size not a swath multiple, #379)
             if len(ys) > 1 and (hi - lo - swath) / (len(ys) - 1) <= 1.125 * swath:
                 ys = np.linspace(lo + swath / 2, hi - swath / 2, len(ys))   # a sliver: spread the rows edge to edge (the camera sees 1.25 swath, #389)
