@@ -66,6 +66,9 @@ check("one output reads from its member alone", writer.members === 2 && readMemb
 let caught = false;
 try { decodePack(gzipSync(Buffer.concat([Buffer.from(sha(a), "hex"), Buffer.from([9000 & 255, 9000 >> 8, 0, 0]), c])), true); } catch { caught = true; }
 check("a record that doesn't match its hash is refused", caught);
+let cutShort = "";
+try { decodePack(gzipSync(Buffer.alloc(10))); } catch (e) { cutShort = (e as Error).message; }
+check("a pack cut short inside a record header says so", cutShort === "pack is cut short", cutShort);
 
 let server: ReturnType<typeof spawn> | null = null;
 let packStartAfter = 0;
