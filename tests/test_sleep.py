@@ -244,3 +244,12 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_a_val_share_outside_the_unit_interval_is_refused_not_wrapped():
+    # val_share=-0.5 used to train on every row and gate on an empty slice;
+    # 1.5 held out fewer rows than 0.5 does. Both must fail at construction.
+    for bad in (-0.5, 1.0, 1.5, float("nan")):
+        with pytest.raises(ValueError, match="val_share"):
+            Sleeper(RidgeHeads(), val_share=bad)
+    Sleeper(RidgeHeads(), val_share=0.0)   # no held-out slice, on purpose
