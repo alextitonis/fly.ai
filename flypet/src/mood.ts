@@ -108,11 +108,18 @@ export interface PriceSample { at: number; usd: number }
 
 /** $FLYAI against about an hour ago, at most once per window (the samples restart after a reaction). */
 export function readPrice(samples: PriceSample[], usd: number, now: number): { samples: PriceSample[]; reaction: Reaction | null } {
-  const kept = [...samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS), { at: now, usd }];
+  if (!Number.isFinite(now)) return { samples, reaction: null };
+  // A glitched feed can hand over Infinity (JSON 1e999) and a stored sample can come back
+  // non-finite (Infinity persists as null): neither is a price, and a future-dated sample
+  // (the clock was set back) must not sit in the window forever. Drop all three, and
+  // never store or react to a non-finite current price ("+Infinity% this hour").
+  const kept = samples.filter((s) => Number.isFinite(s.at) && Number.isFinite(s.usd) && s.usd > 0 && s.at <= now && now - s.at <= 2 * PRICE_WINDOW_MS);
+  if (!Number.isFinite(usd) || usd <= 0) return { samples: kept, reaction: null };
+  kept.push({ at: now, usd });
   // the newest sample at least a window old is the one closest to an hour ago; the oldest kept
   // sample can be nearly two windows old and would report a two-hour move as "this hour"
   const old = kept.filter((s) => now - s.at >= PRICE_WINDOW_MS).sort((a, b) => b.at - a.at)[0];
-  if (!old || old.usd <= 0) return { samples: kept, reaction: null };
+  if (!old) return { samples: kept, reaction: null };
   const pct = ((usd - old.usd) / old.usd) * 100;
   if (Math.abs(pct) < PRICE_MOVE_PCT) return { samples: kept, reaction: null };
   const big = Math.abs(pct) >= PRICE_BIG_PCT;
