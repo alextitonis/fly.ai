@@ -16,6 +16,7 @@ slower than real time still plays at the game's real speed, and why a seed repla
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -72,10 +73,14 @@ class Tap:
     """A key that is pressed once per decision, then rests for `refractory` seconds (a flap, a jump, a shot)."""
 
     def __init__(self, refractory: float = 0.25):
+        if not math.isfinite(refractory) or refractory < 0:
+            raise ValueError(f"refractory must be a finite number of seconds >= 0, got {refractory!r}")
         self.refractory = refractory
         self.since = 1e9
 
     def __call__(self, want: bool, dt: float) -> bool:
+        if not math.isfinite(dt) or dt < 0:
+            raise ValueError(f"dt must be a finite number of seconds >= 0, got {dt!r}")
         self.since += dt
         if want and self.since >= self.refractory:
             self.since = 0.0
