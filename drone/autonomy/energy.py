@@ -14,7 +14,9 @@ class EnergyPolicy:
 
     def needed(self, distance_home: float, height: float = 0.0, sigma: float = 0.0) -> float:
         """Battery fraction needed to get home from here and land. Uncertainty adds a search for the pad."""
-        seconds = self.margin * (distance_home + 2 * sigma) / self.cruise + height / 0.5
+        # a height/distance/uncertainty estimate below zero (the localizer can put the drone under
+        # the pad) must not eat into the reserve, which is always kept back
+        seconds = self.margin * (max(0.0, distance_home) + 2 * max(0.0, sigma)) / self.cruise + max(0.0, height) / 0.5
         return self.reserve + seconds / self.flight_time
 
     def must_return(self, level: float, distance_home: float, height: float = 0.0, sigma: float = 0.0) -> bool:
