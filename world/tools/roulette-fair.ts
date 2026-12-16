@@ -36,4 +36,14 @@ const a = setup(5, await deriveRng("s", "c")), b = setup(5, await deriveRng("s",
 const same = JSON.stringify(a) === JSON.stringify(b);
 if (!same) failed++;
 console.log(`same seeds, same table: ${same ? "yes" : "NO"}  (${a.names.join(", ")}; first ${a.first})`);
+// a choice that is neither "fly" nor "pull" is an error, not a pull
+try {
+  for await (const _e of playGame(setup(2, await deriveRng("s", "c")), await deriveRng("s", "c"),
+    () => ({ wing: 0, grip: 0, gf: 0, choice: "flee" as never }))) { /* must throw on the first turn */ }
+  console.log("unknown choice: NOT REFUSED"); failed++;
+} catch (e) {
+  const ok = /unknown choice/.test(String(e));
+  if (!ok) failed++;
+  console.log(`unknown choice refused: ${ok ? "yes" : "NO (" + e + ")"}`);
+}
 process.exit(failed ? 1 : 0);
