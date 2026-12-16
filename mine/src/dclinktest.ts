@@ -19,6 +19,7 @@ const D_PORT = 8821, PORT = 8822, GUILD = "1550787225808019476", TOKEN_ROLE = "9
 const users = new Map<string, any>();                    // code -> user
 const members = new Map<string, Set<string>>();          // in the server: user id -> roles
 let roleCalls = 0;
+let roleBusy = false;                   // Discord answering 429 on role changes
 const fakeD = createServer(async (req, res) => {
   const url = new URL(req.url!, "http://d");
   let body = "";
@@ -48,6 +49,7 @@ const fakeD = createServer(async (req, res) => {
   m = /^\/guilds\/(\d+)\/members\/(\d+)\/roles\/(\d+)$/.exec(url.pathname);
   if (m && m[1] === GUILD) {
     roleCalls++;
+    if (roleBusy) return json(429, { retry_after: 1 });
     const roles = members.get(m[2]);
     if (!roles) return json(404, { code: 10007 });
     if (req.method === "PUT") roles.add(m[3]); else roles.delete(m[3]);
@@ -162,6 +164,12 @@ try {
   const t = await link(CARL, { id: "111111", username: "alice" }, "c4");
   check("an account on another wallet is taken", t.back.endsWith("discord=taken"), t.back);
 
+  // unlink while Discord is busy: the link (and the record that the bot gave the role) stays, so a retry can take it back
+  roleBusy = true;
+  const busy = await api("/api/discord/unlink", ALICE, {});
+  check("unlink while Discord is busy: refused, link and role kept",
+    busy.status === 503 && (await api("/api/discord", ALICE)).json.linked !== null && hasRole("111111", FLY_ROLE), JSON.stringify(busy));
+  roleBusy = false;
   // unlink takes back the role the bot gave
   await api("/api/discord/unlink", ALICE, {});
   check("unlink: row gone, roles taken", (await api("/api/discord", ALICE)).json.linked === null && !hasRole("111111") && !hasRole("111111", FLY_ROLE));
@@ -169,7 +177,7 @@ try {
   check("cancelled on Discord", denied.location === "https://www.flyaiworld.com/?discord=denied", denied.location ?? "");
   check("return_to stays on our site", dc.returnTo("https://evil.example/") === "https://www.flyaiworld.com/"
     && dc.returnTo("http://localhost:8080/xp?discord=linked") === "http://localhost:8080/xp");
-  check("role calls stay few", roleCalls <= 11, String(roleCalls));
+  check("role calls stay few", roleCalls <= 12, String(roleCalls));
 } finally {
   server.close();
   fakeD.close();
