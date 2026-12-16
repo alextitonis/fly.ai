@@ -68,16 +68,16 @@ class Writer {
 }
 
 function readAttestation(r: Reader): Attestation {
-  const tag = hex(r.bytes(8)), payload = new Reader(r.varbytes());
+  const tag = hex(r.bytes(8)), raw = r.varbytes(), payload = new Reader(raw);
   if (tag === PENDING) return { kind: "pending", uri: new TextDecoder().decode(payload.varbytes(1000)) };
   if (tag === BITCOIN) return { kind: "bitcoin", height: payload.varuint() };
-  return { kind: "unknown", tag, payload: "" };
+  return { kind: "unknown", tag, payload: hex(raw) };   // kept whole (a litecoin/ethereum attestation): writing it back must not lose it
 }
 function writeAttestation(w: Writer, a: Attestation) {
   const p = new Writer();
   if (a.kind === "pending") { w.bytes(Buffer.from(PENDING, "hex")); p.varbytes(new TextEncoder().encode(a.uri)); }
   else if (a.kind === "bitcoin") { w.bytes(Buffer.from(BITCOIN, "hex")); p.varuint(a.height); }
-  else throw new Error("ots: can't write an unknown attestation");
+  else { w.bytes(Buffer.from(a.tag, "hex")); p.bytes(Buffer.from(a.payload, "hex")); }
   w.varbytes(p.out());
 }
 
@@ -99,7 +99,7 @@ export function readNode(r: Reader, msg: Uint8Array, depth = 256): Node {
 }
 export function writeNode(w: Writer, n: Node) {
   const items: (() => void)[] = [
-    ...n.attestations.filter((a) => a.kind !== "unknown").map((a) => () => { w.byte(0x00); writeAttestation(w, a); }),
+    ...n.attestations.map((a) => () => { w.byte(0x00); writeAttestation(w, a); }),
     ...n.ops.map(({ op, child }) => () => { w.byte(op.tag); if (op.arg) w.varbytes(op.arg); writeNode(w, child); }),
   ];
   if (!items.length) throw new Error("ots: an empty node");
