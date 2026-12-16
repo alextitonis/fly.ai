@@ -30,7 +30,7 @@ function render(name, arg) {
   let html = PARTIALS[name].replace(/\r\n/g, "\n").replace(/\n$/, "");
   if (name === "tabs") {
     if (!html.includes(`data-tab="${arg}"`)) throw new Error(`tabs: no tab "${arg}"`);
-    html = html.replace(/<a data-tab="([\w-]+)" /g, (_, tab) => (tab === arg ? '<a class="on" ' : "<a "));
+    html = html.replace(/<a data-tab="([\w-]+)" /g, (_, tab) => (tab === arg ? `<a class="on" data-tab="${tab}" ` : `<a data-tab="${tab}" `));
   }
   return html;
 }
