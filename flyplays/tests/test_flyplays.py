@@ -84,6 +84,19 @@ def test_tap_rests():
     assert tap(True, 0.02)
 
 
+def test_tap_refuses_a_refractory_or_dt_that_would_silence_it_forever():
+    # Tap(nan) never tapped (since >= nan is always False), Tap(-1) tapped
+    # every step, and one dt=nan poisoned `since` so no later step could tap.
+    for bad in (float("nan"), float("inf"), -0.1):
+        with pytest.raises(ValueError, match="refractory"):
+            Tap(bad)
+    tap = Tap(0.1)
+    for bad in (float("nan"), float("inf"), -0.02):
+        with pytest.raises(ValueError, match="dt"):
+            tap(True, bad)
+    assert tap(True, 0.02)          # the refused calls did not poison it
+
+
 def test_fruit_plays_and_replays():
     fly = Fly(device="cpu")
     a = play(FruitFall(), fly, seed=7, seconds=4)
