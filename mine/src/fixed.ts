@@ -31,11 +31,20 @@ export interface Fixed {
 }
 
 export function fixedFrom(lut: Float32Array, p: { dt: number; tau: number; noise_hz: number; noise_amp: number }): Fixed {
+  // The params come from the model metadata: a sign or NaN slip there must fail here, not
+  // silently become a different brain (a negative tau makes decay > 65536, outside
+  // mulshift16's contract; a negative noise_hz makes a negative threshold; NaN noise_amp
+  // would poison every voltage it touches).
+  if (!(Number.isFinite(p.dt) && p.dt > 0)) throw new Error(`dt ${p.dt} out of range`);
+  if (!(Number.isFinite(p.tau) && p.tau > 0)) throw new Error(`tau ${p.tau} out of range`);
+  if (!(Number.isFinite(p.noise_hz) && p.noise_hz >= 0)) throw new Error(`noise_hz ${p.noise_hz} out of range`);
+  const noiseAmp = Math.round(p.noise_amp * 65536);
+  if (!(noiseAmp >= -(2 ** 31) && noiseAmp < 2 ** 31)) throw new Error(`noise_amp ${p.noise_amp} out of range`);
   return {
     w20: Int32Array.from(lut, (w) => Math.round(w * 2 ** 20)),
     decay: Math.round(Math.exp(-p.dt / p.tau) * 65536),
     noiseThresh: Math.min(2 ** 32 - 1, Math.round(p.noise_hz * p.dt * 2 ** 32)),
-    noiseAmp: Math.round(p.noise_amp * 65536),
+    noiseAmp,
   };
 }
 
