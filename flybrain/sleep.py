@@ -218,6 +218,12 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        if not 0.0 <= self.val_share < 1.0:
+            # Outside [0, 1) the train/val slices in _sleep_chain wrap around:
+            # a negative share trains on every row and gates on an empty slice
+            # (no recent check at all), and a share above 1 shrinks the held-out
+            # slice it was meant to grow. Neither is the split asked for.
+            raise ValueError(f"val_share must lie in [0, 1), not {self.val_share}")
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:
