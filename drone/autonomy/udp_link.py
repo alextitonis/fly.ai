@@ -6,7 +6,7 @@ optional sender position:
 
     {"v": 1, "origin": "<id>", "t": <float>, "msg": <dict>, "xy": [<float>, <float>]}
 
-Oversized packets, unknown protocol versions, malformed payloads, own echoes and messages older than ``max_age`` are
+Oversized packets, unknown protocol versions, malformed payloads, own echoes and messages more than ``max_age`` from now in either direction are
 dropped without raising or blocking the mission loop. Optional ``loss``, ``delay``, ``reach`` and ``down`` knobs mirror
 ``SimBus`` for link-impairment tests over UDP: due times are ``sent_at + delay`` and loss is hashed per
 ``(salt, origin, sent_at, msg)`` after sorting due messages by ``(sent_at, origin)``, making drop/delivery decisions
@@ -77,6 +77,8 @@ class UdpLink(Link):
             raise ValueError(f"delay must be non-negative, not {delay}")
         if reach is not None and (not math.isfinite(reach) or reach < 0.0):
             raise ValueError(f"reach must be non-negative, not {reach}")
+        if max_age is not None and (not math.isfinite(max_age) or max_age < 0.0):
+            raise ValueError(f"max_age must be non-negative, not {max_age}")
 
         self.group = group
         self.iface = iface
@@ -186,7 +188,7 @@ class UdpLink(Link):
         if not isinstance(sent_at, (int, float)) or isinstance(sent_at, bool) or not math.isfinite(sent_at):
             self.malformed_dropped += 1
             return None
-        if self.max_age is not None and (now - float(sent_at)) > self.max_age:
+        if self.max_age is not None and abs(now - float(sent_at)) > self.max_age:
             self.age_dropped += 1
             return None
         sender_xy: tuple[float, float] | None = None
@@ -263,9 +265,11 @@ class UdpLink(Link):
                 due_batch.append(item)
         # Fixed delivery order by sender timestamp then origin: independent of arrival order.
         for due, origin, sent_at, sender_xy, msg in sorted(due_batch, key=lambda x: (x[2], x[1])):
-            if self.max_age is not None and (now - sent_at) > self.max_age:
+            if self.max_age is not None and abs(now - sent_at) > self.max_age:
                 # A configured delay must not resurrect a stale message: the age check at decode time only
-                # sees the age on arrival, so re-check at delivery against the sender timestamp.
+                # sees the age on arrival, so re-check at delivery against the sender timestamp. The
+                # absolute value also drops a future-dated stamp, whose due time (sent_at + delay)
+                # would otherwise hold it in the pending queue until that future moment.
                 self.age_dropped += 1
             elif self._should_drop(due, origin, sent_at, sender_xy, msg):
                 self.lost += 1
