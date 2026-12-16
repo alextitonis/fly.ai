@@ -32,6 +32,7 @@ export const PROBE_DIV = 20n;
  * trip alone cannot see depth (buy-then-sell gets the price move back), so depth is the price impact of our buy:
  * tokens per HYPE at our size vs at the probe size. */
 export function entryGate(cfg: Config, buyWei: bigint, trip: Trip, probe: Trip | null): Gate {
+  if (buyWei <= 0n) return { ok: false, why: "buy size is zero or negative" };
   if (!trip.ok) return { ok: false, why: `round trip failed (${trip.reason ?? "?"})` };
   const lossPct = (1 - f(trip.back) / f(buyWei)) * 100;
   const taxRatio = trip.quoted > 0n ? f(trip.back) / f(trip.quoted) : 0;
