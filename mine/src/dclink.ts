@@ -136,9 +136,12 @@ export function createDcLink(d: {
     }
   }
 
-  /** Take back every role the bot gave this account (unlink, or the wallet linked another account). */
-  async function takeAll(row: LinkRow) {
-    for (const r of ROLES) if (row[r.given]) await setRole(row.discord_id, r.id, false);
+  /** Take back every role the bot gave this account (unlink, or the wallet linked another account).
+   *  false: Discord is busy and a role is still on — the caller must keep the link row, or nothing
+   *  remembers the bot gave that role and it is never taken back. */
+  async function takeAll(row: LinkRow): Promise<boolean> {
+    for (const r of ROLES) if (row[r.given] && (await setRole(row.discord_id, r.id, false)) === "busy") return false;
+    return true;
   }
 
   /**
@@ -204,7 +207,7 @@ export function createDcLink(d: {
       if (other) return back(row.return_to, "taken");
       // a wallet re-linking another Discord account: the role the bot gave the old one goes first
       const old = await pg.one<LinkRow>(`select ${LINK} from mine.discord_links where wallet = ?`, row.wallet);
-      if (old && old.discord_id !== user.id) await takeAll(old);
+      if (old && old.discord_id !== user.id && !(await takeAll(old))) return back(row.return_to, "failed");
       const avatar = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : null;
       await pg.run(`insert into mine.discord_links (wallet, discord_id, username, name, avatar, linked_at_ms, checked_at_ms)
         values (?, ?, ?, ?, ?, ?, 0)
@@ -257,7 +260,7 @@ export function createDcLink(d: {
 
   async function unlink(wallet: string) {
     const row = await pg.one<LinkRow>(`select ${LINK} from mine.discord_links where wallet = ?`, wallet);
-    if (row) await takeAll(row);
+    if (row && !(await takeAll(row))) throw new HttpError(503, "Discord is busy: try unlinking again in a minute");
     await pg.run("delete from mine.discord_links where wallet = ?", wallet);
     return { linked: null };
   }
