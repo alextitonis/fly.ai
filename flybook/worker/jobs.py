@@ -77,6 +77,27 @@ def guarded(name: str, fn) -> None:
             time.sleep(RESTART_S)
 
 
+def parse_names(raw: str | None) -> list[str]:
+    """The loops FLYBOOK_JOBS names: unset means all of them, "" means none.
+
+    A name that is not a loop is a typo, and a typo must not switch a loop off
+    silently: warn about it and run the rest. A repeated name starts its loop
+    once, not once per mention."""
+    if raw is None:
+        return list(LOOPS)
+    names: list[str] = []
+    for name in (n.strip() for n in raw.split(",")):
+        if not name:
+            continue
+        if name not in LOOPS:
+            print(f"jobs: FLYBOOK_JOBS names {name!r}, which is not a loop "
+                  f"({', '.join(LOOPS)}); ignoring it", flush=True)
+            continue
+        if name not in names:
+            names.append(name)
+    return names
+
+
 def start(names) -> list[threading.Thread]:
     out = []
     for name in names:
@@ -87,8 +108,7 @@ def start(names) -> list[threading.Thread]:
 
 
 def main() -> None:
-    raw = os.environ.get("FLYBOOK_JOBS")
-    names = [n.strip() for n in (raw if raw is not None else ",".join(LOOPS)).split(",") if n.strip() in LOOPS]
+    names = parse_names(os.environ.get("FLYBOOK_JOBS"))
     start(names)
     print(f"jobs: {', '.join(names) or 'none'} beside the tick", flush=True)
     import tick
