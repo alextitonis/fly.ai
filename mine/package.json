@@ -88,7 +88,8 @@
     "test:rpcpool": "node --disable-warning=ExperimentalWarning src/rpcpooltest.ts",
     "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts",
     "test:vaultrecord": "node --disable-warning=ExperimentalWarning src/vaultrecordtest.ts",
-    "test:mcp": "node --disable-warning=ExperimentalWarning src/mcptest.ts"
+    "test:mcp": "node --disable-warning=ExperimentalWarning src/mcptest.ts",
+    "test:fixed": "node --disable-warning=ExperimentalWarning src/fixedtest.ts"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "^5.6.1",
