@@ -239,13 +239,27 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
   // without this the next poll never asks again and the call is lost. Un-see it for CONTRACT_WAIT_MS from the
   // first failure, so a permanently unresolvable symbol is dropped instead of retried forever.
   const contractWait = new Map<string, number>();   // source|key -> retry deadline
-  function retryContract(source: string, key: string): void {
+  const contractWaitBuy = new Map<string, Set<string>>();   // source|symbol -> buy keys still waiting for a contract
+  function retryContract(source: string, key: string, buySymbol?: string): void {
     const id = `${source}|${key}`, now = Date.now(), until = contractWait.get(id) ?? now + CONTRACT_WAIT_MS;
-    if (now >= until) { contractWait.delete(id); return; }
+    if (now >= until) {
+      contractWait.delete(id);
+      if (buySymbol) contractWaitBuy.get(`${source}|${buySymbol}`)?.delete(key);
+      return;
+    }
     contractWait.set(id, until);
+    if (buySymbol) {
+      const waiting = contractWaitBuy.get(`${source}|${buySymbol}`) ?? new Set<string>();
+      waiting.add(key);
+      contractWaitBuy.set(`${source}|${buySymbol}`, waiting);
+    }
     seen.get(source)?.delete(key);
   }
-  const contractFound = (source: string, key: string) => contractWait.delete(`${source}|${key}`);
+  function contractFound(source: string, key: string, buySymbol?: string): void {
+    contractWait.delete(`${source}|${key}`);
+    if (buySymbol) contractWaitBuy.get(`${source}|${buySymbol}`)?.delete(key);
+  }
+  const buyWaiting = (source: string, symbol: string) => (contractWaitBuy.get(`${source}|${symbol}`)?.size ?? 0) > 0;
 
   const channels = new Map<string, SendableChannels>();
   async function channelOf(id: string): Promise<SendableChannels | null> {
@@ -318,9 +332,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
   }
 
   /** A sell of a token we called: a reply under the call with the P&L. Tokens never called are left out. */
-  async function update(key: string, text: string, color: number): Promise<void> {
+  async function update(key: string, text: string, color: number): Promise<boolean> {
     const last = called.get(key);
-    if (last?.msgs) await send(updatePost(text, color), last.msgs);
+    if (!last?.msgs) return false;
+    await send(updatePost(text, color), last.msgs);
+    return true;
   }
 
   async function deskSource(): Promise<void> {
@@ -330,13 +346,16 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     for (const t of trades.reverse()) {   // oldest first
       if (t.symbol.startsWith("azuro:") || SKIP_TAGS.has(t.book.split("/")[1] ?? "")) continue;
       const ca = await contractOf(t.symbol);
-      if (!ca) { retryContract("desk", deskKey(t)); continue; }
-      contractFound("desk", deskKey(t));
+      if (!ca) { retryContract("desk", deskKey(t), t.side === "buy" ? t.symbol : undefined); continue; }
+      contractFound("desk", deskKey(t), t.side === "buy" ? t.symbol : undefined);
       const chain = chainOf(t.symbol), key = `${chain}:${ca.toLowerCase()}`;
       if (t.side === "buy") await call({ key, sym: t.symbol, ca, chain, at: Date.parse(t.at), head: `🏦 Fly Desk bought ${usd(t.usd)}`, color: COLOR.buy });
       else {
         const held = d.positions[t.book]?.rows.find((r) => r.symbol === t.symbol);
-        await update(key, `🔴 Fly Desk sold $${ticker(t.symbol)} (${usd(t.usd)})${held ? `, still holds ${usd(held.value_usd)} (${pct(held.pnl_pct)})` : ""}`, COLOR.down);
+        const posted = await update(key, `🔴 Fly Desk sold $${ticker(t.symbol)} (${usd(t.usd)})${held ? `, still holds ${usd(held.value_usd)} (${pct(held.pnl_pct)})` : ""}`, COLOR.down);
+        // the sell resolved while its buy is still waiting for a contract: wait with the buy, or the
+        // reply is consumed here and never posted under the call the buy posts on a later poll
+        if (!posted && buyWaiting("desk", t.symbol)) retryContract("desk", deskKey(t));
       }
     }
     // bets: the desk's open Azuro bets (stake, odds, end) as calls; settled ones reply under their call
@@ -390,8 +409,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
         const blocked = r.status !== "filled" && r.side === "buy" ? blockedWhy(r) : null;
         if (r.status !== "filled" && !blocked) continue;
         const ca = await contractOf(r.symbol);
-        if (!ca) { retryContract(`fly:${fly}`, flyKey(r)); continue; }
-        contractFound(`fly:${fly}`, flyKey(r));
+        if (!ca) { retryContract(`fly:${fly}`, flyKey(r), r.side === "buy" ? r.symbol : undefined); continue; }
+        contractFound(`fly:${fly}`, flyKey(r), r.side === "buy" ? r.symbol : undefined);
         const chain = chainOf(r.symbol), key = `${chain}:${ca.toLowerCase()}`;
         if (blocked) {
           await call({ key, sym: r.symbol, ca, chain, at: r.at,
@@ -400,7 +419,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
           await call({ key, sym: r.symbol, ca, chain, at: r.at, why: r.why,
             head: `🪰 Fly #${fly} bought${r.usd ? ` ${usd(r.usd)}` : ""}${r.tag === "fomo" ? " (FOMO find)" : ""}`, color: COLOR.buy });
         } else if (r.side === "sell" || r.side === "panic_sell") {
-          await update(key, `${(r.pnl_pct ?? 0) >= 0 ? "🟢" : "🔴"} Fly #${fly} sold $${ticker(r.symbol)}${r.pnl_pct != null ? ` ${pct(r.pnl_pct)}` : ""}`, (r.pnl_pct ?? 0) >= 0 ? COLOR.up : COLOR.down);
+          const posted = await update(key, `${(r.pnl_pct ?? 0) >= 0 ? "🟢" : "🔴"} Fly #${fly} sold $${ticker(r.symbol)}${r.pnl_pct != null ? ` ${pct(r.pnl_pct)}` : ""}`, (r.pnl_pct ?? 0) >= 0 ? COLOR.up : COLOR.down);
+          if (!posted && buyWaiting(`fly:${fly}`, r.symbol)) retryContract(`fly:${fly}`, flyKey(r));
         }
       }
     }
