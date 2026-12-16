@@ -232,7 +232,7 @@ export function createQuests(d: {
         if (typeof x === "string") ours.add(x.toLowerCase());
       }
     }
-    const list = (await starsMade(wallet).catch(() => c?.list ?? [])).filter((x) => ours.has(x.contract) && x.holder !== wallet);
+    const list = (await starsMade(wallet).catch(() => c?.list ?? [])).filter((x) => ours.has(x.contract) && x.holder !== "" && x.holder !== wallet);
     starCache.set(wallet, { at: now(), list });
     return list;
   }
