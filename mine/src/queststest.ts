@@ -381,6 +381,8 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   check("a star on another collection doesn't count", (await S.today(fan)).agent_star.done === false);
   const S2 = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: fan }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
   check("a star on your own fly doesn't count", (await S2.today(fan)).agent_star.done === false);
+  const S2b = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: "" }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  check("a star whose holder is unknown doesn't count", (await S2b.today(fan)).agent_star.done === false);
   const S3 = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: holderW }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
   const st = (await S3.today(fan)).agent_star;
   await S3.today(fan);
