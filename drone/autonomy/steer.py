@@ -9,6 +9,7 @@ Both take the same inputs, so a mission can swap one for the other and a test ca
 """
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 
 import numpy as np
@@ -18,6 +19,10 @@ from .core import Command, Pose, wrap
 
 class Steerer(ABC):
     def __init__(self, speed: float = 1.2, height_gain: float = 0.8):
+        if not math.isfinite(speed) or speed < 0:
+            raise ValueError(f"speed must be finite and >= 0, got {speed!r}")
+        if not math.isfinite(height_gain) or height_gain < 0:
+            raise ValueError(f"height_gain must be finite and >= 0, got {height_gain!r}")
         self.speed, self.height_gain = speed, height_gain
 
     def climb(self, pose: Pose, height: float) -> float:
@@ -34,6 +39,8 @@ class Steerer(ABC):
 class PlainSteer(Steerer):
     def __init__(self, speed: float = 1.2, turn_gain: float = 1.5, **kw):
         super().__init__(speed, **kw)
+        if not math.isfinite(turn_gain) or turn_gain < 0:
+            raise ValueError(f"turn_gain must be finite and >= 0, got {turn_gain!r}")
         self.turn_gain = turn_gain
 
     def command(self, pose, goal, height):
