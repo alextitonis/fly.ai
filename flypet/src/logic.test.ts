@@ -225,6 +225,8 @@ assert.deepEqual(toggleFly([99], [1, 2], 1, true), [1]);        // 99 is gone fr
 assert.equal(toggleFly([99, 2], [1, 2], 1, true), null);        // stale id aside, that really is all
 assert.equal(toggleFly([1, 1], [1, 2], 2, true), null);         // a doubled saved id counts once
 assert.deepEqual(toggleFly([], [1, 2], 1, true), [1]);
+assert.deepEqual(toggleFly([1], [1, 2], 99, true), [1]);        // ticking a fly the wallet no longer has: not "all", #2 was never ticked
+assert.equal(toggleFly(null, [1, 2], 99, true), null);          // already all, and 99 does not join the saved choice
 
 // ---- approving a settings card (talk.ts / panel.ts answer()) ----
 // A card is built from `before`; saving its `after` verbatim would undo anything the owner (or another card)
