@@ -1,6 +1,7 @@
 """Play one game with one fly brain."""
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -37,6 +38,14 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
     The game's settings and any override apply to this play only: a reused fly gets its previous settings back
     afterwards, so one game's tuning (or a one-off override) doesn't leak into the next game it plays (from #487).
     """
+    # The loop below ends when game time reaches `seconds`, advancing by the brain step each turn.
+    # An infinite `seconds` (or a step of zero, checked in _play) therefore never ends, and a NaN
+    # `seconds` ends before the first tick while reporting a live game at score 0. Refuse both here,
+    # before a brain is made or the game is started.
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError(f"seconds must be a finite, non-negative number, got {seconds!r}")
+    if until is not None and not math.isfinite(until):
+        raise ValueError(f"until must be a finite number, got {until!r}")
     saved = dict(fly.p) if getattr(fly, "p", None) is not None else None
     try:
         return _play(game, fly, seed, seconds, clip, until, settings, quiet)
@@ -52,6 +61,8 @@ def _play(game: Game, fly: Fly | None, seed: int, seconds: float, clip: str | Pa
         fly = Fly(settings={**game.settings, **(settings or {})}, dt=game.dt)
     else:
         fly.configure(**{**game.settings, **(settings or {})})
+    if not math.isfinite(fly.dt) or fly.dt <= 0:
+        raise ValueError(f"the fly's brain step dt must be positive, got {fly.dt!r}")
     fly.reset(seed)
     rec = None
     next_frame = 0.02      # clips stay at 50 fps whatever the brain step: a frame every 0.02 s of game time
