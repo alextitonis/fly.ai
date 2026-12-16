@@ -135,6 +135,8 @@ def main():
     parser.add_argument("--html-out", default=None,
                          help="write a standalone, double-click-to-open recap page here")
     args = parser.parse_args()
+    if args.episodes < 1:
+        parser.error("--episodes must be at least 1")
 
     print("loading the real MaleCNS connectome (downloads ~260 MB the first time)...")
     brain = FlyBrain(device=args.device, seed=args.seed)
