@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
+  LEN, TOKENS, Vault, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -56,5 +56,22 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+// a deadline already past on chain is refused before the one-time key signs anything
+{
+  const key = phraseKey(w.phrase, w.owner, 0, opts);
+  const word = (h) => h.slice(2).padStart(64, "0");
+  const account = "0x" + word(key) + word("0x0") + word("0x0") + word("0x0");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const { method } = JSON.parse(init.body);
+    const result = method === "eth_getBlockByNumber" ? { timestamp: "0x77359400" } : account;
+    return { json: async () => ({ result }) };
+  };
+  let refused = "";
+  try {
+    await new Vault(opts).prepareWithdraw({ phrase: w.phrase, owner: w.owner, tokens: [TOKENS.ETH], amounts: [1n], deadline: 1000n });
+  } catch (e) { refused = e.message; } finally { globalThis.fetch = realFetch; }
+  check("an expired deadline is refused before signing", /refusing to sign an expired call/.test(refused), refused);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
