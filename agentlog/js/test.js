@@ -29,6 +29,11 @@ check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|
 let threw = false; try { tradeLine({ time: 0, symbol: "A|B", side: "buy" }); } catch { threw = true; }
 check("a field with | is refused", threw);
 check("an empty day has the fixed empty root", merkleRoot([]) === v.empty_root);
+for (const bad of ["2026-02-31", "2026-13-01", "2026-02-29"]) {
+  let refused = false; try { signDay({ agentId: v.agent, day: bad, lines, secretKey: k.secretKey }); } catch { refused = true; }
+  check(`an impossible day (${bad}) is refused, not signed`, refused);
+}
+check("a leap day signs", signDay({ agentId: v.agent, day: "2024-02-29", lines, secretKey: k.secretKey }).day === "2024-02-29");
 const l3 = ["a", "b", "c"]; // proof for "c" (the lone last leaf moves up)
 check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_check.proof) === merkleRoot(l3));
 // a real published fly day (fly #615, 2026-12-04), checked offline: genuine, and each wrong copy fails where it should
