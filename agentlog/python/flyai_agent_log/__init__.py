@@ -360,7 +360,10 @@ def tamper(log: dict, how: str = "trade") -> dict:
     """A wrong copy, to see the checks fail: "trade" changes one trade line, "signature" flips one byte of the
     signature, "root" swaps the root in the signed text."""
     c = json.loads(json.dumps(log))
-    if how == "trade" and c["trades"]:
+    if how == "trade":
+        if not c["trades"]:   # an empty day: a trade that was never there, so the copy still fails the lines check
+            c["trades"] = ["1970-01-01T00:00:00.000Z|X|buy|1|1|1||"]
+            return c
         f = c["trades"][0].split("|")
         try:
             usd = float(f[4] or 0)
