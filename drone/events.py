@@ -56,7 +56,8 @@ class Events:
             self.last[(name, key)] = t
         self.counts[name] += 1
         event = Event(name, t, data)
-        for wanted in (name, "*"):
+        # emit("*") is itself the wildcard: listing it twice would call every "*" hook twice.
+        for wanted in ((name,) if name == "*" else (name, "*")):
             for hook in list(self.hooks[wanted]):
                 try:
                     hook(event)
