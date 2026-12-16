@@ -1858,6 +1858,10 @@
     "nftWake": "Đánh thức làm agent NFT",
     "nftWakeHint": "Gắn NFT này làm agent NFT qua adapter ERC-8217 trên chain của nó, để được liệt kê trên agentnfts.io. Một giao dịch từ ví của bạn; agent đi cùng NFT nếu bạn bán nó.",
     "nftDone": "Đã đánh thức. Nó sẽ hiện trên agentnfts.io trong khoảng 15 phút.",
+    "starHint": "Gắn sao cho NFT tác tử này từ ví của bạn (một giao dịch nhỏ). agentnfts.io đếm số sao theo từng bộ sưu tập. Bấm lại để rút lại.",
+    "starOwnHint": "Sao trên NFT của chính bạn đến từ các ví khác: mở nó trên Adapterscan để xem ai đã gắn sao.",
+    "starDone": "Đã gắn sao ★ Sẽ hiện trên Adapterscan và agentnfts.io sau vài phút.",
+    "unstarDone": "Đã rút lại sao.",
     "nftNotHolder": "Chỉ ví đang nắm giữ NFT này mới đánh thức được nó. Nếu nó đang được niêm yết, stake hoặc ở ví khác, hãy đánh thức từ đó.",
     "withdrawAck": "Tôi hiểu: mọi khoản rút trước {date}, dù chỉ $1 lợi nhuận, sẽ trả lại khoản thưởng {usd} đang bị khóa của tôi.",
     "elysium": {

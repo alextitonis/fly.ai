@@ -1858,6 +1858,10 @@
     "nftWake": "Wake as agent NFT",
     "nftWakeHint": "Binds this NFT as an agent NFT through the ERC-8217 adapter on its chain, so it is listed on agentnfts.io. One transaction from your wallet; the agent goes with the NFT if you sell it.",
     "nftDone": "Woken. It shows on agentnfts.io within about 15 minutes.",
+    "starHint": "Star this agent NFT from your wallet (one small transaction). agentnfts.io counts stars per collection. Click again to take it back.",
+    "starOwnHint": "Stars on your own NFT come from other wallets: open it on Adapterscan to see who starred it.",
+    "starDone": "Starred ★ It shows on Adapterscan and agentnfts.io in a few minutes.",
+    "unstarDone": "Star taken back.",
     "nftNotHolder": "Only the wallet that holds this NFT right now can wake it. If it's listed, staked or in another wallet, wake it from there.",
     "withdrawAck": "I understand: any withdrawal before {date}, even $1 of profit, sends my locked {usd} bonus back.",
     "elysium": {

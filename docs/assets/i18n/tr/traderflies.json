@@ -1858,6 +1858,10 @@
     "nftWake": "Ajan NFT olarak uyandır",
     "nftWakeHint": "Bu NFT'yi kendi zincirindeki ERC-8217 adaptörüyle ajan NFT olarak bağlar, böylece agentnfts.io'da listelenir. Cüzdanından tek işlem; NFT'yi satarsan ajan da onunla gider.",
     "nftDone": "Uyandırıldı. Yaklaşık 15 dakika içinde agentnfts.io'da görünür.",
+    "starHint": "Bu ajan NFT'ye cüzdanından yıldız ver (küçük bir işlem). agentnfts.io yıldızları koleksiyon başına sayar. Geri almak için tekrar tıkla.",
+    "starOwnHint": "Kendi NFT'ndeki yıldızlar başka cüzdanlardan gelir: kimin verdiğini görmek için Adapterscan'de aç.",
+    "starDone": "Yıldız verildi ★ Birkaç dakika içinde Adapterscan ve agentnfts.io'da görünür.",
+    "unstarDone": "Yıldız geri alındı.",
     "nftNotHolder": "Bu NFT'yi yalnızca şu anda onu tutan cüzdan uyandırabilir. Listelenmiş, stake edilmiş ya da başka bir cüzdandaysa oradan uyandır.",
     "withdrawAck": "Anladım: {date} tarihinden önce yapacağım her çekim, 1 $ kâr bile olsa, kilitli {usd} bonusumu geri gönderir.",
     "elysium": {

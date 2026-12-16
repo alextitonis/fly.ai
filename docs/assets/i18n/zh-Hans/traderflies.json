@@ -1856,6 +1856,10 @@
     "nftWake": "唤醒为代理 NFT",
     "nftWakeHint": "通过所在链上的 ERC-8217 适配器把这个 NFT 绑定为代理 NFT，让它出现在 agentnfts.io 上。从你的钱包发一笔交易；卖出 NFT 时代理随之转移。",
     "nftDone": "已唤醒。大约 15 分钟内会出现在 agentnfts.io 上。",
+    "starHint": "用你的钱包给这个代理 NFT 加星（一笔小交易）。agentnfts.io 按合集统计星数。再点一次可撤回。",
+    "starOwnHint": "你自己 NFT 的星来自其他钱包：在 Adapterscan 打开它可以看到谁加了星。",
+    "starDone": "已加星 ★ 几分钟内会出现在 Adapterscan 和 agentnfts.io 上。",
+    "unstarDone": "已撤回星。",
     "nftNotHolder": "只有当前持有这个 NFT 的钱包才能唤醒它。如果它已上架、质押或在另一个钱包里，请从那里唤醒。",
     "withdrawAck": "我明白：在 {date} 之前提取任何金额（哪怕只是 1 美元利润），都会退回我锁定的 {usd} 奖励。",
     "elysium": {

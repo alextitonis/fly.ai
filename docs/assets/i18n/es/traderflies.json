@@ -1858,6 +1858,10 @@
     "nftWake": "Despertar como NFT agente",
     "nftWakeHint": "Vincula este NFT como NFT agente mediante el adaptador ERC-8217 de su cadena, para que aparezca en agentnfts.io. Una transacción desde tu billetera; el agente va con el NFT si lo vendes.",
     "nftDone": "Despertada. Aparece en agentnfts.io en unos 15 minutos.",
+    "starHint": "Da una estrella a este NFT agente desde tu billetera (una transacción pequeña). agentnfts.io cuenta las estrellas por colección. Pulsa de nuevo para retirarla.",
+    "starOwnHint": "Las estrellas de tu propio NFT vienen de otras billeteras: ábrelo en Adapterscan para ver quién le dio estrella.",
+    "starDone": "Estrella dada ★ Aparece en Adapterscan y agentnfts.io en unos minutos.",
+    "unstarDone": "Estrella retirada.",
     "nftNotHolder": "Solo la billetera que tiene este NFT ahora mismo puede despertarlo. Si está listado, en staking o en otra billetera, despiértalo desde allí.",
     "withdrawAck": "Entiendo: cualquier retiro antes del {date}, aunque sea $1 de ganancia, devuelve mi bono bloqueado de {usd}.",
     "elysium": {
