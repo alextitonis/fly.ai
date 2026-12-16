@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 import statistics
 import sys
 import time
@@ -25,6 +26,25 @@ from play import add_common, make_brain, open_browser, play, seeds, settings  # 
 
 GRID = {"threshold": [3.0, 6.0, 10.0], "spread": [0.2, 0.35], "refractory": [0.15, 0.25]}
 OUT = HERE / "results"
+
+
+def validate_grid(grid):
+    """Refuse a grid that would tune nothing, or tune a setting that does not
+    exist, before the brain and browser load. An unknown key merged into the
+    settings dict is ignored by play(), so every combo would run the defaults
+    while the results file claims the typo'd setting was swept; an empty value
+    list yields no combos at all and the run dies on max() of no rows."""
+    if not isinstance(grid, dict) or not grid:
+        raise SystemExit("--grid must be a non-empty JSON object of setting -> [values]")
+    known = settings(None)
+    for key, values in grid.items():
+        if key not in known:
+            raise SystemExit(f"unknown grid setting {key}; known: {', '.join(known)}")
+        if not isinstance(values, list) or not values:
+            raise SystemExit(f"--grid {key} must be a non-empty list of values")
+        for value in values:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise SystemExit(f"--grid {key} values must be finite numbers, got {value!r}")
 
 
 def summary(rs):
@@ -44,6 +64,8 @@ def main():
     ap.add_argument("--name", help="results file name (default grid / eval)")
     a = ap.parse_args()
     grid = json.loads(a.grid) if a.grid else GRID
+    if a.cmd == "grid":
+        validate_grid(grid)
     a.name = a.name or a.cmd
     from playwright.sync_api import sync_playwright
     OUT.mkdir(exist_ok=True)
