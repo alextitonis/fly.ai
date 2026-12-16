@@ -143,6 +143,8 @@ class Fly:
         d = {k: 0.0 for k in self.drive}
         seen = {}
         for i, t in enumerate(things):
+            if t.kind not in ("target", "creature", "shot"):
+                raise ValueError(f"unknown Thing kind {t.kind!r}: 'target', 'creature' or 'shot'")
             key = t.key if t.key is not None else ("_", i)
             left = min(1.0, max(0.0, 0.5 - t.bearing / p["spread"]))      # share going to the left eye
             growth = max(0.0, t.size - self.prev_size.get(key, t.size))
