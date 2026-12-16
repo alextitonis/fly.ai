@@ -59,7 +59,10 @@ export class PackWriter {
   private flush(): void {
     if (!this.hashes.length) return;
     const member = gzipSync(Buffer.concat(this.parts));
-    writeSync(this.fd, member);
+    // writeSync may write only part of the member; placed offsets count the whole
+    // member, so keep writing until it is all on disk or readMember reads a cut pack.
+    for (let written = 0; written < member.length;)
+      written += writeSync(this.fd, member, written, member.length - written);
     this.sha.update(member);
     for (const hash of this.hashes) this.placed.push({ hash, offset: this.at, length: member.length });
     this.at += member.length;
