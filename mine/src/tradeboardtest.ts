@@ -42,5 +42,19 @@ const r2 = score([sale(D, A, 300_000, 20, 10), sale(E, C, 290_000, 21, 11), sale
   () => false, (x) => roots[x] ?? x);
 check("A and C share a root: only A takes a place", r2.places.includes(A) && !r2.places.includes(C));
 
+// the cap is 4x the middle counting sale: linked sales dropped from the board must not lift it.
+// Five real sales at 100k and one at 1M count; ten linked sales at 10M are dropped. The middle
+// counting sale is 100k, so the 1M sale counts for the 400k cap - not in full.
+const [G, H, I, J, K, L, M, N] = [7, 8, 9, 10, 11, 12, 13, 14].map(w);
+const wash = [
+  sale(A, B, 1_000_000, 30, 20),
+  sale(C, D, 100_000, 31, 21), sale(E, F, 100_000, 32, 22), sale(G, H, 100_000, 33, 23),
+  sale(I, J, 100_000, 34, 24), sale(K, L, 100_000, 35, 25),
+  ...Array.from({ length: 10 }, (_, i) => sale(M, N, 10_000_000, 40 + i, 26 + i)),
+];
+const r3 = score(wash, S, (a, b) => [a, b].sort().join("|") === [M, N].sort().join("|"), (x) => x);
+const pts3 = Object.fromEntries(r3.rows.map((x) => [x.wallet, x.points]));
+check("dropped linked sales do not lift the cap", r3.cap === 400_000 && pts3[A] === 400_000 && !pts3[M]);
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");
