@@ -132,8 +132,19 @@ export function launchPost(name: string, sym: string, token: string): Post {
 
 /** "channel" or "channel:role", comma separated (ALPHA_CHANNEL_ID, ALPHA_PARTNERS). */
 export type Target = { channelId: string; role?: string };
-export const parseTargets = (...lists: (string | undefined)[]): Target[] => lists.flatMap((l) => (l ?? "").split(","))
-  .map((x) => x.trim()).filter(Boolean).map((x) => { const [channelId, role] = x.split(":"); return role ? { channelId: channelId!, role } : { channelId: channelId! }; });
+export const parseTargets = (...lists: (string | undefined)[]): Target[] => {
+  // one target per channel: the lists can overlap (our channel also a partner's), and send() posts once per
+  // target, so a channel listed twice would get every call twice (and its reply under only the second copy).
+  // A role from any listing is kept, so the overlap still pings.
+  const byChannel = new Map<string, Target>();
+  for (const x of lists.flatMap((l) => (l ?? "").split(",")).map((x) => x.trim()).filter(Boolean)) {
+    const [channelId, role] = x.split(":");
+    const had = byChannel.get(channelId!);
+    if (!had) byChannel.set(channelId!, role ? { channelId: channelId!, role } : { channelId: channelId! });
+    else if (!had.role && role) had.role = role;
+  }
+  return [...byChannel.values()];
+};
 
 /** What goes to one channel: the card, plus the role's ping on a new post in a channel that has one. Nothing else can ping. */
 export function payloadFor(post: Post, t: Target, reply: boolean) {
