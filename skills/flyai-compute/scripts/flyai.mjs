@@ -64,6 +64,18 @@ async function upload(bytes) {
   return json.hash;
 }
 
+/** A binary download (a settled output, a run's theta): an HTTP error is an error, never the file's bytes. */
+async function download(url) {
+  const res = await fetch(SERVER + url);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    let message;
+    try { message = JSON.parse(body).error; } catch { /* not JSON: fall through to the status */ }
+    throw new Error(`download ${url}: ${message ?? `HTTP ${res.status}`}`);
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
 async function inputsFrom(dir) {
   const files = readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
   const hashes = [];
@@ -255,7 +267,7 @@ if (command === "config") {
     page = await call(`/api/orders/${id}/results?after=${after}&limit=1000`);
     for (const row of page.rows) {
       const name = String(row.index ?? row.seq).padStart(6, "0"); // program jobs have an index, sweep rows a seq
-      if (row.output?.url) writeFileSync(join(dir, `${name}.out`), Buffer.from(await (await fetch(SERVER + row.output.url)).arrayBuffer()));
+      if (row.output?.url) writeFileSync(join(dir, `${name}.out`), await download(row.output.url));
       writeFileSync(join(dir, `${name}.json`), JSON.stringify(row));
     }
     after = page.next;
@@ -302,7 +314,7 @@ if (command === "config") {
 } else if (command === "theta") {
   const r = await call(`/api/runs/${flag("run")}?points=0`);
   const url = has("best") && r.best?.url ? r.best.url : r.theta.url;
-  const bytes = Buffer.from(await (await fetch(SERVER + url)).arrayBuffer());
+  const bytes = await download(url);
   const file = flag("out") ?? `theta-${r.id.slice(0, 8)}${has("best") ? "-best" : ""}.${r.kind === "evolve" ? "f64" : "f32"}`;
   writeFileSync(file, bytes);
   say(`${r.params} parameters (${r.format}) written to ${file}; in Python: numpy.fromfile("${file}", "${r.kind === "evolve" ? "<f8" : "<f4"}")`);
