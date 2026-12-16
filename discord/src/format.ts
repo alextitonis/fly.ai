@@ -13,7 +13,7 @@ export function usd(n: number): string {
 
 export const signed = (n: number) => `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}`;
 export const pct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
-export const short = (addr: string) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+export const short = (addr: string) => (addr.length <= 10 ? addr : `${addr.slice(0, 6)}…${addr.slice(-4)}`);   // too short to shorten: show it whole, not doubled around the ellipsis
 const CHAINS: Record<string, string> = { base: "Base", bsc: "BNB", arbitrum: "Arbitrum" };
 
 /** A desk symbol for people: "TIPTOE.afa1" -> "TIPTOE", "base:AAPL" -> "AAPL (Base)", an Azuro bet -> its match name. */
