@@ -16,6 +16,10 @@ class Reporter:
         self.path = Path(path) if path else None
         # a dict names only the kinds it changes: the others keep their own radii (#239), not a flat 4 m
         self.merge = dict(self.MERGE) if merge is None else ({**self.MERGE, **merge} if isinstance(merge, dict) else {k: merge for k in self.MERGE})
+        # A scalar merge is the radius for every kind, including kinds MERGE does not name
+        # (Detection.kind is open-ended); a dict only overrides the kinds it names, so an
+        # unnamed kind keeps the 4 m default there.
+        self.merge_default = 4.0 if merge is None or isinstance(merge, dict) else merge
         self.confirm = confirm          # sightings before a find is reported: one frame can be a false alarm
         self.finds: list[dict] = []
         self.new: list[dict] = []       # confirmed since the last take_new(), for a radio or the dock to pass on
@@ -24,7 +28,7 @@ class Reporter:
             self.path.write_text("")
 
     def add(self, d: Detection) -> None:
-        near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)]
+        near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, self.merge_default)]
         if near:
             f = min(near, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
             n = f["sightings"]
