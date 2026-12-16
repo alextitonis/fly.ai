@@ -88,6 +88,7 @@ export interface Line { source: "rarity" | "pose" | "colorway" | "background" | 
 /** Where every point comes from, line by line: the stat card prints these. */
 export function breakdown(t: Traits, potions: PotionId[] = []): Line[] {
   if (!validTraits(t)) throw new Error("not a Trader Fly's traits");
+  if (!validPotions(potions)) throw new Error("not a valid potion list");
   const r = RARITY_BONUS[t.rarity];
   const lines: Line[] = [
     { source: "rarity", name: RARITIES[t.rarity], add: { pow: r, grd: r, vit: r, fury: r } },
