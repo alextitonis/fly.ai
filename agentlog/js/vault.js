@@ -200,7 +200,14 @@ export class Vault {
   #call(data) { return this.#rpc("eth_call", [{ to: this.vault, data }, "latest"]); }
   /** The chain's time (deadlines are checked against it, not this computer's clock). */
   async now() { return BigInt((await this.#rpc("eth_getBlockByNumber", ["latest", false])).timestamp); }
-  async #deadline(deadline) { return BigInt(deadline ?? (await this.now()) + BigInt(DEFAULT_DEADLINE_SECONDS)); }
+  async #deadline(deadline) {
+    const now = await this.now();
+    const dl = BigInt(deadline ?? now + BigInt(DEFAULT_DEADLINE_SECONDS));
+    // Refuse before signing: a one-time key spent on an already-expired call is burned,
+    // and signing a second, different call with it leaks enough to forge.
+    if (dl <= now) throw new Error(`deadline ${dl} is not after the chain's time ${now}: refusing to sign an expired call with a one-time key`);
+    return dl;
+  }
   /** { key, index, recoveryAt, recoveryKey } (key 0x00… = not set up; recoveryAt 0 = no recovery pending). */
   async account(owner) {
     const w = words(await this.#call(call("accounts(address)", [address(owner)])));
