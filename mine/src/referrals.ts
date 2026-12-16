@@ -94,7 +94,7 @@ export function createReferrals(d: ReferralsDeps) {
 
   async function mine(req: IncomingMessage) {
     const me = (await d.sessionWallet(req)).toLowerCase();
-    const [code, ref, why, refs, earned, recent] = await Promise.all([
+    const [code, ref, why, refs, counts, earned, recent] = await Promise.all([
       codeOf(me),
       pg.one<{ referrer: string; via: string; set_at: string; nickname: string | null }>(`select r.referrer, r.via, r.set_at,
         p.nickname from mine.referrals r left join mine.profiles p on p.wallet = r.referrer where r.wallet = ?`, me),
@@ -104,11 +104,14 @@ export function createReferrals(d: ReferralsDeps) {
            (select sum(e.usd) from mine.ref_earnings e where e.referrer = r.referrer and e.wallet = r.wallet) as usd
          from mine.referrals r left join mine.profiles p on p.wallet = r.wallet
          where r.referrer = ? order by r.set_at desc limit 500`, me),
+      // the list above is capped for display; total/real (and so the tier) count every referral
+      pg.one<{ total: number; real: number }>(
+        "select count(*)::int as total, count(qualified_at)::int as real from mine.referrals where referrer = ?", me),
       pg.all<{ source: string; usd: number }>("select source, coalesce(sum(usd), 0) as usd from mine.ref_earnings where referrer = ? group by source", me),
       pg.all<{ at: string; source: string; usd: number; wallet: string; tx_hash: string | null; epoch: number | null; month: string | null }>(
         `select at, source, usd, wallet, tx_hash, epoch, detail->>'month' as month from mine.ref_earnings where referrer = ? order by at desc limit 20`, me),
     ]);
-    const real = refs.filter((r) => r.qualified_at).length;
+    const real = counts?.real ?? refs.filter((r) => r.qualified_at).length;
     // 2026-11-09 ambassadors (badge #12, ambassadors.ts) are on the top tier whatever their count
     const ambassador = !!(await pg.one("select 1 from mine.badge_claims where badge = ? and wallet = ?", AMBASSADOR_BADGE, me).catch(() => null));
     const by = Object.fromEntries(earned.map((e) => [e.source, Number(e.usd) || 0]));
@@ -118,7 +121,7 @@ export function createReferrals(d: ReferralsDeps) {
       wallet: me, code, link: `/?ref=${code}`,
       referrer: ref ? { name: name(ref.referrer, ref.nickname), via: ref.via, since: ref.set_at } : null,
       can_set: why === null, why_not: why, new_for_days: NEW_FOR_DAYS,
-      total: refs.length, real, ambassador, ...tierOf(ambassador ? Math.max(real, AMBASSADOR_REAL) : real),
+      total: counts?.total ?? refs.length, real, ambassador, ...tierOf(ambassador ? Math.max(real, AMBASSADOR_REAL) : real),
       earned: { wallet_usd: by.wallet ?? 0, desk_usd: by.desk ?? 0, mining_usd: by.mining ?? 0,
         total_usd: (by.wallet ?? 0) + (by.desk ?? 0) + (by.mining ?? 0) },
       referred: refs.map((r) => ({ name: name(r.wallet, r.nickname), since: r.set_at, real: !!r.qualified_at,
