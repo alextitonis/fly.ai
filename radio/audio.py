@@ -43,7 +43,11 @@ class Voice:
                     noise: float, rng: np.random.Generator) -> np.ndarray:
         """envelope_steps: loudness (>= 0) per simulation step, covering one chunk.
         Returns int16 PCM samples for that chunk (mono)."""
-        envelope_steps = np.asarray(envelope_steps, np.float32)
+        # A NaN loudness (a brain step that produced no number) must read as
+        # silence for that step: left in, it makes `level` NaN below, and the
+        # smoothing update then keeps it NaN for every later chunk.
+        envelope_steps = np.nan_to_num(
+            np.asarray(envelope_steps, np.float32), nan=0.0, posinf=np.inf, neginf=0.0)
         n_samples = int(round(len(envelope_steps) * dt * sample_rate))
         if n_samples <= 0 or len(envelope_steps) == 0:
             return np.zeros(0, np.int16)
@@ -103,6 +107,12 @@ if __name__ == "__main__":
     static_voice = Voice(pitch=1.0, tone=0.0)
     hiss = static_voice.synthesize(loud, dt, sr, noise=0.3, rng=rng)
     assert np.abs(hiss).max() > 0, "tone=0 should still pass real noise through"
+
+    nan_voice = Voice(pitch=1.0)
+    nan_voice.synthesize(np.array([np.nan] * 5, np.float32), dt, sr, noise=0.0, rng=rng)
+    after_nan = nan_voice.synthesize(loud, dt, sr, noise=0.0, rng=rng)
+    assert np.isfinite(nan_voice.level), "one NaN chunk must not poison the level trend"
+    assert np.abs(after_nan).max() > 0, "the chunk after a NaN chunk should still be audible"
 
     picked = mix_turns(1, [np.zeros(3), np.ones(3)])
     assert np.all(picked == 1)
