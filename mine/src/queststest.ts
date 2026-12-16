@@ -57,7 +57,7 @@ const big = addr(0xa1), small = addr(0xa2), flyOwner = addr(0xa3), team = addr(0
 await pg.run(`insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, ?, 0, 0, 0), (?, ?, 0, 0, 0), (?, 0, 0, 0, 1), (?, ?, 0, 0, 0)`,
   big, (6_000n * E18).toString(), small, (9_999n * E18).toString(), flyOwner, team, (1_000_000n * E18).toString());
 await pg.run("update mine.xp_holders set staked = ? where wallet = ?", (4_000n * E18).toString(), big);   // 6k + 4k staked = 10k
-const Q = createQuests({ pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
+const Q = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
 const xpOf = async (w: string, src?: string) => Number((await pg.one<{ xp: number }>(
   `select coalesce(sum(xp), 0)::float8 as xp from mine.xp_events where wallet = ?${src ? " and source = ?" : ""}`, ...(src ? [w, src] : [w])))!.xp);
 
@@ -181,12 +181,12 @@ check("streaks board: big's streak of 8", sb.rows.some((r) => r.wallet === big &
 for (let i = 0; i < 7; i++) await Q.checkin(team).then(() => { clock += DAY; });
 check("team wallets get no bell notes", !(await pg.one("select 1 from mine.notices where wallet = ?", team)));
 clock -= DAY;   // the team's last check-in day: its streak is going, and stays off the board
-const Q2 = createQuests({ pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => team, now: () => clock });
+const Q2 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => team, now: () => clock });
 check("team wallets stay off the streaks board", !((await Q2.streaks()) as { rows: { wallet: string }[] }).rows.some((r) => r.wallet === team));
 clock += DAY;
 
 // the season end
-const ended = createQuests({ pg, end: clock - 1, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
+const ended = createQuests({ stars: async () => [], pg, end: clock - 1, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
 err = null;
 await ended.checkin(flyOwner).catch((e) => { err = e; });
 check("nothing after the season ends", (err as HttpError)?.status === 409 && (await ended.today(flyOwner)).ended);
@@ -207,7 +207,7 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   // a wallet whose first paid move slot is the top-up quest
   const w = Array.from({ length: 2000 }, (_, i) => addr(0xe000 + i)).find((x) => questAt(x, D, "move", null, 1) === "topup")!;
   await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, 0, 0, 0, 1)", w);
-  const Q3 = createQuests({ pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => w,
+  const Q3 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => w,
     now: () => qclock, receipt: async (tx) => receipts.get(tx) ?? null });
   let e: any = null;
   const tryIt = async (f: () => Promise<unknown>) => { e = null; try { await f(); } catch (x) { e = x; } return e; };
@@ -252,7 +252,7 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   const xw = Array.from({ length: 2000 }, (_, i) => addr(0xe9000 + i)).find((x) => pick(x, D)[1] === "xpost")!;
   const ow = Array.from({ length: 2000 }, (_, i) => addr(0xea000 + i)).find((x) => pick(x, D)[1] !== "xpost")!;
   for (const x of [xw, ow]) await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, 0, 0, 0, 1)", x);
-  const Q4 = createQuests({ pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => xw,
+  const Q4 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => xw,
     now: () => qclock });
   const posted = new Date(qclock - 3_600_000).toISOString();
   await pg.run(`insert into mine.xp_quest_posts (post_id, wallet, day, posted_at) values ('5555555', ?, ?, ?), ('6666666', ?, ?, ?)`,
@@ -270,7 +270,7 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
 {
   const rw = addr(0xb100);
   await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, 0, 0, 0, 1)", rw);
-  const Q5 = createQuests({ pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => rw, now: () => clock });
+  const Q5 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => rw, now: () => clock });
   const t0 = await Q5.today(rw);
   check("referral quests listed, none done with no referrals", t0.referrals.real === 0 && t0.referrals.quests.length === REF_QUESTS.length && t0.referrals.quests.every((q) => !q.done));
   for (let i = 0; i < 3; i++) {
@@ -365,6 +365,27 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
     JSON.stringify([{ partner: "bullas", n: 12, chain_id: 4663, agent: 10, by: ph, block: 2, tx: "0x2" }]));
   pa = (await Q.today(ph)).agent_nft;
   check("waking a partner NFT counts", pa?.done === true, JSON.stringify(pa));
+}
+
+// ---- 2026-12-16: star an agent NFT (one time + daily "star" from STAR_FROM) ----
+{
+  const { listsOf: lo, STAR_FROM } = await import("./quests.ts");
+  check("star only from STAR_FROM", !lo("2026-12-16").social.includes("star") && lo(STAR_FROM).social.includes("star"));
+  const fan = `0x${"b7".repeat(20)}`, holderW = `0x${"b8".repeat(20)}`;
+  await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, ?, 0, 0, 0)", fan, (50_000n * 10n ** 18n).toString());
+  const TF = "0x18d4d831ca89672126172b73ba05f5a318ad5a72";
+  let made: { at: number; contract: string; holder: string }[] = [];
+  const S = createQuests({ stars: async () => made, pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  check("no star yet", (await S.today(fan)).agent_star.done === false);
+  made = [{ at: clock, contract: "0x" + "99".repeat(20), holder: holderW }];
+  check("a star on another collection doesn't count", (await S.today(fan)).agent_star.done === false);
+  const S2 = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: fan }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  check("a star on your own fly doesn't count", (await S2.today(fan)).agent_star.done === false);
+  const S3 = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: holderW }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  const st = (await S3.today(fan)).agent_star;
+  await S3.today(fan);
+  const sx = Number((await pg.one<{ n: number }>("select coalesce(sum(xp), 0)::int as n from mine.xp_events where ref = ?", `agentstar:${fan}`))!.n);
+  check("a star on someone else's fly: done, booked once", st.done && sx === 20, `${JSON.stringify(st)} ${sx}`);
 }
 
 // ---- 2026-12-16: "wake" in the daily move quests ----

@@ -94,14 +94,22 @@ export const QUESTS_V2: Record<Group, string[]> = {
 };
 /** 2026-12-16 (the user: "as daily also it's good"): + wake (a fly or partner NFT woken as an ERC-8217 agent NFT from
  *  this wallet that day, agents.ts 'agent_nfts' with its time); from the next UTC day so nobody's quest changes mid-day */
-export const QUESTS: Record<Group, string[]> = {
+export const QUESTS_V3: Record<Group, string[]> = {
   visit: ["fly", "squads", "xp", "leaderboard", "desk"],
   social: ["flybook", "flychat", "rate", "xpost"],
   move: ["topup", "swap", "claimstake", "market", "feed", "wake"],
 };
+/** 2026-12-17 (the user: "add it as quest too", "and can be daily too"): + star (a STAR on someone else's fly or
+ *  partner agent NFT that day, read from Adapterscan); from the next UTC day so nobody's quest changes mid-day */
+export const QUESTS: Record<Group, string[]> = {
+  visit: ["fly", "squads", "xp", "leaderboard", "desk"],
+  social: ["flybook", "flychat", "rate", "xpost", "star"],
+  move: ["topup", "swap", "claimstake", "market", "feed", "wake"],
+};
 export const QUESTS_FROM = "2026-11-07";
 export const WAKE_FROM = "2026-12-16";
-export const listsOf = (day: string) => (day < QUESTS_FROM ? QUESTS_V1 : day < WAKE_FROM ? QUESTS_V2 : QUESTS);
+export const STAR_FROM = "2026-12-17";
+export const listsOf = (day: string) => (day < QUESTS_FROM ? QUESTS_V1 : day < WAKE_FROM ? QUESTS_V2 : day < STAR_FROM ? QUESTS_V3 : QUESTS);
 export const groupOf = (q: string): Group | null => GROUPS.find((g) => QUESTS[g].includes(q)) ?? null;
 
 /** "2026-11-06" for a time in ms (UTC) */
@@ -161,6 +169,8 @@ export type Today = {
   connect: { id: "x" | "telegram" | "discord"; xp: number; done: boolean }[];
   /** wake a fly as an agent NFT (null: the wallet holds no Trader Fly and never woke one) */
   agent_nft: { xp: number; done: boolean; fly: number | null; link: string } | null;
+  /** star someone else's agent NFT (one time); link = a woken fly to star */
+  agent_star: { xp: number; done: boolean; link: string };
 };
 
 /**
@@ -170,6 +180,15 @@ export type Today = {
  * to do it"). Source 'quest', ref "agentnft:<wallet>". `link` = the page of one of its flies or partner NFTs not woken yet.
  */
 export const AGENT_NFT_XP = 50;
+/**
+ * Star an agent NFT (2026-12-16, the user: "add it as quest too" for the star button): one time AGENT_STAR_XP, and the
+ * daily "star" quest, for a STAR (data 0x01, not revoked) from this wallet on a Trader Fly or partner NFT agent it does
+ * not hold itself (stars from the agent's own side don't count, and would be farming). Read from Adapterscan's API
+ * (attestations by attester; its target names the collection, token and current holder). Ref "agentstar:<wallet>".
+ */
+export const AGENT_STAR_XP = 20;
+const TRADERFLY = "0x18d4d831ca89672126172b73ba05f5a318ad5a72";
+export type StarMade = { at: number; contract: string; holder: string };
 
 /**
  * Connect your accounts (2026-12-07, the user: "the way we have telegram and x connect your account, for discord and a
@@ -188,8 +207,35 @@ export function createQuests(d: {
   on?: boolean;
   rpc?: string;
   receipt?: (tx: string) => Promise<Receipt>;
+  /** tests: the stars a wallet made (Adapterscan) */
+  stars?: (wallet: string) => Promise<StarMade[]>;
 }) {
   const { pg, HttpError } = d;
+  const starsMade = d.stars ?? (async (wallet: string): Promise<StarMade[]> => {
+    const r = await fetch(`https://adapterscan.com/api/attestations?type=STAR&attester=${wallet}&limit=200`,
+      { headers: { "user-agent": "fly.ai quests" }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`adapterscan ${r.status}`);
+    const j = await r.json() as { items?: { data?: string; revoked?: boolean; order?: { timestamp?: number }; target?: { boundAddress?: string; currentControllerHolder?: string } }[] };
+    return (j.items ?? []).filter((x) => x.data === "0x01" && !x.revoked && x.target?.boundAddress)
+      .map((x) => ({ at: Number(x.order?.timestamp ?? 0) * 1000, contract: String(x.target!.boundAddress).toLowerCase(),
+        holder: String(x.target!.currentControllerHolder ?? "").toLowerCase() }));
+  });
+  const starCache = new Map<string, { at: number; list: StarMade[] }>();
+  /** this wallet's stars on our collections (Trader Fly + every partner's) on NFTs it doesn't hold; a minute's cache */
+  async function goodStars(wallet: string): Promise<StarMade[]> {
+    const c = starCache.get(wallet);
+    if (c && now() - c.at < 60_000) return c.list;
+    const ours = new Set([TRADERFLY]);
+    for (const r of await pg.all<{ config: any }>("select config from mine.partners").catch(() => [] as { config: any }[])) {
+      const col = r.config?.collection ?? {};
+      for (const x of [col.contract, ...(Array.isArray(col.extra) ? col.extra.map((e: any) => e?.contract) : [])]) {
+        if (typeof x === "string") ours.add(x.toLowerCase());
+      }
+    }
+    const list = (await starsMade(wallet).catch(() => c?.list ?? [])).filter((x) => ours.has(x.contract) && x.holder !== wallet);
+    starCache.set(wallet, { at: now(), list });
+    return list;
+  }
   const receipt = d.receipt ?? (async (tx: string) => {
     const r = await fetch(d.rpc ?? "https://rpc.mainnet.chain.robinhood.com", { method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [tx] }) });
@@ -246,6 +292,8 @@ export function createQuests(d: {
       case "market": case "feed":
         return yes("select 1 from mine.xp_events where wallet = ? and source = ? and at >= ? and at < ? limit 1",
           wallet, quest, from, to);
+      case "star":        // a star on someone else's fly or partner agent NFT today (Adapterscan's time of the block)
+        return (await goodStars(wallet)).some((x) => x.at >= Date.parse(from) && x.at < Date.parse(to));
       case "wake":        // a wake this wallet sent today (agents.ts stamps each binding with when it was seen)
         return yes(`select 1 from mine.vault_public v, jsonb_array_elements(coalesce(v.value->'bound', '[]'::jsonb) || coalesce(v.value->'partners', '[]'::jsonb)) b
           where v.key = 'agent_nfts' and lower(b->>'by') = ? and (b->>'at')::float8 >= ? and (b->>'at')::float8 < ? limit 1`,
@@ -343,7 +391,26 @@ export function createQuests(d: {
       ...(await journey(wallet)),
       connect: await connect(wallet),
       agent_nft: await agentNft(wallet),
+      agent_star: await agentStar(wallet),
     };
+  }
+
+  async function agentStar(wallet: string): Promise<Today["agent_star"]> {
+    const ref = `agentstar:${wallet}`;
+    const starred = (await goodStars(wallet)).length > 0;
+    if (starred && on && !ended() && !d.exclude.includes(wallet)) {
+      await pg.run("insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, ?) on conflict (ref) do nothing",
+        wallet, ref, AGENT_STAR_XP, new Date(now()).toISOString()).catch(() => null);
+    }
+    const paid = await pg.one("select 1 from mine.xp_events where ref = ?", ref).then((r) => !!r).catch(() => false);
+    // somewhere to star: a woken fly this wallet doesn't hold
+    const bound = (await pg.one<{ value: { bound?: { fly: number }[] } }>("select value from mine.vault_public where key = 'agent_nfts'")
+      .catch(() => null))?.value?.bound ?? [];
+    const own = new Set((await pg.all<{ id: number }>("select id from mine.xp_flies where lower(owner) = ?", wallet).catch(() => [] as { id: number }[]))
+      .map((x) => Number(x.id)));
+    const other = bound.map((b) => Number(b.fly)).filter((f) => !own.has(f));
+    const pickFly = other.length ? other[Math.floor(now() / 86_400_000) % other.length] : null;
+    return { xp: AGENT_STAR_XP, done: starred || paid, link: pickFly != null ? `/traderflies/fly?id=${pickFly}` : "/traderflies/leaderboard" };
   }
 
   async function agentNft(wallet: string): Promise<Today["agent_nft"]> {
