@@ -233,3 +233,30 @@ def test_read_returns_one_sighting_then_none():
     assert seen.t > PERIOD
     # BIT_S is the public rate the lamp and the reader share.
     assert abs(BIT_S - 0.2) < 1e-12
+
+
+def test_moving_lamp_lock_reports_current_position():
+    """A lock is the lamp's position at t, not its mid-window position. At
+    10 px/s a median over the whole 6.2 s code window sat 37 px behind the
+    lamp, and matching blobs against the frozen last position lost the track
+    on the code's 0.8 s dark runs (8 px of travel, the whole gate)."""
+    rng = np.random.default_rng(421)
+    w, h, fps = 320, 240, 25.0
+    cam = ForwardCamera(w, h)
+    reader = BlinkReader(cam)
+    bg = rng.integers(30, 70, size=(h, w, 3), dtype=np.uint8)
+    speed = 10.0
+    checked = 0
+    for i in range(int(2.3 * PERIOD * fps)):
+        t = i / fps
+        u = 60.0 + speed * t
+        frame = bg.copy()
+        if blink_on(t):
+            paint_lamp(frame, u, 120.0, 6.0)
+        locks = reader.observe(frame, t)
+        if t >= PERIOD:
+            assert locks, f"moving lamp lost at t={t:.2f}"
+            assert np.hypot(locks[0].u - u, locks[0].v - 120.0) < 3.0
+            checked += 1
+    assert checked > 0
+    assert reader.accept_events == 1

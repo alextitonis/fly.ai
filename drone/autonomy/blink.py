@@ -272,6 +272,32 @@ class _Track:
         while self.samples and t - self.samples[0][0] > keep:
             self.samples.popleft()
 
+    def velocity(self) -> tuple[float, float]:
+        """px/s from the recent blob samples, over at least 0.2 s when the track has
+        them, so one frame of centroid jitter does not set the speed."""
+        saw = [s for s in self.samples if s[2]]
+        if len(saw) < 2:
+            return 0.0, 0.0
+        t1, _, _, u1, v1 = saw[-1]
+        base = saw[0]
+        for s in reversed(saw):
+            if t1 - s[0] >= 0.2:
+                base = s
+                break
+        dt = t1 - base[0]
+        if dt <= 0:
+            return 0.0, 0.0
+        return (u1 - base[3]) / dt, (v1 - base[4]) / dt
+
+    def predicted(self, t: float) -> tuple[float, float]:
+        """Where this spot should be at t: its last blob position carried forward at
+        velocity(). A lamp in a 0-bit is dark for up to 0.8 s, and at even 10 px/s it
+        is 8 px from its last blob when it lights again -- the whole gate -- so
+        matching against the frozen position loses a moving lamp every long dark run."""
+        vx, vy = self.velocity()
+        age = t - self.last_blob_t
+        return self.u + vx * age, self.v + vy * age
+
 
 def _strength(tr: _Track, t: float) -> float:
     """Brightest blob this track actually saw in the coast window."""
@@ -316,11 +342,12 @@ class BlinkReader:
         order = sorted(range(len(self.tracks)), key=lambda i: -self.tracks[i].last_blob_t)
         for i in order:
             tr = self.tracks[i]
+            pu, pv = tr.predicted(t)
             best_j, best_d = -1, GATE_PX
             for j, b in enumerate(blobs):
                 if j in used:
                     continue
-                d = float(np.hypot(b.u - tr.u, b.v - tr.v))
+                d = float(np.hypot(b.u - pu, b.v - pv))
                 if d < best_d:
                     best_j, best_d = j, d
             if best_j >= 0:
@@ -330,10 +357,10 @@ class BlinkReader:
                 tr.last_blob_t = t
                 tr.samples.append((t, b.contrast, True, b.u, b.v))
             else:
-                ui = int(round(tr.u))
-                vi = int(round(tr.v))
+                ui = int(round(pu))
+                vi = int(round(pv))
                 c = float(contrast[vi, ui]) if 0 <= vi < h and 0 <= ui < w else 0.0
-                tr.samples.append((t, c, False, tr.u, tr.v))
+                tr.samples.append((t, c, False, pu, pv))
             tr.trim(t)
 
         fresh = [b for j, b in enumerate(blobs) if j not in used]
@@ -373,8 +400,17 @@ class BlinkReader:
                 continue
             us = np.array([s[3] for s in raw], np.float64)
             vs = np.array([s[4] for s in raw], np.float64)
-            u = float(np.median(us[saw & on]))
-            v = float(np.median(vs[saw & on]))
+            # The sighting is consumed as the lamp's position at t (beacon.fix_from), so
+            # report where the lamp is now, not where it was mid-window: a median over
+            # the whole 6.2 s code window lags a moving lamp by about half the window
+            # (37 px at 10 px/s on synthetic frames). The last three lit blobs, each
+            # carried to t at the track's speed, keep a little centroid smoothing
+            # without the lag -- including through a 0-bit, when the newest lit blob
+            # can be 0.8 s old.
+            recent = np.flatnonzero(saw & on)[-3:]
+            vx, vy = tr.velocity()
+            u = float(np.median(us[recent] + vx * (t - ts[recent])))
+            v = float(np.median(vs[recent] + vy * (t - ts[recent])))
             bearing, depression = pixel_to_angles(u, v, cam)
             if not tr.accepted:
                 self.accept_events += 1
