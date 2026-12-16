@@ -98,8 +98,12 @@ export function verifyDay(signed, agentId, publicKey) {
 
 /** Walks a proof from the day endpoint up to the anchored root. */
 export function rootFromProof(leafHex, proof) {
-  let h = unhex(leafHex);
-  for (const p of proof) h = p.left ? node(unhex(p.hash), h) : node(h, unhex(p.hash));
+  // a leaf or sibling that is not 32 bytes is not a hash: node() would zero-pad a short one
+  // into a 65-byte preimage (Python concatenates it short), so the two packages would walk
+  // the same malformed proof to different roots instead of either refusing it
+  const hash = (h) => { const b = unhex(h); if (b.length !== 32) throw new Error(`not a 32-byte hash: ${h}`); return b; };
+  let h = hash(leafHex);
+  for (const p of proof) h = p.left ? node(hash(p.hash), h) : node(h, hash(p.hash));
   return hex(h);
 }
 
