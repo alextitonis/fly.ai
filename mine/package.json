@@ -86,6 +86,7 @@
     "fund:month": "node --disable-warning=ExperimentalWarning scripts/fund-month.ts",
     "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts",
     "test:rpcpool": "node --disable-warning=ExperimentalWarning src/rpcpooltest.ts",
+    "test:multicall": "node --disable-warning=ExperimentalWarning src/multicalltest.ts",
     "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts",
     "test:vaultrecord": "node --disable-warning=ExperimentalWarning src/vaultrecordtest.ts",
     "test:mcp": "node --disable-warning=ExperimentalWarning src/mcptest.ts"
