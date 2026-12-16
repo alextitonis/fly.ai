@@ -227,7 +227,10 @@ def deposit_tx(token: str, amount: int, vault: str = VAULT) -> dict:
 
 
 def deposit_eth_tx(amount: int, vault: str = VAULT) -> dict:
-    return _tx(_call("depositETH()", []), amount, vault)
+    if isinstance(amount, (bool, float)):
+        raise ValueError(f"not a wei amount: {amount}")
+    _uint(amount)   # a negative or oversized value is not a transaction value, like every other amount here
+    return _tx(_call("depositETH()", []), int(amount), vault)
 
 
 def withdraw_tx(tokens, amounts, to, deadline, sig, next_key, vault: str = VAULT) -> dict:
