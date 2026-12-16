@@ -32,7 +32,7 @@ def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
     """The dopamine that arrived now goes to the cells each fly's last look left active."""
     for key, d in zip(keys, dopamine):
         s = of(key, n_kc)
-        if s["elig"] is None or not d:
+        if s["elig"] is None or not d or not np.isfinite(d):   # a NaN/inf dopamine would poison the weights for good (clip keeps NaN)
             continue
         s["w"] *= DECAY
         s["w"] += np.float32(LR * d) * s["elig"]
