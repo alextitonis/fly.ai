@@ -42,6 +42,18 @@ def test_shards_round_trip():
     assert reg["y_kind"] == 1 and reg["y"][3] == [1.5]
 
 
+def test_decode_shard_refuses_a_bad_kind_and_a_wrong_length():
+    good = encode_shard([[1.0]], [0], classes=1)
+    bad_kind = bytearray(good)
+    bad_kind[16] = 7   # y_kind: only 0 labels / 1 floats exist, 7 is not floats
+    for blob in (bytes(bad_kind), good + b"junk", good[:-2], good[:10]):
+        try:
+            decode_shard(blob)
+        except ValueError:
+            continue
+        raise AssertionError(f"decode_shard accepted {blob!r}")
+
+
 def test_train_infers_one_class_count_for_every_shard():
     # classes omitted and the data sorted by class: the first shard and the eval
     # shard hold only class 0, but every shard must still claim all 3 classes
