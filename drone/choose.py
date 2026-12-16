@@ -58,21 +58,38 @@ class Chooser:
         self.i, self.steps, self.counts = 0, 0, np.zeros(len(colours.kc), np.float32)
         self.current = None
         self.blink = BLINK_STEPS
+        self.look: tuple[int, float] | None = None   # (key, hue) of the shape this look is on, latched at its first step
 
     @staticmethod
     def key(hue: float) -> int:
         return int(round(hue / 40.0))
 
     def before(self, shapes: list[dict]) -> None:
-        """Before each brain step: a blink, or drive the visual neurons with the shape being looked at."""
+        """Before each brain step: a blink, or drive the visual neurons with the shape being looked at.
+
+        A look latches onto one shape at its first step and follows that colour for all
+        LOOK_STEPS steps: the shapes list is rebuilt from the cameras every other tick, so
+        its order and membership change mid-look as shapes cross between cameras or drop
+        out, and picking by list position would switch the drive to another colour and
+        credit this look's spikes to it. If the latched colour is gone, the look pauses
+        (nothing driven, counts held) until it is back in view.
+        """
         self.current = None
         if self.blink > 0:
             self.c.brain.v[self.c.quiet] = -1.0
             self.blink -= 1
             return
-        self.current = shapes[self.i % len(shapes)] if shapes else None
-        if self.current is not None:
-            self.c.brain.v[self.c.cells] += self.c.drive(self.current["hue"])[:, None]
+        if self.look is None:
+            if not shapes:
+                return
+            first = shapes[self.i % len(shapes)]
+            self.look = (self.key(first["hue"]), first["hue"])
+        _, hue = self.look
+        near = [s for s in shapes if hue_gap(s["hue"], hue) < 20.0]
+        if not near:
+            return
+        self.current = min(near, key=lambda s: hue_gap(s["hue"], hue))
+        self.c.brain.v[self.c.cells] += self.c.drive(self.current["hue"])[:, None]
 
     def after(self, fired) -> None:
         if self.current is None:
@@ -82,9 +99,10 @@ class Chooser:
         self.steps += 1
         if self.steps >= LOOK_STEPS:
             v = float(learning.value([0], self.counts[None], len(self.c.kc))[0])
-            k = self.key(self.current["hue"])
+            k = self.look[0]
             self.value[k] = self.value.get(k, v) + STICK * (v - self.value.get(k, v))
             self.steps, self.counts = 0, np.zeros_like(self.counts)
+            self.look = None
             self.i += 1
             self.blink = BLINK_STEPS
 
