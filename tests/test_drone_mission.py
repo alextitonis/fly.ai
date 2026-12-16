@@ -275,3 +275,12 @@ def test_return_to_land_transition_captures_frame_for_frame_requiring_pad_finder
     assert m.log.returns.get("gave_up", 0) == 0
     assert m.log.charges == 1
     assert dock.docked()
+
+
+def test_energy_reserve_is_kept_when_height_estimate_is_below_zero():
+    policy = EnergyPolicy(flight_time=420.0, cruise=5.0, reserve=0.10, margin=1.4)
+    # at home with a -30 m height estimate the old arithmetic needed -4% and a flat
+    # battery still did not have to return; the reserve is always kept back
+    assert policy.needed(0.0, height=-30.0) == policy.reserve
+    assert policy.must_return(0.0, 0.0, height=-30.0)
+    assert policy.needed(0.0, height=10.0) > policy.reserve
