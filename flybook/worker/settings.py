@@ -92,12 +92,28 @@ def _number(x) -> float | None:
 def clean(raw, strict: bool = False) -> dict:
     """Normalise settings to {senses, temperament, dials}, keeping only non-default values.
     strict: raise ValueError on anything invalid (API); otherwise clamp or drop it (tick)."""
-    raw = raw if isinstance(raw, dict) else {}
+    if not isinstance(raw, dict):
+        if strict:
+            raise ValueError("settings must be an object")
+        raw = {}
     out: dict = {"senses": {}, "temperament": {}, "dials": {}}
 
     def fail(message: str) -> None:
         if strict:
             raise ValueError(message)
+
+    # Strict (API) callers must not silently lose a typo'd key inside a known
+    # group: {"senses": {"eye": 2}} used to validate clean and change nothing,
+    # so the owner saw success for a setting never applied. Unknown top-level
+    # fields stay allowed: create_fly passes the whole request body (name,
+    # color, patch_id, claim) through here.
+    for group, spec in (("senses", SENSES), ("temperament", TEMPERAMENT), ("dials", DIALS)):
+        given = raw.get(group)
+        if isinstance(given, dict):
+            known = {item["key"] for item in spec}
+            for key in given:
+                if key not in known:
+                    fail(f"unknown {group} setting {key!r}")
 
     for group, spec in (("senses", SENSES), ("temperament", TEMPERAMENT)):
         given = raw.get(group) or {}
