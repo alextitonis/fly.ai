@@ -37,7 +37,7 @@ export function flyLevel(s: FlyStats, m: Moves | undefined, now: number): FlyLev
   const level = flyLevelOf(xp);
   const titles: Title[] = [];
   // closed sells newest first (recent comes newest first from the desk)
-  const closed = (s.recent ?? []).filter((r) => r.pnl_pct != null).sort((a, b) => b.at - a.at);
+  const closed = (s.recent ?? []).filter((r) => r.side === "sell" && r.pnl_pct != null).sort((a, b) => b.at - a.at);
   let run = 0;
   for (const r of closed) { if (r.pnl_pct! > 0) run++; else break; }
   if (run >= FLY_RATES.hotRun) titles.push("hot");
