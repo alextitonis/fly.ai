@@ -74,16 +74,28 @@ export function createLaunchLogo(d: {
     all = recent(all);
     if (mine.length >= LOGOS_PER_WALLET) throw new HttpError(429, "that's a lot of logos today: try again tomorrow");
     if (all.length >= LOGOS_PER_DAY) throw new HttpError(429, "logo uploads are busy: try again later");
-    const bytes = await body(req);
-    const kind = imageKind(bytes);
-    if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
-    const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
-      console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
-      throw new HttpError(502, "the upload didn't go through: try again");
-    });
-    byWallet.set(wallet, [...mine, now()]);
-    all.push(now());
-    return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
+    // Reserve the slot before any await: recording only after the pin let parallel uploads
+    // all pass the check above and pin past both limits. A failed upload gives its slot back,
+    // so only logos that actually pinned count, as before.
+    const at = now();
+    mine.push(at);
+    byWallet.set(wallet, mine);
+    all.push(at);
+    try {
+      const bytes = await body(req);
+      const kind = imageKind(bytes);
+      if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
+      const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
+        console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
+        throw new HttpError(502, "the upload didn't go through: try again");
+      });
+      return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
+    } catch (err) {
+      const held = byWallet.get(wallet) ?? [];
+      if (held.includes(at)) held.splice(held.indexOf(at), 1);
+      if (all.includes(at)) all.splice(all.indexOf(at), 1);
+      throw err;
+    }
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
