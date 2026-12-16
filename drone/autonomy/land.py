@@ -87,7 +87,12 @@ class TrackedPad(PadFinder):
             self.seen_at = pose.xy + np.array([c * off[0] - s * off[1], s * off[0] + c * off[1]])
             self.seen_t = pose.t
             return off
-        if self.seen_at is None or pose.t - self.seen_t > (self.hold_low if pose.z < self.low else self.hold):
+        age = pose.t - self.seen_t
+        if self.seen_at is None or not 0.0 <= age <= (self.hold_low if pose.z < self.low else self.hold):
+            # A clock that went backwards (a new sortie's t restarting near 0, or a NaN stamp)
+            # makes age negative or NaN, which a plain `age > hold` check never expires: the
+            # pad from the last sortie would be reported for the whole next one.
+            self.seen_at = None
             return None
         d = self.seen_at - pose.xy
         return np.array([c * d[0] + s * d[1], -s * d[0] + c * d[1]])
