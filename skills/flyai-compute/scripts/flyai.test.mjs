@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,8 @@ async function withServer(fn) {
       return json(200, { rows: [{ index: 0, output: { url: "/blob/good" } }], next: 1, status: "done", jobs: 1, settled: 1, more: false });
     if (url.pathname === "/blob/out0") return json(500, { error: "blob gone" });
     if (url.pathname === "/blob/good") { res.writeHead(200); return res.end(Buffer.from([1, 2, 3])); }
+    if (url.pathname === "/api/blobs" && req.method === "POST") { req.resume(); return req.on("end", () => json(200, { hash: "h1" })); }
+    if (url.pathname === "/api/orders/quote" && req.method === "POST") { let b = ""; req.on("data", (d) => b += d); return req.on("end", () => json(200, { jobs: JSON.parse(b).spec.inputs.length, cached: 0, bid: 1, full_cost: 1 })); }
     if (url.pathname === "/api/runs/badrun")
       return json(200, { id: "badrun00", kind: "train", params: 2, format: "f32", step: 1, theta: { url: "/blob/theta" } });
     if (url.pathname === "/blob/theta") return json(404, { error: "theta expired" });
@@ -75,5 +77,17 @@ test("watch still saves a successful output byte for byte", async () => {
     const r = await run(["watch", "--order", "goodorder", "--out", "results", "--once"], cwd, server);
     assert.equal(r.code, 0, r.stderr);
     assert.deepEqual([...readFileSync(join(cwd, "results", "000000.out"))], [1, 2, 3]);
+  });
+});
+
+test("quote --inputs uploads the files in a directory that also holds a subdirectory", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-inputs-"));
+    mkdirSync(join(cwd, "inputs", "nested"), { recursive: true });
+    writeFileSync(join(cwd, "inputs", "a.bin"), Buffer.from([1]));
+    writeFileSync(join(cwd, "job.wasm"), Buffer.from([0, 97, 115, 109]));
+    const r = await run(["quote", "--program", "job.wasm", "--inputs", "inputs"], cwd, server);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim().split("\n").at(-1)).jobs, 1);
   });
 });

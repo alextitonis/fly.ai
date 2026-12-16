@@ -27,7 +27,7 @@
  *   --train-csv data.csv [--hidden 64 --rounds 40 --lr 0.003]   an MLP classifier: numbers, the last column the class
  * FLYAI_SERVER overrides the API (default https://flyai-mine.fly.dev).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [command, ...rest] = process.argv.slice(2);
@@ -77,7 +77,8 @@ async function download(url) {
 }
 
 async function inputsFrom(dir) {
-  const files = readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
+  const files = readdirSync(dir).filter((f) => !f.startsWith(".") && statSync(join(dir, f)).isFile()).sort();
+  if (!files.length) throw new Error(`no input files in ${dir}`);
   const hashes = [];
   for (const [i, f] of files.entries()) {
     process.stderr.write(`\ruploading inputs ${i + 1}/${files.length}`);
