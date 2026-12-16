@@ -8,7 +8,7 @@ import type { ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { ALG, RECOVERY_STARTED, createQuantum, dayText, flyKeys, leafHash, merkle, message, postData, rootFromProof, tradeLine, verifyMessage } from "./quantum.ts";
 import { registration } from "./agents.ts";
-import { accountCancelDigest, cancelDigest, digits, executeDigest, keyContext, withdrawDigest } from "./wots.ts";
+import { accountCancelDigest, cancelDigest, digits, executeDigest, keyContext, verifyKeyHash, withdrawDigest } from "./wots.ts";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { startPg } from "./pgtest.ts";
 import { checkBundle, walletSetHash } from "./bundlecheck.ts";
@@ -56,6 +56,19 @@ else {
   v.cancel.forEach((c: any, i: number) => check(`cancel digest #${i + 1} matches the contract`,
     cancelDigest({ ...base, deadline: BigInt(c.deadline), nextKey: kh(c.nextKey) }) === c.digest));
   check("keyContext matches the contract", keyContext(v.chainId, v.vault, v.owner, BigInt(v.keyContext.index)) === v.keyContext.ctx);
+}
+
+// a digest is 32 bytes: a short one isn't the zero-padded digest, a long one doesn't lose its tail,
+// and a short key context isn't zero-padded either (src/wots.ts)
+{
+  const refused = (f: () => unknown) => { try { f(); return false; } catch { return true; } };
+  check("wots: an empty digest is refused, not signed as the zero digest", refused(() => digits("0x")));
+  check("wots: a 1-byte digest is refused, not zero-padded", refused(() => digits("0xab")));
+  check("wots: a 33-byte digest is refused, not truncated to 32", refused(() => digits(`0x${"11".repeat(33)}`)));
+  check("wots: a 32-byte digest still gives 67 digits", digits(`0x${"11".repeat(32)}`).length === 67);
+  const sig = Array.from({ length: 67 }, () => `0x${"22".repeat(32)}`);
+  check("wots: a short key context is refused, not zero-padded",
+    refused(() => verifyKeyHash("0xabcd", `0x${"11".repeat(32)}`, sig)));
 }
 
 const PG = await startPg(5597);
