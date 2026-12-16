@@ -66,5 +66,27 @@ const failing = createLaunchLogo({ pin: async () => { throw new Error("down"); }
 check("Pinata down: 502", (await status(failing.upload(req(PNG, W)))) === 502);
 check("GET is not ours", !(await logo.route({ method: "GET" } as any, {} as any, new URL("http://x/api/launchpad/logo"))));
 
+// parallel uploads share the limit: the slot is reserved before the pin, not recorded after it
+{
+  let pins = 0;
+  const slow = createLaunchLogo({
+    pin: async () => { await new Promise((r) => setTimeout(r, 10)); return `cid${++pins}`; },
+    sessionWallet: async () => W, HttpError, send: () => {}, now: () => clock,
+  });
+  const many = await Promise.all(Array.from({ length: LOGOS_PER_WALLET + 5 }, () => status(slow.upload(req(PNG, W)))));
+  check("parallel uploads stop at the wallet limit",
+    many.filter((s) => s === 200).length === LOGOS_PER_WALLET && many.filter((s) => s === 429).length === 5 && pins === LOGOS_PER_WALLET,
+    `${many.filter((s) => s === 200).length} pinned of ${many.length}`);
+  // a failed pin gives its slot back: a wallet of failures can still upload
+  let down = true;
+  const flaky = createLaunchLogo({
+    pin: async () => { if (down) throw new Error("down"); return "cid-ok"; },
+    sessionWallet: async () => W, HttpError, send: () => {}, now: () => clock,
+  });
+  for (let i = 0; i < LOGOS_PER_WALLET; i++) await status(flaky.upload(req(PNG, W)));
+  down = false;
+  check("failed pins don't spend the limit", (await status(flaky.upload(req(PNG, W)))) === 200);
+}
+
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);
