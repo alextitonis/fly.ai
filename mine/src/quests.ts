@@ -68,6 +68,9 @@ export const JOURNEY: { id: string; xp: number }[] = [
   { id: "hold", xp: 25 }, { id: "own", xp: 25 }, { id: "fund", xp: 50 }, { id: "trade", xp: 50 }, { id: "claim", xp: 50 }];
 export const JOURNEY_ALL = 100;
 export const JOURNEY_HOLD = 200_000n * 10n ** 18n;
+/** The Fly Pool's state row (flytrade/vaults/vpool.py): a pooled fly's trades are made by the pool, whose trade times
+ *  (unix seconds, 90 days kept) it keeps in this row's trade_ats; they are not in vault_trades. */
+export const FLY_POOL_STATE = process.env.FLY_POOL_STATE ?? "p_flypool_pool:flypool";
 export const KEEP: [number, number][] = [[7, 50], [30, 150], [90, 300]];
 export const KEEP_EVERY = 100;
 export const KEEP_USD = 20;
@@ -462,8 +465,14 @@ export function createQuests(d: {
       yes(`select 1 from mine.xp_holders where wallet = ? and flies > 0
         union all select 1 from mine.vault_ledger where lower(holder) = ? and (left(chain, 2) = 'p_' or chain = 'ruyui') limit 1`, wallet, wallet),
       yes("select 1 from mine.vault_moves where kind in ('deposit', 'sol_deposit') and lower(holder) = ? and usd >= 5 limit 1", wallet),
+      // its own wallet's trade, or (2026-12-16, the user: "should count the trades even from pool") the Fly Pool's once
+      // one of its wallets is in the pool: a pool trade after that wallet's first money went in is made for it
       yes(`select 1 from mine.vault_trades t join mine.vault_ledger l on lower(l.wallet) = lower(t.vault)
-        where lower(l.holder) = ? and t.status = 'filled' and t.side in ('buy', 'sell') limit 1`, wallet),
+        where lower(l.holder) = ? and t.status = 'filled' and t.side in ('buy', 'sell')
+        union all select 1 from mine.vault_moves m where m.kind = 'pool_in' and lower(m.holder) = ?
+          and exists (select 1 from mine.vault_state s, jsonb_array_elements_text(s.value->'trade_ats') x
+                      where s.key = ? and x::float8 > extract(epoch from m.at))
+        limit 1`, wallet, wallet, FLY_POOL_STATE),
       yes("select 1 from mine.xp_events where wallet = ? and source in ('claimstake', 'feed') limit 1", wallet),
       pg.one<{ usd: number; first: string | null; last_out: string | null }>(`select
           (select coalesce(sum(principal_usd), 0)::float8 from mine.vault_ledger where lower(holder) = ?) as usd,

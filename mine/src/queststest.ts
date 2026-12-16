@@ -337,6 +337,20 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'robinhood', 'withdraw', ?, 'USDG', '5', 5, ?)", fw, w, ago(2));
   const t2 = await Q.today(w);
   check("a withdrawal restarts the count; paid milestones stay paid", t2.keep.days === 2 && t2.keep.quests[1].done && (await xpOf("keep:%")) === 200);
+  // a pooled fly (2026-12-16): the Fly Pool's trade after its money went in counts as its first trade
+  {
+    const pw = addr(0xd101), pfw = addr(0xd102);
+    const { FLY_POOL_STATE } = await import("./quests.ts");
+    await pg.run("insert into mine.vault_ledger (wallet, chain, holder, principal_usd) values (?, 'p_t00ns', ?, 30)", pfw, pw);
+    await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'p_t00ns', 'pool_in', ?, 'USDG', '15', 15, ?)", pfw, pw, ago(5));
+    const secs = (d: string) => new Date(d).getTime() / 1000;
+    await pg.run("insert into mine.vault_state (key, value) values (?, ?)", FLY_POOL_STATE, { trade_ats: [secs(ago(6))] });
+    const before = await Q.today(pw);
+    check("a pool trade before its money went in doesn't count", !before.journey.steps.find((s) => s.id === "trade")!.done);
+    await pg.run("update mine.vault_state set value = ? where key = ?", { trade_ats: [secs(ago(6)), secs(ago(1))] }, FLY_POOL_STATE);
+    const after = await Q.today(pw);
+    check("the pool's trade for it ticks its first trade", after.journey.steps.find((s) => s.id === "trade")!.done, JSON.stringify(after.journey));
+  }
   const tt = await Q2.today(team);
   check("team wallets book no getting-started XP", Number((await pg.one<{ n: number }>("select count(*)::int as n from mine.xp_events where wallet = ? and ref like 'journey:%'", team))!.n) === 0 && !!tt.journey);
 }
