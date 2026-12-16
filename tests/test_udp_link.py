@@ -279,3 +279,35 @@ def test_run_udp_worker_crash_does_not_hang() -> None:
     with pytest.raises(RuntimeError, match="exitcode=1"):
         run_udp(args, timeout=5.0, worker=_crashing_worker)
     assert time.monotonic() - t0 < 5.0
+
+
+def test_udp_future_dated_packet_is_dropped_not_held() -> None:
+    # A stamp far ahead of the receiver's clock is as untrustworthy as a stale
+    # one: held until sent_at + delay it would sit in the pending queue, then
+    # deliver as if fresh. Within max_age of skew still passes.
+    port = pick_free_udp_port()
+    tx_clock = [100.0]
+    rx_clock = [100.0]
+    with (
+        UdpLink(port=port, origin="d0", clock=lambda: tx_clock[0], max_age=2.0) as a,
+        UdpLink(port=port, origin="d1", clock=lambda: rx_clock[0], max_age=2.0) as b,
+    ):
+        tx_clock[0] = 101.0
+        a.send({"id": 0, "seq": 1})
+        assert _poll_until(b, expected=1) == [{"id": 0, "seq": 1}]
+
+        tx_clock[0] = 3600.0
+        a.send({"id": 0, "seq": 2})
+        time.sleep(0.03)
+        assert b.receive() == []
+        assert b.age_dropped >= 1
+        # Not queued for its future due time either.
+        rx_clock[0] = 3600.0
+        assert b.receive() == []
+
+
+def test_udp_max_age_must_be_finite_and_non_negative() -> None:
+    # NaN would make every age comparison false, silently disabling the guard.
+    for bad in (float("nan"), float("inf"), -1.0):
+        with pytest.raises(ValueError, match="max_age"):
+            UdpLink(origin="d1", max_age=bad)
