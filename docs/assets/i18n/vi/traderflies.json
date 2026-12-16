@@ -1328,6 +1328,7 @@
     "trades": "Giao dịch",
     "winRate": "{pct}% giao dịch đã đóng có lãi",
     "noClosed": "chưa có giao dịch nào đã đóng",
+    "poolTrades": "{n} do Fly Pool thực hiện",
     "waitingLine": "{name}: đang chờ tín hiệu, chưa có trong {days} ngày. {usd} sẵn sàng.",
     "movedLine": "{name} không tìm được giao dịch nào trong {days} ngày, nên tiền của nó được chuyển cho phần còn lại của ví này. Hãy chọn lại phong cách để đưa nó trở lại.",
     "pace": {

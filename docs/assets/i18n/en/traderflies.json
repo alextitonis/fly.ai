@@ -1328,6 +1328,7 @@
     "trades": "Trades",
     "winRate": "{pct}% of closed trades won",
     "noClosed": "no closed trades yet",
+    "poolTrades": "{n} by the Fly Pool",
     "waitingLine": "{name}: waiting for its signal, none in {days} d. {usd} ready.",
     "movedLine": "{name} found no trade in {days} d, so its money moved to the rest of this wallet. Pick the style again to bring it back.",
     "pace": {

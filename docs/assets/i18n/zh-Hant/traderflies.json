@@ -1326,6 +1326,7 @@
     "trades": "交易",
     "winRate": "已平倉交易勝率 {pct}%",
     "noClosed": "尚無已平倉交易",
+    "poolTrades": "其中 {n} 筆由 Fly Pool 完成",
     "waitingLine": "{name}：正在等待訊號，已 {days} 天沒有。{usd} 已就緒。",
     "movedLine": "{name} 在 {days} 天內沒有找到交易，所以它的資金已轉到此錢包的其餘部分。重新選擇該風格即可恢復。",
     "pace": {

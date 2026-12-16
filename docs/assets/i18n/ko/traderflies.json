@@ -1326,6 +1326,7 @@
     "trades": "거래",
     "winRate": "종료된 거래의 {pct}% 승리",
     "noClosed": "아직 종료된 거래 없음",
+    "poolTrades": "그중 {n}건은 Fly Pool 거래",
     "waitingLine": "{name}: 신호 대기 중, {days}일째 없음. {usd} 준비됨.",
     "movedLine": "{name}이(가) {days}일 동안 거래를 찾지 못해 자금이 이 지갑의 나머지 부분으로 옮겨졌습니다. 되돌리려면 스타일을 다시 선택하세요.",
     "pace": {

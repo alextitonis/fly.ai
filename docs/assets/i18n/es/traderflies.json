@@ -1328,6 +1328,7 @@
     "trades": "Operaciones",
     "winRate": "{pct}% de las operaciones cerradas ganaron",
     "noClosed": "aún no hay operaciones cerradas",
+    "poolTrades": "{n} hechas por el Fly Pool",
     "waitingLine": "{name}: esperando su señal, ninguna en {days} d. {usd} listos.",
     "movedLine": "{name} no encontró operaciones en {days} d, así que su dinero pasó al resto de esta wallet. Elige el estilo otra vez para recuperarlo.",
     "pace": {
