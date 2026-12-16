@@ -91,6 +91,7 @@ export async function* playGame(table: Table, rng: () => number,
   while (alive().length > 1) {
     const at = chamber;
     const c = await turn(i, at);
+    if (c.choice !== "fly" && c.choice !== "pull") throw new Error(`unknown choice ${JSON.stringify(c.choice)}: "fly" or "pull"`);
     let outcome: Outcome, reload = false;
     if (c.choice === "fly") {
       outcome = "fly";
