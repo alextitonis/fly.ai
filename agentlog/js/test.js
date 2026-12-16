@@ -36,6 +36,7 @@ const fx = JSON.parse(readFileSync(new URL("../log-fixture.json", import.meta.ur
 const fails = async (l) => (await checkLog(l, { onChain: false })).checks.filter((c) => c.ok === false).map((c) => c.id).join(",");
 check("a real published day checks out", (await checkLog(fx, { onChain: false })).ok);
 check("a changed trade fails the lines", (await fails(tamper(fx, "trade"))) === "lines");
+check("tampering an empty day still changes it", tamper({ ...fx, trades: [] }, "trade").trades.length === 1);
 check("a flipped signature byte fails the signature", (await fails(tamper(fx, "signature"))) === "signature");
 check("a swapped root fails signature, lines and proof", (await fails(tamper(fx, "root"))) === "signature,lines,proof");
 {
