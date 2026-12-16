@@ -31,6 +31,15 @@ def test_sign_and_tamper():
     assert lines[0].split("|")[4] == "10"          # 10.0 is written as JavaScript writes it
     s = sign_day(7, "2026-12-03", lines, k["secretKey"])
     assert verify_day(s, 7, k["publicKey"])
+    line10 = trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x",
+                        chain="eip155:4663", token="0x" + "ab" * 20)
+    assert len(line10.split("|")) == 10
+    assert verify_day(sign_day(7, "2026-12-03", [line10], k["secretKey"]), 7, k["publicKey"])
+    try:
+        trade_line("t", "NVDA", "buy", chain="eip155:4663")
+        assert False
+    except ValueError:
+        pass
     assert not verify_day(s, 8, k["publicKey"])
     assert not verify_day(dict(s, trades=[lines[0].replace("|NVDA|", "|TSLA|")]), 7, k["publicKey"])
     assert agent_file_entry(k["publicKey"])["postQuantum"]["alg"] == "ML-DSA-65"

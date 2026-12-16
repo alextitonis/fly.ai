@@ -18,6 +18,11 @@ check("message matches the vector", dayMessage(v.agent, v.day, lines.length, v.r
 check("the vector's signature (made by Python) verifies", verifyDay({ day: v.day, trades: lines, root: v.root, message: v.message, signature: v.signature }, v.agent, v.public_key));
 const s = signDay({ agentId: v.agent, day: v.day, lines, secretKey: k.secretKey });
 check("a day signed here verifies", verifyDay(s, v.agent, k.publicKey));
+const line10 = tradeLine({ time: 0, symbol: "NVDA", side: "buy", tx: "0x" + "cd".repeat(32), chain: "eip155:4663", token: "0x" + "ab".repeat(20) });
+check("a 10-field line (chain, token) signs and verifies",
+  line10.split("|").length === 10 && verifyDay(signDay({ agentId: v.agent, day: v.day, lines: [line10], secretKey: k.secretKey }), v.agent, k.publicKey));
+let threw9 = false; try { tradeLine({ time: 0, symbol: "NVDA", side: "buy", chain: "eip155:4663" }); } catch { threw9 = true; }
+check("chain without token is refused (no 9-field line)", threw9);
 check("not for another agent id", !verifyDay(s, v.agent + 1, k.publicKey));
 check("not with another key", !verifyDay(s, v.agent, generateKey().publicKey));
 check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|NVDA|", "|TSLA|"), ...lines.slice(1)] }, v.agent, k.publicKey));

@@ -4,7 +4,7 @@ export declare const CHAIN_ID: number;
 export declare const IDENTITY_REGISTRY: string;
 
 export interface Key { seed: string; publicKey: string; secretKey: string }
-export interface Trade { time: string | number | Date; symbol: string; side: string; qty?: string | number; usd?: string | number; price?: string | number; tx?: string; tag?: string }
+export interface Trade { time: string | number | Date; symbol: string; side: string; qty?: string | number; usd?: string | number; price?: string | number; tx?: string; tag?: string; chain?: string; token?: string }
 export interface SignedDay { day: string; trades: string[]; root: string; message: string; signature: string }
 export interface ProofStep { hash: string; left: boolean }
 

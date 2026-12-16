@@ -49,9 +49,13 @@ export const agentFileEntry = (publicKey, { wallets } = {}) => ({ postQuantum: {
  * One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash (0x + 64 hex,
  * checked on chain by validators) or any venue id. No field may contain | or a line break.
  */
-export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "" }) {
+export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "", chain = "", token = "" }) {
   const t = time instanceof Date ? time.toISOString() : typeof time === "number" ? new Date(time).toISOString() : String(time);
-  const fields = [t, symbol, side, qty, usd, price, tx, tag].map((f) => (f === null || f === undefined ? "" : String(f)));
+  // the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
+  // one without the other would make a 9-field line the validators refuse
+  if (!!chain !== !!token) throw new Error("chain and token go together (the 10-field line), or neither (8 fields)");
+  const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain ? [chain, token] : [])]
+    .map((f) => (f === null || f === undefined ? "" : String(f)));
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
   return fields.join("|");
 }
@@ -77,7 +81,7 @@ const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) :
 export function signDay({ agentId, day, lines, secretKey }) {
   const d = dayText(day);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("day is YYYY-MM-DD (UTC)");
-  for (const l of lines) if (typeof l !== "string" || l.split("|").length !== 8 || /[\r\n]/.test(l) || l.length > 400) throw new Error(`not a trade line (8 or 10 fields, one line, at most 400 characters as the validators require): ${l}`);
+  for (const l of lines) if (typeof l !== "string" || ![8, 10].includes(l.split("|").length) || /[\r\n]/.test(l) || l.length > 400) throw new Error(`not a trade line (8 or 10 fields, one line, at most 400 characters as the validators require): ${l}`);
   const root = merkleRoot(lines);
   const message = dayMessage(agentId, d, lines.length, root);
   return { day: d, trades: [...lines], root, message, signature: hex(ml_dsa65.sign(utf8(message), unhex(secretKey))) };
