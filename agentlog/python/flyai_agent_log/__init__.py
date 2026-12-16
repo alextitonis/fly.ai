@@ -158,6 +158,10 @@ def _day_text(day) -> str:
         d = str(day)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
         raise ValueError("day is YYYY-MM-DD (UTC)")
+    try:
+        date.fromisoformat(d)   # shape is not enough: 2026-02-31 is not a UTC day (JS parity)
+    except ValueError:
+        raise ValueError("day is YYYY-MM-DD (UTC)") from None
     return d
 
 

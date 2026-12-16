@@ -27,7 +27,7 @@
     "vault.js"
   ],
   "scripts": {
-    "test": "node test.js && node test-vault.js"
+    "test": "node test.js && node test-vault.js && node test-sign-day-date.js"
   },
   "keywords": [
     "erc-8004",

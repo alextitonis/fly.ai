@@ -71,7 +71,17 @@ export function merkleRoot(lines) {
 export const dayMessage = (agentId, day, trades, root) =>
   JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
 
-const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
+const dayText = (day) => {
+  const d = day instanceof Date ? day.toISOString().slice(0, 10) : String(day);
+  // Shape is not enough: 2026-02-31 matches YYYY-MM-DD but is not a UTC day, and signing it
+  // binds the log to a day the validators and the anchor (Date.parse rolls it to Mar 3) reject.
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  const dt = m ? new Date(Date.UTC(2000, +m[2] - 1, +m[3])) : null;
+  if (dt) dt.setUTCFullYear(+m[1]);   // Date.UTC maps years 0-99 onto 1900-1999
+  if (!dt || +m[1] < 1 || dt.getUTCFullYear() !== +m[1] || dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3])
+    throw new Error("day is YYYY-MM-DD (UTC)");
+  return d;
+};
 
 /** Signs one UTC day's lines (strings from tradeLine). Returns what submitDay sends. */
 export function signDay({ agentId, day, lines, secretKey }) {
