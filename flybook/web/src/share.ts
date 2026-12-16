@@ -20,6 +20,7 @@ export function shareMemeOnX(text: string, id: number) {
 /** Download an image URL as a file (the meme bucket allows cross-origin reads). */
 export async function downloadImage(src: string, filename: string) {
   const res = await fetch(src);
+  if (!res.ok) return;   // an error page is not the image: don't save it under the image's name
   const blob = await res.blob();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
