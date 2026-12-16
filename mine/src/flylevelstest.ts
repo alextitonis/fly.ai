@@ -50,6 +50,7 @@ check("every fly gets a level, team and holderless too", Object.keys(r.flies).le
 check("holder matched case-blind", qa?.flies.length === 2, JSON.stringify(qa));
 check("squad score = levels added", qa?.score === r.flies[1].level + r.flies[2].level, `${qa?.score}`);
 check("team off the board", !r.squads.some((q) => q.holder === TEAM) && r.squads.length === 2);
+check("team off the board however the exclude is cased", !flyLevels(flies, moves, NOW, [TEAM.toUpperCase().replace("0X", "0x")]).squads.some((q) => q.holder === TEAM));
 check("ranked by score", r.squads[0].score >= r.squads[1].score && r.squads[0].rank === 1 && r.squads[1].rank === 2);
 check("tie on score: more XP first", (() => {
   const t = flyLevels({ 1: { holder: A, trades: 10, profit: 0 }, 2: { holder: B, trades: 12, profit: 0 } }, new Map(), NOW);
