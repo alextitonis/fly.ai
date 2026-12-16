@@ -86,9 +86,19 @@ def start(names) -> list[threading.Thread]:
     return out
 
 
+def job_names(raw: str | None) -> list[str]:
+    """The loops FLYBOOK_JOBS asks for (None = all of them), each once: a name listed twice must not
+    start its loop twice (two autopilots would fly the same passes twice)."""
+    names = []
+    for n in (raw if raw is not None else ",".join(LOOPS)).split(","):
+        n = n.strip()
+        if n in LOOPS and n not in names:
+            names.append(n)
+    return names
+
+
 def main() -> None:
-    raw = os.environ.get("FLYBOOK_JOBS")
-    names = [n.strip() for n in (raw if raw is not None else ",".join(LOOPS)).split(",") if n.strip() in LOOPS]
+    names = job_names(os.environ.get("FLYBOOK_JOBS"))
     start(names)
     print(f"jobs: {', '.join(names) or 'none'} beside the tick", flush=True)
     import tick
