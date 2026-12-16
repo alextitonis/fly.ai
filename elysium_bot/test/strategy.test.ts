@@ -19,6 +19,8 @@ test("entry gate refuses a honeypot, a sell tax, a costly trip and a thin pool",
   assert.match(entryGate(cfg, E, trip(1000n * E, (80n * E) / 100n), trip(50n * E, E / 21n)).why, /round trip/);
   // our buy got 1000 tokens, the 1/20 probe got 100 (would be 2000 at our size): impact 50%
   assert.match(entryGate(cfg, E, trip(1000n * E, (96n * E) / 100n), trip(100n * E, E / 21n)).why, /thin pool/);
+  // a zero-size buy is not a free pass: lossPct would be -Infinity and clear every cap
+  assert.equal(entryGate(cfg, 0n, trip(1000n * E, (96n * E) / 100n), trip(50n * E, E / 21n)).ok, false);
 });
 
 const pos = (o: Partial<Position> = {}): Position => ({
