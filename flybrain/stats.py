@@ -284,6 +284,11 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
         cells = cells.astype(np.int64).ravel()
     if cells.size == 0:
         raise ValueError("cells is empty")
+    if cells.min() < 0 or cells.max() >= brain.n:
+        # A negative index would wrap in _run's slot table and silently read out
+        # the neuron at the other end of the brain; past the end it died there
+        # with a bare IndexError. Neither is the cell the caller asked for.
+        raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {cells.min()}..{cells.max()}")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
     stim, blank = list(stim), list(blank)
     window = steps * brain.dt
