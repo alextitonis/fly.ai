@@ -31,6 +31,16 @@ def test_decision_actions():
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
 
 
+def test_settings_that_divide_or_fire_both_sides_are_refused():
+    # spread/rate_tau/threat are divided by (zero crashed the first step, deep inside inputs/step),
+    # a negative threshold made left and right true together, and NaN silently read as never/cap.
+    # Refused where they arrive, before a brain is made -- so no brain is needed here.
+    for bad in ({"spread": 0}, {"rate_tau": 0}, {"threat": -0.1}, {"threshold": -1},
+                {"escape": float("nan")}, {"target": float("inf")}, {"cap": "0.8"}):
+        with pytest.raises(ValueError):
+            Fly(settings=bad)
+
+
 def test_play_settings_do_not_leak_into_the_next_game():
     # A game's settings and a per-play override used to stay on a reused fly:
     # the next game (with no settings of its own) silently played with the
