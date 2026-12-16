@@ -18,6 +18,7 @@ export function decodePack(file: Uint8Array, check = false): Map<string, Buffer>
   const raw = gunzipSync(file);
   const out = new Map<string, Buffer>();
   for (let at = 0; at < raw.length;) {
+    if (raw.length - at < 36) throw new Error("pack is cut short");
     const hash = raw.toString("hex", at, at + 32);
     const size = raw.readUInt32LE(at + 32);
     const bytes = raw.subarray(at + 36, at + 36 + size);
