@@ -228,7 +228,9 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
  */
 export function tamper(log, how = "trade") {
   const c = JSON.parse(JSON.stringify(log));
-  if (how === "trade" && c.trades.length) {
+  if (how === "trade" && !c.trades.length) {
+    c.trades = ["1970-01-01T00:00:00.000Z|X|buy|1|1|1||"];   // an empty day: a trade that was never there
+  } else if (how === "trade") {
     const f = c.trades[0].split("|");
     f[4] = String((Number(f[4]) || 0) * 10 + 1);           // the usd amount, inflated
     c.trades[0] = f.join("|");
