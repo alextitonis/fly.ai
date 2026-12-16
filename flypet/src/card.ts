@@ -29,8 +29,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** the biggest size up to `size` at which the text fits the width */
-function fit(c: CanvasRenderingContext2D, text: string, weight: number, size: number, width: number) {
-  for (; size > 20; size -= 4) {
+export function fit(c: CanvasRenderingContext2D, text: string, weight: number, size: number, width: number) {
+  for (; size >= 20; size -= 4) {
     c.font = `${weight} ${size}px ${FONT}`;
     if (c.measureText(text).width <= width) break;
   }
