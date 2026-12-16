@@ -25,6 +25,8 @@ def score_proposal(compat: list[int], proposed: int) -> tuple[float, bool]:
     """(reward, correct) for proposing to `proposed` -- narrative only. Nothing
     here feeds back into any decision; the brain already decided by the time
     this is called."""
+    if not 0 <= proposed < len(compat):
+        raise ValueError(f"proposed must be a candidate index 0..{len(compat) - 1}, not {proposed!r}")
     best = max(compat)
     correct = compat[proposed] == best
     reward = 0.0 if correct else -(WRONG_PROPOSAL_BASE_COST + (best - compat[proposed]))
