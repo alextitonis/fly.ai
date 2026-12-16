@@ -92,13 +92,20 @@ function* walk(dir) {
 // prefix literal itself ("token.buy.") is a concatenation, not a key, and
 // is checked as a prefix. Member calls (flyI18n.t("..."), i18n.t("..."))
 // always carry full keys.
-const WRAPPER = /flyI18n\.t\(\s*["'`]([\w.-]+\.)["'`]\s*\+/;
+const WRAPPER = /flyI18n\.t\(\s*(?:["'`]([\w.-]+\.)["'`]\s*\+|`([\w.-]+\.)\$\{)/;
 const BARE_T = /(?<![\w$.])t\(\s*["'`]([a-zA-Z][\w.-]*)["'`]\s*(\+)?/g;
 const MEMBER_T = /\.t\(\s*["'`]([a-zA-Z][\w.-]*)["'`]\s*(\+)?/g;
+// A template key (t(`badges.state.${state}`)) is the same dynamic key as
+// "badges.state." + state, so its literal head is checked as a prefix the
+// same way; without this the head is never extracted and a typo'd one ships
+// raw keys to the page while this check stays green.
+const BARE_TPL = /(?<![\w$.])t\(\s*`([a-zA-Z][\w.-]*)\$\{/g;
+const MEMBER_TPL = /\.t\(\s*`([a-zA-Z][\w.-]*)\$\{/g;
 for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
   for (const file of walk(join(REPO, root))) {
     const src = readFileSync(file, "utf8");
-    const prefix = src.match(WRAPPER)?.[1] ?? "";
+    const wm = src.match(WRAPPER);
+    const prefix = wm?.[1] ?? wm?.[2] ?? "";
     if (prefix) { // the wrapper's own prefix must name a real English path, or every call through it shows its key
       const pns = prefix.split(".")[0], ppath = prefix.slice(0, -1);
       if (!(pns in en) || (ppath !== pns && !enKeys.has(ppath))) errors.push(`${relative(REPO, file)}: key prefix "${prefix}" is not in en/${pns}.json`);
@@ -108,6 +115,8 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
     for (const m of src.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) add(m[1], false);
     for (const m of src.matchAll(MEMBER_T)) if (m[1].includes(".")) add(m[1], !!m[2]);
     for (const m of src.matchAll(BARE_T)) if (prefix || m[1].includes(".")) add(prefix + m[1], !!m[2]);
+    for (const m of src.matchAll(MEMBER_TPL)) if (m[1].includes(".")) add(m[1], true);
+    for (const m of src.matchAll(BARE_TPL)) if (prefix || m[1].includes(".")) add(prefix + m[1], true);
     for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
     for (const [k, isPrefix] of keys) {
       const ns = k.split(".")[0];
