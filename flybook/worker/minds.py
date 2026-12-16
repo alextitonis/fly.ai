@@ -81,11 +81,22 @@ def clean_style(raw) -> dict:
         return {}
     if not isinstance(raw, dict):
         raise ValueError("style must be an object")
+    # A typo'd key ("risks", "learnin") used to clean to {} and the fly was
+    # created with no style at all, while the owner saw success. The style
+    # object is closed ({learning, risk}), so refuse anything else. Callers
+    # pass only these keys: set_style builds {learning, risk} itself, and
+    # create/breed pass the owner's style object as documented above.
+    for key in raw:
+        if key not in ("learning", "risk"):
+            raise ValueError(f"unknown style setting {key!r}")
     out = {}
     if raw.get("learning") is not None:
         choice = raw["learning"]
         if not isinstance(choice, dict) or any(not isinstance(choice.get(k), bool) for k in LEARNERS):
             raise ValueError("learning must say true or false for dopamine, memory and tubes")
+        for key in choice:
+            if key not in LEARNERS:
+                raise ValueError(f"unknown learning setting {key!r}")
         out["learning"] = {k: choice[k] for k in LEARNERS}
     if raw.get("risk") is not None:
         risk, (lo, hi, _) = raw["risk"], TRAITS["risk"]
