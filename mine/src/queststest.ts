@@ -386,6 +386,12 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   await S3.today(fan);
   const sx = Number((await pg.one<{ n: number }>("select coalesce(sum(xp), 0)::int as n from mine.xp_events where ref = ?", `agentstar:${fan}`))!.n);
   check("a star on someone else's fly: done, booked once", st.done && sx === 20, `${JSON.stringify(st)} ${sx}`);
+  const fan2 = `0x${"b9".repeat(20)}`;
+  await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, ?, 0, 0, 0)", fan2, (50_000n * 10n ** 18n).toString());
+  let starCalls = 0;
+  const S4 = createQuests({ stars: async () => { starCalls++; if (starCalls === 1) throw new Error("adapterscan 500"); return [{ at: clock, contract: TF, holder: holderW }]; }, pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan2, now: () => clock });
+  check("a failed star lookup shows no star yet", (await S4.today(fan2)).agent_star.done === false);
+  check("and is not cached for the minute: the next read retries and finds the star", (await S4.today(fan2)).agent_star.done === true);
 }
 
 // ---- 2026-12-16: "wake" in the daily move quests ----

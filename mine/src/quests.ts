@@ -226,14 +226,17 @@ export function createQuests(d: {
     const c = starCache.get(wallet);
     if (c && now() - c.at < 60_000) return c.list;
     const ours = new Set([TRADERFLY]);
-    for (const r of await pg.all<{ config: any }>("select config from mine.partners").catch(() => [] as { config: any }[])) {
+    let partnersRead = true;
+    for (const r of await pg.all<{ config: any }>("select config from mine.partners").catch(() => { partnersRead = false; return [] as { config: any }[]; })) {
       const col = r.config?.collection ?? {};
       for (const x of [col.contract, ...(Array.isArray(col.extra) ? col.extra.map((e: any) => e?.contract) : [])]) {
         if (typeof x === "string") ours.add(x.toLowerCase());
       }
     }
-    const list = (await starsMade(wallet).catch(() => c?.list ?? [])).filter((x) => ours.has(x.contract) && x.holder !== wallet);
-    starCache.set(wallet, { at: now(), list });
+    let made: StarMade[];
+    try { made = await starsMade(wallet); } catch { return c?.list ?? []; }   // a failed lookup is not a minute of "no stars": the next read retries
+    const list = made.filter((x) => ours.has(x.contract) && x.holder !== wallet);
+    if (partnersRead) starCache.set(wallet, { at: now(), list });   // nor is a partner list that could not be read
     return list;
   }
   const receipt = d.receipt ?? (async (tx: string) => {
