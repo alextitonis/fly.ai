@@ -66,6 +66,10 @@ def _unhex(h: str) -> bytes:
 # ---- ABI words ----
 
 def _uint(v, bits: int = 256) -> bytes:
+    # int() would silently truncate 1.9 to 1 (and True to 1): an amount or deadline
+    # the caller wrote as a float must be refused, as the JS package's BigInt() does.
+    if isinstance(v, (bool, float)):
+        raise ValueError(f"out of range for uint{bits}: {v}")
     n = int(v)
     if n < 0 or n >= 1 << bits:
         raise ValueError(f"out of range for uint{bits}: {v}")
@@ -227,6 +231,7 @@ def deposit_tx(token: str, amount: int, vault: str = VAULT) -> dict:
 
 
 def deposit_eth_tx(amount: int, vault: str = VAULT) -> dict:
+    _uint(amount)  # the value path had no check: a negative or float amount built an invalid tx
     return _tx(_call("depositETH()", []), amount, vault)
 
 
@@ -323,7 +328,10 @@ class Vault:
         return sig
 
     def _deadline(self, deadline):
-        return int(deadline) if deadline is not None else self.now() + DEFAULT_DEADLINE_SECONDS
+        if deadline is None:
+            return self.now() + DEFAULT_DEADLINE_SECONDS
+        _uint(deadline, 64)
+        return int(deadline)
 
     def prepare_withdraw(self, phrase: str, owner: str, tokens: list[str], amounts: list[int], to: str | None = None,
                          deadline: int | None = None) -> dict:
@@ -335,6 +343,8 @@ class Vault:
         a, seed = self._unlock(phrase, owner)
         dl = self._deadline(deadline)
         nxt = key_hash(seed, a["index"] + 1, self._ctx(owner, a["index"] + 1))
+        for x in amounts:
+            _uint(x)  # int() alone would sign a truncated float amount
         amounts = [int(x) for x in amounts]
         digest = withdraw_digest(owner, a["index"], a["key"], tokens, amounts, to, dl, nxt, self.chain_id, self.vault)
         sig = self._signed(a, seed, owner, digest, self.remote_withdraw_digest(owner, tokens, amounts, to, dl, nxt))
