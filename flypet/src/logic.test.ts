@@ -8,6 +8,7 @@ import {
 } from "./logic.ts";
 import { addWatch, applySettingsCard, claimRetry, hasPendingWatch, toggleFly } from "./logic.ts";
 import { speakable } from "./voice.ts";
+import { fit } from "./card.ts";
 import type { Names6 } from "./store.ts";
 
 const floor = { left: 0, right: 1920, top: 0, bottom: 1040 };       // a 1080p screen with a 40 px taskbar
@@ -280,5 +281,14 @@ assert.equal(claimRetry(new Error("wrong secret")), false);
 // the voice skips arrows and check marks instead of reading them out (#455)
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
+
+// the share card's fit() reaches its 20 px floor: text that only fits at 20 is drawn at 20, not left at 24
+{
+  const ctx = { font: "", measureText: (text: string) => ({ width: 24 * Number(/^(?:\d+) (\d+)px/.exec(ctx.font)![1]) }) };
+  fit(ctx as unknown as CanvasRenderingContext2D, "a very long fly name", 700, 44, 560);
+  assert.match(ctx.font, /^700 20px /);
+  fit(ctx as unknown as CanvasRenderingContext2D, "short", 700, 44, 2000);
+  assert.match(ctx.font, /^700 44px /);   // already fits: the starting size stays
+}
 
 console.log("logic tests ok");
