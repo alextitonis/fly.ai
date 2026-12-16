@@ -134,6 +134,10 @@ assert.equal(perchSpot(win(400, 500, SPRITE + 39), floor, 0.5), null);
 assert.deepEqual(perchSpot(win(400, 500, SPRITE + 40), floor, 0.7), { x: 400 + 20 - (W - SPRITE) / 2, y: 500 - H + 6 });
 // a window at the screen's edge: the sprite stays on screen
 assert.equal(perchSpot(win(1700, 500, 600), floor, 0.999)!.x, clampX(1e9, floor));
+// a front window on another display (or below this work area) is not a perch on this screen
+assert.equal(perchSpot(win(2500, 500), floor, 0.5), null);
+assert.equal(perchSpot(win(-900, 500), floor, 0.5), null);
+assert.equal(perchSpot(win(400, 1500), floor, 0.5), null);
 // it hops down 45 to 120 s later
 assert.equal(perchUntil(1000, 0), 46_000);
 assert.equal(perchUntil(1000, 0.5), 1000 + 45_000 + 37_500);
