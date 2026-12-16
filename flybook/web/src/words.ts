@@ -11,7 +11,7 @@ export const WORDS: Record<string, Word> = {
   nothing: { tag: "nothing", says: "…", really: "nothing at all", cells: "none" },
 };
 
-export const word = (w: string): Word => WORDS[w] ?? { tag: w, says: w, really: w, cells: "?" };
+export const word = (w: string): Word => (Object.hasOwn(WORDS, w) ? WORDS[w]! : { tag: w, says: w, really: w, cells: "?" });
 
 /**
  * Ways to say each word. Every line means exactly what the translator read, nothing more: `sure` for posts
@@ -57,7 +57,7 @@ export function pick<T>(items: T[], id: number, salt = 0): T {
 }
 
 export function line(w: string, sure: boolean, id: number): string {
-  const set = LINES[w];
+  const set = Object.hasOwn(LINES, w) ? LINES[w] : undefined;
   if (!set) return word(w).says;
   return pick(sure ? set.sure : set.unsure, id);
 }
@@ -75,7 +75,7 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 export const actionText = (a: Action): string =>
-  a.key === "turned" && a.side ? `turned ${a.side}` : ACTION_LABELS[a.key] ?? a.key.replace(/_/g, " ");
+  a.key === "turned" && a.side ? `turned ${a.side}` : (Object.hasOwn(ACTION_LABELS, a.key) ? ACTION_LABELS[a.key]! : a.key.replace(/_/g, " "));
 
 /** The strongest actions first (the worker stores them that way), at most `n`. */
 export const strongest = (actions: Action[] | undefined, n = 2): Action[] =>
