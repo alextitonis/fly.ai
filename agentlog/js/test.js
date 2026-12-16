@@ -28,6 +28,10 @@ check("not with another key", !verifyDay(s, v.agent, generateKey().publicKey));
 check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|NVDA|", "|TSLA|"), ...lines.slice(1)] }, v.agent, k.publicKey));
 let threw = false; try { tradeLine({ time: 0, symbol: "A|B", side: "buy" }); } catch { threw = true; }
 check("a field with | is refused", threw);
+let threwNaN = false; try { tradeLine({ time: 0, symbol: "X", side: "buy", qty: NaN }); } catch { threwNaN = true; }
+check("a NaN qty is refused, like the Python package", threwNaN);
+let threwInf = false; try { tradeLine({ time: 0, symbol: "X", side: "buy", price: Infinity }); } catch { threwInf = true; }
+check("an Infinity price is refused, like the Python package", threwInf);
 check("an empty day has the fixed empty root", merkleRoot([]) === v.empty_root);
 const l3 = ["a", "b", "c"]; // proof for "c" (the lone last leaf moves up)
 check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_check.proof) === merkleRoot(l3));
