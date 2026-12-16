@@ -8,7 +8,10 @@ import type { TaskParams, TaskResult } from "./runner.ts";
 /** A job's params without the seed: the key its seeds are averaged under. */
 export function screenKey(params: TaskParams): { key: string; params: Omit<TaskParams, "seed"> } {
   const { seed: _seed, ...rest } = params;
-  return { key: JSON.stringify(rest), params: rest };
+  // params arrive as parsed JSON, so their key order is the sender's: spell the key out in
+  // TaskParams order, or the same job sent with its fields shuffled averages under two keys
+  const { channel, side, amount, gain, tonic, steps, warm } = rest;
+  return { key: JSON.stringify({ channel, side, amount, gain, tonic, steps, warm }), params: rest };
 }
 
 export function screenRates(params: Omit<TaskParams, "seed">, r: TaskResult, outputSizes: number[], dt: number): { base: number[]; stim: number[] } {
