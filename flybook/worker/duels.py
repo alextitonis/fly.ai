@@ -24,6 +24,10 @@ KINDS = ("quickdraw", "stare")
 
 def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
     """1 = a wins, 0 = b wins, 0.5 = draw. Steps are the first escape burst (None = never jumped)."""
+    if kind not in KINDS:
+        # Anything that is not quickdraw used to fall through to the stare rules,
+        # so a typo'd kind quietly scored the duel backwards instead of failing.
+        raise ValueError(f"unknown duel kind {kind!r}, must be one of {KINDS}")
     if a_step == b_step:
         return 0.5
     if kind == "quickdraw":
