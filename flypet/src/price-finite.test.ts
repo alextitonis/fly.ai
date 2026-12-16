@@ -16,4 +16,6 @@ const p = readPrice([{ at: 0, usd: 1 }], 1.04, H);
 assert.equal(p.reaction?.mood, "happy");
 assert.equal(p.reaction?.text, "$FLYAI +4.0% this hour");
 assert.equal(readPrice([{ at: 0, usd: 1 }], 1.01, H).reaction, null);
+// a subnormal hour-ago sample: finite and > 0, but the computed move overflows
+assert.equal(readPrice([{ at: 0, usd: 5e-324 }], 1, H).reaction, null);
 console.log("price-finite ok");

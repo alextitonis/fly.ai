@@ -121,7 +121,9 @@ export function readPrice(samples: PriceSample[], usd: number, now: number): { s
   const old = kept.filter((s) => now - s.at >= PRICE_WINDOW_MS).sort((a, b) => b.at - a.at)[0];
   if (!old) return { samples: kept, reaction: null };
   const pct = ((usd - old.usd) / old.usd) * 100;
-  if (Math.abs(pct) < PRICE_MOVE_PCT) return { samples: kept, reaction: null };
+  // a tiny positive subnormal hour-ago sample passes the finite filter yet the
+  // computed move overflows to Infinity: that is a glitched sample, not a move
+  if (!Number.isFinite(pct) || Math.abs(pct) < PRICE_MOVE_PCT) return { samples: kept, reaction: null };
   const big = Math.abs(pct) >= PRICE_BIG_PCT;
   const mood: Mood = pct > 0 ? (big ? "moon" : "happy") : big ? "rugged" : "sad";
   return { samples: [{ at: now, usd }], reaction: { mood, text: t("price", { pct: signedPct(pct) }), notify: big, kind: "price" } };
