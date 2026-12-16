@@ -180,9 +180,13 @@ def test_export_web_keeps_unrelated_weights_files(tmp_path):
     out_dir = tmp_path / "web_keep"
     out_dir.mkdir()
     (out_dir / "weights-backup.bin").write_bytes(b"keep me")
+    (out_dir / "weights.01.bin").write_bytes(b"zero padded, not ours")
+    (out_dir / "weights.00.bin").write_bytes(b"zero padded, not ours")
     (out_dir / "weights.7.bin").write_bytes(b"stale part")
     export_web(out_dir, data=src_dir)
 
     assert (out_dir / "weights-backup.bin").read_bytes() == b"keep me"
+    assert (out_dir / "weights.01.bin").read_bytes() == b"zero padded, not ours"
+    assert (out_dir / "weights.00.bin").read_bytes() == b"zero padded, not ours"
     assert not (out_dir / "weights.7.bin").exists()
     assert (out_dir / "weights.0.bin").is_file()
