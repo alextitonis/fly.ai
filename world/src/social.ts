@@ -132,11 +132,11 @@ function meanNearest(xs: ArrayLike<number>, zs: ArrayLike<number>): number {
   return sum / n;
 }
 
-const nullCache = new Map<number, number>();
+const nullCache = new Map<string, number>();
 
-/** Mean nearest-neighbour distance of n points uniform in a disc of this radius (Monte Carlo, cached per n). */
+/** Mean nearest-neighbour distance of n points uniform in a disc of this radius (Monte Carlo, cached per n and radius). */
 function randomNearest(n: number, radius: number, rand: () => number): number {
-  const key = n * 1000 + Math.round(radius);
+  const key = `${n}|${radius}`;
   const hit = nullCache.get(key);
   if (hit !== undefined) return hit;
   let total = 0;
