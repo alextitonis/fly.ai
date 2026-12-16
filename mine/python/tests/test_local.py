@@ -11,6 +11,7 @@ completions with stand-in texts).
 import math
 import os
 import random
+import struct
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -40,6 +41,17 @@ def test_shards_round_trip():
     assert all(abs(a - b) < 1e-6 for r, q in zip(s["x"], x) for a, b in zip(r, q))
     reg = decode_shard(encode_shard(x, [0.5 * i for i in range(10)]))
     assert reg["y_kind"] == 1 and reg["y"][3] == [1.5]
+
+
+def test_decode_shard_refuses_a_malformed_shard():
+    good = encode_shard([[0.5]], [1], classes=2)
+    for bad in (good + b"GARBAGE", good[:-2], b"FLYDATA1",
+                b"FLYDATA1" + struct.pack("<4I", 1, 1, 7, 1) + struct.pack("<ff", 0.5, 9.0)):
+        try:
+            decode_shard(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted a malformed shard: {bad!r}")
 
 
 def test_train_infers_one_class_count_for_every_shard():
