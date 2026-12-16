@@ -77,7 +77,8 @@ async function download(url) {
 }
 
 async function inputsFrom(dir) {
-  const files = readdirSync(dir).filter((f) => !f.startsWith(".") && statSync(join(dir, f)).isFile()).sort();
+  const isFile = (f) => { try { return statSync(join(dir, f)).isFile(); } catch { return false; } };
+  const files = readdirSync(dir).filter((f) => !f.startsWith(".") && isFile(f)).sort();
   if (!files.length) throw new Error(`no input files in ${dir}`);
   const hashes = [];
   for (const [i, f] of files.entries()) {

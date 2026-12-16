@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +85,19 @@ test("quote --inputs uploads the files in a directory that also holds a subdirec
     const cwd = mkdtempSync(join(tmpdir(), "flyai-inputs-"));
     mkdirSync(join(cwd, "inputs", "nested"), { recursive: true });
     writeFileSync(join(cwd, "inputs", "a.bin"), Buffer.from([1]));
+    writeFileSync(join(cwd, "job.wasm"), Buffer.from([0, 97, 115, 109]));
+    const r = await run(["quote", "--program", "job.wasm", "--inputs", "inputs"], cwd, server);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim().split("\n").at(-1)).jobs, 1);
+  });
+});
+
+test("quote --inputs skips a broken symlink and still uploads the real files", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-inputs-"));
+    mkdirSync(join(cwd, "inputs", "nested"), { recursive: true });
+    writeFileSync(join(cwd, "inputs", "a.bin"), Buffer.from([1]));
+    symlinkSync(join(cwd, "inputs", "gone.bin"), join(cwd, "inputs", "dangling.bin"));
     writeFileSync(join(cwd, "job.wasm"), Buffer.from([0, 97, 115, 109]));
     const r = await run(["quote", "--program", "job.wasm", "--inputs", "inputs"], cwd, server);
     assert.equal(r.code, 0, r.stderr);
