@@ -31,6 +31,10 @@ check("a field with | is refused", threw);
 check("an empty day has the fixed empty root", merkleRoot([]) === v.empty_root);
 const l3 = ["a", "b", "c"]; // proof for "c" (the lone last leaf moves up)
 check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_check.proof) === merkleRoot(l3));
+for (const [leafHex, proof] of [["0xab", v.proof_check.proof], [v.proof_check.leaf, [{ hash: "0xab", left: false }]]]) {
+  let refused = false; try { rootFromProof(leafHex, proof); } catch { refused = true; }
+  check("a proof hash that is not 32 bytes is refused, not padded into a root", refused);
+}
 // a real published fly day (fly #615, 2026-12-04), checked offline: genuine, and each wrong copy fails where it should
 const fx = JSON.parse(readFileSync(new URL("../log-fixture.json", import.meta.url), "utf8"));
 const fails = async (l) => (await checkLog(l, { onChain: false })).checks.filter((c) => c.ok === false).map((c) => c.id).join(",");
