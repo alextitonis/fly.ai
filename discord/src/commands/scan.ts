@@ -84,10 +84,14 @@ export const scan: Command = {
       await message.reply("One scan a minute per person: try again shortly.");
       return;
     }
-    lastAsk.set(message.author.id, now);
+    lastAsk.set(message.author.id, now);   // reserve before the await, so two messages at once can't both start one
     let started: { id: string };
     try { started = await api<{ id: string }>("/api/scan/bot", req); }
-    catch (err) { await message.reply(`Couldn't start the scan: ${(err as Error).message}`); return; }
+    catch (err) {
+      // no scan started (mine down, allowance gone): give the cooldown back so they can retry at once
+      if (lastAsk.get(message.author.id) === now) lastAsk.delete(message.author.id);
+      await message.reply(`Couldn't start the scan: ${(err as Error).message}`); return;
+    }
     const link = `${SITE}/scan?r=${started.id}`;
     const note = await message.reply({ content: `🪰 Scanning \`${req.target}\`… (15-60 s) ${link}`, allowedMentions: { repliedUser: false } });
     let job: Job | null = null;
@@ -113,3 +117,4 @@ export const scan: Command = {
     await note.edit({ content: "", embeds: [e] }).catch(() => message.reply({ embeds: [e] }));
   },
 };
+
