@@ -609,3 +609,15 @@ def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():
     tick(agents)
     assert agents[1].hf.holding == "0:1"
     assert agents[1].route.avoid == []
+
+
+def test_plain_steer_rejects_inverted_or_nonfinite_gains():
+    for kw in ({"speed": -1.0}, {"speed": float("nan")}, {"height_gain": -0.8},
+               {"turn_gain": -1.5}, {"turn_gain": float("inf")}):
+        try:
+            PlainSteer(**kw)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"PlainSteer accepted {kw}")
+    PlainSteer(speed=0.0, height_gain=0.0, turn_gain=0.0)   # holding still is a valid config
