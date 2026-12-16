@@ -5,7 +5,7 @@ import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
   LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
-  verifyKeyHash, withdrawDigest, withdrawTx,
+  verifyKeyHash, withdrawDigest, withdrawTx, depositEthTx,
 } from "./vault.js";
 
 let failed = 0;
@@ -45,6 +45,10 @@ check("setupTx calldata", s.data === cd.setup && s.to === w.vault, s.data.slice(
 const wt = withdrawTx({ tokens: [TOKENS.FLYAI, TOKENS.ETH], amounts: [5n, 7n], to: w.owner, deadline: 99n,
   sig: Array.from({ length: LEN }, (_, j) => of(`s${j}`)), nextKey: of("next") }, opts);
 check("withdrawTx calldata", wt.data === cd.withdraw);
+
+check("depositEthTx value", depositEthTx(5n).value === 5n);
+let negThrew = false; try { depositEthTx(-5n); } catch { negThrew = true; }
+check("depositEthTx refuses a negative amount", negThrew);
 
 const p = newPhrase();
 check("newPhrase makes 24 valid words", p.split(" ").length === 24 && phraseValid(p));
