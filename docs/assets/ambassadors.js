@@ -77,4 +77,4 @@ async function signedIn() {
 
 people();
 signedIn();
-addEventListener("flyai:session", signedIn);
+addEventListener("flyai-session", signedIn);
