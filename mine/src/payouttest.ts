@@ -35,6 +35,15 @@ check("same input, same split, any order",
   JSON.stringify(allocate([...wallets].reverse().map((wallet, i) => ({ wallet, points: [...points].reverse()[i] })), pool).map((a) => [a.wallet, String(a.amount)]).sort())
   === JSON.stringify(split.map((a) => [a.wallet, String(a.amount)]).sort()));
 check("zero points get nothing", allocate([{ wallet: wallets[0], points: 0 }, { wallet: wallets[1], points: 5 }], 100n).length === 1);
+{
+  // the same wallet twice (any case) is one row with its points added, so it claims its whole share once
+  const a = "0x" + "a1".repeat(20), b = "0x" + "b2".repeat(20);
+  const dup = allocate([{ wallet: a, points: 30 }, { wallet: a.toUpperCase().replace("0X", "0x"), points: 30 }, { wallet: b, points: 40 }], 1000n);
+  check("a wallet listed twice gets one row", dup.length === 2
+    && dup.find((r) => r.wallet.toLowerCase() === a)?.amount === 600n
+    && dup.find((r) => r.wallet.toLowerCase() === a)?.points === 60
+    && dup.reduce((s, r) => s + r.amount, 0n) === 1000n, JSON.stringify(dup.map((r) => [r.wallet, String(r.amount)])));
+}
 
 const leaves = split.map((a) => leafHash(a.wallet, a.amount));
 const tree = merkleTree(leaves);
