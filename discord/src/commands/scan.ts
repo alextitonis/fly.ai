@@ -18,16 +18,20 @@ const WORDS: Record<string, string> = { danger: "🚨 DANGER", caution: "⚠️ 
 type Job = { id: string; status: string; verdict: string | null; title: string | null; target: string; chain: string | null;
   kind: string; error: string | null; report: { report?: { summary?: string; findings?: { severity?: string; title?: string; unproven?: boolean }[] } } | null };
 
+/** An api() failure that proves no job was created: not set up locally, or the server answered with an
+ *  HTTP error. A timeout/network throw carries no such flag: the POST may already have created the job. */
+type ApiError = Error & { noJobStarted?: boolean };
+
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const token = process.env.SCAN_BOT_TOKEN;
-  if (body !== undefined && !token) throw new Error("scans aren't set up on this bot yet");
+  if (body !== undefined && !token) throw Object.assign(new Error("scans aren't set up on this bot yet"), { noJobStarted: true });
   const res = await fetch(API + path, {
     method: body === undefined ? "GET" : "POST", body: body === undefined ? undefined : JSON.stringify(body),
     headers: { "content-type": "application/json", ...(token ? { "x-scan-bot-token": token } : {}) },
     signal: AbortSignal.timeout(20_000),
   });
   const j = await res.json().catch(() => ({})) as T & { error?: string };
-  if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(j.error ?? `HTTP ${res.status}`), { noJobStarted: true });
   return j;
 }
 
@@ -88,8 +92,10 @@ export const scan: Command = {
     let started: { id: string };
     try { started = await api<{ id: string }>("/api/scan/bot", req); }
     catch (err) {
-      // no scan started (mine down, allowance gone): give the cooldown back so they can retry at once
-      if (lastAsk.get(message.author.id) === now) lastAsk.delete(message.author.id);
+      // only a failure that proves no scan started (server refused, not set up) gives the cooldown back;
+      // a timeout/network failure may already have created the job, so the reservation stands and an
+      // immediate retry can't start a second job or loop against a down server
+      if ((err as ApiError).noJobStarted && lastAsk.get(message.author.id) === now) lastAsk.delete(message.author.id);
       await message.reply(`Couldn't start the scan: ${(err as Error).message}`); return;
     }
     const link = `${SITE}/scan?r=${started.id}`;
