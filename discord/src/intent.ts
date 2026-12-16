@@ -61,7 +61,7 @@ export function intentOf(text: string): Intent | null {
     if (!re.test(t)) continue;
     if (command !== "leaderboard") return { command, args: [] };
     // 7 days first: "7 day leaderboard" isn't the 24h board (from #475)
-    const span = /\b(7[ -]?d(ays?)?|week|weekly)\b/i.test(t) ? "7d" : /\b(24 ?h|today|day)\b/i.test(t) ? "24h" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
+    const span = /\b(7[ -]?d(ays?)?|week|weekly)\b/i.test(t) ? "7d" : /\b(24[ -]?h(?:ours?|rs?)?|today|day)\b/i.test(t) ? "24h" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
     return { command, args: span ? [span] : [] };
   }
   return null;
