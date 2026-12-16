@@ -69,22 +69,33 @@ export function parseWeights(buf: ArrayBuffer): ConnectomeWeights {
   const varint = (): number => {
     let x = 0, shift = 0, b = 0;
     do {
+      if (at >= bytes.length) throw new Error("truncated FLYW file: ran out of bytes in a varint");
       b = bytes[at++];
       x += (b & 0x7f) * 2 ** shift;
       shift += 7;
+      if (shift > 35) throw new Error("corrupt FLYW file: varint is too long");
     } while (b & 0x80);
     return x;
   };
   const colPtr = new Uint32Array(n + 1);
-  for (let j = 0; j < n; j++) colPtr[j + 1] = colPtr[j] + varint();
+  for (let j = 0; j < n; j++) {
+    const count = varint();
+    if (count > nnz) throw new Error(`corrupt FLYW file: column ${j} claims ${count} synapses, nnz=${nnz}`);
+    colPtr[j + 1] = colPtr[j] + count;
+  }
+  if (colPtr[n] !== nnz)
+    throw new Error(`corrupt FLYW file: column counts sum to ${colPtr[n]}, header says nnz=${nnz}`);
   const rowIdx = new Uint32Array(nnz);
   for (let j = 0; j < n; j++) {
     let row = 0;
     for (let e = colPtr[j], first = true; e < colPtr[j + 1]; e++, first = false) {
       row = first ? varint() : row + varint();
+      if (row >= n) throw new Error(`corrupt FLYW file: synapse target ${row} is outside n=${n}`);
       rowIdx[e] = row;
     }
   }
+  if (at + nnz > bytes.length)
+    throw new Error(`truncated FLYW file: ${nnz} weight codes need ${at + nnz} bytes, file has ${bytes.length}`);
   const code = bytes.slice(at, at + nnz);
   const lut = new Float32Array(256);
   for (let q = 0; q < 128; q++) {
