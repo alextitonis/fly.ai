@@ -72,6 +72,7 @@ def test_check_log():
 
     assert check_log(fx, on_chain=False)["ok"], "a real published day checks out"
     assert fails(tamper(fx, "trade")) == "lines"
+    assert tamper({**fx, "trades": []}, "trade")["trades"] != []   # tampering an empty day still changes it
     assert fails(tamper(fx, "signature")) == "signature"
     assert fails(tamper(fx, "root")) == "signature,lines,proof"
 
