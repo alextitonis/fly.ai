@@ -56,7 +56,7 @@ export function intentOf(text: string): Intent | null {
   const asked = researchOf(t);
   if (asked) return { command: "research", args: asked.split(" ") };
   // the commands answer about $FLYAI: asked about another $TICKER, or a contract pasted without "scan", they stay quiet
-  if (/\$(?!flyai\b)[a-z]{2,}/i.test(t) || /0x[0-9a-fA-F]{40}/.test(t)) return null;
+  if (/\$(?!fly(?:ai|\.ai)\b)[a-z]{2,}/i.test(t) || /0x[0-9a-fA-F]{40}/.test(t)) return null;
   for (const [re, command] of RULES) {
     if (!re.test(t)) continue;
     if (command !== "leaderboard") return { command, args: [] };
