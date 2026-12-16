@@ -128,6 +128,14 @@ def test_sign_day_uses_the_utc_day_of_an_aware_datetime():
     assert day(datetime(2026, 12, 2, 20, 30, tzinfo=timezone(timedelta(hours=-5)))) == "2026-12-03"
     assert day(datetime(2026, 12, 3, 1, 30)) == "2026-12-03"
     assert day(date(2026, 12, 3)) == "2026-12-03"
+    assert day("2024-02-29") == "2024-02-29"
+    for bad in ("2026-02-31", "2026-13-01", "2026-02-29"):
+        try:
+            day(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"an impossible day ({bad}) was signed")
 
 
 def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
