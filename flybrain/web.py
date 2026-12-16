@@ -105,11 +105,12 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     for start in range(0, len(blob), PART_BYTES):
         parts.append(f"weights.{len(parts)}.bin")
         (out / parts[-1]).write_bytes(blob[start:start + PART_BYTES])
-    # Only numbered parts (weights.<n>.bin) are ours to clean up: a plain
+    # Only numbered parts (weights.<n>.bin, no leading zeros -- parts are
+    # named weights.{len(parts)}.bin) are ours to clean up: a plain
     # weights*.bin glob also deletes unrelated files the user kept in the
-    # export folder, such as weights-backup.bin.
+    # export folder, such as weights-backup.bin or weights.01.bin.
     for old in out.glob("weights.*.bin"):
-        if old.name not in parts and re.fullmatch(r"weights\.\d+\.bin", old.name):
+        if old.name not in parts and re.fullmatch(r"weights\.(0|[1-9]\d*)\.bin", old.name):
             old.unlink()
 
     cell_type = meta["cell_type"].astype(str)
