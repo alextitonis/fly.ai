@@ -84,6 +84,36 @@ def test_tap_rests():
     assert tap(True, 0.02)
 
 
+def test_play_refuses_a_length_or_step_that_never_ends():
+    # The loop ends when game time reaches `seconds`, advancing by dt each turn: seconds=inf or
+    # dt=0 hung forever, and seconds=NaN reported a live game at score 0 without a tick.
+    started = []
+
+    class FakeFly:
+        p = {}
+        def __init__(self, dt=0.02):
+            self.dt = dt
+        def configure(self, **settings):
+            pass
+        def reset(self, seed=None):
+            pass
+        def step(self, things=()):
+            return Decision()
+
+    class G(Game):
+        def start(self, seed):
+            started.append(seed)
+        def tick(self, seconds):
+            return State(True, 0.0)
+
+    for seconds in (float("inf"), float("nan"), -1):
+        with pytest.raises(ValueError):
+            play(G(), FakeFly(), seconds=seconds)
+    with pytest.raises(ValueError):
+        play(G(), FakeFly(dt=0), seconds=1)
+    assert started == []          # refused before the game was started
+
+
 def test_fruit_plays_and_replays():
     fly = Fly(device="cpu")
     a = play(FruitFall(), fly, seed=7, seconds=4)
