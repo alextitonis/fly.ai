@@ -13,11 +13,20 @@ export const num = (n: number, digits = 2): string => n.toLocaleString(locale(),
 export function compact(n: number): string {
   if (!Number.isFinite(n)) return "–";
   const abs = Math.abs(n);
-  if (abs < 10_000) return n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
-  for (const [size, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
+  // a value just below a boundary that rounds up to it (9,999.999 -> "10,000",
+  // 999,999 -> "1,000K") belongs to the next unit, not this one
+  if (abs < 10_000 && Math.abs(Number(n.toFixed(abs < 1 ? 4 : 2))) < 10_000) {
+    return n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
+  }
+  const units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const;
+  for (let i = 0; i < units.length; i++) {
+    const [size, unit] = units[i];
     if (abs >= size) {
       const x = n / size;
       const digits = Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0;
+      if (i > 0 && Math.abs(Number(x.toFixed(digits))) >= 1_000) {
+        return `${(n / units[i - 1][0]).toLocaleString("en-US", { maximumFractionDigits: 2 })}${units[i - 1][1]}`;
+      }
       return `${x.toLocaleString("en-US", { maximumFractionDigits: digits })}${unit}`;
     }
   }
