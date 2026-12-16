@@ -200,8 +200,14 @@ export function openReport(world: World): void {
   const html = buildReport(world);
   const win = window.open("", "_blank");
   if (!win) {
-    const blob = new Blob([html], { type: "text/html" });
-    location.assign(URL.createObjectURL(blob));
+    // the popup was blocked: download the report instead of navigating this tab to it,
+    // which would throw the running simulation away
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "fly-world-report.html";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return;
   }
   win.document.open();
