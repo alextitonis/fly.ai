@@ -26,6 +26,29 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_unknown_thing_kind_is_an_error_not_a_creature():
+    # A typo'd kind used to fall into the creature branch: a "taget" drove
+    # chase + loom + threat instead of chase alone. No brain needed.
+    class FakeBrain:
+        dt, batch, n = 0.02, 1, 10
+
+        def cells(self, types, side=None):
+            return np.array([0])
+
+        def reset(self, seed=None):
+            pass
+
+        def step(self, eye_drive=None, inject=()):
+            return np.empty(0, np.int64)
+
+    fly = Fly(brain=FakeBrain())
+    for kind in ("taget", "Target", ""):
+        with pytest.raises(ValueError, match="unknown Thing kind"):
+            fly.inputs([Thing(bearing=0.0, size=0.3, kind=kind, key=1)])
+    fly.inputs([Thing(bearing=0.0, size=0.3, kind="target", key=1)])
+    assert fly.drive["chaseL"] > 0 and fly.drive["loomL"] == 0
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
