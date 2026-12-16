@@ -23,6 +23,13 @@ def test_vector():
                       V["agent"], V["public_key"])
     assert merkle_root([]) == V["empty_root"]
     assert root_from_proof(V["proof_check"]["leaf"], V["proof_check"]["proof"]) == merkle_root(["a", "b", "c"])
+    for leaf, proof in [("0xab", V["proof_check"]["proof"]), (V["proof_check"]["leaf"], [{"hash": "0xab", "left": False}])]:
+        try:
+            root_from_proof(leaf, proof)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a proof hash that is not 32 bytes was padded into a root")
 
 
 def test_sign_and_tamper():
