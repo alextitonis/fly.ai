@@ -10,6 +10,7 @@ Math.random is seeded so a seed gives the same pipes every time. The site's anal
 from __future__ import annotations
 
 import io
+from urllib.parse import urlparse
 
 import numpy as np
 
@@ -73,7 +74,8 @@ class Game:
     @classmethod
     def _route(cls, route):
         url = route.request.url
-        if "nebezb.com" not in url:
+        host = urlparse(url).hostname or ""
+        if host != "nebezb.com" and not host.endswith(".nebezb.com"):
             route.abort()                      # analytics and anything off-site
             return
         if url not in cls._cache:
