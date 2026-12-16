@@ -132,8 +132,14 @@ assert.equal(perchSpot(win(400, 500 + 0), { ...floor, top: 300 }, 0.5), null); /
 // too narrow
 assert.equal(perchSpot(win(400, 500, SPRITE + 39), floor, 0.5), null);
 assert.deepEqual(perchSpot(win(400, 500, SPRITE + 40), floor, 0.7), { x: 400 + 20 - (W - SPRITE) / 2, y: 500 - H + 6 });
-// a window at the screen's edge: the sprite stays on screen
-assert.equal(perchSpot(win(1700, 500, 600), floor, 0.999)!.x, clampX(1e9, floor));
+// a window at the screen's edge: the sprite stays on screen, over the part of the edge that shows (from #1034)
+{
+  const vis = floor.right - 1700, x = perchSpot(win(1700, 500, 600), floor, 0.999)!.x;
+  assert.equal(x, 1700 + 20 + 0.999 * (vis - SPRITE - 40) - (W - SPRITE) / 2);
+  assert.ok(x <= clampX(1e9, floor));
+  // hanging off so far that too little of its top edge shows: no perch
+  assert.equal(perchSpot(win(floor.right - SPRITE - 39, 500, 600), floor, 0.5), null);
+}
 // a front window on another display (or below this work area) is not a perch on this screen
 assert.equal(perchSpot(win(2500, 500), floor, 0.5), null);
 assert.equal(perchSpot(win(-900, 500), floor, 0.5), null);

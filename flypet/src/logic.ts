@@ -94,7 +94,10 @@ export function perchSpot(w: Win, f: Floor, r: number): { x: number; y: number }
   // the front window can be on another display entirely (the floor is the pet's own work area):
   // clamping its spot onto this screen would leave the fly sitting on nothing at that window's height
   if (w.x + w.width <= f.left || w.x >= f.right || w.y >= f.bottom) return null;
-  return { x: clampX(w.x + 20 + r * Math.max(0, w.width - SPRITE - 40) - (W - SPRITE) / 2, f), y: w.y - H + 6 };
+  // only the part of the top edge on this screen counts: a window hanging off the side keeps the fly on what shows (from #1034)
+  const left = Math.max(w.x, f.left), width = Math.min(w.x + w.width, f.right) - left;
+  if (width < SPRITE + 40) return null;
+  return { x: clampX(left + 20 + r * Math.max(0, width - SPRITE - 40) - (W - SPRITE) / 2, f), y: w.y - H + 6 };
 }
 /** when it hops down by itself: 45 to 120 s after it landed (r in [0, 1)) */
 export const perchUntil = (now: number, r: number) => now + 45_000 + r * 75_000;
