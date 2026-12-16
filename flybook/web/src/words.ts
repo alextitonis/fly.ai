@@ -51,7 +51,7 @@ const LINES: Record<string, { sure: string[]; unsure: string[] }> = {
 
 /** A stable pick from a list for a given id (and a salt, so two picks from one post differ). */
 export function pick<T>(items: T[], id: number, salt = 0): T {
-  let h = (id * 2654435761 + salt * 40503) >>> 0;
+  let h = (Math.imul(id, 2654435761) + Math.imul(salt, 40503)) >>> 0;   // imul: id * 2654435761 loses low bits past id ~3.4M (2^53)
   h = (h ^ (h >>> 15)) >>> 0;   // XOR gives a signed int; keep it unsigned or the index can go negative
   return items[h % items.length];
 }
