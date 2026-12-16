@@ -25,6 +25,7 @@ const tag = (s: string) => k(new TextEncoder().encode(s));
 /** The 67 base-16 digits a digest is signed as (64 nibbles, high first, then the 3-digit checksum). */
 export function digits(m: string): number[] {
   const b = bytes(m);
+  if (b.length !== 32) throw new Error("digest must be 32 bytes");   // a short one used to pad with zero nibbles, a long one lose its tail
   const d: number[] = [];
   let csum = 0;
   for (let i = 0; i < 32; i++) {
@@ -43,6 +44,7 @@ export const keyContext = (chainId: number, vault: string, owner: string, index:
 export function verifyKeyHash(ctx: string, digest: string, sig: string[]): string {
   if (sig.length !== LEN) throw new Error("bad signature length");
   const c = bytes(ctx), d = digits(digest);
+  if (c.length !== 32) throw new Error("key context must be 32 bytes");
   const buf = new Uint8Array(66);
   buf.set(c, 0);
   const ends = new Uint8Array(LEN * 32);
