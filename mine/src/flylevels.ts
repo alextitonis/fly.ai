@@ -49,6 +49,7 @@ export function flyLevel(s: FlyStats, m: Moves | undefined, now: number): FlyLev
 
 /** every funded fly's level and every holder's squad, ranked (score, then XP, then fewer flies) */
 export function flyLevels(flies: Record<string, FlyStats>, moves: Map<string, Moves>, now: number, exclude: string[] = []) {
+  const excluded = new Set(exclude.map((h) => h.toLowerCase()));   // holders are lowercased below; a checksummed exclude must match too
   const out: Record<string, FlyLevel> = {};
   const by = new Map<string, Squad>();
   for (const [id, s] of Object.entries(flies)) {
@@ -56,7 +57,7 @@ export function flyLevels(flies: Record<string, FlyStats>, moves: Map<string, Mo
     const holder = s.holder?.toLowerCase() ?? null;
     const l = flyLevel(s, holder ? moves.get(`${id}:${holder}`) : undefined, now);
     out[id] = l;
-    if (!holder || exclude.includes(holder)) continue;
+    if (!holder || excluded.has(holder)) continue;
     const q = by.get(holder) ?? by.set(holder, { rank: 0, holder, score: 0, xp: 0, flies: [] }).get(holder)!;
     q.score += l.level;
     q.xp += l.xp;
