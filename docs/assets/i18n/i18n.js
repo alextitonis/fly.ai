@@ -108,7 +108,7 @@ function format(v, vars, code) {
     const form = n === 0 && v.zero != null ? "zero" : new Intl.PluralRules(code).select(n);
     v = v[form] ?? v.other;
   }
-  return vars ? v.replace(/\{(\w+)\}/g, (m, name) => (vars[name] != null ? String(vars[name]) : m)) : v;
+  return vars ? v.replace(/\{(\w+)\}/g, (m, name) => (Object.hasOwn(vars, name) && vars[name] != null ? String(vars[name]) : m)) : v;
 }
 
 /** Whether the page's language has its own string for this key (not the English fallback). */
