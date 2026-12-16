@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +25,10 @@ class Reporter:
             self.path.write_text("")
 
     def add(self, d: Detection) -> None:
+        # A non-finite sighting can never merge (hypot(NaN) < radius is False), so each one
+        # would become its own confirmed find and write NaN/Infinity into the JSON log.
+        if not all(math.isfinite(v) for v in (d.x, d.y, d.confidence, d.t)):
+            return
         near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)]
         if near:
             f = min(near, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
