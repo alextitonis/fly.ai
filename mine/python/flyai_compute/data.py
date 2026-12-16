@@ -92,12 +92,23 @@ def label_classes(*ys):
 
 def decode_shard(b: bytes) -> dict:
     """A shard back as {rows, x_dim, y_kind, y_dim, x: [[...]], y: [...]}."""
-    if b[:8] != MAGIC:
+    if len(b) < 24 or b[:8] != MAGIC:
         raise ValueError("not a FLYDATA1 shard")
     rows, xd, kind, yd = struct.unpack_from("<4I", b, 8)
+    # the same checks the server makes (mine/src/train.ts decodeShard), so a shard
+    # this reader accepts is a shard a train run accepts
+    if kind not in (0, 1):
+        raise ValueError("y_kind is 0 (class labels) or 1 (float targets)")
+    if not rows or not xd or not yd:
+        raise ValueError("a shard has rows, x_dim and y_dim")
+    want = 24 + rows * xd * 4 + (rows * 4 if kind == 0 else rows * yd * 4)
+    if len(b) != want:
+        raise ValueError(f"the shard is {len(b)} bytes; its header says {want}")
     xs = struct.unpack_from(f"<{rows * xd}f", b, 24)
     at = 24 + rows * xd * 4
     ys = struct.unpack_from(f"<{rows}I", b, at) if kind == 0 else struct.unpack_from(f"<{rows * yd}f", b, at)
+    if kind == 0 and max(ys) >= yd:
+        raise ValueError(f"a label is {max(ys)}; the shard has {yd} classes")
     return {"rows": rows, "x_dim": xd, "y_kind": kind, "y_dim": yd,
             "x": [list(xs[r * xd:(r + 1) * xd]) for r in range(rows)],
             "y": list(ys) if kind == 0 else [list(ys[r * yd:(r + 1) * yd]) for r in range(rows)]}

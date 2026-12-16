@@ -111,3 +111,33 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok ", name)
+
+
+def test_decode_shard_rejects_what_the_server_rejects():
+    # mine/src/train.ts decodeShard: y_kind 0/1, nonzero dims, exact length, labels < classes.
+    # The Python reader used to read a y_kind=2 shard as float targets, ignore trailing
+    # bytes and out-of-range labels, and die with struct.error on a truncated shard.
+    import struct as _struct
+
+    good = encode_shard([[1.0], [2.0]], [0, 1], classes=2)
+    assert decode_shard(good)["y"] == [0, 1]
+
+    def with_header(rows, xd, kind, yd, tail):
+        return b"FLYDATA1" + _struct.pack("<4I", rows, xd, kind, yd) + tail
+
+    bad = [
+        good[:-1],                                            # truncated
+        good + b"\x00",                                       # trailing byte
+        with_header(1, 1, 2, 1, _struct.pack("<2f", 1.0, 0.5)),   # y_kind 2
+        with_header(0, 1, 0, 2, b""),                         # no rows
+        with_header(1, 0, 0, 2, _struct.pack("<I", 0)),       # no features
+        with_header(1, 1, 0, 0, _struct.pack("<fI", 1.0, 0)),  # no classes
+        with_header(1, 1, 0, 2, _struct.pack("<fI", 1.0, 2)),  # label 2 of 2 classes
+        b"FLYDATA1",                                          # header cut off
+    ]
+    for shard in bad:
+        try:
+            decode_shard(shard)
+        except ValueError:
+            continue
+        raise AssertionError(f"decode_shard accepted {shard!r}")
