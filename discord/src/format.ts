@@ -5,7 +5,9 @@ export const MINT = 0x5ef2cc;   // the site's brand mint (docs/assets/site.css)
 export const embed = () => new EmbedBuilder().setColor(MINT);
 
 export function usd(n: number): string {
-  if (Math.abs(n) >= 1000) return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  // 999.999 rounds to 1000.00 at two decimals, so it takes the thousands format too, not "$1000.00"
+  if (Math.abs(n) >= 1000 || Number(Math.abs(n).toFixed(2)) >= 1000)
+    return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
   if (Math.abs(n) >= 1) return `$${n.toFixed(2)}`;
   if (n === 0) return "$0";
   return `$${n.toPrecision(3)}`;   // token prices like $0.000187
