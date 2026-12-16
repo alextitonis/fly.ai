@@ -130,3 +130,25 @@ def test_second_look_moves_to_the_next_shape(choose_mod) -> None:
     run_frames(ch, col, [[A, B]] * 60, until_values=2)
     assert ch.value[8] == pytest.approx(-0.482, abs=1e-3)
     assert ch.pick([A, B]) is A
+
+def test_shape_dropping_out_for_good_abandons_the_look(choose_mod) -> None:
+    # A leaves for good mid-look: after a bounded pause the look is abandoned
+    # with its partial counts discarded (A is never credited), and the next
+    # look latches onto B and credits B alone.
+    ch, col = fresh(choose_mod)
+    frames = [[A, B]] * (choose_mod.BLINK_STEPS + 10) + [[B]] * 90
+    run_frames(ch, col, frames)
+    assert 4 not in ch.value
+    assert ch.value == {8: pytest.approx(-0.482, abs=1e-3)}
+
+
+def test_pause_bound_counts_consecutive_absences(choose_mod) -> None:
+    # Brief absences separated by returns never add up to an abandonment:
+    # the look still completes on A.
+    ch, col = fresh(choose_mod)
+    frames = [[A, B]] * (choose_mod.BLINK_STEPS + 5)
+    for _ in range(3):
+        frames += [[B]] * 20 + [[B, A]] * 3
+    frames += [[B, A]] * 30
+    run_frames(ch, col, frames)
+    assert ch.value == {4: pytest.approx(0.482, abs=1e-3)}

@@ -59,6 +59,7 @@ class Chooser:
         self.current = None
         self.blink = BLINK_STEPS
         self.look: tuple[int, float] | None = None   # (key, hue) of the shape this look is on, latched at its first step
+        self.absent = 0        # consecutive steps the latched colour has been out of view during this look
 
     @staticmethod
     def key(hue: float) -> int:
@@ -72,7 +73,10 @@ class Chooser:
         its order and membership change mid-look as shapes cross between cameras or drop
         out, and picking by list position would switch the drive to another colour and
         credit this look's spikes to it. If the latched colour is gone, the look pauses
-        (nothing driven, counts held) until it is back in view.
+        (nothing driven, counts held) until it is back in view. The pause is bounded:
+        a colour still missing after LOOK_STEPS absent steps is gone for good, so the
+        look is abandoned (its partial counts discarded, never credited) and the
+        rotation moves on instead of stalling on that look forever.
         """
         self.current = None
         if self.blink > 0:
@@ -87,7 +91,14 @@ class Chooser:
         _, hue = self.look
         near = [s for s in shapes if hue_gap(s["hue"], hue) < 20.0]
         if not near:
+            self.absent += 1
+            if self.absent > LOOK_STEPS:
+                self.steps, self.counts = 0, np.zeros_like(self.counts)
+                self.look, self.absent = None, 0
+                self.i += 1
+                self.blink = BLINK_STEPS
             return
+        self.absent = 0
         self.current = min(near, key=lambda s: hue_gap(s["hue"], hue))
         self.c.brain.v[self.c.cells] += self.c.drive(self.current["hue"])[:, None]
 
@@ -102,7 +113,7 @@ class Chooser:
             k = self.look[0]
             self.value[k] = self.value.get(k, v) + STICK * (v - self.value.get(k, v))
             self.steps, self.counts = 0, np.zeros_like(self.counts)
-            self.look = None
+            self.look, self.absent = None, 0
             self.i += 1
             self.blink = BLINK_STEPS
 
