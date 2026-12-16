@@ -33,7 +33,11 @@ function flatten(obj, prefix = "", out = {}) {
   return out;
 }
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].toLowerCase()).sort().join(",");
+const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b([^>]*)>/gi)].map((m) => {
+  const links = [...m[2].matchAll(/\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+    .map((a) => `${a[1].toLowerCase()}=${a[2] ?? a[3] ?? a[4]}`).sort();
+  return [m[0].startsWith("</") ? `/${m[1].toLowerCase()}` : m[1].toLowerCase(), ...links].join(" ");
+}).sort().join(",");
 
 const enFiles = readdirSync(join(DIR, "en")).filter((f) => f.endsWith(".json"));
 const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))]));
