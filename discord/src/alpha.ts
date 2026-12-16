@@ -25,6 +25,7 @@ const MAX_PER_HOUR = 8;
 const SNIPES_PER_HOUR = 4;
 const SNIPE_WAIT_MS = 15 * 60_000;       // a pick the filter couldn't read yet (not indexed) is asked again this long
 const FOUND_WATCH_MS = 24 * 3600_000;     // a found token that fails at first (no trading yet) is re-checked this long
+const CONTRACT_WAIT_MS = 3600_000;        // a trade whose contract lookup fails is retried this long, then dropped
 // a FOMO token is a call when top traders pile in: 2+ of them buying in the last hour, or $5k+ (one trader's $1k, the
 // desk's FOMO_VIEW_USD, was too chatty for the channel)
 const FOMO_MIN_BUYERS = 2, FOMO_MIN_USD = 5_000;
@@ -218,7 +219,7 @@ async function shareCall(c: Call, v: Verdict): Promise<void> {
 
 type Sent = Map<string, Message>;   // channel id -> the message posted there
 
-export function startAlpha(client: Client, targets: Target[], opts: { flies: number; pollMs: number }): void {
+export function startAlpha(client: Client, targets: Target[], opts: { flies: number; pollMs: number }): () => void {
   const seen = new Map<string, Set<string>>();             // source ("desk", "fly:849") -> keys already read
   const called = new Map<string, { at: number; msgs?: Sent }>();   // chain:ca -> its last call in each channel (sells reply to it)
   const watching = new Map<string, Found>();                // found tokens waiting to pass the filter
@@ -232,6 +233,19 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     seen.set(source, new Set(items.map(key)));
     return before ? items.filter((x) => !before.has(key(x))) : [];
   }
+
+  // contractOf() answers null on a failed DexScreener search ("the next post tries again", data.ts) and while a
+  // token has no pair indexed yet (searched again after 15 min) - but fresh() has already consumed the trade, so
+  // without this the next poll never asks again and the call is lost. Un-see it for CONTRACT_WAIT_MS from the
+  // first failure, so a permanently unresolvable symbol is dropped instead of retried forever.
+  const contractWait = new Map<string, number>();   // source|key -> retry deadline
+  function retryContract(source: string, key: string): void {
+    const id = `${source}|${key}`, now = Date.now(), until = contractWait.get(id) ?? now + CONTRACT_WAIT_MS;
+    if (now >= until) { contractWait.delete(id); return; }
+    contractWait.set(id, until);
+    seen.get(source)?.delete(key);
+  }
+  const contractFound = (source: string, key: string) => contractWait.delete(`${source}|${key}`);
 
   const channels = new Map<string, SendableChannels>();
   async function channelOf(id: string): Promise<SendableChannels | null> {
@@ -311,11 +325,13 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
 
   async function deskSource(): Promise<void> {
     const d = await desk();
-    const trades = fresh("desk", d.recent_trades.filter((t) => t.book.startsWith("fly:")), (t) => `${t.at}|${t.book}|${t.symbol}|${t.side}|${t.usd}`);
+    const deskKey = (t: (typeof d.recent_trades)[number]) => `${t.at}|${t.book}|${t.symbol}|${t.side}|${t.usd}`;
+    const trades = fresh("desk", d.recent_trades.filter((t) => t.book.startsWith("fly:")), deskKey);
     for (const t of trades.reverse()) {   // oldest first
       if (t.symbol.startsWith("azuro:") || SKIP_TAGS.has(t.book.split("/")[1] ?? "")) continue;
       const ca = await contractOf(t.symbol);
-      if (!ca) continue;
+      if (!ca) { retryContract("desk", deskKey(t)); continue; }
+      contractFound("desk", deskKey(t));
       const chain = chainOf(t.symbol), key = `${chain}:${ca.toLowerCase()}`;
       if (t.side === "buy") await call({ key, sym: t.symbol, ca, chain, at: Date.parse(t.at), head: `🏦 Fly Desk bought ${usd(t.usd)}`, color: COLOR.buy });
       else {
@@ -362,7 +378,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       const log = await flyLog(fly).catch(() => null);
       if (!log) continue;
       const trades = log.rows.filter((r): r is LogTrade => r.type === "trade");
-      for (const r of fresh(`fly:${fly}`, trades, (r) => `${r.first_at ?? r.at}|${r.symbol}|${r.side}|${r.status}`).reverse()) {
+      const flyKey = (r: LogTrade) => `${r.first_at ?? r.at}|${r.symbol}|${r.side}|${r.status}`;
+      for (const r of fresh(`fly:${fly}`, trades, flyKey).reverse()) {
         if (r.symbol.startsWith("azuro:")) {
           if (r.status === "filled" && r.side === "buy") {
             await bet(`bet:${r.symbol}`, betPost(betName(r.symbol, labels), `🪰 Fly #${fly} placed a bet`, { stake: r.usd ?? undefined, odds: r.price ?? undefined, why: r.why }));
@@ -373,7 +390,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
         const blocked = r.status !== "filled" && r.side === "buy" ? blockedWhy(r) : null;
         if (r.status !== "filled" && !blocked) continue;
         const ca = await contractOf(r.symbol);
-        if (!ca) continue;
+        if (!ca) { retryContract(`fly:${fly}`, flyKey(r)); continue; }
+        contractFound(`fly:${fly}`, flyKey(r));
         const chain = chainOf(r.symbol), key = `${chain}:${ca.toLowerCase()}`;
         if (blocked) {
           await call({ key, sym: r.symbol, ca, chain, at: r.at,
@@ -450,5 +468,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
 
   console.log(`alpha: posting to ${targets.map((t) => t.channelId + (t.role ? " (pings)" : "")).join(", ")}, top ${opts.flies} Fly Wallets + the Fly Desk, every ${opts.pollMs / 1000} s`);
   void tick();
-  setInterval(() => void tick(), opts.pollMs);
+  const timer = setInterval(() => void tick(), opts.pollMs);
+  return () => clearInterval(timer);
 }
+
