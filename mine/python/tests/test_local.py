@@ -54,6 +54,11 @@ def test_train_infers_one_class_count_for_every_shard():
     assert [decode_shard(b)["y_dim"] for b in uploads] == [3, 3, 3]
 
 
+def test_uppercase_upload_hash_is_not_a_path():
+    local = Fleet(server="http://localhost", admin_token="x")
+    assert local._bytes("AB" * 32) == "ab" * 32
+
+
 def test_evolve_sphere():
     run = fleet.evolve(fitness=sphere(target=[1, -2, 0.5]), dim=3, generations=25, pairs=16, pairs_per_job=8, sigma=0.3, lr=0.2, timeout_s=30)
     points = list(run.watch(every=0.5))
