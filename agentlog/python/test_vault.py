@@ -7,7 +7,7 @@ import sys
 from Crypto.Hash import keccak
 
 from flyai_agent_log.vault import (LEN, TOKENS, cancel_digest, digits, key_context, key_hash, new_phrase, phrase_key,
-                                   phrase_valid, seed_of, setup_tx, sign, verify_key_hash, withdraw_digest, withdraw_tx)
+                                   phrase_valid, seed_of, setup_tx, sign, verify_key_hash, withdraw_digest, withdraw_tx, deposit_eth_tx)
 
 failed = 0
 
@@ -54,6 +54,12 @@ s = setup_tx(w["phrase"], w["owner"], w["vault"], w["chainId"])
 check("setup_tx calldata", s["data"] == cd["setup"] and s["to"] == w["vault"])
 wt = withdraw_tx([TOKENS["FLYAI"], TOKENS["ETH"]], [5, 7], w["owner"], 99, [of(f"s{j}") for j in range(LEN)], of("next"), w["vault"])
 check("withdraw_tx calldata", wt["data"] == cd["withdraw"])
+
+check("deposit_eth_tx value", deposit_eth_tx(5)["value"] == 5)
+try:
+    deposit_eth_tx(-5); check("deposit_eth_tx refuses a negative amount", False)
+except ValueError:
+    check("deposit_eth_tx refuses a negative amount", True)
 
 p = new_phrase()
 check("new_phrase makes 24 valid words", len(p.split()) == 24 and phrase_valid(p))
