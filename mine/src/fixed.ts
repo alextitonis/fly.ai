@@ -43,7 +43,14 @@ export function fixedFrom(lut: Float32Array, p: { dt: number; tau: number; noise
 export function jobFixed(t: TaskParams): { gain: number; tonic: number; inject: number } {
   const gain = Math.round(t.gain * 4096);
   if (!(gain >= 0 && gain < 65536)) throw new Error(`gain ${t.gain} out of range`);
-  return { gain, tonic: Math.round(t.tonic * 65536) | 0, inject: t.channel === "none" ? 0 : Math.round(t.amount * 65536) | 0 };
+  // tonic/inject are Q16 in an i32: `| 0` alone would silently wrap a huge value to the opposite
+  // sign and turn NaN/Infinity into 0, so the job would run (and hash) as a different job.
+  const q16 = (name: string, v: number): number => {
+    const q = Math.round(v * 65536);
+    if (!(q >= -(2 ** 31) && q < 2 ** 31)) throw new Error(`${name} ${v} out of range`);
+    return q | 0;
+  };
+  return { gain, tonic: q16("tonic", t.tonic), inject: t.channel === "none" ? 0 : q16("amount", t.amount) };
 }
 
 /** floor(a * b / 65536) for int32 a and 0 <= b < 65536, wrapping like WGSL (no 64-bit integers there). */
