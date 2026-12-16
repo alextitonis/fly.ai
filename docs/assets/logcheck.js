@@ -54,13 +54,19 @@ async function check(log) {
   const ident = isFly && (mv === 4 || mv === 5);
   const fa = ident && Number.isInteger(log.fly_agent) ? log.fly_agent : null;
   const sw = Array.isArray(log.signed_wallets) ? log.signed_wallets : null;
-  const setOk = !!sw && sw.length > 0 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
-  const rs = Array.isArray(log.resolutions)
-    ? log.resolutions.map((r) => ({ day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as }))
-      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0))
-    : null;
-  const resOk = !v3 || (!!rs && rs.length > 0);
-  const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(v3 && rs ? { resolves: hex(keccak_256(utf8(JSON.stringify(rs)))) } : {}) } : {};
+  const setOk = !!sw && sw.length > 0 && sw.length <= 64 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
+  // exactly the signed resolution list the validators require (mine/src/bundlecheck.ts isResolutionList): 1..64,
+  // earlier days, lowercase wallets, adopt|disown, already sorted, one per (day, wallet). Normalising the list here
+  // (sorting it, lowercasing wallets) would pass a published list checkBundle refuses as not the signed one.
+  const rs = Array.isArray(log.resolutions) ? log.resolutions : null;
+  const resOk = !v3 || (!!rs && rs.length > 0 && rs.length <= 64 && typeof log.day === "string"
+    && rs.every((r) => r && Object.keys(r).sort().join() === "as,day,wallet" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) && r.day < log.day
+      && typeof r.wallet === "string" && /^0x[0-9a-f]{40}$/.test(r.wallet) && (r.as === "adopt" || r.as === "disown"))
+    && JSON.stringify(rs.map((r) => [r.day, r.wallet])) === JSON.stringify([...rs]
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0)).map((r) => [r.day, r.wallet]))
+    && new Set(rs.map((r) => `${r.day}:${r.wallet}`)).size === rs.length);
+  const rsSigned = v3 && resOk && rs ? rs.map((r) => ({ day: r.day, wallet: r.wallet, as: r.as })) : null;   // key order as signed
+  const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(rsSigned ? { resolves: hex(keccak_256(utf8(JSON.stringify(rsSigned)))) } : {}) } : {};
   const ver = (v3 ? 3 : v2 ? 2 : 1) + (ident ? 2 : 0);
   const idf = fa != null ? { chain: 4663, registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: fa } : {};
   const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly

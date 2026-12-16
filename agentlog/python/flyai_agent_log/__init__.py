@@ -276,18 +276,24 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     ident = is_fly and mv in (4, 5)
     fa = log.get("fly_agent") if ident and isinstance(log.get("fly_agent"), int) and not isinstance(log.get("fly_agent"), bool) else None
     sw = log.get("signed_wallets") if isinstance(log.get("signed_wallets"), list) else None
-    set_ok = bool(sw) and all(isinstance(x, str) and re.fullmatch(r"0x[0-9a-f]{40}", x) for x in sw) and sw == sorted(set(sw))
-    try:
-        rs = sorted(({"day": str(r["day"]), "wallet": str(r["wallet"]).lower(), "as": r["as"]} for r in log["resolutions"]),
-                    key=lambda r: (r["day"], r["wallet"])) if isinstance(log.get("resolutions"), list) else None
-    except Exception:
-        rs = None
-    res_ok = not v3 or bool(rs)
+    set_ok = bool(sw) and len(sw) <= 64 and all(isinstance(x, str) and re.fullmatch(r"0x[0-9a-f]{40}", x) for x in sw) and sw == sorted(set(sw))
+    # exactly the signed resolution list the validators require (mine/src/bundlecheck.ts isResolutionList): 1..64,
+    # earlier days, lowercase wallets, adopt|disown, already sorted, one per (day, wallet). Normalising the list here
+    # (sorting it, lowercasing wallets) would pass a published list checkBundle refuses as not the signed one.
+    rs = log.get("resolutions") if isinstance(log.get("resolutions"), list) else None
+    res_ok = not v3 or (bool(rs) and len(rs) <= 64 and isinstance(log.get("day"), str)
+        and all(isinstance(r, dict) and sorted(r) == ["as", "day", "wallet"]
+                and isinstance(r["day"], str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["day"]) and r["day"] < log["day"]
+                and isinstance(r["wallet"], str) and re.fullmatch(r"0x[0-9a-f]{40}", r["wallet"])
+                and r["as"] in ("adopt", "disown") for r in rs)
+        and [(r["day"], r["wallet"]) for r in rs] == sorted((r["day"], r["wallet"]) for r in rs)
+        and len({(r["day"], r["wallet"]) for r in rs}) == len(rs))
+    rs_signed = [{"day": r["day"], "wallet": r["wallet"], "as": r["as"]} for r in rs] if v3 and res_ok and rs else None   # key order as signed
     w = {}
     if v2 and set_ok:
         w["wallets"] = _hex(_k(json.dumps(sw, separators=(",", ":"), ensure_ascii=False).encode()))
-        if v3 and rs:
-            w["resolves"] = _hex(_k(json.dumps(rs, separators=(",", ":"), ensure_ascii=False).encode()))
+        if rs_signed:
+            w["resolves"] = _hex(_k(json.dumps(rs_signed, separators=(",", ":"), ensure_ascii=False).encode()))
     ver = (3 if v3 else 2 if v2 else 1) + (2 if ident else 0)
     if (v2 and not set_ok) or not res_ok or (ident and fa is None):
         canonical = None

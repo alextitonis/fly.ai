@@ -85,17 +85,31 @@ def test_check_log():
     from Crypto.Hash import keccak
     kh = lambda s: "0x" + keccak.new(digest_bits=256, data=s.encode()).hexdigest()
     sw = ["0x" + "11" * 20, "0x" + "22" * 20]
-    rs = [{"day": "2026-12-01", "wallet": "0x" + "33" * 20, "as": "own"}]
-    message = json.dumps({"v": 5, "kind": "fly.ai trade log", "fly": fx["fly"], "chain": 4663,
-                          "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", "agent": 7, "day": fx["day"],
-                          "wallets": kh(json.dumps(sw, separators=(",", ":"))),
-                          "resolves": kh(json.dumps(rs, separators=(",", ":"))),
-                          "trades": len(fx["trades"]), "root": fx["root"]}, separators=(",", ":"))
-    v5 = {**fx, "message": message, "signed_wallets": sw, "resolutions": rs, "fly_agent": 7}
+    rs = [{"day": "2026-12-01", "wallet": "0x" + "33" * 20, "as": "adopt"}]
+
+    def v5_with(resolutions, wallets=sw):
+        return {**fx, "signed_wallets": wallets, "resolutions": resolutions, "fly_agent": 7,
+                "message": json.dumps({"v": 5, "kind": "fly.ai trade log", "fly": fx["fly"], "chain": 4663,
+                                       "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", "agent": 7, "day": fx["day"],
+                                       "wallets": kh(json.dumps(wallets, separators=(",", ":"))),
+                                       "resolves": kh(json.dumps(resolutions, separators=(",", ":"))),
+                                       "trades": len(fx["trades"]), "root": fx["root"]}, separators=(",", ":"))}
+
+    v5 = v5_with(rs)
     msg_ok = lambda log: next(c for c in check_log(log, on_chain=False)["checks"] if c["id"] == "message")["ok"]
     assert msg_ok(v5) is True
     assert msg_ok({**v5, "signed_wallets": [sw[1], sw[0]]}) is False
     assert msg_ok({**v5, "resolutions": []}) is False
+    # the published resolutions must be exactly the signed list the validators require, not a list that only
+    # normalises to it: swapped, uppercase, duplicated, an `as` that is neither adopt nor disown, or the day itself
+    rs2 = [*rs, {"day": "2026-12-02", "wallet": "0x" + "ab" * 20, "as": "disown"}]
+    assert msg_ok(v5_with(rs2)) is True
+    assert msg_ok({**v5_with(rs2), "resolutions": [rs2[1], rs2[0]]}) is False
+    assert msg_ok({**v5_with(rs2), "resolutions": [rs2[0], {**rs2[1], "wallet": "0x" + "AB" * 20}]}) is False
+    assert msg_ok(v5_with([rs[0], {**rs[0], "as": "disown"}])) is False
+    assert msg_ok(v5_with([{**rs[0], "as": "own"}])) is False
+    assert msg_ok(v5_with([{**rs[0], "day": fx["day"]}])) is False
+    assert msg_ok(v5_with(rs, [f"0x{i:040x}" for i in range(65)])) is False
 
 
 def test_keygen_force_tightens_an_existing_key_files_permissions():

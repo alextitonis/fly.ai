@@ -42,15 +42,26 @@ check("a swapped root fails signature, lines and proof", (await fails(tamper(fx,
   const utf8 = (s) => new TextEncoder().encode(s);
   const kh = (s) => "0x" + Array.from(keccak_256(utf8(s)), (x) => x.toString(16).padStart(2, "0")).join("");
   const sw = ["0x" + "11".repeat(20), "0x" + "22".repeat(20)];
-  const rs = [{ day: "2026-12-01", wallet: "0x" + "33".repeat(20), as: "own" }];
-  const message = JSON.stringify({ v: 5, kind: "fly.ai trade log", fly: fx.fly, chain: 4663,
-    registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: 7, day: fx.day,
-    wallets: kh(JSON.stringify(sw)), resolves: kh(JSON.stringify(rs)), trades: fx.trades.length, root: fx.root });
-  const v5 = { ...fx, message, signed_wallets: sw, resolutions: rs, fly_agent: 7 };
+  const rs = [{ day: "2026-12-01", wallet: "0x" + "33".repeat(20), as: "adopt" }];
+  const v5With = (resolutions, wallets = sw) => ({ ...fx, signed_wallets: wallets, resolutions, fly_agent: 7,
+    message: JSON.stringify({ v: 5, kind: "fly.ai trade log", fly: fx.fly, chain: 4663,
+      registry: "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432", agent: 7, day: fx.day,
+      wallets: kh(JSON.stringify(wallets)), resolves: kh(JSON.stringify(resolutions)), trades: fx.trades.length, root: fx.root }) });
+  const v5 = v5With(rs);
   const msgOk = async (l) => (await checkLog(l, { onChain: false })).checks.find((c) => c.id === "message")?.ok;
   check("a v5 fly message checks out", await msgOk(v5) === true);
   check("a v5 message with the wallet set swapped fails", await msgOk({ ...v5, signed_wallets: [sw[1], sw[0]] }) === false);
   check("a v5 message without its resolutions fails", await msgOk({ ...v5, resolutions: [] }) === false);
+  // the published resolutions must be exactly the signed list the validators require, not a list that only
+  // normalises to it: swapped, uppercase, duplicated, an `as` that is neither adopt nor disown, or the day itself
+  const rs2 = [...rs, { day: "2026-12-02", wallet: "0x" + "ab".repeat(20), as: "disown" }];
+  check("a v5 message with two sorted resolutions checks out", await msgOk(v5With(rs2)) === true);
+  check("a v5 message with the resolutions swapped fails", await msgOk({ ...v5With(rs2), resolutions: [rs2[1], rs2[0]] }) === false);
+  check("a v5 message with an uppercase resolution wallet fails", await msgOk({ ...v5With(rs2), resolutions: [rs2[0], { ...rs2[1], wallet: "0x" + "AB".repeat(20) }] }) === false);
+  check("a v5 message resolving one wallet twice fails", await msgOk(v5With([rs[0], { ...rs[0], as: "disown" }])) === false);
+  check("a v5 message with a resolution that is neither adopt nor disown fails", await msgOk(v5With([{ ...rs[0], as: "own" }])) === false);
+  check("a v5 message resolving its own day fails", await msgOk(v5With([{ ...rs[0], day: fx.day }])) === false);
+  check("a v5 message with a 65-wallet set fails", await msgOk(v5With(rs, Array.from({ length: 65 }, (_, i) => "0x" + i.toString(16).padStart(40, "0")))) === false);
 }
 
 // ERC-8547 pq-leaf-v2: the leaf commits to the signature, so a validated day's proof fails for a changed signature
