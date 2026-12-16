@@ -32,11 +32,16 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$")   # same rule as the AP
 def _time(value) -> dt.datetime | None:
     if not value:
         return None
-    return dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    parsed = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    # A timestamp stored without an offset is UTC (the database writes UTC); reading it as
+    # naive makes the cooldown subtraction raise against an aware `now`.
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=dt.timezone.utc)
 
 
 def eligible(flies: list[dict], now: dt.datetime) -> list[dict]:
     """Owned flies rested enough to mate, and babies from mating old enough (pass active flies only)."""
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=dt.timezone.utc)
     out = []
     for f in flies:
         if not f.get("owner"):
