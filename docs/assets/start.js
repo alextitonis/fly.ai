@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
   const group = $("start-amounts");
   if (!group) return;
-  let usd = 50;
+  let usd = 50, fillSeq = 0;
 
   function decimal(raw, decimals, keep) {
     const one = 10n ** BigInt(decimals);
@@ -17,9 +17,11 @@
   }
 
   async function fill() {
+    const seq = ++fillSeq;
     const sym = $("buy-pay").value;
     for (const b of group.querySelectorAll("[data-usd]")) b.setAttribute("aria-pressed", String(Number(b.dataset.usd) === usd));
     const raw = window.flyRoute ? await window.flyRoute.usdTo(sym, usd) : null;
+    if (seq !== fillSeq) return;                        // a newer amount/coin pick superseded this quote
     if (raw == null) return;                            // a coin we can't price here: the amount stays as typed
     const dec = sym === "USDG" || sym === "USDC" ? 6 : 18;
     const input = $("buy-amount");
