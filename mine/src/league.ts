@@ -42,7 +42,8 @@ export type WeekResult = { week: string; start: number; end: number; closed: boo
 /** a week's Monday 00:00 UTC (seconds) for a time in seconds; 1970-01-01 was a Thursday */
 export const mondayOf = (s: number) => Math.floor(s / DAY) * DAY - (((Math.floor(s / DAY) + 3) % 7) * DAY);
 export const dayKey = (s: number) => new Date(s * 1000).toISOString().slice(0, 10);
-export const bracketOf = (avg: number): Bracket => BRACKETS.find((b) => avg < b.below)!.id;
+// swarm's `below` is Infinity, and Infinity itself is not < Infinity: fall back to swarm instead of crashing
+export const bracketOf = (avg: number): Bracket => BRACKETS.find((b) => avg < b.below)?.id ?? "swarm";
 
 /**
  * One wallet's week from its hourly curve, or null when it wasn't in from the start (or is too small). `open`: its
