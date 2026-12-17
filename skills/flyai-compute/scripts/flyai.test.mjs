@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,7 @@ async function withServer(fn) {
     if (url.pathname === "/blob/theta") return json(404, { error: "theta expired" });
     if (url.pathname === "/api/blobs") return json(200, { hash: "blobhash" });
     if (url.pathname === "/api/orders/quote") return json(200, { jobs: 1, cached: 0, bid: 1, full_cost: 1 });
+    if (url.pathname === "/api/orders") return json(200, { id: "order1234", order_key: "secret-key", webhook_secret: "hook-secret", status: "unpaid", budget: 1, budget_wei: "1", wallet: "0x0000000000000000000000000000000000000001", pay_to: "0x0000000000000000000000000000000000000002", token: "FLYAI" });
     return json(404, { error: "nope" });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -91,5 +92,18 @@ test("train-csv drops rows with an empty cell instead of reading it as 0", async
     const r = await run(["quote", "--train-csv", "data.csv"], cwd, server);
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stderr, /20 rows, 2 features, 2 classes/);
+  });
+});
+
+test("create saves the order key file readable only by its owner", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-create-"));
+    writeFileSync(join(cwd, "spec.json"), JSON.stringify({ kind: "wasm", program: "x", count: 1 }));
+    // a leftover file from an earlier order with the same prefix, world-readable
+    writeFileSync(join(cwd, "order-order123.json"), "{}", { mode: 0o644 });
+    const r = await run(["create", "--wallet", "0x0000000000000000000000000000000000000001", "--spec", "spec.json"], cwd, server);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(statSync(join(cwd, "order-order123.json")).mode & 0o777, 0o600);
+    assert.match(readFileSync(join(cwd, "order-order123.json"), "utf8"), /secret-key/);
   });
 });
