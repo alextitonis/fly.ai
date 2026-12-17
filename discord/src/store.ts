@@ -26,5 +26,13 @@ export async function append(name: string, row: unknown): Promise<void> {
 export async function lines<T>(name: string): Promise<T[]> {
   if (!DIR) return [];
   const text = await readFile(join(DIR, name), "utf8").catch(() => "");
-  return text.split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as T]; } catch { return []; } });
+  // A line that parses but is not a row object (`null`, `42`, `"x"` from a torn or hand-edited
+  // file) is skipped like an unparseable one: callers read fields off every row, and a null
+  // row would crash them where a corrupt line is meant to be forgotten.
+  return text.split("\n").filter(Boolean).flatMap((l) => {
+    try {
+      const row: unknown = JSON.parse(l);
+      return row !== null && typeof row === "object" && !Array.isArray(row) ? [row as T] : [];
+    } catch { return []; }
+  });
 }
