@@ -14,10 +14,16 @@ export function compact(n: number): string {
   if (!Number.isFinite(n)) return "–";
   const abs = Math.abs(n);
   if (abs < 10_000) return n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
-  for (const [size, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
+  const units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const;
+  for (let i = 0; i < units.length; i++) {
+    const [size, unit] = units[i];
     if (abs >= size) {
       const x = n / size;
       const digits = Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0;
+      const rounded = Number(x.toFixed(digits));
+      // 999,999 rounds to 1,000K: promote it to the next unit (1M) instead
+      if (Math.abs(rounded) >= 1000 && i > 0)
+        return `${(rounded / 1000).toLocaleString("en-US", { maximumFractionDigits: 2 })}${units[i - 1][1]}`;
       return `${x.toLocaleString("en-US", { maximumFractionDigits: digits })}${unit}`;
     }
   }
