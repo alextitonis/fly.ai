@@ -14,12 +14,18 @@ export function compact(n: number): string {
   if (!Number.isFinite(n)) return "–";
   const abs = Math.abs(n);
   if (abs < 10_000) return n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
-  for (const [size, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
-    if (abs >= size) {
-      const x = n / size;
-      const digits = Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0;
-      return `${x.toLocaleString("en-US", { maximumFractionDigits: digits })}${unit}`;
-    }
+  const units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const;
+  for (let i = 0; i < units.length; i++) {
+    const [size, unit] = units[i];
+    if (abs < size) continue;
+    const render = (value: number, suffix: string) => {
+      const digits = Math.abs(value) < 10 ? 2 : Math.abs(value) < 100 ? 1 : 0;
+      return `${value.toLocaleString("en-US", { maximumFractionDigits: digits })}${suffix}`;
+    };
+    const text = render(n / size, unit);
+    // 999,999 would round to "1,000K": promote to the next unit ("1M") instead, unless this is already the largest
+    if (i > 0 && Math.abs(Number(text.slice(0, -1).replace(/,/g, ""))) >= 1000) return render(n / units[i - 1][0], units[i - 1][1]);
+    return text;
   }
   return String(n);
 }
