@@ -2,7 +2,7 @@
 /**
  * Checks the site's translations (docs/assets/i18n/): node scripts/i18n-check.mjs
  *   - every language in LANGUAGES has a folder, and every English file exists in it
- *   - no key is missing or extra against English, and each string keeps English's {placeholders} and HTML tags
+ *   - no namespace file or key is missing or extra against English, and each string keeps English's {placeholders} and HTML tags
  *   - every key the pages and apps use (data-i18n*, t("...")) exists in English
  * Missing strings still work on the site (they show in English), so they are listed as warnings; broken
  * placeholders, tags and unknown keys are errors (exit 1).
@@ -41,6 +41,9 @@ const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flat
 for (const { code } of LANGUAGES) {
   if (code === "en") continue;
   if (!existsSync(join(DIR, code))) { errors.push(`${code}: no folder docs/assets/i18n/${code}/`); continue; }
+  for (const file of readdirSync(join(DIR, code)).filter((f) => f.endsWith(".json"))) {
+    if (!(file.replace(/\.json$/, "") in en)) errors.push(`${code}/${file}: extra namespace file (no en/${file})`);
+  }
   for (const ns of Object.keys(en)) {
     const file = join(DIR, code, `${ns}.json`);
     if (!existsSync(file)) { warnings.push(`${code}/${ns}.json: missing (all ${Object.keys(en[ns]).length} strings show in English)`); continue; }
