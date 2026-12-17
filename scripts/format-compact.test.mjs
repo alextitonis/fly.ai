@@ -30,3 +30,16 @@ test("small and non-finite amounts are unchanged", () => {
   assert.equal(compact(2_000), "2,000");
   assert.equal(compact(Number.NaN), "–");
 });
+
+test("the sub-10,000 branch promotes instead of rounding to 10,000", () => {
+  assert.equal(compact(9_999.999), "10K");
+  assert.equal(compact(-9_999.999), "-10K");
+  assert.equal(compact(9_999.99), "9,999.99");
+});
+
+test("the largest unit and Infinity are pinned", () => {
+  // no unit above T, so just under 1e15 stays "1,000T" rather than promoting
+  assert.equal(compact(999_999_999_999_999), "1,000T");
+  assert.equal(compact(Number.POSITIVE_INFINITY), "–");
+  assert.equal(compact(Number.NEGATIVE_INFINITY), "–");
+});

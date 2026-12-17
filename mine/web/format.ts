@@ -13,7 +13,11 @@ export const num = (n: number, digits = 2): string => n.toLocaleString(locale(),
 export function compact(n: number): string {
   if (!Number.isFinite(n)) return "–";
   const abs = Math.abs(n);
-  if (abs < 10_000) return n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
+  if (abs < 10_000) {
+    const text = n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
+    // 9,999.999 would round to "10,000": promote to "10K" like the unit boundaries below
+    return Math.abs(Number(text.replace(/,/g, ""))) >= 10_000 ? `${(n / 1e3).toLocaleString("en-US", { maximumFractionDigits: 2 })}K` : text;
+  }
   const units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const;
   for (let i = 0; i < units.length; i++) {
     const [size, unit] = units[i];
