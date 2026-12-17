@@ -36,6 +36,11 @@ def test_sign_and_tamper():
     assert len(line10.split("|")) == 10
     assert verify_day(sign_day(7, "2026-12-03", [line10], k["secretKey"]), 7, k["publicKey"])
     try:
+        sign_day(7, "2026-02-31", lines, k["secretKey"])
+        assert False, "a nonexistent day (2026-02-31) must be refused, not signed"
+    except ValueError:
+        pass
+    try:
         trade_line("t", "NVDA", "buy", chain="eip155:4663")
         assert False
     except ValueError:
