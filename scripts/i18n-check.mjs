@@ -23,12 +23,17 @@ const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 // a plural object holds only CLDR forms; an object that merely has an "other" key (a language list, say) is ordinary nesting (from #939)
 const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
 const isPlural = (v) => v && typeof v === "object" && !Array.isArray(v) && typeof v.other === "string" && Object.entries(v).every(([f, s]) => PLURAL_FORMS.has(f) && typeof s === "string");
-function flatten(obj, prefix = "", out = {}) {
+function flatten(obj, label, prefix = "", out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") out[key] = v;
     else if (isPlural(v)) for (const [f, s] of Object.entries(v)) out[`${key}#${f}`] = s;
-    else if (v && typeof v === "object") flatten(v, key, out);
+    else if (v && typeof v === "object" && !Array.isArray(v)) flatten(v, label, key, out);
+    // A leaf that is not a string (42, true, null, [...]) is not a missing string:
+    // the key is present but malformed, and the runtime can only fall back to
+    // English (or show the key itself, for English). Dropping it here reported
+    // it as merely "missing" (a warning, exit 0), so name it as an error.
+    else errors.push(`${label}: ${key} is not a string (got ${Array.isArray(v) ? "array" : v === null ? "null" : typeof v})`);
   }
   return out;
 }
@@ -36,7 +41,7 @@ const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(
 const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].toLowerCase()).sort().join(",");
 
 const enFiles = readdirSync(join(DIR, "en")).filter((f) => f.endsWith(".json"));
-const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))]));
+const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)), `en/${f}`)]));
 
 for (const { code } of LANGUAGES) {
   if (code === "en") continue;
@@ -45,7 +50,7 @@ for (const { code } of LANGUAGES) {
     const file = join(DIR, code, `${ns}.json`);
     if (!existsSync(file)) { warnings.push(`${code}/${ns}.json: missing (all ${Object.keys(en[ns]).length} strings show in English)`); continue; }
     let cur;
-    try { cur = flatten(read(file)); } catch (e) { errors.push(`${code}/${ns}.json: ${e.message}`); continue; }
+    try { cur = flatten(read(file), `${code}/${ns}.json`); } catch (e) { errors.push(`${code}/${ns}.json: ${e.message}`); continue; }
     const missing = Object.keys(en[ns]).filter((k) => !(k in cur) && !k.includes("#"));
     // a plural/variant object whose forms are ALL missing is a missing key, not an
     // optional form: e.g. tr lacks traderflies buzz.cat entirely, so no buzz.cat#*
