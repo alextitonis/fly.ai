@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { moneyMoves } from "./mood.ts";
 import { LANGS, STRINGS, detectLang, setLang, t, type Lang } from "./i18n.ts";
-import { NO_SEEN, PACE_PX, dayMood, paceTarget, readFlies, readPrice, tradeReaction, type Fly, type Trade } from "./mood.ts";
+import { NO_SEEN, PACE_PX, dayMood, daysTogether, paceTarget, readFlies, readPrice, tradeReaction, type Fly, type Trade } from "./mood.ts";
 
 const trade = (at: number, side: string, pnl: number | null = null, usd = 5): Trade => ({ at, symbol: "ANY.300a", side, usd, tx: null, pnl_pct: pnl });
 const fly = (trades: Trade[], profit = 0, value = 100, id = 318): Fly => ({ id, funded: true, value, profit, profit_pct: 0, profit_24h: 0, profit_7d: 0, active: true, trades });
@@ -196,5 +196,11 @@ setLang("en");
   q = readFlies(q.seen, [fly([...full, trade(20, "sell", -4)], 1)], opts);
   assert.equal(q.reactions.length, 0);
 }
+
+// whole days together, and a `born` ahead of the clock (set back, or a save from a machine
+// ahead of this one) reads as day zero, never a negative count
+assert.equal(daysTogether(1_000_000, 1_000_000), 0);
+assert.equal(daysTogether(1_000_000, 1_000_000 + 3 * 86_400_000 + 1), 3);
+assert.equal(daysTogether(1_000_000 + 2 * 86_400_000, 1_000_000), 0);
 
 console.log("all passed");
