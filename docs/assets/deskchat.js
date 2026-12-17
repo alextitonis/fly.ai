@@ -12,8 +12,11 @@
   const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpeHlpbmFtZXdyanJjeWJqb3VhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyNTUyNjMsImV4cCI6MjEwNDgzMTI2M30.-Ri3FIUheo4Tc9TFOUMAfV9OkDUp_0JK_hPvKVnagik";
   const RT_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
   const nav = window.flyNav || {};
-  const MINE_API = new URLSearchParams(location.search).get("chatapi") || nav.MINE_API || "https://flyai-mine.fly.dev";
-  const MINE_READ = new URLSearchParams(location.search).get("chatapi") || nav.MINE_READ || MINE_API;
+  // a local mine server can stand in, on a local page only (loadMe/send carry the session token, so it
+  // must never go to a host named in a link, as in team.js/badges.js)
+  const LOCAL_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("chatapi");
+  const MINE_API = LOCAL_API || nav.MINE_API || "https://flyai-mine.fly.dev";
+  const MINE_READ = LOCAL_API || nav.MINE_READ || MINE_API;
   const POLL_MS = 20_000;
   const MAX_ROWS = 200;
 
