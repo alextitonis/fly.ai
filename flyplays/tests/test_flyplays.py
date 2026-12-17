@@ -26,6 +26,34 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_inputs_refuse_a_thing_the_fly_cannot_see():
+    # A NaN size used to slip through min(cap, nan) as the full cap on chase
+    # and threat, a NaN bearing silently put everything in the right eye, and
+    # an unknown kind was treated as a creature. No brain needed.
+    class FakeBrain:
+        dt, batch, n = 0.02, 1, 10
+
+        def cells(self, types, side=None):
+            return np.array([0])
+
+        def reset(self, seed=None):
+            pass
+
+        def step(self, eye_drive=None, inject=()):
+            return np.empty(0, np.int64)
+
+    fly = Fly(brain=FakeBrain())
+    for bad in (Thing(bearing=0.0, size=float("nan")),
+                Thing(bearing=float("nan"), size=0.1),
+                Thing(bearing=0.0, size=float("inf")),
+                Thing(bearing=0.0, size=-0.1),
+                Thing(bearing=0.0, size=0.1, kind="targets")):
+        with pytest.raises(ValueError):
+            fly.inputs([bad])
+    fly.inputs([Thing(bearing=0.0, size=0.1, kind="target")])
+    assert fly.drive["chaseL"] > 0 and fly.drive["chaseR"] > 0
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
