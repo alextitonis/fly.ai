@@ -32,3 +32,10 @@ assert.deepEqual(expandFrame({ x: 100, y: 100, width: 1000, height: 600 }, null)
 // as maximized once expanded
 assert.equal(isMaximized({ x: 1, y: 28, width: 1918, height: 1011 }, [plain]), false);
 assert.equal(isMaximized(expandFrame({ x: 1, y: 28, width: 1918, height: 1011 }, ext), [plain]), true);
+
+// an oversized window pushed up or left, so its top/left edge is off screen, is not maximized
+// either: only its bottom/right edges reaching the work area does not make it fill it
+assert.equal(isMaximized({ x: -500, y: 0, width: 2420, height: 1040 }, [plain]), false);
+assert.equal(isMaximized({ x: 0, y: -500, width: 1920, height: 1540 }, [plain]), false);
+// a few px of WM offset on the top/left is still maximized, like the bottom/right slack
+assert.equal(isMaximized({ x: -4, y: -4, width: 1928, height: 1048 }, [plain]), true);
