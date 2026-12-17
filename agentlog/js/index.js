@@ -80,7 +80,12 @@ const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) :
 /** Signs one UTC day's lines (strings from tradeLine). Returns what submitDay sends. */
 export function signDay({ agentId, day, lines, secretKey }) {
   const d = dayText(day);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("day is YYYY-MM-DD (UTC)");
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  const date = new Date(0);
+  if (parts) date.setUTCFullYear(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+  // a shaped but impossible day (2026-02-31) would sign a message for a day that never happens,
+  // which validators can only refuse; refuse it here instead
+  if (!parts || date.toISOString().slice(0, 10) !== d) throw new Error("day is YYYY-MM-DD (UTC)");
   for (const l of lines) if (typeof l !== "string" || ![8, 10].includes(l.split("|").length) || /[\r\n]/.test(l) || l.length > 400) throw new Error(`not a trade line (8 or 10 fields, one line, at most 400 characters as the validators require): ${l}`);
   const root = merkleRoot(lines);
   const message = dayMessage(agentId, d, lines.length, root);
