@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { atlasInputs, atlasOrders, ATLAS_PREFIX, foldAtlas } from "../scripts/atlas.ts";
 import { csvSplit, foldPairs, pairInputs, pairsOrders, PAIRS_PREFIX, withInteraction } from "../scripts/pairs.ts";
+import { csvCell } from "./fold.ts";
 import { gzipSync } from "node:zlib";
 import { cells } from "../../world/src/connectome.ts";
 import { loadModel } from "./load.ts";
@@ -27,6 +28,7 @@ const specs = orders.map((o) => houseSpec(o.spec, 1_000_000));
 const conditions = orders.flatMap((o) => o.spec.conditions as { name: string; stimuli: any[] }[]);
 
 check("every order passes the server's checks", specs.length === orders.length);
+check("a CSV cell holding a carriage return is quoted", csvCell("a\rb") === '"a\rb"' && csvCell("a\r\nb") === '"a\r\nb"' && csvCell("abc") === "abc");
 check("labels fit and are unique", new Set(orders.map((o) => o.label)).size === orders.length && orders.every((o) => /^[\w./-]{1,80}$/.test(o.label)));
 check("one condition per input x side x amount, plus one control", conditions.length === inputs.length * 3 + 1 && conditions.filter((c) => !c.stimuli.length).length === 1, String(conditions.length));
 check("condition names are unique", new Set(conditions.map((c) => c.name)).size === conditions.length);
