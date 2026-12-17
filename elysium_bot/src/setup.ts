@@ -7,14 +7,21 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 const ENV = ".env";
 const cmd = process.argv[2] ?? "setup";
 
+// .env spellings dotenv itself accepts: optional `export`, spaces around `=`, and a quoted value. Missing any of
+// these here would read an existing key as absent and setup would generate a second wallet over it.
+function readEnv(text: string, name: string): string {
+  const m = text.match(new RegExp(`^[ \t]*(?:export[ \t]+)?${name}[ \t]*=[ \t]*(.*)$`, "m"));
+  const raw = (m?.[1] ?? "").trim();
+  const quoted = raw.match(/^"([^"]*)"|^'([^']*)'/);
+  return quoted ? (quoted[1] ?? quoted[2] ?? "") : raw;
+}
+
 function readKey(text: string): string {
-  const m = text.match(/^PRIVATE_KEY=(.*)$/m);
-  return (m?.[1] ?? "").trim();
+  return readEnv(text, "PRIVATE_KEY");
 }
 
 function readRpc(text: string): string {
-  const m = text.match(/^RPC_URL=(.*)$/m);
-  return (m?.[1] ?? "").trim() || "https://testnet-rpc.elysium.kinetiq.xyz";
+  return readEnv(text, "RPC_URL") || "https://testnet-rpc.elysium.kinetiq.xyz";
 }
 
 async function main() {
@@ -31,7 +38,8 @@ async function main() {
       return;
     }
     key = generatePrivateKey();
-    text = /^PRIVATE_KEY=.*$/m.test(text) ? text.replace(/^PRIVATE_KEY=.*$/m, `PRIVATE_KEY=${key}`) : `${text}\nPRIVATE_KEY=${key}\n`;
+    const keyLine = /^[ \t]*(?:export[ \t]+)?PRIVATE_KEY[ \t]*=.*$/m;
+    text = keyLine.test(text) ? text.replace(keyLine, `PRIVATE_KEY=${key}`) : `${text}\nPRIVATE_KEY=${key}\n`;
     writeFileSync(ENV, text);
     console.log("Made a new wallet. Its private key is saved in .env. Back that file up and never share it.");
   }
