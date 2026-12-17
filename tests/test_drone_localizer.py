@@ -50,3 +50,17 @@ def test_accepted_fix_still_folds_scale_drift_identically() -> None:
     assert loc.run == 0.0
     assert loc.pose().sigma < sigma_before
     assert 10.0 < loc.pose().x <= 10.5
+
+
+def test_a_backwards_clock_step_does_not_shrink_the_covariance() -> None:
+    loc = FusedLocalizer(0.0, 0.0, 0.0)
+    loc.predict(Motion(v_forward=2.0, v_left=0.0, yaw_rate=0.0, heading=0.0, z=6.0, t=1.0), dt=1.0)
+    before = loc.pose()
+    p_before, run_before = loc.P.copy(), loc.run
+
+    loc.predict(Motion(v_forward=2.0, v_left=0.0, yaw_rate=1.0, heading=None, z=6.0, t=0.0), dt=-1.0)
+
+    after = loc.pose()
+    assert (after.x, after.y, after.heading) == (before.x, before.y, before.heading)
+    assert np.allclose(loc.P, p_before) and loc.run == run_before
+    assert np.isfinite(after.sigma) and after.sigma == before.sigma
