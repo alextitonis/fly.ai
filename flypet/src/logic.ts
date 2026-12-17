@@ -135,16 +135,16 @@ export function tripState(trip: { started_at: number; ends_at: number }, now: nu
 export const claimRetry = (err: unknown) => err instanceof TypeError || (err as Error | null)?.name === "TimeoutError";
 
 export function addWatch(watch: string[] | undefined, token: string, max: number): string[] | null {
-  const lower = token.toLowerCase();
-  const have = (watch ?? []).map((x) => x.toLowerCase());
+  const lower = token.trim().toLowerCase();
+  const have = (watch ?? []).map((x) => x.trim().toLowerCase());
   if (have.includes(lower)) return watch ?? [];
   if (have.length >= max) return null;
   return [...(watch ?? []), lower];
 }
 
 export function hasPendingWatch(msgs: { status: string | null; card: { kind: string; token?: string } | null }[], token: string): boolean {
-  const lower = token.toLowerCase();
-  return msgs.some((m) => m.status === "pending" && m.card?.kind === "watch" && m.card.token?.toLowerCase() === lower);
+  const lower = token.trim().toLowerCase();
+  return msgs.some((m) => m.status === "pending" && m.card?.kind === "watch" && m.card.token?.trim().toLowerCase() === lower);
 }
 
 // ---- which flies to follow (settings.ts) --------------------------------------------------------
