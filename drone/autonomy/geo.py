@@ -14,11 +14,15 @@ class HomeFrame:
         self.k = np.cos(np.radians(self.lat0))
 
     def to_local(self, lat: float, lon: float, alt: float | None = None) -> tuple[float, float, float]:
-        x = np.radians(lon - self.lon0) * R_EARTH * self.k
+        # Wrap across the antimeridian: home at 179.9 and a point at -179.9 are
+        # 0.2 degrees apart, not 359.8.
+        dlon = (lon - self.lon0 + 180.0) % 360.0 - 180.0
+        x = np.radians(dlon) * R_EARTH * self.k
         y = np.radians(lat - self.lat0) * R_EARTH
         return float(x), float(y), float((alt if alt is not None else self.alt0) - self.alt0)
 
     def to_latlon(self, x: float, y: float, z: float = 0.0) -> tuple[float, float, float]:
         lat = self.lat0 + np.degrees(y / R_EARTH)
         lon = self.lon0 + np.degrees(x / (R_EARTH * self.k))
+        lon = (lon + 180.0) % 360.0 - 180.0
         return float(lat), float(lon), float(self.alt0 + z)
