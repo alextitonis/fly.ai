@@ -66,5 +66,18 @@ const failing = createLaunchLogo({ pin: async () => { throw new Error("down"); }
 check("Pinata down: 502", (await status(failing.upload(req(PNG, W)))) === 502);
 check("GET is not ours", !(await logo.route({ method: "GET" } as any, {} as any, new URL("http://x/api/launchpad/logo"))));
 
+// parallel uploads from one wallet share the limit: the slot is reserved before the pin is awaited
+let slowPins = 0;
+const slow = createLaunchLogo({
+  pin: async () => { await new Promise((r) => setTimeout(r, 25)); return `cid${++slowPins}`; },
+  sessionWallet: async () => W, HttpError, send: () => {}, now: () => clock,
+});
+const parallel = await Promise.allSettled(Array.from({ length: LOGOS_PER_WALLET + 5 }, () => slow.upload(req(PNG, W))));
+check("parallel uploads stop at the wallet limit",
+  parallel.filter((r) => r.status === "fulfilled").length === LOGOS_PER_WALLET && slowPins === LOGOS_PER_WALLET
+    && parallel.filter((r) => r.status === "rejected" && (r.reason as any).status === 429).length === 5,
+  `pinned ${slowPins}`);
+
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);
+

@@ -77,12 +77,25 @@ export function createLaunchLogo(d: {
     const bytes = await body(req);
     const kind = imageKind(bytes);
     if (!kind) throw new HttpError(415, "a logo is a PNG, JPEG, WebP or GIF image");
-    const cid = await d.pin(`launch-${wallet.slice(2, 10)}-${now()}.${kind.ext}`, bytes, kind.mime).catch((err) => {
+    // Reserve the slot synchronously, before awaiting the pin: the check above ran before the body was read, so
+    // parallel uploads would all see the same count and every one would pin. A failed pin gives the slot back.
+    const stamp = now();
+    const reserved = recent(byWallet.get(wallet) ?? []);
+    all = recent(all);
+    if (reserved.length >= LOGOS_PER_WALLET) throw new HttpError(429, "that's a lot of logos today: try again tomorrow");
+    if (all.length >= LOGOS_PER_DAY) throw new HttpError(429, "logo uploads are busy: try again later");
+    byWallet.set(wallet, [...reserved, stamp]);
+    all.push(stamp);
+    let cid: string;
+    try {
+      cid = await d.pin(`launch-${wallet.slice(2, 10)}-${stamp}.${kind.ext}`, bytes, kind.mime);
+    } catch (err) {
+      const kept = byWallet.get(wallet) ?? [];
+      kept.splice(kept.indexOf(stamp), 1);
+      all.splice(all.indexOf(stamp), 1);
       console.error(`launch logo: ${err instanceof Error ? err.message : err}`);
       throw new HttpError(502, "the upload didn't go through: try again");
-    });
-    byWallet.set(wallet, [...mine, now()]);
-    all.push(now());
+    }
     return { uri: `ipfs://${cid}`, url: GATEWAY + cid };
   }
 
@@ -94,3 +107,4 @@ export function createLaunchLogo(d: {
 
   return { route, upload };
 }
+
