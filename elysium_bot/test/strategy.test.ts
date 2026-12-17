@@ -15,6 +15,8 @@ test("entry gate passes a normal pool", () => {
 
 test("entry gate refuses a honeypot, a sell tax, a costly trip and a thin pool", () => {
   assert.equal(entryGate(cfg, E, { ok: false, got: 0n, back: 0n, quoted: 0n, reason: "x" }, null).ok, false);
+  // a zero buy makes the loss -Infinity%, which slips past every comparison below
+  assert.match(entryGate(cfg, 0n, trip(1000n * E, (96n * E) / 100n), trip(50n * E, E / 21n)).why, /not positive/);
   assert.match(entryGate(cfg, E, trip(1000n * E, E / 2n, E), trip(50n * E, E / 21n)).why, /sell tax/);
   assert.match(entryGate(cfg, E, trip(1000n * E, (80n * E) / 100n), trip(50n * E, E / 21n)).why, /round trip/);
   // our buy got 1000 tokens, the 1/20 probe got 100 (would be 2000 at our size): impact 50%
