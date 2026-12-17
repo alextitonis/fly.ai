@@ -174,7 +174,9 @@ export function websiteOf(urls: (string | null | undefined)[]): string | null {
   return null;
 }
 
-export const hostOf = (u: string | null | undefined) => { try { return new URL(u ?? "").hostname.toLowerCase(); } catch { return null; } };
+// a trailing dot is the same host (x.com. is x.com): without stripping it, the social/third-party lists above
+// miss and a data page reads as the project's own site, with its domain's age as the project's track record
+export const hostOf = (u: string | null | undefined) => { try { return new URL(u ?? "").hostname.toLowerCase().replace(/\.$/, ""); } catch { return null; } };
 
 // hosts that hand out subdomains to anyone: x.vercel.app is as old as its owner's deploy, not as vercel.app (from #429)
 const SHARED_HOST = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com",
