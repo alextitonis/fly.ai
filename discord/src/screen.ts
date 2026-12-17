@@ -198,8 +198,16 @@ async function contract(v: Verdict): Promise<void> {
   if (owned && on("is_blacklisted")) v.why.push("owner can blacklist wallets");
   if (owned && (on("slippage_modifiable") || on("personal_slippage_modifiable"))) v.why.push("owner can change the tax");
   if (owned && on("is_proxy")) v.why.push("owner can swap the contract's code");
-  v.tax = Math.max(Number(r.buy_tax || 0), Number(r.sell_tax || 0));
-  if (v.tax > MAX_TAX) v.why.push(`tax ${pctOf(v.tax)}`);
+  const taxes = [r.buy_tax, r.sell_tax].filter((t) => t !== undefined && t !== null && t !== "").map(Number);
+  if (taxes.some((t) => !Number.isFinite(t) || t < 0)) {
+    // An unreadable tax is not a zero tax: NaN would slip past the MAX_TAX
+    // comparison below and post the token with tax NaN.
+    v.failed = true;
+    v.why.push("contract tax not checked yet");
+  } else {
+    v.tax = Math.max(0, ...taxes);
+    if (v.tax > MAX_TAX) v.why.push(`tax ${pctOf(v.tax)}`);
+  }
   v.contractChecked = true;
   v.contractClean = v.why.length === before;
 }
