@@ -57,6 +57,19 @@ export function setPaddle(g: Pong, who: "you" | "fly", y: number, dt: number): v
 }
 
 export function step(g: Pong, dt: number, rand: () => number = Math.random): void {
+  // A long frame (a stalled tab, a coarse caller step) must not tunnel the ball through a paddle:
+  // advance in slices small enough that the fastest ball moves only a few pixels per slice.
+  const slices = Math.max(1, Math.ceil(dt / (1 / 240)));
+  if (slices > 1) {
+    let event: Pong["event"] = "";
+    for (let i = 0; i < slices; i++) {
+      step(g, dt / slices, rand);
+      if (g.event) event = g.event;
+      if (g.event.startsWith("point-") || g.over) break;
+    }
+    g.event = event;
+    return;
+  }
   g.event = "";
   if (g.over) return;
   if (g.wait > 0) {
