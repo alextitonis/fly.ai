@@ -23,6 +23,8 @@ check("a 10-field line (chain, token) signs and verifies",
   line10.split("|").length === 10 && verifyDay(signDay({ agentId: v.agent, day: v.day, lines: [line10], secretKey: k.secretKey }), v.agent, k.publicKey));
 let threw9 = false; try { tradeLine({ time: 0, symbol: "NVDA", side: "buy", chain: "eip155:4663" }); } catch { threw9 = true; }
 check("chain without token is refused (no 9-field line)", threw9);
+let threwDay = false; try { signDay({ agentId: v.agent, day: "2026-02-31", lines, secretKey: k.secretKey }); } catch { threwDay = true; }
+check("a nonexistent day (2026-02-31) is refused, not signed", threwDay);
 check("not for another agent id", !verifyDay(s, v.agent + 1, k.publicKey));
 check("not with another key", !verifyDay(s, v.agent, generateKey().publicKey));
 check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|NVDA|", "|TSLA|"), ...lines.slice(1)] }, v.agent, k.publicKey));
