@@ -58,6 +58,7 @@ function uint(v, bits = 256) {
   if (n < 0n || n > (bits === 256 ? MAX : (1n << BigInt(bits)) - 1n)) throw new Error(`out of range for uint${bits}: ${v}`);
   return unhex(n.toString(16).padStart(64, "0"));
 }
+const amount = (v) => { if (typeof v === "string" && v.trim() === "") throw new Error(`out of range for uint256: ${v}`); return BigInt(v); };
 function address(a) {
   if (!/^0x[0-9a-fA-F]{40}$/.test(String(a))) throw new Error(`not an address: ${a}`);
   return cat(new Uint8Array(12), unhex(a));
@@ -164,7 +165,7 @@ export function cancelDigest({ owner, index, key, deadline, nextKey, chainId = C
 
 // ---- calls to send from your wallet: { to, data, value } ----
 
-const tx = (data, value = 0n, to = VAULT) => ({ to, data, value: BigInt(value) });
+const tx = (data, value = 0n, to = VAULT) => ({ to, data, value: amount(value) });
 /** Register key #0 of `phrase` (once per wallet). */
 export const setupTx = (phrase, owner, { vault = VAULT, chainId = CHAIN_ID } = {}) =>
   tx(call("setup(bytes32)", [b32(phraseKey(phrase, owner, 0, { vault, chainId }))]), 0n, vault);
@@ -245,10 +246,11 @@ export class Vault {
    */
   async prepareWithdraw({ phrase, owner, tokens, amounts, to = owner, deadline }) {
     if (!tokens?.length || tokens.length !== amounts?.length) throw new Error("tokens and amounts: same non-zero length");
+    const amts = amounts.map(amount);
     const { a, seed } = await this.#unlock(phrase, owner);
     const dl = await this.#deadline(deadline);
     const nextKey = keyHash(seed, a.index + 1n, keyContext(owner, a.index + 1n, this.#opts));
-    const w = { tokens, amounts: amounts.map(BigInt), to, deadline: dl, nextKey };
+    const w = { tokens, amounts: amts, to, deadline: dl, nextKey };
     const digest = withdrawDigest({ owner, index: a.index, key: a.key, ...w, ...this.#opts });
     const sig = await this.#signed(a, seed, owner, digest, await this.remoteWithdrawDigest({ owner, ...w }));
     return { kind: "withdraw", owner, index: a.index, key: a.key, digest, deadline: dl, nextKey, tx: withdrawTx({ ...w, sig }, this.#opts) };
