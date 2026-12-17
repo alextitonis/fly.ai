@@ -105,7 +105,11 @@ export function writeNode(w: Writer, n: Node) {
   if (!items.length) throw new Error("ots: an empty node");
   items.forEach((f, i) => { if (i < items.length - 1) w.byte(0xff); f(); });
 }
-export const parseNode = (bytes: Uint8Array, msg: Uint8Array) => { const r = new Reader(bytes); const n = readNode(r, msg); return n; };
+export const parseNode = (bytes: Uint8Array, msg: Uint8Array) => {
+  const r = new Reader(bytes); const n = readNode(r, msg);
+  if (!r.done) throw new Error("ots: trailing bytes after the timestamp tree");
+  return n;
+};
 export const nodeBytes = (n: Node) => { const w = new Writer(); writeNode(w, n); return w.out(); };
 
 const sameOp = (a: Op, b: Op) => a.tag === b.tag && (!a.arg || !b.arg ? a.arg === b.arg : hex(a.arg) === hex(b.arg));
@@ -131,7 +135,9 @@ export function parseDetached(file: Uint8Array): { digest: Uint8Array; tree: Nod
   if (r.varuint() !== 1) throw new Error("ots: unknown version");
   if (r.byte() !== 0x08) throw new Error("ots: only sha256 file hashes here");
   const digest = r.bytes(32);
-  return { digest, tree: readNode(r, digest) };
+  const tree = readNode(r, digest);
+  if (!r.done) throw new Error("ots: trailing bytes after the timestamp tree");
+  return { digest, tree };
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
