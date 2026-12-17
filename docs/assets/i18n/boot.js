@@ -6,7 +6,10 @@
 (function () {
   var lang = null;
   try { lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("flyai.lang"); } catch (e) { /* storage off */ }
-  if (!lang || lang === "en") return;
+  // only a language i18n.js actually offers (its LANGUAGES) will translate the page: an unknown code
+  // (?lang=fr, a stale saved choice) falls back to English there, so hiding the page for it only
+  // blanks an English page until the timeout and stamps the wrong lang on <html>
+  if (!["zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"].includes(lang)) return;
   var html = document.documentElement;
   html.lang = lang;
   html.classList.add("i18n-pending");
