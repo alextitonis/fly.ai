@@ -69,7 +69,23 @@ class Trace:
             if idx.shape != (brain.n,):
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
+        if idx.dtype.kind not in "iu":
+            # Whole-number floats (e.g. indices that came through pandas) are fine;
+            # anything else used to be silently truncated by the int64 cast below,
+            # so 18.9 tracked neuron 18 and NaN became a wild index.
+            try:
+                as_float = idx.astype(float)
+            except (TypeError, ValueError):
+                raise ValueError(f"neuron indices must be whole numbers, got dtype {idx.dtype}") from None
+            if not np.all(np.isfinite(as_float)) or not np.all(as_float == np.floor(as_float)):
+                raise ValueError("neuron indices must be whole numbers")
+            idx = as_float
         self.idx = idx.astype(np.int64).ravel()
+        if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
+            # A negative index does not raise here: slot[-1] below would wrap and
+            # quietly track the last neuron instead of the one asked for.
+            bad = self.idx[(self.idx < 0) | (self.idx >= brain.n)]
+            raise ValueError(f"neuron indices out of range for a brain with {brain.n} neurons: {bad.tolist()}")
         if self.idx.size == 0:
             asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
             raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
