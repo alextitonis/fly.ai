@@ -118,7 +118,8 @@ def main():
     ap.add_argument("cmd", choices=["run", "clip", "clips"])
     ap.add_argument("--seeds", default="1-5")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--mode", default="brain")
+    ap.add_argument("--mode", default="brain", choices=["brain", "swapped", "random", "still"],
+                    help="control mode; a typo must not run the brain under a control label")
     ap.add_argument("--set", nargs="*")
     ap.add_argument("--out")
     ap.add_argument("--keep", type=int, default=3)
