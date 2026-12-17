@@ -89,5 +89,28 @@ const u = (s: string) => Buffer.from(s, "base64url");
   check("the cursor moves to the pass", updates.length === 1 && updates[0][0] === 9000 && updates[0][4] === 1);
 }
 
+// a failed delivery keeps the cursor: the news is retried next pass, not dropped
+{
+  const k = newKeys();
+  const ua = createECDH("prime256v1"); ua.generateKeys();
+  const sub = { id: 3, wallet: "0xcc", endpoint: "https://fcm.googleapis.com/fcm/send/3", p256dh: ua.getPublicKey().toString("base64url"),
+    auth: Buffer.alloc(16, 2).toString("base64url"), prefs: PREFS_DEFAULT, cursor_ms: 1000, fails: 0 };
+  const updates: any[] = [];
+  const pg: any = {
+    all: async (q: string) => q.includes("from mine.push_subs") ? [sub]
+      : q.includes("vault_ledger") ? [{ holder: "0xcc", wallet: "0xV", fly_id: 9 }]
+      : q.includes("vault_trades") ? [{ vault: "0xV", at: 2000, symbol: "ZIG", side: "buy", usd: 10 }]
+      : q.includes("vault_moves") ? [] : q.includes("fly_chat") ? [] : [],
+    one: async () => ({ value: { calls: [] } }),
+    run: async (_q: string, ...a: any[]) => { updates.push(a); return 1; },
+  };
+  const push = createPush({ pg, HttpError: Error as any, send: () => {}, readJson: async () => ({}), sessionWallet: async () => "",
+    keys: { pub: k.VAPID_PUBLIC_KEY, priv: k.VAPID_PRIVATE_KEY, subject: "mailto:x@y.z" }, now: () => 9000,
+    post: async () => 500 });
+  const r = await push.tick();
+  check("a failed delivery sends nothing and counts a fail", r.sent === 0 && updates.length === 1 && updates[0][1] === 1, JSON.stringify(updates));
+  check("a failed delivery keeps the cursor for a retry", updates[0][0] === 1000, JSON.stringify(updates));
+}
+
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);

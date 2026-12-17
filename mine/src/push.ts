@@ -246,8 +246,10 @@ export function createPush(d: PushDeps) {
         } catch { failed = true; }
       }
       if (gone || (failed && s.fails + 1 >= MAX_FAILS)) await d.pg.run("delete from mine.push_subs where id = ?", s.id);
+      // a failed delivery keeps the cursor where it was: the pass's news is retried next tick (a kind that
+      // did get through may repeat once) instead of being dropped for good while only the fail count moved
       else await d.pg.run("update mine.push_subs set cursor_ms = ?, fails = ?, last_sent_ms = case when ? then ? else last_sent_ms end where id = ?",
-        t, failed ? s.fails + 1 : 0, mineSent > 0, t, s.id);
+        failed ? c : t, failed ? s.fails + 1 : 0, mineSent > 0, t, s.id);
     }
     return { sent, subs: subs.length };
   }
