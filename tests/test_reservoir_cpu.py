@@ -55,6 +55,23 @@ def test_trace_refuses_an_empty_population(make_brain):
         Trace(brain, group="empty")
 
 
+def test_trace_refuses_indices_that_are_not_neurons(make_brain):
+    # A negative index used to wrap in the slot array: idx=[-1] quietly tracked
+    # the last neuron, and idx=[-60] neuron 0. A fractional index was truncated
+    # by the int64 cast (18.9 tracked neuron 18), and an index past the end died
+    # with a bare IndexError from inside the slot assignment.
+    brain = make_brain()
+    for bad in ([-1], [-brain.n], [brain.n], [A, -1]):
+        with pytest.raises(ValueError, match="out of range"):
+            Trace(brain, idx=np.array(bad))
+    for bad in ([A + 0.9], [np.nan], [np.inf]):
+        with pytest.raises(ValueError, match="whole numbers"):
+            Trace(brain, idx=np.array(bad, dtype=float))
+    # Whole-number floats (indices that came through pandas, say) still work.
+    tr = Trace(brain, idx=np.array([float(A), float(B)]))
+    assert tr.observe(np.array([A])).tolist() == [1.0, 0.0]
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
