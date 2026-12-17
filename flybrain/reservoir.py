@@ -208,8 +208,12 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     if groups is not None:
         groups = np.asarray(groups)
         for g in np.unique(groups):
-            test = np.flatnonzero(groups == g)
-            train = np.flatnonzero(groups != g)
+            # NaN != NaN, so an equality mask for a missing group label is
+            # empty: that fold tested nothing and its samples trained in
+            # every fold. Missing labels form one group of their own.
+            mask = np.isnan(groups) if groups.dtype.kind == "f" and np.isnan(g) else groups == g
+            test = np.flatnonzero(mask)
+            train = np.flatnonzero(~mask)
             if len(train):
                 yield train, test
     else:
