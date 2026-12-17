@@ -300,3 +300,19 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_refuses_cells_that_are_not_neurons(make_brain):
+    # cells=[-1] used to wrap in _run's slot array and quietly read out the
+    # last neuron; cells=[18.9] was truncated to neuron 18 by the int64 cast.
+    from conftest import A, B
+    brain = make_brain()
+    for bad in ([-1], [-brain.n], [brain.n], [A, -1]):
+        with pytest.raises(ValueError, match="out of range"):
+            paired_runs(brain, [], [], seeds=[0], steps=9, cells=bad)
+    with pytest.raises(ValueError, match="whole-number"):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=[A + 0.9])
+    # Whole-number floats still read out the neurons asked for.
+    r = paired_runs(brain, [([A], 1.0)], [], seeds=[0], steps=9, settle_s=0.0,
+                    cells=[float(A), float(B)])
+    assert r.cells.tolist() == [A, B]
