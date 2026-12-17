@@ -215,6 +215,10 @@ assert.equal(hasPendingWatch([{ status: "declined", card: { kind: "watch", token
 assert.equal(hasPendingWatch([{ status: "pending", card: { kind: "settings" } }], A), false);
 assert.equal(hasPendingWatch([{ status: "pending", card: { kind: "watch", token: B } }], A), false);
 assert.equal(hasPendingWatch([{ status: "pending", card: null }], A), false);
+// a card token padded with spaces (copied out of the chat) is the same token, not a second watch entry
+assert.deepEqual(addWatch([A], `  ${A.toUpperCase()}\n`, 5), [A]);
+assert.deepEqual(addWatch([], ` ${F} `, 5), [F]);
+assert.equal(hasPendingWatch([{ status: "pending", card: { kind: "watch", token: ` ${A} ` } }], A), true);
 
 // ---- which flies to follow (settings.ts toggleFly) ----
 // null = all of the wallet's flies; a saved choice naming a fly the wallet no longer has
