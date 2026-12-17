@@ -94,7 +94,8 @@ export function createSupply(d: {
 
 /** Whole tokens with up to 18 decimals, trailing zeros dropped: 950000000, 868367347.123 */
 export function units(wei: bigint): string {
-  const s = wei.toString().padStart(Number(DECIMALS) + 1, "0");
+  const sign = wei < 0n ? "-" : "";
+  const s = (wei < 0n ? -wei : wei).toString().padStart(Number(DECIMALS) + 1, "0");
   const whole = s.slice(0, -Number(DECIMALS)), frac = s.slice(-Number(DECIMALS)).replace(/0+$/, "");
-  return frac ? `${whole}.${frac}` : whole;
+  return frac ? `${sign}${whole}.${frac}` : `${sign}${whole}`;
 }
