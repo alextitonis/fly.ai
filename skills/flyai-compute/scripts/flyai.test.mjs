@@ -93,3 +93,17 @@ test("train-csv drops rows with an empty cell instead of reading it as 0", async
     assert.match(r.stderr, /20 rows, 2 features, 2 classes/);
   });
 });
+
+test("a fractional --batch is refused, not rounded into uneven jobs", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-batch-"));
+    writeFileSync(join(cwd, "prompts.txt"), "one\ntwo\nthree\nfour\n");
+    const r = await run(["quote", "--complete", "prompts.txt", "--batch", "1.5"], cwd, server);
+    assert.notEqual(r.code, 0, r.stderr);
+    assert.match(r.stderr, /--batch is a whole number, 1 to 32/);
+    writeFileSync(join(cwd, "texts.txt"), "one\ntwo\n");
+    const e = await run(["quote", "--embed", "texts.txt", "--batch", "1.5"], cwd, server);
+    assert.notEqual(e.code, 0, e.stderr);
+    assert.match(e.stderr, /--batch is a whole number, 1 to 256/);
+  });
+});
