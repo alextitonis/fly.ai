@@ -42,7 +42,7 @@ for (const { code } of LANGUAGES) {
   if (code === "en") continue;
   if (!existsSync(join(DIR, code))) { errors.push(`${code}: no folder docs/assets/i18n/${code}/`); continue; }
   for (const file of readdirSync(join(DIR, code)).filter((f) => f.endsWith(".json"))) {
-    if (!(file.replace(/\.json$/, "") in en)) errors.push(`${code}/${file}: extra namespace file (no en/${file})`);
+    if (!Object.hasOwn(en, file.replace(/\.json$/, ""))) errors.push(`${code}/${file}: extra namespace file (no en/${file})`);
   }
   for (const ns of Object.keys(en)) {
     const file = join(DIR, code, `${ns}.json`);
@@ -104,7 +104,7 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
     const prefix = src.match(WRAPPER)?.[1] ?? "";
     if (prefix) { // the wrapper's own prefix must name a real English path, or every call through it shows its key
       const pns = prefix.split(".")[0], ppath = prefix.slice(0, -1);
-      if (!(pns in en) || (ppath !== pns && !enKeys.has(ppath))) errors.push(`${relative(REPO, file)}: key prefix "${prefix}" is not in en/${pns}.json`);
+      if (!Object.hasOwn(en, pns) || (ppath !== pns && !enKeys.has(ppath))) errors.push(`${relative(REPO, file)}: key prefix "${prefix}" is not in en/${pns}.json`);
     }
     const keys = new Map(); // key -> true when the literal is a concatenation prefix, not a whole key
     const add = (k, isPrefix) => keys.set(k, keys.get(k) || isPrefix);
@@ -114,7 +114,7 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
     for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
     for (const [k, isPrefix] of keys) {
       const ns = k.split(".")[0];
-      if (!(ns in en)) continue; // not a translation key (e.g. an object path)
+      if (!Object.hasOwn(en, ns)) continue; // not a translation key (e.g. an object path)
       if (isPrefix || k.endsWith(".")) { // t("common.xp.b_" + id): some English key must start with it
         const path = k.endsWith(".") ? k.slice(0, -1) : k;
         if (path !== ns && !enKeys.has(path) && ![...enKeys].some((e) => e.startsWith(k))) errors.push(`${relative(REPO, file)}: key prefix "${k}" is not in en/${ns}.json`);

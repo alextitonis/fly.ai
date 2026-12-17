@@ -22,6 +22,7 @@ test("i18n-check rejects a namespace file that English does not have", () => {
     writeFileSync(join(i18n, "en/common.json"), '{"hello":"Hello"}\n');
     writeFileSync(join(i18n, "ko/common.json"), '{"hello":"안녕"}\n');
     writeFileSync(join(i18n, "ko/extra.json"), '{"only":"한국어만"}\n');
+    writeFileSync(join(i18n, "ko/constructor.json"), '{"only":"한국어만"}\n');
 
     const result = spawnSync(process.execPath, [join(scripts, "i18n-check.mjs")], {
       cwd: root,
@@ -29,6 +30,7 @@ test("i18n-check rejects a namespace file that English does not have", () => {
     });
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stdout, /ERROR ko\/extra\.json: extra namespace file \(no en\/extra\.json\)/);
+    assert.match(result.stdout, /ERROR ko\/constructor\.json: extra namespace file \(no en\/constructor\.json\)/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
