@@ -1,6 +1,7 @@
 """Freedoom through ViZDoom, headless and silent. One `step` = one Doom tic (1/35 s)."""
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 
@@ -107,6 +108,8 @@ class Doom:
 
     def step(self, turn_deg: float = 0.0, walk: float = 0.0, strafe: float = 0.0, attack: bool = False):
         """turn_deg + = right; walk + = forward (units/tic); strafe + = right."""
+        if not math.isfinite(turn_deg) or (self.can_walk and not (math.isfinite(walk) and math.isfinite(strafe))):
+            raise ValueError(f"step needs finite turn/walk/strafe, got turn_deg={turn_deg!r} walk={walk!r} strafe={strafe!r}")
         if not self.can_walk:
             walk = strafe = 0.0
         self.g.make_action([float(turn_deg), float(walk), float(strafe), float(attack)], 1)
