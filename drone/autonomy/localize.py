@@ -56,6 +56,9 @@ class FusedLocalizer(Localizer):
         self.run = 0.0       # m: the along-path error bound since the last fix (scale_drift x distance)
 
     def predict(self, m: Motion, dt: float) -> None:
+        # A clock step backwards (or a non-finite dt) is no elapsed time: integrating it
+        # would move the estimate backwards and shrink P below zero, so sigma reads NaN.
+        dt = dt if np.isfinite(dt) and dt > 0 else 0.0
         self.h = wrap(self.h + m.yaw_rate * dt)
         if m.heading is not None:
             self.h = wrap(self.h + self.heading_blend * wrap(m.heading - self.h))
