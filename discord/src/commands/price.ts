@@ -13,6 +13,6 @@ export const price: Command = {
       return;
     }
     const day = p.priceChange?.h24;
-    await message.reply(`**$FLYAI $${p.priceUsd}**${day === undefined ? "" : ` (${pct(day)} 24h)`}`);
+    await message.reply(`**$FLYAI $${p.priceUsd}**${day == null ? "" : ` (${pct(day)} 24h)`}`);   // DexScreener sends h24: null for a pool too new to have a day
   },
 };
