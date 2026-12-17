@@ -17,10 +17,10 @@ const pad = (a: string) => `0x${a.toLowerCase().slice(2).padStart(64, "0")}`;
 
 export function burnedBy(rec: Receipt, wallet: string, token = FLYAI): bigint {
   if (!rec || rec.status !== "0x1") return 0n;
-  const me = pad(wallet), sinks = new Set([pad(ZERO), pad(DEAD)]);
+  const me = pad(wallet), tokenLc = token.toLowerCase(), sinks = new Set([pad(ZERO), pad(DEAD)]);
   let wei = 0n;
   for (const l of rec.logs ?? []) {
-    if (l.address?.toLowerCase() === token && l.topics?.[0] === TRANSFER && l.topics[1]?.toLowerCase() === me
+    if (l.address?.toLowerCase() === tokenLc && l.topics?.[0] === TRANSFER && l.topics[1]?.toLowerCase() === me
         && sinks.has(l.topics[2]?.toLowerCase() ?? "")) wei += BigInt(l.data ?? "0x0");
   }
   return wei;
