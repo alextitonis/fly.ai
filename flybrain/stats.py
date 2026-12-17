@@ -281,7 +281,22 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
             if cells.shape != (brain.n,):
                 raise ValueError(f"a boolean cells mask must have one entry per neuron ({brain.n}), got shape {cells.shape}")
             cells = np.flatnonzero(cells)
+        if cells.dtype.kind not in "iu":
+            # Whole-number floats are fine; anything else used to be silently
+            # truncated by the int64 cast below, so 18.9 read out neuron 18.
+            try:
+                as_float = cells.astype(float)
+            except (TypeError, ValueError):
+                raise ValueError(f"cells must be whole-number neuron indices, got dtype {cells.dtype}") from None
+            if not np.all(np.isfinite(as_float)) or not np.all(as_float == np.floor(as_float)):
+                raise ValueError("cells must be whole-number neuron indices")
+            cells = as_float
         cells = cells.astype(np.int64).ravel()
+        if cells.size and (cells.min() < 0 or cells.max() >= brain.n):
+            # A negative index does not raise in _run: slot[-1] wraps and quietly
+            # reads out the last neuron instead of the one asked for.
+            bad = cells[(cells < 0) | (cells >= brain.n)]
+            raise ValueError(f"cells out of range for a brain with {brain.n} neurons: {bad.tolist()}")
     if cells.size == 0:
         raise ValueError("cells is empty")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
