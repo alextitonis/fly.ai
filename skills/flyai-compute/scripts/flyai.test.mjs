@@ -104,3 +104,31 @@ test("quote --inputs skips a broken symlink and still uploads the real files", a
     assert.equal(JSON.parse(r.stdout.trim().split("\n").at(-1)).jobs, 1);
   });
 });
+
+test("quote --inputs with no input files fails up front, whatever else the directory holds", async () => {
+  await withServer(async (server) => {
+    for (const fill of ["empty", "only-subdirectory", "only-hidden"]) {
+      const cwd = mkdtempSync(join(tmpdir(), "flyai-inputs-"));
+      mkdirSync(join(cwd, "inputs"), { recursive: true });
+      if (fill === "only-subdirectory") mkdirSync(join(cwd, "inputs", "nested"));
+      if (fill === "only-hidden") writeFileSync(join(cwd, "inputs", ".hidden"), Buffer.from([1]));
+      writeFileSync(join(cwd, "job.wasm"), Buffer.from([0, 97, 115, 109]));
+      const r = await run(["quote", "--program", "job.wasm", "--inputs", "inputs"], cwd, server);
+      assert.notEqual(r.code, 0, fill);
+      assert.match(r.stderr + r.stdout, /no input files/, fill);
+    }
+  });
+});
+
+test("quote --inputs follows a symlink to a regular file and uploads it under the link name", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-inputs-"));
+    mkdirSync(join(cwd, "inputs"), { recursive: true });
+    writeFileSync(join(cwd, "outside.bin"), Buffer.from([7]));
+    symlinkSync(join(cwd, "outside.bin"), join(cwd, "inputs", "linked.bin"));
+    writeFileSync(join(cwd, "job.wasm"), Buffer.from([0, 97, 115, 109]));
+    const r = await run(["quote", "--program", "job.wasm", "--inputs", "inputs"], cwd, server);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim().split("\n").at(-1)).jobs, 1);
+  });
+});
