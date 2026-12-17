@@ -123,6 +123,14 @@ try {
   check("admin: every player's steps and tries", adm.players.length === 3 && adm.players[0].wallet === A && adm.players[0].wrong === WRONG_PER_HOUR + 1
     && Object.keys(adm.players[0].steps).length === 5);
 
+  // answers fired in parallel from one wallet: the try limits still bind (one recorded, the rest told to wait)
+  const E = addr(0xe5);
+  t += TRY_GAP_MS;
+  const burst: any[] = await Promise.all(Array.from({ length: 10 }, (_, i) => hunt.answer(E, { answer: `guess${i}` })));
+  const eTries = await pg.all("select at from mine.hunt_tries where hunt = ? and wallet = ?", "hunt-1", E);
+  check("parallel answers record one try, the rest wait", eTries.length === 1 && burst.filter((r) => r.wait_s > 0).length === 9,
+    `recorded ${eTries.length}, waited ${burst.filter((r) => r.wait_s > 0).length}`);
+
   // re-saving the same hunt keeps the salt (live answers stay valid); the window closes
   await hunt.setup({ id: "hunt-1", start: new Date(START).toISOString(), end: new Date(START + 7 * 86_400_000).toISOString(), winners: 5,
     steps: stored.steps.map((s: any, i: number) => ({ clue: s.clue, ...(s.live ? { live: s.live } : { answers: [["k7q2", "48151623", "", "", "zyxw"][i]] }) })) });
