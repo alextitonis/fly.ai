@@ -62,7 +62,10 @@ class SmokeDetector(Detector):
             return []
         self.scores = deque(((t, s) for t, s in self.scores if pose.t - t <= self.max_gap),
                             maxlen=self.scores.maxlen)
-        self.scores.append((pose.t, float(self.eye.score([frame])[0])))
+        score = float(self.eye.score([frame])[0])
+        if not np.isfinite(score):
+            return []            # a NaN/inf score is no evidence: NaN would slip past mean < cutoff and report a fire
+        self.scores.append((pose.t, score))
         mean = float(np.mean([s for _, s in self.scores]))
         if len(self.scores) < self.scores.maxlen or mean < self.cutoff:
             return []
