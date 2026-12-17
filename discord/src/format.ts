@@ -21,7 +21,7 @@ export function symbol(s: string, labels?: Record<string, string>): string {
   if (s.startsWith("azuro:")) return labels?.[s] ? `bet: ${labels[s]}` : "sports bet";
   const i = s.indexOf(":");
   const chain = i > 0 ? s.slice(0, i) : "";
-  const bare = s.slice(i + 1).replace(/\.[0-9a-f]{4}$/, "");
+  const bare = s.slice(i + 1).replace(/\.[0-9a-f]{4}$/i, "");   // the suffix is address hex: contractOf() matches it case-insensitively, so "TIPTOE.AFA1" is TIPTOE too
   return chain ? `${bare} (${CHAINS[chain] ?? chain})` : bare;
 }
 
