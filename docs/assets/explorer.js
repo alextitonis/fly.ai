@@ -49,7 +49,7 @@ function agentCell(r) {
 }
 
 // ---- transactions ----
-let next = null, loading = false;
+let next = null, loading = false, reloadPending = false;
 const query = () => {
   const p = new URLSearchParams();
   const kind = $("ex-kind").value, subject = $("ex-subject").value.trim(), day = $("ex-day").value, q = $("ex-q").value.trim();
@@ -60,7 +60,8 @@ const query = () => {
   return p;
 };
 async function load(more = false) {
-  if (loading) return;
+  // a filter change during a load must not be dropped: queue one fresh load for when this one settles
+  if (loading) { if (!more) reloadPending = true; return; }
   loading = true;
   const p = query();
   if (more && next) p.set("before", next);
@@ -84,7 +85,10 @@ async function load(more = false) {
     $("ex-note").textContent = p.has("day") ? "" : t("explorer.showing", { day: d.from });
   } catch {
     if (!more) $("ex-rows").replaceChildren(el("tr", {}, el("td", { colspan: 7, class: "ex-muted" }, t("explorer.error"))));
-  } finally { loading = false; }
+  } finally {
+    loading = false;
+    if (reloadPending) { reloadPending = false; load(false); }
+  }
 }
 const reload = () => { next = null; history.replaceState(null, "", `${location.pathname}${query().toString() ? "?" + query() : ""}${location.hash}`); load(false); };
 
