@@ -166,7 +166,7 @@ async function specFromFlags() {
       : body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (!prompts.length) throw new Error(`no prompts in ${path}`);
     const size = Number(flag("batch") ?? 16);
-    if (!(size >= 1 && size <= 32)) throw new Error("--batch is 1 to 32 prompts per job");
+    if (!(Number.isInteger(size) && size >= 1 && size <= 32)) throw new Error("--batch is a whole number, 1 to 32 prompts per job");
     const inputs = [];
     for (let i = 0; i < prompts.length; i += size) {
       process.stderr.write(`\ruploading batch ${i / size + 1}/${Math.ceil(prompts.length / size)}`);
@@ -180,7 +180,7 @@ async function specFromFlags() {
     const texts = readTexts(flag("embed"));
     if (!texts.length) throw new Error(`no texts in ${flag("embed")}`);
     const size = Number(flag("batch") ?? 128);
-    if (!(size >= 1 && size <= 256)) throw new Error("--batch is 1 to 256 texts per job");
+    if (!(Number.isInteger(size) && size >= 1 && size <= 256)) throw new Error("--batch is a whole number, 1 to 256 texts per job");
     const inputs = [];
     for (let i = 0; i < texts.length; i += size) {
       process.stderr.write(`\ruploading batch ${i / size + 1}/${Math.ceil(texts.length / size)}`);
