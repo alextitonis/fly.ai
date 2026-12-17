@@ -135,8 +135,11 @@ export function paceTarget(home: number, x: number, random: number, min: number,
   return Math.abs(to - x) < 12 ? x : Math.min(max, Math.max(min, to));
 }
 
-/** whole days since the fly moved in */
-export const daysTogether = (born: number, now: number) => Math.floor((now - born) / 86_400_000);
+/** whole days since the fly moved in — never below zero: a saved `born` ahead of the clock
+ * (the clock was set back, or the save came from a machine ahead of this one) is day zero,
+ * not a negative count of days together */
+export const daysTogether = (born: number, now: number) =>
+  Math.max(0, Math.floor((now - born) / 86_400_000));
 
 export const asleepAt = (hour: number) => hour >= 23 || hour < 7;
 
