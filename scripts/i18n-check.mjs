@@ -34,6 +34,20 @@ function flatten(obj, prefix = "", out = {}) {
 }
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].toLowerCase()).sort().join(",");
+// tags() compares sorted multisets, so a translation may reorder paired tags with its word
+// order -- but crossed nesting (<b><i></b></i>) has the same multiset as English and still
+// renders wrong. A string is balanced when every closing tag closes the innermost open one;
+// void and self-closing tags open nothing.
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+function balancedTags(s) {
+  const open = [];
+  for (const m of s.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*?(\/?)>/gi)) {
+    const name = m[2].toLowerCase();
+    if (m[1]) { if (open.pop() !== name) return false; }
+    else if (!m[3] && !VOID_TAGS.has(name)) open.push(name);
+  }
+  return open.length === 0;
+}
 
 const enFiles = readdirSync(join(DIR, "en")).filter((f) => f.endsWith(".json"));
 const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))]));
@@ -64,6 +78,9 @@ for (const { code } of LANGUAGES) {
       // plural forms may drop {count} (e.g. "one" written out), so only check the "other" form
       if ((!k.includes("#") || k.endsWith("#other")) && placeholders(v) !== placeholders(enVal)) errors.push(`${code}/${ns}.json: ${k} placeholders {${placeholders(v)}} vs English {${placeholders(enVal)}}`);
       if (tags(v) !== tags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags differ from English`);
+      // only where English is itself balanced: a fragment string that opens a tag another
+      // string closes is not a nesting error in the translation either
+      else if (!balancedTags(v) && balancedTags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags are crossed or unclosed, though they match English's`);
       // a plain-text string (data-i18n, t()) would show an entity literally
       if (/&(#\d+|[a-z]+);/i.test(v) && !/&(#\d+|[a-z]+);|<\w/i.test(enVal)) errors.push(`${code}/${ns}.json: ${k} has an HTML entity but English is plain text: write the character`);
     }
