@@ -18,8 +18,8 @@ export interface StakeSigner {
 }
 
 export function makeStakeSigner(key: string, contract: string, chainId = 4663): StakeSigner {
+  if (!/^(?:0x)?[0-9a-fA-F]{64}$/.test(key)) throw new Error("stakes key must be 32 bytes hex");
   const priv = bytes(key);
-  if (priv.length !== 32) throw new Error("stakes key must be 32 bytes hex");
   const pub = secp256k1.getPublicKey(priv, false).slice(1);
   const address = "0x" + hex(keccak_256(pub)).slice(-40);
   return {
