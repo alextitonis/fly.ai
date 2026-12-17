@@ -33,7 +33,12 @@ function flatten(obj, prefix = "", out = {}) {
   return out;
 }
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].toLowerCase()).sort().join(",");
+// Full tags, attributes included: a translation that retargets or drops an href (or adds an
+// event handler) is not keeping English's HTML, even though the tag names still match. Sorted,
+// so reordering whole tags around the translated words stays fine; attribute values keep case.
+const tags = (s) => [...s.matchAll(/<\/?[a-z][a-z0-9]*(?:\s+(?:[^<>\s"'=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?))*\s*\/?>/gi)]
+  .map((m) => m[0].replace(/\s+/g, " ").replace(/\s+(\/?>)$/, "$1").replace(/^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/, (_, slash, name) => `<${slash}${name.toLowerCase()}`))
+  .sort().join("\n");
 
 const enFiles = readdirSync(join(DIR, "en")).filter((f) => f.endsWith(".json"));
 const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))]));
@@ -63,7 +68,7 @@ for (const { code } of LANGUAGES) {
       if (enVal === undefined) { errors.push(`${code}/${ns}.json: extra key ${k}`); continue; }
       // plural forms may drop {count} (e.g. "one" written out), so only check the "other" form
       if ((!k.includes("#") || k.endsWith("#other")) && placeholders(v) !== placeholders(enVal)) errors.push(`${code}/${ns}.json: ${k} placeholders {${placeholders(v)}} vs English {${placeholders(enVal)}}`);
-      if (tags(v) !== tags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags differ from English`);
+      if (tags(v) !== tags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags/attributes differ from English`);
       // a plain-text string (data-i18n, t()) would show an entity literally
       if (/&(#\d+|[a-z]+);/i.test(v) && !/&(#\d+|[a-z]+);|<\w/i.test(enVal)) errors.push(`${code}/${ns}.json: ${k} has an HTML entity but English is plain text: write the character`);
     }
