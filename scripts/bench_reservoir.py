@@ -349,19 +349,36 @@ def choose_eye_read_step(brain, original, azimuth, readout_idx):
     return best_step
 
 
+def mean_sd(values):
+    """A summary cell: mean +/- sd over seeds, with no sd to report for a single seed
+    (std(ddof=1) of one value is NaN, which reads as a broken run, not a short one)."""
+    a = np.asarray(values, float)
+    return f"{a.mean():.3f} ± {a.std(ddof=1):.3f}" if a.size > 1 else f"{a.mean():.3f} ± -"
+
+
+def winner_label(means):
+    """The network with the highest mean, or every network tied at it: max() alone would
+    name the first of a tie (the connectome, on an exact tie) as the winner."""
+    best = max(means.values())
+    winners = [net for net in NETWORKS if means[net] == best]
+    return winners[0] if len(winners) == 1 else "tie (" + ", ".join(winners) + ")"
+
+
 def report_paired(task, left_name, right_name, left, right):
     """Paired per-seed difference left - right, with a two-sided paired t test."""
     a = np.asarray(left, float)
     b = np.asarray(right, float)
     d = a - b
-    res = ttest_rel(a, b)
+    res = ttest_rel(a, b) if d.size > 1 else None   # one seed: no paired test exists
     higher = int(np.sum(d > 0))
     lower = int(np.sum(d < 0))
     tied = int(np.sum(d == 0))
     diffs = " ".join(f"{x:+.3f}" for x in d)
     print(f"{task}: {left_name} - {right_name} per seed: {diffs}")
     print(f"  {left_name} higher on {higher}/{d.size} seeds, lower on {lower}/{d.size}, "
-          f"tied on {tied}/{d.size}; paired t={res.statistic:.2f}, two-sided p={res.pvalue:.3f}")
+          f"tied on {tied}/{d.size}; "
+          + (f"paired t={res.statistic:.2f}, two-sided p={res.pvalue:.3f}" if res is not None
+             else "paired t=-, two-sided p=-"))
 
 
 # ---- driver -----------------------------------------------------------------------------------
@@ -473,13 +490,9 @@ def main() -> None:
     print(header)
     print("|" + "---|" * (header.count("|") - 1))
     for task, nets in results.items():
-        cells = []
-        for net in NETWORKS:
-            a = np.array(nets[net])
-            cells.append(f"{a.mean():.3f} ± {a.std(ddof=1):.3f}")
+        cells = [mean_sd(nets[net]) for net in NETWORKS]
         means = {net: float(np.mean(nets[net])) for net in NETWORKS}
-        winner = max(means, key=means.get)
-        print(f"| {task} | " + " | ".join(cells) + f" | {winner} |")
+        print(f"| {task} | " + " | ".join(cells) + f" | {winner_label(means)} |")
     print()
     for task, nets in results.items():
         print(f"{task}:")
@@ -497,7 +510,7 @@ def main() -> None:
         for net in NETWORKS:
             a = np.array(eye_shuffle[net])
             print(f"  {net:14s} " + " ".join(f"{v:.3f}" for v in a)
-                  + f"   mean {a.mean():.3f} ± {a.std(ddof=1):.3f}")
+                  + f"   mean {mean_sd(a)}")
         chance = 1.0 / 3.0
         se = float(np.sqrt(chance * (1.0 - chance) / eye_n_test))
         print(f"analytic 3-class chance on {eye_n_test} test samples: {chance:.3f}, se {se:.3f}")
