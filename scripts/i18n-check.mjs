@@ -105,10 +105,12 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
     }
     const keys = new Map(); // key -> true when the literal is a concatenation prefix, not a whole key
     const add = (k, isPrefix) => keys.set(k, keys.get(k) || isPrefix);
-    for (const m of src.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) add(m[1], false);
+    // HTML allows single-quoted, unquoted and space-padded attribute values, and the
+    // runtime finds them all ([data-i18n] + getAttribute), so the check must too.
+    for (const m of src.matchAll(/data-i18n(?:-html)?\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>"']+))/g)) add(m[1] ?? m[2] ?? m[3], false);
     for (const m of src.matchAll(MEMBER_T)) if (m[1].includes(".")) add(m[1], !!m[2]);
     for (const m of src.matchAll(BARE_T)) if (prefix || m[1].includes(".")) add(prefix + m[1], !!m[2]);
-    for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
+    for (const m of src.matchAll(/data-i18n-attr\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>"']+))/g)) for (const pair of (m[1] ?? m[2] ?? m[3]).split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
     for (const [k, isPrefix] of keys) {
       const ns = k.split(".")[0];
       if (!(ns in en)) continue; // not a translation key (e.g. an object path)
