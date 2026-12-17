@@ -42,5 +42,19 @@ const r2 = score([sale(D, A, 300_000, 20, 10), sale(E, C, 290_000, 21, 11), sale
   () => false, (x) => roots[x] ?? x);
 check("A and C share a root: only A takes a place", r2.places.includes(A) && !r2.places.includes(C));
 
+// sales that score nothing must not raise the cap: three counting sales (middle 100k, cap 400k) and a
+// pile of huge linked sales, which used to pull the middle price up until the 1M sale counted in full
+const linkedPairs = new Set<string>();
+const ring: Sale[] = [];
+for (let i = 0; i < 5; i++) {
+  const [x, y] = [w(100 + i * 2), w(101 + i * 2)];
+  linkedPairs.add([x, y].sort().join("|"));
+  ring.push(sale(x, y, 10_000_000, 100 + i, 20 + i));
+}
+const r3 = score([sale(D, E, 100_000, 200, 30), sale(E, F, 100_000, 201, 31), sale(F, D, 1_000_000, 202, 32), ...ring], S,
+  (a, b) => linkedPairs.has([a, b].sort().join("|")), (x) => x);
+check("linked sales do not raise the cap", r3.cap === 400_000);
+check("the big counting sale is capped", Object.fromEntries(r3.rows.map((x) => [x.wallet, x.points]))[F] === 500_000);
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");

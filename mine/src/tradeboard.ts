@@ -82,10 +82,12 @@ export type Row = { wallet: string; points: number; trades: number; root: string
  */
 export function score(sales: Sale[], season: number, linked: (a: string, b: string) => boolean, root: (w: string) => string) {
   const inSeason = sales.filter((x) => seasonOf(x.at) === season).sort((a, b) => a.at - b.at || a.block - b.block);
-  const cap = priceCap(inSeason);
   const pairCount = new Map<string, number>(), pairFly = new Set<string>(), flyLast = new Map<string, number>();
   const pts = new Map<string, { points: number; trades: number }>();
   let droppedLinked = 0;
+  // the sales that count, in order: the cap is 4x their middle price, so a sale that scores nothing
+  // (linked wallets, a repeat inside the cooldown, a pair over its max) cannot raise it for the rest
+  const counting: Sale[] = [];
   for (const s of inSeason) {
     if (s.buyer === s.seller || s.amount < MIN_TRADE) continue;
     const pair = [s.buyer, s.seller].sort().join("|");
@@ -96,6 +98,10 @@ export function score(sales: Sale[], season: number, linked: (a: string, b: stri
     pairFly.add(`${pair}|${fly}`);
     pairCount.set(pair, (pairCount.get(pair) ?? 0) + 1);
     flyLast.set(fly, s.at);
+    counting.push(s);
+  }
+  const cap = priceCap(counting);
+  for (const s of counting) {
     const counted = Math.min(s.amount, cap);
     for (const w of [s.buyer, s.seller]) {
       if (TEAM.has(w)) continue;
