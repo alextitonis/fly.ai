@@ -48,6 +48,10 @@ const clampPaddle = (y: number) => Math.min(FIELD.h - PADDLE.h / 2, Math.max(PAD
 
 /** Move a paddle toward a velocity (px/s), capped at the paddle's top speed. */
 export function movePaddle(g: Pong, who: "you" | "fly", vy: number, dt: number): void {
+  // A NaN velocity (e.g. steering rates poisoned by a zero-length brain step) or dt would
+  // set the paddle centre to NaN, and every later move would stay NaN: the paddle could
+  // never hit the ball again. Skip the move instead; the next valid frame recovers.
+  if (Number.isNaN(vy) || Number.isNaN(dt)) return;
   const v = Math.max(-PADDLE.maxSpeed, Math.min(PADDLE.maxSpeed, vy));
   g[who] = clampPaddle(g[who] + v * dt);
 }
