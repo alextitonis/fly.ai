@@ -45,14 +45,14 @@ export class DataLog {
 function cell(v: Cell): string {
   if (v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v))) return "";
   const s = typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function toCsv(rows: Row[]): string {
   const cols: string[] = [];
   const seen = new Set<string>();
   for (const r of rows) for (const k of Object.keys(r)) if (!seen.has(k)) { seen.add(k); cols.push(k); }
-  const lines = [cols.join(",")];
+  const lines = [cols.map((c) => cell(c)).join(",")];
   for (const r of rows) lines.push(cols.map((c) => cell(r[c])).join(","));
   return lines.join("\n") + "\n";
 }
