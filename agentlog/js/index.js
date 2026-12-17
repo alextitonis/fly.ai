@@ -31,7 +31,7 @@ const node = (l, r) => { const b = new Uint8Array(65); b[0] = 1; b.set(l, 1); b.
 
 /** A new key. `seed` (32 bytes, hex) IS the secret: store it like a private key. */
 export function generateKey(seed) {
-  const s = seed ? unhex(seed) : crypto.getRandomValues(new Uint8Array(32));
+  const s = seed === undefined ? crypto.getRandomValues(new Uint8Array(32)) : unhex(seed);
   if (s.length !== 32) throw new Error("the seed is 32 bytes");
   const k = ml_dsa65.keygen(s);
   return { seed: hex(s), publicKey: hex(k.publicKey), secretKey: hex(k.secretKey) };
