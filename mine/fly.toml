@@ -54,7 +54,7 @@ primary_region = "cdg"
   # Fly Colosseum (src/arena.ts; whole tokens, 2026-09-30): Trader Fly tournaments. Entry, potions and the fee are
   # the defaults of a tournament the operator opens (POST /api/admin/arena/open can override each).
   # Fly pictures are the revealed art at 256 px (docs/colosseum/flies/<id>.webp), regenerate with the reveal folder.
-  ARENA_ON = "1"
+  ARENA_ON = "0"   # 2026-12-17: arena removed from the site; off here too (no open entries)
   ARENA_IMAGE = "https://flyaiworld.com/colosseum/flies/{id}.webp"
   ARENA_TRADERFLY = "0x18d4D831cA89672126172B73bA05f5A318ad5A72"
   ARENA_BREEDER = "0xA3De6F2d2b10FF98923C16eD71decf0afa393323"   # FlyBreeder: incubating flies can't enter

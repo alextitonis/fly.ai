@@ -185,6 +185,26 @@ export function createQuantum(d: {
       (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine(r, withToken));
       (walletsOf.get(r.fly) ?? walletsOf.set(r.fly, new Set()).get(r.fly)!).add(r.wallet);   // the wallet the lines came from
     }
+    // 2026-12-17: an NFT mint's other transactions (the USDG -> ETH swap and its approval, also when the mint itself then
+    // failed), which its row names in reason.prep_txs: one line each, so the log names every transaction the wallet sent
+    // (the ERC-8547 completeness check found fly 34's 12-15 mint missing). Side "mint-prep", no amounts: the money is on
+    // the mint's own line. Robinhood Chain: mints are paid there.
+    const preps = await d.pg.all<{ fly: number; wallet: string; at: number; symbol: string; tx: string }>(`select w.fly_id::int as fly,
+        lower(w.address) as wallet, (extract(epoch from t.at) * 1000)::float8 as at, t.symbol, p.tx
+      from mine.vault_trades t join mine.vault_wallets w on lower(w.address) = lower(t.vault)
+        cross join lateral jsonb_array_elements_text(case when jsonb_typeof(t.reason->'prep_txs') = 'array' then t.reason->'prep_txs' else '[]'::jsonb end) as p(tx)
+      where t.at >= ? and t.at < ? and w.fly_id is not null and t.symbol like 'nft:%' order by w.fly_id, t.at, t.id`, from, to);
+    const prepFlies = new Set<number>();
+    for (const r of preps) {
+      if (!/^0x[0-9a-fA-F]{64}$/.test(r.tx)) continue;
+      (byFly.get(r.fly) ?? byFly.set(r.fly, []).get(r.fly)!).push(tradeLine({ at: r.at, symbol: r.symbol, side: "mint-prep", qty: null, usd: null,
+        price: null, tx_hash: r.tx.toLowerCase(), tag: "mint", chain: "eip155:4663", token: null }, withToken));
+      (walletsOf.get(r.fly) ?? walletsOf.set(r.fly, new Set()).get(r.fly)!).add(r.wallet);
+      prepFlies.add(r.fly);
+    }
+    // in time order (a stable sort on the line's time: a day without prep lines keeps its order exactly)
+    for (const fly of prepFlies) byFly.set(fly, byFly.get(fly)!.map((l, i) => [l, i] as const)
+      .sort((x, y) => (x[0].slice(0, 24) < y[0].slice(0, 24) ? -1 : x[0].slice(0, 24) > y[0].slice(0, 24) ? 1 : x[1] - y[1])).map((x) => x[0]));
     const flies = [...byFly.keys()].sort((a, b) => a - b);
     const leaves: Uint8Array[] = [];
     await d.pg.tx(async (q) => {

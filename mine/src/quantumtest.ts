@@ -11,7 +11,7 @@ import { registration } from "./agents.ts";
 import { accountCancelDigest, cancelDigest, digits, executeDigest, keyContext, withdrawDigest } from "./wots.ts";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { startPg } from "./pgtest.ts";
-import { checkBundle, walletSetHash } from "./bundlecheck.ts";
+import { checkBundle, lineOk, walletSetHash } from "./bundlecheck.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -233,6 +233,33 @@ try {
     check("days before it stay version 2, with no fly_agent", JSON.parse(v2.message).v === 2 && v2.fly_agent === undefined);
     check("a version 2 bundle carrying fly_agent is refused", !(await checkBundle({ fly: 1, fly_agent: 20801, day: v2.day, public_key: v2.public_key,
       trades: v2.trades, root: v2.root, message: v2.message, signature: v2.signature, signed_wallets: v2.signed_wallets }, null)).ok);
+  }
+
+  // 2026-12-17: an NFT mint's prep transactions (its USDG -> ETH swap and approval, in reason.prep_txs) each get a line,
+  // also when the mint itself failed, so the log names every transaction the wallet sent; amounts stay on the mint's line
+  {
+    const mday = day + 16;
+    const t = (h: number) => new Date(mday * DAY + h * 3_600_000).toISOString();
+    await pg.run(`insert into mine.vault_trades (at, vault, book, tag, mode, symbol, side, qty, usd, price, tx_hash, status)
+      values (?, ?, 'vault:x', 'brain', 'live', 'NVDA', 'buy', 1, 7, 7, ?, 'filled')`, t(1), W1.toLowerCase(), `0x${"7".repeat(64)}`);
+    await pg.run(`insert into mine.vault_trades (at, vault, book, tag, mode, symbol, side, qty, usd, tx_hash, status, reason)
+      values (?, ?, 'vault:x/mint', 'mint', 'live', 'nft:r00st', 'buy', 1, 2.15, ?, 'filled', ?::text::jsonb)`, t(2), W1.toLowerCase(), `0x${"e".repeat(64)}`,
+      JSON.stringify({ why: "mint", prep_txs: [`0x${"a".repeat(64)}`, `0x${"b".repeat(64)}`] }));
+    await pg.run(`insert into mine.vault_trades (at, vault, book, tag, mode, symbol, side, status, reason)
+      values (?, ?, 'vault:x/mint', 'mint', 'live', 'nft:gone', 'buy', 'refused', ?::text::jsonb)`, t(3), W1.toLowerCase(),
+      JSON.stringify({ why: "mint failed: sold out", prep_txs: [`0x${"c".repeat(64)}`, "not-a-hash"] }));
+    const q10 = createQuantum({ pg, send, secret: SECRET, fromDay: day, now: () => (mday + 2) * DAY + 3 * 3_600_000, msgV2FromDay: day + 10,
+      lineV2FromDay: day + 10, anchor: { contract: "0xf8", send: async () => `0x${"5".repeat(64)}` } });
+    await q10.tick();
+    const g = async (path: string) => { await q10.route({ method: "GET" } as any, {} as any, new URL("https://x" + path)); return out; };
+    const a10 = (await g(`/api/agents/fly/1/attest?day=${dayText(mday)}`)).body;
+    const txs = a10.trades.map((l: string) => l.split("|")[6]);
+    check("a mint's swap, its approval and a failed mint's swap each get a line; the mint keeps its own; amounts only on the mint",
+      a10.trades.length === 5 && JSON.stringify(txs) === JSON.stringify([`0x${"7".repeat(64)}`, `0x${"e".repeat(64)}`, `0x${"a".repeat(64)}`, `0x${"b".repeat(64)}`, `0x${"c".repeat(64)}`])
+      && a10.trades.filter((l: string) => l.split("|")[2] === "mint-prep").every((l: string) => { const f = l.split("|"); return f[3] === "" && f[4] === "" && f[8] === "eip155:4663"; })
+      && a10.trades.every(lineOk), JSON.stringify(a10.trades));
+    check("and the shared checker passes the day", (await checkBundle({ fly: 1, day: a10.day, public_key: a10.public_key, trades: a10.trades, root: a10.root,
+      message: a10.message, signature: a10.signature, signed_wallets: a10.signed_wallets }, null)).ok);
   }
 
   // the vault's waiting signatures: only the signed-in owner, and only GENUINE calls for the vault's current key
