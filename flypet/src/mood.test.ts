@@ -73,6 +73,14 @@ assert.deepEqual(readFlies(seen, [fly([], 3)], opts).reactions.map((x) => [x.moo
 // several flies count together
 assert.equal(readFlies(seen, [fly([], 8, 100, 1), fly([], 3, 100, 2)], opts).reactions.length, 0);
 
+// a feed row with no usable profit/value: no "down $NaN" bubble, and the baseline is not poisoned
+r = readFlies(seen, [fly([], Number.NaN)], opts);
+assert.equal(r.reactions.length, 0); assert.equal(r.seen.profit, 10);
+r = readFlies(seen, [fly([], 10, Number.NaN)], opts);
+assert.equal(r.reactions.length, 0); assert.equal(r.seen.profit, 10);
+r = readFlies(NO_SEEN, [fly([], Number.NaN)], opts);
+assert.equal(r.reactions.length, 0); assert.equal(r.seen.profit, null);   // still a first look next poll
+
 // the price: nothing until an hour of samples, then once
 const H = 3_600_000;
 let p = readPrice([], 1, 0);
