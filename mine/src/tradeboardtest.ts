@@ -56,5 +56,15 @@ const r3 = score([sale(D, E, 100_000, 200, 30), sale(E, F, 100_000, 201, 31), sa
 check("linked sales do not raise the cap", r3.cap === 400_000);
 check("the big counting sale is capped", Object.fromEntries(r3.rows.map((x) => [x.wallet, x.points]))[F] === 500_000);
 
+// a sale between two TEAM wallets scores nothing for either side, so it must not raise the cap either:
+// same counting sales as above, plus huge team-to-team sales that used to lift the cap to 40M
+const teamRing: Sale[] = [];
+for (let i = 0; i < 5; i++) teamRing.push(sale("0x625862521777e19ad54ce6c7abed9ca54d6589ea", "0xae92d64584e7f8e54995c362eaa8d7949fac8b1b", 10_000_000, 300 + i, 40 + i));
+const r4 = score([sale(D, E, 100_000, 400, 50), sale(E, F, 100_000, 401, 51), sale(F, D, 1_000_000, 402, 52), ...teamRing], S,
+  () => false, (x) => x);
+check("team-to-team sales do not raise the cap", r4.cap === 400_000);
+check("the big counting sale stays capped beside team sales", Object.fromEntries(r4.rows.map((x) => [x.wallet, x.points]))[F] === 500_000);
+check("team wallets stay off the board", r4.rows.every((x) => !TEAM.has(x.wallet)));
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");

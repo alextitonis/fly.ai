@@ -86,10 +86,11 @@ export function score(sales: Sale[], season: number, linked: (a: string, b: stri
   const pts = new Map<string, { points: number; trades: number }>();
   let droppedLinked = 0;
   // the sales that count, in order: the cap is 4x their middle price, so a sale that scores nothing
-  // (linked wallets, a repeat inside the cooldown, a pair over its max) cannot raise it for the rest
+  // (linked wallets, two team wallets, a repeat inside the cooldown, a pair over its max) cannot raise it
   const counting: Sale[] = [];
   for (const s of inSeason) {
     if (s.buyer === s.seller || s.amount < MIN_TRADE) continue;
+    if (TEAM.has(s.buyer) && TEAM.has(s.seller)) continue;   // scores nothing for either side, like a linked sale
     const pair = [s.buyer, s.seller].sort().join("|");
     const fly = `${s.market}|${s.id}`;
     if (pairFly.has(`${pair}|${fly}`) || (pairCount.get(pair) ?? 0) >= PAIR_MAX) continue;
