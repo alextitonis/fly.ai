@@ -28,8 +28,11 @@ export function hopSpot(f: Floor, rx: number, ry: number): { x: number; y: numbe
 }
 /** the game is over once its 20 seconds are up */
 export const swatOver = (now: number, until: number) => now >= until;
-/** the wait before the next hop: 1050 ms at the start, 450 ms at the end */
-export const hopDelay = (now: number, until: number) => 450 + 600 * ((until - now) / SWAT_MS);
+/** the wait before the next hop: 1050 ms at the start, 450 ms at the end — and never outside
+ * that range: a timer that fires after the round's end (a throttled tab) must not get a
+ * negative wait, which setTimeout would run at once, nor one before the start a longer one */
+export const hopDelay = (now: number, until: number) =>
+  450 + 600 * Math.min(1, Math.max(0, (until - now) / SWAT_MS));
 /** game over: the best score kept, how it reacts and what it says — the two games differ only in their lines */
 export function gameEnd(score: number, best: number, recordLine: Key, scoreLine: Key): { best: number; record: boolean; mood: "moon" | "happy"; line: Key; vars: Record<string, number> } {
   const record = score > best;
@@ -64,8 +67,10 @@ export const crumbStep = (y0: number, now: number, lastTick: number) => crumbY(y
 export const crumbLanded = (y: number) => y >= H - CRUMB_SIZE;
 /** the game is over once its 30 seconds are up */
 export const crumbOver = (now: number, until: number) => now >= until;
-/** the wait before the next crumb: 900 ms at the start, 500 ms at the end */
-export const crumbDelay = (now: number, until: number) => 500 + 400 * ((until - now) / CRUMB_MS);
+/** the wait before the next crumb: 900 ms at the start, 500 ms at the end, clamped to that
+ * range as hopDelay is, so a late timer never gets a negative wait */
+export const crumbDelay = (now: number, until: number) =>
+  500 + 400 * Math.min(1, Math.max(0, (until - now) / CRUMB_MS));
 /** game over: the best score kept, how it reacts and what it says */
 export const crumbEnd = (score: number, best: number) => gameEnd(score, best, "g.crumbNewBest", "g.crumbScore");
 
