@@ -25,14 +25,21 @@ ARMS = [("loom06", {"loom_size": 0.6}, "readout-loom06.npz"),
         ("handset", {}, "readout.npz")]
 
 
+def positive(text: str) -> int:
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {n}")
+    return n
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--user", required=True)
     p.add_argument("--identity")
-    p.add_argument("--rounds", type=int, default=12, help="matches per arm")
+    p.add_argument("--rounds", type=positive, default=12, help="matches per arm")
     p.add_argument("--char", default="BYU")
     p.add_argument("--opponents", default="bots", choices=["all", "humans", "bots"])
-    p.add_argument("--flies", type=int, default=8)
+    p.add_argument("--flies", type=positive, default=8)
     p.add_argument("--seed", type=int, default=64)
     p.add_argument("--device", choices=["cpu", "cuda", "auto"], default="cuda")
     p.add_argument("--dashboard", action="store_true")
