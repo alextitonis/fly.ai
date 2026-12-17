@@ -44,6 +44,9 @@ class Voice:
         """envelope_steps: loudness (>= 0) per simulation step, covering one chunk.
         Returns int16 PCM samples for that chunk (mono)."""
         envelope_steps = np.asarray(envelope_steps, np.float32)
+        # a non-finite step (a dropped/NaN loudness read) is silence for that
+        # step: left in, one NaN poisons self.level and every later chunk
+        envelope_steps = np.where(np.isfinite(envelope_steps), envelope_steps, 0.0).astype(np.float32)
         n_samples = int(round(len(envelope_steps) * dt * sample_rate))
         if n_samples <= 0 or len(envelope_steps) == 0:
             return np.zeros(0, np.int16)
@@ -103,6 +106,13 @@ if __name__ == "__main__":
     static_voice = Voice(pitch=1.0, tone=0.0)
     hiss = static_voice.synthesize(loud, dt, sr, noise=0.3, rng=rng)
     assert np.abs(hiss).max() > 0, "tone=0 should still pass real noise through"
+
+    dropped = Voice(pitch=1.0)
+    nan_pcm = dropped.synthesize(np.full(5, np.nan, np.float32), dt, sr, noise=0.0, rng=rng)
+    assert np.abs(nan_pcm).max() == 0, "a NaN envelope chunk should be silence, not full-scale PCM"
+    assert np.isfinite(dropped.level), "one NaN chunk must not poison the level for good"
+    recovered = dropped.synthesize(loud, dt, sr, noise=0.0, rng=rng)
+    assert np.abs(recovered).max() > 0, "the voice should sound again after a NaN chunk"
 
     picked = mix_turns(1, [np.zeros(3), np.ones(3)])
     assert np.all(picked == 1)
