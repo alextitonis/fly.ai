@@ -22,7 +22,8 @@ export function symbol(s: string, labels?: Record<string, string>): string {
   const i = s.indexOf(":");
   const chain = i > 0 ? s.slice(0, i) : "";
   const bare = s.slice(i + 1).replace(/\.[0-9a-f]{4}$/, "");
-  return chain ? `${bare} (${CHAINS[chain] ?? chain})` : bare;
+  if (!bare) return s;
+  return chain ? `${bare} (${CHAINS[chain.toLowerCase()] ?? chain})` : bare;
 }
 
 export const ago =(ms: number) => `<t:${Math.floor(ms / 1000)}:R>`;   // Discord shows it relative, in each reader's time
