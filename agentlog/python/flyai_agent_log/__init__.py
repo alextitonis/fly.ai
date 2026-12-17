@@ -163,6 +163,10 @@ def _day_text(day) -> str:
         d = day.isoformat()
     else:
         d = str(day)
+    try:
+        date.fromisoformat(d)   # shaped is not enough: 2026-02-31 is not a day a validator can anchor
+    except ValueError:
+        raise ValueError("day is YYYY-MM-DD (UTC)") from None
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
         raise ValueError("day is YYYY-MM-DD (UTC)")
     return d
