@@ -91,7 +91,10 @@ function onCurve(bytes) {
 
 /** The wallet's associated token account for a mint (the address every wallet and Relay use). */
 export async function tokenAddress(owner, mint) {
-  const seeds = [owner, TOKEN_PROGRAM, mint].flatMap((a) => [...b58decode(a)]);
+  // a short or empty owner/mint would derive an address for a key that cannot exist; refuse it instead
+  const keys = [owner, TOKEN_PROGRAM, mint].map((a) => b58decode(a));
+  if (keys.some((k) => k.length !== 32)) throw new Error("owner and mint must be 32-byte base58 keys");
+  const seeds = keys.flatMap((k) => [...k]);
   const tail = [...b58decode(ATA_PROGRAM), ...new TextEncoder().encode("ProgramDerivedAddress")];
   for (let bump = 255; bump >= 0; bump--) {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from([...seeds, bump, ...tail])));
