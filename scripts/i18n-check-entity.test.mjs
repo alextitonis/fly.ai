@@ -44,3 +44,17 @@ test("a bare ampersand is not an entity", () => {
   const { code, out } = run({ title: "Fish and chips" }, { title: "Fish & chips; tasty" });
   assert.equal(code, 0, out);
 });
+
+test("uppercase hex and semicolon-less numeric/digit-bearing entities are errors", () => {
+  const { code, out } = run(
+    { upper: "Hello", hex: "Hello", dec: "Hello", frac: "Half" },
+    { upper: "&#X48;ello", hex: "&#x48ello", dec: "&#72ello", frac: "&frac12" },
+  );
+  assert.equal(code, 1);
+  for (const k of ["upper", "hex", "dec", "frac"]) assert.match(out, new RegExp(`ko/common\\.json: ${k} has an HTML entity`));
+});
+
+test("a bare ampersand word without semicolon or digit is not an entity", () => {
+  const { code, out } = run({ title: "Fish and chips" }, { title: "Fish &chips tasty, AT&T" });
+  assert.equal(code, 0, out);
+});
