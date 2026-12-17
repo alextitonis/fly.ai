@@ -108,11 +108,15 @@ export interface PriceSample { at: number; usd: number }
 
 /** $FLYAI against about an hour ago, at most once per window (the samples restart after a reaction). */
 export function readPrice(samples: PriceSample[], usd: number, now: number): { samples: PriceSample[]; reaction: Reaction | null } {
-  const kept = [...samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS), { at: now, usd }];
+  const kept = samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS);
+  // a failed price read (0 or NaN) is not a -100% crash: say nothing, and don't keep it as a
+  // sample either, or it becomes the hour-ago price the next good read is compared against
+  if (!Number.isFinite(usd) || usd <= 0) return { samples: kept, reaction: null };
+  kept.push({ at: now, usd });
   // the newest sample at least a window old is the one closest to an hour ago; the oldest kept
   // sample can be nearly two windows old and would report a two-hour move as "this hour"
   const old = kept.filter((s) => now - s.at >= PRICE_WINDOW_MS).sort((a, b) => b.at - a.at)[0];
-  if (!old || old.usd <= 0) return { samples: kept, reaction: null };
+  if (!old || !Number.isFinite(old.usd) || old.usd <= 0) return { samples: kept, reaction: null };
   const pct = ((usd - old.usd) / old.usd) * 100;
   if (Math.abs(pct) < PRICE_MOVE_PCT) return { samples: kept, reaction: null };
   const big = Math.abs(pct) >= PRICE_BIG_PCT;
