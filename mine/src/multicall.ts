@@ -15,7 +15,14 @@ export function multicall(rpcUrl: string) {
   let has: boolean | null = null;
   /** Each call's return data, or null where it reverted. */
   async function batch(calls: { to: string; data: string }[]): Promise<(string | null)[]> {
-    has ??= ((await rpc(rpcUrl, "eth_getCode", [MULTICALL3, "latest"]).catch(() => "0x")) as string).length > 2;
+    // Only a probe that answered is remembered: a failed one (the RPC was down or rate-limiting at that
+    // moment) says nothing about the chain, and remembering it as "no Multicall3" would send every later
+    // batch one call at a time for the life of the process - the burst the public RPC refuses, so reads
+    // over a collection come back null (held as 0) long after the RPC recovered.
+    if (has === null) {
+      const code = await rpc(rpcUrl, "eth_getCode", [MULTICALL3, "latest"]).catch(() => null) as string | null;
+      if (code !== null) has = code.length > 2;
+    }
     const out: (string | null)[] = [];
     if (!has) {
       for (const c of calls) out.push(await call(c.to, c.data).catch(() => null));
