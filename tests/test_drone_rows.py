@@ -58,3 +58,10 @@ def test_sliver_strip_spreads_rows_instead_of_adding_one():
     for rows in _both(30.0, SWATH):
         assert len(rows) == 5 and abs(rows[0] - SWATH / 2) < 1e-9 and abs(rows[-1] - (30.0 - SWATH / 2)) < 1e-9
         assert max(np.diff(rows)) <= 1.125 * SWATH + 1e-9
+
+
+def test_area_narrower_than_half_a_swath_still_gets_one_row():
+    # 2 m (and exactly half a swath) at 5.85: the first row centre lo + swath/2 is at/past the far edge,
+    # so arange made no rows at all and the route covered nothing. One row down the middle covers it.
+    assert _both(2.0, SWATH) == [[1.0]] * 2
+    assert _both(SWATH / 2, SWATH) == [[SWATH / 4]] * 2
