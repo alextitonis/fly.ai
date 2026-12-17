@@ -5,7 +5,9 @@
  */
 (function () {
   "use strict";
-  const API = new URLSearchParams(location.search).get("voteapi") || "https://flytrade-desk.fly.dev";   // ?voteapi= local testing
+  // ?voteapi= is for local testing on a local page only: the API supplies the message the wallet signs,
+  // so a link must never point it at another host (as in team.js/badges.js)
+  const API = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("voteapi")) || "https://flytrade-desk.fly.dev";
   const REFRESH_MS = 30_000;
   const $ = (id) => document.getElementById(id);
   if (!$("vote")) return;
