@@ -64,8 +64,9 @@ for (const { code } of LANGUAGES) {
       // plural forms may drop {count} (e.g. "one" written out), so only check the "other" form
       if ((!k.includes("#") || k.endsWith("#other")) && placeholders(v) !== placeholders(enVal)) errors.push(`${code}/${ns}.json: ${k} placeholders {${placeholders(v)}} vs English {${placeholders(enVal)}}`);
       if (tags(v) !== tags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags differ from English`);
-      // a plain-text string (data-i18n, t()) would show an entity literally
-      if (/&(#\d+|[a-z]+);/i.test(v) && !/&(#\d+|[a-z]+);|<\w/i.test(enVal)) errors.push(`${code}/${ns}.json: ${k} has an HTML entity but English is plain text: write the character`);
+      // a plain-text string (data-i18n, t()) would show an entity literally; entities come in
+      // decimal (&#72;), hex (&#x48;) and named (&frac12;) forms, so match all three
+      if (/&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i.test(v) && !/&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);|<\w/i.test(enVal)) errors.push(`${code}/${ns}.json: ${k} has an HTML entity but English is plain text: write the character`);
     }
   }
 }
