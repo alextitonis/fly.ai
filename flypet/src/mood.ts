@@ -81,7 +81,10 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
   fresh.sort((a, b) => a.t.at - b.t.at);
 
   const profit = flies.reduce((s, f) => s + f.profit, 0), value = flies.reduce((s, f) => s + f.value, 0);
-  if (first) return { seen: { lastAt, lastKeys, profit, ids }, reactions: [] };
+  // a feed row without a usable profit/value makes both sums NaN, and every NaN comparison below is
+  // false — without this the fly says "down $NaN" on every poll and keeps NaN as its baseline forever.
+  // Keep the old baseline instead, so the move is measured when the feed answers properly again.
+  if (first) return { seen: { lastAt, lastKeys, profit: Number.isFinite(profit) ? profit : null, ids }, reactions: [] };
 
   const reactions: Reaction[] = [];
   if (fresh.length > MAX_ONE_BY_ONE) {
@@ -92,7 +95,8 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
     for (const x of fresh) reactions.push(tradeReaction(x.fly, x.t, opts.notify, opts.who?.(x.fly)));
   }
 
-  if (!sameSet) return { seen: { lastAt, lastKeys, profit, ids }, reactions };
+  if (!sameSet) return { seen: { lastAt, lastKeys, profit: Number.isFinite(profit) ? profit : seen.profit, ids }, reactions };
+  if (!Number.isFinite(profit) || !Number.isFinite(value)) return { seen: { lastAt, lastKeys, profit: seen.profit, ids }, reactions };
   // the money itself: a move big enough to feel, from the last one it reacted to
   const move = profit - (seen.profit as number);
   const enough = Math.max(MIN_MOVE_USD, value * MIN_MOVE_SHARE);
