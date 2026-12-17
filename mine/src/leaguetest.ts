@@ -23,7 +23,8 @@ check("joined mid-week: out", scoreOf(curve(100, () => 100, () => 0, start + 60 
 check("under $10: out", scoreOf(curve(168, () => 5, () => 0), start, start + 7 * D, 10) === null);
 check("a saved start counts instead of the curve's first point",
   Math.abs(scoreOf(curve(150, () => 100, () => 3, start + 18 * H), start, start + 7 * D, 10, { profit: 1, value: 100 })!.profit - 2) < 1e-9);
-check("brackets", bracketOf(30) === "larva" && bracketOf(50) === "buzz" && bracketOf(249) === "buzz" && bracketOf(250) === "swarm");
+check("brackets", bracketOf(30) === "larva" && bracketOf(50) === "buzz" && bracketOf(249) === "buzz" && bracketOf(250) === "swarm"
+  && bracketOf(Infinity) === "swarm");   // an average that overflowed to Infinity is swarm, not a crash
 
 // places: per owner (their best fly), podium only with a week that made something
 const e = (holder: string, score: number, profit: number, avg = 30): Entry =>
