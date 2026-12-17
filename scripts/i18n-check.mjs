@@ -61,8 +61,16 @@ for (const { code } of LANGUAGES) {
       const base = k.split("#")[0];
       const enVal = en[ns][k] ?? en[ns][`${base}#other`] ?? en[ns][base];
       if (enVal === undefined) { errors.push(`${code}/${ns}.json: extra key ${k}`); continue; }
-      // plural forms may drop {count} (e.g. "one" written out), so only check the "other" form
-      if ((!k.includes("#") || k.endsWith("#other")) && placeholders(v) !== placeholders(enVal)) errors.push(`${code}/${ns}.json: ${k} placeholders {${placeholders(v)}} vs English {${placeholders(enVal)}}`);
+      // plural forms may drop {count} (e.g. "one" written out), so only the "other" form must
+      // keep every placeholder; the other forms may drop some, but never invent one English
+      // does not have — the runtime has no value for it and would show it literally.
+      if (!k.includes("#") || k.endsWith("#other")) {
+        if (placeholders(v) !== placeholders(enVal)) errors.push(`${code}/${ns}.json: ${k} placeholders {${placeholders(v)}} vs English {${placeholders(enVal)}}`);
+      } else {
+        const allowed = new Set(placeholders(enVal).split(",").filter(Boolean));
+        const unknown = [...new Set(placeholders(v).split(",").filter((p) => p && !allowed.has(p)))];
+        if (unknown.length) errors.push(`${code}/${ns}.json: ${k} placeholders {${unknown.join(",")}} not in English {${placeholders(enVal)}}`);
+      }
       if (tags(v) !== tags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags differ from English`);
       // a plain-text string (data-i18n, t()) would show an entity literally
       if (/&(#\d+|[a-z]+);/i.test(v) && !/&(#\d+|[a-z]+);|<\w/i.test(enVal)) errors.push(`${code}/${ns}.json: ${k} has an HTML entity but English is plain text: write the character`);
