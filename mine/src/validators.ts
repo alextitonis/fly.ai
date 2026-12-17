@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Arg, Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, checkBundle, CHECKER_READS_V3, CHECKER_READS_V4, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, uncitedEntries, checkBundle, CHECKER_READS_V3, CHECKER_READS_V4, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -73,7 +73,7 @@ type Kind = "fly" | "agent";
 const COMPLETENESS_SOURCE = `eip155:${AGENT_CHAIN}/transfer-from`;   // ERC-8547 source syntax <CAIP-2 chain>/<kind>
 const FLY_CHECK_NOTE = "this fly's log and this check are both run by fly.ai: a check by the log's own operator, weaker than one by an outside validator";
 const TX_FROM_SOURCE = `eip155:${AGENT_CHAIN}/tx-from`;
-const TX_FROM_RULES = "every transaction a signed wallet executed (its nonce moved) during the day is an action and must match an entry's tx hash; a wallet the server didn't watch all day, or with code, makes the evidence partial";
+const TX_FROM_RULES = "every transaction a signed wallet executed (its nonce moved) during the day that succeeded is an action and must match an entry's tx hash (a reverted one is not an action); a wallet the server didn't watch all day, or with code, makes the evidence partial";
 const COMPLETENESS_RULES = "every Transfer event with a non-zero amount whose from is one of the wallets, in a transaction one of the wallets sent, between from and to, is an action; each must match an entry's tx hash; a wallet with code makes the evidence partial";
 
 /**
@@ -166,6 +166,7 @@ export function reportJson(r: {
     refusedResolutions?: { wallet: string; as: string; by: string; messageHash: string; reason: string }[];
     txFrom?: { source: string; rules: string; evidence: string; executed: number | null; missing: string[]; uncoveredWallets: string[] | null } };
   unevaluated?: { what: string; value: string; reason: string }[];
+  uncitedEntries?: number;
 }): string {
   const c = r.completeness;
   return jcs({
@@ -194,6 +195,9 @@ export function reportJson(r: {
     // when non-empty, so other reports keep their bytes (ERC-8547)
     ...(r.unevaluated?.length ? { unevaluated: [...r.unevaluated].sort((a, b) => (a.what < b.what ? -1 : a.what > b.what ? 1 : 0))
       .map((x) => ({ what: x.what, value: x.value, reason: x.reason })) } : {}),
+    // entries that cite no transaction hash: how much of the log rests on the agent's word (ERC-8547, 12-17). A count,
+    // only when non-zero, so other reports keep their bytes; it changes no result
+    ...(r.uncitedEntries ? { uncitedEntries: r.uncitedEntries } : {}),
   });
 }
 const KIND_ORDER = "case t.kind when 'fly' then 0 else 1 end, t.subject";
@@ -610,11 +614,18 @@ export function createValidate(d: {
     const removed = prev?.wallets && b.signed_wallets ? prev.wallets.filter((w) => !b.signed_wallets!.includes(w)) : null;
     // the tx-from source beside it (12-10): every transaction the signed wallets executed that day must be an entry.
     // "available" only when every signed wallet was watched all day with no gap and none has code
-    const txFrom = (() => {
+    const txFrom = await (async () => {
       const ws = signed ?? wallets, ex = own?.executed;
       if (!ex) return { source: TX_FROM_SOURCE, rules: TX_FROM_RULES, evidence: "unavailable" };
       const uncovered = ws.filter((w) => !ex.covered.includes(w));
-      const txs = [...new Set(ex.txs.map((t) => t.hash))], miss = txs.filter((h) => !logged.has(h));
+      // ERC-8547 (12-17): only transactions that succeeded are actions. A logged one passed step 4, so it succeeded; an
+      // unlogged one is read here, and a reverted one leaves the source (one whose receipt can't be read stays missing)
+      const reverted = new Set<string>();
+      for (const h of [...new Set(ex.txs.map((t) => t.hash))].filter((h) => !logged.has(h)).slice(0, 200)) {
+        const r = d.lookup ? await d.lookup(h, AGENT_CHAIN).catch(() => null) : null;
+        if (r === "reverted" || (r && typeof r === "object" && r.status === "reverted")) reverted.add(h);
+      }
+      const txs = [...new Set(ex.txs.map((t) => t.hash))].filter((h) => !reverted.has(h)), miss = txs.filter((h) => !logged.has(h));
       return { source: TX_FROM_SOURCE, rules: TX_FROM_RULES, evidence: !uncovered.length ? "available" : uncovered.length < ws.length ? "partial" : "unavailable",
         uncovered_wallets: uncovered, executed: txs.length, missing: miss.length, examples: miss.slice(0, 10), missing_all: miss.slice(0, 1000) };
     })();
@@ -664,6 +675,14 @@ export function createValidate(d: {
     return null;
   }
 
+  /** Is this agent's log of that day in an anchored validated day (its leaf in the anchored tree)? */
+  async function laterDayAnchored(agent: number, day: number, message: string): Promise<boolean> {
+    const v = await d.pg.one<{ tx: string | null; note: string | null; leaves: { kind: Kind; subject: number; leaf: string }[] }>(
+      "select tx, note, leaves from mine.validated_days where day = ?", day);
+    if (!v || !(v.tx || v.note === "anchored by another submitter")) return false;
+    return v.leaves.some((x) => x.kind === "agent" && x.subject === agent) && !!message;
+  }
+
   async function resolvedCompleteness(agent: number, day: number, c: any) {
     if (!c || !Array.isArray(c.unsigned_wallets) || !c.unsigned_wallets.length) return { c, resolved: [] as any[], refused: [] as any[] };
     const later = await d.pg.all<{ day: number; message: string; resolutions: Resolution[] }>(
@@ -673,7 +692,10 @@ export function createValidate(d: {
     for (const l of later) for (const r of l.resolutions ?? []) {
       if (r.day !== want || !c.unsigned_wallets.includes(r.wallet) || byWallet.has(r.wallet)) continue;
       const messageHash = hex(keccak_256(new TextEncoder().encode(l.message)));
-      const why = r.as === "disown" ? await disownRefusal(agent, day, r.wallet, c) : null;
+      // ERC-8547 (12-17): a resolution counts only once the later day is anchored with this agent's leaf in it; until
+      // then it's refused as "unanchored" and read again later (a signature alone doesn't date it)
+      const why = !(await laterDayAnchored(agent, l.day, l.message)) ? "unanchored"
+        : r.as === "disown" ? await disownRefusal(agent, day, r.wallet, c) : null;
       if (why) { refused.push({ wallet: r.wallet, as: r.as, by: dayText(l.day), messageHash, reason: why }); continue; }
       byWallet.set(r.wallet, { as: r.as, by: dayText(l.day), messageHash });
     }
@@ -1204,6 +1226,7 @@ export function createValidate(d: {
         ...(c.tx_from ? { txFrom: { source: c.tx_from.source, rules: c.tx_from.rules, evidence: c.tx_from.evidence, executed: c.tx_from.executed ?? null,
           missing: c.tx_from.missing_all ?? [], uncoveredWallets: c.tx_from.uncovered_wallets ?? null } } : {}) } : null,
       unevaluated,
+      uncitedEntries: uncitedEntries(b.trades),
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
   }

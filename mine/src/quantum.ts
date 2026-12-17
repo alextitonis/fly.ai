@@ -54,9 +54,19 @@ export function flyKeys(secret: string, fly: number): { publicKey: Uint8Array; s
 
 export type TradeRow = { at: number; symbol: string; side: string; qty: number | null; usd: number | null;
   price: number | null; tx_hash: string | null; tag: string; chain?: string | null; token?: string | null };
-/** CAIP-2 for a trade's chain as the vaults record it ("eip155:<id>" already, or "solana"); "" when unknown. */
-export const caipOf = (chain: string | null | undefined) =>
-  !chain ? "" : /^eip155:\d+$/.test(chain) ? chain : chain === "solana" ? "solana:5eykt4UsFv8P8NJdTREpY1vzqKvzKC" : "";
+/** The vaults' chain names (quote.chain, or a symbol's "bsc:" prefix) as eip155 chain ids. */
+const CHAIN_IDS: Record<string, number> = { robinhood: 4663, rh: 4663, base: 8453, bsc: 56, bnb: 56, arbitrum: 42161, arb: 42161, ethereum: 1, eth: 1, polygon: 137 };
+/** CAIP-2 for a trade's chain as the vaults record it ("eip155:<id>" already, a name like "bsc", or "solana"); "" when
+ *  unknown. 2026-12-17: BNB and Arbitrum trades recorded "bsc"/no chain and came out blank, with the chain only in the
+ *  symbol (bsc:DGAI); a blank chain now falls back to that prefix, so ERC-8547 validators read the receipt there. */
+export const caipOf = (chain: string | null | undefined, symbol?: string | null) => {
+  const c = (chain ?? "").trim().toLowerCase();
+  if (/^eip155:\d+$/.test(c)) return c;
+  if (c === "solana") return "solana:5eykt4UsFv8P8NJdTREpY1vzqKvzKC";
+  if (CHAIN_IDS[c]) return `eip155:${CHAIN_IDS[c]}`;
+  const pre = /^([a-z]+):/.exec(String(symbol ?? "").toLowerCase())?.[1];
+  return !c && pre && CHAIN_IDS[pre] ? `eip155:${CHAIN_IDS[pre]}` : !c && pre === "solana" ? "solana:5eykt4UsFv8P8NJdTREpY1vzqKvzKC" : "";
+};
 const field = (v: unknown) => String(v ?? "").replace(/[|\r\n]/g, "");
 /**
  * One trade as a signed line: time | symbol | side | qty | usd | price | tx | tag, and from LINE_V2_FROM on also
@@ -66,7 +76,8 @@ const field = (v: unknown) => String(v ?? "").replace(/[|\r\n]/g, "");
 export const tradeLine = (r: TradeRow, withToken = false) => {
   const base = [new Date(r.at).toISOString(), r.symbol, r.side, r.qty ?? "", r.usd ?? "", r.price ?? "", r.tx_hash ?? "", r.tag];
   const token = r.token && /^0x[0-9a-fA-F]{40}$/.test(r.token) ? r.token.toLowerCase() : field(r.token);
-  return (withToken ? [...base, caipOf(r.chain), caipOf(r.chain) ? token : ""] : base).map(field).join("|");
+  const chain = caipOf(r.chain, r.symbol);
+  return (withToken ? [...base, chain, chain ? token : ""] : base).map(field).join("|");
 };
 
 /** A leaf's hash: keccak256(0x00 || data). Inner nodes use 0x01 (node()), so a node can never pass for a leaf. */

@@ -127,6 +127,12 @@ try {
     check("a Solana line names its mint under solana mainnet", sol[8].startsWith("solana:5eykt") && sol[9] === "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R");
     const none = tradeLine({ ...r, chain: null, token: null }, true).split("|");
     check("no recorded token: the two fields stay empty", none.length === 10 && none[8] === "" && none[9] === "");
+    // 12-17: BNB and Arbitrum trades recorded "bsc" or no chain (bsc:DGAI) and came out blank; ERC-8547 validators read the
+    // receipt on the line's eip155 chain
+    const bsc = tradeLine({ ...r, symbol: "bsc:DGAI", chain: "bsc" }, true).split("|"), arb = tradeLine({ ...r, symbol: "arbitrum:RAIN", chain: null, token: null }, true).split("|");
+    const ely = tradeLine({ ...r, symbol: "HYPE", chain: "elysium", token: null }, true).split("|");
+    check("a BNB trade names eip155:56, an Arbitrum one with no recorded chain eip155:42161 (from its symbol), an unknown chain stays blank",
+      bsc[8] === "eip155:56" && bsc[9] === "0xabcdef0000000000000000000000000000000001" && arb[8] === "eip155:42161" && arb[9] === "" && ely[8] === "", JSON.stringify([bsc[8], arb[8], ely[8]]));
   }
 
   const list = (await get("/api/agents/fly/2/quantum"))!.body;

@@ -14,7 +14,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, anchorDaySignatures, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
-import { anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { inDay, lineChain, uncitedEntries, anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -66,10 +66,26 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
     const body = reportJson({ ...c.report, fly: null });
     check(`report vector ${c.id}: same bytes and responseHash`, body === c.bytes && hex(keccak_256(new TextEncoder().encode(body))) === c.responseHash, body.slice(0, 200));
   }
-  // the badly formed ones our serializer can't produce: an empty unevaluated (N1), unsorted entries (N2)
-  for (const id of ["N1", "N2"]) {
+  // the badly formed ones our serializer can't produce: an empty unevaluated (N1), unsorted entries (N2), uncitedEntries 0 (N5)
+  for (const id of ["N1", "N2", "N5"]) {
     const n = rv?.negative?.find((x: any) => x.id === id);
     check(`report vector ${id}: never produced`, !!n && reportJson({ ...n.report, fly: null }) !== n.bytes);
+  }
+}
+
+// ---- ERC-8547 receipt vectors (12-17): entry time in the day, the entry's chain, outside step 4 ----
+{
+  const rv = JSON.parse(readFileSync(new URL("../../agentlog/receipt-vectors.json", import.meta.url), "utf8"));
+  for (const c of rv.cases) {
+    const ch = lineChain(c.entry), t = Date.parse(c.entry.split("|")[0]) / 1000;
+    const want = c.expect.reason;
+    const ok = want === "entry-time-outside-day" ? !inDay(t, rv.day)
+      : want === "no-transaction-hash" ? inDay(t, rv.day) && uncitedEntries([c.entry]) === 1 && !ch.outside
+      : want === "non-eip155-chain" ? inDay(t, rv.day) && ch.outside && uncitedEntries([c.entry]) === 1
+      : want === "block-outside-day" ? inDay(t, rv.day) && !inDay(c.receipt.blockTimestamp, rv.day)
+      : want === "receipt-from-wrong-chain" ? (ch.chainId ?? rv.agentRegistryChain) !== c.receipt.chainId
+      : inDay(t, rv.day) && !ch.outside && (ch.chainId ?? rv.agentRegistryChain) === c.receipt.chainId;
+    check(`receipt vector ${c.id} (${want}): entry time, chain and step-4 scope read as the ERC says`, ok, JSON.stringify({ ch, t }));
   }
 }
 
@@ -691,6 +707,14 @@ try {
     // resolutions (ERC-8547, 12-09): a later signed day settles the disputed wallet by reference, never by editing day D
     {
       const real = now;
+      // the later days count only once anchored (ERC-8547, 12-17): mark each day 601 sent after D as anchored with its leaf
+      const anchorSent = async () => {
+        for (const r of await pg.all<{ day: number; leaf: string }>("select day, leaf from mine.agent_days where agent_id = 601 and day > ?", day))
+          await pg.run(`insert into mine.validated_days (day, root, agents, leaves, tx) values (?, ?, 1, ?::text::jsonb, ?)
+            on conflict (day) do update set tx = coalesce(mine.validated_days.tx, excluded.tx),
+              leaves = case when mine.validated_days.leaves @> excluded.leaves then mine.validated_days.leaves else mine.validated_days.leaves || excluded.leaves end`,
+            r.day, `0x${String(r.day).padStart(64, "0")}`, JSON.stringify([{ kind: "agent", subject: 601, leaf: r.leaf }]), `0x${"7".repeat(64)}`);
+      };
       now = (day + 2) * DAY + 3 * 3_600_000;                // the next day, D+1, can be sent now
       const D1 = dayText(day + 1), l61 = [`${at(day + 1, 4)}|NVDA|buy|1|10|10|order:61|x`];
       const bad1 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6], [{ day: D, wallet: W6.toLowerCase(), as: "adopt" }]));
@@ -700,7 +724,12 @@ try {
       // disown is admitted only on evidence (ERC-8547, 12-09, LinkedIn review): MULTI was in the agent file when it
       // registered (after day D), and nothing shows it was added after D, so a disown is refused and MULTI stays disputed
       const ok61 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
-      const rep0 = JSON.parse((await v2.report("agent", 601, day)).body);
+      // ERC-8547 (12-17): while D+1 isn't anchored its resolution is refused as "unanchored" and changes nothing
+      const repU0 = JSON.parse((await v2.report("agent", 601, day)).body);
+      check("a resolution from a day not yet anchored is refused as unanchored; the wallet stays disputed",
+        !repU0.completeness?.resolved && repU0.completeness?.refusedResolutions?.[0]?.reason === "unanchored"
+        && JSON.stringify(repU0.completeness?.unsignedWallets) === JSON.stringify([MULTI.toLowerCase()]), JSON.stringify(repU0.completeness));
+      const rep0 = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("disown refused when nothing shows the wallet was added after the day; it stays disputed, the refusal is reported",
         ok61.status === 200 && !rep0.completeness?.resolved && rep0.completeness?.refusedResolutions?.[0]?.as === "disown"
         && /no look at the agent's wallets/.test(rep0.completeness.refusedResolutions[0].reason) && rep0.completeness.refusedResolutions[0].by === D1
@@ -712,7 +741,7 @@ try {
       const ok62 = await call2("/api/validate/agents/601/days", "", agentDay(601, D2, [`${at(day + 2, 4)}|NVDA|buy|1|10|10|order:62|x`], A6.secretKey,
         [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "adopt" }]));
       check("a version 3 day adopting the earlier day's unsigned wallet is taken", ok62.status === 200, JSON.stringify(ok62));
-      const repA = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repA = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("adopt after a refused disown: the disputed transfer becomes missing, the wallet is no longer unsigned, the report names the resolving day",
         JSON.stringify(repA.completeness?.missing) === JSON.stringify([DISPUTED_TX, LEFT_OUT].sort()) && repA.completeness?.unsignedWallets === null
         && repA.completeness?.disputed === null && repA.completeness?.resolved?.[0]?.as === "adopt" && repA.completeness.resolved[0].by === D2
@@ -727,7 +756,7 @@ try {
       now = (day + 4) * DAY + 3 * 3_600_000;
       const ok63 = await call2("/api/validate/agents/601/days", "", agentDay(601, dayText(day + 3), [`${at(day + 3, 4)}|NVDA|buy|1|10|10|order:63|x`], A6.secretKey,
         [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
-      const repB = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repB = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("the first admitted resolution of a (day, wallet) is final", ok63.status === 200 && repB.completeness?.resolved?.[0]?.as === "adopt" && repB.completeness.resolved[0].by === D2,
         JSON.stringify({ ok63, r: repB.completeness?.resolved }));
 
@@ -742,7 +771,7 @@ try {
       await look((day + 1) * DAY + 3_600_000, [O6, W6, MULTI]);
       now = (day + 2) * DAY + 3 * 3_600_000;
       const ok64 = await call2("/api/validate/agents/601/days", "", agentDay(601, D1, l61, A6.secretKey, [O6, W6, MULTI], [{ day: D, wallet: MULTI.toLowerCase(), as: "disown" }]));
-      const repC = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repC = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("disown admitted on evidence: added after the day, no transfers with the signed set; its disputed action is dropped",
         ok64.status === 200 && repC.completeness?.resolved?.[0]?.as === "disown" && !repC.completeness?.refusedResolutions
         && repC.completeness?.unsignedWallets === null && repC.completeness?.disputed === null
@@ -750,7 +779,7 @@ try {
       // the same disown, if MULTI had moved tokens to or from the signed wallets that day: refused
       await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{linked_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
         JSON.stringify({ [MULTI.toLowerCase()]: [DISPUTED_TX] }), day);
-      const repD = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repD = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("disown refused: the wallet moved tokens to or from the signed wallets that day",
         !repD.completeness?.resolved && /dealt with the signed wallets that day/.test(repD.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repD.completeness));
       await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{linked_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
@@ -761,26 +790,26 @@ try {
       // ...and if MULTI executed a transaction that day (tx-from: those are actions): refused
       await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{executed_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
         JSON.stringify({ [MULTI.toLowerCase()]: { covered: true, txs: [`0x${"e".repeat(64)}`] } }), day);
-      const repX = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repX = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("disown refused: the wallet executed a transaction that day",
         !repX.completeness?.resolved && /executed 1 transaction that day/.test(repX.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repX.completeness));
       await pg.run(`update mine.validation_tasks set incomplete = jsonb_set(incomplete, '{executed_by}', ?::text::jsonb) where kind = 'agent' and subject = 601 and day = ?`,
         JSON.stringify({ [MULTI.toLowerCase()]: { covered: true, txs: [] } }), day);
       // ...and if no look during or after the day shows it was added later: refused
       await pg.run("delete from mine.agent_wallet_obs where agent_id = 601 and not (wallets @> ?::text::jsonb)", JSON.stringify([MULTI.toLowerCase()]));
-      const repE = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repE = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("disown refused: nothing shows the wallet was added after the day",
         !repE.completeness?.resolved && /no look at the agent's wallets/.test(repE.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repE.completeness));
       // ...and if a look before the day ended already listed it: refused (the agent had it then)
       await look(day * DAY + 7_200_000, [O6, W6, MULTI]);
-      const repF = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repF = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("disown refused: the wallet was among the agent's wallets by that day's end",
         !repF.completeness?.resolved && /by that day's end/.test(repF.completeness?.refusedResolutions?.[0]?.reason ?? ""), JSON.stringify(repF.completeness));
       // a binding the file declares under a profile this server doesn't implement: "unevaluated", not "never bound" (12-10)
       check("no binding declared: the report has no unevaluated field", repF.unevaluated === undefined, JSON.stringify(repF.unevaluated));
       await pg.run("insert into mine.agent_wallet_obs (agent_id, at, wallets, sources) values (601, ?, '[]'::jsonb, ?::text::jsonb)",
         new Date(day * DAY + 10_800_000).toISOString(), JSON.stringify({ binding: { profile: "pq_key_binding.v2" } }));
-      const repU = JSON.parse((await v2.report("agent", 601, day)).body);
+      const repU = JSON.parse((await anchorSent(), await v2.report("agent", 601, day)).body);
       check("a declared binding this server can't evaluate is reported as unevaluated (unknown_profile), authority stays unknown",
         JSON.stringify(repU.unevaluated) === JSON.stringify([{ reason: "unknown_profile", value: "pq_key_binding.v2", what: "binding" }])   // RFC 8785 key order
         && repU.results.actionTimeAuthority === "unknown" && repU.results.anchorTimeAuthority === "unknown", JSON.stringify(repU.unevaluated));

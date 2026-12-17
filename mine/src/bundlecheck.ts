@@ -43,13 +43,16 @@ export type Verdict = { ok: boolean; reason: string; checked: number; unverified
  * (receiptOf, checker 3) its sender and recipient, the addresses that emitted its logs, and its token Transfers.
  */
 export type Receipt = { status: "success" | "reverted"; parties: string[]; from?: string | null; to?: string | null;
+  /** the block's timestamp, seconds (ERC-8547: it must lie in the log's day); unknown when absent */
+  time?: number | null;
   emitters?: string[]; transfers?: { token: string; from: string; to: string; nonzero: boolean }[] };
-/** A tx hash's receipt, or null if not found / unknown (the caller tries every chain). A bare status (an older
+/** A tx hash's receipt on the given chain (ERC-8547: the entry's eip155 field, else the registry chain), or null if not
+ *  found / unknown. Without a chain id the lookup tries every chain it knows (older callers). A bare status (an older
  *  lookup) is taken as a receipt with no parties: the wallet check is then skipped for it. */
-export type ReceiptLookup = (hash: string) => Promise<Receipt | "success" | "reverted" | null>;
+export type ReceiptLookup = (hash: string, chainId?: number) => Promise<Receipt | "success" | "reverted" | null>;
 /** The checker's version, sent with each verdict (2: checks who a transaction involves; 3: no bare address topics;
  *  4: reads version 3 messages, with resolutions; 5: reads a fly's version 4/5 messages, with its ERC-8004 identity). */
-export const CHECKER_VERSION = 5;
+export const CHECKER_VERSION = 6;   // 6 (12-17): entry and block times in the day, the receipt read on the entry's chain
 /** The first checker that reads version 3 messages: an older page rejecting one is excused, not counted wrong. */
 export const CHECKER_READS_V3 = 4;
 /** The first checker that reads a fly's version 4/5 messages (its ERC-8004 identity signed): older pages are excused. */
@@ -177,6 +180,22 @@ const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
  * non-zero Transfer of the token the line names, from or to the wallet. An address-typed topic alone never counts: any
  * contract can emit an event naming any address. An 8-field line (no token named) keeps the older, weaker check.
  */
+/** ERC-8547 report uncitedEntries: entries that cite no transaction hash (field 7 isn't one), so step 4 never checks
+ *  them; they rest on the agent's word alone (a refusal, an off-chain action). */
+export const uncitedEntries = (trades: string[]) => trades.filter((l) => !EVM_HASH.test(l.split("|")[6] ?? "") || lineChain(l).outside).length;
+/** ERC-8547 entry chain: the first field after the kind of the form eip155:<id> (else the registry chain, null here); a
+ *  CAIP-2 id of another namespace (solana:…) puts the entry outside step 4. */
+export function lineChain(line: string): { chainId: number | null; outside: boolean } {
+  for (const f of line.split("|").slice(2)) {
+    const m = /^eip155:(\d{1,12})$/.exec(f);
+    if (m) return { chainId: Number(m[1]), outside: false };
+    if (/^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/.test(f) && !f.startsWith("eip155:")) return { chainId: null, outside: true };
+  }
+  return { chainId: null, outside: false };
+}
+/** ERC-8547: an entry's time (its first field) must lie in the log's UTC day. */
+export const inDay = (sec: number, day: string) => { const s = Date.parse(`${day}T00:00:00Z`) / 1000; return sec >= s && sec < s + 86_400; };
+
 export function involves(r: Receipt, wallets: Set<string>, line: string): boolean {
   const f = line.split("|");
   if (f.length < 10 || r.from === undefined) return r.parties.some((p) => wallets.has(p));
@@ -213,12 +232,19 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
   // the agent's wallets: the server's record plus, on a version 2 day, the set the agent signed (ERC-8547 Wallet set)
   const wallets = new Set([...(b.wallets ?? []), ...(b.signed_wallets ?? [])].map((w) => String(w).toLowerCase()).filter((w) => ADDR.test(w)));
   for (const line of b.trades) {
-    const id = line.split("|")[6] ?? "";
-    if (!lookup || !EVM_HASH.test(id)) { unverified++; continue; }
-    const got = await lookup(id.toLowerCase()).catch(() => null);
+    const t = Date.parse(line.split("|")[0] ?? "") / 1000;
+    if (!Number.isFinite(t) || !inDay(t, b.day)) return bad("an entry's time is outside the log's day");
+  }
+  for (const line of b.trades) {
+    const id = line.split("|")[6] ?? "", ch = lineChain(line);
+    if (!lookup || !EVM_HASH.test(id) || ch.outside) { unverified++; continue; }
+    // an agent's entry with no eip155 field is on the registry chain (ERC-8547); a fly's log (fly.ai's own format) names
+    // a BNB or Arbitrum trade only in its symbol (bsc:…, arbitrum:…), so a fly's blank chain is looked up on every chain
+    const got = await lookup(id.toLowerCase(), ch.chainId ?? (b.fly != null ? undefined : AGENT_CHAIN)).catch(() => null);
     const r: Receipt | null = typeof got === "string" ? { status: got, parties: [] } : got;
     if (r?.status === "reverted") return { ok: false, reason: `transaction ${id} failed on chain`, checked, unverified };
     if (r?.status !== "success") { unverified++; continue; }
+    if (r.time != null && !inDay(r.time, b.day)) return { ok: false, reason: `transaction ${id} is in a block outside the log's day`, checked, unverified };
     if (wallets.size && r.parties.length && !involves(r, wallets, line))
       return { ok: false, reason: `transaction ${id} doesn't involve this agent's wallets`, checked, unverified, fraud: true };
     checked++;
@@ -253,14 +279,20 @@ export function receiptOf(r: any): Receipt {
 }
 
 /** A lookup over JSON-RPC endpoints (first one that knows the hash wins). Works in the browser and in Node. */
-export function rpcLookup(rpcs: string[], timeoutMs = 8000): ReceiptLookup {
-  return async (hash) => {
-    for (const url of rpcs) {
+export function rpcLookup(rpcs: string[] | Record<number, string>, timeoutMs = 8000): ReceiptLookup {
+  const byId: Record<number, string> = Array.isArray(rpcs) ? {} : rpcs, all = Array.isArray(rpcs) ? rpcs : Object.values(rpcs);
+  const call = async (url: string, method: string, params: unknown[]) => (await (await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(timeoutMs), body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json())?.result;
+  return async (hash, chainId) => {
+    // ERC-8547: the receipt is read on the entry's chain only; a chain this lookup has no RPC for stays unknown
+    const urls = chainId == null ? all : byId[chainId] ? [byId[chainId]] : Array.isArray(rpcs) ? all : [];
+    for (const url of urls) {
       try {
-        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [hash] }) });
-        const j = await r.json();
-        if (j?.result) return receiptOf(j.result);
+        const rc = await call(url, "eth_getTransactionReceipt", [hash]);
+        if (!rc) continue;
+        const r = receiptOf(rc);
+        const blk = await call(url, "eth_getBlockByNumber", [rc.blockNumber, false]).catch(() => null);
+        return { ...r, time: blk?.timestamp ? Number(BigInt(blk.timestamp)) : null };
       } catch { /* next chain */ }
     }
     return null;
@@ -268,12 +300,12 @@ export function rpcLookup(rpcs: string[], timeoutMs = 8000): ReceiptLookup {
 }
 
 /** Public RPCs of the EVM chains flies trade on (desk + wallets: Robinhood, Base, BNB; a few Arbitrum relay legs). */
-export const FLY_CHAIN_RPCS = [
-  "https://rpc.mainnet.chain.robinhood.com",
-  "https://mainnet.base.org",
-  "https://bsc-dataseed.bnbchain.org",
-  "https://arb1.arbitrum.io/rpc",
-];
+export const FLY_CHAIN_RPCS: Record<number, string> = {
+  4663: "https://rpc.mainnet.chain.robinhood.com",
+  8453: "https://mainnet.base.org",
+  56: "https://bsc-dataseed.bnbchain.org",
+  42161: "https://arb1.arbitrum.io/rpc",
+};
 
 // ---- the daily anchor: EIP-712 AnchorDay, exactly as FlyLogRootsV2.anchorDigest computes it ----
 const word = (v: bigint | number) => { const s = BigInt(v).toString(16).padStart(64, "0"); return bytes(s); };
