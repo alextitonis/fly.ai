@@ -56,7 +56,7 @@ class Events:
             self.last[(name, key)] = t
         self.counts[name] += 1
         event = Event(name, t, data)
-        for wanted in (name, "*"):
+        for wanted in ((name,) if name == "*" else (name, "*")):   # "*" is both the name and the wildcard: fire its hooks once
             for hook in list(self.hooks[wanted]):
                 try:
                     hook(event)
