@@ -71,9 +71,21 @@ export class SupabaseSink implements Sink {
   }
 }
 
+
+/** Checkpoint files oldest first: "<millis>.json" (legacy) and "<millis>-<seq>.json" alike. */
+function checkpointFiles(dir: string): string[] {
+  const key = (f: string) => {
+    const m = /^(\d+)(?:-(\d+))?\.json$/.exec(f);
+    return m ? [Number(m[1]), m[2] === undefined ? -1 : Number(m[2])] : [0, -1];
+  };
+  return readdirSync(dir).filter((f) => f.endsWith(".json"))
+    .sort((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1] || a.localeCompare(b));
+}
+
 /** Local stand-in: each table is a .jsonl file (upserts append too; the last line for a key wins). */
 export class FileSink implements Sink {
   readonly kind = "files";
+  private static checkpointSeq = 0;
   private readonly dir: string;
   constructor(dir: string) {
     this.dir = dir;
@@ -81,7 +93,7 @@ export class FileSink implements Sink {
   }
 
   async latestCheckpoint(): Promise<Checkpoint | null> {
-    const files = readdirSync(join(this.dir, "checkpoints")).filter((f) => f.endsWith(".json")).sort();
+    const files = checkpointFiles(join(this.dir, "checkpoints"));
     if (!files.length) return null;
     return JSON.parse(readFileSync(join(this.dir, "checkpoints", files[files.length - 1]), "utf8"));
   }
@@ -102,8 +114,11 @@ export class FileSink implements Sink {
 
   async saveCheckpoint(runId: string, t: number, data: string, keep: number): Promise<void> {
     const dir = join(this.dir, "checkpoints");
-    writeFileSync(join(dir, `${Date.now()}.json`), JSON.stringify({ runId, t, data }));
-    const files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+    // Two saves in the same millisecond must not overwrite each other: keep counts distinct
+    // checkpoints, and truncating the previous file would lose the fallback if this write dies.
+    const stamp = `${Date.now()}-${String(FileSink.checkpointSeq++).padStart(6, "0")}`;
+    writeFileSync(join(dir, `${stamp}.json`), JSON.stringify({ runId, t, data }));
+    const files = checkpointFiles(dir);
     for (const f of files.slice(0, Math.max(0, files.length - keep))) if (existsSync(join(dir, f))) unlinkSync(join(dir, f));
   }
 }
