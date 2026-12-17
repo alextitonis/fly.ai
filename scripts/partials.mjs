@@ -40,6 +40,20 @@ for (const dir of DIRS) {
   for (const f of readdirSync(join(REPO, dir)).filter((n) => n.endsWith(".html"))) {
     const path = join(REPO, dir, f);
     const before = readFileSync(path, "utf8");
+    // A marker that forms no pair (closing marker deleted or mistyped, markers on one
+    // line) matches nothing above, so the page would silently ship its stale markup.
+    // Fail the build instead, naming the page.
+    const openings = [...before.matchAll(/<!-- @(?:footer|tabs)(?::[\w-]+)? -->/g)].length;
+    const closings = [...before.matchAll(/<!-- \/@(?:footer|tabs) -->/g)].length;
+    MARKED.lastIndex = 0;
+    const pairs = [...before.matchAll(MARKED)].length;
+    if (openings !== pairs || closings !== pairs) {
+      throw new Error(
+        `${dir}/${f}: ${openings} opening and ${closings} closing partial marker(s) ` +
+        `but only ${pairs} matched pair(s); fix the markers so every ` +
+        `<!-- @footer --> / <!-- @tabs:name --> is closed by its <!-- /@name --> on its own line`,
+      );
+    }
     const nl = before.includes("\r\n") ? "\r\n" : "\n";
     const after = before.replace(MARKED, (_, indent, name, arg) => {
       const body = render(name, arg).split("\n").map((l) => (l ? indent + l : l));
