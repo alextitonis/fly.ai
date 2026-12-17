@@ -43,6 +43,10 @@ const until = 1_000_000 + SWAT_MS;
 assert.equal(hopDelay(1_000_000, until), 1050);
 assert.equal(hopDelay(1_000_000 + SWAT_MS / 2, until), 750);
 assert.equal(hopDelay(until, until), 450);
+// a timer firing after the end (throttled tab) still waits the end-of-round 450 ms, never a
+// negative wait that would fire at once; before the start it never exceeds the opening 1050
+assert.equal(hopDelay(until + SWAT_MS, until), 450);
+assert.equal(hopDelay(1_000_000 - SWAT_MS, until), 1050);
 // the game ending mid-hop: a hop that fires at or after the end ends the game instead of hopping
 assert.equal(swatOver(until - 1, until), false);
 assert.equal(swatOver(until, until), true);
@@ -92,6 +96,8 @@ const cUntil = 1_000_000 + CRUMB_MS;
 assert.equal(crumbDelay(1_000_000, cUntil), 900);
 assert.equal(crumbDelay(1_000_000 + CRUMB_MS / 2, cUntil), 700);
 assert.equal(crumbDelay(cUntil, cUntil), 500);
+assert.equal(crumbDelay(cUntil + CRUMB_MS, cUntil), 500);
+assert.equal(crumbDelay(1_000_000 - CRUMB_MS, cUntil), 900);
 // the game ending mid-fall: a spawn that fires at or after the end ends the game instead of spawning
 assert.equal(crumbOver(cUntil - 1, cUntil), false);
 assert.equal(crumbOver(cUntil, cUntil), true);
