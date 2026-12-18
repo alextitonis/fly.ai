@@ -23,6 +23,14 @@ class Blob:
     half_width: float  # azimuth units
     darkness: float    # 0 = invisible, 1 = black
 
+    def __post_init__(self):
+        if not np.isfinite([self.center, self.half_width, self.darkness]).all():
+            raise ValueError("Blob center, half_width and darkness must be finite")
+        if self.half_width < 0:
+            raise ValueError(f"Blob half_width must be >= 0, not {self.half_width}")
+        if not 0.0 <= self.darkness <= 1.0:
+            raise ValueError(f"Blob darkness must lie in [0, 1], not {self.darkness}")
+
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
