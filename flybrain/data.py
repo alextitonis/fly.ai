@@ -15,7 +15,9 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-DATA = Path(os.environ.get("FLY_DATA", Path.home() / "fly-data"))
+# A blank FLY_DATA (an empty CI/Docker env entry) is unset, not the current
+# directory: Path("") is ".", which would download the brain into the cwd.
+DATA = Path(os.environ.get("FLY_DATA", "").strip() or Path.home() / "fly-data")
 
 RELEASE_URL = os.environ.get("FLYBRAIN_DATA_URL",
                              "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
