@@ -16,7 +16,9 @@ const FIRST = 3;   // the season that starts at START
 const LENGTH = 14 * 86_400_000;
 
 export function currentSeason(now = new Date()) {
-  const index = Math.max(0, Math.floor((now.getTime() - START) / LENGTH));
+  // A clock that cannot be read (an invalid Date) is now, not season NaN with NaN days left.
+  const at = Number.isFinite(now.getTime()) ? now : new Date();
+  const index = Math.max(0, Math.floor((at.getTime() - START) / LENGTH));
   const start = new Date(START + index * LENGTH);
   const end = new Date(START + (index + 1) * LENGTH);
   const lastDay = new Date(end.getTime() - 86_400_000);
@@ -24,6 +26,6 @@ export function currentSeason(now = new Date()) {
   return {
     number: index + FIRST,
     name: `${day(start)} – ${day(lastDay)}`,
-    daysLeft: Math.max(1, Math.ceil((end.getTime() - now.getTime()) / 86_400_000)),
+    daysLeft: Math.min(14, Math.max(1, Math.ceil((end.getTime() - at.getTime()) / 86_400_000))),
   };
 }
