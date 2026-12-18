@@ -59,6 +59,8 @@ const word = (v: bigint | number | string) =>
   typeof v === "string" ? v.replace(/^0x/, "").toLowerCase().padStart(64, "0") : BigInt(v).toString(16).padStart(64, "0");
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const MAX_DOC = 16_000;
+/** the most a holder's NFT buy or bid may spend (flytrade/vaults/vmint.py BUY_MAX_USD) */
+export const NFT_BUY_MAX_USD = 250;
 const DEAD = "0x000000000000000000000000000000000000dEaD";
 
 /** The chains a fly's wallet trades on besides Robinhood Chain (switched on with VAULT_CHAINS=base,arbitrum,...). */
@@ -568,11 +570,27 @@ export function createVaults(d: VaultsDeps) {
     const slug = String(body?.slug ?? ""), tokenId = String(body?.token_id ?? "");
     if (!/^[a-z0-9_-]{1,120}$/.test(slug)) throw new HttpError(400, "slug is the OpenSea collection");
     if (tokenId && !/^\d{1,80}$/.test(tokenId)) throw new HttpError(400, "token_id is a number");
+    // buy or bid on NFTs that exist already (2026-12-18, the user: "add option to Buy/Bid NFTs that exist already ... if
+    // user says in chat"): vmint.ask does them, with the wallet's cash checked there (vmint.BUY_MAX_USD the most)
+    const action = String(body?.action ?? "sell");
+    if (!["sell", "buy", "bid"].includes(action)) throw new HttpError(400, "action is sell, buy or bid");
+    const kind = `nft_${action}`;
+    let params: Record<string, unknown> = { slug, token_id: tokenId };
+    if (action === "buy") {
+      const max = Number(body?.max_usd);
+      if (!(max > 0 && max <= NFT_BUY_MAX_USD)) throw new HttpError(400, `max_usd is the most to pay, up to $${NFT_BUY_MAX_USD}`);
+      params = { slug, token_id: tokenId, max_usd: max };
+    } else if (action === "bid") {
+      const usd = Number(body?.usd), hours = Number(body?.hours ?? 24);
+      if (!(usd > 0 && usd <= NFT_BUY_MAX_USD)) throw new HttpError(400, `usd is the bid, up to $${NFT_BUY_MAX_USD}`);
+      if (!(hours >= 1 && hours <= 72)) throw new HttpError(400, "hours is 1 to 72");
+      params = { slug, usd, hours };
+    }
     const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
-      and kind = 'nft_sell' and status in ('new', 'doing')`, wallet);
-    if (open) throw new HttpError(409, "an NFT sale is already on its way");
+      and kind = ? and status in ('new', 'doing')`, wallet, kind);
+    if (open) throw new HttpError(409, `an NFT ${action} is already on its way`);
     const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, 'robinhood', 'nft_sell', ?, ?::text::jsonb) returning id`, wallet, me, JSON.stringify({ slug, token_id: tokenId }));
+      values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params));
     return { id: row!.id, status: "new" };
   }
 

@@ -256,6 +256,21 @@ try {
   await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", tr.json.id);
   await PG.pg.run("delete from mine.vault_ledger where wallet = ?", W4);
 
+  // NFTs (2026-12-18): the holder sells, buys a listed one (at most max_usd) or bids, each a request for vmint.py
+  check("NFT: only the holder", (await api(`/api/vaults/${W3}/nft`, a, { action: "buy", slug: "hooja", max_usd: 10 })).status === 403);
+  check("NFT: a buy needs its most-to-pay, a bid its price and 1-72 h",
+    (await api(`/api/vaults/${W3}/nft`, b, { action: "buy", slug: "hooja" })).status === 400
+    && (await api(`/api/vaults/${W3}/nft`, b, { action: "bid", slug: "hooja", usd: 5, hours: 100 })).status === 400
+    && (await api(`/api/vaults/${W3}/nft`, b, { action: "steal", slug: "hooja" })).status === 400);
+  const nb = await api(`/api/vaults/${W3}/nft`, b, { action: "buy", slug: "hooja", max_usd: 12.5 });
+  const nbq = (await PG.pg.one<{ kind: string; params: any }>("select kind, params from mine.vault_requests where id = ?", nb.json.id))!;
+  check("NFT: a buy request with its cap", nb.status === 200 && nbq.kind === "nft_buy" && nbq.params.max_usd === 12.5, JSON.stringify(nbq));
+  check("NFT: one buy at a time", (await api(`/api/vaults/${W3}/nft`, b, { action: "buy", slug: "hooja", max_usd: 5 })).status === 409);
+  const nd = await api(`/api/vaults/${W3}/nft`, b, { action: "bid", slug: "hooja", usd: 20 });
+  const ndq = (await PG.pg.one<{ kind: string; params: any }>("select kind, params from mine.vault_requests where id = ?", nd.json.id))!;
+  check("NFT: a bid request, 24 h unless said", nd.status === 200 && ndq.kind === "nft_bid" && ndq.params.usd === 20 && ndq.params.hours === 24, JSON.stringify(ndq));
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id in (?, ?)", nb.json.id, nd.json.id);
+
   // Perps (2026-11-03, flytrade/vaults/vperps.py): the wallet's holder asks, markets crypto | stocks | both
   check("Perps: only the wallet's holder", (await api(`/api/vaults/${W3}/perps`, a, { action: "on", markets: "crypto" })).status === 403);
   check("Perps: markets are crypto, stocks or both", (await api(`/api/vaults/${W3}/perps`, b, { action: "on", markets: "memes" })).status === 400);
@@ -365,7 +380,7 @@ try {
   check("never paid twice", sent.filter((x) => x.data.startsWith(transferSel)).length === 1);
   const adm = await api("/api/admin/vaults", null, undefined, true);
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
-    && adm.json.requests.length === 10 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (10: + the two Perps, the transfer, the three chain move-ins, the race winner)
+    && adm.json.requests.length === 12 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (12: + the two Perps, the transfer, the three chain move-ins, the race winner, the NFT buy and bid)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet

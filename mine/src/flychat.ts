@@ -67,6 +67,8 @@ export const PICKS_PRESETS: Record<string, Record<string, number | string>> = {
   grid: { mode: "grid", grid_levels: 10, grid_step_pct: 3, stop_pct: 15 },
   tight_grid: { mode: "grid", grid_levels: 20, grid_step_pct: 2, stop_pct: 10 } };
 const MAKER_CHAINS = ["robinhood", "bsc", "solana"];
+/** the most one NFT buy or bid may spend (vaults.ts NFT_BUY_MAX_USD, flytrade/vaults/vmint.py BUY_MAX_USD) */
+const NFT_BUY_MAX_USD = 250;
 const MAKERS_MAX = 3;
 
 export type Card =
@@ -75,6 +77,8 @@ export type Card =
   | { kind: "move"; usd: number; chain: string; to_chain: string }
   | { kind: "watch"; token: string }
   | { kind: "nft_sell"; slug: string; token_id: string; name: string }
+  | { kind: "nft_buy"; slug: string; token_id: string; max_usd: number }
+  | { kind: "nft_bid"; slug: string; usd: number; hours: number }
   | ProofCard;
 
 /**
@@ -123,6 +127,17 @@ export const TOOLS = [
     name: "sell_nft",
     description: "Propose selling one of the NFTs the fly minted (its NFT mints, settings key mint) into the best offer OpenSea has for it now, whatever that pays. The owner approves it. slug is the OpenSea collection, token_id the item (from the wallet's NFT list).",
     parameters: { type: "object", properties: { slug: { type: "string" }, token_id: { type: "string" } }, required: ["slug"] } } },
+  { type: "function", function: {
+    name: "buy_nft",
+    description: "Propose buying an NFT that is listed for sale on OpenSea (any collection on Robinhood Chain, Base, Arbitrum, Ethereum or BNB Chain), paid from the wallet's cash. It buys the cheapest listing of the collection (or the given token_id) if it costs at most max_usd. The owner approves it. It then holds it like its minted NFTs and sells it into a good offer (its mint settings take_x / hold_h).",
+    parameters: { type: "object", properties: { slug: { type: "string", description: "the OpenSea collection slug (from its opensea.io/collection/... link)" },
+      token_id: { type: "string", description: "optional: one item" }, max_usd: { type: "number", description: "the most to pay, in dollars" } },
+      required: ["slug", "max_usd"] } } },
+  { type: "function", function: {
+    name: "bid_nft",
+    description: "Propose placing a collection offer (a bid) on OpenSea for any one NFT of a collection, in dollars, live for some hours (1-72, 24 unless said). The wallet's cash is turned into the chain's WETH for it; if no seller takes it by then, it comes back as cash. The owner approves it.",
+    parameters: { type: "object", properties: { slug: { type: "string" }, usd: { type: "number" }, hours: { type: "number" } },
+      required: ["slug", "usd"] } } },
   { type: "function", function: {
     name: "show_proof",
     description: "Show the fly's post-quantum signed trade log for one finished UTC day, with its proofs: the ML-DSA-65 signed day, the validators' verdict, the Merkle proof, the anchor on Robinhood Chain, the Bitcoin timestamp and the ERC-8547 report, plus a link to check it in the browser. Read-only, nothing to approve. Use it when the owner asks for its log, signature, proof, receipts or evidence.",
@@ -366,7 +381,30 @@ export function cardOf(tool: { name: string; args: any }, settings: any, starter
     if (tid && !/^\d{1,80}$/.test(tid)) return "token_id is a number";
     return { kind: "nft_sell", slug, token_id: tid, name: String(a.name ?? slug).slice(0, 80) };
   }
+  if (tool.name === "buy_nft" || tool.name === "bid_nft") {
+    if (partner) return "NFT buys and bids are for Trader Fly wallets";
+    const slug = nftSlug(a.slug);
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) return "name the NFT's OpenSea collection";
+    if (tool.name === "buy_nft") {
+      const tid = String(a.token_id ?? "").trim(), max = Math.round(Number(a.max_usd) * 100) / 100;
+      if (tid && !/^\d{1,80}$/.test(tid)) return "token_id is a number";
+      if (!(max > 0 && max <= NFT_BUY_MAX_USD)) return `say the most to pay, up to $${NFT_BUY_MAX_USD}`;
+      return { kind: "nft_buy", slug, token_id: tid, max_usd: max };
+    }
+    const usd = Math.round(Number(a.usd) * 100) / 100, hours = Math.round(Number(a.hours ?? 24));
+    if (!(usd > 0 && usd <= NFT_BUY_MAX_USD)) return `a bid is up to $${NFT_BUY_MAX_USD}`;
+    if (!(hours >= 1 && hours <= 72)) return "a bid lasts 1 to 72 hours";
+    return { kind: "nft_bid", slug, usd, hours };
+  }
   return `unknown tool ${tool.name}`;
+}
+
+/** An OpenSea collection slug from a slug or a link (opensea.io/collection/<slug>...). */
+export function nftSlug(x: unknown): string {
+  const t = String(x ?? "").trim().toLowerCase();
+  const i = t.indexOf("/collection/");
+  const rest = i >= 0 ? t.slice(i + "/collection/".length) : t;
+  return rest.split(/[/?#]/)[0];
 }
 
 /** What the model is told about the wallet: compact, numbers rounded. */

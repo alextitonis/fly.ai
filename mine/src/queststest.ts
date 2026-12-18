@@ -344,10 +344,10 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
     await pg.run("insert into mine.vault_ledger (wallet, chain, holder, principal_usd) values (?, 'p_t00ns', ?, 30)", pfw, pw);
     await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'p_t00ns', 'pool_in', ?, 'USDG', '15', 15, ?)", pfw, pw, ago(5));
     const secs = (d: string) => new Date(d).getTime() / 1000;
-    await pg.run("insert into mine.vault_state (key, value) values (?, ?)", FLY_POOL_STATE, { trade_ats: [secs(ago(6))] });
+    await pg.run("insert into mine.vault_state (key, value) values (?, ?)", FLY_POOL_STATE, { trade_ats: [secs(ago(6))] } as any);
     const before = await Q.today(pw);
     check("a pool trade before its money went in doesn't count", !before.journey.steps.find((s) => s.id === "trade")!.done);
-    await pg.run("update mine.vault_state set value = ? where key = ?", { trade_ats: [secs(ago(6)), secs(ago(1))] }, FLY_POOL_STATE);
+    await pg.run("update mine.vault_state set value = ? where key = ?", { trade_ats: [secs(ago(6)), secs(ago(1))] } as any, FLY_POOL_STATE);
     const after = await Q.today(pw);
     check("the pool's trade for it ticks its first trade", after.journey.steps.find((s) => s.id === "trade")!.done, JSON.stringify(after.journey));
   }

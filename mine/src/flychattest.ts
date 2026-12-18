@@ -57,6 +57,15 @@ check("merge: options by id, params kept, unknown ids dropped", m.options.length
   check("card: a BNB Chain token to watch", typeof w !== "string" && w.kind === "watch" && w.token === "bsc:0x" + "cd".repeat(20), JSON.stringify(w));
   const pw = cardOf({ name: "watch_token", args: { address: "0x" + "cd".repeat(20), chain: "bsc" } }, SETTINGS, [], true);
   check("card: a partner wallet watches Robinhood Chain only", typeof pw === "string", JSON.stringify(pw)); }
+// buying and bidding on existing NFTs (2026-12-18): cards the owner approves; a link works as the slug
+{ const b = cardOf({ name: "buy_nft", args: { slug: "https://opensea.io/collection/Hooja?tab=items", max_usd: 12.345 } }, SETTINGS, []);
+  check("card: buy an NFT from a pasted OpenSea link, at most $12.35", typeof b !== "string" && b.kind === "nft_buy" && b.slug === "hooja" && b.max_usd === 12.35, JSON.stringify(b));
+  check("card: a buy needs a most-to-pay", typeof cardOf({ name: "buy_nft", args: { slug: "hooja" } }, SETTINGS, []) === "string");
+  check("card: no buy over $250", typeof cardOf({ name: "buy_nft", args: { slug: "hooja", max_usd: 999 } }, SETTINGS, []) === "string");
+  const d = cardOf({ name: "bid_nft", args: { slug: "hooja", usd: 40 } }, SETTINGS, []);
+  check("card: a bid for 24 h unless said", typeof d !== "string" && d.kind === "nft_bid" && d.usd === 40 && d.hours === 24, JSON.stringify(d));
+  check("card: a bid lasts at most 72 h", typeof cardOf({ name: "bid_nft", args: { slug: "hooja", usd: 4, hours: 200 } }, SETTINGS, []) === "string");
+  check("card: partner wallets don't buy NFTs", typeof cardOf({ name: "buy_nft", args: { slug: "hooja", max_usd: 5 } }, SETTINGS, [], true) === "string"); }
 { const e = mergeSettings(SETTINGS, { zero: { on: true } });
   check("merge: the chat sets the fly up for Zero and the style stays", e.zero?.on === true && e.starter === "let_it_fly", JSON.stringify(e));
   const k = cardOf({ name: "change_settings", args: { summary: "Just earn", starter: "just_earn" } }, { ...SETTINGS, zero: { on: true } }, STARTERS);
