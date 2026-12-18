@@ -32,7 +32,6 @@ def spirals(n, seed):
         y.append(c)
     return x, y
 
-
 def test_shards_round_trip():
     x, y = spirals(10, 1)
     s = decode_shard(encode_shard(x, y, classes=2))
@@ -40,7 +39,6 @@ def test_shards_round_trip():
     assert all(abs(a - b) < 1e-6 for r, q in zip(s["x"], x) for a, b in zip(r, q))
     reg = decode_shard(encode_shard(x, [0.5 * i for i in range(10)]))
     assert reg["y_kind"] == 1 and reg["y"][3] == [1.5]
-
 
 def test_train_infers_one_class_count_for_every_shard():
     # classes omitted and the data sorted by class: the first shard and the eval
@@ -53,7 +51,6 @@ def test_train_infers_one_class_count_for_every_shard():
     local.train(mlp([1, 4, 3]), x, [0, 0, 0, 0, 1, 1, 2, 2], shards=2, eval=(x[:2], [0, 0]))
     assert [decode_shard(b)["y_dim"] for b in uploads] == [3, 3, 3]
 
-
 def test_evolve_sphere():
     run = fleet.evolve(fitness=sphere(target=[1, -2, 0.5]), dim=3, generations=25, pairs=16, pairs_per_job=8, sigma=0.3, lr=0.2, timeout_s=30)
     points = list(run.watch(every=0.5))
@@ -62,7 +59,6 @@ def test_evolve_sphere():
     theta = run.theta()
     assert len(theta) == 3 and abs(theta[0] - 1) < 0.4, list(theta)
     print("evolve sphere:", round(points[0]["center"], 3), "->", round(points[-1]["center"], 3), [round(v, 2) for v in theta])
-
 
 def test_train_spirals():
     x, y = spirals(1600, 2)
@@ -76,7 +72,6 @@ def test_train_spirals():
     assert len(layers) == 3 and len(layers[0][1]) == 24
     print("train spirals: held-out accuracy", [round(a, 2) for a in accs])
 
-
 def test_evolve_cartpole_wasm():
     path = os.path.join(HERE, "..", "..", "examples", "es-cartpole", "es_cartpole.wasm")
     run = fleet.evolve(fitness=wasm(path), dim=5, generations=8, pairs=16, pairs_per_job=8, sigma=0.5, lr=0.3, episodes=2, timeout_s=30)
@@ -84,14 +79,12 @@ def test_evolve_cartpole_wasm():
     assert run.status == "done" and max(p["max"] for p in points) > points[0]["center"]
     print("cart-pole:", [round(p["center"]) for p in points])
 
-
 def test_complete():
     order = fleet.complete(["Name a fly.", {"system": "One word.", "prompt": "Sky colour?"}, "Count to three."], batch=2, max_tokens=32)
     order.wait(every=0.5)
     texts = order.texts()
     assert len(texts) >= 3 and all(t for t in texts[:3]), texts
     print("complete:", texts[:3])
-
 
 def test_complete_texts_pads_unsettled_trailing_jobs():
     # only the first of three jobs settled: the trailing prompts are still
@@ -104,6 +97,22 @@ def test_complete_texts_pads_unsettled_trailing_jobs():
     order.results = lambda: [{"index": 0, "output": {"url": "/api/blobs/a"}}]
     local.blob = lambda url: b'{"texts": ["a", "b"]}'
     assert order.texts() == ["a", "b", None, None, None]
+
+
+def test_split_refuses_a_shard_count_below_one():
+    # split(8, 0) and split(8, -3) used to clamp to one slice, so
+    # train(shards=0) silently trained on a single shard instead of
+    # refusing the count it was given. More parts than rows still clamps.
+    from flyai_compute.data import split
+    assert split(8, 3) == [(0, 2), (2, 5), (5, 8)]
+    assert split(2, 16) == [(0, 1), (1, 2)]
+    for n, parts in ((8, 0), (8, -3), (0, 2), (-5, 2), (8, 1.5), (8, True)):
+        try:
+            split(n, parts)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"split({n!r}, {parts!r}) should be refused")
 
 
 if __name__ == "__main__":
