@@ -29,9 +29,15 @@ FILES = {
 }
 
 
+def _data_path(data: Path | str) -> Path:
+    # A blank path is unset, like a blank $FLY_DATA: Path("") is ".", which
+    # would put the brain in the current directory instead of the default.
+    return DATA if isinstance(data, str) and not data.strip() else Path(data)
+
+
 def has_data(data: Path | str = DATA) -> bool:
     """True if both brain files are in `data`."""
-    return all((Path(data) / name).exists() for name in FILES)
+    return all((_data_path(data) / name).exists() for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -46,7 +52,7 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     """Fetch the prebuilt brain files into `data`, checking their sha256.
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
-    data = Path(data)
+    data = _data_path(data)
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
@@ -85,7 +91,7 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
 
 def ensure_data(data: Path | str | None = None) -> Path:
     """The data folder, downloading the prebuilt brain first if it isn't there yet."""
-    data = DATA if data is None else Path(data)
+    data = DATA if data is None else _data_path(data)
     if has_data(data):
         return data
     print(f"flybrain: no brain files in {data}; downloading the prebuilt brain (~260 MB, once)", file=sys.stderr)

@@ -9,25 +9,30 @@ from . import __version__
 from .data import DATA, FILES, RELEASE_URL, download, has_data
 
 
+def _data_arg(value: str) -> Path:
+    # `--data ""` (an empty CI/Docker variable) is unset, not Path(".").
+    return DATA if not value.strip() else Path(value)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="flybrain", description="The MaleCNS fruit fly connectome as a spiking network.")
     parser.add_argument("--version", action="version", version=f"flybrain {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     fetch = sub.add_parser("download", help="fetch the prebuilt brain files (~260 MB)")
-    fetch.add_argument("--data", type=Path, default=DATA, help=f"where to put them (default {DATA}, or $FLY_DATA)")
+    fetch.add_argument("--data", type=_data_arg, default=DATA, help=f"where to put them (default {DATA}, or $FLY_DATA)")
     fetch.add_argument("--url", default=RELEASE_URL, help="base URL of the files (or $FLYBRAIN_DATA_URL)")
     fetch.add_argument("--force", action="store_true", help="download again even if the files are there")
 
     build = sub.add_parser("build", help="download MaleCNS v1.0 (~1.1 GB) and build the brain files from it")
-    build.add_argument("--data", type=Path, default=DATA, help=f"data folder (default {DATA}, or $FLY_DATA)")
+    build.add_argument("--data", type=_data_arg, default=DATA, help=f"data folder (default {DATA}, or $FLY_DATA)")
 
     info = sub.add_parser("info", help="show the data folder and whether a GPU is usable")
-    info.add_argument("--data", type=Path, default=DATA)
+    info.add_argument("--data", type=_data_arg, default=DATA)
 
     export = sub.add_parser("export", help="write compact brain files a web page can run (see flybrain/web.py)")
     export.add_argument("--web", type=Path, required=True, help="folder to write weights.bin and meta.bin (gzipped) to")
-    export.add_argument("--data", type=Path, default=DATA)
+    export.add_argument("--data", type=_data_arg, default=DATA)
     export.add_argument("--sensory-input", action="store_true",
                         help="keep synapses onto sensory neurons (default: drop them, as FlyBrain(sensory_input=False))")
 
