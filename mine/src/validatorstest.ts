@@ -89,6 +89,19 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   }
 }
 
+// ---- a fly line's tag never names its chain (only field 9 does) ----
+{
+  const hash = `0x${"1".repeat(64)}`, tok = `0x${"a".repeat(40)}`;
+  const line = (tag: string) => `2026-12-17T09:00:00Z|DGAI|buy|1|10|10|${hash}|${tag}|eip155:56|${tok}`;
+  check("a tag reading note:… or eip155:999 doesn't move the entry off its chain field",
+    lineChain(line("note:rebalance")).chainId === 56 && !lineChain(line("note:rebalance")).outside
+    && lineChain(line("eip155:999")).chainId === 56 && uncitedEntries([line("solana:mainnet")]) === 0,
+    JSON.stringify([lineChain(line("note:rebalance")), lineChain(line("eip155:999"))]));
+  const eight = `2026-12-17T09:00:00Z|DGAI|buy|1|10|10|${hash}|solana:mainnet`;
+  check("an 8-field line's tag doesn't put its cited transaction outside step 4",
+    !lineChain(eight).outside && uncitedEntries([eight]) === 0, JSON.stringify(lineChain(eight)));
+}
+
 // ---- every recorded link between two addresses (a disown is refused for any link with the signed set, 12-10) ----
 {
   const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`, A = "0x00000000000000000000000000000000000000a1", B = "0x00000000000000000000000000000000000000b2", C = "0x00000000000000000000000000000000000000c3";
