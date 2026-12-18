@@ -197,4 +197,17 @@ setLang("en");
   assert.equal(q.reactions.length, 0);
 }
 
+// a move row with an unparseable timestamp (NaN) does not poison the watermark:
+// the deposit after it, and every later one, is still told
+{
+  const log = [{ at: 100, type: "move", kind: "deposit", usd: 20 }];
+  const first = moneyMoves(null, undefined, log, true);
+  const bad = [{ at: NaN, type: "move", kind: "deposit", usd: 5 }, { at: 200, type: "move", kind: "deposit", usd: 7 }, ...log];
+  const next = moneyMoves(first.last, first.lastKeys, bad, true);
+  assert.equal(next.last, 200);
+  assert.deepEqual(next.reactions.map((r) => r.text), ["money in: $7.00"]);
+  const later = moneyMoves(next.last, next.lastKeys, [{ at: 300, type: "move", kind: "deposit", usd: 9 }, ...bad], true);
+  assert.deepEqual(later.reactions.map((r) => r.text), ["money in: $9.00"]);
+}
+
 console.log("all passed");
