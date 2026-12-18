@@ -19,7 +19,6 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
-import pyarrow.feather as feather
 from scipy import sparse
 
 from .data import DATA
@@ -74,14 +73,24 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
     ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
     result = {}
     with zipfile.ZipFile(path) as archive:
-        strings = ["".join(e.itertext()) for e in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
+        # A workbook written with inline strings has no sharedStrings.xml at all.
+        try:
+            strings = ["".join(e.itertext()) for e in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
+        except KeyError:
+            strings = []
         for sheet in (1, 2):
             root = ET.fromstring(archive.read(f"xl/worksheets/sheet{sheet}.xml"))
             for row in root.findall("s:sheetData/s:row", ns)[1:]:
                 cells = {}
                 for c in row:
                     v = c.find("s:v", ns)
-                    if v is not None:
+                    if c.get("t") == "inlineStr":
+                        # Inline strings carry their text in <is>, not <v>; a column
+                        # label written that way must not read as a missing cell.
+                        inline = c.find("s:is", ns)
+                        if inline is not None:
+                            cells[re.sub(r"\d", "", c.attrib["r"])] = "".join(inline.itertext())
+                    elif v is not None:
                         cells[re.sub(r"\d", "", c.attrib["r"])] = strings[int(v.text)] if c.get("t") == "s" else v.text
                 match = re.fullmatch(r"ME_([LR])_col_(\d+)_(\d+)", cells.get("A", ""))
                 if not match:
@@ -99,6 +108,8 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
 
 def build(data: Path | str = DATA) -> None:
     """Download MaleCNS v1.0 into <data>/raw and write weights.npz, brain.npz and brain.json to `data`."""
+    import pyarrow.feather as feather  # only the build needs pyarrow; optic_columns does not
+
     data = Path(data)
     raw = data / "raw"
     download_all(raw)
