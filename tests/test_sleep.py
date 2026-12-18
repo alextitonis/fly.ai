@@ -244,3 +244,16 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_memory_refuses_a_cap_or_hold_out_it_cannot_honour():
+    # cap <= 0 stored nothing at all (the reservoir replacement test
+    # j < cap can never pass) and hold_out outside [0, 1] silently held
+    # every row or none of them, so rehearsal/gate saw no past.
+    for kwargs in ({"cap": 0}, {"cap": -5}, {"hold_out": 1.5},
+                   {"hold_out": -0.5}, {"hold_out": float("nan")}):
+        with pytest.raises(ValueError):
+            Memory(**kwargs)
+    m = Memory(cap=1, hold_out=1.0)
+    m.add(np.ones((3, 2)), np.ones(3), "a")
+    assert m.rows("a") == 0 and len(m.old("a")[1]) == 1
