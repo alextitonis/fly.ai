@@ -5,14 +5,15 @@ export const MINT = 0x5ef2cc;   // the site's brand mint (docs/assets/site.css)
 export const embed = () => new EmbedBuilder().setColor(MINT);
 
 export function usd(n: number): string {
+  if (!Number.isFinite(n)) return "$0";
   if (Math.abs(n) >= 1000) return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
   if (Math.abs(n) >= 1) return `$${n.toFixed(2)}`;
   if (n === 0) return "$0";
   return `$${n.toPrecision(3)}`;   // token prices like $0.000187
 }
 
-export const signed = (n: number) => `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}`;
-export const pct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+export const signed = (n: number) => (Number.isFinite(n) ? `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}` : "+$0");
+export const pct = (n: number) => (Number.isFinite(n) ? `${n >= 0 ? "+" : ""}${n.toFixed(2)}%` : "+0.00%");
 export const short = (addr: string) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 const CHAINS: Record<string, string> = { base: "Base", bsc: "BNB", arbitrum: "Arbitrum" };
 
