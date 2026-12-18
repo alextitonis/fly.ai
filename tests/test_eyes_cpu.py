@@ -71,3 +71,9 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_blob_construction_refuses_out_of_range_values():
+    for args in [(0.0, 0.1, 1.5), (0.0, 0.1, float("nan")), (0.0, -0.1, 0.5), (float("inf"), 0.1, 0.5)]:
+        with pytest.raises(ValueError):
+            Blob(*args)
