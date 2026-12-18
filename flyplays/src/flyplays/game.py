@@ -16,6 +16,7 @@ slower than real time still plays at the game's real speed, and why a seed repla
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -63,6 +64,10 @@ class Game:
     def thing_at(dx: float, ahead: float, radius: float, kind: str = "creature", key=None) -> Thing:
         """A Thing from screen geometry: `dx` to the player's right, `ahead` in front of it, both in the same
         units as `radius`. For a game seen from above where the player faces up, ahead = player_y - y."""
+        if not (math.isfinite(dx) and math.isfinite(ahead) and math.isfinite(radius)) or radius < 0:
+            raise ValueError(
+                f"thing_at needs finite dx/ahead and a radius >= 0, got dx={dx!r} ahead={ahead!r} radius={radius!r}"
+            )
         dist = max(1e-6, float(np.hypot(dx, ahead)))
         return Thing(bearing=float(np.arctan2(dx, ahead)), size=2 * float(np.arctan(radius / dist)),
                      kind=kind, key=key)
