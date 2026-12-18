@@ -121,6 +121,10 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   check("v3: refused without them", !(await checkBundle(b({}) as any, null)).ok);
   check("v3: refused with one changed (adopt for disown)", !(await checkBundle(b({ resolutions: sent.resolutions!.map((r, i) => (i ? { ...r, as: "adopt" } : r)) }) as any, null)).ok);
   check("v3: a resolution must name an earlier day", !isResolutionList([{ day: "2026-12-08", wallet: WX, as: "adopt" }], "2026-12-08"));
+  check("v3: a resolution must name a real calendar day, not 2026-02-31 or 2026-99-99",
+    !isResolutionList([{ day: "2026-02-31", wallet: WX, as: "adopt" }], "2026-12-08")
+    && !isResolutionList([{ day: "2026-99-99", wallet: WX, as: "adopt" }], "2027-01-01")
+    && isResolutionList([{ day: "2024-02-29", wallet: WX, as: "adopt" }], "2026-12-08"));
   check("v3: unsorted, duplicated or unknown entries are refused", !isResolutionList([...resolutionList(rs)].reverse(), "2026-12-08")
     && !isResolutionList([{ day: "2026-12-05", wallet: WY, as: "adopt" }, { day: "2026-12-05", wallet: WY, as: "disown" }], "2026-12-08")
     && !isResolutionList([{ day: "2026-12-05", wallet: WY, as: "keep" }], "2026-12-08"));
