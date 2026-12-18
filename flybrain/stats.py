@@ -281,7 +281,11 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
             if cells.shape != (brain.n,):
                 raise ValueError(f"a boolean cells mask must have one entry per neuron ({brain.n}), got shape {cells.shape}")
             cells = np.flatnonzero(cells)
+        if cells.dtype.kind not in "iu":
+            raise ValueError(f"cells must be neuron indices, got dtype {cells.dtype}")
         cells = cells.astype(np.int64).ravel()
+        if cells.size and (cells.min() < 0 or cells.max() >= brain.n):
+            raise ValueError(f"cells must lie in [0, {brain.n}), got {cells.tolist()}")
     if cells.size == 0:
         raise ValueError("cells is empty")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
