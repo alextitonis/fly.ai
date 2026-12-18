@@ -233,7 +233,7 @@ if (command === "config") {
     wallet, spec, bid: flag("bid") ?? quote.bid, budget: flag("budget") ?? quote.full_cost,
     hours: flag("hours") ? Number(flag("hours")) : undefined, webhook: flag("webhook"),
   });
-  writeFileSync(keyFile(order.id), JSON.stringify({ id: order.id, order_key: order.order_key, webhook_secret: order.webhook_secret, server: SERVER }, null, 2));
+  writeFileSync(keyFile(order.id), JSON.stringify({ id: order.id, order_key: order.order_key, webhook_secret: order.webhook_secret, server: SERVER }, null, 2), { mode: 0o600 });   // owner-only: the key adds jobs to and stops a paid order (no effect on Windows)
   const payLink = `${SITE}/compute/jobs?pay=${order.id}`;
   say(`order ${order.id} created, unpaid (its key is in ${keyFile(order.id)}; it isn't shown again)`);
   say(`pay ${order.budget} $FLYAI from ${order.wallet}: ${payLink}`);
