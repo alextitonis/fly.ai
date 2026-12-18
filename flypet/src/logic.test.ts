@@ -54,6 +54,8 @@ assert.deepEqual(swatEnd(4, 4), { best: 4, record: false, mood: "happy", line: "
 // the first game sets a best without the "new best" line
 assert.deepEqual(swatEnd(5, 0), { best: 5, record: true, mood: "moon", line: "g.score", vars: { n: 5, best: 5 } });
 assert.deepEqual(swatEnd(0, 0), { best: 0, record: false, mood: "happy", line: "g.score", vars: { n: 0, best: 0 } });
+// a corrupt (NaN) saved best does not stick forever: this score becomes the best, and the line shows real numbers
+assert.deepEqual(swatEnd(5, Number.NaN), { best: 5, record: true, mood: "moon", line: "g.score", vars: { n: 5, best: 5 } });
 // the round borrows Escape from the desktop: a start takes it and every end path hands it back
 assert.equal(holdsEscape("start"), true);
 for (const e of ROUND_ENDS) assert.equal(holdsEscape(e), false);
