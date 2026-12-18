@@ -180,26 +180,31 @@ local function processReceipt(receipt)
 		local ok = pcall(effect, player)
 		return ok and Enum.ProductPurchaseDecision.PurchaseGranted or Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	local granted = false
+	-- Claim the receipt first, then grant. UpdateAsync may call its transform
+	-- more than once (a contended update retries), so the effect must not run
+	-- inside it: a retried transform granted the purchase again.
+	local claimed = false
 	local ok = pcall(function()
 		receipts:UpdateAsync(receipt.PurchaseId, function(already)
 			if already then
-				granted = true -- granted before: don't do it again
-				return nil
+				return nil -- granted before: don't do it again
 			end
-			local done = pcall(effect, player)
-			if not done then
-				return nil
-			end
-			granted = true
+			claimed = true
 			return true
 		end)
 	end)
-	if ok and granted then
-		send(player, string.format("%s %s!", it.icon, it.name))
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+	if not ok then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	return Enum.ProductPurchaseDecision.NotProcessedYet
+	if claimed and not pcall(effect, player) then
+		-- the grant failed: release the claim so the resent receipt retries it
+		pcall(function()
+			receipts:RemoveAsync(receipt.PurchaseId)
+		end)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	send(player, string.format("%s %s!", it.icon, it.name))
+	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 Shop._processReceipt = processReceipt
 
