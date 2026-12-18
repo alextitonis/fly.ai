@@ -27,7 +27,7 @@
  *   --train-csv data.csv [--hidden 64 --rounds 40 --lr 0.003]   an MLP classifier: numbers, the last column the class
  * FLYAI_SERVER overrides the API (default https://flyai-mine.fly.dev).
  */
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 
 const [command, ...rest] = process.argv.slice(2);
@@ -233,8 +233,12 @@ if (command === "config") {
     wallet, spec, bid: flag("bid") ?? quote.bid, budget: flag("budget") ?? quote.full_cost,
     hours: flag("hours") ? Number(flag("hours")) : undefined, webhook: flag("webhook"),
   });
-  writeFileSync(keyFile(order.id), JSON.stringify({ id: order.id, order_key: order.order_key, webhook_secret: order.webhook_secret, server: SERVER }, null, 2), { mode: 0o600 });
-  chmodSync(keyFile(order.id), 0o600); // the order key and webhook secret are not for other local users; mode alone does not tighten an existing file
+  // The order key and webhook secret are not for other local users: remove any
+  // leftover file (or pre-planted symlink) first, then create exclusively with
+  // mode 0600 so the secrets are never written into a world-readable file.
+  try { unlinkSync(keyFile(order.id)); } catch (e) { if (e.code !== "ENOENT") throw e; }
+  const keyFd = openSync(keyFile(order.id), "wx", 0o600);
+  try { writeSync(keyFd, JSON.stringify({ id: order.id, order_key: order.order_key, webhook_secret: order.webhook_secret, server: SERVER }, null, 2)); } finally { closeSync(keyFd); }
   const payLink = `${SITE}/compute/jobs?pay=${order.id}`;
   say(`order ${order.id} created, unpaid (its key is in ${keyFile(order.id)}; it isn't shown again)`);
   say(`pay ${order.budget} $FLYAI from ${order.wallet}: ${payLink}`);
