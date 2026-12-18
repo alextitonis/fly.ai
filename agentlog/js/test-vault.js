@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
+  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign, approveTx, depositEthTx,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -55,6 +55,18 @@ check("vault CLI refuses --amount 1.2.3", (await runVault(["deposit", "--token",
 check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FLYAI", "--amount", "."])) === 2);
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
+
+// a boolean or blank amount is refused, not read as 1 or 0 (BigInt(true) is 1n, BigInt("") is 0n)
+for (const bad of [true, false, "", "  "]) {
+  let refused = false;
+  try { approveTx(TOKENS.FLYAI, bad); } catch { refused = true; }
+  check(`approveTx refuses amount ${JSON.stringify(bad)}`, refused);
+  refused = false;
+  try { depositEthTx(bad); } catch { refused = true; }
+  check(`depositEthTx refuses amount ${JSON.stringify(bad)}`, refused);
+}
+check("approveTx still takes amount 5", approveTx(TOKENS.FLYAI, 5).to === TOKENS.FLYAI);
+check("depositEthTx still takes amount 5", depositEthTx(5).value === 5n);
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
