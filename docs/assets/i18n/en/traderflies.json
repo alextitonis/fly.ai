@@ -1983,7 +1983,8 @@
       "free": "free",
       "opensIn": "opens in {t}",
       "liveFor": "minting now · {t} left",
-      "live": "minting now"
+      "live": "minting now",
+      "bidRow": "Bid {usd} · ends in {h} h"
     }
   },
   "profile": {

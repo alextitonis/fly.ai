@@ -687,7 +687,11 @@
       "proofRaw": "Ham veri",
       "proofNone": "Son iki gün için imzalı kayıt yok.",
       "nftSell": "{name} en iyi teklifine sat",
-      "nftSellNote": "OpenSea'deki en iyi teklife hemen satılır, ne öderse."
+      "nftSellNote": "OpenSea'deki en iyi teklife hemen satılır, ne öderse.",
+      "nftBuy": "En fazla ${usd} ise satın al",
+      "nftBuyNote": "OpenSea'deki en ucuz ilan, cüzdanın nakdiyle alınır. Sineğin onu tutar ve iyi bir teklif gelince satar.",
+      "nftBid": "{hours} saat için ${usd} teklif",
+      "nftBidNote": "OpenSea'de koleksiyon teklifi. Nakit bunun için WETH'e çevrilir; o zamana kadar satan olmazsa geri döner."
     },
     "chats": "Sohbetler",
     "chatsAria": "Sinek sohbetlerin",

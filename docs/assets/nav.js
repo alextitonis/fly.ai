@@ -704,7 +704,7 @@
     if (!chatJs) {
       chatJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flychat.js?v=20261215b", NAV_SRC).href : "/assets/flychat.js?v=20261215b";
+        tag.src = NAV_SRC ? new URL("flychat.js?v=20261218n", NAV_SRC).href : "/assets/flychat.js?v=20261218n";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);

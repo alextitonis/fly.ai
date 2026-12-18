@@ -687,7 +687,11 @@
       "proofRaw": "原始数据",
       "proofNone": "最近两天没有已签名的记录。",
       "nftSell": "以最高出价出售 {name}",
-      "nftSellNote": "立即按 OpenSea 上的最高出价成交，无论价格多少。"
+      "nftSellNote": "立即按 OpenSea 上的最高出价成交，无论价格多少。",
+      "nftBuy": "如果价格不超过 ${usd} 就买入",
+      "nftBuyNote": "用钱包现金买下 OpenSea 上最便宜的挂单。你的苍蝇会持有它，并在有好出价时卖出。",
+      "nftBid": "出价 ${usd}，有效 {hours} 小时",
+      "nftBidNote": "在 OpenSea 上对整个系列出价。现金会换成 WETH；到期无人卖出就会换回现金。"
     },
     "chats": "聊天",
     "chatsAria": "你的苍蝇聊天",

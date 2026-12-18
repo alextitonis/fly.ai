@@ -1983,7 +1983,8 @@
       "free": "miễn phí",
       "opensIn": "mở sau {t}",
       "liveFor": "đang mint · còn {t}",
-      "live": "đang mint"
+      "live": "đang mint",
+      "bidRow": "Trả giá {usd} · kết thúc sau {h} giờ"
     }
   },
   "profile": {

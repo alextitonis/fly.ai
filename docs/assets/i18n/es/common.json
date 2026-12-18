@@ -687,7 +687,11 @@
       "proofRaw": "Datos en bruto",
       "proofNone": "No hay registro firmado de los últimos dos días.",
       "nftSell": "Vender {name} a su mejor oferta",
-      "nftSellNote": "Se vende al instante a la mejor oferta en OpenSea, pague lo que pague."
+      "nftSellNote": "Se vende al instante a la mejor oferta en OpenSea, pague lo que pague.",
+      "nftBuy": "Comprarlo si cuesta como mucho ${usd}",
+      "nftBuyNote": "El anuncio más barato en OpenSea, pagado con el efectivo de la billetera. Tu mosca lo guarda y lo vende con una buena oferta.",
+      "nftBid": "Ofertar ${usd} durante {hours} h",
+      "nftBidNote": "Una oferta de colección en OpenSea. El efectivo pasa a WETH; si nadie vende antes, vuelve."
     },
     "chats": "Chats",
     "chatsAria": "Tus chats con moscas",

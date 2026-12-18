@@ -687,7 +687,11 @@
       "proofCheck": "Check it yourself",
       "proofReport": "ERC-8547 report",
       "proofRaw": "Raw data",
-      "proofNone": "No signed log for the last two days."
+      "proofNone": "No signed log for the last two days.",
+      "nftBuy": "Buy it if it costs at most ${usd}",
+      "nftBuyNote": "The cheapest listing on OpenSea, paid from the wallet's cash. Your fly holds it and sells it into a good offer.",
+      "nftBid": "Bid ${usd} for {hours} h",
+      "nftBidNote": "A collection offer on OpenSea. The cash becomes WETH for it; if no one sells by then, it comes back."
     },
     "act": {
       "buy": "Bought {sym} · {usd}",

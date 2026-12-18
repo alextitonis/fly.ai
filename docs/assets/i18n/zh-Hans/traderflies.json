@@ -1981,7 +1981,8 @@
       "free": "免费",
       "opensIn": "{t} 后开启",
       "liveFor": "正在铸造 · 剩余 {t}",
-      "live": "正在铸造"
+      "live": "正在铸造",
+      "bidRow": "出价 {usd} · {h} 小时后结束"
     }
   },
   "profile": {

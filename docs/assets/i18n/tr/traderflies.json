@@ -1983,7 +1983,8 @@
       "free": "ücretsiz",
       "opensIn": "{t} sonra açılıyor",
       "liveFor": "şimdi mintleniyor · {t} kaldı",
-      "live": "şimdi mintleniyor"
+      "live": "şimdi mintleniyor",
+      "bidRow": "Teklif {usd} · {h} saat sonra biter"
     }
   },
   "profile": {

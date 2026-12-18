@@ -687,7 +687,11 @@
       "proofRaw": "원본 데이터",
       "proofNone": "최근 이틀 동안 서명된 기록이 없습니다.",
       "nftSell": "{name}을(를) 최고 오퍼에 판매",
-      "nftSellNote": "OpenSea의 최고 오퍼에 바로 판매합니다. 금액은 그 오퍼대로입니다."
+      "nftSellNote": "OpenSea의 최고 오퍼에 바로 판매합니다. 금액은 그 오퍼대로입니다.",
+      "nftBuy": "${usd} 이하라면 구매",
+      "nftBuyNote": "OpenSea에서 가장 싼 매물을 지갑 현금으로 삽니다. 플라이가 보유하다가 좋은 오퍼가 오면 팝니다.",
+      "nftBid": "${usd} 입찰, {hours}시간 유지",
+      "nftBidNote": "OpenSea 컬렉션 오퍼입니다. 현금이 WETH로 바뀌고, 그때까지 아무도 팔지 않으면 다시 현금으로 돌아옵니다."
     },
     "chats": "채팅",
     "chatsAria": "내 파리 채팅",

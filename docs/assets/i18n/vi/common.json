@@ -687,7 +687,11 @@
       "proofCheck": "Tự kiểm tra",
       "proofReport": "Báo cáo ERC-8547",
       "proofRaw": "Dữ liệu thô",
-      "proofNone": "Không có nhật ký đã ký trong hai ngày qua."
+      "proofNone": "Không có nhật ký đã ký trong hai ngày qua.",
+      "nftBuy": "Mua nếu giá tối đa ${usd}",
+      "nftBuyNote": "Mua tin đăng rẻ nhất trên OpenSea bằng tiền mặt của ví. Con ruồi của bạn giữ nó và bán khi có giá tốt.",
+      "nftBid": "Trả giá ${usd} trong {hours} giờ",
+      "nftBidNote": "Một lệnh trả giá cho cả bộ sưu tập trên OpenSea. Tiền mặt được đổi sang WETH; nếu không ai bán trước hạn, tiền sẽ quay về."
     },
     "chats": "Trò chuyện",
     "chatsAria": "Các cuộc trò chuyện với ruồi của bạn",

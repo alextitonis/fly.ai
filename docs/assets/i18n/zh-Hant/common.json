@@ -687,7 +687,11 @@
       "proofRaw": "原始資料",
       "proofNone": "最近兩天沒有已簽名的紀錄。",
       "nftSell": "以最高出價出售 {name}",
-      "nftSellNote": "立即按 OpenSea 上的最高出價成交，無論價格多少。"
+      "nftSellNote": "立即按 OpenSea 上的最高出價成交，無論價格多少。",
+      "nftBuy": "如果價格不超過 ${usd} 就買入",
+      "nftBuyNote": "用錢包現金買下 OpenSea 上最便宜的掛單。你的蒼蠅會持有它，並在有好出價時賣出。",
+      "nftBid": "出價 ${usd}，有效 {hours} 小時",
+      "nftBidNote": "在 OpenSea 上對整個系列出價。現金會換成 WETH；到期無人賣出就會換回現金。"
     },
     "chats": "聊天",
     "chatsAria": "你的蒼蠅聊天",

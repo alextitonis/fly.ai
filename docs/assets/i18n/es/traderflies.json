@@ -1983,7 +1983,8 @@
       "free": "gratis",
       "opensIn": "abre en {t}",
       "liveFor": "minteando ahora · quedan {t}",
-      "live": "minteando ahora"
+      "live": "minteando ahora",
+      "bidRow": "Oferta {usd} · termina en {h} h"
     }
   },
   "profile": {

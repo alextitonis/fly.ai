@@ -1981,7 +1981,8 @@
       "free": "무료",
       "opensIn": "{t} 후 오픈",
       "liveFor": "민팅 중 · {t} 남음",
-      "live": "민팅 중"
+      "live": "민팅 중",
+      "bidRow": "입찰 {usd} · {h}시간 후 종료"
     }
   },
   "profile": {

@@ -389,6 +389,10 @@
         await api(`/api/vaults/${w}/move`, { usd: c.usd, to_chain: c.to_chain, chain: c.chain });
       } else if (c.kind === "nft_sell") {           // one of its minted NFTs into its best offer (vmint.py)
         await api(walletPath(fly, w, "nft"), { slug: c.slug, token_id: c.token_id || "" });
+      } else if (c.kind === "nft_buy") {            // a listed NFT bought, at most max_usd (vmint.ask, 2026-12-18)
+        await api(walletPath(fly, w, "nft"), { action: "buy", slug: c.slug, token_id: c.token_id || "", max_usd: c.max_usd });
+      } else if (c.kind === "nft_bid") {            // a collection offer, live c.hours (vmint.ask, 2026-12-18)
+        await api(walletPath(fly, w, "nft"), { action: "bid", slug: c.slug, usd: c.usd, hours: c.hours });
       } else if (c.kind === "watch") {
         const now = (await readView(fly).catch(() => null)) || view;   // the latest settings: add to them, not to an old copy
         const base = now.settings || settingsNow();
@@ -542,7 +546,8 @@
   }
   function cardView(m) {
     if (m.card.kind === "proof") return proofView(m.card);
-    const c = m.card, money = c.kind === "withdraw" || c.kind === "move", busy = S.doing === m.id;
+    const c = m.card, money = c.kind === "withdraw" || c.kind === "move" || c.kind === "nft_buy" || c.kind === "nft_bid",
+      busy = S.doing === m.id;
     const net = (x) => NETS[x] || x;
     return el("div", { class: `fcm-card${money ? " money" : ""}` },
       c.kind === "settings" ? [el("b", null, c.summary), el("ul", null, diff(c.before, c.after).map((l) => el("li", null, l)))] : null,
@@ -550,7 +555,9 @@
       c.kind === "move" ? el("b", null, t("cardText.move", { usd: c.usd, from: net(c.chain), to: net(c.to_chain) })) : null,
       c.kind === "watch" ? [el("b", null, t("cardText.watch")), el("span", { class: "fcm-token" }, c.token), el("small", null, t("cardText.watchNote"))] : null,
       c.kind === "nft_sell" ? [el("b", null, t("cardText.nftSell", { name: c.name || c.slug })), el("span", { class: "fcm-token" }, c.token_id ? `${c.slug} #${c.token_id}` : c.slug), el("small", null, t("cardText.nftSellNote"))] : null,
-      money ? el("small", null, t("cardText.moneyNote")) : null,
+      c.kind === "nft_buy" ? [el("b", null, t("cardText.nftBuy", { usd: c.max_usd })), el("span", { class: "fcm-token" }, c.token_id ? `${c.slug} #${c.token_id}` : c.slug), el("small", null, t("cardText.nftBuyNote"))] : null,
+      c.kind === "nft_bid" ? [el("b", null, t("cardText.nftBid", { usd: c.usd, hours: c.hours })), el("span", { class: "fcm-token" }, c.slug), el("small", null, t("cardText.nftBidNote"))] : null,
+      money && c.kind !== "nft_buy" && c.kind !== "nft_bid" ? el("small", null, t("cardText.moneyNote")) : null,
       m.status === "pending"
         ? el("div", { class: "fcm-actions" },
             el("button", { type: "button", class: "fcm-yes", disabled: busy || !S.view, onclick: () => void answer(m, true) }, busy ? "…" : t("approve")),
