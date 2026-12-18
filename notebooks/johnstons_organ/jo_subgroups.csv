@@ -1,0 +1,9 @@
+subgroup,n_types,n_cells_L,n_cells_R,n_cells_total,labelled_types
+JO-A,5,18,32,50,JO-A;JO-A1;JO-A2;JO-A3;JO-A4
+JO-B,8,59,29,88,JO-B;JO-B1_a;JO-B1_b;JO-B1_c;JO-B2;JO-B3;JO-B4_a;JO-B4_b
+JO-C,4,46,22,68,JO-CA1;JO-CA2;JO-CL;JO-CM
+JO-D,2,8,0,8,JO-DA;JO-DP
+JO-E,10,157,110,267,JO-ED1;JO-ED2_a;JO-ED2_b;JO-ED2_c;JO-EV1;JO-EV2;JO-EV3;JO-EV4;JO-EV5;JO-EV6
+JO-F,3,42,36,78,JO-FD1;JO-FD2;JO-FV
+JO-mz,1,11,0,11,JO-mz
+JO-unclear,1,7,95,102,JO-unclear
