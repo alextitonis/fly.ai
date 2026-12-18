@@ -39,7 +39,7 @@
     buyConfirm: "Burn {flyai} $FLYAI (sent to 0x…dEaD) for {n} chat messages? The messages never expire.",
     buyWallet: "Confirm the burn in your wallet…", buyWaiting: "Waiting for the chain…", buyDone: "+{n} messages",
     needHold: "Put money in this fly's wallet or hold 200k $FLYAI to chat.", cantLoad: "Couldn't load the chat",
-    quickAsk: "{what}? Here's what changes:", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
+    quickAsk: "{what}? Here's what changes:", watchFull: "Your watch list is full ({n} tokens) — remove one first.", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
     deskPending: "Sent to the Fly Desk for its rug checks…",
     q: { earn: "Only lending", letItFly: "Let it fly", safe: "Play safe", stocks: "Stocks", pause: "Pause", resume: "Resume", careful: "More careful", bolder: "Bolder", fastSwing: "Fast swing", grid: "Grid trading", proof: "My proof" },
     cardText: { withdraw: "Withdraw {pct}% on {chain}", move: "Move ${usd} from {from} to {to}", watch: "Always watch this token",
@@ -396,7 +396,10 @@
       } else if (c.kind === "watch") {
         const now = (await readView(fly).catch(() => null)) || view;   // the latest settings: add to them, not to an old copy
         const base = now.settings || settingsNow();
-        const watch = [...new Set([...((base && base.watch) || []), c.token])].slice(0, WATCH_MAX);
+        const have = ((base && base.watch) || []).map((x) => String(x).toLowerCase());
+        if (!have.includes(String(c.token).toLowerCase()) && have.length >= WATCH_MAX)
+          throw new Error(t("watchFull", { n: WATCH_MAX }));   // full: say so, don't approve a watch that never happens (flypet addWatch)
+        const watch = [...new Set([...have, String(c.token).toLowerCase()])].slice(0, WATCH_MAX);
         await api(walletPath(fly, w, "settings"), { settings: { ...base, watch }, chain: "robinhood" });
         await api(`/api/flychat/${fly}/watch`, { token: c.token, card: m.id }).catch(() => {});
       }
