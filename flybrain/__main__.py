@@ -41,9 +41,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "build":
         try:
             from .build import build as build_brain
+            build_brain(args.data)
         except ImportError as e:
             raise SystemExit(f"building needs pandas and pyarrow ({e}): pip install \"flybrain[build]\"")
-        build_brain(args.data)
     else:
         from .brain import cuda_available
         print(f"flybrain {__version__}")
