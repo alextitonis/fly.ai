@@ -97,6 +97,9 @@ for (const r of [0, 0.2, 0.5, 0.8, 1]) {
 }
 assert.equal(paceTarget(1790, 1790, 1, 0, 1800), 1800);
 assert.equal(paceTarget(5, 5, 0, 0, 1800), 0);
+// a resize can leave the fly past the edge: staying put still lands inside the screen
+assert.equal(paceTarget(1900, 1900, 0.5, 0, 1800), 1800);
+assert.equal(paceTarget(-40, -40, 0.5, 0, 1800), 0);
 
 // the share card's picture
 assert.equal(dayMood(10, 100), "moon");
