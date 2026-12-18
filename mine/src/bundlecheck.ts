@@ -133,9 +133,15 @@ export const resolutionList = (rs: Resolution[]) => [...rs].map((r) => ({ day: S
   .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0));
 /** keccak256(utf8(R)), R = the resolutions as a JSON array of {day, wallet, as}, keys in that order, no whitespace. */
 export const resolutionsHash = (rs: Resolution[]) => hex(keccak_256(utf8(JSON.stringify(resolutionList(rs)))));
-/** Exactly a signed resolution list: 1..64 entries, each an earlier day, a lowercase wallet, adopt|disown; sorted; unique. */
+/** A real calendar day as YYYY-MM-DD: 2026-02-31 and 2026-99-99 match the shape but name no day. */
+const isDay = (day: unknown): day is string => {
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const t = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === day;
+};
+/** Exactly a signed resolution list: 1..64 entries, each a real earlier day, a lowercase wallet, adopt|disown; sorted; unique. */
 export const isResolutionList = (rs: unknown, day: string): rs is Resolution[] => Array.isArray(rs) && rs.length > 0 && rs.length <= 64
-  && rs.every((r: any) => r && Object.keys(r).sort().join() === "as,day,wallet" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) && r.day < day
+  && rs.every((r: any) => r && Object.keys(r).sort().join() === "as,day,wallet" && isDay(r.day) && r.day < day
     && typeof r.wallet === "string" && ADDR.test(r.wallet) && (r.as === "adopt" || r.as === "disown"))
   // in signing order already (key order doesn't matter: the hash is over resolutionList, which fixes it)
   && JSON.stringify(rs.map((r: any) => [r.day, r.wallet])) === JSON.stringify(resolutionList(rs as Resolution[]).map((r) => [r.day, r.wallet]))
