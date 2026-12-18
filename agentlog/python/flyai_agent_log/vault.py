@@ -66,6 +66,8 @@ def _unhex(h: str) -> bytes:
 # ---- ABI words ----
 
 def _uint(v, bits: int = 256) -> bytes:
+    if isinstance(v, (bool, float)):
+        raise ValueError(f"not an integer for uint{bits}: {v!r}")
     n = int(v)
     if n < 0 or n >= 1 << bits:
         raise ValueError(f"out of range for uint{bits}: {v}")
@@ -209,6 +211,7 @@ def cancel_digest(owner, index, key, deadline, next_key, chain_id=CHAIN_ID, vaul
 # ---- calls to send from your wallet: {"to", "data", "value"} ----
 
 def _tx(data: str, value: int = 0, to: str = VAULT) -> dict:
+    _uint(value)
     return {"to": to, "data": data, "value": int(value)}
 
 
