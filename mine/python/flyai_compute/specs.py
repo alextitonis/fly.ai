@@ -3,19 +3,33 @@
 Uploads (WebAssembly modules, replay data) are given as paths or bytes here; ``Fleet`` uploads them for you.
 """
 
+import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 PathOrBytes = Union[str, bytes]
 
 
+def _target(target: Optional[Sequence[float]]) -> Optional[List[float]]:
+    if target is None:
+        return None
+    if isinstance(target, (str, bytes)):
+        raise ValueError("target must be a sequence of finite numbers")
+    values = list(target)
+    if not values or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+        raise ValueError("target must be a non-empty sequence of finite numbers")
+    return values
+
+
 def sphere(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """-(sum of squared distances to target): a smoke test, best is 0."""
-    return {"builtin": "sphere", **({"target": list(target)} if target is not None else {})}
+    checked = _target(target)
+    return {"builtin": "sphere", **({"target": checked} if checked is not None else {})}
 
 
 def rastrigin(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """The Rastrigin function (many local optima), negated: best is 0 at the target."""
-    return {"builtin": "rastrigin", **({"target": list(target)} if target is not None else {})}
+    checked = _target(target)
+    return {"builtin": "rastrigin", **({"target": checked} if checked is not None else {})}
 
 
 def wasm(path_or_bytes: PathOrBytes) -> Dict[str, Any]:
@@ -43,7 +57,16 @@ def replay(data: PathOrBytes, rule: Dict[str, Any], keys: List[Dict[str, Any]], 
 
 def mlp(layers: Sequence[int], activation: str = "relu", loss: str = "xent") -> Dict[str, Any]:
     """The built-in MLP: layers [inputs, hidden..., outputs], ReLU (or tanh), cross-entropy (labels) or mse (floats)."""
-    return {"mlp": {"layers": list(layers), "activation": activation, "loss": loss}}
+    if isinstance(layers, (str, bytes)):
+        raise ValueError("layers must be a sequence of positive integers")
+    sizes = list(layers)
+    if len(sizes) < 2 or any(isinstance(n, bool) or not isinstance(n, int) or n <= 0 for n in sizes):
+        raise ValueError("layers must name at least an input and an output size, each a positive integer")
+    if activation not in ("relu", "tanh"):
+        raise ValueError("activation must be 'relu' or 'tanh'")
+    if loss not in ("xent", "mse"):
+        raise ValueError("loss must be 'xent' or 'mse'")
+    return {"mlp": {"layers": sizes, "activation": activation, "loss": loss}}
 
 
 def wasm_model(path_or_bytes: PathOrBytes, params: int) -> Dict[str, Any]:
