@@ -76,3 +76,20 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_blank_data_path_is_the_default_not_the_cwd(tmp_path, monkeypatch):
+    monkeypatch.setattr(data_mod, "DATA", tmp_path)
+    (tmp_path / "brain.npz").write_bytes(b"x")
+    monkeypatch.setattr(data_mod, "FILES", {"brain.npz": "unused"})
+    assert data_mod.has_data("  ")
+    assert data_mod.ensure_data("") == tmp_path
+
+
+def test_blank_data_arg_is_the_default_not_the_cwd():
+    from flybrain.__main__ import _data_arg
+
+    from flybrain.data import DATA
+
+    assert _data_arg("  ") == DATA
+    assert _data_arg("somewhere") == Path("somewhere")
