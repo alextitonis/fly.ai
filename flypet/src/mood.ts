@@ -152,7 +152,9 @@ const moveKey = (r: { kind?: string; usd?: number | null; at: number; tx?: strin
 export function moneyMoves(last: number | null, lastKeys: string[] | undefined,
     log: { at: number; type: string; kind?: string; usd?: number | null; tx?: string | null }[], notify: boolean):
     { last: number; lastKeys: string[]; reactions: Reaction[] } {
-  const moves = log.filter((r) => r.type === "move" && (MONEY_KINDS as readonly string[]).includes(String(r.kind)));
+  // a row whose timestamp did not parse (NaN) must not enter the watermark: Math.max with NaN is NaN,
+  // and every later move compares false against a NaN `last`, so no money move would ever be told again
+  const moves = log.filter((r) => r.type === "move" && Number.isFinite(r.at) && (MONEY_KINDS as readonly string[]).includes(String(r.kind)));
   const newest = Math.max(last ?? 0, ...moves.map((r) => r.at));
   const keysAt = (at: number) => moves.filter((r) => r.at === at).map(moveKey);
   if (last == null) return { last: newest, lastKeys: keysAt(newest), reactions: [] };
