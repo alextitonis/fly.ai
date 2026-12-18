@@ -170,3 +170,13 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+@pytest.mark.parametrize("bad", [2.0, float("nan"), float("inf")])
+def test_export_web_refuses_weights_it_cannot_encode(tmp_path, bad):
+    src_dir = tmp_path / "brain_bad"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(np.array([[0.0, bad], [0.5, 0.0]], dtype=np.float32))
+    _write_custom_brain(src_dir, W)
+    with pytest.raises(ValueError, match="web export encodes"):
+        export_web(tmp_path / "web_bad", data=src_dir)
