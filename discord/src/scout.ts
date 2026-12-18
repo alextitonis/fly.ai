@@ -50,6 +50,7 @@ async function run(): Promise<void> {
 /** On while the desk feed is (DESK_RESEARCH_TOKEN); SCOUT_POLL_MS=0 turns the scout alone off. */
 export function startScout(pollMs = Number(process.env.SCOUT_POLL_MS ?? 20 * 60_000)): void {
   if (!deskFeedOn() || !(pollMs > 0)) return;
+  pollMs = Math.min(pollMs, 2_147_483_647);   // setInterval overflows past 2^31-1 and fires every 1 ms
   let busy = false;
   const tick = () => {
     if (busy) return;
