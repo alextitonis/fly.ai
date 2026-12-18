@@ -25,8 +25,9 @@ export const token: Command = {
         { name: "Total supply", value: whole(s.total), inline: true },
         { name: "Circulating", value: whole(s.circulating), inline: true },
         { name: "Burned 🔥", value: `${whole(s.burned)} (${pctBurned.toFixed(1)}%)`, inline: true },
-        { name: "Locked for good", value: s.excluded.map((x) => `${x.label}: ${whole(x.balance)}`).join("\n") },
       );
+      // SUPPLY_EXCLUDE can empty the list; Discord rejects an embed field with an empty value
+      if (s.excluded.length) e.addFields({ name: "Locked for good", value: s.excluded.map((x) => `${x.label}: ${whole(x.balance)}`).join("\n") });
     }
     e.addFields(
       { name: "Liquidity", value: "Uniswap V4, locked permanently by Pons" },
