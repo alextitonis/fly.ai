@@ -102,16 +102,25 @@ class Fly:
     device: str = "auto"
     dt: float | None = None
 
+    @staticmethod
+    def _check_settings(settings: dict) -> None:
+        unknown = set(settings) - set(DEFAULT)
+        if unknown:
+            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
+        # spread, threat and rate_tau are divisors (bearing/spread, size/threat, dt/rate_tau):
+        # zero crashes mid-game, and a negative spread silently swaps the eyes
+        for name in ("spread", "threat", "rate_tau"):
+            if name in settings and not (math.isfinite(settings[name]) and settings[name] > 0):
+                raise ValueError(f"setting {name} must be a positive finite number, got {settings[name]!r}")
+
     def __post_init__(self):
+        self._check_settings(self.settings)
         if self.brain is None:
             from flybrain import FlyBrain
             kw = {"device": self.device, "batch": self.flies}
             if self.dt:
                 kw["dt"] = self.dt
             self.brain = FlyBrain(**kw)
-        unknown = set(self.settings) - set(DEFAULT)
-        if unknown:
-            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
         self.p = {**DEFAULT, **self.settings}
         b = self.brain
         self.see = {ch: {s: b.cells(t, s) for s in "LR"} for ch, t in SEE.items()}
@@ -132,9 +141,7 @@ class Fly:
         self.last = Decision()
 
     def configure(self, **settings) -> None:
-        unknown = set(settings) - set(DEFAULT)
-        if unknown:
-            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
+        self._check_settings(settings)
         self.p.update(settings)
 
     def inputs(self, things) -> list:
