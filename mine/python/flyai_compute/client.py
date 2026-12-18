@@ -168,6 +168,8 @@ class Fleet:
         """Greedy completions for each prompt (a string, or {"system", "prompt"}), `batch` prompts a job.
         Two miners agree when `share` of their texts match to `prefix` of their characters (different GPUs can pick
         another word late in a text). Returns the Order; .texts() when done."""
+        if isinstance(batch, bool) or not isinstance(batch, int) or batch < 1:
+            raise ValueError("batch: prompts per job, at least 1")
         inputs = [self.upload(json.dumps(list(prompts[i:i + batch])).encode()) for i in range(0, len(prompts), batch)]
         spec = {"kind": "complete", "model": model, "inputs": inputs, "max_tokens": max_tokens, "compare": {"prefix": prefix, "share": share},
                 "timeout_s": timeout_s, "redundancy": redundancy}
