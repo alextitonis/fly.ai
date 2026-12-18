@@ -266,7 +266,8 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
     if (!got || logs.length + got.length > MAX_LOGS) { v.holdersSkipped = "too busy to read"; return; }
     logs.unshift(...got);
     // the token's mint (a transfer from 0x0) in this window means the history is whole
-    if (got.some((l) => addr(l.topics[1]!) === ZERO) || from === 0) { complete = true; break; }
+    // (a crafted token can emit the Transfer topic0 with no indexed topics: not a mint, and addr() on it would throw)
+    if (got.some((l) => l.topics.length >= 3 && addr(l.topics[1]!) === ZERO) || from === 0) { complete = true; break; }
     // no pool before this window's start: nothing older matters for a token this young
     // (Robinhood only: there a launch mints with its pool. Elsewhere a token is often far older than its newest pool, so
     // only its mint makes the history whole: 12-14, EURC's new Arbitrum pool read as "2 holders")
