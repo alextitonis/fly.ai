@@ -73,7 +73,8 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     n, nnz = W.shape[0], int(W.nnz)
 
     mag = np.abs(W.data).astype(np.float64)
-    mag = np.abs(W.data).astype(np.float64)
+    if mag.size and (not np.isfinite(mag).all() or mag.max() > 1.0):
+        raise ValueError("web export encodes weights with |w| <= 1; got a non-finite weight or |w| > 1")
     if mag.size == 0:
         ln_min = 0.0
         q = np.zeros(0, dtype=np.uint8)
