@@ -6,7 +6,7 @@ import sys
 
 from Crypto.Hash import keccak
 
-from flyai_agent_log.vault import (LEN, TOKENS, cancel_digest, digits, key_context, key_hash, new_phrase, phrase_key,
+from flyai_agent_log.vault import (LEN, TOKENS, cancel_digest, deposit_tx, digits, key_context, key_hash, new_phrase, phrase_key,
                                    phrase_valid, seed_of, setup_tx, sign, verify_key_hash, withdraw_digest, withdraw_tx)
 
 failed = 0
@@ -61,5 +61,19 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+# exact ABI words: a malformed amount or index is refused, never encoded as a different word
+for bad in ("", "0x10", "1_0", "+12", True, 1.5, -1, None):
+    try:
+        deposit_tx(TOKENS["ETH"], bad)
+        check(f"deposit amount {bad!r} is refused, not encoded", False)
+    except ValueError:
+        check(f"deposit amount {bad!r} is refused, not encoded", True)
+check("a decimal string amount still encodes", deposit_tx(TOKENS["ETH"], "12")["data"] == deposit_tx(TOKENS["ETH"], 12)["data"])
+try:
+    key_context(w["owner"], 1.5, w["chainId"], w["vault"])
+    check("a float key index is refused, not truncated", False)
+except ValueError:
+    check("a float key index is refused, not truncated", True)
+
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
