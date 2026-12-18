@@ -143,6 +143,16 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
         assert stat.S_IMODE(f.stat().st_mode) == 0o600 and len(f.read_text().split()) == 24
 
 
+def test_read_trades_accepts_a_utf8_bom():
+    # A trades file saved by a Windows editor starts with a BOM. The JS CLI reads it (trim drops the
+    # BOM); the Python CLI raised JSONDecodeError ("Unexpected UTF-8 BOM") on the same file.
+    from flyai_agent_log.__main__ import read_trades
+    line = trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x")
+    assert read_trades("\ufeff" + json.dumps([line])) == [line]
+    assert read_trades("\ufeff" + json.dumps(line) + "\n") == [line]
+    assert read_trades(json.dumps([line])) == [line]
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
@@ -152,4 +162,5 @@ if __name__ == "__main__":
     test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
+    test_read_trades_accepts_a_utf8_bom()
     print("all ok")
