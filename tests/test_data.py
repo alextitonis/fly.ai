@@ -76,3 +76,17 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_download_blank_url_is_a_runtime_error_not_a_value_error(tmp_path, monkeypatch):
+    # A blank FLYBRAIN_DATA_URL reaches urlopen as "/brain.npz", which raises
+    # ValueError, not OSError; ensure_data only turns RuntimeError into its
+    # "build it instead" guidance, so download must wrap it the same way.
+    _, _, target = _setup(tmp_path, monkeypatch, b"a local build")
+    try:
+        data_mod.download(target, url="", force=True)
+    except RuntimeError as e:
+        assert "could not download brain.npz" in str(e)
+    else:
+        raise AssertionError("download with a blank url did not raise")
+    assert (target / "brain.npz").read_bytes() == b"a local build"
