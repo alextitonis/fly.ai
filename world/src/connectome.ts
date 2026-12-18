@@ -59,6 +59,7 @@ export interface ConnectomeWeights {
 }
 
 export function parseWeights(buf: ArrayBuffer): ConnectomeWeights {
+  if (buf.byteLength < 20) throw new Error(`truncated FLYW file: ${buf.byteLength} bytes, header alone is 20`);
   const view = new DataView(buf);
   magic(view, "FLYW");
   const n = view.getUint32(8, true);
@@ -69,6 +70,9 @@ export function parseWeights(buf: ArrayBuffer): ConnectomeWeights {
   const varint = (): number => {
     let x = 0, shift = 0, b = 0;
     do {
+      // A truncated download must fail here, not read past the end as 0 and
+      // wire a brain with invented synapses.
+      if (at >= bytes.length) throw new Error("truncated FLYW file: varint runs past the end");
       b = bytes[at++];
       x += (b & 0x7f) * 2 ** shift;
       shift += 7;
@@ -85,6 +89,8 @@ export function parseWeights(buf: ArrayBuffer): ConnectomeWeights {
       rowIdx[e] = row;
     }
   }
+  if (colPtr[n] !== nnz) throw new Error(`corrupt FLYW file: columns hold ${colPtr[n]} synapses, header says ${nnz}`);
+  if (at + nnz > bytes.length) throw new Error("truncated FLYW file: weight codes run past the end");
   const code = bytes.slice(at, at + nnz);
   const lut = new Float32Array(256);
   for (let q = 0; q < 128; q++) {
