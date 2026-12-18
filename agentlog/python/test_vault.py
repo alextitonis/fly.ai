@@ -55,6 +55,23 @@ check("setup_tx calldata", s["data"] == cd["setup"] and s["to"] == w["vault"])
 wt = withdraw_tx([TOKENS["FLYAI"], TOKENS["ETH"]], [5, 7], w["owner"], 99, [of(f"s{j}") for j in range(LEN)], of("next"), w["vault"])
 check("withdraw_tx calldata", wt["data"] == cd["withdraw"])
 
+def refuses(name, fn):
+    try:
+        fn()
+    except ValueError:
+        check(name, True)
+    else:
+        check(name, False, "no ValueError")
+
+
+sig = [of(f"s{j}") for j in range(LEN)]
+refuses("withdraw_tx refuses tokens without matching amounts",
+        lambda: withdraw_tx([TOKENS["FLYAI"], TOKENS["ETH"]], [5], w["owner"], 99, sig, of("next"), w["vault"]))
+refuses("withdraw_digest refuses tokens without matching amounts",
+        lambda: withdraw_digest(w["owner"], 0, of("key"), [TOKENS["FLYAI"]], [5, 7], w["owner"], 99, of("next")))
+refuses("withdraw_tx refuses a signature that is not 67 hashes",
+        lambda: withdraw_tx([TOKENS["FLYAI"]], [5], w["owner"], 99, sig[:-1], of("next"), w["vault"]))
+
 p = new_phrase()
 check("new_phrase makes 24 valid words", len(p.split()) == 24 and phrase_valid(p))
 words = p.split()
