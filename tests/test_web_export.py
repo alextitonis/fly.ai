@@ -1,5 +1,6 @@
 import json
 import numpy as np
+import pytest
 from scipy import sparse
 
 from flybrain.web import export_web
