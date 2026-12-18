@@ -179,7 +179,7 @@ def test_wilson_edges_and_arrays():
     with pytest.raises(ValueError):
         wilson(1, 4, z=0)
     with pytest.raises(ValueError):
-        wilson(1, 4, z=float("inf"))
+        wilson(5, 10, z=np.inf)
 
 
 def test_settled_rule():
