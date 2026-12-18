@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
+  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, depositTx, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -55,6 +55,20 @@ check("vault CLI refuses --amount 1.2.3", (await runVault(["deposit", "--token",
 check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FLYAI", "--amount", "."])) === 2);
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
+
+// exact ABI words: a malformed amount, index or deadline is refused, never encoded as a different word
+for (const bad of ["", "0x10", true, 1.5, "1e3", null, -1]) {
+  let refused = false;
+  try { depositTx(TOKENS.ETH, bad); } catch { refused = true; }
+  check(`deposit amount ${JSON.stringify(bad)} is refused, not encoded`, refused);
+}
+check("a decimal string amount still encodes", depositTx(TOKENS.ETH, "12").data === depositTx(TOKENS.ETH, 12n).data);
+check("a big decimal string amount still encodes", depositTx(TOKENS.ETH, "9007199254740993").data === depositTx(TOKENS.ETH, 9007199254740993n).data);
+{
+  let refused = false;
+  try { keyContext(w.owner, "0x10", opts); } catch { refused = true; }
+  check("a hex key index is refused, not read as 16", refused);
+}
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

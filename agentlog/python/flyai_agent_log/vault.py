@@ -20,6 +20,7 @@ This module never sees your wallet's private key.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import struct
 import urllib.request
@@ -65,11 +66,25 @@ def _unhex(h: str) -> bytes:
 
 # ---- ABI words ----
 
-def _uint(v, bits: int = 256) -> bytes:
-    n = int(v)
+def _exact_int(v, bits: int = 256) -> int:
+    # Exact words only: int(1.5) truncates to 1, int(True) is 1 and int("1_0")
+    # is 10, so a bare int(v) would silently encode a malformed amount, index
+    # or deadline.  Decimal strings only, as the JS twin reads them.
+    if isinstance(v, bool):
+        raise ValueError(f"not an exact uint{bits}: {v}")
+    if isinstance(v, int):
+        n = v
+    elif isinstance(v, str) and re.fullmatch(r"(0|[1-9][0-9]*)", v.strip(), re.ASCII):
+        n = int(v.strip())
+    else:
+        raise ValueError(f"not an exact uint{bits}: {v}")
     if n < 0 or n >= 1 << bits:
         raise ValueError(f"out of range for uint{bits}: {v}")
-    return n.to_bytes(32, "big")
+    return n
+
+
+def _uint(v, bits: int = 256) -> bytes:
+    return _exact_int(v, bits).to_bytes(32, "big")
 
 
 def _address(a: str) -> bytes:

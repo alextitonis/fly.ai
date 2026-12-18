@@ -52,9 +52,19 @@ const k = (b) => keccak_256(b);
 
 // ---- ABI words (all the vault needs: static words and arrays of them) ----
 const MAX = (1n << 256n) - 1n;
-function uint(v, bits = 256) {
-  const n = BigInt(v);
+function exactUint(v, bits = 256) {
+  // Exact words only: BigInt("") is 0n, BigInt("0x10") is 16n and BigInt(true) is 1n,
+  // so a bare BigInt(v) would silently encode a malformed amount, index or deadline.
+  let n;
+  if (typeof v === "bigint") n = v;
+  else if (typeof v === "number" && Number.isSafeInteger(v)) n = BigInt(v);
+  else if (typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v.trim())) n = BigInt(v.trim());
+  else throw new Error(`not an exact uint${bits}: ${v}`);
   if (n < 0n || n > (bits === 256 ? MAX : (1n << BigInt(bits)) - 1n)) throw new Error(`out of range for uint${bits}: ${v}`);
+  return n;
+}
+function uint(v, bits = 256) {
+  const n = exactUint(v, bits);
   return unhex(n.toString(16).padStart(64, "0"));
 }
 function address(a) {
