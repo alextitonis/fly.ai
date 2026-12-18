@@ -26,7 +26,7 @@ from . import SERVER, ApiError, Client, agent_file_entry, check_log, fetch_log, 
 
 def read_trades(text: str) -> list[str]:
     """A JSON array (trade objects or lines) or JSON lines."""
-    t = text.strip()
+    t = text.lstrip("\ufeff").strip()   # a BOM (a Windows editor's UTF-8) is not JSON; the JS CLI's trim() drops it too
     if not t:
         items = []
     elif t.startswith("["):
