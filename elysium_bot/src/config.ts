@@ -26,7 +26,7 @@ export const KNOWN: Record<number, { whype?: Address; name: string }> = {
 
 export function loadConfig() {
   const rpc = str("RPC_URL", TESTNET_RPC);
-  return {
+  const cfg = {
     rpc,
     privateKey: str("PRIVATE_KEY") as `0x${string}` | "",
     /** WHYPE (wrapped HYPE). Empty = the known one for this chain; v4 pools paired with native HYPE work without it. */
@@ -70,6 +70,21 @@ export function loadConfig() {
     lookbackBlocks: num("LOOKBACK_BLOCKS", 3000),
     maxLogRange: num("MAX_LOG_RANGE", 5000),
   };
+  // Exit settings outside their range do not mean what they read as: a negative
+  // TRAIL_PCT sells the moment the trail arms, STOP_PCT over 100 never stops,
+  // TP_X at or below 0 takes profit on any value, and a negative TP_PART takes
+  // it on none. Refuse them at load instead of trading on them.
+  const range = (k: string, v: number, ok: boolean, want: string) => {
+    if (!ok) throw new Error(`${k} must be ${want}, got ${v}`);
+  };
+  range("TP_X", cfg.tpX, cfg.tpX > 0, "positive");
+  range("TP_PART", cfg.tpPart, cfg.tpPart > 0, "positive (1 or more sells the whole bag)");
+  range("TRAIL_PCT", cfg.trailPct, cfg.trailPct >= 0 && cfg.trailPct <= 100, "between 0 and 100");
+  range("TRAIL_ARM_X", cfg.trailArmX, cfg.trailArmX > 0, "positive");
+  range("STOP_PCT", cfg.stopPct, cfg.stopPct >= 0 && cfg.stopPct <= 100, "between 0 and 100");
+  range("MAX_HOLD_MIN", cfg.maxHoldMin, cfg.maxHoldMin > 0, "positive");
+  range("STALE_MIN", cfg.staleMin, cfg.staleMin >= 0, "0 (off) or positive");
+  return cfg;
 }
 
 export type Config = ReturnType<typeof loadConfig>;
