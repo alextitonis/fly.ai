@@ -22,8 +22,9 @@ export function exactTarget(text: string): Target | null {
   if (slug) return { kind: "nft", value: slug[1]! };
   const item = /(?<![a-z0-9-])opensea\.io\/(?:[a-z-]+\/)?(?:item|assets)\/([a-z_]+)\/(0x[0-9a-fA-F]{40})(?![0-9a-fA-F])/i.exec(t);
   if (item) return { kind: "nft", value: `${item[1]!.toLowerCase()}:${item[2]}` };
-  // whole hosts only: somedex.com/swap is not the X account @swap, fake-opensea.io not OpenSea (from #395)
-  const x = /(?:https?:\/\/)?(?:www\.)?(?<![a-z0-9-])(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
+  // whole hosts only: somedex.com/swap is not the X account @swap, foo.x.com/bar is a site on a
+  // subdomain of x.com (not @bar; www/mobile/m are X itself), fake-opensea.io not OpenSea (from #395)
+  const x = /(?:https?:\/\/)?(?<![a-z0-9.-])(?:(?:www|mobile|m)\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\b/i.exec(t);
   // x.com/i/status/..., /home, /search are pages, not the accounts @i, @home (from #479)
   if (x && !/^(i|home|search|explore|notifications|messages|settings|compose|login|signup|share|intent|hashtag|lists|bookmarks|communities|jobs|premium|about|tos|privacy)$/i.test(x[1]!))
     return { kind: "x", value: x[1]! };
