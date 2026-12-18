@@ -32,6 +32,9 @@ export const swatOver = (now: number, until: number) => now >= until;
 export const hopDelay = (now: number, until: number) => 450 + 600 * ((until - now) / SWAT_MS);
 /** game over: the best score kept, how it reacts and what it says — the two games differ only in their lines */
 export function gameEnd(score: number, best: number, recordLine: Key, scoreLine: Key): { best: number; record: boolean; mood: "moon" | "happy"; line: Key; vars: Record<string, number> } {
+  // a best read back corrupt (NaN) must not stick: Math.max(NaN, score) is NaN, so no later score could ever beat it
+  const clean = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
+  score = clean(score); best = clean(best);
   const record = score > best;
   return {
     best: Math.max(best, score),
