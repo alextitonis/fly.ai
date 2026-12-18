@@ -183,14 +183,17 @@ const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 /** ERC-8547 report uncitedEntries: entries that cite no transaction hash (field 7 isn't one), so step 4 never checks
  *  them; they rest on the agent's word alone (a refusal, an off-chain action). */
 export const uncitedEntries = (trades: string[]) => trades.filter((l) => !EVM_HASH.test(l.split("|")[6] ?? "") || lineChain(l).outside).length;
-/** ERC-8547 entry chain: the first field after the kind of the form eip155:<id> (else the registry chain, null here); a
- *  CAIP-2 id of another namespace (solana:…) puts the entry outside step 4. */
+/** ERC-8547 entry chain: the chain field alone — field 9 of a 10-field fly line, field 3 of a 7-field vector
+ *  entry (else the registry chain, null here); a CAIP-2 id of another namespace (solana:…) there puts the entry
+ *  outside step 4. Other fields (a fly line's tag, say) never name the chain: a tag reading "note:rebalance" or
+ *  "eip155:999" must not move a cited transaction outside step 4 or onto another chain. */
 export function lineChain(line: string): { chainId: number | null; outside: boolean } {
-  for (const f of line.split("|").slice(2)) {
-    const m = /^eip155:(\d{1,12})$/.exec(f);
-    if (m) return { chainId: Number(m[1]), outside: false };
-    if (/^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/.test(f) && !f.startsWith("eip155:")) return { chainId: null, outside: true };
-  }
+  const f = line.split("|");
+  const field = f.length === 10 ? f[8] : f.length === 7 ? f[2] : undefined;
+  if (field === undefined) return { chainId: null, outside: false };
+  const m = /^eip155:(\d{1,12})$/.exec(field);
+  if (m) return { chainId: Number(m[1]), outside: false };
+  if (/^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/.test(field) && !field.startsWith("eip155:")) return { chainId: null, outside: true };
   return { chainId: null, outside: false };
 }
 /** ERC-8547: an entry's time (its first field) must lie in the log's UTC day. */
