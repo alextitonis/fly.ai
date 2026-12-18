@@ -76,6 +76,34 @@ def test_play_settings_do_not_leak_into_the_next_game():
     assert seen == {"threshold": 6.0, "target": 1.0}             # defaults, not Tuned's tuning
 
 
+def test_divisor_settings_must_be_positive():
+    # spread, threat and rate_tau divide a bearing, a size and dt: zero used to be
+    # accepted here and crash mid-game, and a negative spread swapped the eyes.
+    # No brain needed.
+    class FakeBrain:
+        dt, batch, n = 0.02, 1, 10
+
+        def cells(self, types, side=None):
+            return np.array([0])
+
+        def reset(self, seed=None):
+            pass
+
+        def step(self, eye_drive=None, inject=()):
+            return np.empty(0, np.int64)
+
+    for name in ("spread", "threat", "rate_tau"):
+        for bad in (0, -0.35, float("nan"), float("inf")):
+            with pytest.raises(ValueError, match=name):
+                Fly(brain=FakeBrain(), settings={name: bad})
+    fly = Fly(brain=FakeBrain())
+    with pytest.raises(ValueError, match="spread"):
+        fly.configure(spread=0)
+    assert fly.p["spread"] == 0.35   # a refused configure leaves the old setting in place
+    fly.configure(spread=0.5, threat=0.3, rate_tau=0.08)
+    assert (fly.p["spread"], fly.p["threat"], fly.p["rate_tau"]) == (0.5, 0.3, 0.08)
+
+
 def test_tap_rests():
     tap = Tap(0.1)
     assert tap(True, 0.02) and not tap(True, 0.02)
