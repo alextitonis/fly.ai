@@ -14,7 +14,7 @@
 // Common: --server <url> (default https://flyai-mine.fly.dev)
 // Quantum Vault: `flyai-agent-log vault <command>` (see vault-cli.js)
 import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
-import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, signDay, tamper, tradeLine, verifyDay } from "./index.js";
+import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, idNum, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "vault") {
@@ -36,7 +36,7 @@ const loadKey = () => {
 };
 const client = () => new Client(opt.server ?? SERVER);
 const walletsOpt = () => ({ wallets: typeof opt.wallets === "string" ? opt.wallets.split(",").map((w) => w.trim()).filter(Boolean) : [] });
-const agentId = () => { const n = Number(need("agent")); if (!Number.isInteger(n) || n < 0) die("--agent is the ERC-8004 agent id"); return n; };
+const agentId = () => { try { return idNum(need("agent")); } catch { die("--agent is the ERC-8004 agent id"); } };
 
 /** A JSON array (trade objects or lines) or JSON lines. */
 function readTrades(text) {
@@ -67,7 +67,7 @@ const commands = {
   async send() { out(await client().submitDay(agentId(), signFrom())); },
   async status() { out(opt.day ? await client().day(agentId(), opt.day) : await client().agent(agentId())); },
   async check() {
-    const q = opt.fly !== undefined ? { fly: Number(need("fly")) } : { agent: agentId() };
+    const q = opt.fly !== undefined ? { fly: (() => { try { return idNum(need("fly")); } catch { die("--fly is the fly number"); } })() } : { agent: agentId() };
     let log = await fetchLog({ ...q, day: need("day"), server: opt.server ?? SERVER });
     if (opt.tamper) { log = tamper(log, opt.tamper === true ? "trade" : opt.tamper); console.error(`checking a tampered copy (${opt.tamper === true ? "trade" : opt.tamper})`); }
     const r = await checkLog(log);

@@ -62,5 +62,16 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// agent ids read exactly, as Python's int() reads them: Number() alone would rebind a day to another agent
+check("a decimal string agent id reads exactly", dayMessage("615", v.day, 1, v.root) === dayMessage(615, v.day, 1, v.root));
+for (const bad of ["", "0x10", "1e3", null, -1, 1.5, "9007199254740993"]) {
+  let refused = false;
+  try { dayMessage(bad, v.day, 1, v.root); } catch { refused = true; }
+  check(`agent id ${JSON.stringify(bad)} is refused, not rebound`, refused);
+}
+let refusedSign = false;
+try { signDay({ agentId: "0x10", day: v.day, lines, secretKey: k.secretKey }); } catch { refusedSign = true; }
+check("signing for a malformed agent id is refused", refusedSign);
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
