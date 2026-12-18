@@ -196,6 +196,8 @@ _CANCEL = _k(b"QuantumVault.cancelRecovery")
 
 
 def withdraw_digest(owner, index, key, tokens, amounts, to, deadline, next_key, chain_id=CHAIN_ID, vault=VAULT) -> str:
+    if len(tokens) != len(amounts):
+        raise ValueError("tokens and amounts: same length")
     return _hex(_k(_WITHDRAW + _uint(chain_id) + _address(vault) + _address(owner) + _uint(index, 64) + _b32(key)
                    + _k(b"".join(_address(t) for t in tokens)) + _k(b"".join(_uint(a) for a in amounts))
                    + _address(to) + _uint(deadline, 64) + _b32(next_key)))
@@ -231,6 +233,10 @@ def deposit_eth_tx(amount: int, vault: str = VAULT) -> dict:
 
 
 def withdraw_tx(tokens, amounts, to, deadline, sig, next_key, vault: str = VAULT) -> dict:
+    if len(tokens) != len(amounts):
+        raise ValueError("tokens and amounts: same length")
+    if len(sig) != LEN:
+        raise ValueError("a signature is 67 hashes")
     return _tx(_call("withdraw(address[],uint256[],address,uint64,bytes32[],bytes32)", [
         ("dyn", _array([_address(t) for t in tokens])), ("dyn", _array([_uint(a) for a in amounts])), _address(to),
         _uint(deadline, 64), ("dyn", _array([_b32(s) for s in sig])), _b32(next_key)]), 0, vault)
@@ -247,6 +253,8 @@ def finish_recovery_tx(vault: str = VAULT) -> dict:
 
 def cancel_recovery_tx(owner, deadline, sig, next_key, vault: str = VAULT) -> dict:
     """Anyone may send this one (only the signature counts)."""
+    if len(sig) != LEN:
+        raise ValueError("a signature is 67 hashes")
     return _tx(_call("cancelRecovery(address,uint64,bytes32[],bytes32)", [
         _address(owner), _uint(deadline, 64), ("dyn", _array([_b32(s) for s in sig])), _b32(next_key)]), 0, vault)
 
