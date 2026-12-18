@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -101,8 +101,29 @@ test("create saves the order key file readable only by its owner", async () => {
     writeFileSync(join(cwd, "spec.json"), JSON.stringify({ kind: "wasm", program: "x", count: 1 }));
     // a leftover file from an earlier order with the same prefix, world-readable
     writeFileSync(join(cwd, "order-order123.json"), "{}", { mode: 0o644 });
+    const leftoverIno = statSync(join(cwd, "order-order123.json")).ino;
     const r = await run(["create", "--wallet", "0x0000000000000000000000000000000000000001", "--spec", "spec.json"], cwd, server);
     assert.equal(r.code, 0, r.stderr);
+    // a fresh inode proves the secret was not written into the 0644 leftover
+    // before tightening; it was created owner-only from the first write
+    assert.notEqual(statSync(join(cwd, "order-order123.json")).ino, leftoverIno);
+    assert.equal(statSync(join(cwd, "order-order123.json")).mode & 0o777, 0o600);
+    assert.match(readFileSync(join(cwd, "order-order123.json"), "utf8"), /secret-key/);
+  });
+});
+
+test("create does not follow a pre-planted symlink at the key file path", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-create-link-"));
+    writeFileSync(join(cwd, "spec.json"), JSON.stringify({ kind: "wasm", program: "x", count: 1 }));
+    writeFileSync(join(cwd, "victim.txt"), "untouched", { mode: 0o644 });
+    const victimMode = statSync(join(cwd, "victim.txt")).mode & 0o777;
+    symlinkSync(join(cwd, "victim.txt"), join(cwd, "order-order123.json"));
+    const r = await run(["create", "--wallet", "0x0000000000000000000000000000000000000001", "--spec", "spec.json"], cwd, server);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(readFileSync(join(cwd, "victim.txt"), "utf8"), "untouched");
+    assert.equal(statSync(join(cwd, "victim.txt")).mode & 0o777, victimMode);
+    assert.equal(lstatSync(join(cwd, "order-order123.json")).isSymbolicLink(), false);
     assert.equal(statSync(join(cwd, "order-order123.json")).mode & 0o777, 0o600);
     assert.match(readFileSync(join(cwd, "order-order123.json"), "utf8"), /secret-key/);
   });
