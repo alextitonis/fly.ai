@@ -155,7 +155,7 @@ def wilson(k, n, z: float = 1.96) -> tuple:
     k and n may be numbers or arrays (broadcast together). n = 0 gives (NaN, NaN). The bounds are clipped
     to [0, 1], so k = 0 gives lo = 0 and k = n gives hi = 1 exactly.
     """
-    if not np.isfinite(z) or z <= 0:
+    if not 0 < z < np.inf:
         raise ValueError(f"z must be positive and finite, not {z}")
     k = np.asarray(k, dtype=float)
     n = np.asarray(n, dtype=float)
