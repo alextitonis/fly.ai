@@ -132,7 +132,8 @@ export function dayMood(today: number, value: number): Mood {
 /** where to pace to: a short way either side of the spot the fly was put down, never across the screen */
 export function paceTarget(home: number, x: number, random: number, min: number, max: number): number {
   const to = home - PACE_PX + random * 2 * PACE_PX;
-  return Math.abs(to - x) < 12 ? x : Math.min(max, Math.max(min, to));
+  // the stay-put answer is clamped too: after a resize x itself can sit past the edge
+  return Math.min(max, Math.max(min, Math.abs(to - x) < 12 ? x : to));
 }
 
 /** whole days since the fly moved in */
