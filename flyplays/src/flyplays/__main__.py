@@ -20,8 +20,18 @@ import sys
 def seeds(text: str) -> list[int]:
     out = []
     for part in str(text).split(","):
-        a, _, b = part.partition("-")
-        out += list(range(int(a), int(b or a) + 1))
+        part = part.strip()
+        a, sep, b = part.partition("-")
+        try:
+            lo = int(a)
+            hi = int(b) if sep else lo
+        except ValueError:
+            raise ValueError(f"invalid seed {part!r}: use a seed or a range like 1-10") from None
+        if hi < lo:
+            raise ValueError(f"seed range {part!r} runs backwards: use a range like 1-10")
+        out += list(range(lo, hi + 1))
+    if not out:
+        raise ValueError(f"invalid seed {text!r}: use a seed or a range like 1-10")
     return out
 
 
@@ -57,8 +67,8 @@ def common(ap):
 def run(game_factory, a, game_dt=None) -> None:
     from .fly import Fly
     from .runner import play
+    seed_list = seeds(a.seed)          # refuse a bad seed list before loading the brain
     fly = Fly(flies=a.flies, device=a.device, dt=a.dt or game_dt)
-    seed_list = seeds(a.seed)
     for sd in seed_list:
         clip = a.clip.replace("{seed}", str(sd)) if a.clip else None
         if clip and len(seed_list) > 1 and "{seed}" not in a.clip:   # several seeds, one name: one clip each, not overwritten (#568)
