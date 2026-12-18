@@ -6,7 +6,7 @@ import sys
 
 from Crypto.Hash import keccak
 
-from flyai_agent_log.vault import (LEN, TOKENS, cancel_digest, digits, key_context, key_hash, new_phrase, phrase_key,
+from flyai_agent_log.vault import (LEN, TOKENS, Vault, cancel_digest, digits, key_context, key_hash, new_phrase, phrase_key,
                                    phrase_valid, seed_of, setup_tx, sign, verify_key_hash, withdraw_digest, withdraw_tx)
 
 failed = 0
@@ -61,5 +61,15 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+# an expired deadline is refused before signing, not signed into a call that can only revert
+_v = Vault()
+_v.now = lambda: 1800000000
+try:
+    _v._deadline(1700000000)
+    check("an expired deadline is refused", False)
+except ValueError:
+    check("an expired deadline is refused", True)
+check("a future deadline is kept", _v._deadline(1800000001) == 1800000001)
+
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
