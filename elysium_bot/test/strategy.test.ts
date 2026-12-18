@@ -63,3 +63,19 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
 });
+
+test("config refuses exit settings that would sell at once or never", () => {
+  const saved = { ...process.env };
+  try {
+    for (const [k, v] of [["TRAIL_PCT", "-25"], ["STOP_PCT", "140"], ["TP_X", "0"], ["TP_PART", "-0.5"], ["TRAIL_ARM_X", "0"], ["MAX_HOLD_MIN", "0"], ["STALE_MIN", "-1"]] as const) {
+      process.env[k] = v;
+      assert.throws(() => loadConfig(), new RegExp(k), `${k}=${v}`);
+      delete process.env[k];
+    }
+    process.env.TP_PART = "1"; // a whole-bag take profit stays allowed
+    assert.equal(loadConfig().tpPart, 1);
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
+});
