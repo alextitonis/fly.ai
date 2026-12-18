@@ -93,8 +93,11 @@ async function load(more = false) {
 const reload = () => { next = null; history.replaceState(null, "", `${location.pathname}${query().toString() ? "?" + query() : ""}${location.hash}`); load(false); };
 
 // ---- days ----
-let nextDay = null, daysLoaded = false;
+let nextDay = null, daysLoaded = false, daysLoading = false;
 async function loadDays(more = false) {
+  // a second tab click / Load-more while a load is in flight must not fetch and append the same page twice
+  if (daysLoading) return;
+  daysLoading = true;
   try {
     const r = await fetch(`${API}/api/validate/explorer/days${more && nextDay ? `?before=${nextDay}` : ""}`);
     if (!r.ok) throw new Error(String(r.status));
@@ -120,6 +123,8 @@ async function loadDays(more = false) {
     daysLoaded = true;
   } catch {
     if (!more) $("ex-dayrows").replaceChildren(el("tr", {}, el("td", { colspan: 5, class: "ex-muted" }, t("explorer.error"))));
+  } finally {
+    daysLoading = false;
   }
 }
 
