@@ -71,9 +71,17 @@ export function merkleRoot(lines) {
   return hex(level[0]);
 }
 
+/** An agent or fly id as the exact integer it names: a safe-integer number or a decimal string (as Python's int() reads one).
+ * Number() alone would silently rebind a day to another agent: "" -> 0, "0x10" -> 16, "1e3" -> 1000, and any id past 2^53 rounds. */
+export const idNum = (v) => {
+  const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : v;
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) throw new Error(`not an agent id: ${JSON.stringify(v)}`);
+  return n;
+};
+
 /** The exact text that is signed: binds the agent, the registry, the chain, the day, the count and the root. */
 export const dayMessage = (agentId, day, trades, root) =>
-  JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
+  JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: idNum(agentId), day, trades, root });
 
 const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
 
@@ -126,11 +134,11 @@ export const ANCHORS = {
 export const RPC = "https://rpc.mainnet.chain.robinhood.com";
 
 /** The exact text a Trader Fly's key signs for a day. */
-export const flyMessage = (fly, day, trades, root) => JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: Number(fly), day, trades, root });
+export const flyMessage = (fly, day, trades, root) => JSON.stringify({ v: 1, kind: "fly.ai trade log", fly: idNum(fly), day, trades, root });
 
 /** A signed day as fly.ai publishes it: the lines, message, signature, key, validation, proof and Bitcoin stamp. */
 export async function fetchLog({ fly, agent, day, server = SERVER }) {
-  const path = fly != null ? `fly/${Number(fly)}` : `agents/${Number(agent)}`;
+  const path = fly != null ? `fly/${idNum(fly)}` : `agents/${idNum(agent)}`;
   const res = await fetch(`${server.replace(/\/$/, "")}/api/validate/${path}/days/${dayText(day)}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? `HTTP ${res.status}`), { status: res.status });
@@ -175,9 +183,10 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(v3 && rs ? { resolves: hex(keccak_256(utf8(JSON.stringify(rs)))) } : {}) } : {};
   const ver = (v3 ? 3 : v2 ? 2 : 1) + (ident ? 2 : 0);
   const idf = fa != null ? { chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: fa } : {};
-  const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
-    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: log.trades.length, root: log.root })
-    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: log.trades.length, root: log.root });
+  const logId = (() => { try { return idNum(isFly ? log.fly : log.agent); } catch { return null; } })();
+  const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) || logId == null ? null : isFly
+    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: logId, ...idf, day: log.day, ...w, trades: log.trades.length, root: log.root })
+    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: logId, day: log.day, ...w, trades: log.trades.length, root: log.root });
   add("message", log.message === canonical, log.message === canonical
     ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
@@ -255,16 +264,16 @@ export class Client {
     return data;
   }
   /** Register (or, after changing the key in your agent file, refresh) your agent. */
-  register(agentId) { return this.#call("/api/validate/agents", { agent_id: Number(agentId) }); }
+  register(agentId) { return this.#call("/api/validate/agents", { agent_id: idNum(agentId) }); }
   /** Send a signed day (from signDay), once, until the next UTC day ends. Free for 30 days, then a $FLYAI fee per day. */
-  submitDay(agentId, signed) { return this.#call(`/api/validate/agents/${Number(agentId)}/days`, signed); }
+  submitDay(agentId, signed) { return this.#call(`/api/validate/agents/${idNum(agentId)}/days`, signed); }
   /** Proof that an agent signed two different logs for one day (another signed day than the one it sent): proven fraud,
    *  its bond goes to the wallet of `session` (a fly.ai sign-in session token). */
-  evidence(agentId, signed, session) { return this.#call(`/api/validate/agents/${Number(agentId)}/evidence`, signed, session); }
+  evidence(agentId, signed, session) { return this.#call(`/api/validate/agents/${idNum(agentId)}/evidence`, signed, session); }
   /** Pull a signed day (fly or agent) to check it yourself: fly.log({ fly: 615, day: "2026-12-04" }). */
   log(q) { return fetchLog({ ...q, server: this.server }); }
   /** Your agent: key, wallets, bond, marks, fee, recent days and their status. */
-  agent(agentId) { return this.#call(`/api/validate/agents/${Number(agentId)}`); }
+  agent(agentId) { return this.#call(`/api/validate/agents/${idNum(agentId)}`); }
   /** One day: validation status and, once anchored, the proof and the anchor transaction. */
-  day(agentId, day) { return this.#call(`/api/validate/agents/${Number(agentId)}/days/${dayText(day)}`); }
+  day(agentId, day) { return this.#call(`/api/validate/agents/${idNum(agentId)}/days/${dayText(day)}`); }
 }
