@@ -4,6 +4,8 @@ A locally built .npz never matches the pinned release sha256 (zip entries carry
 the build time), so a mismatch must warn, not overwrite.
 """
 import hashlib
+import importlib
+from pathlib import Path
 
 from flybrain import data as data_mod
 
@@ -64,3 +66,13 @@ def test_download_survives_another_download_publishing_first(tmp_path, monkeypat
 
     assert (target / "brain.npz").read_bytes() == good
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
+    monkeypatch.setenv("FLY_DATA", "  ")
+    try:
+        reloaded = importlib.reload(data_mod)
+        assert reloaded.DATA == Path.home() / "fly-data"
+    finally:
+        monkeypatch.delenv("FLY_DATA", raising=False)
+        importlib.reload(data_mod)
