@@ -26,6 +26,19 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_seeds_refuse_a_range_that_would_play_nothing():
+    # "3-1" used to parse to no seeds at all, so the run loaded the brain,
+    # played nothing, and exited as if it had worked. "1-" silently meant
+    # seed 1. No brain needed: seeds() is plain parsing.
+    from flyplays.__main__ import seeds
+
+    assert seeds("1") == [1]
+    assert seeds("1-3, 7") == [1, 2, 3, 7]
+    for bad in ("3-1", "1-", "", "1,,2", "x"):
+        with pytest.raises(ValueError, match="seed"):
+            seeds(bad)
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
