@@ -15,6 +15,17 @@ def test_thing_at_bearings():
     assert abs(Game.thing_at(0, 100, 5).bearing) < 1e-12
 
 
+def test_thing_at_refuses_geometry_with_no_size_or_bearing():
+    # A negative radius made a Thing with a negative size, and a NaN radius
+    # or offset made a NaN size or bearing, which then drove the eyes as if
+    # something real were there. No brain needed.
+    for dx, ahead, radius in ((0, 100, -5), (0, 100, float("nan")), (float("nan"), 100, 5),
+                              (0, float("inf"), 5), (0, 100, float("inf"))):
+        with pytest.raises(ValueError, match="thing_at"):
+            Game.thing_at(dx, ahead, radius)
+    assert Game.thing_at(0, 100, 0).size == 0
+
+
 def test_inputs_go_to_the_side_they_are_on():
     fly = Fly(device="cpu")
     fly.inputs([Thing(bearing=-1.0, kind="target")])
