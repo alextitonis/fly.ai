@@ -14,12 +14,19 @@ export function compact(n: number): string {
   if (!Number.isFinite(n)) return "–";
   const abs = Math.abs(n);
   if (abs < 10_000) return n.toLocaleString("en-US", { maximumFractionDigits: abs < 1 ? 4 : 2 });
-  for (const [size, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
-    if (abs >= size) {
-      const x = n / size;
-      const digits = Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0;
-      return `${x.toLocaleString("en-US", { maximumFractionDigits: digits })}${unit}`;
+  const units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const;
+  for (let i = 0; i < units.length; i++) {
+    const [size, unit] = units[i]!;
+    if (abs < size) continue;
+    const x = n / size;
+    const digits = Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0;
+    const rounded = Math.round(Math.abs(x) * 10 ** digits) / 10 ** digits;
+    // 999,999 is 1.0M, not "1,000K": rounding up to 1000 of a unit promotes to the next
+    if (rounded >= 1000 && i > 0) {
+      const [bigger, biggerUnit] = units[i - 1]!;
+      return `${(n / bigger).toLocaleString("en-US", { maximumFractionDigits: 2 })}${biggerUnit}`;
     }
+    return `${x.toLocaleString("en-US", { maximumFractionDigits: digits })}${unit}`;
   }
   return String(n);
 }
