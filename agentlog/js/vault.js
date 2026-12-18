@@ -53,6 +53,8 @@ const k = (b) => keccak_256(b);
 // ---- ABI words (all the vault needs: static words and arrays of them) ----
 const MAX = (1n << 256n) - 1n;
 function uint(v, bits = 256) {
+  if (typeof v === "boolean" || (typeof v === "string" && v.trim() === ""))
+    throw new Error(`not an integer for uint${bits}: ${v}`);
   const n = BigInt(v);
   if (n < 0n || n > (bits === 256 ? MAX : (1n << BigInt(bits)) - 1n)) throw new Error(`out of range for uint${bits}: ${v}`);
   return unhex(n.toString(16).padStart(64, "0"));
@@ -163,7 +165,11 @@ export function cancelDigest({ owner, index, key, deadline, nextKey, chainId = C
 
 // ---- calls to send from your wallet: { to, data, value } ----
 
-const tx = (data, value = 0n, to = VAULT) => ({ to, data, value: BigInt(value) });
+const tx = (data, value = 0n, to = VAULT) => {
+  if (typeof value === "boolean" || (typeof value === "string" && value.trim() === ""))
+    throw new Error(`not an integer value: ${value}`);
+  return { to, data, value: BigInt(value) };
+};
 /** Register key #0 of `phrase` (once per wallet). */
 export const setupTx = (phrase, owner, { vault = VAULT, chainId = CHAIN_ID } = {}) =>
   tx(call("setup(bytes32)", [b32(phraseKey(phrase, owner, 0, { vault, chainId }))]), 0n, vault);
