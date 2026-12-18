@@ -323,7 +323,13 @@ class Vault:
         return sig
 
     def _deadline(self, deadline):
-        return int(deadline) if deadline is not None else self.now() + DEFAULT_DEADLINE_SECONDS
+        now = self.now()
+        dl = int(deadline) if deadline is not None else now + DEFAULT_DEADLINE_SECONDS
+        # Signing an already-expired deadline burns the one-time key on a call that
+        # can only revert: refuse before any signature is made.
+        if dl <= now:
+            raise ValueError(f"deadline {dl} is not in the future (chain time {now}): refusing to sign an expired call")
+        return dl
 
     def prepare_withdraw(self, phrase: str, owner: str, tokens: list[str], amounts: list[int], to: str | None = None,
                          deadline: int | None = None) -> dict:
