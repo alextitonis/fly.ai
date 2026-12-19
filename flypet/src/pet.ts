@@ -171,7 +171,7 @@ function tick() {
     else {
       const d = targetX - x;
       if (Math.abs(d) <= WALK_PX) { state = "idle"; restUntil = now + 4000 + Math.random() * 15000; play("idle"); }
-      else { x += Math.sign(d) * WALK_PX; place(); }
+      else { x += Math.sign(d) * WALK_PX; place(); dropTrail(now); }
     }
   } else if (state === "sleeping") {
     if (!asleepAt(new Date().getHours())) { state = "idle"; restUntil = now + 1000; play("wave"); say(t("gm", { day: daysTogether(prefs().born, now) + 1 })); }
@@ -347,7 +347,7 @@ function clearCrumb() {
 }
 
 // ---- focus time (2026-11-18): 25 minutes where it sits still beside you; it cheers when the time is up ---------------
-let focusUntil = 0;
+let focusUntil = 0, focusTimer = 0;
 const focusTag = document.getElementById("focus") as HTMLDivElement;
 function focusStart() {
   if (away || game) return;
@@ -357,6 +357,15 @@ function focusStart() {
   if (state === "walking") { state = "idle"; play("idle"); }
   sayCoach(t("f.on"), 4000);
   focusShow();
+  window.clearTimeout(focusTimer);                    // the countdown ticks only while focus time runs (issue #60)
+  focusTimer = window.setTimeout(focusTick, 1000);
+}
+function focusTick() {
+  focusTimer = 0;
+  if (!focusUntil) return;
+  if (Date.now() >= focusUntil) { focusStop(true); return; }
+  focusShow();
+  focusTimer = window.setTimeout(focusTick, 1000);
 }
 function focusShow() {
   focusTag.hidden = !focusUntil || talking;
@@ -367,6 +376,7 @@ function focusShow() {
 function focusStop(done: boolean) {
   if (!focusUntil) return;
   focusUntil = 0;
+  window.clearTimeout(focusTimer); focusTimer = 0;
   focusShow();
   if (!done) { say(t("f.stop"), 2500); return; }
   const key = focusDay(Date.now());
@@ -376,7 +386,6 @@ function focusStop(done: boolean) {
   sayCoach(t("f.done", { n }), 8000);
   notify(t("f.done", { n }));
 }
-setInterval(() => { if (focusUntil) { if (Date.now() >= focusUntil) focusStop(true); else focusShow(); } }, 1000);
 focusTag.addEventListener("click", () => focusStop(false));
 
 // ---- sitting on your windows (2026-11-18, Windows): now and then it flies up onto the title bar of the window in front;
@@ -414,7 +423,7 @@ function comeDown() {
 
 // A transparent window still catches clicks, so it lets them through except over the fly's own pixels. The native side
 // sends the cursor (electron/main.ts).
-let drawHit: ImageData | null = null;
+let drawHit: ImageData | null = null, drawHitAt = 0;
 const probe = document.createElement("canvas");
 probe.width = probe.height = SPRITE;
 function overFly(cx: number, cy: number): boolean {
@@ -422,11 +431,12 @@ function overFly(cx: number, cy: number): boolean {
   const r = fly.getBoundingClientRect();
   const px = Math.floor(cx - r.left), py = Math.floor(cy - r.top);
   if (px < 0 || py < 0 || px >= SPRITE || py >= SPRITE) return false;
+  if (drawHit && Date.now() - drawHitAt >= 500) drawHit = null;   // GIFs move on; the mask follows (checked here, no timer: issue #60)
   if (!drawHit) {
     const c = probe.getContext("2d", { willReadFrequently: true })!;
     c.clearRect(0, 0, SPRITE, SPRITE);
     c.imageSmoothingEnabled = false;
-    try { c.drawImage(fly, 0, 0, SPRITE, SPRITE); drawHit = c.getImageData(0, 0, SPRITE, SPRITE); } catch { return true; }
+    try { c.drawImage(fly, 0, 0, SPRITE, SPRITE); drawHit = c.getImageData(0, 0, SPRITE, SPRITE); drawHitAt = Date.now(); } catch { return true; }
   }
   const sx = look.classList.contains("left") ? SPRITE - 1 - px : px;
   // a few pixels of slack, so thin legs and antennae can be grabbed
@@ -472,22 +482,30 @@ function dress(v: ExpView | null) {
   if (bub?.colors) { bubble.style.setProperty("--bub-bg", bub.colors.bg); bubble.style.setProperty("--bub-ink", bub.colors.ink); }
   look.classList.toggle("set", (v?.me.sets.length ?? 0) > 0);
 }
-/** its trail: a few glyphs left behind it while it walks (CSS only, gone in a second) */
-setInterval(() => {
-  if (!trailItem || away || talking || state !== "walking") return;
+/** its trail: a few glyphs left behind it while it walks (CSS only, gone in a second). Dropped from the
+ * walking tick, which already runs at frame rate then, instead of a timer waking all day (issue #60) */
+let trailAt = 0;
+function dropTrail(now: number) {
+  if (!trailItem || away || talking || state !== "walking" || now - trailAt < 380) return;
+  trailAt = now;
   const e = itemArt(trailItem, 20), toLeft = look.classList.contains("left");
   e.classList.add("trail");
   e.style.left = `${W / 2 + (toLeft ? 40 : -56)}px`;
   e.style.setProperty("--dx", `${toLeft ? 24 : -24}px`);
   document.getElementById("stage")!.append(e);
   setTimeout(() => e.remove(), 1300);
-}, 380);
+}
 
 const placeName = (v: ExpView | null, id: string) => { const p = v?.places.find((x) => x.id === id); return p ? nameOf(p.names) : id; };
 const NOTIFIED = "expBack";
 /** away while a trip runs; back (a gift over its head, one notification) once it ends */
+let tripTimer = 0;
 function syncTrip(v: ExpView | null) {
   const tr = v?.me.trip ?? null, out = !!tr && tr.ends_at > Date.now();
+  // the pill countdown and the moment it's back need a 1 s tick only while a trip runs; a trip starting
+  // or ending reaches here through changed()/the left timeout, which re-arms or stops it (issue #60)
+  window.clearTimeout(tripTimer); tripTimer = 0;
+  if (out && !look.classList.contains("leaving")) tripTimer = window.setTimeout(() => syncTrip(expeditions.view()), 1000);
   if (out && !away) {
     endGame();                                         // it leaves: no round can run while it is away
     away = true;
@@ -538,8 +556,7 @@ const expeditions = setupExpeditions({
   focus: () => focusStart(),
   onSignedOut: () => { closeTalk(); native?.openPanel(); },
 });
-// the countdown on the pill, and the moment it's back
-setInterval(() => { if (expeditions.view()?.me.trip && !look.classList.contains("leaving")) syncTrip(expeditions.view()); }, 1000);
+// (the pill countdown timer lives in syncTrip: it runs only while a trip does)
 const talk = setupTalk(talkBox, { onClose: () => closeTalk(), onSignedOut: () => { closeTalk(); native?.openPanel(); },
   coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), coachVoice: () => coach.voice(),
   coachCanRate: () => coach.canRate(), coachRate: (good: boolean, why?: string) => coach.rate(good, why), exp: expeditions });
@@ -615,7 +632,6 @@ async function start() {
   // the clock, so waking it four times a second instead of thirty looks identical and costs a fraction.
   // wake() is there so a release can start a fall at once instead of waiting for the next idle tick.
   wake();
-  setInterval(() => { drawHit = null; }, 500);        // GIFs move on; the mask follows
   setTimeout(() => { void pollFlies(); void pollPrice(); }, 2000);
   // always asks to sign in, then for the fly (2026-11-13): the pet's window opens until both are done
   if (!signedIn() || prefs().fly == null) setTimeout(() => native?.openPanel(), 1500);
