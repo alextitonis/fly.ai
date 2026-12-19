@@ -2,7 +2,7 @@
 // ../vault-vectors.json): one-time keys, signatures, digests and keyContext exactly as QuantumVault computes them.
 import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
-import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -66,5 +66,16 @@ writeFileSync(phrasePath, p + "\n", { mode: 0o600 });
 check("vault CLI phrase refuses to replace without --force", (await runVault(["phrase", "--phrase-file", phrasePath])) === 2 && readFileSync(phrasePath, "utf8") === p + "\n");
 check("vault CLI phrase --force swaps in a valid new phrase", (await runVault(["phrase", "--phrase-file", phrasePath, "--force"])) === 0 && phraseValid(readFileSync(phrasePath, "utf8")) && readFileSync(phrasePath, "utf8") !== p + "\n");
 check("vault CLI phrase --force leaves no temp file and keeps mode 600", readdirSync(phraseDir).length === 1 && (statSync(phrasePath).mode & 0o777) === 0o600);
+// failure after the temp file exists (the target is a directory, so the rename fails):
+// the run refuses, the target is untouched and no temp file is left behind
+const dirTarget = join(phraseDir, "a-directory");
+mkdirSync(dirTarget);
+check("vault CLI phrase --force onto a directory fails cleanly", (await runVault(["phrase", "--phrase-file", dirTarget, "--force"])) === 2 && statSync(dirTarget).isDirectory() && readdirSync(phraseDir).every((n) => !n.endsWith(".tmp")));
+// a symlinked phrase file is replaced itself, not written through: the link target keeps the old phrase
+const linkTarget = join(phraseDir, "linked-phrase.txt");
+writeFileSync(linkTarget, p + "\n", { mode: 0o600 });
+const linkPath = join(phraseDir, "phrase-link.txt");
+symlinkSync(linkTarget, linkPath);
+check("vault CLI phrase --force replaces a symlink itself", (await runVault(["phrase", "--phrase-file", linkPath, "--force"])) === 0 && !lstatSync(linkPath).isSymbolicLink() && phraseValid(readFileSync(linkPath, "utf8")) && readFileSync(linkTarget, "utf8") === p + "\n");
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

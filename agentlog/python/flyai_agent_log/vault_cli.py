@@ -150,7 +150,15 @@ def main(argv: list[str]) -> int:
                     fh.write(words + "\n")
                     fh.flush()
                     os.fsync(fh.fileno())
-                os.replace(tmp, f)   # one swap: the file holds the old phrase or the finished new one, never neither
+                os.replace(tmp, f)
+                try:   # best effort: make the rename itself durable where the platform allows a directory fsync
+                    dfd = os.open(os.path.dirname(os.path.abspath(f)), os.O_RDONLY)
+                    try:
+                        os.fsync(dfd)
+                    finally:
+                        os.close(dfd)
+                except OSError:
+                    pass   # one swap: the file holds the old phrase or the finished new one, never neither
             except BaseException:
                 try:
                     os.unlink(tmp)

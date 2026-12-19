@@ -18,6 +18,35 @@
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
 import { closeSync, existsSync, fchmodSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
+import { randomBytes } from "node:crypto";
+import { dirname, join, resolve } from "node:path";
+
+// Write via an exclusively created temp file in the target's directory, fsync, then rename:
+// the target holds the complete old contents or the complete new ones, never a truncated
+// mix. The temp name is random and opened "wx" (like Python's mkstemp), so a pre-planted
+// symlink at a predictable path is never followed and a stale temp is never reused; only a
+// temp this process created is removed on failure. A symlinked target is replaced itself,
+// not written through. The directory fsync after the rename is best effort (some platforms
+// refuse it): the file contents are durable either way, the rename may not survive power loss.
+function writeAtomically(target, text) {
+  const dir = dirname(resolve(target));
+  let tmp = null, fd = null;
+  for (let i = 0; i < 16 && fd === null; i++) {
+    tmp = join(dir, `.vault-${process.pid}-${randomBytes(8).toString("hex")}.tmp`);
+    try { fd = openSync(tmp, "wx", 0o600); } catch (e) { if (e.code !== "EEXIST") throw e; tmp = null; }
+  }
+  if (fd === null) throw new Error(`could not create a temp file next to ${target}`);
+  try {
+    fchmodSync(fd, 0o600);
+    const buf = Buffer.from(text, "utf8");
+    for (let off = 0; off < buf.length;) off += writeSync(fd, buf, off, buf.length - off);
+    fsyncSync(fd);
+  } catch (e) { try { closeSync(fd); } catch {} try { unlinkSync(tmp); } catch {} throw e; }
+  closeSync(fd);
+  try { renameSync(tmp, target); } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
+  try { const dfd = openSync(dir, "r"); try { fsyncSync(dfd); } finally { closeSync(dfd); } } catch {}
+}
+
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
 const json = (v) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2);
@@ -98,12 +127,7 @@ export async function runVault(argv) {
       if (existsSync(f) && !opt.force) die(`${f} exists (--force replaces it: a vault set up with it then needs recovery)`);
       const words = newPhrase();   // make the replacement BEFORE touching the file: a failure here leaves the old phrase in place
       if (!phraseValid(words)) die("the new phrase did not validate; the old file is untouched");
-      const tmp = `${f}.${process.pid}.tmp`;
-      try {
-        const fd = openSync(tmp, "w", 0o600);
-        try { fchmodSync(fd, 0o600); writeSync(fd, words + "\n"); fsyncSync(fd); } finally { closeSync(fd); }
-        renameSync(tmp, f);   // one swap: the file holds the old phrase or the finished new one, never neither
-      } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
+      writeAtomically(f, words + "\n");   // one swap: the file holds the old phrase or the finished new one, never neither
       console.error(`24 words saved to ${f}. Keep a copy offline: with your wallet they are the only way to take tokens out.`);
       console.error("The same words work on the fly.ai vault page (Use a phrase I have).");
     },

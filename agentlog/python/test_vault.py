@@ -78,6 +78,15 @@ with tempfile.TemporaryDirectory() as folder:
         vault_cli.new_phrase = real_new
         check("phrase --force swaps in a valid new phrase", vault_cli.main(["phrase", "--phrase-file", target, "--force"]) == 0 and phrase_valid(open(target, encoding="utf-8").read()))
         check("phrase --force leaves no temp file and keeps mode 600", os.listdir(folder) == ["vault-phrase.txt"] and (os.stat(target).st_mode & 0o777) == 0o600)
+        dir_target = os.path.join(folder, "a-directory")
+        os.mkdir(dir_target)
+        check("phrase --force onto a directory fails cleanly", vault_cli.main(["phrase", "--phrase-file", dir_target, "--force"]) == 2 and os.path.isdir(dir_target) and not [n for n in os.listdir(folder) if n.endswith(".tmp")])
+        link_target = os.path.join(folder, "linked-phrase.txt")
+        with open(link_target, "w", encoding="utf-8") as fh:
+            fh.write(p + "\n")
+        link_path = os.path.join(folder, "phrase-link.txt")
+        os.symlink(link_target, link_path)
+        check("phrase --force replaces a symlink itself", vault_cli.main(["phrase", "--phrase-file", link_path, "--force"]) == 0 and not os.path.islink(link_path) and phrase_valid(open(link_path, encoding="utf-8").read()) and open(link_target, encoding="utf-8").read() == p + "\n")
     finally:
         vault_cli.Vault, vault_cli.new_phrase = real_vault, real_new
 print(f"{failed} FAILED" if failed else "all ok")
