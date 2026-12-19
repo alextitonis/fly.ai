@@ -233,3 +233,12 @@ def test_read_returns_one_sighting_then_none():
     assert seen.t > PERIOD
     # BIT_S is the public rate the lamp and the reader share.
     assert abs(BIT_S - 0.2) < 1e-12
+
+
+def test_zero_track_capacity_tracks_nothing():
+    cam = ForwardCamera(96, 72)
+    reader = BlinkReader(cam, max_tracks=0)
+    frame = np.full((cam.height, cam.width, 3), 40, dtype=np.uint8)
+    paint_lamp(frame, 48.0, 36.0, 6.0)
+    assert reader.observe(frame, 0.0) == []
+    assert reader.tracks == []
