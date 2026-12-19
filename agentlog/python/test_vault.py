@@ -61,5 +61,48 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+# the CLI: an explicit --phrase-file wins over FLYAI_VAULT_PHRASE, and a mistyped env phrase is refused
+import tempfile
+
+from flyai_agent_log import vault_cli
+
+_seen = {}
+
+
+class _FakeVault:
+    def __init__(self, **kwargs):
+        pass
+
+    def phrase_matches(self, phrase, owner):
+        _seen["phrase"] = phrase
+        return True
+
+
+_real_vault = vault_cli.Vault
+vault_cli.Vault = _FakeVault
+_env_phrase = new_phrase()
+_file_phrase = new_phrase()
+while _file_phrase == _env_phrase:
+    _file_phrase = new_phrase()
+_owner = "0x" + "aa" * 20
+try:
+    with tempfile.TemporaryDirectory() as _d:
+        _f = os.path.join(_d, "phrase.txt")
+        with open(_f, "w", encoding="utf-8") as _fh:
+            _fh.write(_file_phrase + "\n")
+        os.environ["FLYAI_VAULT_PHRASE"] = _env_phrase
+        _rc = vault_cli.main(["check", "--owner", _owner, "--phrase-file", _f])
+        check("CLI: explicit --phrase-file wins over FLYAI_VAULT_PHRASE", _rc == 0 and _seen.get("phrase", "").strip() == _file_phrase)
+        _seen.clear()
+        _rc = vault_cli.main(["check", "--owner", _owner])
+        check("CLI: FLYAI_VAULT_PHRASE is used when no file is named", _rc == 0 and _seen.get("phrase") == _env_phrase)
+        _seen.clear()
+        os.environ["FLYAI_VAULT_PHRASE"] = "not a phrase"
+        _rc = vault_cli.main(["check", "--owner", _owner])
+        check("CLI: a mistyped FLYAI_VAULT_PHRASE is refused", _rc == 2 and "phrase" not in _seen)
+finally:
+    vault_cli.Vault = _real_vault
+    os.environ.pop("FLYAI_VAULT_PHRASE", None)
+
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
