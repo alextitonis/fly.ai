@@ -244,3 +244,13 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_sleeper_refuses_a_config_that_crashes_or_disables_the_gate():
+    # prune_every=0 died with ZeroDivisionError in _sleep_chain (nights % prune_every),
+    # val_share>=1 left an empty train slice, and p_worse>1 could never refuse.
+    for kwargs in ({"prune_every": 0}, {"prune_every": -1}, {"val_share": 1.0},
+                   {"val_share": 1.5}, {"val_share": -0.1}, {"p_worse": 1.5}, {"p_worse": -0.1}):
+        with pytest.raises(ValueError):
+            Sleeper(RidgeHeads(1e-2), **kwargs)
+    Sleeper(RidgeHeads(1e-2), prune_every=1, val_share=0.0, p_worse=1.0)  # boundaries are fine
