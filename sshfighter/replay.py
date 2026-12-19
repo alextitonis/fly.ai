@@ -185,7 +185,7 @@ def replay_folder(folder: str, encoder: dict, cache_key: str, average: bool = Fa
         frames = load(path)
         punches, dodges = press_moments(frames), dodge_moments(frames)
         want = {m[0] for m in punches} | {m[0] for m in dodges}
-        cached = cache / (path.name.split(".")[0] + ".npz")
+        cached = cache / (path.name.removesuffix(".states.jsonl.gz") + ".npz")
         if cached.exists():
             d = np.load(cached)
             traces = {int(t): x for t, x in zip(d["t"], d["X"])}
@@ -200,7 +200,7 @@ def replay_folder(folder: str, encoder: dict, cache_key: str, average: bool = Fa
                                 np.zeros((0, flies, 1), np.float16))
         if average:
             traces = {t: x.mean(0, keepdims=True) for t, x in traces.items()}
-        print(f"  {path.name.split('.')[0]}: {len(frames)} frames, {len(punches)} punches, "
+        print(f"  {path.name.removesuffix('.states.jsonl.gz')}: {len(frames)} frames, {len(punches)} punches, "
               f"{len(dodges)} dodge decisions", flush=True)
         matches.append((frames, punches, dodges, traces))
     return matches
