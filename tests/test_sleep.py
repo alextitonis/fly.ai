@@ -260,6 +260,9 @@ def test_memory_add_never_holds_out_a_trained_row():
     assert held_X is not None and len(held_X) > 0
     assert set(held_X[:, 0]) <= set(ids[300:])          # only untrained rows held out
     assert m.rows("a") + len(held_X) == 400             # every row still stored once
+    # The draw is rescaled over the 100 eligible rows (p = 0.4), so the held
+    # count stays near hold_out of the whole batch (~40), not ~10.
+    assert len(held_X) >= 30
     # Control: nothing trained -> the split is exactly the old one.
     m_old, m_new = Memory(cap=10_000, hold_out=0.1, seed=0), Memory(cap=10_000, hold_out=0.1, seed=0)
     m_old.add(X, ids, "a")

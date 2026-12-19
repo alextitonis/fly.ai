@@ -140,19 +140,33 @@ class Memory:
         held share is only ever used to check for forgetting, so a row the
         current model trained on must never join it, or the forgetting gate
         compares the candidate against an incumbent that has memorised part
-        of its own exam."""
+        of its own exam. The draw over the eligible rows is rescaled so the
+        expected held count stays `hold_out` of the whole batch instead of
+        shrinking with the trained share; the held rows still come from
+        tonight's untrained rows (its newest val slice), so the exam's
+        composition leans recent by construction."""
         X, y = np.asarray(X, float), np.asarray(y, float)
         # A single label for the whole batch must not be read as an iterable of
         # labels: np.asarray("summer", dtype=object) is 0-d, iterating it yields
         # its characters, no row matches any of them, and every row was silently
         # dropped -- the memory stayed empty and rehearsal/gate saw no past.
         contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
-        held = self.rng.random(len(X)) < self.hold_out
+        draws = self.rng.random(len(X))
         if trained is not None:
             trained = np.asarray(trained, bool)
             if trained.shape != (len(X),):
                 raise ValueError(f"trained must have one entry per row ({len(X)}), got shape {trained.shape}")
-            held &= ~trained
+            eligible = ~trained
+            n_eligible = int(eligible.sum())
+            # Rescale: drawing the eligible rows at hold_out * n / n_eligible
+            # keeps the expected held count at hold_out of the whole batch.
+            # Drawing them at plain hold_out would shrink the held store by
+            # the trained share every night (about 4x slower at the default
+            # val_share), leaving the forgetting gate a smaller exam.
+            p = min(1.0, self.hold_out * len(X) / n_eligible) if n_eligible else 0.0
+            held = eligible & (draws < p)
+        else:
+            held = draws < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
             if (m & held).any():
