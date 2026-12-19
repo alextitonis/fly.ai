@@ -103,21 +103,26 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
       const pns = prefix.split(".")[0], ppath = prefix.slice(0, -1);
       if (!(pns in en) || (ppath !== pns && !enKeys.has(ppath))) errors.push(`${relative(REPO, file)}: key prefix "${prefix}" is not in en/${pns}.json`);
     }
-    const keys = new Map(); // key -> true when the literal is a concatenation prefix, not a whole key
-    const add = (k, isPrefix) => keys.set(k, keys.get(k) || isPrefix);
+    const keys = new Map(); // key -> how the literal is used: a whole key, a concatenation prefix, or both
+    const add = (k, isPrefix) => {
+      const use = keys.get(k) ?? { exact: false, prefix: false };
+      if (isPrefix) use.prefix = true; else use.exact = true;
+      keys.set(k, use);
+    };
     for (const m of src.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) add(m[1], false);
     for (const m of src.matchAll(MEMBER_T)) if (m[1].includes(".")) add(m[1], !!m[2]);
     for (const m of src.matchAll(BARE_T)) if (prefix || m[1].includes(".")) add(prefix + m[1], !!m[2]);
     for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
-    for (const [k, isPrefix] of keys) {
+    for (const [k, use] of keys) {
       const ns = k.split(".")[0];
       if (!(ns in en)) continue; // not a translation key (e.g. an object path)
-      if (isPrefix || k.endsWith(".")) { // t("common.xp.b_" + id): some English key must start with it
+      // A literal used both ways is checked both ways: t("desk.launch.next") beside
+      // t("desk.launch.next" + id) must not let the prefix use excuse the unknown whole key.
+      if (use.prefix || k.endsWith(".")) { // t("common.xp.b_" + id): some English key must start with it
         const path = k.endsWith(".") ? k.slice(0, -1) : k;
         if (path !== ns && !enKeys.has(path) && ![...enKeys].some((e) => e.startsWith(k))) errors.push(`${relative(REPO, file)}: key prefix "${k}" is not in en/${ns}.json`);
-        continue;
       }
-      if (!enKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
+      if (use.exact && !k.endsWith(".") && !enKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
     }
   }
 }
