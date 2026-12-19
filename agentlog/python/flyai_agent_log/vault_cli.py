@@ -110,6 +110,9 @@ def main(argv: list[str]) -> int:
 
     def one_time(owner, prepare):
         acct = v.account(owner)
+        # Single-writer assumption: each process reads the whole map, adds its entry and
+        # swaps the file whole, so two processes writing at once would keep only the last
+        # rename. Run one vault CLI process per pending file at a time.
         allp = read_pending()
         kept = allp.get(pkey(owner, acct["index"]))
         n = acct["index"] + 1
@@ -136,7 +139,15 @@ def main(argv: list[str]) -> int:
                 fh.write(json.dumps(allp, indent=2) + "\n")
                 fh.flush()
                 os.fsync(fh.fileno())
-            os.replace(tmp, pending_file)   # swap whole: a crash mid-write must not take the signatures kept earlier with it
+            os.replace(tmp, pending_file)
+            try:   # best effort: make the rename itself durable where the platform allows a directory fsync
+                dfd = os.open(os.path.dirname(os.path.abspath(pending_file)), os.O_RDONLY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            except OSError:
+                pass   # swap whole: a crash mid-write must not take the signatures kept earlier with it
         except BaseException:
             try:
                 os.unlink(tmp)
