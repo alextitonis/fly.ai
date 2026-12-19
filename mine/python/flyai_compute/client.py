@@ -10,8 +10,14 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from . import data as D
 
-SERVER = os.environ.get("FLYAI_SERVER", "https://flyai-mine.fly.dev")
-SITE = os.environ.get("FLYAI_SITE", "https://www.flyaiworld.com")
+
+def _base_url(value: Optional[str], default: str) -> str:
+    """A base URL with surrounding whitespace and trailing slashes removed; blank means unset."""
+    return (value or "").strip().rstrip("/") or default
+
+
+SERVER = _base_url(os.environ.get("FLYAI_SERVER"), "https://flyai-mine.fly.dev")
+SITE = _base_url(os.environ.get("FLYAI_SITE"), "https://www.flyaiworld.com")
 
 
 class ApiError(Exception):
@@ -40,8 +46,8 @@ class Fleet:
     """
 
     def __init__(self, server: str = SERVER, site: str = SITE, admin_token: Optional[str] = None, timeout: float = 60):
-        self.server = server.rstrip("/")
-        self.site = site.rstrip("/")
+        self.server = _base_url(server, SERVER)
+        self.site = _base_url(site, SITE)
         self.admin_token = admin_token or os.environ.get("FLYAI_ADMIN_TOKEN") or None
         self.timeout = timeout
 
