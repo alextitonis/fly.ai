@@ -63,6 +63,7 @@ class Colours:
         for j in np.flatnonzero(ct == "APL"):                    # kc_sparsity.scale_apl
             lo, hi = brain.indptr[j], brain.indptr[j + 1]
             brain.weights[lo:hi][is_kc[brain.indices[lo:hi]]] *= np.float32(APL_GAIN)
+        brain.refresh_csr()
         self.all_kc = self.kc
         self.kc = np.flatnonzero(visual_kc)                      # the cells that learn and are read
         self.where = np.full(brain.n, -1)
