@@ -26,9 +26,15 @@ class Lawnmower(Route):
     loop=True starts over when done, for a standing patrol."""
 
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
+        if not np.isfinite(swath) or swath <= 0:
+            raise ValueError(f"swath must be positive, got {swath}")
+        if not np.isfinite(step) or step <= 0:
+            raise ValueError(f"step must be positive, got {step}")
         pts = []
         lo, hi = min(y0, y1), max(y0, y1)
         ys = np.arange(lo + swath / 2, hi, swath)
+        if len(ys) == 0:      # narrower than half a swath: one row down the middle still covers it
+            ys = np.array([(lo + hi) / 2])
         if len(ys) and ys[-1] + swath / 2 < hi - 1e-9:      # the far-edge strip no row reaches (size not a swath multiple, #379)
             if len(ys) > 1 and (hi - lo - swath) / (len(ys) - 1) <= 1.125 * swath:
                 ys = np.linspace(lo + swath / 2, hi - swath / 2, len(ys))   # a sliver: spread the rows edge to edge (the camera sees 1.25 swath, #389)
@@ -57,7 +63,7 @@ class Lawnmower(Route):
 
     @property
     def progress(self) -> float:
-        return self.laps + self.i / len(self.points)
+        return self.laps + (self.i / len(self.points) if self.points else 1.0)
 
     def remaining_length(self, here: np.ndarray) -> float:
         g = self.goal()
