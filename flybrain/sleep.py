@@ -273,7 +273,10 @@ class Sleeper:
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
-                report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
+                # Keep report["chains"]["all"] for the shared chain when a batch
+                # uses wake()'s default context="all".
+                rep_key = ("expert", c) if c == "all" else c
+                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
         self.memory.add(X, y, ctx)
         self._buf = []
         self.model = self.chains.get("all")
