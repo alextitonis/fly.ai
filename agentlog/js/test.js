@@ -18,6 +18,8 @@ check("message matches the vector", dayMessage(v.agent, v.day, lines.length, v.r
 check("the vector's signature (made by Python) verifies", verifyDay({ day: v.day, trades: lines, root: v.root, message: v.message, signature: v.signature }, v.agent, v.public_key));
 const s = signDay({ agentId: v.agent, day: v.day, lines, secretKey: k.secretKey });
 check("a day signed here verifies", verifyDay(s, v.agent, k.publicKey));
+let threwDay = false; try { signDay({ agentId: v.agent, day: "2026-02-30", lines, secretKey: k.secretKey }); } catch { threwDay = true; }
+check("a day that does not exist is refused, a leap day signs", threwDay && verifyDay(signDay({ agentId: v.agent, day: "2024-02-29", lines, secretKey: k.secretKey }), v.agent, k.publicKey));
 const line10 = tradeLine({ time: 0, symbol: "NVDA", side: "buy", tx: "0x" + "cd".repeat(32), chain: "eip155:4663", token: "0x" + "ab".repeat(20) });
 check("a 10-field line (chain, token) signs and verifies",
   line10.split("|").length === 10 && verifyDay(signDay({ agentId: v.agent, day: v.day, lines: [line10], secretKey: k.secretKey }), v.agent, k.publicKey));

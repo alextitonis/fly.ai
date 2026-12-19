@@ -130,6 +130,18 @@ def test_sign_day_uses_the_utc_day_of_an_aware_datetime():
     assert day(date(2026, 12, 3)) == "2026-12-03"
 
 
+def test_sign_day_refuses_a_day_that_does_not_exist():
+    k = generate_key()
+    lines = [trade_line("2026-12-02T18:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x")]
+    for bad in ["2026-02-30", "2026-13-01", "2026-00-10", "2026-02-29"]:
+        try:
+            sign_day(7, bad, lines, k["secretKey"])
+        except ValueError:
+            continue
+        raise AssertionError(f"sign_day accepted {bad}")
+    assert sign_day(7, "2024-02-29", lines, k["secretKey"])["day"] == "2024-02-29"
+
+
 def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
     if os.name != "posix":
         return
@@ -151,5 +163,6 @@ if __name__ == "__main__":
     test_keygen_force_tightens_an_existing_key_files_permissions()
     test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
+    test_sign_day_refuses_a_day_that_does_not_exist()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")

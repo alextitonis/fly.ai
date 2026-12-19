@@ -75,7 +75,14 @@ export function merkleRoot(lines) {
 export const dayMessage = (agentId, day, trades, root) =>
   JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
 
-const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
+const dayText = (day) => {
+  const d = day instanceof Date ? day.toISOString().slice(0, 10) : String(day);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  const y = m ? Number(m[1]) : 0, mo = m ? Number(m[2]) : 0, dd = m ? Number(m[3]) : 0;
+  const probe = new Date(0); probe.setUTCFullYear(y, mo - 1, dd); probe.setUTCHours(0, 0, 0, 0);
+  if (!m || y < 1 || probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== dd) throw new Error("day is YYYY-MM-DD (UTC)");
+  return d;
+};
 
 /** Signs one UTC day's lines (strings from tradeLine). Returns what submitDay sends. */
 export function signDay({ agentId, day, lines, secretKey }) {
