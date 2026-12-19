@@ -43,7 +43,13 @@ export function fixedFrom(lut: Float32Array, p: { dt: number; tau: number; noise
 export function jobFixed(t: TaskParams): { gain: number; tonic: number; inject: number } {
   const gain = Math.round(t.gain * 4096);
   if (!(gain >= 0 && gain < 65536)) throw new Error(`gain ${t.gain} out of range`);
-  return { gain, tonic: Math.round(t.tonic * 65536) | 0, inject: t.channel === "none" ? 0 : Math.round(t.amount * 65536) | 0 };
+  // tonic/inject are i32 Q16 on the GPU, so refuse what that cannot encode instead of letting | 0 wrap it
+  // (32768 -> -2147483648, 65536 -> 0, NaN/Infinity -> 0) into a different job than the one asked for.
+  const tonic = Math.round(t.tonic * 65536);
+  if (!(tonic >= -2147483648 && tonic <= 2147483647)) throw new Error(`tonic ${t.tonic} out of range`);
+  const inject = t.channel === "none" ? 0 : Math.round(t.amount * 65536);
+  if (!(inject >= -2147483648 && inject <= 2147483647)) throw new Error(`amount ${t.amount} out of range`);
+  return { gain, tonic, inject };
 }
 
 /** floor(a * b / 65536) for int32 a and 0 <= b < 65536, wrapping like WGSL (no 64-bit integers there). */
