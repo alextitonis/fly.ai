@@ -257,13 +257,38 @@ def dataset(n_per: int, seed: int, hard: bool) -> tuple[np.ndarray, np.ndarray]:
 
 def recorded(folder: Path, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Your recordings: (clips, labels, take number) from record's .npz files."""
+    files = sorted(folder.glob("*.npz"))
+    if not files:
+        raise SystemExit(f"no recordings (*.npz) in {folder}: run `python drone/gestures.py record` first, "
+                         "or point --clips at the folder it saved to")
     clips, labels, takes = [], [], []
-    for f in sorted(folder.glob("*.npz")):
+    for f in files:
         d = np.load(f)
-        clips.append(d["frames"].astype(np.float32) / 255)
-        labels.append(GESTURES.index(str(d["gesture"])))
-        takes.append(int(d["take"]))
+        try:
+            frames, gesture, take = d["frames"], str(d["gesture"]), int(d["take"])
+        except KeyError as e:
+            raise SystemExit(f"{f.name}: not a recording record saved (no {e.args[0]!r} in it)") from e
+        if frames.shape != (FRAMES, H, W):
+            raise SystemExit(f"{f.name}: frames are {frames.shape}, expected {(FRAMES, H, W)} as record saves them")
+        if gesture not in GESTURES:
+            raise SystemExit(f"{f.name}: gesture {gesture!r} is not one of {GESTURES}")
+        clips.append(frames.astype(np.float32) / 255)
+        labels.append(GESTURES.index(gesture))
+        takes.append(take)
     return np.array(clips), np.array(labels), np.array(takes)
+
+
+def _take_split(takes: np.ndarray) -> np.ndarray:
+    """Test mask for recorded clips: the last third of takes, split by take number so a take is never
+    split across train and test. A partial last take (mostly take 0, a clip or two of take 1) puts the
+    0.67 quantile at take 0 and would hold out everything, so fall back to the last take alone then."""
+    if len(np.unique(takes)) < 2:
+        raise SystemExit("the recordings cover a single take: record at least 2 takes (--takes 2 or more) "
+                         "so one can be held out for testing")
+    test = takes >= np.quantile(takes, 0.67)
+    if not test.any() or test.all():
+        test = takes == takes.max()
+    return test
 
 
 def brain_counts(clips: np.ndarray, brain: FlyBrain, retina: Retina, seed: int) -> np.ndarray:
@@ -287,7 +312,7 @@ def measure(args) -> None:
 
     if args.clips:
         clips, y, takes = recorded(Path(args.clips), args.seed)
-        test = takes >= np.quantile(takes, 0.67)
+        test = _take_split(takes)
         tr_x, tr_y, te_x, te_y = clips[~test], y[~test], clips[test], y[test]
         sets = {"test": (te_x, te_y)}
     else:
@@ -350,14 +375,21 @@ def record(args) -> None:
                     cv2.putText(show, f"{g}  (take {take + 1}/{args.takes}) ... get ready", (20, 40), 0, 0.8, (120, 255, 200), 2)
                     cv2.imshow("record", show)
                     cv2.waitKey(1)
+            last_frame = time.time()
             while len(frames) < FRAMES:
                 ok, f = cam.read()
                 if ok:
+                    last_frame = time.time()
                     frames.append(cv2.resize(cv2.cvtColor(cv2.flip(f, 1), cv2.COLOR_BGR2GRAY), (W, H), interpolation=cv2.INTER_AREA))
                     show = cv2.flip(f, 1)
                     cv2.putText(show, f"{g}  GO", (20, 40), 0, 1.0, (60, 60, 255), 3)
                     cv2.imshow("record", show)
                     cv2.waitKey(max(1, int(1000 / FPS) - 10))
+                elif time.time() - last_frame > 3.0:
+                    cam.release()
+                    cv2.destroyAllWindows()
+                    raise SystemExit(f"camera stopped delivering frames during {g} (take {take + 1}/{args.takes}): "
+                                     f"{len(frames)} of {FRAMES} frames captured, this gesture was not saved")
             np.savez_compressed(folder / f"{take:03d}_{g.replace(' ', '_')}.npz", frames=np.array(frames, np.uint8), gesture=g, take=take)
     cam.release()
     cv2.destroyAllWindows()
