@@ -100,6 +100,18 @@ try:
         os.environ["FLYAI_VAULT_PHRASE"] = "not a phrase"
         _rc = vault_cli.main(["check", "--owner", _owner])
         check("CLI: a mistyped FLYAI_VAULT_PHRASE is refused", _rc == 2 and "phrase" not in _seen)
+        _seen.clear()
+        os.environ["FLYAI_VAULT_PHRASE"] = _env_phrase
+        _rc = vault_cli.main(["check", "--owner", _owner, "--phrase-file", ""])
+        check("CLI: an empty --phrase-file is refused, not substituted", _rc == 2 and "phrase" not in _seen)
+        _cwd = os.getcwd()
+        os.chdir(_d)
+        try:
+            _rc = vault_cli.main(["phrase", "--phrase-file", ""])
+            check("CLI: phrase refuses an empty --phrase-file instead of writing the default file",
+                  _rc == 2 and not os.path.exists("vault-phrase.txt"))
+        finally:
+            os.chdir(_cwd)
 finally:
     vault_cli.Vault = _real_vault
     os.environ.pop("FLYAI_VAULT_PHRASE", None)

@@ -67,12 +67,13 @@ check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token
   let envPhrase = newPhrase();
   while (envPhrase === filePhrase) envPhrase = newPhrase();
   const key = phraseKey(filePhrase, owner, 0n, { vault: VAULT, chainId: CHAIN_ID });
+  let answerKey = key;
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => { body += c; });
     req.on("end", () => {
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: key + "0".repeat(192) }));
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: answerKey + "0".repeat(192) }));
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -87,6 +88,14 @@ check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token
     process.env.FLYAI_VAULT_PHRASE = "not a phrase";
     check("CLI: a mistyped FLYAI_VAULT_PHRASE is refused",
       (await runVault(["check", "--owner", owner, "--rpc", rpc])) === 2);
+    process.env.FLYAI_VAULT_PHRASE = envPhrase;
+    answerKey = phraseKey(envPhrase, owner, 0n, { vault: VAULT, chainId: CHAIN_ID });
+    check("CLI: FLYAI_VAULT_PHRASE is used when no file is named",
+      (await runVault(["check", "--owner", owner, "--rpc", rpc])) === 0);
+    check("CLI: an empty --phrase-file is refused, not substituted",
+      (await runVault(["check", "--owner", owner, "--phrase-file", "", "--rpc", rpc])) === 2);
+    check("CLI: a valueless --phrase-file is refused, not substituted",
+      (await runVault(["check", "--owner", owner, "--rpc", rpc, "--phrase-file"])) === 2);
   } finally {
     delete process.env.FLYAI_VAULT_PHRASE;
     rmSync(dir, { recursive: true, force: true });

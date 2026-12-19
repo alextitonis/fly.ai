@@ -52,9 +52,14 @@ def main(argv: list[str]) -> int:
 
     def need(name):
         val = getattr(a, name.replace("-", "_"))
-        if val is None:
+        if val is None or val == "":
             raise Stop(f"--{name} is needed")
         return val
+
+    def phrase_file():
+        if a.phrase_file == "":   # explicit but empty: refuse, never substitute the default file
+            raise Stop("--phrase-file needs a file path")
+        return a.phrase_file or "vault-phrase.txt"
 
     def addr(name):
         val = need(name)
@@ -68,7 +73,7 @@ def main(argv: list[str]) -> int:
             if not phrase_valid(words):
                 raise Stop("FLYAI_VAULT_PHRASE isn't a valid 24-word phrase (a word mistyped?)")
             return words
-        f = (a.phrase_file or "vault-phrase.txt") if name == "phrase-file" else need(name)
+        f = phrase_file() if name == "phrase-file" else need(name)
         if not os.path.exists(f):
             raise Stop(f"no phrase file {f}" + (" (run `vault phrase`, or set FLYAI_VAULT_PHRASE)" if name == "phrase-file" else ""))
         with open(f, encoding="utf-8") as fh:
@@ -138,7 +143,7 @@ def main(argv: list[str]) -> int:
     try:
         c = a.command
         if c == "phrase":
-            f = a.phrase_file or "vault-phrase.txt"
+            f = phrase_file()
             if os.path.exists(f) and not a.force:
                 raise Stop(f"{f} exists (--force replaces it: a vault set up with it then needs recovery)")
             fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

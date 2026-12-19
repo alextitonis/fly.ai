@@ -32,11 +32,15 @@ export async function runVault(argv) {
     opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
   }
   const die = (m) => { throw new Stop(m); };
-  const need = (k) => (opt[k] === undefined || opt[k] === true ? die(`--${k} is needed`) : opt[k]);
+  const need = (k) => (opt[k] === undefined || opt[k] === true || opt[k] === "" ? die(`--${k} is needed`) : opt[k]);
   const addr = (k) => { const a = need(k); if (!/^0x[0-9a-fA-F]{40}$/.test(a)) die(`--${k} is an address`); return a; };
   const vaultAddr = opt.vault ?? VAULT;
   const v = new Vault({ rpc: opt.rpc ?? RPC, vault: vaultAddr, chainId: CHAIN_ID });
-  const phraseFile = (k = "phrase-file", fallback = "vault-phrase.txt") => opt[k] ?? fallback;
+  const phraseFile = (k = "phrase-file", fallback = "vault-phrase.txt") => {
+    const f = opt[k] ?? fallback;
+    if (f === true || f === "") die(`--${k} needs a file path`);   // explicit but empty/valueless: refuse, never substitute the default file
+    return f;
+  };
   const phrase = (k = "phrase-file") => {
     if (k === "phrase-file" && opt["phrase-file"] === undefined && process.env.FLYAI_VAULT_PHRASE) {
       const p = process.env.FLYAI_VAULT_PHRASE;
