@@ -16,7 +16,7 @@
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
@@ -96,8 +96,14 @@ export async function runVault(argv) {
     phrase() {
       const f = phraseFile();
       if (existsSync(f) && !opt.force) die(`${f} exists (--force replaces it: a vault set up with it then needs recovery)`);
-      const fd = openSync(f, "w", 0o600);   // the mode only applies to a new file: tighten an old one before the phrase goes in
-      try { fchmodSync(fd, 0o600); writeSync(fd, newPhrase() + "\n"); } finally { closeSync(fd); }
+      const words = newPhrase();   // make the replacement BEFORE touching the file: a failure here leaves the old phrase in place
+      if (!phraseValid(words)) die("the new phrase did not validate; the old file is untouched");
+      const tmp = `${f}.${process.pid}.tmp`;
+      try {
+        const fd = openSync(tmp, "w", 0o600);
+        try { fchmodSync(fd, 0o600); writeSync(fd, words + "\n"); fsyncSync(fd); } finally { closeSync(fd); }
+        renameSync(tmp, f);   // one swap: the file holds the old phrase or the finished new one, never neither
+      } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
       console.error(`24 words saved to ${f}. Keep a copy offline: with your wallet they are the only way to take tokens out.`);
       console.error("The same words work on the fly.ai vault page (Use a phrase I have).");
     },

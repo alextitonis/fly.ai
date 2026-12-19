@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 from .vault import (CHAIN_ID, RPC, TOKENS, VAULT, Vault, approve_tx, deposit_eth_tx, deposit_tx, finish_recovery_tx,
@@ -138,11 +139,24 @@ def main(argv: list[str]) -> int:
             f = a.phrase_file or "vault-phrase.txt"
             if os.path.exists(f) and not a.force:
                 raise Stop(f"{f} exists (--force replaces it: a vault set up with it then needs recovery)")
-            fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            if hasattr(os, "fchmod"):   # the mode above only applies to a new file; --force reuses the old one
-                os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(new_phrase() + "\n")
+            words = new_phrase()   # make the replacement BEFORE touching the file: a failure here leaves the old phrase in place
+            if not phrase_valid(words):
+                raise Stop("the new phrase did not validate; the old file is untouched")
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(f)), prefix=".vault-phrase-", suffix=".tmp")
+            try:
+                if hasattr(os, "fchmod"):   # mkstemp already makes it 0600; say so anyway, the phrase goes in next
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(words + "\n")
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp, f)   # one swap: the file holds the old phrase or the finished new one, never neither
+            except BaseException:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
             print(f"24 words saved to {f}. Keep a copy offline: with your wallet they are the only way to take tokens out.", file=sys.stderr)
             print("The same words work on the fly.ai vault page (Use a phrase I have).", file=sys.stderr)
         elif c == "check":

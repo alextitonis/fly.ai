@@ -2,6 +2,9 @@
 // ../vault-vectors.json): one-time keys, signatures, digests and keyContext exactly as QuantumVault computes them.
 import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
+import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
   LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
@@ -56,5 +59,12 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+// phrase --force swaps in a finished new phrase; without --force the old file is untouched
+const phraseDir = mkdtempSync(join(tmpdir(), "vault-phrase-"));
+const phrasePath = join(phraseDir, "vault-phrase.txt");
+writeFileSync(phrasePath, p + "\n", { mode: 0o600 });
+check("vault CLI phrase refuses to replace without --force", (await runVault(["phrase", "--phrase-file", phrasePath])) === 2 && readFileSync(phrasePath, "utf8") === p + "\n");
+check("vault CLI phrase --force swaps in a valid new phrase", (await runVault(["phrase", "--phrase-file", phrasePath, "--force"])) === 0 && phraseValid(readFileSync(phrasePath, "utf8")) && readFileSync(phrasePath, "utf8") !== p + "\n");
+check("vault CLI phrase --force leaves no temp file and keeps mode 600", readdirSync(phraseDir).length === 1 && (statSync(phrasePath).mode & 0o777) === 0o600);
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

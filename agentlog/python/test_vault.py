@@ -61,5 +61,24 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+# phrase --force must not destroy the old phrase when making the new one fails
+import tempfile
+from flyai_agent_log import vault_cli
+with tempfile.TemporaryDirectory() as folder:
+    target = os.path.join(folder, "vault-phrase.txt")
+    with open(target, "w", encoding="utf-8") as fh:
+        fh.write(p + "\n")
+    real_vault, real_new = vault_cli.Vault, vault_cli.new_phrase
+    vault_cli.Vault = lambda **kw: object()
+    try:
+        def boom():
+            raise RuntimeError("no entropy")
+        vault_cli.new_phrase = boom
+        check("phrase --force keeps the old phrase when generation fails", vault_cli.main(["phrase", "--phrase-file", target, "--force"]) == 2 and open(target, encoding="utf-8").read() == p + "\n")
+        vault_cli.new_phrase = real_new
+        check("phrase --force swaps in a valid new phrase", vault_cli.main(["phrase", "--phrase-file", target, "--force"]) == 0 and phrase_valid(open(target, encoding="utf-8").read()))
+        check("phrase --force leaves no temp file and keeps mode 600", os.listdir(folder) == ["vault-phrase.txt"] and (os.stat(target).st_mode & 0o777) == 0o600)
+    finally:
+        vault_cli.Vault, vault_cli.new_phrase = real_vault, real_new
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
