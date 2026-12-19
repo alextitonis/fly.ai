@@ -216,7 +216,9 @@ function createTray() {
  */
 function watchCursor() {
   let wasInside = false, sent = false;
-  setInterval(() => {
+  let cursorTimer: NodeJS.Timeout | null = null, onTopTimer: NodeJS.Timeout | null = null;
+  let locked = false, suspended = false;
+  const poll = () => {
     if (pet.isDestroyed() || !pet.isVisible()) return;
     const c = screen.getCursorScreenPoint(), b = pet.getBounds();
     const x = c.x - b.x, y = c.y - b.y;
@@ -229,8 +231,30 @@ function watchCursor() {
     sent = true;
     wasInside = inside;
     pet.webContents.send("cursor", { x, y, inside });
-  }, CURSOR_MS);
-  setInterval(keepOnTop, ON_TOP_MS);                 // Windows can drop it
+  };
+  // Nobody can hover a hidden pet or one behind a locked screen, so both timers sleep then instead of
+  // waking 20x a second all day (issue #60). On the way back `sent` resets, so the first poll re-sends
+  // the click-through state exactly like at start.
+  const sync = () => {
+    const run = !locked && !suspended && !pet.isDestroyed() && pet.isVisible();
+    if (run && !cursorTimer) {
+      keepOnTop();
+      cursorTimer = setInterval(poll, CURSOR_MS);
+      onTopTimer = setInterval(keepOnTop, ON_TOP_MS);   // Windows can drop it
+    } else if (!run && cursorTimer) {
+      clearInterval(cursorTimer); cursorTimer = null;
+      if (onTopTimer) clearInterval(onTopTimer);
+      onTopTimer = null;
+      sent = false; wasInside = false;
+    }
+  };
+  pet.on("show", sync);
+  pet.on("hide", sync);
+  powerMonitor.on("lock-screen", () => { locked = true; sync(); });
+  powerMonitor.on("unlock-screen", () => { locked = false; sync(); });
+  powerMonitor.on("suspend", () => { suspended = true; sync(); });
+  powerMonitor.on("resume", () => { suspended = false; sync(); });
+  sync();
 }
 
 /**
