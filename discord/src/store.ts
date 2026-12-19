@@ -3,7 +3,7 @@
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const DIR = process.env.DATA_DIR ?? null;
+const DIR = process.env.DATA_DIR?.trim() || null;
 
 export async function load<T>(name: string, fallback: T): Promise<T> {
   if (!DIR) return fallback;
