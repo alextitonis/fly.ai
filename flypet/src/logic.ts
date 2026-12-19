@@ -174,8 +174,12 @@ export function applySettingsCard(fresh: any, before: any, after: any): any {
   for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (same(before[k], after[k])) continue;                 // the card didn't touch this key: keep the latest
     if (!(k in after)) { delete out[k]; continue; }          // the card removed it
-    if (isObj(before[k]) && isObj(after[k]) && isObj(out[k])) out[k] = applySettingsCard(out[k], before[k], after[k]);
-    else out[k] = after[k];
+    // only an own key may merge in place: out["__proto__"] is Object.prototype, and assigning it
+    // would move the prototype instead of storing the key, so the change would vanish from the
+    // saved JSON while every read of the result inherited it
+    if (isObj(before[k]) && isObj(after[k]) && Object.prototype.hasOwnProperty.call(out, k) && isObj(out[k]))
+      out[k] = applySettingsCard(out[k], before[k], after[k]);
+    else Object.defineProperty(out, k, { value: after[k], enumerable: true, writable: true, configurable: true });
   }
   return out;
 }
