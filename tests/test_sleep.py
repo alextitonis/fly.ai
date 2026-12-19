@@ -244,3 +244,49 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_memory_add_never_holds_out_a_trained_row():
+    # The held share is only ever used to check for forgetting, so a row a live
+    # model trained on must not join it: the incumbent would be scored on rows
+    # it memorised and the candidate on rows it never saw.
+    ids = np.arange(400.0)
+    X = ids[:, None]
+    trained = np.zeros(400, bool)
+    trained[:300] = True
+    m = Memory(cap=10_000, hold_out=0.1, seed=0)
+    m.add(X, ids, "a", trained=trained)
+    held_X, _ = m.old("a")
+    assert held_X is not None and len(held_X) > 0
+    assert set(held_X[:, 0]) <= set(ids[300:])          # only untrained rows held out
+    assert m.rows("a") + len(held_X) == 400             # every row still stored once
+    # The draw is rescaled over the 100 eligible rows (p = 0.4), so the held
+    # count stays near hold_out of the whole batch (~40), not ~10.
+    assert len(held_X) >= 30
+    # Control: nothing trained -> the split is exactly the old one.
+    m_old, m_new = Memory(cap=10_000, hold_out=0.1, seed=0), Memory(cap=10_000, hold_out=0.1, seed=0)
+    m_old.add(X, ids, "a")
+    m_new.add(X, ids, "a", trained=np.zeros(400, bool))
+    assert np.array_equal(m_old.old("a")[0], m_new.old("a")[0])
+    assert np.array_equal(m_old.sample(50, "a")[0], m_new.sample(50, "a")[0])
+
+
+def test_held_slice_has_no_row_the_live_model_trained_on():
+    # Night 1 fits every row (no incumbent to gate against), so nothing from it
+    # may enter the held slice; night 2's held rows must come from its val slice.
+    day = _world()
+
+    def tagged(n, start):
+        X, y = day("summer", n)
+        return np.column_stack([X, np.arange(start, start + n)]), y
+
+    s = Sleeper(RidgeHeads(1e-2))
+    s.wake(*tagged(300, 0), "summer")
+    s.sleep()
+    assert s.memory.old("summer") == (None, None)       # all 300 rows were trained on
+    s.wake(*tagged(300, 300), "summer")
+    rep = s.sleep()["chains"]["all"]
+    assert rep["accepted"] is True
+    held_X, _ = s.memory.old("summer")
+    assert held_X is not None and len(held_X) > 0
+    assert set(held_X[:, -1]) <= set(range(525, 600))   # night 2's last-25% val rows only
