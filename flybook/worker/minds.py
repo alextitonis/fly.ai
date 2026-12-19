@@ -134,6 +134,12 @@ def ensure(mind: dict, fly_id: str, rng: random.Random) -> dict:
 
 
 def clip(x: float, lo: float, hi: float) -> float:
+    if not math.isfinite(x):
+        if x == float("-inf"):
+            return lo
+        if x == float("inf"):
+            return hi
+        return 0.0 if lo <= 0.0 <= hi else lo
     return max(lo, min(hi, x))
 
 
@@ -174,15 +180,21 @@ def recall(mind: dict, state: list[float], action: str, median: bool = False) ->
 
 def open_trade(mind: dict, symbol: str, price: float, action: str, drive: dict, state: list[float]) -> None:
     """Remember a trade until HORIZON rounds have passed, when its own coin decides how it went."""
+    if not isinstance(price, (int, float)) or isinstance(price, bool) or not math.isfinite(price):
+        return
     drive = {k: finite(v) if isinstance(v, (int, float)) else v for k, v in drive.items()}
-    mind["learned"]["open"].append({"symbol": symbol, "price": price, "action": action, "drive": drive,
+    mind["learned"]["open"].append({"symbol": symbol, "price": float(price), "action": action, "drive": drive,
                                     "state": [finite(x) for x in state],
                                     "round": mind["stats"]["rounds"]})
 
 
 def trade_reward(trade: dict, price_now: float) -> float:
     """A buy is good if its coin went up since; a sell (of any kind) is good if its coin went down. Minus the fee."""
-    move = math.log(max(price_now, 1e-18) / max(trade["price"], 1e-18))
+    p0 = trade.get("price")
+    if not (isinstance(p0, (int, float)) and not isinstance(p0, bool) and math.isfinite(p0)
+            and isinstance(price_now, (int, float)) and not isinstance(price_now, bool) and math.isfinite(price_now)):
+        return 0.0
+    move = math.log(max(price_now, 1e-18) / max(p0, 1e-18))
     return (move if trade["action"] == "buy" else -move) - FEE_LOG_BY.get(trade.get("symbol"), FEE_LOG)
 
 
@@ -193,7 +205,18 @@ def learn(mind: dict, prices: dict[str, float], coin_flux: dict[str, float], lea
     Returns the mean dopamine of the trades judged this round (0 if none), which drives PAM in the next brain run."""
     t, learned, stats = mind["traits"], mind["learned"], mind["stats"]
     stats["rounds"] += 1
-    due = [o for o in learned["open"] if stats["rounds"] - o["round"] >= HORIZON and o["symbol"] in prices]
+    learned["open"] = [
+        o for o in learned["open"]
+        if isinstance(o.get("price"), (int, float)) and not isinstance(o.get("price"), bool) and math.isfinite(o["price"])
+    ]
+    due = [
+        o for o in learned["open"]
+        if stats["rounds"] - o["round"] >= HORIZON
+        and o["symbol"] in prices
+        and isinstance(prices[o["symbol"]], (int, float))
+        and not isinstance(prices[o["symbol"]], bool)
+        and math.isfinite(prices[o["symbol"]])
+    ]
     learned["open"] = [o for o in learned["open"] if o not in due][-50:]
     hits = []
     for o in due:
@@ -215,7 +238,7 @@ def learn(mind: dict, prices: dict[str, float], coin_flux: dict[str, float], lea
     stats["dopamine"] = round(dopamine, 3)
     if learning.get("tubes", True):
         for symbol, flux in coin_flux.items():
-            grown = tube(mind, symbol) + t["tube_growth"] * max(flux, 0.0) * 20.0
+            grown = tube(mind, symbol) + t["tube_growth"] * max(finite(flux), 0.0) * 20.0
             mind["tubes"][symbol] = round(clip(grown, 0.05, 5.0), 4)
         for symbol in list(mind["tubes"]):
             mind["tubes"][symbol] = round(max(0.05, mind["tubes"][symbol] * (1 - t["tube_decay"])), 4)
