@@ -86,6 +86,8 @@ class Flight:
 
     def act(self, action: int) -> float:
         """Plays one decision; action 0 left, 1 nothing, 2 right. Returns the reward (fruit, less crashes)."""
+        if action not in (0, 1, 2):
+            raise ValueError(f"action must be 0 (left), 1 (nothing) or 2 (right), not {action!r}")
         ate0, reward = self.sim.eaten, 0.0
         if self.flown_by_fly:
             self.counts[:] = 0
