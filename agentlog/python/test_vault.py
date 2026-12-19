@@ -61,5 +61,12 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+from flyai_agent_log.vault_cli import main as vault_main
+check("vault CLI refuses --raw 0x10", vault_main(["deposit", "--token", "ETH", "--raw", "0x10"]) == 2)
+check("vault CLI refuses --raw 1_0", vault_main(["deposit", "--token", "ETH", "--raw", "1_0"]) == 2)
+check("vault CLI refuses --raw -5", vault_main(["deposit", "--token", "ETH", "--raw", "-5"]) == 2)
+check("vault CLI refuses --raw ''", vault_main(["deposit", "--token", "ETH", "--raw", ""]) == 2)
+check("vault CLI reads --raw 12 exactly", vault_main(["approve", "--token", "FLYAI", "--raw", "12"]) == 0)
+
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
