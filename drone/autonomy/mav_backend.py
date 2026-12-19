@@ -31,6 +31,7 @@ from .land import PadFinder
 PX4_OFFBOARD = 6                    # PX4 main modes (custom_mode = main << 16 | sub << 24)
 PX4_AUTO, PX4_AUTO_LAND = 4, 6
 VEL_YAWRATE = 0b0000_0101_1100_0111  # SET_POSITION_TARGET type mask: use vx vy vz and yaw rate only
+DOWNWARD = 25                       # MAV_SENSOR_ROTATION_PITCH_270: the DISTANCE_SENSOR orientation that faces the ground
 
 
 def px4_mode(custom_mode: int) -> tuple[int, int]:
@@ -81,7 +82,10 @@ class MavLinkIO:
             name = m.get_type()
             if name == "BAD_DATA" or m.get_srcSystem() != self.c.target_system:
                 continue
-            self.last[name] = m
+            # height() reads last["DISTANCE_SENSOR"] as the down rangefinder: a forward or upward
+            # sensor's reading must not overwrite it (PX4 streams every fitted distance sensor).
+            if name != "DISTANCE_SENSOR" or getattr(m, "orientation", DOWNWARD) == DOWNWARD:
+                self.last[name] = m
             if hasattr(m, "time_boot_ms"):
                 self.boot_ms = max(self.boot_ms, int(m.time_boot_ms))
                 self.wall = time.time()
@@ -183,7 +187,12 @@ class MavLinkIO:
     def height(self) -> float:
         """Above the ground: the down rangefinder when it has a fresh reading, else the estimate's height over home."""
         d = self.last.get("DISTANCE_SENSOR")
-        if d is not None and self.boot_ms - d.time_boot_ms < 500 and d.current_distance < d.max_distance:
+        # Only a downward reading inside the sensor's own measuring range is a height: a forward
+        # obstacle sensor's distance, or a below-minimum return (0 cm when the sensor has no valid
+        # echo), would otherwise read as the drone's height and the lander would trust it.
+        if (d is not None and getattr(d, "orientation", DOWNWARD) == DOWNWARD
+                and self.boot_ms - d.time_boot_ms < 500
+                and getattr(d, "min_distance", 0) <= d.current_distance < d.max_distance):
             return d.current_distance / 100.0
         lp = self.last.get("LOCAL_POSITION_NED")
         return float(getattr(self, "home_d", 0.0) - lp.z) if lp is not None else 0.0
