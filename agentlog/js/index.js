@@ -145,7 +145,9 @@ export async function fetchLog({ fly, agent, day, server = SERVER }) {
 }
 
 async function rootOnChain(contract, day, rpc) {
-  const unix = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+  // dayText first: Date.parse rolls a nonexistent day over (2026-02-30
+  // parses as 2026-03-02), which would read another day's root anchor.
+  const unix = Math.round(Date.parse(`${dayText(day)}T00:00:00Z`) / 86_400_000);
   const data = "0x" + hex(keccak_256(utf8("rootOf(uint32)"))).slice(2, 10) + unix.toString(16).padStart(64, "0");
   const r = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: contract, data }, "latest"] }) });
