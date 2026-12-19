@@ -425,6 +425,8 @@ export type Fitness =
 /** Maps an unbounded parameter into [lo, hi] with a smooth squash that is exact to compute: x / (1 + |x|). */
 export const squash = (x: number, lo: number, hi: number): number => lo + ((hi - lo) * (1 + x / (1 + Math.abs(x)))) / 2;
 
+const FORBIDDEN_PATH_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
+
 /** The rule a replay fitness scores, parameters filled in. */
 export function replaySettingFor(f: ReplayFitness, theta: Float64Array): { name: string; fee: number; usd: number; every: number; rule: Record<string, unknown> } {
   const rule = JSON.parse(JSON.stringify(f.setting.rule));
@@ -432,8 +434,15 @@ export function replaySettingFor(f: ReplayFitness, theta: Float64Array): { name:
     let v = squash(theta[i], k.lo, k.hi);
     if (k.int) v = Math.round(v);
     const parts = k.path.split(".");
-    let o = rule;
-    for (const p of parts.slice(0, -1)) o = o[p] ??= {};
+    if (parts.some((p) => FORBIDDEN_PATH_SEGMENTS.has(p))) {
+      throw new RunSpecError(`key ${i}: path is a rule field like hold_bars`);
+    }
+    let o: Record<string, any> = rule;
+    for (const p of parts.slice(0, -1)) {
+      const cur = Object.hasOwn(o, p) ? o[p] : undefined;
+      if (cur === null || typeof cur !== "object" || Array.isArray(cur)) o[p] = {};
+      o = o[p];
+    }
     o[parts[parts.length - 1]] = v;
   });
   return { name: f.setting.name ?? "evolve", fee: f.setting.fee ?? 0.003, usd: f.setting.usd ?? 2500, every: f.setting.every ?? 64, rule };
@@ -540,7 +549,8 @@ function fitnessSpec(f: any, dim: number): Fitness {
         every: int(f.setting.every ?? 64, "setting.every", 1, 10_000), rule: f.setting.rule,
       },
       keys: f.keys.map((k: any, i: number) => {
-        if (typeof k?.path !== "string" || !/^[\w]+(\.[\w]+)*$/.test(k.path) || k.path === "strategy") throw new RunSpecError(`key ${i}: path is a rule field like hold_bars`);
+        if (typeof k?.path !== "string" || !/^[\w]+(\.[\w]+)*$/.test(k.path) || k.path === "strategy"
+          || k.path.split(".").some((p: string) => FORBIDDEN_PATH_SEGMENTS.has(p))) throw new RunSpecError(`key ${i}: path is a rule field like hold_bars`);
         const lo = num(k.lo, `key ${i}.lo`, -1e9, 1e9);
         return { path: k.path, lo, hi: num(k.hi, `key ${i}.hi`, lo, 1e9), ...(k.int === true ? { int: true } : {}) };
       }),
