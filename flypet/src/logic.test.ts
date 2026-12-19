@@ -265,6 +265,13 @@ assert.deepEqual(applySettingsCard({ ...BEFORE, newKey: 7 }, BEFORE, AFTER), { .
 // no settings kept yet, or a card built before there were any: fall back to the card's copy
 assert.deepEqual(applySettingsCard(null, BEFORE, AFTER), AFTER);
 assert.deepEqual(applySettingsCard({ ...BEFORE, risk: 5 }, null, AFTER), AFTER);
+// a card key named __proto__ is stored as a key, not moved onto the prototype: it survives the
+// saved JSON, and nothing is inherited from it
+const protoCard = JSON.parse('{"__proto__":{"polluted":1}}');
+const protoOut = applySettingsCard({ name: "Fly" }, { name: "Fly" }, { name: "Fly", ...protoCard });
+assert.equal(Object.prototype.hasOwnProperty.call(protoOut, "__proto__"), true);
+assert.equal(JSON.stringify(protoOut), '{"name":"Fly","__proto__":{"polluted":1}}');
+assert.equal(({} as any).polluted, undefined);
 
 // ---- the watch-list cap follows the fly's value (issue #89) ----
 
