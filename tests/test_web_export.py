@@ -1,5 +1,6 @@
 import json
 import numpy as np
+import pytest
 from scipy import sparse
 
 from flybrain.web import export_web
@@ -68,6 +69,70 @@ def test_export_web_uniform_nonzero_weights(tmp_path):
     assert np.isfinite(info["weight_error_mean"])
     assert np.isfinite(info["weight_error_max"])
     assert (out_dir / "weights.0.bin").is_file()
+
+
+def test_export_web_refuses_weights_above_one(tmp_path):
+    # The v1 log code decodes magnitudes as exp(ln_min * (1 - q/127)), at most
+    # 1: a weight of 2 used to clip to 1 (and weights all above 1 all decoded
+    # to the minimum), silently rewriting the connectome.
+    src_dir = tmp_path / "brain_big"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 2.0, 0.0],
+                [-0.5, 0.0, 1.0],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+    _write_custom_brain(src_dir, W)
+
+    with pytest.raises(ValueError, match="above 1"):
+        export_web(tmp_path / "web_big", data=src_dir)
+
+
+def test_export_web_refuses_nonfinite_weights(tmp_path):
+    # NaN slips past a plain magnitude > 1 comparison (nan > 1 is False) and
+    # the q cast would silently turn it into 0; inf is refused the same way.
+    for i, bad in enumerate((float("nan"), float("inf"))):
+        src_dir = tmp_path / f"brain_bad{i}"
+        src_dir.mkdir()
+        W = sparse.csr_matrix(
+            np.array(
+                [
+                    [0.0, bad, 0.0],
+                    [-0.5, 0.0, 1.0],
+                    [0.0, 0.0, 0.0],
+                ],
+                dtype=np.float32,
+            )
+        )
+        _write_custom_brain(src_dir, W)
+        with pytest.raises(ValueError, match="non-finite"):
+            export_web(tmp_path / f"web_bad{i}", data=src_dir)
+
+
+def test_export_web_accepts_float32_rounding_hair_above_one(tmp_path):
+    # build normalises in float32, so a legitimately built weight can land a
+    # rounding hair above 1; that still decodes to 1 and must not be refused.
+    src_dir = tmp_path / "brain_hair"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 1.0000005, 0.0],
+                [-0.5, 0.0, 1.0],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+    _write_custom_brain(src_dir, W)
+    info = export_web(tmp_path / "web_hair", data=src_dir)
+    assert info is not None
+    assert (tmp_path / "web_hair" / "weights.0.bin").is_file()
 
 
 def test_export_web_fixture_brain(brain_dir, tmp_path):
