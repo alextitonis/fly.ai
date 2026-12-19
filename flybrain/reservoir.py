@@ -139,6 +139,10 @@ def bases_for(X: np.ndarray, ks) -> dict:
     mu = X.mean(0)
     out, vt, rank = {}, None, 0
     for k in ks:
+        if k is not None and k < 0:
+            # vt[:min(k, rank)] would read a negative k as "all but |k| components",
+            # silently fitting on nearly the whole basis instead of refusing.
+            raise ValueError(f"components must be non-negative or None, not {k}")
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:
