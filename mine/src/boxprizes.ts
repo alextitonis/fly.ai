@@ -192,7 +192,9 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
       const s = d.senders[it.chain];
       if (!s || !d.chains[it.chain]) continue;          // that chain's sender isn't set up: waits
       const fail = (why: string) => d.pg.run(`update mine.box_prize_items set status = 'failed', error = ?, updated_at = now() where id = ?`, why, it.id);
-      if (!(await plainWallet(it.chain, it.recipient!).catch(() => true))) { await fail("the holder is a contract on this chain"); continue; }
+      const plain = await plainWallet(it.chain, it.recipient!).catch(() => null);
+      if (plain === null) continue;
+      if (!plain) { await fail("the holder is a contract on this chain"); continue; }
       const copies = await multiCopy(it.chain, it.collection);
       if (copies === null) continue;
       if (copies) {
@@ -200,7 +202,8 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
         if (have === null) continue;
         if (have < 1n) { await fail("the prize wallet holds no copy of it"); continue; }
       } else {
-        const owner = await ownerOf(it.chain, it.collection, it.token_id).catch(() => null);
+        const owner = await ownerOf(it.chain, it.collection, it.token_id).catch((e) => (/revert/i.test(String(e)) ? null : undefined));
+        if (owner === undefined) continue;
         if (owner !== s.address.toLowerCase()) { await fail(`the prize wallet doesn't hold it (owner ${owner})`); continue; }
       }
       const claimed = await d.pg.run(`update mine.box_prize_items set status = 'sending', updated_at = now() where id = ? and status = 'pending'`, it.id);
