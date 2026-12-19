@@ -71,9 +71,15 @@ for (const { code } of LANGUAGES) {
 }
 
 // keys used by pages and code must exist in English
-const enKeys = new Set();
+const enKeys = new Set(); // every path, for prefix checks (a wrapper/concatenation prefix names a subtree)
+const enLeafKeys = new Set(); // paths t() can resolve to a string or plural, for whole-key checks
 for (const [ns, flat] of Object.entries(en)) for (const k of Object.keys(flat)) {
-  const parts = `${ns}.${k.split("#")[0]}`.split(".");
+  const leaf = `${ns}.${k.split("#")[0]}`;
+  enLeafKeys.add(leaf);
+  // the runtime's isPlural is looser than flatten's: any object with a string "other" resolves
+  // as a plural, even one flatten treated as ordinary nesting because it holds non-CLDR keys too
+  if (leaf.endsWith(".other")) enLeafKeys.add(leaf.slice(0, -".other".length));
+  const parts = leaf.split(".");
   for (let i = 2; i <= parts.length; i++) enKeys.add(parts.slice(0, i).join("."));
 }
 const SKIP = new Set(["node_modules", "dist", "dist-radio", "dist-roulette", "dist-flinder", ".vercel-out", ".git", "__pycache__"]);
@@ -117,7 +123,10 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
         if (path !== ns && !enKeys.has(path) && ![...enKeys].some((e) => e.startsWith(k))) errors.push(`${relative(REPO, file)}: key prefix "${k}" is not in en/${ns}.json`);
         continue;
       }
-      if (!enKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
+      // a whole key must name a string/plural, not an intermediate object: t("common.nav")
+      // passes enKeys (it is a prefix of real keys) but lookup() returns undefined for the
+      // object, so the page would render the literal key
+      if (!enLeafKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
     }
   }
 }
