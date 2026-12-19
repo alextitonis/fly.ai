@@ -23,7 +23,10 @@ GREY = 0.12                  # ...with almost no colour (the sky is as bright, b
 MIN_PILLAR_ROWS = 0.35       # a column counts as pillar if this share of it is pale
 NOISE = 2.0                  # camera noise, out of 255
 SEAM = np.radians(3)         # pieces this close are one thing
-SIZE_SCALE = 1.8             # the colour test misses a beacon's dim rim: checked once against the simulator on a test flight
+SIZE_SCALE = 1.8             # the colour test misses a beacon's dim rim: checked once against the simulator on a test flight.
+                             # That check ran against the old linear rad_per_px size, which understated a centred
+                             # beacon by ~1.27x, so recheck this on a test flight now the geometry is exact
+                             # (expect ~1.4 if the old flight was centre-dominated)
 
 
 def use_cameras(names: tuple[str, ...]) -> None:
@@ -46,29 +49,56 @@ class PixelEyes:
         # the bearing of each pixel column in its camera: a flat picture, so tan, not linear
         self.column = -np.arctan((np.arange(width) + 0.5 - width / 2) / (width / 2))   # + = left of the camera's centre
         self.rad_per_px = (np.pi / 2) / width
+        # the bearing of each column's left edge, so a run of columns a..b-1 spans
+        # edge[a] - edge[b] of angle. The linear rad_per_px above is only the average:
+        # a centre pixel spans (2/width) rad, an edge pixel half that, so widths and
+        # sizes taken from it were off by up to ~30% depending where in the picture
+        # the thing sat. Sizes below use this same tan geometry as the bearings.
+        self.edge = -np.arctan((np.arange(width + 1) - width / 2) / (width / 2))
+
+    def _width(self, a: int, b: int) -> float:
+        """Angular width (rad) of pixel columns a..b-1 in one camera."""
+        return float(self.edge[a] - self.edge[b])
+
+    def _local(self, xbar: float, ybar: float) -> tuple[float, float]:
+        """(horizontal, vertical) rad per pixel at pixel (xbar, ybar): square pixels,
+        focal length width/2 px, so each scale falls off as 1/(1+u^2) from centre."""
+        u = (xbar + 0.5 - self.w / 2) / (self.w / 2)
+        v = (ybar + 0.5 - self.h / 2) / (self.w / 2)
+        return (2.0 / self.w) / (1.0 + u * u), (2.0 / self.w) / (1.0 + v * v)
 
     def things(self, pictures: dict[str, np.ndarray]) -> list[Thing]:
-        best, pillars = None, []
+        # Beacon pixels per camera: (count, mean bearing, count x horizontal scale, count x mean row).
+        # A beacon across a camera seam is split between two pictures; taking only the
+        # camera with the most pixels (the old best-by-count) halved its apparent size
+        # at the seam and put its bearing at the half's centre, so it read as suddenly
+        # receding. The cameras tile the circle without overlap, so the pixels simply add.
+        beacon, pillars = [], []
         for name, centre in CAMERAS.items():
             img = pictures[name].astype(np.float32)
             img += self.rng.normal(0, NOISE, img.shape)
             img = np.clip(img / 255, 0, 1)
             near = np.linalg.norm(img - self.colour, axis=2) < COLOUR_NEAR
             n = int(near.sum())
-            if n and (best is None or n > best[0]):
+            if n:
                 ys, xs = np.nonzero(near)
                 bearing = centre + float(self.column[xs].mean())
-                best = (n, bearing)
+                local_h, _ = self._local(float(xs.mean()), float(ys.mean()))
+                beacon.append((n, bearing, n * local_h, n * float(ys.mean())))
             bright, chroma = img.mean(2), img.max(2) - img.min(2)
             pale = (bright > PALE) & (chroma < GREY)
             filled = pale.mean(0) >= MIN_PILLAR_ROWS
             for a, b in blobs(filled):
-                pillars.append((_wrap(centre + float(self.column[a:b].mean())), (b - a) * self.rad_per_px))
+                pillars.append((_wrap(centre + float(self.column[a:b].mean())), self._width(a, b)))
         # how far is a guess from its width, knowing how wide pillars are: the same prior a fly has about its world
         out = [Thing("pillar", b, PILLAR_RADIUS * 2 / max(w_, 1e-3), w_) for b, w_ in merged(pillars)]
-        if best is not None:
-            n, bearing = best
-            size = 2 * np.sqrt(n / np.pi) * self.rad_per_px        # the beacon's angular diameter
+        if beacon:
+            n = sum(c[0] for c in beacon)
+            bearing = float(np.angle(sum(c[0] * np.exp(1j * c[1]) for c in beacon)))
+            _, local_v = self._local(0.0, sum(c[3] for c in beacon) / n)
+            # angular diameter from the pixel count: a disc of diameter D covers
+            # pi D^2 / (4 local_h local_v) pixels where it sits
+            size = 2 * np.sqrt(sum(c[2] for c in beacon) * local_v / np.pi)
             # the beacon is smaller than the drone it sits on: the drone's apparent size is what the brain is told
             out.append(Thing("leader", _wrap(bearing), BEACON_RADIUS * 2 / max(size, 1e-3), size * SIZE_SCALE * LEADER_RADIUS / BEACON_RADIUS))
         return out
@@ -110,17 +140,20 @@ class ColourEyes(PixelEyes):
                 if count < MIN_PIXELS or max(h, w_) > 4 * min(h, w_) or count < 0.3 * h * w_:
                     continue
                 hue = float(np.angle(np.exp(1j * np.radians(hue_of(img[sl][mask]))).mean(), deg=True) % 360)
-                found.append({"hue": hue, "bearing": _wrap(centre + float(self.column[xs.start:xs.stop].mean())), "n": count})
+                my, mx = np.nonzero(mask)
+                local_h, local_v = self._local(xs.start + float(mx.mean()), ys.start + float(my.mean()))
+                found.append({"hue": hue, "bearing": _wrap(centre + float(self.column[xs.start:xs.stop].mean())), "n": count,
+                              "solid": count * local_h * local_v})
             filled = (img.mean(2) > PALE) & (top - low < GREY)
             for a, b in blobs(filled.mean(0) >= MIN_PILLAR_ROWS):
-                pillars.append((_wrap(centre + float(self.column[a:b].mean())), (b - a) * self.rad_per_px))
+                pillars.append((_wrap(centre + float(self.column[a:b].mean())), self._width(a, b)))
         best: dict = {}
         for f in found:
             key = round(f["hue"] / HUE_BIN)
             if key not in best or f["n"] > best[key]["n"]:
                 best[key] = f
         for f in best.values():
-            f["size"] = 2 * np.sqrt(f["n"] / np.pi) * self.rad_per_px * self.size_scale
+            f["size"] = 2 * np.sqrt(f["solid"] / np.pi) * self.size_scale
         return [Thing("pillar", b, PILLAR_RADIUS * 2 / max(w_, 1e-3), w_) for b, w_ in merged(pillars)], list(best.values())
 
 
