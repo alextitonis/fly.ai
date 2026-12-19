@@ -75,7 +75,14 @@ export function merkleRoot(lines) {
 export const dayMessage = (agentId, day, trades, root) =>
   JSON.stringify({ v: 1, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(agentId), day, trades, root });
 
-const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
+const dayText = (day) => {
+  const d = day instanceof Date ? day.toISOString().slice(0, 10) : String(day);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  const y = m ? Number(m[1]) : 0, mo = m ? Number(m[2]) : 0, dd = m ? Number(m[3]) : 0;
+  const probe = new Date(0); probe.setUTCFullYear(y, mo - 1, dd); probe.setUTCHours(0, 0, 0, 0);
+  if (!m || y < 1 || probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== dd) throw new Error("day is YYYY-MM-DD (UTC)");
+  return d;
+};
 
 /** Signs one UTC day's lines (strings from tradeLine). Returns what submitDay sends. */
 export function signDay({ agentId, day, lines, secretKey }) {
@@ -138,7 +145,9 @@ export async function fetchLog({ fly, agent, day, server = SERVER }) {
 }
 
 async function rootOnChain(contract, day, rpc) {
-  const unix = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+  // dayText first: Date.parse rolls a nonexistent day over (2026-02-30
+  // parses as 2026-03-02), which would read another day's root anchor.
+  const unix = Math.round(Date.parse(`${dayText(day)}T00:00:00Z`) / 86_400_000);
   const data = "0x" + hex(keccak_256(utf8("rootOf(uint32)"))).slice(2, 10) + unix.toString(16).padStart(64, "0");
   const r = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: contract, data }, "latest"] }) });

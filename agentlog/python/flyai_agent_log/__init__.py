@@ -165,6 +165,10 @@ def _day_text(day) -> str:
         d = str(day)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
         raise ValueError("day is YYYY-MM-DD (UTC)")
+    try:
+        date(int(d[0:4]), int(d[5:7]), int(d[8:10]))
+    except ValueError:
+        raise ValueError("day is YYYY-MM-DD (UTC)") from None
     return d
 
 

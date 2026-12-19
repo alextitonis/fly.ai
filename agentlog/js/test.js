@@ -18,6 +18,8 @@ check("message matches the vector", dayMessage(v.agent, v.day, lines.length, v.r
 check("the vector's signature (made by Python) verifies", verifyDay({ day: v.day, trades: lines, root: v.root, message: v.message, signature: v.signature }, v.agent, v.public_key));
 const s = signDay({ agentId: v.agent, day: v.day, lines, secretKey: k.secretKey });
 check("a day signed here verifies", verifyDay(s, v.agent, k.publicKey));
+let threwDay = false; try { signDay({ agentId: v.agent, day: "2026-02-30", lines, secretKey: k.secretKey }); } catch { threwDay = true; }
+check("a day that does not exist is refused, a leap day signs", threwDay && verifyDay(signDay({ agentId: v.agent, day: "2024-02-29", lines, secretKey: k.secretKey }), v.agent, k.publicKey));
 const line10 = tradeLine({ time: 0, symbol: "NVDA", side: "buy", tx: "0x" + "cd".repeat(32), chain: "eip155:4663", token: "0x" + "ab".repeat(20) });
 check("a 10-field line (chain, token) signs and verifies",
   line10.split("|").length === 10 && verifyDay(signDay({ agentId: v.agent, day: v.day, lines: [line10], secretKey: k.secretKey }), v.agent, k.publicKey));
@@ -35,6 +37,21 @@ check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_c
 const fx = JSON.parse(readFileSync(new URL("../log-fixture.json", import.meta.url), "utf8"));
 const fails = async (l) => (await checkLog(l, { onChain: false })).checks.filter((c) => c.ok === false).map((c) => c.id).join(",");
 check("a real published day checks out", (await checkLog(fx, { onChain: false })).ok);
+// A log claiming a day that does not exist must not read another day's root:
+// Date.parse("2026-02-30") rolls over to 2026-03-02, so the chain read goes
+// through dayText and is refused before any RPC call is made.
+{
+  let rpcCalls = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { rpcCalls++; return { json: async () => ({ result: "0x" + "00".repeat(32) }) }; };
+  try {
+    const bad = { ...fx, day: "2026-02-30" };
+    const badChain = (await checkLog(bad, { rpc: "http://stub.invalid" })).checks.find((c) => c.id === "chain:flies");
+    check("a nonexistent day makes no chain read", rpcCalls === 0 && badChain?.ok === null, `rpcCalls=${rpcCalls}`);
+    const goodChain = (await checkLog(fx, { rpc: "http://stub.invalid" })).checks.find((c) => c.id === "chain:flies");
+    check("a real day still reads its chain root", rpcCalls > 0 && goodChain?.ok === null, `rpcCalls=${rpcCalls}`);
+  } finally { globalThis.fetch = realFetch; }
+}
 check("a changed trade fails the lines", (await fails(tamper(fx, "trade"))) === "lines");
 check("a flipped signature byte fails the signature", (await fails(tamper(fx, "signature"))) === "signature");
 check("a swapped root fails signature, lines and proof", (await fails(tamper(fx, "root"))) === "signature,lines,proof");
