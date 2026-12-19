@@ -245,13 +245,25 @@ class MavVehicle(Vehicle):
         self.io.pump()
 
     def _hold(self, seconds: float, cmd: Command | None = None, until=None) -> bool:
-        """Keep the link (and setpoints, if cmd) going for `seconds` of the controller's time, or until until() is true."""
+        """Keep the link (and setpoints, if cmd) going for `seconds` of the controller's time, or until until() is true.
+
+        False if the controller's clock stalls (link or SITL gone): wait_boot already reports the stall, so
+        three in a row (~6 s of wall time without the clock moving one period) give up instead of waiting
+        for a clock that will never reach `end`. tick() counts the same stalls and carries on; a hold that
+        never returns would hang take_off/land_on_dock (and the mission calling them) for good."""
         end = self.io.boot_ms + int(seconds * 1000)
+        stalls = 0
         while self.io.boot_ms < end:
             if cmd is not None:
                 self._send(cmd)
             if not self.io.wait_boot(self.io.boot_ms + int(self.period * 1000)):
                 self.stalls += 1
+                stalls += 1
+                if stalls >= 3:
+                    self.target_ms = self.io.boot_ms
+                    return False
+            else:
+                stalls = 0
             self.io.pump()
             if until is not None and until():
                 self.target_ms = self.io.boot_ms
