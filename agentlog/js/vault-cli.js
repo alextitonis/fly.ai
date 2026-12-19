@@ -12,7 +12,7 @@
 // Common: --rpc <url>, --vault <address>, --pending vault-pending.json.
 // Every command PRINTS a call { to, data, value } for you to send from the owner's wallet (cast, viem, ethers, a
 // hardware wallet): this tool never sees your wallet's private key. The phrase comes from a file or the
-// FLYAI_VAULT_PHRASE environment variable, never from the command line (shell history).
+// FLYAI_VAULT_PHRASE environment variable (an explicit --phrase-file wins), never from the command line (shell history).
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
@@ -38,7 +38,11 @@ export async function runVault(argv) {
   const v = new Vault({ rpc: opt.rpc ?? RPC, vault: vaultAddr, chainId: CHAIN_ID });
   const phraseFile = (k = "phrase-file", fallback = "vault-phrase.txt") => opt[k] ?? fallback;
   const phrase = (k = "phrase-file") => {
-    if (k === "phrase-file" && process.env.FLYAI_VAULT_PHRASE) return process.env.FLYAI_VAULT_PHRASE;
+    if (k === "phrase-file" && opt["phrase-file"] === undefined && process.env.FLYAI_VAULT_PHRASE) {
+      const p = process.env.FLYAI_VAULT_PHRASE;
+      if (!phraseValid(p)) die("FLYAI_VAULT_PHRASE isn't a valid 24-word phrase (a word mistyped?)");
+      return p;
+    }
     const f = k === "phrase-file" ? phraseFile() : need(k);
     if (!existsSync(f)) die(`no phrase file ${f}${k === "phrase-file" ? " (run `vault phrase`, or set FLYAI_VAULT_PHRASE)" : ""}`);
     const p = readFileSync(f, "utf8");

@@ -12,7 +12,7 @@
   finish                                                    finish a recovery once its 30 days are over
 Common: --rpc URL, --vault ADDRESS, --pending vault-pending.json.
 Every command PRINTS a call {to, data, value} to send from the owner's wallet (cast, web3.py, a hardware wallet): this
-tool never sees your wallet's private key. The phrase comes from a file or FLYAI_VAULT_PHRASE, never the command line.
+tool never sees your wallet's private key. The phrase comes from a file or FLYAI_VAULT_PHRASE (an explicit --phrase-file wins over the variable), never the command line.
 withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never re-signed)
 until the vault's key moves on. A kept call past its deadline can't be mined: --resign-expired signs anew, only if it
 was never seen by anyone.
@@ -63,8 +63,11 @@ def main(argv: list[str]) -> int:
         return val
 
     def phrase(name="phrase-file"):
-        if name == "phrase-file" and os.environ.get("FLYAI_VAULT_PHRASE"):
-            return os.environ["FLYAI_VAULT_PHRASE"]
+        if name == "phrase-file" and a.phrase_file is None and os.environ.get("FLYAI_VAULT_PHRASE"):
+            words = os.environ["FLYAI_VAULT_PHRASE"]
+            if not phrase_valid(words):
+                raise Stop("FLYAI_VAULT_PHRASE isn't a valid 24-word phrase (a word mistyped?)")
+            return words
         f = (a.phrase_file or "vault-phrase.txt") if name == "phrase-file" else need(name)
         if not os.path.exists(f):
             raise Stop(f"no phrase file {f}" + (" (run `vault phrase`, or set FLYAI_VAULT_PHRASE)" if name == "phrase-file" else ""))

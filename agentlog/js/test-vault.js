@@ -1,10 +1,13 @@
 // npm test (part 2): the vault module against the contract's own vectors (flytrade/contracts/test/vectors, copied to
 // ../vault-vectors.json): one-time keys, signatures, digests and keyContext exactly as QuantumVault computes them.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
+  CHAIN_ID, LEN, TOKENS, VAULT, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -55,6 +58,41 @@ check("vault CLI refuses --amount 1.2.3", (await runVault(["deposit", "--token",
 check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FLYAI", "--amount", "."])) === 2);
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
+
+// the CLI: an explicit --phrase-file wins over FLYAI_VAULT_PHRASE, and a mistyped env phrase is refused.
+// A stub RPC answers accounts() with the file phrase's key, so `check` only passes if the file phrase is used.
+{
+  const owner = "0x" + "aa".repeat(20);
+  const filePhrase = newPhrase();
+  let envPhrase = newPhrase();
+  while (envPhrase === filePhrase) envPhrase = newPhrase();
+  const key = phraseKey(filePhrase, owner, 0n, { vault: VAULT, chainId: CHAIN_ID });
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => { body += c; });
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: key + "0".repeat(192) }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const rpc = `http://127.0.0.1:${server.address().port}`;
+  const dir = mkdtempSync(join(tmpdir(), "vault-cli-"));
+  const file = join(dir, "phrase.txt");
+  writeFileSync(file, filePhrase + "\n");
+  try {
+    process.env.FLYAI_VAULT_PHRASE = envPhrase;
+    check("CLI: explicit --phrase-file wins over FLYAI_VAULT_PHRASE",
+      (await runVault(["check", "--owner", owner, "--phrase-file", file, "--rpc", rpc])) === 0);
+    process.env.FLYAI_VAULT_PHRASE = "not a phrase";
+    check("CLI: a mistyped FLYAI_VAULT_PHRASE is refused",
+      (await runVault(["check", "--owner", owner, "--rpc", rpc])) === 2);
+  } finally {
+    delete process.env.FLYAI_VAULT_PHRASE;
+    rmSync(dir, { recursive: true, force: true });
+    server.close();
+  }
+}
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
