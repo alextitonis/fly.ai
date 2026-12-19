@@ -218,6 +218,14 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        if not isinstance(self.prune_every, int) or isinstance(self.prune_every, bool) or self.prune_every < 1:
+            raise ValueError(f"prune_every must be a positive integer, not {self.prune_every!r}")
+        if not 0.0 <= self.val_share < 1.0:
+            raise ValueError(f"val_share must lie in [0, 1), not {self.val_share!r}: "
+                             "at 1 every row is held out and the train slice is empty")
+        if not 0.0 <= self.p_worse <= 1.0:
+            raise ValueError(f"p_worse must lie in [0, 1], not {self.p_worse!r}: "
+                             "it is compared with a probability, so outside that range the gate never (or always) refuses")
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:
