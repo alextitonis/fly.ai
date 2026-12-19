@@ -56,5 +56,15 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+// a raw seed that is not 32 bytes is refused, not zero-padded into a reproducible key
+for (const bad of [new Uint8Array(0), new Uint8Array(1), new Uint8Array(33)]) {
+  let threw = false;
+  try { keyHash(bad, 0, keyContext(w.owner, 0, opts)); } catch { threw = true; }
+  check(`keyHash refuses a ${bad.length}-byte seed`, threw);
+  threw = false;
+  try { sign(bad, 0, keyContext(w.owner, 0, opts), w.cases[0].digest); } catch { threw = true; }
+  check(`sign refuses a ${bad.length}-byte seed`, threw);
+}
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
