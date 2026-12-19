@@ -106,6 +106,19 @@ def test_complete_texts_pads_unsettled_trailing_jobs():
     assert order.texts() == ["a", "b", None, None, None]
 
 
+def test_blank_server_and_site_fall_back_to_defaults():
+    # a blank FLYAI_SERVER/FLYAI_SITE (or Fleet(server="")) is unset, not a
+    # relative URL: requests would go to "/api/..." and pay links to "/compute/..."
+    from flyai_compute import client
+
+    local = Fleet(server="", site="  \t ")
+    assert local.server == client.SERVER and local.server
+    assert local.site == client.SITE and local.site
+    padded = Fleet(server=" https://example.test/ ", site="https://site.test//")
+    assert padded.server == "https://example.test"
+    assert padded.site == "https://site.test"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
