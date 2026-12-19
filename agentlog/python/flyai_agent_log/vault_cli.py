@@ -83,6 +83,9 @@ def main(argv: list[str]) -> int:
 
     def amount(tok):
         if a.raw is not None:
+            # --raw is base units spelled in decimal: int() alone would read "1_0" as 10 and "+12" as 12
+            if not re.fullmatch(r"[0-9]+", a.raw):
+                raise Stop("--raw is a number")
             return int(a.raw)
         d = _DECIMALS.get(tok.lower())
         if d is None:
