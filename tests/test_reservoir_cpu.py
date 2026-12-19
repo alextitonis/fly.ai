@@ -233,6 +233,16 @@ def test_readout_rejects_unknown_kind():
         Readout.fit(np.zeros((10, 2)), np.zeros(10), kind="svm")
 
 
+def test_readout_refuses_negative_components():
+    # A negative k used to slice vt[:min(k, rank)] as "all but |k| components":
+    # components=(-1,) silently fitted on rank - 1 PCs instead of refusing.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(20, 4))
+    y = (X[:, 0] > 0).astype(int)
+    with pytest.raises(ValueError, match="components must be non-negative"):
+        Readout.fit(X, y, kind="logistic", components=(-1,), lambdas=(0.1,))
+
+
 # ---- auc, folds ----------------------------------------------------------------------------
 
 def test_auc():
