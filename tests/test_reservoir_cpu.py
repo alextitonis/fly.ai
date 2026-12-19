@@ -301,3 +301,12 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_trace_refuses_an_idx_outside_the_brain(make_brain):
+    brain = make_brain()
+    with pytest.raises(ValueError, match="idx must name neurons"):
+        Trace(brain, idx=np.array([-1]))       # used to wrap and trace the last neuron
+    with pytest.raises(ValueError, match="idx must name neurons"):
+        Trace(brain, idx=np.array([brain.n]))
+    assert Trace(brain, idx=np.array([0, brain.n - 1])).idx.tolist() == [0, brain.n - 1]
