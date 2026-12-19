@@ -116,7 +116,9 @@ class ColourEyes(PixelEyes):
                 pillars.append((_wrap(centre + float(self.column[a:b].mean())), (b - a) * self.rad_per_px))
         best: dict = {}
         for f in found:
-            key = round(f["hue"] / HUE_BIN)
+            # nine 40-degree bins around the circle, as Chooser.key bins them: hue 350 and hue 10
+            # are the same red, so the bin past 340 wraps to 0 instead of becoming a tenth bin
+            key = round(f["hue"] / HUE_BIN) % 9
             if key not in best or f["n"] > best[key]["n"]:
                 best[key] = f
         for f in best.values():
