@@ -115,6 +115,9 @@ export const keyContext = (owner, index, { chainId = CHAIN_ID, vault = VAULT } =
   hex(k(cat(uint(chainId), address(vault), address(owner), uint(index, 64))));
 
 function chainStart(seed, index, j) {
+  // seedOf() always returns 32 bytes; a shorter raw seed would be zero-padded
+  // into a key anyone can reproduce (an empty seed is the all-zero seed).
+  if (!(seed instanceof Uint8Array) || seed.length !== 32) throw new Error("the seed is 32 bytes (from seedOf)");
   const buf = new Uint8Array(41);
   buf.set(seed, 0);
   new DataView(buf.buffer).setBigUint64(32, BigInt(index), false);
