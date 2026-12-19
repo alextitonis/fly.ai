@@ -130,7 +130,7 @@ class ActionReader:
                 m, s = np.array(v["mean"], float), np.array(v["sd"], float)
             except (KeyError, TypeError, ValueError):
                 continue
-            if m.shape == (width,) and s.shape == (width,):
+            if m.shape == (width,) and s.shape == (width,) and np.isfinite(m).all() and np.isfinite(s).all():
                 self.own[k] = (m, np.maximum(s, SD_FLOOR))
         return len(self.own)
 
