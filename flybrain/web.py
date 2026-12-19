@@ -68,6 +68,7 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         sensory = np.char.find(superclass, "sensory") >= 0
         W = sparse.diags((~sensory).astype(np.float32)) @ W
     W = W.tocsc()
+    W.sum_duplicates()
     W.eliminate_zeros()
     W.sort_indices()
     n, nnz = W.shape[0], int(W.nnz)
