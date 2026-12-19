@@ -73,7 +73,16 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     n, nnz = W.shape[0], int(W.nnz)
 
     mag = np.abs(W.data).astype(np.float64)
-    mag = np.abs(W.data).astype(np.float64)
+    if mag.size and float(mag.max()) > 1.0:
+        # The v1 log code decodes to exp(ln_min * (1 - q/127)), whose largest
+        # magnitude is 1: a weight above 1 would clip to 1 (and weights all
+        # above 1 would all decode to the minimum), silently rewriting the
+        # connectome. build.py normalises every weight to at most 1, so a
+        # larger magnitude means the data folder was not built that way.
+        raise ValueError(
+            f"export_web cannot represent weight magnitudes above 1 (largest is {float(mag.max()):g}); "
+            "normalise the weights first, as flybrain build does"
+        )
     if mag.size == 0:
         ln_min = 0.0
         q = np.zeros(0, dtype=np.uint8)
@@ -83,7 +92,6 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
             q = np.zeros(nnz, dtype=np.uint8)
         else:
             q = np.clip(np.rint(127 * (np.log(mag) - ln_min) / -ln_min), 0, 127).astype(np.uint8)
-    q |= (W.data < 0).astype(np.uint8) << 7
     q |= (W.data < 0).astype(np.uint8) << 7
 
     degree = np.diff(W.indptr).astype(np.int64)
