@@ -169,3 +169,42 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_sums_duplicate_edges_and_drops_cancelled_zeros(tmp_path):
+    import gzip
+    import struct
+
+    src_dir = tmp_path / "brain_dups"
+    src_dir.mkdir()
+    # Two duplicate edges at (post=1, pre=0) summing to 0.3, and two cancelling
+    # edges at (post=2, pre=0) summing to 0.0, plus one normal edge at (post=0, pre=1).
+    W = sparse.csr_matrix(
+        (
+            np.array([0.4, 0.1, 0.2, 0.25, -0.25], dtype=np.float32),
+            np.array([1, 0, 0, 0, 0], dtype=np.int32),
+            np.array([0, 1, 3, 5], dtype=np.int32),
+        ),
+        shape=(3, 3),
+    )
+    W.has_canonical_format = False
+    assert W.nnz == 5
+    _write_custom_brain(src_dir, W)
+
+    out_dir = tmp_path / "web_dups"
+    info = export_web(out_dir, data=src_dir, sensory_input=True)
+
+    raw = gzip.decompress((out_dir / "weights.0.bin").read_bytes())
+    magic, ver, n, nnz, ln_min = struct.unpack("<4sIIIf", raw[:20])
+    assert magic == b"FLYW"
+    assert ver == 1
+    assert n == 3
+    assert nnz == 2
+    assert info["connections"] == 2
+    degrees, off = _read_varints(raw, 20, n)
+    assert degrees == [1, 1, 0]
+    gaps, off = _read_varints(raw, off, nnz)
+    assert gaps == [1, 0]
+    q = np.frombuffer(raw[off : off + nnz], dtype=np.uint8)
+    decoded_mag = np.exp(ln_min * (1.0 - (q & 0x7F) / 127.0))
+    np.testing.assert_allclose(decoded_mag, np.array([0.3, 0.4]), rtol=0.06)
