@@ -74,6 +74,11 @@ class FeatureDetectors:
         if unknown:
             raise ValueError(f"unknown encoder parameters: {sorted(unknown)}")
         self.p = {k: np.asarray(encoder.get(k, v), np.float32) for k, v in ENCODER.items()}
+        for name, value in self.p.items():
+            if not np.all(np.isfinite(value)):
+                raise ValueError(f"encoder parameter {name} must be finite")
+        if np.any(self.p["cap"] < 0):
+            raise ValueError("encoder parameter cap must be non-negative")
         self.cells = {ch: {s: brain.cells(types, s) for s in "LR"} for ch, types in CHANNELS.items()}
         self.previous: dict = {}
         self.last = {f"{ch}{s}": 0.0 for ch in CHANNELS for s in "LR"}   # for display: mean over flies
