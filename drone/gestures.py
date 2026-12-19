@@ -101,6 +101,17 @@ def rendered_clip(gesture: str, rng: np.random.Generator, hard: bool = False) ->
 
 
 # ---- the retina model -------------------------------------------------------------------------------------------
+def _shift(b: np.ndarray, sh: int, axis: int) -> np.ndarray:
+    """b shifted so out[i] = b[i + sh] along `axis`, zero past the far edge. np.roll would wrap the opposite
+    edge's transients into the correlator: a hand touching both edges at once (a push) then drives motion
+    neurons on the wrong side of the picture. Past the edge there is no partner pixel, so no motion there."""
+    pad = [(0, 0)] * b.ndim
+    pad[axis] = (0, sh)
+    sl = [slice(None)] * b.ndim
+    sl[axis] = slice(sh, sh + b.shape[axis])
+    return np.pad(b, pad)[tuple(sl)]
+
+
 def motion(frames: np.ndarray) -> np.ndarray:
     """Hassenstein-Reichardt correlators on ON and OFF contrast, normalised by the clip's own contrast so light level
     doesn't matter. (FRAMES, polarity 2, direction 4 [right, left, up, down], H, W), >= 0."""
@@ -111,7 +122,7 @@ def motion(frames: np.ndarray) -> np.ndarray:
         a, b = s[:-1], s[1:]                           # delayed arm, direct arm
         for axis, (pos, neg) in ((2, (0, 1)), (1, (3, 2))):
             sh = 2
-            r = a * np.roll(b, -sh, axis=axis) - np.roll(a, -sh, axis=axis) * b
+            r = a * _shift(b, sh, axis) - _shift(a, sh, axis) * b
             out[1:, pol, pos] = np.maximum(r, 0)
             out[1:, pol, neg] = np.maximum(-r, 0)
     # pooled over neighbouring points and scaled to each moment's strongest motion, as eyes adapt, with a floor so camera
