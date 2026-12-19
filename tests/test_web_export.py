@@ -93,6 +93,48 @@ def test_export_web_refuses_weights_above_one(tmp_path):
         export_web(tmp_path / "web_big", data=src_dir)
 
 
+def test_export_web_refuses_nonfinite_weights(tmp_path):
+    # NaN slips past a plain magnitude > 1 comparison (nan > 1 is False) and
+    # the q cast would silently turn it into 0; inf is refused the same way.
+    for i, bad in enumerate((float("nan"), float("inf"))):
+        src_dir = tmp_path / f"brain_bad{i}"
+        src_dir.mkdir()
+        W = sparse.csr_matrix(
+            np.array(
+                [
+                    [0.0, bad, 0.0],
+                    [-0.5, 0.0, 1.0],
+                    [0.0, 0.0, 0.0],
+                ],
+                dtype=np.float32,
+            )
+        )
+        _write_custom_brain(src_dir, W)
+        with pytest.raises(ValueError, match="non-finite"):
+            export_web(tmp_path / f"web_bad{i}", data=src_dir)
+
+
+def test_export_web_accepts_float32_rounding_hair_above_one(tmp_path):
+    # build normalises in float32, so a legitimately built weight can land a
+    # rounding hair above 1; that still decodes to 1 and must not be refused.
+    src_dir = tmp_path / "brain_hair"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        np.array(
+            [
+                [0.0, 1.0000005, 0.0],
+                [-0.5, 0.0, 1.0],
+                [0.0, 0.0, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+    _write_custom_brain(src_dir, W)
+    info = export_web(tmp_path / "web_hair", data=src_dir)
+    assert info is not None
+    assert (tmp_path / "web_hair" / "weights.0.bin").is_file()
+
+
 def test_export_web_fixture_brain(brain_dir, tmp_path):
     out_dir = tmp_path / "web_fixture"
     info = export_web(out_dir, data=brain_dir)

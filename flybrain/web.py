@@ -73,12 +73,22 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     n, nnz = W.shape[0], int(W.nnz)
 
     mag = np.abs(W.data).astype(np.float64)
-    if mag.size and float(mag.max()) > 1.0:
+    if mag.size and not np.isfinite(mag).all():
+        # A NaN magnitude would slip past a plain > 1 comparison (nan > 1 is
+        # False) and the q cast would turn it into 0, silently writing a
+        # corrupt connectome; refuse non-finite weights outright.
+        raise ValueError(
+            "export_web cannot represent non-finite weight magnitudes (NaN or inf); "
+            "normalise the weights first, as flybrain build does"
+        )
+    if mag.size and float(mag.max()) > 1.0 + 1e-6:
         # The v1 log code decodes to exp(ln_min * (1 - q/127)), whose largest
         # magnitude is 1: a weight above 1 would clip to 1 (and weights all
         # above 1 would all decode to the minimum), silently rewriting the
         # connectome. build.py normalises every weight to at most 1, so a
-        # larger magnitude means the data folder was not built that way.
+        # larger magnitude means the data folder was not built that way. The
+        # 1e-6 tolerance only absorbs a float32 rounding hair above 1 from
+        # build's normalisation, which decodes to 1 either way.
         raise ValueError(
             f"export_web cannot represent weight magnitudes above 1 (largest is {float(mag.max()):g}); "
             "normalise the weights first, as flybrain build does"
