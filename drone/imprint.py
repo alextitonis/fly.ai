@@ -82,7 +82,11 @@ class Colours:
         counts = np.zeros((b.batch, len(self.kc)), np.float32)
         for _ in range(STIM):
             b.v[self.cells] += amount[:, None]
-            for f, fired in enumerate(b.step(inject=offset)):
+            fired_all = b.step(inject=offset)
+            # step() returns one flat array at batch 1, a list per fly above it:
+            # enumerating the flat array counts fired neurons as flies and dies
+            # (or miscounts) as soon as two fire in one step
+            for f, fired in enumerate(fired_all if isinstance(fired_all, list) else [fired_all]):
                 h = self.where[fired]
                 counts[f, h[h >= 0]] += 1
         return counts
