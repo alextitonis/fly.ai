@@ -61,5 +61,39 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+# a failed pending-file write must not take the signatures kept earlier with it
+import tempfile
+from flyai_agent_log import vault_cli
+class StubVault:
+    def __init__(self, **kw):
+        pass
+    def account(self, owner):
+        return {"index": 1, "key": "0xkey1"}
+    def now(self):
+        return 0
+    def prepare_withdraw(self, ph, owner, tokens, amounts, to):
+        return {"index": 1, "kind": "withdraw", "next_key": "0xnext", "deadline": 9999999999, "tx": {"to": owner, "data": "0xbeef", "value": 0}}
+with tempfile.TemporaryDirectory() as folder:
+    owner = "0x" + "11" * 20
+    phrase_path = os.path.join(folder, "vault-phrase.txt")
+    with open(phrase_path, "w", encoding="utf-8") as fh:
+        fh.write(p + "\n")
+    pending_path = os.path.join(folder, "vault-pending.json")
+    earlier = {f"{vault_cli.VAULT.lower()}:{owner.lower()}:0": {"index": 0, "kind": "withdraw", "key": "0xkey0", "deadline": 9999999999, "tx": {"to": owner, "data": "0xaaaa", "value": "0"}}}
+    with open(pending_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(earlier, indent=2) + "\n")
+    argv = ["withdraw", "--owner", owner, "--token", "FLYAI", "--amount", "1.5", "--phrase-file", phrase_path, "--pending", pending_path]
+    real_vault, real_replace = vault_cli.Vault, os.replace
+    vault_cli.Vault = StubVault
+    try:
+        def no_swap(src, dst):
+            raise OSError("crash before the swap")
+        os.replace = no_swap
+        kept_after_failure = vault_cli.main(argv) == 2 and json.load(open(pending_path, encoding="utf-8")) == earlier
+        check("a failed pending write keeps the signatures kept earlier", kept_after_failure)
+        os.replace = real_replace
+        check("a kept withdraw lands beside the earlier one, mode 600", vault_cli.main(argv) == 0 and len(json.load(open(pending_path, encoding="utf-8"))) == 2 and (os.stat(pending_path).st_mode & 0o777) == 0o600 and sorted(os.listdir(folder)) == ["vault-pending.json", "vault-phrase.txt"])
+    finally:
+        vault_cli.Vault, os.replace = real_vault, real_replace
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)

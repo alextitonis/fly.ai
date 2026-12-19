@@ -16,7 +16,7 @@
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
@@ -88,7 +88,12 @@ export async function runVault(argv) {
     }
     const p = await prepare();
     all[pendingKey(owner, p.index)] = JSON.parse(json(p));
-    writeFileSync(pendingFile, json(all) + "\n", { mode: 0o600 });       // kept BEFORE it is shown, so it can't be lost
+    const tmp = `${pendingFile}.${process.pid}.tmp`;
+    try {
+      const fd = openSync(tmp, "w", 0o600);
+      try { fchmodSync(fd, 0o600); writeSync(fd, json(all) + "\n"); fsyncSync(fd); } finally { closeSync(fd); }   // kept BEFORE it is shown, so it can't be lost
+      renameSync(tmp, pendingFile);   // swap whole: a crash mid-write must not take the signatures kept earlier with it
+    } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
     print(`Signed with key #${p.index + 1n} (kept in ${pendingFile})`, p.tx, p.kind === "cancelRecovery" ? null : owner);
   };
 
