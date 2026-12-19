@@ -52,7 +52,11 @@ export async function runVault(argv) {
     return a;
   };
   const amount = (tok) => {
-    if (opt.raw !== undefined) return BigInt(need("raw"));   // a valueless --raw is true, and BigInt(true) is 1
+    if (opt.raw !== undefined) {   // --raw is base units spelled in decimal: BigInt() alone would read "0x10" as 16 and "" as 0
+      const raw = need("raw");
+      if (!/^\d+$/.test(raw)) die("--raw is a number");
+      return BigInt(raw);
+    }
     const d = DECIMALS[tok.toLowerCase()];
     if (d === undefined) die("for this token give --raw (base units)");
     const parts = String(need("amount")).replace(/[,_]/g, "").split(".");

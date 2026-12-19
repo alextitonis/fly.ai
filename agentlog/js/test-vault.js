@@ -54,6 +54,13 @@ check("case and spaces don't matter", phraseValid("  " + p.toUpperCase().replace
 check("vault CLI refuses --amount 1.2.3", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.2.3"])) === 2);
 check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FLYAI", "--amount", "."])) === 2);
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
+check("vault CLI refuses --raw 0x10", (await runVault(["deposit", "--token", "ETH", "--raw", "0x10"])) === 2);
+check("vault CLI refuses --raw 0b101", (await runVault(["deposit", "--token", "ETH", "--raw", "0b101"])) === 2);
+check("vault CLI refuses --raw ''", (await runVault(["deposit", "--token", "ETH", "--raw", ""])) === 2);
+check("vault CLI refuses --raw -5", (await runVault(["deposit", "--token", "ETH", "--raw", "-5"])) === 2);
+check("vault CLI refuses --raw +12", (await runVault(["deposit", "--token", "ETH", "--raw", "+12"])) === 2);
+check("vault CLI reads --raw 12 exactly", (await runVault(["approve", "--token", "FLYAI", "--raw", "12"])) === 0);
+check("vault CLI reads a big --raw exactly", (await runVault(["approve", "--token", "FLYAI", "--raw", "9007199254740993"])) === 0);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
 console.log(failed ? `${failed} FAILED` : "all ok");
