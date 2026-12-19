@@ -93,6 +93,31 @@ class PixelEyes:
         # how far is a guess from its width, knowing how wide pillars are: the same prior a fly has about its world
         out = [Thing("pillar", b, PILLAR_RADIUS * 2 / max(w_, 1e-3), w_) for b, w_ in merged(pillars)]
         if beacon:
+            # Merge only contributions that sit within about a beacon width of
+            # each other: the halves of a seam-split beacon are at adjacent
+            # bearings, but leader-coloured pixels in a far camera are a second
+            # object (or noise), and summing them in would drag the bearing and
+            # inflate the size. Take the largest cluster as the leader, the
+            # same proximity idea merged() applies to pillars via SEAM.
+            def _diameter(c):
+                _, lv = self._local(0.0, c[3] / c[0])
+                return 2 * np.sqrt(c[2] * lv / np.pi)
+            diam = [_diameter(c) for c in beacon]
+            parent = list(range(len(beacon)))
+            def _find(i):
+                while parent[i] != i:
+                    parent[i] = parent[parent[i]]
+                    i = parent[i]
+                return i
+            for i in range(len(beacon)):
+                for j in range(i + 1, len(beacon)):
+                    gap = abs(float(np.angle(np.exp(1j * (beacon[i][1] - beacon[j][1])))))
+                    if gap <= 0.5 * (diam[i] + diam[j]) + SEAM:
+                        parent[_find(i)] = _find(j)
+            clusters: dict = {}
+            for i, c in enumerate(beacon):
+                clusters.setdefault(_find(i), []).append(c)
+            beacon = max(clusters.values(), key=lambda cs: sum(c[0] for c in cs))
             n = sum(c[0] for c in beacon)
             bearing = float(np.angle(sum(c[0] * np.exp(1j * c[1]) for c in beacon)))
             _, local_v = self._local(0.0, sum(c[3] for c in beacon) / n)

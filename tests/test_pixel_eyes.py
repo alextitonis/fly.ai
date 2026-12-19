@@ -86,3 +86,25 @@ def test_single_camera_beacon_bearing_and_distance():
     assert abs(np.degrees(t.bearing)) < 0.5
     # 6 px across at the centre scale 2/128 rad/px: D = 0.0938 rad, d = 0.75 m.
     assert 0.68 < t.distance < 0.82
+
+def test_beacon_colour_in_the_opposite_camera_is_not_merged():
+    # Leader in front, a smaller leader-coloured disc behind: the stray
+    # cluster must not drag the bearing or inflate the size. Summing every
+    # camera (the unconditional merge) read this pair at ~0.63 m.
+    pics = _pictures()
+    _disc(pics["front"], W / 2, H / 2, 3.0, 3.0, BEACON)
+    _disc(pics["back"], W / 2, H / 2, 2.0, 2.0, BEACON)
+    t = _leader(pics)
+    assert abs(np.degrees(t.bearing)) < 0.5
+    assert 0.68 < t.distance < 0.82
+
+
+def test_beacon_colour_in_a_far_camera_is_not_merged():
+    # Same guard for a non-opposite stray: a smaller disc at the left
+    # camera's centre (bearing +90) leaves the front leader untouched.
+    pics = _pictures()
+    _disc(pics["front"], W / 2, H / 2, 3.0, 3.0, BEACON)
+    _disc(pics["left"], W / 2, H / 2, 2.0, 2.0, BEACON)
+    t = _leader(pics)
+    assert abs(np.degrees(t.bearing)) < 0.5
+    assert 0.68 < t.distance < 0.82
