@@ -77,6 +77,10 @@ def by_id(show_id: str) -> Show:
 
 
 def show_for_column(column: int) -> Show:
+    # A member's column is None until assign_columns() stamps it, and True == 1:
+    # neither may name a show. Only a real column index does.
+    if not isinstance(column, int) or isinstance(column, bool):
+        raise KeyError(column)
     for show in SHOWS:
         if any(m.column == column for m in show.cast):
             return show
@@ -84,6 +88,13 @@ def show_for_column(column: int) -> Show:
 
 
 if __name__ == "__main__":
+    for unassigned in (None, True, 1.0):
+        try:
+            show_for_column(unassigned)  # type: ignore[arg-type]
+        except KeyError:
+            pass
+        else:
+            raise AssertionError(f"show_for_column({unassigned!r}) must not name a show")
     cast = assign_columns()
     assert len(cast) == sum(len(s.cast) for s in SHOWS)
     assert len({m.column for m in cast}) == len(cast), "batch columns must be unique"
