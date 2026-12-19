@@ -339,6 +339,8 @@ class BlinkReader:
         fresh = [b for j, b in enumerate(blobs) if j not in used]
         fresh.sort(key=lambda b: -b.contrast)
         for b in fresh:
+            if self.max_tracks <= 0:
+                break
             if len(self.tracks) >= self.max_tracks:
                 # Drop the tracked spot whose recent peaks are dimmest. A lamp in a dark bit
                 # still has a bright peak in this window, so foam does not push it out.
