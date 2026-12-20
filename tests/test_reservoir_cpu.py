@@ -301,3 +301,14 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_trace_refuses_fractional_idx(make_brain):
+    # astype(int64) truncated 1.9 to neuron 1, silently tracing a neuron
+    # the caller did not name; a whole-valued float still names its neuron.
+    brain = make_brain()
+    with pytest.raises(ValueError, match="whole neurons"):
+        Trace(brain, idx=np.array([1.9]))
+    with pytest.raises(ValueError, match="whole neurons"):
+        Trace(brain, idx=[0, float("nan")])
+    assert Trace(brain, idx=np.array([0.0, 1.0])).idx.tolist() == [0, 1]
