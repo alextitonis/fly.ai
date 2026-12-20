@@ -19,8 +19,11 @@ from pathlib import Path
 # directory: Path("") is ".", which would download the brain into the cwd.
 DATA = Path(os.environ.get("FLY_DATA", "").strip() or Path.home() / "fly-data")
 
-RELEASE_URL = os.environ.get("FLYBRAIN_DATA_URL",
-                             "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
+# A blank FLYBRAIN_DATA_URL is unset too, like a blank FLY_DATA above:
+# "" would make every download fail on a relative "/brain.npz" URL instead
+# of fetching from the default release.
+RELEASE_URL = (os.environ.get("FLYBRAIN_DATA_URL", "").strip()
+               or "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
 
 # sha256 of the prebuilt files (166,700 neurons, 25,582,938 connections)
 FILES = {
