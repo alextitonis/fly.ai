@@ -161,3 +161,11 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_cells_accepts_a_set_of_types(make_brain):
+    # A set of types used to match nothing: np.isin reads it as one object,
+    # so the population silently came back empty.
+    brain = make_brain()
+    assert set(brain.cells({"LC4"})) == set(brain.cells(["LC4"]))
+    assert set(brain.cells(frozenset({"LC4", "DNp01"}), side="R")) == {*LC4["R"], DNP01["R"]}
