@@ -71,3 +71,18 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_invisible_opponent_drives_nothing(make_brain):
+    # chase_base fires "whenever the opponent is visible": a zero/negative
+    # size is not visible, yet used to drive chase at 0.6 / ~0.57 (and
+    # threat at cap), and a negative-size shot poisoned the next frame's
+    # growth with a negative previous angle.
+    fd = FeatureDetectors(make_brain())
+    assert fd.inject(opp=(30.0, 0.0), threat=1.0) == []
+    assert fd.inject(opp=(30.0, -5.0), threat=1.0) == []
+    assert fd.inject(shots=[("s", 30.0, -5.0)]) == []
+    assert all(v == 0.0 for v in fd.last.values())
+    # First visible frame after that is a first sighting: chase only, no loom.
+    fd.inject(opp=(30.0, 20.0))
+    assert fd.last["chaseR"] > 0 and fd.last["loomR"] == 0.0
