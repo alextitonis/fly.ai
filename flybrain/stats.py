@@ -157,6 +157,12 @@ def wilson(k, n, z: float = 1.96) -> tuple:
     """
     if not z > 0:
         raise ValueError(f"z must be positive, not {z}")
+    # As in sign_flip/holm: a generator of counts is the counts it yields,
+    # not a TypeError from np.asarray(generator, dtype=float).
+    if hasattr(k, "__next__"):
+        k = list(k)
+    if hasattr(n, "__next__"):
+        n = list(n)
     k = np.asarray(k, dtype=float)
     n = np.asarray(n, dtype=float)
     if np.any(n < 0) or np.any(k < 0) or np.any(k > n):
@@ -177,7 +183,8 @@ def wilson(k, n, z: float = 1.96) -> tuple:
 
 def settled(first, last, mean, tol: tuple[float, float] = SETTLED_TOL):
     """The #103 settled rule: |last third - first third| <= max(tol[0] Hz, tol[1] * mean)."""
-    first, last, mean = (np.asarray(x, dtype=float) for x in (first, last, mean))
+    first, last, mean = (np.asarray(list(x) if hasattr(x, "__next__") else x, dtype=float)
+                         for x in (first, last, mean))
     return np.abs(last - first) <= np.maximum(tol[0], tol[1] * mean)
 
 
