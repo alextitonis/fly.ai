@@ -1,5 +1,8 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -65,11 +68,18 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
 }
 // the CLI refuses a command it does not have, Object.prototype names included, instead of exiting 0 doing nothing
 {
-  const cli = (args) => spawnSync(process.execPath, [new URL("./cli.js", import.meta.url).pathname, ...args], { encoding: "utf8" });
+  const cliPath = fileURLToPath(new URL("./cli.js", import.meta.url));
+  const cli = (args, opts = {}) => spawnSync(process.execPath, [cliPath, ...args], { encoding: "utf8", ...opts });
   check("the CLI refuses a command named constructor", cli(["constructor"]).status === 2);
   check("the CLI refuses a command named toString", cli(["toString"]).status === 2);
+  check("the CLI refuses a command named valueOf", cli(["valueOf"]).status === 2);
+  check("the CLI refuses a command named hasOwnProperty", cli(["hasOwnProperty"]).status === 2);
   check("the CLI refuses __proto__ as a command", cli(["__proto__"]).status === 2);
-  const entry = cli(["entry", "--key", "no-such-key.json"]);
+  check("the CLI refuses an unknown command", cli(["bogus"]).status === 2);
+  check("the CLI refuses no command", cli([]).status === 2);
+  check("the CLI refuses a stray positional instead of stacking", cli(["constructor", "extra"]).status === 2);
+  const dir = mkdtempSync(join(tmpdir(), "flyai-agent-log-test-"));
+  const entry = cli(["entry", "--key", join(dir, "no-such-key.json")], { cwd: dir });
   check("the CLI still runs a real command (entry, no key file)", entry.status === 2 && /no key file/.test(entry.stderr));
 }
 

@@ -22,12 +22,12 @@ if (cmd === "vault") {
   process.exit(await runVault(rest));
 }
 const opt = {};
+const die = (m) => { console.error(m); process.exit(2); };
 for (let i = 0; i < rest.length; i++) {
-  if (!rest[i].startsWith("--")) throw new Error(`unexpected ${rest[i]}`);
+  if (!rest[i].startsWith("--")) die(`unexpected ${rest[i]}`);
   opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
 }
 const need = (k) => { if (opt[k] === undefined || opt[k] === true) die(`--${k} is needed`); return opt[k]; };
-const die = (m) => { console.error(m); process.exit(2); };
 const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, null, 2));
 const keyFile = () => opt.key ?? "agent-key.json";
 const loadKey = () => {
