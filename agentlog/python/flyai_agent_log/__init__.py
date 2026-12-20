@@ -129,12 +129,34 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
     (0x + 64 hex, checked on chain by validators) or any venue id. No field may contain | or a line break."""
     # time/symbol/side are required: a JSON null or empty value would otherwise be
     # written into the line as "None" or "" and signed, as the JS tradeLine refuses.
-    if time is None or (isinstance(time, str) and not time):
+    # Wrong-typed required fields stringify to garbage ("True", "[]")
+    # instead of failing the checks above: time must be a string, a
+    # finite number or a datetime/date; symbol a string or a finite
+    # number (numeric symbols are kept); side a string.
+    if (
+        isinstance(time, bool)
+        or time is None
+        or (isinstance(time, str) and not time)
+        or (isinstance(time, float) and not math.isfinite(time))
+        or isinstance(time, (list, dict, tuple, set))
+    ):
         raise ValueError("a trade needs a time")
-    if symbol is None or str(symbol) == "":
+    symbol_ok = (isinstance(symbol, str) and symbol != "") or (
+        isinstance(symbol, (int, float))
+        and not isinstance(symbol, bool)
+        and math.isfinite(symbol)
+    )
+    if not symbol_ok:
         raise ValueError("a trade needs a symbol")
-    if side is None or str(side) == "":
+    if not isinstance(side, str) or side == "":
         raise ValueError("a trade needs a side")
+    # Optional fields: an explicit None or a non-scalar value is garbage
+    # the validators would refuse after signing; refuse it before.
+    for _name, _v in (("qty", qty), ("usd", usd), ("price", price), ("tx", tx), ("tag", tag)):
+        if _v is None or isinstance(_v, (list, dict, tuple, set)):
+            raise ValueError(f"a trade field {_name} is a string or a number")
+    if not isinstance(chain, str) or not isinstance(token, str):
+        raise ValueError("chain and token are strings")
     t = _time_text(time)
     # the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
     # one without the other would make a 9-field line the validators refuse

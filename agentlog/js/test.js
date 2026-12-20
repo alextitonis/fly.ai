@@ -29,7 +29,16 @@ check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|
 let threw = false; try { tradeLine({ time: 0, symbol: "A|B", side: "buy" }); } catch { threw = true; }
 check("a field with | is refused", threw);
 for (const badTrade of [{ symbol: "BTC" }, 5, null, [1, 2], { time: true, symbol: "BTC", side: "buy" },
-                        { time: "t", symbol: "BTC", side: "buy", bogus: 1 }, { time: "t", symbol: "", side: "buy" }]) {
+                        { time: "t", symbol: "BTC", side: "buy", bogus: 1 }, { time: "t", symbol: "", side: "buy" },
+                        // wrong-typed required fields stringify to garbage, not to a refusal
+                        { time: [], symbol: "BTC", side: "buy" }, { time: {}, symbol: "BTC", side: "buy" },
+                        { time: ["t"], symbol: "BTC", side: "buy" }, { time: NaN, symbol: "BTC", side: "buy" },
+                        { time: "t", symbol: true, side: "buy" }, { time: "t", symbol: [], side: "buy" },
+                        { time: "t", symbol: "BTC", side: {} }, { time: "t", symbol: "BTC", side: 5 },
+                        // explicit null / non-scalar optional fields
+                        { time: "t", symbol: "BTC", side: "buy", qty: null },
+                        { time: "t", symbol: "BTC", side: "buy", tx: {} },
+                        { time: "t", symbol: "BTC", side: "buy", chain: 5, token: "0xabc" }]) {
   let tradeThrew = false; try { tradeLine(badTrade); } catch { tradeThrew = true; }
   check(`tradeLine(${JSON.stringify(badTrade)}) is refused, not signed as garbage`, tradeThrew);
 }

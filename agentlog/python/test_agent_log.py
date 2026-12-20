@@ -33,6 +33,22 @@ def test_trade_line_requires_time_symbol_side():
         except ValueError:
             pass
     assert trade_line("t", "NVDA", "buy").startswith("t|NVDA|buy|")
+    # Wrong-typed required fields stringify to garbage ("True", "[]")
+    # instead of failing the checks above; explicit None / non-scalar
+    # optional fields likewise.
+    for args, kwargs in [
+        (("t", True, "buy"), {}), (("t", [], "buy"), {}), (("t", "NVDA", False), {}),
+        (("t", "NVDA", 5), {}), (([], "NVDA", "buy"), {}), ((float("nan"), "NVDA", "buy"), {}),
+        (("t", "NVDA", "buy"), {"qty": None}), (("t", "NVDA", "buy"), {"tx": {}}),
+        (("t", "NVDA", "buy"), {"chain": 5, "token": "0xabc"}),
+    ]:
+        try:
+            trade_line(*args, **kwargs)
+            assert False, f"trade_line{args} {kwargs} must refuse a wrong-typed field"
+        except ValueError:
+            pass
+    # Numeric symbols are kept.
+    assert trade_line("t", 42, "buy").split("|")[1] == "42"
 
 
 def test_sign_and_tamper():

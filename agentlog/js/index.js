@@ -57,9 +57,24 @@ export function tradeLine(trade) {
   if (trade === null || typeof trade !== "object" || Array.isArray(trade)) throw new Error("a trade is an object");
   for (const k of Object.keys(trade)) if (!TRADE_FIELDS.has(k)) throw new Error(`unknown trade field ${k}`);
   const { time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "", chain = "", token = "" } = trade;
-  if (time === undefined || time === null || time === "" || typeof time === "boolean") throw new Error("a trade needs a time");
-  if (symbol === undefined || symbol === null || symbol === "") throw new Error("a trade needs a symbol");
-  if (side === undefined || side === null || side === "") throw new Error("a trade needs a side");
+  // Wrong-typed required fields stringify to garbage ("", "[object Object]",
+  // "true") instead of failing the checks above: time must be a string, a
+  // finite number or a valid Date; symbol a string or a finite number
+  // (numeric symbols are kept); side a string.
+  const timeOk = (typeof time === "string" && time !== "")
+    || (typeof time === "number" && Number.isFinite(time) && !Number.isNaN(new Date(time).getTime()))
+    || (time instanceof Date && !Number.isNaN(time.getTime()));
+  if (!timeOk) throw new Error("a trade needs a time");
+  const symbolOk = (typeof symbol === "string" && symbol !== "")
+    || (typeof symbol === "number" && Number.isFinite(symbol));
+  if (!symbolOk) throw new Error("a trade needs a symbol");
+  if (typeof side !== "string" || side === "") throw new Error("a trade needs a side");
+  // Optional fields: an explicit null or a non-scalar value is garbage the
+  // validators would refuse after signing; refuse it before. (Omitted
+  // fields still default to "" above.)
+  for (const [name, v] of Object.entries({ qty, usd, price, tx, tag, chain, token }))
+    if (v === null || typeof v === "object") throw new Error(`a trade field ${name} is a string or a number`);
+  if (typeof chain !== "string" || typeof token !== "string") throw new Error("chain and token are strings");
   const t = time instanceof Date ? time.toISOString() : typeof time === "number" ? new Date(time).toISOString() : String(time);
   // the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
   // one without the other would make a 9-field line the validators refuse
