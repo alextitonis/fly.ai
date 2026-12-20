@@ -1,6 +1,7 @@
 """When to head home: enough charge to fly back from here, plus a reserve to find the pad and land."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -18,4 +19,10 @@ class EnergyPolicy:
         return self.reserve + seconds / self.flight_time
 
     def must_return(self, level: float, distance_home: float, height: float = 0.0, sigma: float = 0.0) -> bool:
-        return level <= self.needed(distance_home, height, sigma)
+        needed = self.needed(distance_home, height, sigma)
+        # An unknown charge (or an unknown distance home) is not a full battery:
+        # NaN compares False against everything, so without this an invalid
+        # reading would patrol on instead of heading home (core.Battery).
+        if not (math.isfinite(level) and math.isfinite(needed)):
+            return True
+        return level <= needed
