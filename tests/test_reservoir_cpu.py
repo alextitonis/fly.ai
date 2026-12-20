@@ -301,3 +301,25 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_logistic_labels_may_arrive_as_a_column():
+    # Labels from a table are often (n, 1). That used to broadcast the residual
+    # to (n, n) in fit_logistic (a gradient that does not match the weights)
+    # and break the AUC indexing in Readout.fit, instead of meaning n labels.
+    from flybrain.reservoir import fit_logistic
+
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 2, 200)
+    X = rng.normal(size=(200, 6))
+    X[:, 0] += 3 * y
+    w, b = fit_logistic(X, y[:, None], lam=0.1)
+    assert w.shape == (6,)
+    assert np.mean((X @ w + b > 0) == (y == 1)) > 0.9
+    r = Readout.fit(X, y[:, None], kind="logistic")
+    assert np.isfinite(r.cv_score) and r.cv_score > 0.9
+    assert r.predict(X[:5]).shape == (5,)
+    with pytest.raises(ValueError, match="one label per"):
+        fit_logistic(X, np.column_stack([y, y]), lam=0.1)
+    with pytest.raises(ValueError, match="one label per sample"):
+        Readout.fit(X, np.column_stack([y, y]), kind="logistic")
