@@ -27,6 +27,11 @@ def test_trace_picks_population_by_types_side_and_group(make_brain):
     assert Trace(brain, group="escape_L").idx.tolist() == [DNP01["L"]]
     with pytest.raises(ValueError):
         Trace(brain, types=["LC4"], idx=np.array([0]))
+    # side with group/idx used to be silently ignored (both sides traced).
+    with pytest.raises(ValueError, match="side only restricts types"):
+        Trace(brain, group="escape_L", side="R")
+    with pytest.raises(ValueError, match="side only restricts types"):
+        Trace(brain, idx=np.array([A, B]), side="L")
 
 
 def test_trace_boolean_mask_selects_the_masked_neurons(make_brain):
