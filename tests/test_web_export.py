@@ -1,4 +1,6 @@
 import json
+
+import pytest
 import numpy as np
 from scipy import sparse
 
@@ -169,3 +171,30 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_refuses_superclasses_that_wrap_uint8(tmp_path):
+    # 257 superclasses: class index 256 wraps to 0 in meta.bin,
+    # labelling that neuron with the first superclass. Refused
+    # before anything is written.
+    src_dir = tmp_path / "brain"
+    src_dir.mkdir()
+    n = 257
+    _write_custom_brain(
+        src_dir, sparse.csr_matrix((n, n), dtype=np.float32),
+        superclass=np.array([f"class_{i}" for i in range(n)], dtype="<U24"))
+    out_dir = tmp_path / "web"
+    with pytest.raises(ValueError, match="uint8"):
+        export_web(out_dir, data=src_dir)
+    assert not out_dir.exists()
+
+
+def test_export_web_refuses_label_arrays_shorter_than_n(tmp_path):
+    src_dir = tmp_path / "brain"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, sparse.csr_matrix((5, 5), dtype=np.float32),
+                        side=np.array(["L", "R"], dtype="<U2"))
+    out_dir = tmp_path / "web"
+    with pytest.raises(ValueError, match="side has 2 entries"):
+        export_web(out_dir, data=src_dir)
+    assert not out_dir.exists()
