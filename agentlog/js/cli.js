@@ -16,18 +16,36 @@
 import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 
+const die = (m) => { console.error(m); process.exit(2); };
 const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === "-h" || cmd === "--help" || cmd === "help") {
+  console.log("commands: keygen, entry, register, sign, submit, send, status, verify, check, vault (see the top of cli.js)");
+  process.exit(0);
+}
 if (cmd === "vault") {
   const { runVault } = await import("./vault-cli.js");
   process.exit(await runVault(rest));
 }
+// The same options the Python CLI defines (argparse): --key=value works, a mistyped
+// option is refused instead of silently ignored (a typo'd --key used to fall back to
+// the default key file and still exit 0), and --force is a flag that takes no value.
+const KNOWN = new Set(["key", "agent", "fly", "tamper", "day", "trades", "file", "out", "public-key", "server", "wallets", "force"]);
+const FLAGS = new Set(["force"]);
 const opt = {};
 for (let i = 0; i < rest.length; i++) {
-  if (!rest[i].startsWith("--")) throw new Error(`unexpected ${rest[i]}`);
-  opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+  const a = rest[i];
+  if (!a.startsWith("--")) die(`unexpected ${a}`);
+  const eq = a.indexOf("=");
+  const k = eq >= 0 ? a.slice(2, eq) : a.slice(2);
+  if (!KNOWN.has(k)) die(`unknown option --${k}`);
+  if (FLAGS.has(k)) {
+    if (eq >= 0) die(`--${k} takes no value`);
+    opt[k] = true;
+    continue;
+  }
+  opt[k] = eq >= 0 ? a.slice(eq + 1) : rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
 }
 const need = (k) => { if (opt[k] === undefined || opt[k] === true) die(`--${k} is needed`); return opt[k]; };
-const die = (m) => { console.error(m); process.exit(2); };
 const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, null, 2));
 const keyFile = () => opt.key ?? "agent-key.json";
 const loadKey = () => {

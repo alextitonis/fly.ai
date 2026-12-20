@@ -62,5 +62,24 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// the CLI reads options the way the Python CLI (argparse) does: --key=value works,
+// a mistyped option is refused instead of silently falling back to a default file
+{
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "agentlog-cli-"));
+  const run = (args) => spawnSync(process.execPath, [new URL("./cli.js", import.meta.url).pathname, ...args], { encoding: "utf8", cwd: dir });
+  try {
+    const eqForm = run(["entry", "--key=missing-key.json"]);
+    check("CLI: --key=value names the key file", eqForm.status === 2 && eqForm.stderr.includes("missing-key.json"));
+    const typo = run(["entry", "--kye", "missing-key.json"]);
+    check("CLI: a mistyped option is refused, not ignored", typo.status === 2 && typo.stderr.includes("unknown option --kye"));
+    const spaceForm = run(["entry", "--key", "missing-key.json"]);
+    check("CLI: --key value still works", spaceForm.status === 2 && spaceForm.stderr.includes("missing-key.json"));
+    check("CLI: --help exits 0", run(["--help"]).status === 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

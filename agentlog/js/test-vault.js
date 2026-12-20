@@ -56,5 +56,11 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+// the vault CLI reads options the way the Python CLI (argparse) does
+check("vault CLI takes --token=FLYAI --amount=1.5", (await runVault(["deposit", "--token=FLYAI", "--amount=1.5"])) === 0);
+check("vault CLI refuses a mistyped option", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5", "--amout", "2"])) === 2);
+check("vault CLI refuses a value on the --all flag", (await runVault(["withdraw", "--all=true"])) === 2);
+check("vault CLI --help exits 0", (await runVault(["--help"])) === 0);
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

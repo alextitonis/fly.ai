@@ -26,10 +26,28 @@ class Stop extends Error {}
 
 export async function runVault(argv) {
   const [cmd, ...rest] = argv;
+  if (cmd === "-h" || cmd === "--help" || cmd === "help") {
+    console.log("vault commands: phrase, check, status, setup, approve, deposit, withdraw, cancel, recover, finish (see vault-cli.js)");
+    return 0;
+  }
+  // The same options the Python CLI defines (argparse): --key=value works, and a
+  // mistyped option is refused instead of silently ignored (a typo'd --phrase-file
+  // used to sign with the default phrase, poisoning the one-time key's kept call).
+  const KNOWN = new Set(["owner", "token", "amount", "raw", "to", "phrase-file", "new-phrase-file", "rpc", "vault", "pending", "all", "force", "resign-expired"]);
+  const FLAGS = new Set(["all", "force", "resign-expired"]);
   const opt = {};
   for (let i = 0; i < rest.length; i++) {
-    if (!rest[i].startsWith("--")) { console.error(`unexpected ${rest[i]}`); return 2; }
-    opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+    const a = rest[i];
+    if (!a.startsWith("--")) { console.error(`unexpected ${a}`); return 2; }
+    const eq = a.indexOf("=");
+    const k = eq >= 0 ? a.slice(2, eq) : a.slice(2);
+    if (!KNOWN.has(k)) { console.error(`unknown option --${k}`); return 2; }
+    if (FLAGS.has(k)) {
+      if (eq >= 0) { console.error(`--${k} takes no value`); return 2; }
+      opt[k] = true;
+      continue;
+    }
+    opt[k] = eq >= 0 ? a.slice(eq + 1) : rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
   }
   const die = (m) => { throw new Stop(m); };
   const need = (k) => (opt[k] === undefined || opt[k] === true ? die(`--${k} is needed`) : opt[k]);
