@@ -179,6 +179,8 @@ class Memory:
 def dream(diff, n: int = 2000, seed: int = 0) -> dict:
     """Bootstrap of a per-block paired difference (candidate minus current): P(the candidate is worse) and a 90%
     interval. The reshuffled blocks are the 'dreams': a test, never training data."""
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 1:
+        raise ValueError(f"n must be a positive whole number of bootstrap resamples, not {n!r}")
     x = np.asarray(diff, float)
     x = x[np.isfinite(x)]
     if len(x) < 3:
