@@ -79,9 +79,15 @@ function byBox(me, reload) {
   } else if (me.can_set) {
     const input = el("input", { maxlength: "40", placeholder: t("referrals.by.hint") });
     const msg = el("p", { class: "ref-muted" }, t("referrals.by.once"));
+    let busy = false;
     const go = el("button", { class: "btn red", type: "button", on: { click: async () => {
+      // setting a referrer is once-only and never changed after (mine/src/referrals.ts): a second
+      // click with a corrected code while the first POST is in flight must not race it
+      if (busy) return;
+      busy = true; go.disabled = true; input.disabled = true;
       msg.textContent = "…";
-      try { reload(await call("/api/referral", { code: input.value, via: "profile" })); } catch (e) { msg.textContent = e.message; }
+      try { reload(await call("/api/referral", { code: input.value, via: "profile" })); }
+      catch (e) { msg.textContent = e.message; busy = false; go.disabled = false; input.disabled = false; }
     } } }, t("referrals.by.set"));
     box.replaceChildren(el("div", { class: "ref-linkrow" }, input, go), msg);
   } else {
