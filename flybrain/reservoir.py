@@ -306,6 +306,7 @@ class Readout:
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
         the raw ridge output, or the logistic probability, in the same shape."""
+        x = np.asarray(x, dtype=float)
         single = x.ndim == 1
         z = project(self.basis, x[None] if single else x)
         raw = z @ self.w.T + self.b if self.w.ndim > 1 else z @ self.w + self.b
