@@ -276,6 +276,11 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     if all_cells:
         cells = np.arange(brain.n)
     else:
+        # A generator of cell indices is the indices it yields:
+        # np.asarray(generator) is a 0-d object array, and .astype(int64)
+        # then dies on the generator object instead of reading those cells.
+        if hasattr(cells, "__next__"):
+            cells = list(cells)
         cells = np.asarray(cells)
         if cells.dtype == bool:
             if cells.shape != (brain.n,):
