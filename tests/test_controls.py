@@ -350,3 +350,16 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+def test_sensory_mask_accepts_a_generator_of_booleans():
+    # The list form works; a generator of the same booleans used to become
+    # the scalar True under np.asarray(..., dtype=bool) and fail the shape
+    # check as shape ().
+    W = sparse.csr_matrix(np.eye(3, dtype=np.float32))
+    mask = [True, False, False]
+    W_list, rep_list = weight_shuffle(W, seed=0, sensory_mask=mask)
+    W_gen, rep_gen = weight_shuffle(W, seed=0, sensory_mask=(m for m in mask))
+    assert rep_gen.sensory_rows_empty and rep_list.sensory_rows_empty
+    assert W_gen.nnz == W_list.nnz
+    assert not W_gen.getrow(0).nnz
