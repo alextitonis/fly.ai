@@ -100,7 +100,12 @@ class FeatureDetectors:
             seen[key] = angle
             return angle, max(0.0, angle - self.previous.get(key, angle))
 
-        if opp is not None:
+        # A zero/negative size is not a visible opponent: chase_base is the
+        # drive "whenever the opponent is visible", so an invisible one must
+        # not fire it (size=0 used to drive chase at 0.6, size<0 at ~0.57).
+        # It is also not recorded in `seen`, so its first visible frame is a
+        # first sighting (no loom growth), like an opponent appearing.
+        if opp is not None and opp[1] > 0:
             dx, size = opp
             s = "L" if dx < 0 else "R"
             angle, growth = angle_and_growth("opp", dx, size)
@@ -108,6 +113,8 @@ class FeatureDetectors:
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
             drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
+            if not size > 0:
+                continue    # invisible, as above; recording a negative angle would inflate next frame's growth
             s = "L" if dx < 0 else "R"
             _, growth = angle_and_growth(key, dx, size)
             drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
