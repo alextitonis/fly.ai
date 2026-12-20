@@ -25,6 +25,16 @@ def test_vector():
     assert root_from_proof(V["proof_check"]["leaf"], V["proof_check"]["proof"]) == merkle_root(["a", "b", "c"])
 
 
+def test_trade_line_requires_time_symbol_side():
+    for args in [(None, "NVDA", "buy"), ("", "NVDA", "buy"), ("t", None, "buy"), ("t", "", "buy"), ("t", "NVDA", None)]:
+        try:
+            trade_line(*args)
+            assert False, f"trade_line{args} must refuse a missing required field"
+        except ValueError:
+            pass
+    assert trade_line("t", "NVDA", "buy").startswith("t|NVDA|buy|")
+
+
 def test_sign_and_tamper():
     k = generate_key()
     lines = [trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10.0, 10, "0x" + "cd" * 32, "x")]
@@ -145,6 +155,7 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
 
 if __name__ == "__main__":
     test_vector()
+    test_trade_line_requires_time_symbol_side()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()

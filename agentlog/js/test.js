@@ -28,6 +28,12 @@ check("not with another key", !verifyDay(s, v.agent, generateKey().publicKey));
 check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|NVDA|", "|TSLA|"), ...lines.slice(1)] }, v.agent, k.publicKey));
 let threw = false; try { tradeLine({ time: 0, symbol: "A|B", side: "buy" }); } catch { threw = true; }
 check("a field with | is refused", threw);
+for (const badTrade of [{ symbol: "BTC" }, 5, null, [1, 2], { time: true, symbol: "BTC", side: "buy" },
+                        { time: "t", symbol: "BTC", side: "buy", bogus: 1 }, { time: "t", symbol: "", side: "buy" }]) {
+  let tradeThrew = false; try { tradeLine(badTrade); } catch { tradeThrew = true; }
+  check(`tradeLine(${JSON.stringify(badTrade)}) is refused, not signed as garbage`, tradeThrew);
+}
+check("a complete trade still makes its line", tradeLine({ time: 0, symbol: "BTC", side: "buy", qty: 1 }).startsWith("1970-01-01T00:00:00.000Z|BTC|buy|1|"));
 check("an empty day has the fixed empty root", merkleRoot([]) === v.empty_root);
 const l3 = ["a", "b", "c"]; // proof for "c" (the lone last leaf moves up)
 check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_check.proof) === merkleRoot(l3));

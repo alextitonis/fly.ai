@@ -49,7 +49,17 @@ export const agentFileEntry = (publicKey, { wallets } = {}) => ({ postQuantum: {
  * One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash (0x + 64 hex,
  * checked on chain by validators) or any venue id. No field may contain | or a line break.
  */
-export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "", chain = "", token = "" }) {
+const TRADE_FIELDS = new Set(["time", "symbol", "side", "qty", "usd", "price", "tx", "tag", "chain", "token"]);
+export function tradeLine(trade) {
+  // The Python trade_line() takes time/symbol/side as required arguments and refuses
+  // unknown keys (TypeError): a trade object missing a field must fail here too,
+  // instead of signing a line with "undefined" or an empty symbol/side in it.
+  if (trade === null || typeof trade !== "object" || Array.isArray(trade)) throw new Error("a trade is an object");
+  for (const k of Object.keys(trade)) if (!TRADE_FIELDS.has(k)) throw new Error(`unknown trade field ${k}`);
+  const { time, symbol, side, qty = "", usd = "", price = "", tx = "", tag = "", chain = "", token = "" } = trade;
+  if (time === undefined || time === null || time === "" || typeof time === "boolean") throw new Error("a trade needs a time");
+  if (symbol === undefined || symbol === null || symbol === "") throw new Error("a trade needs a symbol");
+  if (side === undefined || side === null || side === "") throw new Error("a trade needs a side");
   const t = time instanceof Date ? time.toISOString() : typeof time === "number" ? new Date(time).toISOString() : String(time);
   // the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
   // one without the other would make a 9-field line the validators refuse

@@ -127,6 +127,14 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
                chain: str = "", token: str = "") -> str:
     """One trade as a line: time | symbol | side | qty | usd | price | tx | tag. `tx` is the transaction hash
     (0x + 64 hex, checked on chain by validators) or any venue id. No field may contain | or a line break."""
+    # time/symbol/side are required: a JSON null or empty value would otherwise be
+    # written into the line as "None" or "" and signed, as the JS tradeLine refuses.
+    if time is None or (isinstance(time, str) and not time):
+        raise ValueError("a trade needs a time")
+    if symbol is None or str(symbol) == "":
+        raise ValueError("a trade needs a symbol")
+    if side is None or str(side) == "":
+        raise ValueError("a trade needs a side")
     t = _time_text(time)
     # the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
     # one without the other would make a 9-field line the validators refuse
