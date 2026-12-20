@@ -71,3 +71,17 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_lost_opponent_drives_nothing(make_brain):
+    # A tracker that loses the opponent reports dx=NaN (or +-inf): NaN < 0 is
+    # False, so it used to be read as an opponent on the right and fire
+    # threat at cap; +-inf fired chase+threat at angle 0.
+    fd = FeatureDetectors(make_brain())
+    for dx in (float("nan"), float("inf"), float("-inf")):
+        assert fd.inject(opp=(dx, 20.0), threat=1.0) == []
+    assert fd.inject(shots=[("s", float("nan"), 20.0)]) == []
+    assert all(v == 0.0 for v in fd.last.values())
+    # First finite frame after that is a first sighting: chase only, no loom.
+    fd.inject(opp=(30.0, 20.0))
+    assert fd.last["chaseR"] > 0 and fd.last["loomR"] == 0.0
