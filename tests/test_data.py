@@ -7,6 +7,8 @@ import hashlib
 import importlib
 from pathlib import Path
 
+import pytest
+
 from flybrain import data as data_mod
 
 
@@ -76,3 +78,31 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_download_all_refetches_a_zero_byte_source(tmp_path, monkeypatch):
+    pytest.importorskip("pyarrow")
+    from flybrain import build as build_mod
+
+    monkeypatch.setattr(build_mod, "SOURCES", {"table.feather": "https://example.invalid/table.feather"})
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "table.feather").write_bytes(b"")          # truncated earlier fetch
+
+    def fake_urlretrieve(url, partial, progress=None):
+        Path(partial).write_bytes(b"the real table")
+
+    monkeypatch.setattr(build_mod.urllib.request, "urlretrieve", fake_urlretrieve)
+    build_mod.download_all(raw)
+    assert (raw / "table.feather").read_bytes() == b"the real table"
+
+
+def test_download_all_refuses_a_directory_named_like_a_source(tmp_path, monkeypatch):
+    pytest.importorskip("pyarrow")
+    from flybrain import build as build_mod
+
+    monkeypatch.setattr(build_mod, "SOURCES", {"table.feather": "https://example.invalid/table.feather"})
+    raw = tmp_path / "raw"
+    (raw / "table.feather").mkdir(parents=True)
+    with pytest.raises(RuntimeError, match="not a file"):
+        build_mod.download_all(raw)
