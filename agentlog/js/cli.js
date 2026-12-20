@@ -13,7 +13,7 @@
 //   check    (--fly <n> | --agent <id>) --day YYYY-MM-DD [--tamper trade|signature|root]   pull a published day and check every step
 // Common: --server <url> (default https://flyai-mine.fly.dev)
 // Quantum Vault: `flyai-agent-log vault <command>` (see vault-cli.js)
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -50,9 +50,21 @@ const commands = {
   keygen() {
     if (existsSync(keyFile()) && !opt.force) die(`${keyFile()} exists (use --force to replace it: the old key stops working)`);
     const k = generateKey();
-    // the mode only applies to a new file: --force reuses the old one, so tighten it before the seed goes in (from #401)
-    const fd = openSync(keyFile(), "w", 0o600);
-    try { fchmodSync(fd, 0o600); writeSync(fd, JSON.stringify({ seed: k.seed }) + "\n"); } finally { closeSync(fd); }
+    // Write the seed to a fresh temp file and rename it over the key file: truncating
+    // the key file in place first would destroy the old seed if the write then fails
+    // (disk full, kill), and the seed is the whole key. The temp is created 0600 with
+    // "wx" under a random name, so the rename also lands the key file at 0600.
+    let tmp;
+    for (let attempt = 0; attempt < 8 && tmp === undefined; attempt++) {
+      const candidate = `${keyFile()}.${process.pid}-${Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, "0")).join("")}.tmp`;
+      try { const fd = openSync(candidate, "wx", 0o600); closeSync(fd); tmp = candidate; } catch (e) { if (e.code !== "EEXIST") throw e; }
+    }
+    if (tmp === undefined) die("could not create a temp key file");
+    try {
+      const fd = openSync(tmp, "w", 0o600);
+      try { fchmodSync(fd, 0o600); writeSync(fd, JSON.stringify({ seed: k.seed }) + "\n"); } finally { closeSync(fd); }
+      renameSync(tmp, keyFile());
+    } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
     console.error(`key saved to ${keyFile()} (keep it secret). Add this to your agent's registration file:`);
     out(agentFileEntry(k.publicKey, walletsOpt()));
   },

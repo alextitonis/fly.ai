@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 
 from . import SERVER, ApiError, Client, agent_file_entry, check_log, fetch_log, generate_key, sign_day, tamper, trade_line, verify_day
 
@@ -87,11 +88,21 @@ def main(argv: list[str] | None = None) -> int:
             if os.path.exists(a.key) and not a.force:
                 p.error(f"{a.key} exists (use --force to replace it: the old key stops working)")
             k = generate_key()
-            fd = os.open(a.key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            if hasattr(os, "fchmod"):   # the mode above only applies to a new file; --force reuses the old one (from #401)
-                os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(json.dumps({"seed": k["seed"]}) + "\n")
+            # Write the seed to a temp file in the same directory and rename it over the
+            # key file: truncating the key file in place first would destroy the old
+            # seed if the write then fails, and the seed is the whole key. mkstemp
+            # creates the temp 0600, so the rename also lands the key file at 0600.
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(a.key)), prefix=".agent-key-")
+            try:
+                with os.fdopen(fd, "w") as f:
+                    f.write(json.dumps({"seed": k["seed"]}) + "\n")
+                os.replace(tmp, a.key)
+            except BaseException:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
             print(f"key saved to {a.key} (keep it secret). Add this to your agent's registration file:", file=sys.stderr)
             _out(agent_file_entry(k["publicKey"], wallets()))
         elif a.command == "entry":

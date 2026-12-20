@@ -143,12 +143,26 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
         assert stat.S_IMODE(f.stat().st_mode) == 0o600 and len(f.read_text().split()) == 24
 
 
+def test_keygen_force_replaces_atomically_without_temp_litter():
+    import tempfile
+    from flyai_agent_log.__main__ import main as cli_main
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "agent-key.json"
+        assert cli_main(["keygen", "--key", str(f)]) == 0
+        first = f.read_text()
+        assert cli_main(["keygen", "--key", str(f), "--force"]) == 0
+        assert f.read_text() != first
+        assert stat.S_IMODE(f.stat().st_mode) == 0o600
+        assert [p.name for p in pathlib.Path(d).iterdir()] == ["agent-key.json"]   # no temp left behind
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
     test_keygen_force_tightens_an_existing_key_files_permissions()
+    test_keygen_force_replaces_atomically_without_temp_litter()
     test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
