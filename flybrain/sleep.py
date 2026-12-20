@@ -45,10 +45,16 @@ __all__ = ["Sleeper", "RidgeHeads", "LightGBMLearner", "Memory", "dream", "r2", 
 # ---- metrics: higher is better ----------------------------------------------------------------
 
 def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
+    # A generator of values is the values it yields: np.asarray(generator,
+    # float) raises TypeError instead of scoring them.
+    y = list(y) if hasattr(y, "__next__") else y
+    p = list(p) if hasattr(p, "__next__") else p
     return -float(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2))
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
+    y = list(y) if hasattr(y, "__next__") else y
+    p = list(p) if hasattr(p, "__next__") else p
     y, p = np.asarray(y, float), np.asarray(p, float)
     v = float(np.var(y))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
