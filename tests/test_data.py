@@ -76,3 +76,17 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_blank_flybrain_data_url_env_falls_back_to_the_release(monkeypatch):
+    # A blank FLYBRAIN_DATA_URL is unset, like a blank FLY_DATA: "" used to
+    # make download() fetch "/brain.npz" and fail instead of using the
+    # default release URL.
+    monkeypatch.setenv("FLYBRAIN_DATA_URL", "  ")
+    try:
+        reloaded = importlib.reload(data_mod)
+        assert reloaded.RELEASE_URL == (
+            "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
+    finally:
+        monkeypatch.delenv("FLYBRAIN_DATA_URL", raising=False)
+        importlib.reload(data_mod)
