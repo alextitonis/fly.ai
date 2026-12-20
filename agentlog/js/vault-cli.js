@@ -147,7 +147,7 @@ export async function runVault(argv) {
     },
     finish() { print("Finishes the recovery (after its 30 days)", finishRecoveryTx({ vault: vaultAddr }), opt.owner); },
   };
-  const run = commands[cmd];
+  const run = Object.hasOwn(commands, cmd) ? commands[cmd] : undefined;
   if (!run) { console.error("vault commands: phrase, check, status, setup, approve, deposit, withdraw, cancel, recover, finish (see vault-cli.js)"); return 2; }
   try {
     return (await run()) ?? 0;

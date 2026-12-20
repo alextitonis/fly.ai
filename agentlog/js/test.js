@@ -1,5 +1,6 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
@@ -62,5 +63,15 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// the CLI refuses a command it does not have, Object.prototype names included, instead of exiting 0 doing nothing
+{
+  const cli = (args) => spawnSync(process.execPath, [new URL("./cli.js", import.meta.url).pathname, ...args], { encoding: "utf8" });
+  check("the CLI refuses a command named constructor", cli(["constructor"]).status === 2);
+  check("the CLI refuses a command named toString", cli(["toString"]).status === 2);
+  check("the CLI refuses __proto__ as a command", cli(["__proto__"]).status === 2);
+  const entry = cli(["entry", "--key", "no-such-key.json"]);
+  check("the CLI still runs a real command (entry, no key file)", entry.status === 2 && /no key file/.test(entry.stderr));
+}
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

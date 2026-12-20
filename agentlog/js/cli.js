@@ -82,6 +82,6 @@ const commands = {
   },
 };
 
-const run = commands[cmd];
+const run = Object.hasOwn(commands, cmd) ? commands[cmd] : undefined;
 if (!run) die("commands: keygen, entry, register, sign, submit, send, status, verify, check, vault (see the top of cli.js)");
 Promise.resolve(run()).catch((e) => die(`error${e.status ? ` ${e.status}` : ""}: ${e.message}`));

@@ -56,5 +56,10 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+// a command the vault CLI does not have is refused, Object.prototype names included, not run as Object's own methods
+check("vault CLI refuses a command named constructor", (await runVault(["constructor"])) === 2);
+check("vault CLI refuses a command named toString", (await runVault(["toString"])) === 2);
+check("vault CLI refuses __proto__ as a command", (await runVault(["__proto__"])) === 2);
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
