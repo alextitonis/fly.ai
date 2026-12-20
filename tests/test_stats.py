@@ -300,3 +300,13 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_sign_flip_holm_bh_accept_generators():
+    # np.asarray(generator, dtype=float) raises TypeError, so the natural
+    # holm(r.p for r in results) / sign_flip(d for d in deltas) used to crash
+    # instead of testing the values the generator yields.
+    assert sign_flip(d for d in [1.0, 2.0, 3.0]) == sign_flip([1.0, 2.0, 3.0])
+    p = [0.01, 0.04, 0.03]
+    assert np.array_equal(holm(x for x in p), holm(p))
+    assert np.array_equal(bh(x for x in p), bh(p))
