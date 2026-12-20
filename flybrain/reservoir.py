@@ -191,6 +191,14 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
 
     """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
 
+    # Generators (and plain lists) are the values they yield: y == 1 on a
+    # generator/list is False, not a mask, and rankdata(generator) silently
+    # ranks a single object instead of the scores.
+    if hasattr(y, "__next__"):
+        y = list(y)
+    if hasattr(s, "__next__"):
+        s = list(s)
+    y, s = np.asarray(y), np.asarray(s)
     pos, neg = y == 1, y == 0
 
     if pos.sum() == 0 or neg.sum() == 0:
