@@ -10,6 +10,7 @@ Two routes into the brain:
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -73,7 +74,8 @@ class FeatureDetectors:
         unknown = set(encoder) - set(ENCODER)
         if unknown:
             raise ValueError(f"unknown encoder parameters: {sorted(unknown)}")
-        self.p = {k: np.asarray(encoder.get(k, v), np.float32) for k, v in ENCODER.items()}
+        self.p = {k: np.asarray(list(val) if isinstance((val := encoder.get(k, v)), Iterator) else val,
+                                np.float32) for k, v in ENCODER.items()}
         self.cells = {ch: {s: brain.cells(types, s) for s in "LR"} for ch, types in CHANNELS.items()}
         self.previous: dict = {}
         self.last = {f"{ch}{s}": 0.0 for ch in CHANNELS for s in "LR"}   # for display: mean over flies
