@@ -62,6 +62,12 @@ ENCODER = {
 # DNp01/02/04), LPLC1 = small approaching objects, LC10a = the target a male chases.
 CHANNELS = {"loom": ["LPLC2"], "threat": ["LC4"], "shot": ["LPLC1"], "chase": ["LC10a"]}
 
+# The opponent's slot in FeatureDetectors.previous. A sentinel, not the string
+# "opp": shot keys are caller-chosen stable keys, and a projectile keyed "opp"
+# would overwrite the opponent's previous angle, so its growth (the loom
+# signal) would be measured against the projectile instead.
+_OPP = object()
+
 
 class FeatureDetectors:
     """Shortcut past the lamina, which a spiking model can't relay (its neurons
@@ -103,7 +109,7 @@ class FeatureDetectors:
         if opp is not None:
             dx, size = opp
             s = "L" if dx < 0 else "R"
-            angle, growth = angle_and_growth("opp", dx, size)
+            angle, growth = angle_and_growth(_OPP, dx, size)
             drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
             drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
