@@ -99,9 +99,12 @@
   Array.prototype.forEach.call(document.querySelectorAll("#pu-set input[data-kind]"), function (box) {
     box.addEventListener("change", function () {
       if (!sub || !prefs) return;
-      var next = Object.assign({}, prefs); next[box.dataset.kind] = box.checked;
-      post("/api/push/prefs", { endpoint: sub.endpoint, prefs: next }).then(function (j) { prefs = j.prefs; msg("t-saved"); })
-        .catch(function () { box.checked = !box.checked; msg("t-fail"); });
+      var prev = prefs, next = Object.assign({}, prefs); next[box.dataset.kind] = box.checked;
+      prefs = next; // now, not on the answer: the server replaces the whole prefs object, so a second
+      // toggle tapped before this POST lands must build on this one or it silently undoes it
+      post("/api/push/prefs", { endpoint: sub.endpoint, prefs: next })
+        .then(function (j) { if (prefs === next) prefs = j.prefs; msg("t-saved"); })
+        .catch(function () { if (prefs === next) { prefs = prev; box.checked = !box.checked; } msg("t-fail"); });
     });
   });
 
