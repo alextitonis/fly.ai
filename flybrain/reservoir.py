@@ -64,6 +64,11 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
+        # An iterator of indices (or of mask booleans) is the population, like
+        # the list form: np.asarray(generator) is a 0-d object array, so the
+        # int conversion below died on the generator object itself.
+        if hasattr(idx, "__next__"):
+            idx = list(idx)
         idx = np.asarray(idx)
         if idx.dtype == bool:
             if idx.shape != (brain.n,):
