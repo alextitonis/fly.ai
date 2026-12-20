@@ -301,3 +301,15 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_readout_save_load_tilde_path_means_home(tmp_path, monkeypatch):
+    # save("~/readout") used to write into a literal ./~/ folder (and load
+    # looked there too), not the home folder the path names.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    X, score, _ = _labelled()
+    r = Readout.fit(X, score, kind="ridge", components=(None,), lambdas=(0.1,))
+    r.save("~/readout")
+    assert (tmp_path / "readout.npz").exists()
+    back = Readout.load("~/readout")
+    assert np.allclose(back.predict(X), r.predict(X))
