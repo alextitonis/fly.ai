@@ -206,6 +206,11 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     With `groups` (one label per sample, e.g. a match or recording id), this is
     leave-one-group-out. Without it, plain k-fold."""
     if groups is not None:
+        # A generator of labels is one label per sample, not one label:
+        # np.asarray reads it as a 0-d object, np.unique finds that single
+        # "group", its train set is empty, and no split is ever yielded.
+        if hasattr(groups, "__next__"):
+            groups = list(groups)
         groups = np.asarray(groups)
         for g in np.unique(groups):
             test = np.flatnonzero(groups == g)
