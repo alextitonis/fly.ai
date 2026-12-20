@@ -163,7 +163,20 @@ def project(basis, X: np.ndarray) -> np.ndarray:
 # ---- fitting: linear (ridge) and logistic readouts ----------------------------------------
 
 def fit_logistic(Z: np.ndarray, y: np.ndarray, lam: float):
-    """L2-regularised logistic regression, y in {0, 1}. Returns (weights, bias)."""
+    """L2-regularised logistic regression, y in {0, 1}. Returns (weights, bias).
+
+    y may be one label per row as shape (n,) or as a column (n, 1), the shape
+    labels often arrive in from a table; both mean the same n labels. Any other
+    count is refused here instead of broadcasting into an (n, n) residual whose
+    gradient no longer matches the weights.
+    """
+    Z = np.asarray(Z, dtype=float)
+    y = np.asarray(y, dtype=float)
+    if Z.ndim != 2 or y.size != len(Z):
+        raise ValueError(f"y must hold one label per row of Z ({len(Z) if Z.ndim else 0}), "
+                         f"got Z shape {Z.shape} and y shape {y.shape}")
+    y = y.reshape(-1)
+
     def objective(w):
         z = Z @ w[:-1] + w[-1]
         loss = np.mean(np.logaddexp(0, z) - y * z) + 0.5 * lam * w[:-1] @ w[:-1]
@@ -266,6 +279,12 @@ class Readout:
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
         grid = [(k, lam) for k in components for lam in lambdas]
         y = np.asarray(y)
+        if kind == "logistic":
+            # One label per sample, as (n,) or as a column (n, 1): the folds,
+            # the pooled AUC and fit_logistic all read y as that one column.
+            if y.size != len(X):
+                raise ValueError(f"logistic y must hold one label per sample ({len(X)}), got shape {y.shape}")
+            y = y.reshape(len(X))
         scores = {g: [] for g in grid}
         oof = {g: np.full((len(X),) + y.shape[1:], np.nan) for g in grid}
         pool = False
