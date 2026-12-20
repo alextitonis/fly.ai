@@ -27,6 +27,16 @@ def repo(monkeypatch, tmp_path):
     return root
 
 
+def test_out_dir_refuses_a_symlink_out_of_notebooks(repo, monkeypatch, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo / "notebooks" / "link").symlink_to(outside, target_is_directory=True)
+    monkeypatch.chdir(repo)
+    with pytest.raises(ValueError):
+        nbpaths.out_dir("link/escape")
+    assert not (outside / "escape").exists()
+
+
 @pytest.mark.parametrize("cwd", ["root", "notebooks"])
 def test_out_dir_is_the_same_from_root_and_notebooks(repo, monkeypatch, cwd):
     monkeypatch.chdir(repo if cwd == "root" else repo / "notebooks")
@@ -53,6 +63,16 @@ def test_out_dir_stays_inside_notebooks(repo, monkeypatch, bad):
     monkeypatch.chdir(repo)
     with pytest.raises(ValueError):
         nbpaths.out_dir(bad)
+
+
+def test_out_dir_refuses_a_symlink_out_of_notebooks(repo, monkeypatch, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo / "notebooks" / "link").symlink_to(outside, target_is_directory=True)
+    monkeypatch.chdir(repo)
+    with pytest.raises(ValueError):
+        nbpaths.out_dir("link/escape")
+    assert not (outside / "escape").exists()
 
 
 @pytest.mark.parametrize("cwd", ["root", "notebooks"])
