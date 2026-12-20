@@ -301,3 +301,18 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_readout_blank_path_is_refused_not_a_dot_npz_in_cwd(tmp_path, monkeypatch):
+    # np.savez("") writes a file literally named ".npz" in the current
+    # directory, and load("") then finds it again: a blank path (an empty
+    # CI/Docker variable) silently became a model file in the cwd.
+    monkeypatch.chdir(tmp_path)
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 4))
+    r = Readout.fit(X, X[:, 0] * 2.0)
+    with pytest.raises(ValueError, match="must not be blank"):
+        r.save("")
+    with pytest.raises(ValueError, match="must not be blank"):
+        Readout.load("  ")
+    assert not (tmp_path / ".npz").exists()
