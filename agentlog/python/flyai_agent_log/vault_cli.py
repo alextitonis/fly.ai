@@ -37,6 +37,13 @@ class Stop(Exception):
     pass
 
 
+def _recovery_at_iso(recovery_at: int) -> str | None:
+    """The status recoveryAt, spelled exactly as the JavaScript CLI spells it (toISOString)."""
+    if not recovery_at:
+        return None
+    return datetime.fromtimestamp(recovery_at, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="flyai-agent-log vault", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["phrase", "check", "status", "setup", "approve", "deposit", "withdraw", "cancel", "recover", "finish"])
@@ -154,7 +161,7 @@ def main(argv: list[str]) -> int:
             acct, b, mn = v.account(owner), v.balances(owner), v.min_flyai_for_others()
             set_up = acct["key"] != "0x" + "00" * 32
             print(json.dumps({"setUp": set_up, "keyNumber": str(acct["index"] + 1) if set_up else None,
-                              "recoveryAt": datetime.fromtimestamp(acct["recovery_at"], timezone.utc).isoformat() if acct["recovery_at"] else None,
+                              "recoveryAt": _recovery_at_iso(acct["recovery_at"]),
                               "balances": {n: str(b[t]) for n, t in TOKENS.items()}, "minFlyaiForOtherTokens": str(mn)}, indent=2))
         elif c == "setup":
             owner = addr("owner")

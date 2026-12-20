@@ -61,5 +61,12 @@ words = p.split()
 words[0] = "ability" if words[0] == "abandon" else "abandon"
 check("a changed word fails the checksum", not phrase_valid(" ".join(words)))
 check("case and spaces don't matter", phrase_valid("  " + p.upper().replace(" ", "   ") + " "))
+from flyai_agent_log.vault_cli import _recovery_at_iso
+
+check("status recoveryAt is spelled as the JavaScript CLI spells it (toISOString)",
+      _recovery_at_iso(1766289600) == "2025-12-21T04:00:00.000Z" and _recovery_at_iso(1) == "1970-01-01T00:00:01.000Z"
+      and _recovery_at_iso(1893456000) == "2030-01-01T00:00:00.000Z")
+check("status recoveryAt is null when no recovery is pending", _recovery_at_iso(0) is None)
+
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
