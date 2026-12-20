@@ -86,8 +86,12 @@ function byBox(me, reload) {
       if (busy) return;
       busy = true; go.disabled = true; input.disabled = true;
       msg.textContent = "…";
-      try { reload(await call("/api/referral", { code: input.value, via: "profile" })); }
-      catch (e) { msg.textContent = e.message; busy = false; go.disabled = false; input.disabled = false; }
+      let me;
+      try { me = await call("/api/referral", { code: input.value, via: "profile" }); }
+      catch (e) { msg.textContent = e.message; busy = false; go.disabled = false; input.disabled = false; return; }
+      // the set landed server-side: a re-render failure must not re-enable the
+      // form, or a retry only hits the once-only 409 instead of the set referrer
+      try { reload(me); } catch (e) { msg.textContent = e.message; }
     } } }, t("referrals.by.set"));
     box.replaceChildren(el("div", { class: "ref-linkrow" }, input, go), msg);
   } else {

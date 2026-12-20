@@ -110,3 +110,20 @@ test("a failed set re-enables the form so it can be retried", async () => {
   assert.strictEqual(h.posts.length, 2);
   assert.strictEqual(h.posts[1].code, "real");
 });
+
+test("a re-render failure after a successful set does not re-enable the form", async () => {
+  // POST succeeds server-side (referrer locked in) but the response shape
+  // makes render() throw (tiles reads me.tier.cut_pct): the form must stay
+  // disabled, since a retry would only hit the once-only 409.
+  const h = load(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ...ME, tier: null, referrer: { name: "First", via: "profile" }, can_set: false }) }));
+  const { input, go } = await form(h);
+  input.value = "first";
+  go.listeners.click();
+  await tick();
+  assert.strictEqual(h.posts.length, 1);
+  assert.strictEqual(go.disabled, true, "button stays disabled after a successful set");
+  assert.strictEqual(input.disabled, true, "input stays disabled after a successful set");
+  go.listeners.click();
+  await tick();
+  assert.strictEqual(h.posts.length, 1, "no retry POST is sent");
+});
