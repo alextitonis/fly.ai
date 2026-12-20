@@ -26,11 +26,11 @@ class Stop extends Error {}
 
 export async function runVault(argv) {
   const [cmd, ...rest] = argv;
-  const opt = {};
+  const opt = Object.create(null);
   for (let i = 0; i < rest.length; i++) {
     if (!rest[i].startsWith("--")) { console.error(`unexpected ${rest[i]}`); return 2; }
     const k = rest[i].slice(2);
-    if (k in opt) { console.error(`--${k} given twice`); return 2; }
+    if (Object.hasOwn(opt, k)) { console.error(`--${k} given twice`); return 2; }
     opt[k] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
   }
   const die = (m) => { throw new Stop(m); };

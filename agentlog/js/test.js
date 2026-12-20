@@ -1,6 +1,7 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
@@ -64,8 +65,13 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
 {
-  const dup = spawnSync(process.execPath, [new URL("./cli.js", import.meta.url).pathname, "status", "--agent", "1", "--agent", "2"], { encoding: "utf8" });
+  const dup = spawnSync(process.execPath, [fileURLToPath(new URL("./cli.js", import.meta.url)), "status", "--agent", "1", "--agent", "2"], { encoding: "utf8" });
   check("the CLI refuses a repeated option instead of taking the last", dup.status !== 0 && /given twice/.test(dup.stderr + dup.stdout));
+  const proto = spawnSync(process.execPath, [fileURLToPath(new URL("./cli.js", import.meta.url)), "status", "--constructor", "x"], { encoding: "utf8" });
+  check("a prototype-named option is not 'given twice' on first use", !/given twice/.test(proto.stderr + proto.stdout));
+  const protoDup = spawnSync(process.execPath, [fileURLToPath(new URL("./cli.js", import.meta.url)), "status", "--constructor", "x", "--constructor", "y"], { encoding: "utf8" });
+  check("a repeated prototype-named option is refused as given twice, exit 2", protoDup.status === 2 && /given twice/.test(protoDup.stderr + protoDup.stdout));
+  check("a repeated option exits 2, not a stack trace", dup.status === 2);
 }
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

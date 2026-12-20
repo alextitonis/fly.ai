@@ -21,15 +21,17 @@ if (cmd === "vault") {
   const { runVault } = await import("./vault-cli.js");
   process.exit(await runVault(rest));
 }
-const opt = {};
+const die = (m) => { console.error(m); process.exit(2); };
+// a null-prototype table: `--constructor` & kin are ordinary option names
+// here, not inherited members, and `--__proto__` records like any other
+const opt = Object.create(null);
 for (let i = 0; i < rest.length; i++) {
-  if (!rest[i].startsWith("--")) throw new Error(`unexpected ${rest[i]}`);
+  if (!rest[i].startsWith("--")) die(`unexpected ${rest[i]}`);
   const k = rest[i].slice(2);
-  if (k in opt) throw new Error(`--${k} given twice`);
+  if (Object.hasOwn(opt, k)) die(`--${k} given twice`);
   opt[k] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
 }
 const need = (k) => { if (opt[k] === undefined || opt[k] === true) die(`--${k} is needed`); return opt[k]; };
-const die = (m) => { console.error(m); process.exit(2); };
 const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, null, 2));
 const keyFile = () => opt.key ?? "agent-key.json";
 const loadKey = () => {
