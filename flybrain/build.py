@@ -99,7 +99,7 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
 
 def build(data: Path | str = DATA) -> None:
     """Download MaleCNS v1.0 into <data>/raw and write weights.npz, brain.npz and brain.json to `data`."""
-    data = Path(data)
+    data = Path(data).expanduser()
     raw = data / "raw"
     download_all(raw)
     ann = feather.read_table(raw / "body-annotations-male-cns-v1.0-minconf-0.5.feather").to_pandas()
