@@ -350,3 +350,13 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+def test_sensory_mask_of_strings_is_refused_not_read_as_all_true():
+    # np.asarray(["False", "True"], dtype=bool) is [True, True]: every row
+    # would be emptied as "sensory" instead of only the marked one.
+    W = sparse.csr_matrix(np.eye(3, dtype=np.float32))
+    with pytest.raises(ValueError, match="sensory_mask must be booleans"):
+        weight_shuffle(W, seed=0, sensory_mask=np.array(["False", "True", "False"]))
+    _, report = weight_shuffle(W, seed=0, sensory_mask=np.array([0, 1, 0]))
+    assert report.sensory_rows_empty is True
