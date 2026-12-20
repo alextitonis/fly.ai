@@ -161,3 +161,13 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_cells_side_accepts_lowercase_and_words(make_brain):
+    # Sides are stored upper-case, so side="l"/"left" used to select no
+    # neurons at all instead of the left ones.
+    brain = make_brain()
+    assert set(brain.cells(["LC4"], side="l")) == set(LC4["L"])
+    assert set(brain.cells(["LC4"], side="left")) == set(LC4["L"])
+    assert set(brain.cells(["LC4"], side=" R ")) == set(LC4["R"])
+    assert set(brain.cells(["LC4"], side="right")) == set(LC4["R"])
