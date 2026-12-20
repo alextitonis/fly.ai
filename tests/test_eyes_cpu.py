@@ -71,3 +71,13 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_a_shot_keyed_opp_does_not_steal_the_opponents_growth(make_brain):
+    # Shot keys are caller-chosen; "opp" used to be the opponent's own key in
+    # the previous-angle table, so this projectile overwrote it and the
+    # opponent's next-frame growth (the loom signal) read as zero.
+    fd = FeatureDetectors(make_brain())
+    fd.inject(opp=(10.0, 8.0), shots=[("opp", 10.0, 80.0)])
+    fd.inject(opp=(10.0, 16.0))          # opponent's angle doubled: 0.8 -> 1.6
+    assert fd.last["loomR"] == pytest.approx(0.8)   # growth 0.8 * loom_gain, at the cap
