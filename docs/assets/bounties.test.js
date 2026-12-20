@@ -31,7 +31,7 @@ class El {
 
 const FIELDS = ["id", "title", "kind", "category", "status", "reward", "winners", "deadline", "summary", "details"];
 
-function load(postImpl) {
+function load(postImpl, formDataCtor) {
   const byId = {};
   const posts = [];
   const reply = (j, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 400, json: () => Promise.resolve(j) });
@@ -47,7 +47,7 @@ function load(postImpl) {
     localStorage: { getItem: () => null },
     flyI18n: {},
     flyNav: { MINE_API: "https://mine.example", session: () => null },
-    FormData: class { constructor(f) { this._e = Object.entries(f._data); } [Symbol.iterator]() { return this._e[Symbol.iterator](); } },
+    FormData: formDataCtor || class { constructor(f) { this._e = Object.entries(f._data); } [Symbol.iterator]() { return this._e[Symbol.iterator](); } },
     document: {
       getElementById: (id) => byId[id] || (byId[id] = new El("div")),
       createElement: (tag) => new El(tag),
@@ -77,6 +77,7 @@ test("a second submit while a new-bounty save is in flight does not create it tw
   submit(); // double-click / Enter reaching the handler must not insert a second copy
   await tick();
   assert.strictEqual(h.posts.length, 1);
+  assert.match(h.byId.amsg.textContent, /already in flight/, "a dropped submit says why instead of vanishing silently");
   assert.strictEqual(h.af._submit.disabled, true, "save button disabled while the save is in flight");
   release();
   await tick();
@@ -97,4 +98,27 @@ test("a failed save re-enables the form so it can be retried", async () => {
   submit();
   await tick();
   assert.strictEqual(h.posts.length, 2);
+});
+
+test("a synchronous throw building the payload does not wedge the form", async () => {
+  let calls = 0;
+  class FlakyFormData {
+    constructor(f) {
+      calls++;
+      if (calls === 1) throw new Error("form data unavailable");
+      this._e = Object.entries(f._data);
+    }
+    [Symbol.iterator]() { return this._e[Symbol.iterator](); }
+  }
+  const h = load(() => new Promise(() => {}), FlakyFormData);
+  await h.done; await tick();
+  const submit = () => h.af.listeners.submit({ preventDefault() {} });
+  submit();
+  await tick();
+  assert.strictEqual(h.posts.length, 0, "the throw happened before any POST");
+  assert.strictEqual(h.af._submit.disabled, false, "save button re-enabled after the payload throw");
+  assert.match(h.byId.amsg.textContent, /form data unavailable/);
+  submit(); // the guard must have been released, so a retry actually saves
+  await tick();
+  assert.strictEqual(h.posts.length, 1);
 });

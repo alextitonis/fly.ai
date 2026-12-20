@@ -214,15 +214,23 @@ $("areset").addEventListener("click", () => { $("idea").value = ""; setTimeout((
 let saving = false;
 af.addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  if (saving) return;   // a new bounty has no id until the save lands; a second submit would insert it twice
+  if (saving) {   // a new bounty has no id until the save lands; a second submit would insert it twice
+    $("amsg").className = "msg err";
+    $("amsg").textContent = "A save is already in flight — wait for it to land, then submit again.";
+    return;
+  }
   saving = true;
-  const go = af.querySelector('button[type="submit"]');
-  if (go) go.disabled = true;
-  const d = Object.fromEntries(new FormData(af));
-  const body = { ...d, id: d.id ? Number(d.id) : undefined, winners: Number(d.winners || 1), deadline_ms: d.deadline ? new Date(d.deadline).getTime() : null };
-  delete body.deadline;
-  $("amsg").className = "msg"; $("amsg").textContent = "…";
+  let go;
   try {
+    go = af.querySelector('button[type="submit"]');
+    if (go) go.disabled = true;
+    // Payload construction stays inside the try: a synchronous throw here
+    // (FormData, the deadline conversion) must still reach the finally that
+    // releases the guard, or the form wedges until reload.
+    const d = Object.fromEntries(new FormData(af));
+    const body = { ...d, id: d.id ? Number(d.id) : undefined, winners: Number(d.winners || 1), deadline_ms: d.deadline ? new Date(d.deadline).getTime() : null };
+    delete body.deadline;
+    $("amsg").className = "msg"; $("amsg").textContent = "…";
     const saved = await call("/api/admin/bounties", body);
     af.elements.id.value = saved.id;
     $("amsg").textContent = `Saved #${saved.id} (${saved.status}).${saved.status === "draft" ? " Set the status to open to publish it." : ""}`;
