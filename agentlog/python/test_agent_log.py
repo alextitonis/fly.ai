@@ -122,12 +122,25 @@ def test_decimals_and_big_ints_written_as_javascript():
 def test_sign_day_uses_the_utc_day_of_an_aware_datetime():
     from datetime import date, datetime, timedelta, timezone
     k = generate_key()
-    lines = [trade_line("2026-12-02T18:00:00.000Z", "NVDA", "buy", 1, 10, 10, "0x" + "cd" * 32, "x")]
+    lines = []  # the day text alone is under test; a line timed 2026-12-02 would rightly be refused for 2026-12-03
     day = lambda d: sign_day(7, d, lines, k["secretKey"])["day"]
     assert day(datetime(2026, 12, 3, 1, 30, tzinfo=timezone(timedelta(hours=7)))) == "2026-12-02"
     assert day(datetime(2026, 12, 2, 20, 30, tzinfo=timezone(timedelta(hours=-5)))) == "2026-12-03"
     assert day(datetime(2026, 12, 3, 1, 30)) == "2026-12-03"
     assert day(date(2026, 12, 3)) == "2026-12-03"
+
+
+def test_sign_day_refuses_a_line_time_outside_the_day():
+    # bundlecheck refuses an entry whose time is unparseable or outside the log's UTC
+    # day; sign_day must refuse it before signing, in both packages.
+    k = generate_key()
+    for bad in ["t", "not-a-time", "2026-12-03T01:00:00+07:00", "2026-12-04T00:00:00.000Z"]:
+        try:
+            sign_day(7, "2026-12-03", [f"{bad}|X|buy|||||"], k["secretKey"])
+            assert False, bad
+        except ValueError:
+            pass
+    assert verify_day(sign_day(7, "2026-12-03", ["2026-12-03T23:59:59.999Z|X|buy|||||"], k["secretKey"]), 7, k["publicKey"])
 
 
 def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():

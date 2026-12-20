@@ -174,6 +174,22 @@ def sign_day(agent_id: int, day, lines: list[str], secret_key: str) -> dict:
     for l in lines:
         if not isinstance(l, str) or len(l.split("|")) not in (8, 10) or re.search(r"[\r\n]", l) or len(l.encode("utf-16-le")) // 2 > 400:   # the validators cap a line at 400 (JS) characters
             raise ValueError(f"not a trade line (8 or 10 fields, one line, at most 400 characters): {l!r}")
+    # The validators also refuse a day whose entry time is unparseable or outside the
+    # log's UTC day (bundlecheck: Date.parse of field 1, then inDay), so a string time
+    # trade_line passed through verbatim ("t", an offset time landing on another UTC
+    # day) must fail here, before signing, not after submission. A naive time is UTC,
+    # as _time_text writes it.
+    day_start = datetime.fromisoformat(d + "T00:00:00+00:00")
+    for l in lines:
+        text = l.split("|")[0]
+        try:
+            when = datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
+        except ValueError:
+            raise ValueError(f"a trade line's time is outside the log's day (the validators refuse it): {l!r}") from None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if not day_start <= when < day_start + timedelta(days=1):
+            raise ValueError(f"a trade line's time is outside the log's day (the validators refuse it): {l!r}")
     root = merkle_root(lines)
     message = day_message(agent_id, d, len(lines), root)
     sig = ML_DSA_65.sign(_unhex(secret_key), message.encode(), deterministic=True)

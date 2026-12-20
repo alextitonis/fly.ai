@@ -18,7 +18,7 @@ check("message matches the vector", dayMessage(v.agent, v.day, lines.length, v.r
 check("the vector's signature (made by Python) verifies", verifyDay({ day: v.day, trades: lines, root: v.root, message: v.message, signature: v.signature }, v.agent, v.public_key));
 const s = signDay({ agentId: v.agent, day: v.day, lines, secretKey: k.secretKey });
 check("a day signed here verifies", verifyDay(s, v.agent, k.publicKey));
-const line10 = tradeLine({ time: 0, symbol: "NVDA", side: "buy", tx: "0x" + "cd".repeat(32), chain: "eip155:4663", token: "0x" + "ab".repeat(20) });
+const line10 = tradeLine({ time: `${v.day}T04:00:00.000Z`, symbol: "NVDA", side: "buy", tx: "0x" + "cd".repeat(32), chain: "eip155:4663", token: "0x" + "ab".repeat(20) });
 check("a 10-field line (chain, token) signs and verifies",
   line10.split("|").length === 10 && verifyDay(signDay({ agentId: v.agent, day: v.day, lines: [line10], secretKey: k.secretKey }), v.agent, k.publicKey));
 let threw9 = false; try { tradeLine({ time: 0, symbol: "NVDA", side: "buy", chain: "eip155:4663" }); } catch { threw9 = true; }
@@ -28,6 +28,10 @@ check("not with another key", !verifyDay(s, v.agent, generateKey().publicKey));
 check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|NVDA|", "|TSLA|"), ...lines.slice(1)] }, v.agent, k.publicKey));
 let threw = false; try { tradeLine({ time: 0, symbol: "A|B", side: "buy" }); } catch { threw = true; }
 check("a field with | is refused", threw);
+for (const badTime of ["t", "not-a-time", `${v.day}T01:00:00+07:00`]) {
+  let timeThrew = false; try { signDay({ agentId: v.agent, day: v.day, lines: [`${badTime}|X|buy|||||`], secretKey: k.secretKey }); } catch { timeThrew = true; }
+  check(`signDay refuses a line timed ${badTime} (validators refuse it)`, timeThrew);
+}
 check("an empty day has the fixed empty root", merkleRoot([]) === v.empty_root);
 const l3 = ["a", "b", "c"]; // proof for "c" (the lone last leaf moves up)
 check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_check.proof) === merkleRoot(l3));
