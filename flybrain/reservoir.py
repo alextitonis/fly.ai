@@ -205,6 +205,10 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     """Cross-validation splits over n samples, as (train_idx, test_idx) pairs.
     With `groups` (one label per sample, e.g. a match or recording id), this is
     leave-one-group-out. Without it, plain k-fold."""
+    if n < 0:
+        raise ValueError(f"n must be non-negative, not {n}")
+    if n == 0:
+        return                      # no samples, no split (as folds(1) yields none)
     if groups is not None:
         groups = np.asarray(groups)
         for g in np.unique(groups):
