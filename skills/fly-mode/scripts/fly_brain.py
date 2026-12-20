@@ -45,8 +45,11 @@ WARM, STIM, AMOUNT, RUNS = 25, 50, 0.8, 3
 
 def sense_of(text: str) -> str:
     text = text.lower()
-    # a keyword starts a word: "update" isn't a date, "great" isn't eat (from #516)
-    scores = {s: len(re.findall(r"\b(?:" + p + ")", text)) for s, p in KEYWORDS.items()}
+    # a keyword is a whole word, up to a plain inflection: "update" isn't a date and "great"
+    # isn't eat (#516), and neither is a taxi a tax, a petal a pet, or facebook a face --
+    # but eating, a killer and a failure still count
+    scores = {s: len(re.findall(r"\b(?:" + p + r")(?:s|es|ed|ing|er|ers|ly|y|ies|ure|ous)?\b", text))
+              for s, p in KEYWORDS.items()}
     best = max(scores, key=scores.get)
     return best if scores[best] > 0 else "nothing"
 
