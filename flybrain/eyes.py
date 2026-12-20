@@ -100,7 +100,11 @@ class FeatureDetectors:
             seen[key] = angle
             return angle, max(0.0, angle - self.previous.get(key, angle))
 
-        if opp is not None:
+        # A non-finite dx is a lost opponent, not one on the right: NaN < 0 is
+        # False, so it used to take the R side and fire threat at cap (and
+        # +-inf fired chase+threat at angle 0). Not recorded in `seen` either,
+        # so the next finite frame is a first sighting, like appearing.
+        if opp is not None and np.isfinite(opp[0]) and np.isfinite(opp[1]):
             dx, size = opp
             s = "L" if dx < 0 else "R"
             angle, growth = angle_and_growth("opp", dx, size)
@@ -108,6 +112,8 @@ class FeatureDetectors:
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
             drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
+            if not (np.isfinite(dx) and np.isfinite(size)):
+                continue    # lost projectile, as above; a NaN angle in `seen` would eat next frame's growth
             s = "L" if dx < 0 else "R"
             _, growth = angle_and_growth(key, dx, size)
             drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
