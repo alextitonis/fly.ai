@@ -103,6 +103,17 @@ def test_batch_flies_are_independent(make_brain):
     assert [set(f.tolist()) for f in fired] == [{B, SENS}, set(), {B, SENS}]
 
 
+def test_stimulate_and_step_accept_generator_inputs(make_brain):
+    brain = make_brain(noise=False, batch=3)
+    brain.stimulate((i for i in [A]), (a for a in [1.5, 0.0, 1.5]))
+    assert [set(f.tolist()) for f in brain.step()] == [{A}, set(), {A}]
+    brain = make_brain(noise=False)
+    drive = [0.0] * len(PHOTO)
+    drive[0] = 1.0
+    brain.step(eye_drive=(d for d in drive), inject=[((i for i in [A]), (a for a in [1.5]))])
+    assert brain.v[PHOTO[0], 0] > brain.v[PHOTO[-1], 0]
+
+
 def test_sensory_input_false_cuts_synapses_onto_sensory_neurons(make_brain):
     brain = make_brain(noise=False, sensory_input=False)
     brain.stimulate([A], 1.5)
