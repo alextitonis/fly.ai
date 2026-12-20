@@ -350,3 +350,20 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+@pytest.mark.parametrize("fn", [weight_shuffle, degree_preserving, erdos_renyi])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, 1 + 2j])
+def test_controls_refuse_non_finite_or_complex_weights(fn, bad):
+    W = sparse.csr_matrix(np.array([[0, bad], [0.5, 0]], dtype=object).astype(
+        complex if isinstance(bad, complex) else float))
+    with pytest.raises(ValueError, match="weights must be"):
+        fn(W, seed=0)
+
+
+def test_use_wiring_refuses_non_finite_weights_before_touching_brain():
+    import types
+    W = sparse.csr_matrix(np.array([[0, np.nan], [0.5, 0]], dtype=np.float32))
+    with pytest.raises(ValueError, match="weights must be finite"):
+        with use_wiring(types.SimpleNamespace(n=2), W):
+            pass
