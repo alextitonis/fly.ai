@@ -258,6 +258,11 @@ class Readout:
         """
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
+        # Materialise the grid axes: they are walked again for every fold's
+        # bases, so a generator would be exhausted by the grid comprehension
+        # below (components -> KeyError in bases_for; lambdas -> only the
+        # first component count silently gets any lambdas at all).
+        components, lambdas = list(components), list(lambdas)
         X = np.asarray(X)
         if X.ndim == 2 and X.shape[0] == 0:
             raise ValueError("X has no samples: cannot fit a readout on zero-row activity")
