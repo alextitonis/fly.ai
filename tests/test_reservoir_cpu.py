@@ -258,6 +258,15 @@ def test_kfold_tests_every_sample_once_and_never_leaks():
     assert sorted(seen) == list(range(23))
 
 
+def test_folds_with_no_samples_yields_no_split():
+    # folds(1) already yields nothing (nothing to train on); folds(0) used to
+    # die inside np.array_split with "number sections must be larger than 0".
+    assert list(folds(0)) == []
+    assert list(folds(0, groups=[])) == []
+    with pytest.raises(ValueError, match="n must be non-negative"):
+        list(folds(-1))
+
+
 def test_group_folds_hold_out_whole_groups():
     groups = np.array(["a", "a", "b", "c", "c", "c"])
     splits = list(folds(len(groups), groups=groups))
