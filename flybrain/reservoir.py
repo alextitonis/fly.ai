@@ -26,6 +26,7 @@ example of a visual encoder for SSH Fighter.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 import os
 from pathlib import Path
 from typing import BinaryIO
@@ -136,6 +137,7 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
 def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
+    X = np.asarray(list(X) if isinstance(X, Iterator) else X, dtype=float)
     mu = X.mean(0)
     out, vt, rank = {}, None, 0
     for k in ks:
