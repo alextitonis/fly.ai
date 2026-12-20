@@ -133,6 +133,17 @@ def test_readout_single_sample_matches_batch():
     assert 0.0 <= r.predict(X[7]) <= 1.0
 
 
+def test_readout_predict_accepts_a_list_or_tuple_sample():
+    # fit() already accepts list X/y (np.asarray); predict() on the same
+    # plain-Python sample died on x.ndim with AttributeError.
+    X, score, _ = _labelled()
+    r = Readout.fit(X.tolist(), (score > 0).astype(int).tolist(), kind="logistic",
+                    components=(5,), lambdas=(0.1,))
+    assert r.predict(X[7].tolist()) == pytest.approx(r.predict(X[7]))
+    assert r.predict(tuple(X[7])) == pytest.approx(r.predict(X[7]))
+    assert np.allclose(r.predict(X[:10].tolist()), r.predict(X[:10]))
+
+
 @pytest.mark.parametrize("kind,components", [("logistic", 5), ("ridge", None)])
 def test_readout_save_load_round_trip(tmp_path, kind, components):
     X, score, _ = _labelled()
