@@ -161,3 +161,14 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_stimulate_and_inject_accept_a_set_of_indices(make_brain):
+    # A set of neurons is the natural unique-population form, but
+    # np.asarray({A}) is a 0-d object array and add.at died on it with
+    # IndexError, while the list form [A] worked.
+    brain = make_brain(noise=False)
+    brain.stimulate({A}, 1.5)
+    assert run_steps(brain, 1)[0] == {A}
+    brain = make_brain(noise=False)
+    assert set(brain.step(inject=[(frozenset({A}), 1.5)]).tolist()) == {A}
