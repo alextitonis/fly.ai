@@ -183,21 +183,21 @@ async function goTo(token) {
 async function submit() {
   if (busy) return;
   if (uploading) return msg(t("launch.upload.wait"), "err");
-  const a = await loadAcct();
-  if (!a) return msg(t("launch.msg.noWallet"), "err");
-  if (!wallet) {
-    wallet = await a.requireWallet();
-    draw();
-    if (!wallet) return;
-  }
-  const f = fields();
-  if (!f.name && !f.symbol) return msg(t("launch.problem.name"), "err");
-  const stop = problem();
-  if (stop) return msg(stop, "err");
-  const dev = devUsdg();
-  busy = true;
+  busy = true;   // before any await: a second submit must not slip in while the wallet prompt is up
   draw();
   try {
+    const a = await loadAcct();
+    if (!a) return msg(t("launch.msg.noWallet"), "err");
+    if (!wallet) {
+      wallet = await a.requireWallet();
+      draw();
+      if (!wallet) return;
+    }
+    const f = fields();
+    if (!f.name && !f.symbol) return msg(t("launch.problem.name"), "err");
+    const stop = problem();
+    if (stop) return msg(stop, "err");
+    const dev = devUsdg();
     const [eth, usdg, allowance] = await Promise.all([
       rpc("eth_getBalance", [wallet, "latest"]),
       rpc("eth_call", [{ to: USDG, data: "0x70a08231" + word(wallet) }, "latest"]),
