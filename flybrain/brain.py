@@ -215,6 +215,11 @@ class FlyBrain:
     def cells(self, types: list[str], side: str | None = None) -> np.ndarray:
         """Neurons whose cell type is in `types`. A superclass name
         ("descending_neuron", "visual_projection", ...) selects the whole class."""
+        # A generator of types is the list of types, not one type: np.isin
+        # reads it as a single object that matches nothing, so the population
+        # silently came back empty and a stimulus on it drove no neuron.
+        if hasattr(types, "__next__"):
+            types = list(types)
         mask = np.isin(self.cell_type, types)
         if self.superclass is not None:
             mask |= np.isin(self.superclass, types)
