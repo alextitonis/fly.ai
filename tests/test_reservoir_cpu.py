@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, bases_for, folds, project, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -301,3 +301,21 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_bases_for_constant_column_does_not_blow_up_new_data():
+    # k=None standardises every column. A neuron that never fired in training
+    # is a constant column: its training sd is 0, so dividing by sd + 1e-6
+    # projected the first trial where it does fire to ~1e6 -- the same blow-up
+    # the PCA path already guards against for null components. A constant
+    # column carries no training signal, so it is left unscaled (sd 1).
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 4))
+    X[:, 3] = 0.0
+    basis = bases_for(X, [None])[None]
+    assert basis[2][3] == 1.0
+    X_new = X[:5].copy()
+    X_new[:, 3] = 1.0
+    projected = project(basis, X_new)
+    assert projected[:, 3].tolist() == [1.0] * 5
+    assert np.all(np.abs(projected) < 10)

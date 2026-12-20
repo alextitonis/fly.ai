@@ -150,7 +150,13 @@ def bases_for(X: np.ndarray, ks) -> dict:
                 # along it. Keep only the components that exist.
                 rank = int((s > s[0] * max(X.shape) * np.finfo(float).eps).sum()) if s.size and s[0] > 0 else 0
             P = vt[:min(k, rank)].T.astype(np.float32)
-        sd = ((X - mu) @ P).std(0) + 1e-6
+        sd = ((X - mu) @ P).std(0)
+        # A constant column (a neuron that never fired in training, under
+        # k=None) has sd 0: standardising by sd + 1e-6 would project the
+        # first trial where it does fire to ~1e6, the same blow-up the rank
+        # guard above prevents for null components. It carries no training
+        # signal, so leave it unscaled.
+        sd = np.where(sd == 0, 1.0, sd + 1e-6)
         out[k] = (mu, P, sd)
     return out
 
