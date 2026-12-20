@@ -276,6 +276,8 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     if all_cells:
         cells = np.arange(brain.n)
     else:
+        if isinstance(cells, (set, frozenset)):
+            cells = list(cells)   # np.asarray({A, B}) is a 0-d object array, not the indices
         cells = np.asarray(cells)
         if cells.dtype == bool:
             if cells.shape != (brain.n,):
