@@ -452,6 +452,21 @@ def use_wiring(brain: FlyBrain, W: sparse.spmatrix):
             brain._W = old_gpu_W
 
 
+def _whole_count(value, name: str) -> int:
+    """A step/seed count as an int, refusing a fractional one: int(2.9) silently
+    running 2 steps (or int(0.9) warming up for none, and seeds 0.1/0.9 both
+    becoming seed 0) measures a different run than the one asked for."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a whole number, not {value!r}")
+    try:
+        whole = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} must be a whole number, not {value!r}") from None
+    if whole != value:
+        raise ValueError(f"{name} must be a whole number, not {value!r}")
+    return whole
+
+
 def blank_rates(
     brain: FlyBrain,
     steps: int,
@@ -461,13 +476,13 @@ def blank_rates(
 ) -> np.ndarray:
     """Run matched no-stimulus trials on `brain` for each seed and return firing rates
     in Hz with shape `(brain.n, len(seeds) * brain.batch)`."""
-    steps = int(steps)
-    warm = int(warm)
+    steps = _whole_count(steps, "steps")
+    warm = _whole_count(warm, "warm")
     if steps <= 0:
         raise ValueError(f"steps must be positive, got {steps}")
     if warm < 0:
         raise ValueError(f"warm must be non-negative, got {warm}")
-    seed_list = [int(s) for s in seeds]
+    seed_list = [_whole_count(s, "seed") for s in seeds]
     if not seed_list:
         raise ValueError("seeds must be non-empty")
 
