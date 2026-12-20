@@ -211,8 +211,13 @@ function fill(b) {
   af.scrollIntoView({ block: "start" });
 }
 $("areset").addEventListener("click", () => { $("idea").value = ""; setTimeout(() => { af.elements.id.value = ""; }, 0); });
+let saving = false;
 af.addEventListener("submit", async (ev) => {
   ev.preventDefault();
+  if (saving) return;   // a new bounty has no id until the save lands; a second submit would insert it twice
+  saving = true;
+  const go = af.querySelector('button[type="submit"]');
+  if (go) go.disabled = true;
   const d = Object.fromEntries(new FormData(af));
   const body = { ...d, id: d.id ? Number(d.id) : undefined, winners: Number(d.winners || 1), deadline_ms: d.deadline ? new Date(d.deadline).getTime() : null };
   delete body.deadline;
@@ -223,6 +228,7 @@ af.addEventListener("submit", async (ev) => {
     $("amsg").textContent = `Saved #${saved.id} (${saved.status}).${saved.status === "draft" ? " Set the status to open to publish it." : ""}`;
     await Promise.all([loadAdmin(), loadBoard()]);
   } catch (e) { $("amsg").className = "msg err"; $("amsg").textContent = e.message; }
+  finally { saving = false; if (go) go.disabled = false; }
 });
 async function review(id, body, msg) {
   msg.textContent = "…";
