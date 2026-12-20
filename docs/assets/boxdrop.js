@@ -71,15 +71,25 @@
   fetch(MINE + "/api/boxdrop/0x0000000000000000000000000000000000000000").then(function (r) { return r.json(); })
     .then(function (j) { info = j; banner(); setTimeout(banner, 2000); }).catch(function () {});
 
+  // One roll response can carry several fresh rolls; queue their popups so
+  // each result is seen instead of the last one replacing the rest unseen.
+  var popQueue = [];
   function pop(html) {
-    var old = document.querySelector(".bd-pop");
-    if (old) old.remove();
+    if (document.querySelector(".bd-pop")) { popQueue.push(html); return; }
     var p = document.createElement("div");
     p.className = "bd-pop";
     p.innerHTML = '<button aria-label="close">×</button>' + html;
-    p.querySelector("button").onclick = function () { p.remove(); };
+    var timer = null, closed = false;
+    var close = function () {
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      p.remove();
+      if (popQueue.length) pop(popQueue.shift());
+    };
+    p.querySelector("button").onclick = close;
     document.body.appendChild(p);
-    setTimeout(function () { p.remove(); }, 25000);
+    timer = setTimeout(close, 25000);
   }
   function show(r) {
     if (r.boxes === 2) pop("<h3>" + tr("two") + "</h3><p>" + tr("soon") + '</p><p><a href="/traderflies/boxes">' + tr("see") + "</a></p>");
