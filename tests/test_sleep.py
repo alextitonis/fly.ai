@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from flybrain.reservoir import fit_ridge
-from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
+from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, neg_mse, r2
 
 D = 20
 
@@ -244,3 +244,10 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_neg_mse_and_r2_accept_generators():
+    # np.asarray(generator, float) raises TypeError, so values streamed from
+    # a comprehension used to crash instead of being scored.
+    assert neg_mse((v for v in [1.0, 2.0]), (v for v in [1.0, 4.0])) == neg_mse([1.0, 2.0], [1.0, 4.0])
+    assert r2((v for v in [1.0, 2.0, 3.0]), (v for v in [1.0, 2.0, 3.0])) == 1.0
