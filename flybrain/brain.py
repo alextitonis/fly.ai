@@ -229,6 +229,8 @@ class FlyBrain:
 
     def stimulate(self, idx: np.ndarray, amount) -> None:
         """Add voltage to these neurons right now (before the next step)."""
+        if isinstance(idx, (set, frozenset)):
+            idx = list(idx)   # asarray(set) is a 0-d object array add.at refuses
         self.xp.add.at(self.v, self.xp.asarray(idx), self._amount(amount))
 
     def synaptic_input(self, fired):
@@ -261,6 +263,8 @@ class FlyBrain:
             drive = xp.asarray(eye_drive, dtype=xp.float32)
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
+            if isinstance(idx, (set, frozenset)):
+                idx = list(idx)   # asarray(set) is a 0-d object array add.at refuses
             xp.add.at(self.v, xp.asarray(idx), self._amount(amount))
         if self.refractory_steps:
             self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
