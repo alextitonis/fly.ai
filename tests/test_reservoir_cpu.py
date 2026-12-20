@@ -55,6 +55,14 @@ def test_trace_refuses_an_empty_population(make_brain):
         Trace(brain, group="empty")
 
 
+def test_trace_idx_accepts_a_generator_of_indices_or_mask(make_brain):
+    brain = make_brain()
+    assert Trace(brain, idx=(i for i in [A, B])).idx.tolist() == [A, B]
+    mask = np.zeros(brain.n, bool)
+    mask[[A, B]] = True
+    assert Trace(brain, idx=(m for m in mask)).idx.tolist() == [A, B]
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
