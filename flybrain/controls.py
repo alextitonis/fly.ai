@@ -89,6 +89,11 @@ def _extract_matrix(
         raise TypeError(f"expected FlyBrain or scipy.sparse matrix, got {type(brain_or_W).__name__}")
 
     if sensory_mask is not None:
+        # An iterator of booleans is one entry per neuron, like the list form:
+        # np.asarray(generator, dtype=bool) is the scalar True, so the shape
+        # check below refused a mask of exactly the right length.
+        if hasattr(sensory_mask, "__next__"):
+            sensory_mask = list(sensory_mask)
         sensory_mask = np.asarray(sensory_mask, dtype=bool)
         if sensory_mask.shape != (W.shape[0],):
             raise ValueError(f"sensory_mask must have shape ({W.shape[0]},), got {sensory_mask.shape}")
