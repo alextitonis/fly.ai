@@ -1,5 +1,6 @@
 import json
 import numpy as np
+import pytest
 from scipy import sparse
 
 from flybrain.web import export_web
@@ -169,3 +170,20 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_refuses_a_blank_folder(tmp_path, monkeypatch):
+    # Path("") is ".": a blank folder used to export into the current
+    # directory and delete the weights*.bin files already there.
+    src_dir = tmp_path / "brain"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, sparse.csr_matrix((3, 3), dtype=np.float32))
+    monkeypatch.chdir(tmp_path)
+    keep = tmp_path / "weights.keep.bin"
+    keep.write_bytes(b"keep")
+    for blank in ("", "   "):
+        with pytest.raises(ValueError, match="must not be blank"):
+            export_web(blank, data=src_dir)
+    assert keep.read_bytes() == b"keep"
+    assert not (tmp_path / "meta.bin").exists()
+    assert not (tmp_path / "brain.json").exists()
