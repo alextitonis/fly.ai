@@ -58,6 +58,11 @@ def _varints(values: np.ndarray) -> bytes:
 
 
 def export_web(out: Path | str, data: Path | str | None = None, sensory_input: bool = False) -> dict:
+    if not str(out).strip():
+        # Path("") is ".", so a blank folder (an empty CI/Docker variable, a
+        # blank --web) would write the export into the current directory and
+        # delete the weights*.bin files already there, instead of nowhere.
+        raise ValueError("export folder must not be blank")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
