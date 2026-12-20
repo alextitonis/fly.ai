@@ -15,6 +15,7 @@ cost about as much as 1-2.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 import os
 from pathlib import Path
 
@@ -224,11 +225,15 @@ class FlyBrain:
 
     def _amount(self, amount):
         """A number, or one value per fly, shaped to broadcast over v[idx]."""
+        if isinstance(amount, Iterator):
+            amount = list(amount)
         a = self.xp.asarray(amount, dtype=self.xp.float32)
         return a if a.ndim == 0 else a.reshape(1, -1)
 
     def stimulate(self, idx: np.ndarray, amount) -> None:
         """Add voltage to these neurons right now (before the next step)."""
+        if isinstance(idx, Iterator):
+            idx = list(idx)
         self.xp.add.at(self.v, self.xp.asarray(idx), self._amount(amount))
 
     def synaptic_input(self, fired):
@@ -258,9 +263,13 @@ class FlyBrain:
         self.v += current + self.tonic
         self.v += (self.rng.random((self.n, B)) < self.noise_hz * self.dt) * np.float32(self.noise_amp)
         if eye_drive is not None:
+            if isinstance(eye_drive, Iterator):
+                eye_drive = list(eye_drive)
             drive = xp.asarray(eye_drive, dtype=xp.float32)
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
+            if isinstance(idx, Iterator):
+                idx = list(idx)
             xp.add.at(self.v, xp.asarray(idx), self._amount(amount))
         if self.refractory_steps:
             self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
