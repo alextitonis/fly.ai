@@ -99,6 +99,23 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         f.write(_varints(degree))
         f.write(_varints(gaps))
         f.write(q.tobytes())
+    # Read and check every meta array BEFORE writing or deleting any weights
+    # part: a brain.npz missing cell_type/side (or with a short label array)
+    # used to fail here only after the new weights were in place and stale
+    # parts deleted, leaving new weights beside the old brain.json/meta.bin.
+    cell_type = meta["cell_type"].astype(str)
+    side_labels = meta["side"].astype(str)
+    for name, labels in (("cell_type", cell_type), ("superclass", superclass), ("side", side_labels)):
+        if len(labels) != n:
+            raise ValueError(f"brain.npz {name} has {len(labels)} entries for {n} neurons")
+    types, type_idx = np.unique(cell_type, return_inverse=True)
+    classes, class_idx = np.unique(superclass, return_inverse=True)
+    side = np.select([side_labels == "L", side_labels == "R"], [1, 2], 0).astype(np.uint8)
+    header = json.dumps({
+        "types": types.tolist(), "superclasses": classes.tolist(), "sensory_input": sensory_input,
+        "params": {k: getattr(FlyBrain, k) for k in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp")},
+    }).encode()
+
     blob = buf.getvalue()
     parts = []
     for start in range(0, len(blob), PART_BYTES):
@@ -108,14 +125,6 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         if old.name not in parts:
             old.unlink()
 
-    cell_type = meta["cell_type"].astype(str)
-    types, type_idx = np.unique(cell_type, return_inverse=True)
-    classes, class_idx = np.unique(superclass, return_inverse=True)
-    side = np.select([meta["side"].astype(str) == "L", meta["side"].astype(str) == "R"], [1, 2], 0).astype(np.uint8)
-    header = json.dumps({
-        "types": types.tolist(), "superclasses": classes.tolist(), "sensory_input": sensory_input,
-        "params": {k: getattr(FlyBrain, k) for k in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp")},
-    }).encode()
     with gzip.open(out / "meta.bin", "wb", compresslevel=9) as f:
         f.write(b"FLYM" + struct.pack("<III", VERSION, n, len(header)) + header)
         f.write(type_idx.astype(np.uint16).tobytes())
