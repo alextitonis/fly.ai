@@ -169,3 +169,16 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_tilde_out_means_home(tmp_path, monkeypatch):
+    # export_web("~/web-out") (or `flybrain export --web ~/web-out` with the
+    # tilde quoted) used to write into a literal ./~/ folder, not home.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    src_dir = tmp_path / "brain"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, sparse.csr_matrix((3, 3), dtype=np.float32))
+    info = export_web("~/web-out", data=src_dir)
+    assert info["neurons"] == 3
+    assert (tmp_path / "web-out" / "meta.bin").is_file()
+    assert (tmp_path / "web-out" / "brain.json").is_file()
