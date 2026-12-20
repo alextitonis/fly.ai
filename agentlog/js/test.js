@@ -68,5 +68,9 @@ check("a log without trades fails, not crashes", (await checkLog({ ...fx, trades
 check("a log with non-string trades fails the lines", (await fails({ ...fx, trades: [1, 2] })).includes("lines"));
 check("a malformed proof fails the proof, not crashes", (await fails({ ...fx, proof: [{}] })).includes("proof"));
 check("a numeric key_now does not crash the checker", (await checkLog({ ...fx, key_now: 5 }, { onChain: false })).checks.find((c) => c.id === "current-key")?.ok === null);
+check("a null message with malformed trades fails the message, not crashes", (await fails({ ...fx, trades: undefined, message: null })).includes("message"));
+check("a null message with string trades fails the message, not crashes", (await fails({ ...fx, trades: "x", message: null })).includes("message"));
+check("checkLog refuses an array log", (await checkLog([], { onChain: false })).ok === false);
+check("a NaN completeness count is undecided, not a count", (await checkLog({ ...fx, completeness: { missing: NaN, checked_transfers: 3 } }, { onChain: false })).checks.find((c) => c.id === "completeness")?.ok === null);
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

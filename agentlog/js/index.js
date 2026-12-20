@@ -154,7 +154,7 @@ async function rootOnChain(contract, day, rpc) {
  * the Bitcoin proof independently).
  */
 export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
-  if (!log || typeof log !== "object") return { ok: false, checks: [{ id: "log", ok: false, detail: "not a log object" }] };
+  if (!log || typeof log !== "object" || Array.isArray(log)) return { ok: false, checks: [{ id: "log", ok: false, detail: "not a log object" }] };
   const checks = [];
   const add = (id, ok, detail) => checks.push({ id, ok, detail });
   const isFly = log.fly != null;
@@ -180,8 +180,10 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const canonical = !trades || (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
     ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: trades.length, root: log.root })
     : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: trades.length, root: log.root });
-  add("message", log.message === canonical, log.message === canonical
-    ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${trades.length} trades and the root`
+  // a null canonical (malformed trades/id) must never "match" a null message
+  const messageOk = canonical !== null && log.message === canonical;
+  add("message", messageOk, messageOk
+    ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${trades ? trades.length : 0} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
   const computed = trades ? merkleRoot(trades) : null;
   add("lines", computed !== null && computed === log.root, !trades ? "the log's trades are not a list of trade lines" : computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
@@ -215,7 +217,7 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
     }
   }
   // reported apart (ERC-8547 "Verification results"): they don't make a log fake, so they don't count toward ok
-  const c = log.completeness && typeof log.completeness.missing === "number" ? log.completeness : null;
+  const c = log.completeness && Number.isFinite(log.completeness.missing) ? log.completeness : null;
   checks.push({ id: "completeness", separate: true, ok: c ? c.missing === 0 : null,
     detail: c ? (c.missing === 0 ? `all ${c.checked_transfers} of the agent's token transfers that day are in the log` : `${c.missing} of the agent's token transfers that day are missing from the log`) : "not checked for this log" });
   const kn = typeof log.key_now === "string" ? log.key_now : null;

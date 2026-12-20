@@ -153,6 +153,16 @@ def test_check_log_malformed_logs_fail_instead_of_crashing():
     assert any(c["id"] == "proof" and c["ok"] is False for c in r["checks"])
     r = check_log(dict(fx, key_now=5), on_chain=False)
     assert any(c["id"] == "current-key" and c["ok"] is None for c in r["checks"])
+    r = check_log(dict(fx, trades=None, message=None), on_chain=False)
+    assert any(c["id"] == "message" and c["ok"] is False for c in r["checks"])
+    r = check_log(dict(fx, validation="valid"), on_chain=False)
+    assert any(c["id"] == "validators" and c["ok"] is None for c in r["checks"])
+    r = check_log(dict(fx, bitcoin="x"), on_chain=False)
+    assert any(c["id"] == "bitcoin" and c["ok"] is None for c in r["checks"])
+    r = check_log(dict(fx, fly=1.9), on_chain=False)
+    assert any(c["id"] == "message" and c["ok"] is False for c in r["checks"])
+    r = check_log(dict(fx, completeness={"missing": float("nan"), "checked_transfers": 3}), on_chain=False)
+    assert any(c["id"] == "completeness" and c["ok"] is None for c in r["checks"])
 
 
 if __name__ == "__main__":
