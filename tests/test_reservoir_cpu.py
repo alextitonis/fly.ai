@@ -249,6 +249,13 @@ def test_auc():
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
 
 
+def test_auc_accepts_generators_and_lists():
+    # y == 1 on a generator/list is False (no mask), and rankdata(generator)
+    # silently ranks one object: both used to crash or score the wrong thing.
+    assert auc((v for v in [0, 0, 1, 1]), (v for v in [0.1, 0.2, 0.8, 0.9])) == 1.0
+    assert auc([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9]) == 1.0
+
+
 def test_kfold_tests_every_sample_once_and_never_leaks():
     seen = []
     for train, test in folds(23, k=5):
