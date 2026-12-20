@@ -265,6 +265,9 @@ class Readout:
             raise ValueError("X has no feature columns: cannot fit a readout on zero-width activity")
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
         grid = [(k, lam) for k in components for lam in lambdas]
+        if not grid:
+            raise ValueError("components and lambdas must both be non-empty: "
+                             "there is no (components, lambda) grid point to cross-validate")
         y = np.asarray(y)
         scores = {g: [] for g in grid}
         oof = {g: np.full((len(X),) + y.shape[1:], np.nan) for g in grid}
