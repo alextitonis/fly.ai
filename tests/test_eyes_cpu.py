@@ -66,6 +66,13 @@ def test_feature_detectors_reject_unknown_parameters(make_brain):
         FeatureDetectors(make_brain(), loom_gainz=1.0)
 
 
+def test_feature_detectors_accept_generator_encoder_values(make_brain):
+    # per-fly encoder values as a generator (the list form already works)
+    fd = FeatureDetectors(make_brain(noise=False, batch=2), cap=(c for c in [0.2, 0.2]))
+    amounts = [float(np.max(a)) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
+    assert amounts and max(amounts) <= 0.2 + 1e-6
+
+
 def test_feature_detectors_threat_respects_cap(make_brain):
     fd = FeatureDetectors(make_brain(), cap=0.2)
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
