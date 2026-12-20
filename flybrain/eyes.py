@@ -98,7 +98,7 @@ class FeatureDetectors:
         def angle_and_growth(key, dx, size):
             angle = size / max(abs(dx), 8.0)
             seen[key] = angle
-            return angle, max(0.0, angle - self.previous.get(key, angle))
+            return angle, np.maximum(0.0, angle - self.previous.get(key, angle))
 
         if opp is not None:
             dx, size = opp
