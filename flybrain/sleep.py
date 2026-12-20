@@ -179,6 +179,10 @@ class Memory:
 def dream(diff, n: int = 2000, seed: int = 0) -> dict:
     """Bootstrap of a per-block paired difference (candidate minus current): P(the candidate is worse) and a 90%
     interval. The reshuffled blocks are the 'dreams': a test, never training data."""
+    # A generator of block differences is the values it yields:
+    # np.asarray(generator, float) raises TypeError instead of bootstrapping them.
+    if hasattr(diff, "__next__"):
+        diff = list(diff)
     x = np.asarray(diff, float)
     x = x[np.isfinite(x)]
     if len(x) < 3:
