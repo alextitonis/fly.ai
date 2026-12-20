@@ -32,7 +32,9 @@ const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, nul
 const keyFile = () => opt.key ?? "agent-key.json";
 const loadKey = () => {
   if (!existsSync(keyFile())) die(`no key file ${keyFile()}: run keygen first`);
-  return generateKey(JSON.parse(readFileSync(keyFile(), "utf8")).seed);
+  const seed = JSON.parse(readFileSync(keyFile(), "utf8"))?.seed;
+  if (typeof seed !== "string" || !seed) die(`${keyFile()} has no seed: not a key file (run keygen --force to replace it)`);
+  return generateKey(seed);
 };
 const client = () => new Client(opt.server ?? SERVER);
 const walletsOpt = () => ({ wallets: typeof opt.wallets === "string" ? opt.wallets.split(",").map((w) => w.trim()).filter(Boolean) : [] });

@@ -25,6 +25,16 @@ def test_vector():
     assert root_from_proof(V["proof_check"]["leaf"], V["proof_check"]["proof"]) == merkle_root(["a", "b", "c"])
 
 
+def test_empty_seed_is_refused_not_randomized():
+    for bad in ("", 0):
+        try:
+            generate_key(bad)
+            assert False, f"generate_key({bad!r}) must refuse an explicit empty seed"
+        except ValueError:
+            pass
+    assert generate_key()["seed"] != generate_key()["seed"]   # omitted seed still makes a fresh key
+
+
 def test_sign_and_tamper():
     k = generate_key()
     lines = [trade_line("2026-12-03T04:00:00.000Z", "NVDA", "buy", 1, 10.0, 10, "0x" + "cd" * 32, "x")]
@@ -145,6 +155,7 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
 
 if __name__ == "__main__":
     test_vector()
+    test_empty_seed_is_refused_not_randomized()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()

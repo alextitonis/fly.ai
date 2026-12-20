@@ -58,7 +58,10 @@ def _node(l: bytes, r: bytes) -> bytes:
 def generate_key(seed: str | None = None) -> dict:
     """A new key. `seed` (32 bytes, hex) IS the secret: store it like a private key. The same seed gives the same key
     here and in the JavaScript package."""
-    s = _unhex(seed) if seed else os.urandom(32)
+    # Only an omitted seed (None) means "make a fresh key": an explicit empty seed is
+    # a broken key file, and inventing a random key for it would print an entry (or
+    # sign) for a key whose seed exists nowhere.
+    s = _unhex(seed) if seed is not None else os.urandom(32)
     if len(s) != 32:
         raise ValueError("the seed is 32 bytes")
     pk, sk = ML_DSA_65.key_derive(s)

@@ -10,6 +10,10 @@ const v = JSON.parse(readFileSync(new URL("../vectors.json", import.meta.url), "
 const k = generateKey(v.seed);
 check("the same seed gives the vector's public key", k.publicKey === v.public_key);
 check("generateKey() without a seed makes a fresh 32-byte seed", /^0x[0-9a-f]{64}$/.test(generateKey().seed));
+for (const badSeed of ["", null, 0]) {
+  let seedThrew = false; try { generateKey(badSeed); } catch { seedThrew = true; }
+  check(`generateKey(${JSON.stringify(badSeed)}) is refused, not randomized`, seedThrew);
+}
 check("agent file entry", agentFileEntry(k.publicKey).postQuantum.alg === "ML-DSA-65");
 const lines = v.trades.map(tradeLine);
 check("trade lines match the vector", JSON.stringify(lines) === JSON.stringify(v.lines), JSON.stringify(lines));

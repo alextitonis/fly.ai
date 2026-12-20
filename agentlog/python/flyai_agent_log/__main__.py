@@ -71,7 +71,11 @@ def main(argv: list[str] | None = None) -> int:
         if not os.path.exists(a.key):
             p.error(f"no key file {a.key}: run keygen first")
         with open(a.key) as f:
-            return generate_key(json.load(f)["seed"])
+            data = json.load(f)
+        seed = data.get("seed") if isinstance(data, dict) else None
+        if not isinstance(seed, str) or not seed:
+            p.error(f"{a.key} has no seed: not a key file (run keygen --force to replace it)")
+        return generate_key(seed)
 
     def sign_from():
         with open(need("trades"), encoding="utf-8") as f:
