@@ -263,7 +263,7 @@ class FlyBrain:
         for idx, amount in inject:
             xp.add.at(self.v, xp.asarray(idx), self._amount(amount))
         if self.refractory_steps:
-            self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
+            self.v[(self.steps - self.last_spike) < self.refractory_steps] = 0.0
         fired = xp.flatnonzero(self.v >= 1.0)
         self.v.ravel()[fired] = 0.0
         if self.refractory_steps:

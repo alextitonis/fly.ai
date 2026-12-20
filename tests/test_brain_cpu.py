@@ -161,3 +161,13 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_refractory_period_is_the_minimum_spike_interval(make_brain):
+    # refractory is the seconds held at 0 after a spike, so 0.1 s at 20 ms
+    # steps caps firing at one spike per 5 steps (10 Hz), and a refractory
+    # equal to dt caps at 50 Hz -- the same cap the step itself imposes.
+    for refractory, expected in ((0.1, 6), (0.02, 30)):
+        brain = make_brain(noise=False, refractory=refractory)
+        fired = run_steps(brain, 30, inject=[([A], 1.5)])
+        assert sum(A in f for f in fired) == expected
