@@ -25,29 +25,50 @@ const json = (v) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toStr
 class Stop extends Error {}
 
 export async function runVault(argv) {
-  const [cmd, ...rest] = argv;
-  if (cmd === "-h" || cmd === "--help" || cmd === "help") {
-    console.log("vault commands: phrase, check, status, setup, approve, deposit, withdraw, cancel, recover, finish (see vault-cli.js)");
-    return 0;
-  }
   // The same options the Python CLI defines (argparse): --key=value works, and a
   // mistyped option is refused instead of silently ignored (a typo'd --phrase-file
   // used to sign with the default phrase, poisoning the one-time key's kept call).
+  // Options may come before the command, unambiguous abbreviations work as
+  // argparse's allow_abbrev does, --help works after a command too, and a value
+  // option with no value (or an empty one) is refused here instead of setting
+  // opt.raw = true and letting BigInt(true) read as 1.
   const KNOWN = new Set(["owner", "token", "amount", "raw", "to", "phrase-file", "new-phrase-file", "rpc", "vault", "pending", "all", "force", "resign-expired"]);
   const FLAGS = new Set(["all", "force", "resign-expired"]);
+  const HELP = "vault commands: phrase, check, status, setup, approve, deposit, withdraw, cancel, recover, finish (see vault-cli.js)";
+  let cmd;
   const opt = {};
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (!a.startsWith("--")) { console.error(`unexpected ${a}`); return 2; }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "-h" || a === "help") { console.log(HELP); return 0; }
+    if (a === "--") {
+      for (const rest of argv.slice(i + 1)) {
+        if (cmd !== undefined) { console.error(`unexpected ${rest}`); return 2; }
+        cmd = rest;
+      }
+      break;
+    }
+    if (!a.startsWith("--")) {
+      if (a.startsWith("-") || cmd !== undefined) { console.error(`unexpected ${a}`); return 2; }
+      cmd = a;
+      continue;
+    }
     const eq = a.indexOf("=");
-    const k = eq >= 0 ? a.slice(2, eq) : a.slice(2);
-    if (!KNOWN.has(k)) { console.error(`unknown option --${k}`); return 2; }
+    let k = eq >= 0 ? a.slice(2, eq) : a.slice(2);
+    if (k && "help".startsWith(k)) { console.log(HELP); return 0; }
+    if (!KNOWN.has(k)) {
+      const matches = [...KNOWN].filter((o) => o.startsWith(k));
+      if (matches.length === 1) k = matches[0];
+      else if (matches.length > 1) { console.error(`ambiguous option --${k} could match ${matches.map((o) => "--" + o).join(", ")}`); return 2; }
+      else { console.error(`unknown option --${k}`); return 2; }
+    }
     if (FLAGS.has(k)) {
       if (eq >= 0) { console.error(`--${k} takes no value`); return 2; }
       opt[k] = true;
       continue;
     }
-    opt[k] = eq >= 0 ? a.slice(eq + 1) : rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+    const val = eq >= 0 ? a.slice(eq + 1) : argv[i + 1]?.startsWith("--") || argv[i + 1] === undefined ? undefined : argv[++i];
+    if (val === undefined || val === "") { console.error(`--${k} needs a value`); return 2; }
+    opt[k] = val;
   }
   const die = (m) => { throw new Stop(m); };
   const need = (k) => (opt[k] === undefined || opt[k] === true ? die(`--${k} is needed`) : opt[k]);

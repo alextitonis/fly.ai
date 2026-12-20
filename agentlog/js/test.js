@@ -79,6 +79,19 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
     const spaceForm = run(["entry", "--key", "missing-key.json"]);
     check("CLI: --key value still works", spaceForm.status === 2 && spaceForm.stderr.includes("missing-key.json"));
     check("CLI: --help exits 0", run(["--help"]).status === 0);
+    check("CLI: entry --help exits 0", run(["entry", "--help"]).status === 0);
+    const valueless = run(["entry", "--key"]);
+    check("CLI: a valueless --key is refused cleanly, no stack", valueless.status === 2 && valueless.stderr.includes("--key needs a value") && !valueless.stderr.includes("TypeError"));
+    const emptyVal = run(["entry", "--key="]);
+    check("CLI: --key= (empty) is refused cleanly", emptyVal.status === 2 && emptyVal.stderr.includes("--key needs a value"));
+    const abbrev = run(["entry", "--ke", "missing-key.json"]);
+    check("CLI: an unambiguous abbreviation --ke works like argparse", abbrev.status === 2 && abbrev.stderr.includes("missing-key.json"));
+    const beforeCmd = run(["--key", "missing-key.json", "entry"]);
+    check("CLI: options may come before the command", beforeCmd.status === 2 && beforeCmd.stderr.includes("missing-key.json"));
+    const ambig = run(["entry", "--f", "x"]);
+    check("CLI: an ambiguous abbreviation is refused", ambig.status === 2 && ambig.stderr.includes("ambiguous option --f"));
+    const forced = run(["keygen", "--force", "--key", "k.json"]);
+    check("CLI: --force does not swallow the next option", forced.status === 0 && eqForm.status === 2);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 console.log(failed ? `${failed} FAILED` : "all ok");

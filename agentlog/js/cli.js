@@ -17,33 +17,63 @@ import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSyn
 import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 
 const die = (m) => { console.error(m); process.exit(2); };
-const [cmd, ...rest] = process.argv.slice(2);
-if (cmd === "-h" || cmd === "--help" || cmd === "help") {
-  console.log("commands: keygen, entry, register, sign, submit, send, status, verify, check, vault (see the top of cli.js)");
-  process.exit(0);
-}
-if (cmd === "vault") {
-  const { runVault } = await import("./vault-cli.js");
-  process.exit(await runVault(rest));
-}
 // The same options the Python CLI defines (argparse): --key=value works, a mistyped
 // option is refused instead of silently ignored (a typo'd --key used to fall back to
-// the default key file and still exit 0), and --force is a flag that takes no value.
+// the default key file and still exit 0), --force is a flag that takes no value,
+// options may come before the command, unambiguous abbreviations (--ke) work as
+// argparse's allow_abbrev does, --help works after a command too, and a value
+// option with no value (or an empty one) is refused here instead of setting
+// opt.key = true and dying later on existsSync(true). --tamper is argparse's
+// nargs="?" option: valueless means "trade", a value must be a known choice.
 const KNOWN = new Set(["key", "agent", "fly", "tamper", "day", "trades", "file", "out", "public-key", "server", "wallets", "force"]);
 const FLAGS = new Set(["force"]);
+const HELP = "commands: keygen, entry, register, sign, submit, send, status, verify, check, vault (see the top of cli.js)";
+const argv = process.argv.slice(2);
+let cmd;
 const opt = {};
-for (let i = 0; i < rest.length; i++) {
-  const a = rest[i];
-  if (!a.startsWith("--")) die(`unexpected ${a}`);
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === "-h" || a === "help") { console.log(HELP); process.exit(0); }
+  if (a === "--") {
+    // argparse's separator: everything after it is positional
+    for (const rest of argv.slice(i + 1)) {
+      if (cmd !== undefined) die(`unexpected ${rest}`);
+      cmd = rest;
+      if (cmd === "vault") { const { runVault } = await import("./vault-cli.js"); process.exit(await runVault(argv.slice(i + 2))); }
+    }
+    break;
+  }
+  if (!a.startsWith("--")) {
+    if (a.startsWith("-") || cmd !== undefined) die(`unexpected ${a}`);
+    cmd = a;
+    if (cmd === "vault") {
+      const { runVault } = await import("./vault-cli.js");
+      process.exit(await runVault(argv.slice(i + 1)));
+    }
+    continue;
+  }
   const eq = a.indexOf("=");
-  const k = eq >= 0 ? a.slice(2, eq) : a.slice(2);
-  if (!KNOWN.has(k)) die(`unknown option --${k}`);
+  let k = eq >= 0 ? a.slice(2, eq) : a.slice(2);
+  if (k && "help".startsWith(k)) { console.log(HELP); process.exit(0); }
+  if (!KNOWN.has(k)) {
+    const matches = [...KNOWN].filter((o) => o.startsWith(k));
+    if (matches.length === 1) k = matches[0];
+    else if (matches.length > 1) die(`ambiguous option --${k} could match ${matches.map((o) => "--" + o).join(", ")}`);
+    else die(`unknown option --${k}`);
+  }
   if (FLAGS.has(k)) {
     if (eq >= 0) die(`--${k} takes no value`);
     opt[k] = true;
     continue;
   }
-  opt[k] = eq >= 0 ? a.slice(eq + 1) : rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+  const v = eq >= 0 ? a.slice(eq + 1) : argv[i + 1]?.startsWith("--") || argv[i + 1] === undefined ? undefined : argv[++i];
+  if (k === "tamper") {
+    if (v !== undefined && !["trade", "signature", "root"].includes(v)) die("--tamper is trade, signature or root");
+    opt[k] = v ?? true;
+    continue;
+  }
+  if (v === undefined || v === "") die(`--${k} needs a value`);
+  opt[k] = v;
 }
 const need = (k) => { if (opt[k] === undefined || opt[k] === true) die(`--${k} is needed`); return opt[k]; };
 const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, null, 2));

@@ -61,6 +61,13 @@ check("vault CLI takes --token=FLYAI --amount=1.5", (await runVault(["deposit", 
 check("vault CLI refuses a mistyped option", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5", "--amout", "2"])) === 2);
 check("vault CLI refuses a value on the --all flag", (await runVault(["withdraw", "--all=true"])) === 2);
 check("vault CLI --help exits 0", (await runVault(["--help"])) === 0);
+check("vault CLI deposit --help exits 0", (await runVault(["deposit", "--help"])) === 0);
+check("vault CLI refuses a valueless --token", (await runVault(["deposit", "--token"])) === 2);
+check("vault CLI refuses an empty --token=", (await runVault(["deposit", "--token=", "--amount", "1.5"])) === 2);
+check("vault CLI takes an unambiguous abbreviation --tok", (await runVault(["deposit", "--tok", "FLYAI", "--amount", "1.5"])) === 0);
+check("vault CLI takes options before the command", (await runVault(["--token", "FLYAI", "--amount", "1.5", "deposit"])) === 0);
+check("vault CLI refuses an ambiguous abbreviation --p", (await runVault(["deposit", "--p", "x"])) === 2);
+check("vault CLI --all does not swallow the next option", (await runVault(["deposit", "--all", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
