@@ -244,3 +244,24 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_nan_context_label_is_refused_instead_of_dropping_rows():
+    # NaN != NaN, so a missing-context row matched no `contexts == ctx` mask:
+    # Memory.add silently stored nothing for it, and experts predict() left
+    # its row of the output array uninitialised.
+    m = Memory(cap=100, hold_out=0.0)
+    with pytest.raises(ValueError, match="NaN"):
+        m.add(np.ones((3, 2)), np.arange(3.0), ["summer", float("nan"), "summer"])
+    assert m.rows() == 0
+
+    s = Sleeper(RidgeHeads(1e-2), experts=True)
+    with pytest.raises(ValueError, match="NaN"):
+        s.wake(np.ones((2, 2)), np.ones(2), float("nan"))
+
+    X = np.arange(20.0).reshape(10, 2)
+    s.wake(X, X[:, 0], "summer")
+    s.sleep()
+    with pytest.raises(ValueError, match="NaN"):
+        s.predict(X[:2], ["summer", float("nan")])
+    assert np.allclose(s.predict(X[:2], "summer"), X[:2, 0], atol=0.1)
