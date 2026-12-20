@@ -4,7 +4,7 @@ import pytest
 
 from conftest import DNP01, LC4
 from flybrain import Blob, Eyes, FeatureDetectors, blob_for
-from flybrain.eyes import BACKGROUND
+from flybrain.eyes import BACKGROUND, render
 
 AZ = np.linspace(-1, 1, 41).astype(np.float32)
 
@@ -71,3 +71,14 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_eyes_accept_a_list_or_generator_of_azimuths():
+    # A list of azimuths could not subtract a blob centre, and a generator
+    # has no len(); both are the azimuths they hold/yield.
+    blob = [Blob(center=0.0, half_width=0.1, darkness=1.0)]
+    expected = render(AZ, blob)
+    assert np.array_equal(render(AZ.tolist(), blob), expected)
+    assert np.array_equal(render((float(a) for a in AZ), blob), expected)
+    assert np.array_equal(Eyes(AZ.tolist()).drive(blob), Eyes(AZ).drive(blob))
+    assert np.array_equal(Eyes(float(a) for a in AZ).drive(blob), Eyes(AZ).drive(blob))
