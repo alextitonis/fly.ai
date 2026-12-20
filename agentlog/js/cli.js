@@ -13,7 +13,8 @@
 //   check    (--fly <n> | --agent <id>) --day YYYY-MM-DD [--tamper trade|signature|root]   pull a published day and check every step
 // Common: --server <url> (default https://flyai-mine.fly.dev)
 // Quantum Vault: `flyai-agent-log vault <command>` (see vault-cli.js)
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
+import { dirname } from "node:path";
 import { Client, SERVER, agentFileEntry, checkLog, fetchLog, generateKey, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -54,16 +55,22 @@ const commands = {
     // the key file in place first would destroy the old seed if the write then fails
     // (disk full, kill), and the seed is the whole key. The temp is created 0600 with
     // "wx" under a random name, so the rename also lands the key file at 0600.
-    let tmp;
+    // Keep the "wx" fd and write through it: closing and reopening by name
+    // would let the temp path be swapped for a symlink in between, and the
+    // rename would then move the link target's replacement over the key.
+    let tmp, fd;
     for (let attempt = 0; attempt < 8 && tmp === undefined; attempt++) {
       const candidate = `${keyFile()}.${process.pid}-${Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, "0")).join("")}.tmp`;
-      try { const fd = openSync(candidate, "wx", 0o600); closeSync(fd); tmp = candidate; } catch (e) { if (e.code !== "EEXIST") throw e; }
+      try { fd = openSync(candidate, "wx", 0o600); tmp = candidate; } catch (e) { if (e.code !== "EEXIST") throw e; }
     }
     if (tmp === undefined) die("could not create a temp key file");
     try {
-      const fd = openSync(tmp, "w", 0o600);
-      try { fchmodSync(fd, 0o600); writeSync(fd, JSON.stringify({ seed: k.seed }) + "\n"); } finally { closeSync(fd); }
+      try { fchmodSync(fd, 0o600); writeSync(fd, JSON.stringify({ seed: k.seed }) + "\n"); fsyncSync(fd); } finally { closeSync(fd); }
       renameSync(tmp, keyFile());
+      // fsync the directory so the rename itself survives a crash, not just
+      // the file contents; some platforms refuse directory fsync, and the
+      // rename has already landed there.
+      try { const dfd = openSync(dirname(keyFile()) || ".", "r"); try { fsyncSync(dfd); } finally { closeSync(dfd); } } catch {}
     } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
     console.error(`key saved to ${keyFile()} (keep it secret). Add this to your agent's registration file:`);
     out(agentFileEntry(k.publicKey, walletsOpt()));

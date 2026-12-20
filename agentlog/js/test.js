@@ -1,5 +1,9 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
@@ -62,5 +66,25 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+
+// keygen --force replaces the seed atomically: new seed lands at 0600,
+// no temp litter, and a failed rename (key path is a directory) keeps
+// the old key and leaves no seed-bearing temp behind.
+{
+  const dir = mkdtempSync(join(tmpdir(), "fly-keygen-"));
+  const cli = fileURLToPath(new URL("./cli.js", import.meta.url));
+  const keyPath = join(dir, "agent-key.json");
+  const run = (args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  check("keygen makes a key file", run(["keygen", "--key", keyPath]).status === 0);
+  const first = readFileSync(keyPath, "utf8");
+  check("keygen --force replaces the seed", run(["keygen", "--key", keyPath, "--force"]).status === 0 && readFileSync(keyPath, "utf8") !== first);
+  if (process.platform !== "win32") check("the replaced key file is 0600", (statSync(keyPath).mode & 0o777) === 0o600);
+  check("no temp litter after keygen --force", readdirSync(dir).length === 1, readdirSync(dir).join(","));
+  const keyDir = join(dir, "dir-key.json");
+  mkdirSync(keyDir);
+  check("keygen onto a directory fails", run(["keygen", "--key", keyDir, "--force"]).status !== 0);
+  check("the failed keygen left no temp behind", readdirSync(dir).sort().join(",") === "agent-key.json,dir-key.json", readdirSync(dir).join(","));
+}
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

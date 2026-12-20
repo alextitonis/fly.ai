@@ -156,6 +156,25 @@ def test_keygen_force_replaces_atomically_without_temp_litter():
         assert [p.name for p in pathlib.Path(d).iterdir()] == ["agent-key.json"]   # no temp left behind
 
 
+def test_keygen_failure_keeps_the_old_key():
+    # The defect being fixed: a failed --force write must not destroy
+    # the old seed. Point --key at a directory so the rename fails
+    # after the temp write; the directory (the "old key") stays intact
+    # and no seed-bearing temp is left behind.
+    import tempfile
+    from flyai_agent_log.__main__ import main as cli_main
+    with tempfile.TemporaryDirectory() as d:
+        keydir = pathlib.Path(d) / "agent-key.json"
+        keydir.mkdir()
+        try:
+            cli_main(["keygen", "--key", str(keydir), "--force"])
+            assert False, "keygen onto a directory must fail"
+        except OSError:
+            pass
+        assert keydir.is_dir()
+        assert [p.name for p in pathlib.Path(d).iterdir()] == ["agent-key.json"]
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
@@ -163,6 +182,7 @@ if __name__ == "__main__":
     test_check_log()
     test_keygen_force_tightens_an_existing_key_files_permissions()
     test_keygen_force_replaces_atomically_without_temp_litter()
+    test_keygen_failure_keeps_the_old_key()
     test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()

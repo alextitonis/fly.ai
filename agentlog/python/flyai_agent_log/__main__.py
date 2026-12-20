@@ -96,7 +96,19 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 with os.fdopen(fd, "w") as f:
                     f.write(json.dumps({"seed": k["seed"]}) + "\n")
+                    # fsync before the rename (and the directory after it) so
+                    # a crash cannot land the rename with empty contents.
+                    f.flush()
+                    os.fsync(f.fileno())
                 os.replace(tmp, a.key)
+                try:
+                    dfd = os.open(os.path.dirname(os.path.abspath(a.key)), os.O_RDONLY)
+                    try:
+                        os.fsync(dfd)
+                    finally:
+                        os.close(dfd)
+                except OSError:
+                    pass  # some platforms refuse directory fsync; the rename has landed
             except BaseException:
                 try:
                     os.unlink(tmp)
