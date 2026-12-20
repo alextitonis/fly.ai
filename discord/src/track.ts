@@ -11,9 +11,18 @@ export type Row = { at: number; symbol: string; chain: string; ca: string; level
 export type Tally = { level: string; n: number; medianChange: number | null; dead: number };
 
 // the load itself is cached, not just its result: two first asks at once would each load their own
-// list, and a verdict logged into the losing list would vanish from memory (it is in the file)
+// list, and a verdict logged into the losing list would vanish from memory (it is in the file).
+// a failed load is not cached though: clear it (only if still ours) so the next ask retries the
+// read, while the first caller still sees the rejection
 let rows: Promise<Row[]> | null = null;
-const all = () => rows ??= lines<Row>(LOG);
+const all = () => {
+  if (!rows) {
+    const load = lines<Row>(LOG);
+    rows = load;
+    load.catch(() => { if (rows === load) rows = null; });
+  }
+  return rows;
+};
 
 /** The last time this token was checked (over an hour ago): "last time" on the card. */
 export async function before(ca: string, chain: string, now = Date.now()): Promise<Row | null> {
