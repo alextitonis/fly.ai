@@ -313,6 +313,8 @@ class Readout:
         return out[0] if single else out
 
     def save(self, path: str | Path) -> None:
+        if isinstance(path, (str, os.PathLike)):
+            path = Path(path).expanduser()   # "~/readout" means home, not a literal ~ folder
         np.savez(path, kind=self.kind, mu=self.basis[0], P=self.basis[1], sd=self.basis[2],
                  w=self.w, b=np.asarray(self.b), cv_score=self.cv_score,
                  components=self.components if self.components is not None else -1, lam=self.lam)
@@ -323,7 +325,7 @@ class Readout:
         # them, so only do the .npz fallback for real paths — anything else
         # goes straight to np.load.
         if isinstance(path, (str, os.PathLike)):
-            path = Path(path)
+            path = Path(path).expanduser()   # "~/readout" means home, not a literal ~ folder
             if not path.exists() and not path.name.endswith(".npz"):
                 # np.savez() appends .npz when saving, so a readout saved to
                 # "model" lives at "model.npz" — and one saved to "readout.v2"
