@@ -319,3 +319,10 @@ def test_bases_for_constant_column_does_not_blow_up_new_data():
     projected = project(basis, X_new)
     assert projected[:, 3].tolist() == [1.0] * 5
     assert np.all(np.abs(projected) < 10)
+    # Near-constant (sd 1e-7, below the 1e-6 noise floor) is also unscaled:
+    # exact-zero-only would still project a unit deviation to ~9e5.
+    X[:, 3] = np.tile([1e-7, -1e-7], 30)
+    basis = bases_for(X, [None])[None]
+    assert basis[2][3] == 1.0
+    projected = project(basis, X_new)
+    assert projected[:, 3].tolist() == [1.0] * 5
