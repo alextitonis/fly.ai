@@ -76,3 +76,23 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_tilde_data_folder_means_home_not_a_literal_tilde_folder(tmp_path, monkeypatch):
+    # FLY_DATA=~/fly-data in an env file (no shell to expand it) used to make
+    # a literal "~" folder under the cwd and download the brain into it.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("FLY_DATA", "~/fly-data")
+    try:
+        reloaded = importlib.reload(data_mod)
+        assert reloaded.DATA == tmp_path / "fly-data"
+    finally:
+        monkeypatch.delenv("FLY_DATA", raising=False)
+        importlib.reload(data_mod)
+
+    brain = tmp_path / "brain"
+    brain.mkdir()
+    for name in data_mod.FILES:
+        (brain / name).write_bytes(b"x")
+    assert data_mod.has_data("~/brain")
+    assert data_mod.ensure_data("~/brain") == brain
