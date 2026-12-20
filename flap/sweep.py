@@ -27,6 +27,14 @@ GRID = {"threshold": [3.0, 6.0, 10.0], "spread": [0.2, 0.35], "refractory": [0.1
 OUT = HERE / "results"
 
 
+def results_path(name: str) -> Path:
+    """flap/results/<name>.json -- `name` is a file name, not a path, so a
+    --name like ../eval or /tmp/x cannot write outside flap/results/."""
+    if not name or name in (".", "..") or "/" in name or "\\" in name or Path(name).is_absolute():
+        raise SystemExit(f"--name must be a plain results file name, not {name!r}")
+    return OUT / f"{name}.json"
+
+
 def summary(rs):
     pipes = [r["pipes"] for r in rs]
     return {"mean_pipes": round(statistics.mean(pipes), 2), "max_pipes": max(pipes),
@@ -45,6 +53,7 @@ def main():
     a = ap.parse_args()
     grid = json.loads(a.grid) if a.grid else GRID
     a.name = a.name or a.cmd
+    out_path = results_path(a.name)  # refuse a path-like --name before loading the brain
     from playwright.sync_api import sync_playwright
     OUT.mkdir(exist_ok=True)
     brain = make_brain(a)
@@ -61,7 +70,7 @@ def main():
                 row = {"settings": dict(zip(grid, combo)), **summary(rs), "wall": round(time.time() - t0)}
                 rows.append(row)
                 print(json.dumps(row), flush=True)
-                (OUT / f"{a.name}.json").write_text(json.dumps(rows, indent=1))
+                out_path.write_text(json.dumps(rows, indent=1))
             best = max(rows, key=lambda r: (r["mean_pipes"], r["mean_seconds"]))
             print("BEST", json.dumps(best))
         else:
@@ -77,7 +86,7 @@ def main():
                 out[mode] = summary(rs)
                 print(mode, json.dumps(out[mode]), flush=True)
             out["per_seed"] = brain_runs
-            (OUT / f"{a.name}.json").write_text(json.dumps(out, indent=1))
+            out_path.write_text(json.dumps(out, indent=1))
         browser.close()
 
 
