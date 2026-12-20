@@ -24,7 +24,9 @@ if (cmd === "vault") {
 const opt = {};
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith("--")) throw new Error(`unexpected ${rest[i]}`);
-  opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+  const k = rest[i].slice(2);
+  if (k in opt) throw new Error(`--${k} given twice`);
+  opt[k] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
 }
 const need = (k) => { if (opt[k] === undefined || opt[k] === true) die(`--${k} is needed`); return opt[k]; };
 const die = (m) => { console.error(m); process.exit(2); };

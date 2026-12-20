@@ -1,5 +1,6 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
@@ -61,6 +62,10 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   const withV = { ...fx, validated: { leaf_format: "pq-leaf-v2", leaf: attestationLeaf(fx.message, fx.signature), root: vroot, proof: vproof, in_day: true } };
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
+}
+{
+  const dup = spawnSync(process.execPath, [new URL("./cli.js", import.meta.url).pathname, "status", "--agent", "1", "--agent", "2"], { encoding: "utf8" });
+  check("the CLI refuses a repeated option instead of taking the last", dup.status !== 0 && /given twice/.test(dup.stderr + dup.stdout));
 }
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

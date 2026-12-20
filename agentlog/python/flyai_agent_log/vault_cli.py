@@ -37,14 +37,27 @@ class Stop(Exception):
     pass
 
 
+class _Once(argparse.Action):
+    """An option given twice is an error, not last-wins (the JS CLIs refuse it too)."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        seen = getattr(namespace, "_seen_options", None)
+        if seen is None:
+            seen = namespace._seen_options = set()
+        if self.dest in seen:
+            parser.error(f"{option_string} given twice")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, True if self.nargs == 0 else values)
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="flyai-agent-log vault", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["phrase", "check", "status", "setup", "approve", "deposit", "withdraw", "cancel", "recover", "finish"])
     for o in ["owner", "token", "amount", "raw", "to", "phrase-file", "new-phrase-file", "rpc", "vault", "pending"]:
-        p.add_argument("--" + o)
-    p.add_argument("--all", action="store_true")
-    p.add_argument("--force", action="store_true")
-    p.add_argument("--resign-expired", action="store_true")
+        p.add_argument("--" + o, action=_Once)
+    p.add_argument("--all", action=_Once, nargs=0, default=False)
+    p.add_argument("--force", action=_Once, nargs=0, default=False)
+    p.add_argument("--resign-expired", action=_Once, nargs=0, default=False)
     a = p.parse_args(argv)
     vault_addr = a.vault or VAULT
     v = Vault(rpc=a.rpc or RPC, vault=vault_addr, chain_id=CHAIN_ID)

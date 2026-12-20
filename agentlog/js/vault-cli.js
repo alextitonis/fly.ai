@@ -29,7 +29,9 @@ export async function runVault(argv) {
   const opt = {};
   for (let i = 0; i < rest.length; i++) {
     if (!rest[i].startsWith("--")) { console.error(`unexpected ${rest[i]}`); return 2; }
-    opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+    const k = rest[i].slice(2);
+    if (k in opt) { console.error(`--${k} given twice`); return 2; }
+    opt[k] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
   }
   const die = (m) => { throw new Stop(m); };
   const need = (k) => (opt[k] === undefined || opt[k] === true ? die(`--${k} is needed`) : opt[k]);

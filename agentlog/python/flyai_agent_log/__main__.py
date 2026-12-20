@@ -24,6 +24,19 @@ import sys
 from . import SERVER, ApiError, Client, agent_file_entry, check_log, fetch_log, generate_key, sign_day, tamper, trade_line, verify_day
 
 
+class _Once(argparse.Action):
+    """An option given twice is an error, not last-wins (the JS CLIs refuse it too)."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        seen = getattr(namespace, "_seen_options", None)
+        if seen is None:
+            seen = namespace._seen_options = set()
+        if self.dest in seen:
+            parser.error(f"{option_string} given twice")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, True if self.nargs == 0 else values)
+
+
 def read_trades(text: str) -> list[str]:
     """A JSON array (trade objects or lines) or JSON lines."""
     t = text.strip()
@@ -47,18 +60,18 @@ def main(argv: list[str] | None = None) -> int:
         return vault_main(argv[1:])
     p = argparse.ArgumentParser(prog="flyai-agent-log", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["keygen", "entry", "register", "sign", "submit", "send", "status", "verify", "check", "vault"])
-    p.add_argument("--key", default="agent-key.json")
-    p.add_argument("--agent", type=int)
-    p.add_argument("--fly", type=int)
-    p.add_argument("--tamper", nargs="?", const="trade", choices=["trade", "signature", "root"])
-    p.add_argument("--day")
-    p.add_argument("--trades")
-    p.add_argument("--file")
-    p.add_argument("--out")
-    p.add_argument("--public-key")
-    p.add_argument("--server", default=SERVER)
-    p.add_argument("--force", action="store_true")
-    p.add_argument("--wallets", help="other addresses your trades come from, comma-separated (entry, keygen)")
+    p.add_argument("--key", default="agent-key.json", action=_Once)
+    p.add_argument("--agent", type=int, action=_Once)
+    p.add_argument("--fly", type=int, action=_Once)
+    p.add_argument("--tamper", nargs="?", const="trade", choices=["trade", "signature", "root"], action=_Once)
+    p.add_argument("--day", action=_Once)
+    p.add_argument("--trades", action=_Once)
+    p.add_argument("--file", action=_Once)
+    p.add_argument("--out", action=_Once)
+    p.add_argument("--public-key", action=_Once)
+    p.add_argument("--server", default=SERVER, action=_Once)
+    p.add_argument("--force", action=_Once, nargs=0, default=False)
+    p.add_argument("--wallets", action=_Once, help="other addresses your trades come from, comma-separated (entry, keygen)")
     a = p.parse_args(argv)
 
     def need(name: str):

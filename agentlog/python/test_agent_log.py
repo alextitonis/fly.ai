@@ -143,11 +143,24 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
         assert stat.S_IMODE(f.stat().st_mode) == 0o600 and len(f.read_text().split()) == 24
 
 
+def test_cli_refuses_a_repeated_option():
+    from flyai_agent_log.__main__ import main
+    from flyai_agent_log.vault_cli import main as vault_main
+    for run, argv in ((main, ["status", "--agent", "1", "--agent", "2"]),
+                      (vault_main, ["status", "--owner", "0x" + "11" * 20, "--owner", "0x" + "22" * 20])):
+        try:
+            run(argv)
+            assert False, argv
+        except SystemExit as e:
+            assert e.code == 2, argv
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
+    test_cli_refuses_a_repeated_option()
     test_keygen_force_tightens_an_existing_key_files_permissions()
     test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()

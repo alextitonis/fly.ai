@@ -55,6 +55,7 @@ check("vault CLI refuses --amount 1.2.3", (await runVault(["deposit", "--token",
 check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FLYAI", "--amount", "."])) === 2);
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
+check("vault CLI refuses a repeated option instead of taking the last", (await runVault(["status", "--owner", "0x" + "11".repeat(20), "--owner", "0x" + "22".repeat(20)])) === 2);
 
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
