@@ -33,7 +33,8 @@
     "confirm": "Confirm the payment in your wallet…",
     "waiting": "Waiting for the payment to confirm…",
     "slowTx": "Your payment is taking long to confirm. Press Scan again in a minute: it won't charge twice.",
-    "noWallet": "No wallet found in this browser."
+    "noWallet": "No wallet found in this browser.",
+    "priceUnavailable": "The scan price could not be loaded. Press Scan again in a minute."
   },
   "wait": {
     "queued": {
