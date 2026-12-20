@@ -1,4 +1,6 @@
 import json
+
+import pytest
 import numpy as np
 from scipy import sparse
 
@@ -169,3 +171,24 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_bad_meta_leaves_existing_export_untouched(tmp_path):
+    # A brain.npz without cell_type used to fail only after the new weights
+    # parts were written and stale parts deleted, leaving new weights beside
+    # the previous export's brain.json/meta.bin.
+    src_dir = tmp_path / "brain_no_cell_type"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(np.array([[0.0, 0.05], [-0.25, 0.0]], dtype=np.float32))
+    sparse.save_npz(src_dir / "weights.npz", W, compressed=False)
+    np.savez(src_dir / "brain.npz",
+             superclass=np.array(["cb_intrinsic"] * 2, dtype="<U24"),
+             side=np.array(["", ""], dtype="<U2"))
+    out_dir = tmp_path / "web_existing"
+    out_dir.mkdir()
+    (out_dir / "brain.json").write_text('{"parts": ["weights.0.bin", "weights.1.bin"]}')
+    (out_dir / "weights.1.bin").write_bytes(b"previous export")
+    with pytest.raises(KeyError):
+        export_web(out_dir, data=src_dir)
+    assert (out_dir / "weights.1.bin").read_bytes() == b"previous export"
+    assert not (out_dir / "weights.0.bin").exists()
