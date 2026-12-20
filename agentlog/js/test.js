@@ -10,6 +10,7 @@ const v = JSON.parse(readFileSync(new URL("../vectors.json", import.meta.url), "
 const k = generateKey(v.seed);
 check("the same seed gives the vector's public key", k.publicKey === v.public_key);
 check("generateKey() without a seed makes a fresh 32-byte seed", /^0x[0-9a-f]{64}$/.test(generateKey().seed));
+{ let threwSpace = false; try { generateKey("ab ".repeat(32)); } catch { threwSpace = true; } check("a seed with spaces is refused (the Python package refuses it too)", threwSpace); }
 check("agent file entry", agentFileEntry(k.publicKey).postQuantum.alg === "ML-DSA-65");
 const lines = v.trades.map(tradeLine);
 check("trade lines match the vector", JSON.stringify(lines) === JSON.stringify(v.lines), JSON.stringify(lines));

@@ -44,7 +44,12 @@ def _hex(b: bytes) -> str:
 
 
 def _unhex(h: str) -> bytes:
-    return bytes.fromhex(str(h)[2:] if str(h).startswith("0x") else str(h))
+    # strict, like the JavaScript unhex: bytes.fromhex alone would also accept whitespace
+    # ("ab cd ..."), so a spaced seed derived a key here that the JS package refuses
+    s = str(h)[2:] if str(h).startswith("0x") else str(h)
+    if not re.fullmatch(r"([0-9a-fA-F]{2})*", s):
+        raise ValueError("not hex")
+    return bytes.fromhex(s)
 
 
 def _leaf(d: bytes) -> bytes:

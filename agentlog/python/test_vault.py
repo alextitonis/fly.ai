@@ -25,6 +25,11 @@ def of(s):
 V = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "vault-vectors.json")))
 w = V["wots"]
 check("the vectors' phrase is valid", phrase_valid(w["phrase"]))
+try:
+    digits("0x" + "ab " * 32)
+    check("hex with spaces is refused like JavaScript", False)
+except ValueError:
+    check("hex with spaces is refused like JavaScript", True)
 seed = seed_of(w["phrase"])
 for c in w["cases"]:
     i = c["index"]

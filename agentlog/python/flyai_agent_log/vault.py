@@ -20,6 +20,7 @@ This module never sees your wallet's private key.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import struct
 import urllib.request
@@ -59,8 +60,12 @@ def _hex(b: bytes) -> str:
 
 
 def _unhex(h: str) -> bytes:
+    # strict, like the JavaScript unhex: bytes.fromhex alone would also accept whitespace
     s = str(h)
-    return bytes.fromhex(s[2:] if s.startswith("0x") else s)
+    s = s[2:] if s.startswith("0x") else s
+    if not re.fullmatch(r"([0-9a-fA-F]{2})*", s):
+        raise ValueError(f"not hex: {h}")
+    return bytes.fromhex(s)
 
 
 # ---- ABI words ----
