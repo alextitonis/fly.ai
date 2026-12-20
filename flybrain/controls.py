@@ -57,7 +57,15 @@ class ControlReport:
 
 
 def _canonical_csr(W: sparse.spmatrix) -> sparse.csr_matrix:
+    # A NaN/inf weight survives every shuffle and poisons the
+    # voltages it touches (NaN never decays back); a complex
+    # weight silently loses its imaginary part in float32.
+    # Neither is a wiring this module can control for.
+    if np.iscomplexobj(W.data) and np.any(W.data.imag != 0):
+        raise ValueError("wiring weights must be real, not complex")
     M = sparse.csr_matrix(W, dtype=np.float32, copy=True)
+    if not np.isfinite(M.data).all():
+        raise ValueError("wiring weights must be finite, not NaN or inf")
     M.sum_duplicates()
     M.eliminate_zeros()
     M.sort_indices()
