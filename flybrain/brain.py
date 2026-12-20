@@ -219,6 +219,11 @@ class FlyBrain:
         if self.superclass is not None:
             mask |= np.isin(self.superclass, types)
         if side:
+            # build.py stores sides upper-case ("L"/"R"), so side="l" (or
+            # "left") used to match nothing at all, silently -- an empty
+            # population that then stimulates/traces no neurons.
+            if isinstance(side, str):
+                side = {"LEFT": "L", "RIGHT": "R"}.get(side.strip().upper(), side.strip().upper())
             mask &= self.side == side
         return np.flatnonzero(mask)
 
