@@ -10,8 +10,10 @@ const DEX_BATCH = 30, MAX_ROWS = 1000;
 export type Row = { at: number; symbol: string; chain: string; ca: string; level: string; price: number | null; liq: number | null; source?: "scout" };   // scout: src/scout.ts, not a person's ask
 export type Tally = { level: string; n: number; medianChange: number | null; dead: number };
 
-let rows: Row[] | null = null;
-const all = async () => rows ??= await lines<Row>(LOG);
+// the load itself is cached, not just its result: two first asks at once would each load their own
+// list, and a verdict logged into the losing list would vanish from memory (it is in the file)
+let rows: Promise<Row[]> | null = null;
+const all = () => rows ??= lines<Row>(LOG);
 
 /** The last time this token was checked (over an hour ago): "last time" on the card. */
 export async function before(ca: string, chain: string, now = Date.now()): Promise<Row | null> {
