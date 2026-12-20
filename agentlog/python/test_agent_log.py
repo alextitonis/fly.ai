@@ -151,6 +151,18 @@ def test_hex_with_spaces_is_refused_like_javascript():
         except ValueError:
             pass
     assert generate_key("0x" + "ab" * 32)["seed"] == "0x" + "ab" * 32
+    # the refusal must not echo the rejected seed material, and a spaced
+    # seed's error says whitespace is the problem so it can be recovered
+    try:
+        generate_key("ab " * 32)
+        assert False
+    except ValueError as e:
+        assert "whitespace" in str(e) and "ab" not in str(e)
+    try:
+        generate_key("zz" * 32)
+        assert False
+    except ValueError as e:
+        assert str(e) == "not hex"
 
 
 if __name__ == "__main__":

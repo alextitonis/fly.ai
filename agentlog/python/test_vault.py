@@ -28,8 +28,14 @@ check("the vectors' phrase is valid", phrase_valid(w["phrase"]))
 try:
     digits("0x" + "ab " * 32)
     check("hex with spaces is refused like JavaScript", False)
-except ValueError:
+except ValueError as e:
     check("hex with spaces is refused like JavaScript", True)
+    check("the refusal names whitespace without echoing the input", "whitespace" in str(e) and "ab" not in str(e))
+try:
+    digits("zz")
+    check("non-hex is refused without echoing the input", False)
+except ValueError as e:
+    check("non-hex is refused without echoing the input", str(e) == "not hex")
 seed = seed_of(w["phrase"])
 for c in w["cases"]:
     i = c["index"]

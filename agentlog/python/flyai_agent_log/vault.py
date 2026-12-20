@@ -20,8 +20,8 @@ This module never sees your wallet's private key.
 from __future__ import annotations
 
 import hashlib
-import re
 import json
+import re
 import struct
 import urllib.request
 
@@ -64,7 +64,8 @@ def _unhex(h: str) -> bytes:
     s = str(h)
     s = s[2:] if s.startswith("0x") else s
     if not re.fullmatch(r"([0-9a-fA-F]{2})*", s):
-        raise ValueError(f"not hex: {h}")
+        # never echo the rejected value: it may be seed/key material
+        raise ValueError("not hex (whitespace is not allowed)" if any(c.isspace() for c in s) else "not hex")
     return bytes.fromhex(s)
 
 

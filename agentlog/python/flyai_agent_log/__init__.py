@@ -48,7 +48,8 @@ def _unhex(h: str) -> bytes:
     # ("ab cd ..."), so a spaced seed derived a key here that the JS package refuses
     s = str(h)[2:] if str(h).startswith("0x") else str(h)
     if not re.fullmatch(r"([0-9a-fA-F]{2})*", s):
-        raise ValueError("not hex")
+        # never echo the rejected value: it may be seed/key material
+        raise ValueError("not hex (whitespace is not allowed)" if any(c.isspace() for c in s) else "not hex")
     return bytes.fromhex(s)
 
 
