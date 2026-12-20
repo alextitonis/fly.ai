@@ -123,7 +123,12 @@ class FlyBrain:
         edges; on the CPU path that is the slower choice, and the GPU path already computes this
         way. Off by default, so existing runs are unchanged. It applies to the CPU path: a CUDA
         device already multiplies row by row, so the flag changes nothing there."""
-        device = device or os.environ.get("FLY_DEVICE", "cpu")
+        # A blank FLY_DEVICE (an empty CI/Docker env entry) is unset, like a
+        # blank FLY_DATA, not an unknown device; padding/case are not either.
+        raw_device = device if device is not None else os.environ.get("FLY_DEVICE", "cpu")
+        device = raw_device.strip().lower() if isinstance(raw_device, str) else raw_device
+        if not device:
+            device = "cpu"
         if device == "auto":
             device = "cuda" if cuda_available() else "cpu"
         if device not in ("cpu", "cuda"):
