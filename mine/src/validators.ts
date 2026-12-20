@@ -158,7 +158,7 @@ export function jcs(v: unknown): string {
 const sortedUnique = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))].sort();
 /** ERC-8547 validator report: all six results apart, as RFC 8785 bytes so its keccak256 is the same for any validator. */
 export function reportJson(r: {
-  agentRegistry: string | null; agentId: number | null; fly: number | null; day: string; leafFormat: string; messageHash: string;
+  agentRegistry: string | null; agentId: number | string | null; fly: number | null; day: string; leafFormat: string; messageHash: string;
   results: { integrity: Tri; completeness: Tri; historicalAttribution: Tri; actionTimeAuthority: Tri; anchorTimeAuthority: Tri; currentAuthority: Tri };
   completeness: null | { source: string; from: string; to: string; wallets: string[]; rules: string; exclusions: string[]; evidence: string; missing: string[];
     removedWallets?: string[] | null; unsignedWallets?: string[] | null; disputed?: string[] | null;
@@ -170,7 +170,9 @@ export function reportJson(r: {
 }): string {
   const c = r.completeness;
   return jcs({
-    v: 1, standard: "pq-agent-log-report", agentRegistry: r.agentRegistry, agentId: r.agentId,
+    v: 1, standard: "pq-agent-log-report", agentRegistry: r.agentRegistry,
+    // ERC-8547 (12-20): a decimal string, since RFC 8785 numbers are doubles and ERC-8004 ids are uint256
+    agentId: r.agentId == null ? null : String(r.agentId),
     ...(r.fly != null ? { fly: r.fly } : {}), day: r.day, leafFormat: r.leafFormat, messageHash: r.messageHash,
     results: { integrity: r.results.integrity, completeness: r.results.completeness, historicalAttribution: r.results.historicalAttribution,
       actionTimeAuthority: r.results.actionTimeAuthority, anchorTimeAuthority: r.results.anchorTimeAuthority, currentAuthority: r.results.currentAuthority },

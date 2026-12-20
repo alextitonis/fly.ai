@@ -67,7 +67,7 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
     check(`report vector ${c.id}: same bytes and responseHash`, body === c.bytes && hex(keccak_256(new TextEncoder().encode(body))) === c.responseHash, body.slice(0, 200));
   }
   // the badly formed ones our serializer can't produce: an empty unevaluated (N1), unsorted entries (N2), uncitedEntries 0 (N5)
-  for (const id of ["N1", "N2", "N5"]) {
+  for (const id of ["N1", "N2", "N5", "N6"]) {
     const n = rv?.negative?.find((x: any) => x.id === id);
     check(`report vector ${id}: never produced`, !!n && reportJson({ ...n.report, fly: null }) !== n.bytes);
   }
@@ -893,7 +893,7 @@ try {
     // ERC-8547 report: six results apart, the completeness check as run, a stable hash over the exact bytes
     const rep = await v2.report("agent", 601, day), rj = JSON.parse(rep.body);
     check("report: integrity true, completeness false with the left-out tx, attribution and past authority unknown, current key true",
-      rj.standard === "pq-agent-log-report" && rj.agentId === 601 && rj.agentRegistry === "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
+      rj.standard === "pq-agent-log-report" && rj.agentId === "601" && rj.agentRegistry === "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
       && rj.results.integrity === "true" && rj.results.completeness === "false" && rj.results.historicalAttribution === "unknown"
       && rj.results.actionTimeAuthority === "unknown" && rj.results.anchorTimeAuthority === "unknown" && rj.results.currentAuthority === "true"
       && rj.validation === undefined, rep.body.slice(0, 400));   // no member the ERC's report doesn't define (12-10)
@@ -906,7 +906,7 @@ try {
       rj.messageHash === hex(keccak_256(new TextEncoder().encode(dv6b.message))) && rep.hash === hex(keccak_256(new TextEncoder().encode(rep.body)))
       && (await v2.report("agent", 601, day)).body === rep.body);
     check("report bytes are RFC 8785: keys sorted at every level, no whitespace",
-      rep.body.startsWith('{"agentId":601,"agentRegistry":') && rep.body === jcs(JSON.parse(rep.body)) && !/\s"|":\s/.test(rep.body)
+      rep.body.startsWith('{"agentId":"601","agentRegistry":') && rep.body === jcs(JSON.parse(rep.body)) && !/\s"|":\s/.test(rep.body)
       && Object.keys(rj.results).join() === [...Object.keys(rj.results)].sort().join(), rep.body.slice(0, 80));
     // ERC-8547 pq-leaf-v2 from 2026-12-06 (day 20793): the leaf commits to the signature; earlier days keep pq-leaf-v1
     const ercV = JSON.parse(readFileSync(new URL("../../flytrade/erc/assets/test-vectors.json", import.meta.url), "utf8"));
