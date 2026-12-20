@@ -89,6 +89,11 @@ class Trace:
         """`fired`: whatever `FlyBrain.step()` returned -- one array of spike indices
         (batch 1), or a list of them, one per fly. Returns `features()`."""
         self.trace *= self.decay
+        # A tuple or iterator of per-fly arrays is the same input as the list
+        # step() returns; indexing the slot table with it directly raised
+        # IndexError/TypeError instead of observing the spikes.
+        if isinstance(fired, tuple) or hasattr(fired, "__next__"):
+            fired = list(fired)
         flies = fired if isinstance(fired, list) else [fired]
         if self.aggregate == "mean":
             for f in flies:
