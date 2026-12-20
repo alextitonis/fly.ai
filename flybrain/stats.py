@@ -159,6 +159,10 @@ def wilson(k, n, z: float = 1.96) -> tuple:
         raise ValueError(f"z must be positive, not {z}")
     k = np.asarray(k, dtype=float)
     n = np.asarray(n, dtype=float)
+    if not (np.all(np.isfinite(k)) and np.all(np.isfinite(n))):
+        raise ValueError("k and n must be finite counts")
+    if np.any(k != np.floor(k)) or np.any(n != np.floor(n)):
+        raise ValueError("k and n must be whole counts")
     if np.any(n < 0) or np.any(k < 0) or np.any(k > n):
         raise ValueError("need 0 <= k <= n")
     with np.errstate(invalid="ignore", divide="ignore"):

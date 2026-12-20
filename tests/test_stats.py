@@ -168,6 +168,19 @@ def test_wilson_known_intervals():
         assert np.round(wilson(k, n), 4).tolist() == list(ref), (k, n)
 
 
+def test_wilson_refuses_fractional_and_non_finite_counts():
+    with pytest.raises(ValueError):
+        wilson(2.5, 5)
+    with pytest.raises(ValueError):
+        wilson(2, 5.5)
+    with pytest.raises(ValueError):
+        wilson(np.inf, np.inf)
+    with pytest.raises(ValueError):
+        wilson(np.nan, 5)
+    with pytest.raises(ValueError):
+        wilson(np.array([1, 2.5]), 5)
+
+
 def test_wilson_edges_and_arrays():
     assert wilson(0, 32)[0] == 0.0 and wilson(32, 32)[1] == 1.0
     assert all(np.isnan(wilson(0, 0)))
