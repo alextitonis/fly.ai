@@ -334,9 +334,15 @@ class Readout:
                 if candidate.exists():
                     path = candidate
         d = np.load(path, allow_pickle=False)
+        kind = str(d["kind"])
+        if kind not in ("ridge", "logistic"):
+            # predict() treats anything non-logistic as ridge, so a corrupted
+            # or hand-edited kind ("logistc") silently returned raw scores
+            # where probabilities were expected instead of failing to load.
+            raise ValueError(f'readout kind must be "ridge" or "logistic", not {kind!r}')
         basis = (d["mu"], d["P"], d["sd"])
         b = d["b"]
         b = float(b) if b.ndim == 0 else b
         components = int(d["components"])
-        return cls(str(d["kind"]), basis, d["w"], b, float(d["cv_score"]),
+        return cls(kind, basis, d["w"], b, float(d["cv_score"]),
                     None if components < 0 else components, float(d["lam"]))
