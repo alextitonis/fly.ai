@@ -34,7 +34,11 @@ def out_dir(name: str) -> Path:
     rel = PurePosixPath(name)
     if rel.is_absolute() or ".." in rel.parts or "\\" in name:
         raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}")
-    path = NOTEBOOKS / rel
+    # resolve() follows symlinks in the parts that already exist, so a symlinked
+    # folder inside notebooks/ cannot smuggle the output outside it.
+    path = (NOTEBOOKS / rel).resolve()
+    if not path.is_relative_to(NOTEBOOKS.resolve()):
+        raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}")
     path.mkdir(parents=True, exist_ok=True)
     return path
 
