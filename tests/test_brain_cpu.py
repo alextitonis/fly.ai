@@ -161,3 +161,15 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+@pytest.mark.parametrize("env_device", ["", "  ", " cpu ", "CPU"])
+def test_blank_or_padded_fly_device_env_is_cpu(brain_dir, monkeypatch, env_device):
+    from flybrain import FlyBrain
+    monkeypatch.setenv("FLY_DEVICE", env_device)
+    assert FlyBrain(data=brain_dir).device == "cpu"
+
+
+def test_padded_device_argument_is_normalised(brain_dir):
+    from flybrain import FlyBrain
+    assert FlyBrain(data=brain_dir, device=" CPU ").device == "cpu"
