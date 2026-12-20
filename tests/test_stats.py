@@ -300,3 +300,14 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_accepts_a_set_of_cells(make_brain):
+    from conftest import A, B
+    brain = make_brain()
+    by_set = paired_runs(brain, [], [], seeds=[0, 1], steps=9, settle_s=0.0, cells={A, B})
+    by_idx = paired_runs(brain, [], [], seeds=[0, 1], steps=9, settle_s=0.0, cells=[A, B])
+    assert set(by_set.cells.tolist()) == {A, B}
+    order = np.argsort(by_set.cells)   # a set has no order; compare per neuron
+    assert np.array_equal(by_set.stim[:, order], by_idx.stim)
+    assert np.array_equal(by_set.blank[:, order], by_idx.blank)
