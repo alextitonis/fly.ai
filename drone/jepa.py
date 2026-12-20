@@ -36,7 +36,10 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 
-DATA = Path(os.environ.get("FLY_JEPA_DATA", Path.home() / "fly-data" / "jepa"))
+# A blank FLY_JEPA_DATA (an empty CI/Docker env entry) is unset, not the
+# current directory: Path("") is ".", which would write gigabytes of frames
+# into the cwd (the repo, which syncs) instead of ~/fly-data/jepa.
+DATA = Path(os.environ.get("FLY_JEPA_DATA", "").strip() or Path.home() / "fly-data" / "jepa")
 SAMPLE_S = 0.2
 CAMS = ("front", "ahead_l", "ahead_r")
 AHEAD = np.radians(45)        # "ahead" for the nearest-tree label: within this of the heading
