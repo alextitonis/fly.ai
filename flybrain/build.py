@@ -138,8 +138,14 @@ def build(data: Path | str = DATA) -> None:
     W = sparse.csr_matrix((w, (post, pre)), shape=(n, n), dtype=np.float32)
     print(f"{W.nnz:,} connections")
 
-    cell_type = ann["flywireType"].fillna(ann["type"]).fillna("").astype(str)
-    side = ann["somaSide"].fillna(ann["rootSide"]).fillna("").astype(str).str.upper()
+    # A blank string is this table's other missing marker (the superclass
+    # filter above already drops "" as well as NaN): fillna alone would let
+    # "" in flywireType/somaSide defeat the type/rootSide fallback, leaving
+    # the neuron typeless or sideless even though the fallback knows.
+    cell_type = (ann["flywireType"].replace(r"^\s*$", np.nan, regex=True)
+                 .fillna(ann["type"]).fillna("").astype(str))
+    side = (ann["somaSide"].replace(r"^\s*$", np.nan, regex=True)
+            .fillna(ann["rootSide"]).fillna("").astype(str).str.upper())
     instance = ann["instance"].fillna("").astype(str).str.upper()
 
     # Soma (or soma-tract) position of each neuron, in EM voxels; NaN if unknown.
