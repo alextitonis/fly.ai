@@ -64,6 +64,8 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
+        if isinstance(idx, (set, frozenset)):
+            idx = list(idx)   # np.asarray({A, B}) is a 0-d object array, not the indices
         idx = np.asarray(idx)
         if idx.dtype == bool:
             if idx.shape != (brain.n,):
