@@ -244,3 +244,18 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_context_generator_is_one_label_per_row_not_one_label():
+    # A generator of labels is 0-d to np.ndim, so it used to be read as a
+    # single label for the whole batch: every row was stored under the
+    # generator object and none under its real context.
+    m = Memory(cap=100, hold_out=0.0)
+    m.add(np.ones((3, 2)), np.arange(3.0), (c for c in ["a", "a", "b"]))
+    assert m.rows("a") == 2 and m.rows("b") == 1
+    s = Sleeper(RidgeHeads(1e-2), experts=True)
+    X = np.tile([1.0, -1.0], (40, 1))
+    s.wake(X, X[:, 0] * 2.0, (c for c in ["a"] * 40))
+    s.sleep()
+    pred = s.predict(X[:2], (c for c in ["a", "a"]))
+    assert pred.shape == (2,) and np.allclose(pred, s.predict(X[:2], "a"))
