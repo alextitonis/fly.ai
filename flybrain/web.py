@@ -59,11 +59,31 @@ def _varints(values: np.ndarray) -> bytes:
 
 def export_web(out: Path | str, data: Path | str | None = None, sensory_input: bool = False) -> dict:
     out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
     meta = np.load(data / "brain.npz")
     W = sparse.load_npz(data / "weights.npz").tocsr()   # rows = postsynaptic
     superclass = meta["superclass"].astype(str)
+    # meta.bin stores type indices as uint16 and class indices
+    # as uint8: more labels than that wrap silently onto other
+    # neurons' labels, and a label array shorter than n writes
+    # a truncated meta.bin under a header claiming n. Refuse
+    # before the output folder or any part is written.
+    cell_type = meta["cell_type"].astype(str)
+    side = meta["side"].astype(str)
+    if W.shape[0] != W.shape[1]:
+        raise ValueError(f"weights must be square, got {W.shape}")
+    for label, arr in (("cell_type", cell_type),
+                       ("superclass", superclass), ("side", side)):
+        if len(arr) != W.shape[0]:
+            raise ValueError(
+                f"{label} has {len(arr)} entries for {W.shape[0]} neurons")
+    types, type_idx = np.unique(cell_type, return_inverse=True)
+    classes, class_idx = np.unique(superclass, return_inverse=True)
+    if len(types) > 65536:
+        raise ValueError(f"{len(types)} cell types do not fit meta.bin uint16 indices")
+    if len(classes) > 256:
+        raise ValueError(f"{len(classes)} superclasses do not fit meta.bin uint8 indices")
+    out.mkdir(parents=True, exist_ok=True)
     if not sensory_input:
         sensory = np.char.find(superclass, "sensory") >= 0
         W = sparse.diags((~sensory).astype(np.float32)) @ W
@@ -108,10 +128,7 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         if old.name not in parts:
             old.unlink()
 
-    cell_type = meta["cell_type"].astype(str)
-    types, type_idx = np.unique(cell_type, return_inverse=True)
-    classes, class_idx = np.unique(superclass, return_inverse=True)
-    side = np.select([meta["side"].astype(str) == "L", meta["side"].astype(str) == "R"], [1, 2], 0).astype(np.uint8)
+    side = np.select([side == "L", side == "R"], [1, 2], 0).astype(np.uint8)
     header = json.dumps({
         "types": types.tolist(), "superclasses": classes.tolist(), "sensory_input": sensory_input,
         "params": {k: getattr(FlyBrain, k) for k in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp")},
