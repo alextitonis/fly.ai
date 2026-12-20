@@ -156,7 +156,8 @@
     e.preventDefault();
     const s = session();
     const input = $("chat-input");
-    const text = input.value.trim();
+    const raw = input.value;
+    const text = raw.trim();
     if (!s || !text || busy) return;
     busy = true; renderMe(); msg("");
     try {
@@ -164,7 +165,7 @@
         method: "POST", headers: { "content-type": "application/json", "x-flyai-session": s.token }, body: JSON.stringify({ text }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || r.status);
-      input.value = "";
+      if (input.value === raw) input.value = "";   // a draft typed while this sent stays
       take([j]);
       $("chat-log").scrollTop = 1e9;
       render();
