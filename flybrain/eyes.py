@@ -25,6 +25,11 @@ class Blob:
 
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
+    # A list/generator of azimuths is the azimuths it holds/yields: a list
+    # cannot subtract a blob centre, and a generator has no len().
+    if hasattr(azimuth, "__next__"):
+        azimuth = list(azimuth)
+    azimuth = np.asarray(azimuth)
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
     for b in blobs:
         inside = np.abs(azimuth - b.center) <= b.half_width
@@ -34,7 +39,9 @@ def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
 
 class Eyes:
     def __init__(self, azimuth: np.ndarray):
-        self.azimuth = azimuth
+        if hasattr(azimuth, "__next__"):
+            azimuth = list(azimuth)
+        self.azimuth = np.asarray(azimuth)
         self.previous: np.ndarray | None = None
 
     def drive(self, blobs: list[Blob]) -> np.ndarray:
