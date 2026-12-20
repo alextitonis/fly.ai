@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, fit_logistic, fit_ridge, folds, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -256,6 +256,16 @@ def test_kfold_tests_every_sample_once_and_never_leaks():
         assert len(train) + len(test) == 23
         seen += test.tolist()
     assert sorted(seen) == list(range(23))
+
+
+def test_fit_ridge_and_logistic_accept_list_inputs():
+    Z = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0]]
+    w, b = fit_ridge(Z, [1.0, 2.0, 3.0, 4.0], 1e-4)
+    wa, ba = fit_ridge(np.array(Z), np.array([1.0, 2.0, 3.0, 4.0]), 1e-4)
+    assert np.allclose(w, wa) and b == pytest.approx(ba)
+    w, b = fit_logistic(Z, [0, 1, 1, 1], 0.1)
+    wa, ba = fit_logistic(np.array(Z), np.array([0, 1, 1, 1]), 0.1)
+    assert np.allclose(w, wa) and b == pytest.approx(ba)
 
 
 def test_group_folds_hold_out_whole_groups():
