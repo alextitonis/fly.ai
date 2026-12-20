@@ -40,8 +40,10 @@ def _propagate_csr(indptr, indices, weights, fired, n):
     """
     # Counts, not a flag: a neuron listed twice in `fired` drives its targets
     # twice, as the scatter below (and stimulate/inject) already do. Adding the
-    # weight once per listing, rather than multiplying, keeps the sum bit-equal
-    # to the one-thread scatter even for three or more listings.
+    # weight once per listing, rather than multiplying, matches the scatter for
+    # duplicates of one source; interleaved duplicates ([A, B, A]) are summed
+    # here in edge order, not listing order, so float32 rounding can differ
+    # from the scatter -- the guarantee is thread-count invariance, as above.
     fired_count = np.zeros(n, np.int64)
     for k in range(len(fired)):
         fired_count[fired[k]] += 1
@@ -240,7 +242,7 @@ class FlyBrain:
         xp, B = self.xp, self.batch
         if self.device == "cuda":
             spikes = xp.zeros((self.n, B), xp.float32)
-            xp.add.at(spikes.reshape(-1), fired, 1.0)   # a neuron listed twice counts twice, as on CPU
+            xp.add.at(spikes.reshape(-1), fired, 1.0)   # counts twice if listed twice, as on CPU; reshape aliases the fresh contiguous zeros
             if B == 1:
                 return (self._W @ spikes[:, 0])[:, None]
             return self._W @ spikes
@@ -280,4 +282,3 @@ class FlyBrain:
         rows, cols = np.divmod(flat, B)
         order = np.argsort(cols, kind="stable")
         return np.split(rows[order], np.cumsum(np.bincount(cols, minlength=B))[:-1])
-

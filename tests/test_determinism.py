@@ -171,7 +171,7 @@ def test_rewire_reaches_a_deterministic_brain(brain_dir):
 
 def test_refresh_csr_picks_up_manual_weight_edits(brain_dir):
     """Plasticity-style edits to brain.weights need the same refresh rewire does."""
-    from conftest import A, B
+    from conftest import A, B, INH
     from flybrain import FlyBrain
 
     brain = FlyBrain(data=brain_dir, device="cpu", deterministic=True)
@@ -188,7 +188,7 @@ def test_duplicate_fired_counts_twice_on_both_cpu_paths(make_brain):
     scatter path and on the deterministic row-wise path alike. The
     deterministic kernel used to collapse duplicates through a boolean flag,
     so opting into deterministic=True halved such an input."""
-    from conftest import A, B
+    from conftest import A, B, INH
 
     for deterministic in (False, True):
         brain = make_brain(noise=False, deterministic=deterministic)
@@ -196,3 +196,11 @@ def test_duplicate_fired_counts_twice_on_both_cpu_paths(make_brain):
         double = brain.synaptic_input(np.array([A, A], np.int64))
         assert single[B, 0] == 0.5
         assert double[B, 0] == 1.0
+
+    # Interleaved duplicates: A -> B is +0.5 and INH -> B is -0.5, so
+    # [A, INH, A] nets +0.5 on both paths (the deterministic kernel sums in
+    # edge order, the scatter in listing order; these dyadic weights are
+    # exact either way, so this pins the value, not bit-equality in general).
+    for deterministic in (False, True):
+        brain = make_brain(noise=False, deterministic=deterministic)
+        assert brain.synaptic_input(np.array([A, INH, A], np.int64))[B, 0] == 0.5
