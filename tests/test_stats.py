@@ -300,3 +300,15 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_refuses_fractional_seeds_and_steps():
+    # 1.9 truncated to seed 1 and 3.9 to a 3-step run: a
+    # different replication unit/run than asked for. Refused
+    # before the brain is touched (object() has no brain API).
+    with pytest.raises(ValueError, match="whole number"):
+        paired_runs(object(), [], [], seeds=[1.9], steps=9)
+    with pytest.raises(ValueError, match="whole number"):
+        paired_runs(object(), [], [], seeds=[1], steps=3.9)
+    with pytest.raises(ValueError, match="whole number"):
+        paired_runs(object(), [], [], seeds=[True], steps=9)
