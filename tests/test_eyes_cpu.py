@@ -71,3 +71,13 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_accept_a_size_per_fly(make_brain):
+    # With per-fly encoder parameters the opponent's size can differ per fly;
+    # growth used max(), which cannot compare an array of angles.
+    fd = FeatureDetectors(make_brain(batch=2), loom_gain=1.0)
+    fd.inject(opp=(100.0, np.array([10.0, 10.0])))
+    amounts = {id(idx): amount for idx, amount in fd.inject(opp=(100.0, np.array([20.0, 40.0])))}
+    assert np.allclose(amounts[id(fd.cells["loom"]["R"])], [0.1, 0.3], atol=1e-6)
+    assert np.allclose(amounts[id(fd.cells["chase"]["R"])], [0.64, 0.68], atol=1e-6)
