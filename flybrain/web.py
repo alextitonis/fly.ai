@@ -58,7 +58,7 @@ def _varints(values: np.ndarray) -> bytes:
 
 
 def export_web(out: Path | str, data: Path | str | None = None, sensory_input: bool = False) -> dict:
-    out = Path(out)
+    out = Path(out).expanduser()   # "~/web" means home, not a literal ~ folder
     out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
     meta = np.load(data / "brain.npz")
