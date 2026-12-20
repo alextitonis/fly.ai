@@ -89,7 +89,15 @@ def _extract_matrix(
         raise TypeError(f"expected FlyBrain or scipy.sparse matrix, got {type(brain_or_W).__name__}")
 
     if sensory_mask is not None:
-        sensory_mask = np.asarray(sensory_mask, dtype=bool)
+        raw_mask = np.asarray(sensory_mask)
+        if raw_mask.dtype == bool:
+            sensory_mask = raw_mask
+        elif raw_mask.dtype.kind in "iuf" and np.all(np.isfinite(raw_mask)) and np.all((raw_mask == 0) | (raw_mask == 1)):
+            sensory_mask = raw_mask.astype(bool)
+        else:
+            # np.asarray(["False", ...], dtype=bool) is all True (any non-empty
+            # string), which would silently empty every row of the control.
+            raise ValueError(f"sensory_mask must be booleans (or 0/1), got dtype {raw_mask.dtype}")
         if sensory_mask.shape != (W.shape[0],):
             raise ValueError(f"sensory_mask must have shape ({W.shape[0]},), got {sensory_mask.shape}")
         if sensory_mask.any():
