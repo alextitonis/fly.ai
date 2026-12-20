@@ -244,3 +244,11 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_dream_accepts_a_generator_of_block_differences():
+    # np.asarray(generator, float) used to raise TypeError instead of
+    # bootstrapping the differences the generator yields.
+    out = dream(v for v in [-1.0] * 10)
+    assert out["blocks"] == 10 and out["mean"] == -1.0 and out["p_worse"] == 1.0
+    assert dream(v for v in [1.0, float("nan"), float("inf")])["blocks"] == 1
