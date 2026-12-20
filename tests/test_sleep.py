@@ -244,3 +244,12 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_dream_refuses_a_resample_count_that_cannot_resample():
+    # n=0 used to die in np.percentile with a bare IndexError on the empty
+    # means array; a fractional n died in rng.integers with a bare TypeError.
+    for bad in (0, -5, 2.5, True):
+        with pytest.raises(ValueError, match="positive whole number"):
+            dream(np.full(10, -1.0), n=bad)
+    assert dream(np.full(10, -1.0), n=50)["p_worse"] == 1.0
