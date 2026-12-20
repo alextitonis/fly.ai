@@ -301,3 +301,11 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_trace_accepts_a_set_of_indices(make_brain):
+    brain = make_brain()
+    tr = Trace(brain, idx={A, B}, tau=0.1)   # a set is the natural unique-population form
+    assert set(tr.idx.tolist()) == {A, B}
+    assert tr.observe(np.array([A, B])).sum() == 2.0
+    assert set(Trace(brain, idx=frozenset({A})).idx.tolist()) == {A}
