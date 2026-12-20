@@ -186,6 +186,16 @@ def test_settled_rule():
     assert settled(10.0, 11.9, 10.0) and not settled(10.0, 12.1, 10.0)
 
 
+def test_wilson_and_settled_accept_generators():
+    # np.asarray(generator, dtype=float) raises TypeError, so counts/rates
+    # streamed from a comprehension used to crash instead of being intervalled.
+    lo, hi = wilson((v for v in [0, 5, 10]), (v for v in [10, 10, 10]))
+    assert np.allclose([lo, hi], wilson([0, 5, 10], [10, 10, 10]))
+    assert np.array_equal(settled((v for v in [1.0, 10.0]), (v for v in [1.2, 12.1]),
+                                  (v for v in [1.1, 10.0])),
+                          settled([1.0, 10.0], [1.2, 12.1], [1.1, 10.0]))
+
+
 # ---------------------------------------------------------------- paired_runs
 
 def _state(b):
