@@ -182,7 +182,6 @@ def test_refresh_csr_picks_up_manual_weight_edits(brain_dir):
     assert brain.synaptic_input(fired)[B, 0] == 0.0
 
 
-
 def test_duplicate_fired_counts_twice_on_both_cpu_paths(make_brain):
     """A neuron listed twice in `fired` drives its targets twice -- the same
     duplicate semantics stimulate()/inject already have -- on the default
