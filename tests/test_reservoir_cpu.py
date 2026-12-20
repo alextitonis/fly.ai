@@ -62,6 +62,15 @@ def test_trace_batch_mean_and_per_fly(make_brain):
     assert Trace(brain, idx=np.array([A]), aggregate="batch").observe(fired).tolist() == [[1.0, 0.0]]
 
 
+def test_bases_for_accepts_list_or_generator_activity():
+    from flybrain.reservoir import bases_for, project
+    X = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0]]
+    want = bases_for(np.array(X), [1, None])
+    for got in (bases_for(X, [1, None]), bases_for((row for row in X), [1, None])):
+        for k in (1, None):
+            assert np.allclose(project(got[k], np.array(X)), project(want[k], np.array(X)))
+
+
 # ---- run -----------------------------------------------------------------------------------
 
 def test_run_records_the_stimulus_and_its_downstream_effect(make_brain):
