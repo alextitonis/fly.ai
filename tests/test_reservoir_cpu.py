@@ -62,6 +62,13 @@ def test_trace_batch_mean_and_per_fly(make_brain):
     assert Trace(brain, idx=np.array([A]), aggregate="batch").observe(fired).tolist() == [[1.0, 0.0]]
 
 
+def test_trace_observe_accepts_a_tuple_or_iterator_of_per_fly_fired(make_brain):
+    brain = make_brain(batch=2)
+    fired = (np.array([A]), np.array([], np.int64))
+    assert Trace(brain, idx=np.array([A])).observe(fired).tolist() == [0.5]
+    assert Trace(brain, idx=np.array([A]), aggregate="batch").observe(iter(fired)).tolist() == [[1.0, 0.0]]
+
+
 # ---- run -----------------------------------------------------------------------------------
 
 def test_run_records_the_stimulus_and_its_downstream_effect(make_brain):
