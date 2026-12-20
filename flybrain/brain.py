@@ -38,14 +38,18 @@ def _propagate_csr(indptr, indices, weights, fired, n):
     Cost: one pass over every edge, where the scatter touches only the fired neurons' edges. The
     GPU path below already pays exactly this, since a sparse matrix-vector product is row-wise.
     """
-    fired_flag = np.zeros(n, np.bool_)
+    # Counts, not a flag: a neuron listed twice in `fired` drives its targets
+    # twice, as the scatter below (and stimulate/inject) already do. Adding the
+    # weight once per listing, rather than multiplying, keeps the sum bit-equal
+    # to the one-thread scatter even for three or more listings.
+    fired_count = np.zeros(n, np.int64)
     for k in range(len(fired)):
-        fired_flag[fired[k]] = True
+        fired_count[fired[k]] += 1
     current = np.zeros(n, np.float32)
     for i in numba.prange(n):
         s = np.float32(0.0)
         for e in range(indptr[i], indptr[i + 1]):
-            if fired_flag[indices[e]]:
+            for _ in range(fired_count[indices[e]]):
                 s += weights[e]
         current[i] = s
     return current
@@ -236,7 +240,7 @@ class FlyBrain:
         xp, B = self.xp, self.batch
         if self.device == "cuda":
             spikes = xp.zeros((self.n, B), xp.float32)
-            spikes.ravel()[fired] = 1.0
+            xp.add.at(spikes.reshape(-1), fired, 1.0)   # a neuron listed twice counts twice, as on CPU
             if B == 1:
                 return (self._W @ spikes[:, 0])[:, None]
             return self._W @ spikes
@@ -276,3 +280,4 @@ class FlyBrain:
         rows, cols = np.divmod(flat, B)
         order = np.argsort(cols, kind="stable")
         return np.split(rows[order], np.cumsum(np.bincount(cols, minlength=B))[:-1])
+

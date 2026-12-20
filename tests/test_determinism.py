@@ -180,3 +180,20 @@ def test_refresh_csr_picks_up_manual_weight_edits(brain_dir):
     brain.weights[:] = 0
     brain.refresh_csr()
     assert brain.synaptic_input(fired)[B, 0] == 0.0
+
+
+
+def test_duplicate_fired_counts_twice_on_both_cpu_paths(make_brain):
+    """A neuron listed twice in `fired` drives its targets twice -- the same
+    duplicate semantics stimulate()/inject already have -- on the default
+    scatter path and on the deterministic row-wise path alike. The
+    deterministic kernel used to collapse duplicates through a boolean flag,
+    so opting into deterministic=True halved such an input."""
+    from conftest import A, B
+
+    for deterministic in (False, True):
+        brain = make_brain(noise=False, deterministic=deterministic)
+        single = brain.synaptic_input(np.array([A], np.int64))
+        double = brain.synaptic_input(np.array([A, A], np.int64))
+        assert single[B, 0] == 0.5
+        assert double[B, 0] == 1.0
