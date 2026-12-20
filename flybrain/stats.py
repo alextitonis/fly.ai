@@ -265,8 +265,18 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     sets) is restored on return, so the call leaves the brain as it found it. Parameters are not touched.
     Tested on the CPU path; on CUDA the noise generator is copied with copy.deepcopy, which is untested.
     """
-    seeds = np.asarray(list(seeds), dtype=np.int64)
-    steps = int(steps)
+    # A fractional seed/step is not the seed/run asked for:
+    # int64/int() truncation silently ran seed 1 for 1.9 and
+    # a 3-step run for 3.9, so refuse before touching the brain.
+    def _whole(value, label):
+        if isinstance(value, bool) or not (
+                isinstance(value, (int, np.integer))
+                or (isinstance(value, (float, np.floating))
+                    and float(value).is_integer())):
+            raise ValueError(f"{label} must be a whole number, not {value!r}")
+        return int(value)
+    seeds = np.asarray([_whole(s, "seed") for s in seeds], dtype=np.int64)
+    steps = _whole(steps, "steps")
     if steps < 3:
         raise ValueError("steps must be at least 3 (the settled rule compares thirds of the run)")
     if settle_s < 0:
