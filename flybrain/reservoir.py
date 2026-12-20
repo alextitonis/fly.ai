@@ -313,6 +313,11 @@ class Readout:
         return out[0] if single else out
 
     def save(self, path: str | Path) -> None:
+        if isinstance(path, (str, os.PathLike)) and not str(path).strip():
+            # np.savez("") appends .npz and writes a file literally named
+            # ".npz" in the current directory: a blank path (an empty
+            # CI/Docker variable) is unset, not a model file there.
+            raise ValueError("readout path must not be blank")
         np.savez(path, kind=self.kind, mu=self.basis[0], P=self.basis[1], sd=self.basis[2],
                  w=self.w, b=np.asarray(self.b), cv_score=self.cv_score,
                  components=self.components if self.components is not None else -1, lam=self.lam)
@@ -323,6 +328,8 @@ class Readout:
         # them, so only do the .npz fallback for real paths — anything else
         # goes straight to np.load.
         if isinstance(path, (str, os.PathLike)):
+            if not str(path).strip():
+                raise ValueError("readout path must not be blank")
             path = Path(path)
             if not path.exists() and not path.name.endswith(".npz"):
                 # np.savez() appends .npz when saving, so a readout saved to
