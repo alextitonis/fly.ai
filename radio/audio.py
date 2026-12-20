@@ -17,11 +17,25 @@ buzzier texture) instead of clipping into a flat wall of noise.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 CARRIER_HZ = 190.0        # roughly a fly's wingbeat frequency
 ENVELOPE_GAIN = 0.4        # measured loudness units -> pre-clip amplitude scale
 LEVEL_SMOOTH = 0.3         # how fast the chunk-to-chunk "loudness trend" follows the envelope
+
+
+def _finite(name: str, value: float) -> float:
+    if isinstance(value, bool) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return float(value)
+
+
+def _positive_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    return value
 
 
 class Voice:
@@ -34,8 +48,12 @@ class Voice:
     envelope) remains -- radio static, for a column with nothing to say."""
 
     def __init__(self, pitch: float = 1.0, tone: float = 1.0):
-        self.pitch = pitch
-        self.tone = tone
+        self.pitch = _finite("pitch", pitch)
+        if self.pitch <= 0:
+            raise ValueError(f"pitch must be > 0, got {pitch!r}")
+        self.tone = _finite("tone", tone)
+        if not 0.0 <= self.tone <= 1.0:
+            raise ValueError(f"tone must be in 0..1, got {tone!r}")
         self.phase = 0.0
         self.level = 0.0
 
@@ -43,7 +61,18 @@ class Voice:
                     noise: float, rng: np.random.Generator) -> np.ndarray:
         """envelope_steps: loudness (>= 0) per simulation step, covering one chunk.
         Returns int16 PCM samples for that chunk (mono)."""
+        dt = _finite("dt", dt)
+        if dt <= 0:
+            raise ValueError(f"dt must be > 0, got {dt!r}")
+        sample_rate = _positive_int("sample_rate", sample_rate)
+        noise = _finite("noise", noise)
+        if noise < 0:
+            raise ValueError(f"noise must be >= 0, got {noise!r}")
         envelope_steps = np.asarray(envelope_steps, np.float32)
+        if envelope_steps.ndim != 1:
+            raise ValueError(f"envelope_steps must be 1-D, got shape {envelope_steps.shape}")
+        if not np.isfinite(envelope_steps).all() or (envelope_steps < 0).any():
+            raise ValueError("envelope_steps must be finite loudness >= 0")
         n_samples = int(round(len(envelope_steps) * dt * sample_rate))
         if n_samples <= 0 or len(envelope_steps) == 0:
             return np.zeros(0, np.int16)
@@ -70,6 +99,10 @@ def mix_turns(speaker_index: int, envelopes: list[np.ndarray]) -> np.ndarray:
     """For a multi-member show: only the on-mic member's envelope drives sound
     this chunk. The other member's brain keeps running (state still carries),
     it just isn't the one you hear."""
+    if isinstance(speaker_index, bool) or not isinstance(speaker_index, int):
+        raise ValueError(f"speaker_index must be an int, got {speaker_index!r}")
+    if not 0 <= speaker_index < len(envelopes):
+        raise ValueError(f"speaker_index {speaker_index} out of range for {len(envelopes)} envelopes")
     return envelopes[speaker_index]
 
 
@@ -78,6 +111,12 @@ def to_bytes(pcm: np.ndarray) -> bytes:
 
 
 def silence_bytes(dt: float, steps: int, sample_rate: int) -> bytes:
+    dt = _finite("dt", dt)
+    if dt <= 0:
+        raise ValueError(f"dt must be > 0, got {dt!r}")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:
+        raise ValueError(f"steps must be an int >= 0, got {steps!r}")
+    sample_rate = _positive_int("sample_rate", sample_rate)
     n_samples = int(round(steps * dt * sample_rate))
     return np.zeros(n_samples, "<i2").tobytes()
 
@@ -111,5 +150,22 @@ if __name__ == "__main__":
 
     assert to_bytes(np.array([0, 1, -1], np.int16)) == np.array([0, 1, -1], "<i2").tobytes()
     assert len(silence_bytes(dt, 5, sr)) == round(5 * dt * sr) * 2
+
+    def refused(fn, what):
+        try:
+            fn()
+        except ValueError:
+            return
+        raise AssertionError(f"accepted {what}")
+
+    for bad in (dict(pitch=0), dict(pitch=-1), dict(pitch=float("nan")),
+                dict(tone=2), dict(tone=-0.1), dict(tone=float("inf"))):
+        refused(lambda bad=bad: Voice(**bad), bad)
+    refused(lambda: voice.synthesize(np.array([np.nan], np.float32), dt, sr, 0.0, rng), "NaN loudness")
+    refused(lambda: voice.synthesize(np.array([-1.0], np.float32), dt, sr, 0.0, rng), "negative loudness")
+    refused(lambda: voice.synthesize(np.ones(3, np.float32), 0.0, sr, 0.0, rng), "dt=0")
+    refused(lambda: voice.synthesize(np.ones(3, np.float32), dt, sr, -0.1, rng), "negative noise")
+    refused(lambda: mix_turns(-1, [np.zeros(3), np.ones(3)]), "speaker_index=-1 wrapping to the last member")
+    refused(lambda: silence_bytes(dt, -1, sr), "negative steps")
 
     print(f"self-test OK: {len(pcm)} samples/chunk, peak {int(np.abs(pcm).max())}/32767")
