@@ -301,3 +301,13 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_readout_fit_refuses_an_empty_grid():
+    # components=() or lambdas=() used to die in max() over an empty score
+    # dict ("max() iterable argument is empty"), naming neither argument.
+    X, score, _ = _labelled(n=20, d=4)
+    with pytest.raises(ValueError, match="components and lambdas"):
+        Readout.fit(X, score, components=(), lambdas=(0.1,))
+    with pytest.raises(ValueError, match="components and lambdas"):
+        Readout.fit(X, score, components=(2,), lambdas=())
