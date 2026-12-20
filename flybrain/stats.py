@@ -77,6 +77,10 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
     p = (k + 1) / (n_perm + 1), where k counts drawn patterns at least as extreme; the observed pattern is
     the +1, so p is never 0, and p = p_min means p <= p_min.
     """
+    # A generator of differences (e.g. one per seed from a comprehension) is
+    # the values it yields: np.asarray(generator, dtype=float) raises TypeError.
+    if hasattr(deltas, "__next__"):
+        deltas = list(deltas)
     d = np.asarray(deltas, dtype=float).ravel()
     if np.isinf(d).any():
         raise ValueError("deltas contain inf")
@@ -111,6 +115,10 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
 
 
 def _adjust(pvals, step_up: bool) -> np.ndarray:
+    # As in sign_flip: holm(r.p for r in results) is a family of p-values,
+    # not a TypeError from np.asarray(generator, dtype=float).
+    if hasattr(pvals, "__next__"):
+        pvals = list(pvals)
     p = np.asarray(pvals, dtype=float)
     shape = p.shape
     p = p.ravel()
