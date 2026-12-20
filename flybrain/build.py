@@ -99,7 +99,10 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
 
 def build(data: Path | str = DATA) -> None:
     """Download MaleCNS v1.0 into <data>/raw and write weights.npz, brain.npz and brain.json to `data`."""
-    data = Path(data)
+    # A blank data path is unset, like a blank $FLY_DATA: Path("") is ".",
+    # which would download the ~1.1 GB MaleCNS tables into the current
+    # directory and write the brain files there instead of the default.
+    data = DATA if isinstance(data, str) and not data.strip() else Path(data)
     raw = data / "raw"
     download_all(raw)
     ann = feather.read_table(raw / "body-annotations-male-cns-v1.0-minconf-0.5.feather").to_pandas()
