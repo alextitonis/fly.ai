@@ -350,3 +350,18 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"steps": 2.9, "seeds": [0]},
+    {"steps": 2, "seeds": [0], "warm": 0.9},
+    {"steps": 2, "seeds": [0.1, 0.9]},
+])
+def test_blank_rates_refuses_fractional_counts(make_brain, kwargs):
+    # int() used to truncate these: 2.9 steps ran 2, a 0.9 warm-up ran none,
+    # and seeds 0.1/0.9 both became seed 0, so the rates described a different
+    # (and duplicated) run than the one asked for.
+    brain = make_brain()
+    with pytest.raises(ValueError, match="whole number"):
+        blank_rates(brain, **kwargs)
+    assert brain.steps == 0          # refused before the brain is touched
