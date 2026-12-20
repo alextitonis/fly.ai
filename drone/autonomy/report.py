@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,11 @@ class Reporter:
         self.path = Path(path) if path else None
         # a dict names only the kinds it changes: the others keep their own radii (#239), not a flat 4 m
         self.merge = dict(self.MERGE) if merge is None else ({**self.MERGE, **merge} if isinstance(merge, dict) else {k: merge for k in self.MERGE})
-        self.confirm = confirm          # sightings before a find is reported: one frame can be a false alarm
+        # Sightings before a find is reported: one frame can be a false alarm.
+        # Sightings are whole, so a fractional threshold rounds up: with
+        # confirm=2.5 the == check in add() would never fire and a confirmed
+        # find would never be emitted.
+        self.confirm = math.ceil(confirm)
         self.finds: list[dict] = []
         self.new: list[dict] = []       # confirmed since the last take_new(), for a radio or the dock to pass on
         if self.path:
