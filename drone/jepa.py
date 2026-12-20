@@ -38,8 +38,14 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 # A blank FLY_JEPA_DATA (an empty CI/Docker env entry) is unset, not the
 # current directory: Path("") is ".", which would write gigabytes of frames
-# into the cwd (the repo, which syncs) instead of ~/fly-data/jepa.
-DATA = Path(os.environ.get("FLY_JEPA_DATA", "").strip() or Path.home() / "fly-data" / "jepa")
+# into the cwd (the repo, which syncs) instead of ~/fly-data/jepa. The
+# strip treats a whitespace-only entry as blank too, at the cost of a
+# directory name that genuinely begins or ends with a space (not a real
+# spelling for this override). expanduser: the docstring above names the
+# default as ~/fly-data/jepa, so a ~-prefixed override is the natural
+# spelling to set, and an unexpanded Path("~/...") is a relative path
+# with a literal ~ component under the cwd: the same repo-writing harm.
+DATA = Path(os.environ.get("FLY_JEPA_DATA", "").strip() or Path.home() / "fly-data" / "jepa").expanduser()
 SAMPLE_S = 0.2
 CAMS = ("front", "ahead_l", "ahead_r")
 AHEAD = np.radians(45)        # "ahead" for the nearest-tree label: within this of the heading

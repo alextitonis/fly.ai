@@ -22,6 +22,16 @@ def test_blank_fly_jepa_data_env_falls_back_to_home(monkeypatch):
     assert _load_jepa("jepa_blank").DATA == Path.home() / "fly-data" / "jepa"
 
 
+def test_empty_fly_jepa_data_env_falls_back_to_home(monkeypatch):
+    monkeypatch.setenv("FLY_JEPA_DATA", "")
+    assert _load_jepa("jepa_empty").DATA == Path.home() / "fly-data" / "jepa"
+
+
+def test_tilde_fly_jepa_data_env_expands_to_home(monkeypatch):
+    monkeypatch.setenv("FLY_JEPA_DATA", "~/fly-data/jepa")
+    assert _load_jepa("jepa_tilde").DATA == Path.home() / "fly-data" / "jepa"
+
+
 def test_fly_jepa_data_env_still_overrides(monkeypatch, tmp_path):
     monkeypatch.setenv("FLY_JEPA_DATA", str(tmp_path / "frames"))
     assert _load_jepa("jepa_set").DATA == tmp_path / "frames"
