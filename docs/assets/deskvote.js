@@ -149,10 +149,10 @@
 
   async function vote(mode) {
     if (busy || !data) return;
+    busy = true; render();   // before any await: a second click must not start a second signing
     try {
       if (!useSession()) { signIn(); return; }
       if (!(await signer())) return;
-      busy = true; render();
       const text = data.message.replace("{day}", data.day).replace("{mode}", mode).replace("{wallet}", wallet);
       msg(t("signing"));
       let signature;
