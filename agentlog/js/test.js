@@ -1,5 +1,9 @@
 // npm test: the package on its own (format, signing, tampering, the shared test vector with the Python package)
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { agentFileEntry, attestationLeaf, checkLog, dayMessage, leafOf, generateKey, merkleRoot, rootFromProof, signDay, tamper, tradeLine, verifyDay } from "./index.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
@@ -13,6 +17,18 @@ check("generateKey() without a seed makes a fresh 32-byte seed", /^0x[0-9a-f]{64
 for (const badSeed of ["", null, 0]) {
   let seedThrew = false; try { generateKey(badSeed); } catch { seedThrew = true; }
   check(`generateKey(${JSON.stringify(badSeed)}) is refused, not randomized`, seedThrew);
+}
+// The CLI refusal is the user-facing behaviour: a bad key file exits 2
+// with the "not a key file" message, not a stack trace.
+{
+  const dir = mkdtempSync(join(tmpdir(), "fly-key-"));
+  const cli = fileURLToPath(new URL("./cli.js", import.meta.url));
+  for (const content of ["{}", '{"seed": null}', '{"seed": 123}', '{"seed": "zz"}', '{"seed": "abcd"}', "not json"]) {
+    const keyPath = join(dir, "agent-key.json");
+    writeFileSync(keyPath, content);
+    const r = spawnSync(process.execPath, [cli, "entry", "--key", keyPath], { encoding: "utf8" });
+    check(`entry with key file ${content} exits 2 as not a key file`, r.status === 2 && r.stderr.includes("not a key file"), `status ${r.status}: ${r.stderr.slice(0, 120)}`);
+  }
 }
 check("agent file entry", agentFileEntry(k.publicKey).postQuantum.alg === "ML-DSA-65");
 const lines = v.trades.map(tradeLine);

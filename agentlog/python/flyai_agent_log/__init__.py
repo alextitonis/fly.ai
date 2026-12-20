@@ -55,13 +55,23 @@ def _node(l: bytes, r: bytes) -> bytes:
     return _k(b"\x01" + l + r)
 
 
-def generate_key(seed: str | None = None) -> dict:
+_OMITTED = object()
+
+
+def generate_key(seed=_OMITTED) -> dict:
     """A new key. `seed` (32 bytes, hex) IS the secret: store it like a private key. The same seed gives the same key
     here and in the JavaScript package."""
-    # Only an omitted seed (None) means "make a fresh key": an explicit empty seed is
-    # a broken key file, and inventing a random key for it would print an entry (or
-    # sign) for a key whose seed exists nowhere.
-    s = _unhex(seed) if seed is not None else os.urandom(32)
+    # Only an omitted seed means "make a fresh key": an explicit empty or
+    # null seed (a broken key file's missing field, read back as None) must
+    # refuse, since inventing a random key for it would print an entry (or
+    # sign) for a key whose seed exists nowhere. A sentinel default tells
+    # "omitted" apart from an explicit None, as JS tells undefined from null.
+    if seed is _OMITTED:
+        s = os.urandom(32)
+    elif isinstance(seed, str):
+        s = _unhex(seed)
+    else:
+        raise ValueError("the seed is 32 bytes")
     if len(s) != 32:
         raise ValueError("the seed is 32 bytes")
     pk, sk = ML_DSA_65.key_derive(s)

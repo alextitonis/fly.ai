@@ -26,13 +26,31 @@ def test_vector():
 
 
 def test_empty_seed_is_refused_not_randomized():
-    for bad in ("", 0):
+    for bad in ("", 0, None):
         try:
             generate_key(bad)
             assert False, f"generate_key({bad!r}) must refuse an explicit empty seed"
         except ValueError:
             pass
     assert generate_key()["seed"] != generate_key()["seed"]   # omitted seed still makes a fresh key
+
+
+def test_bad_key_files_are_refused_cleanly():
+    # The CLI refusal is the user-facing behaviour: a key file with no
+    # seed, a non-string seed, a malformed seed or unparseable JSON exits
+    # 2 with the "not a key file" message, not a traceback.
+    import tempfile
+    from flyai_agent_log.__main__ import main
+    with tempfile.TemporaryDirectory() as d:
+        key = pathlib.Path(d) / "agent-key.json"
+        for content in ("{}", '{"seed": null}', '{"seed": 123}', '{"seed": "zz"}',
+                        '{"seed": "abcd"}', '{"seed": "  "}', "not json"):
+            key.write_text(content)
+            try:
+                main(["entry", "--key", str(key)])
+                assert False, f"entry with key file {content!r} must refuse"
+            except SystemExit as e:
+                assert e.code == 2, (content, e.code)
 
 
 def test_sign_and_tamper():
@@ -156,6 +174,7 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
 if __name__ == "__main__":
     test_vector()
     test_empty_seed_is_refused_not_randomized()
+    test_bad_key_files_are_refused_cleanly()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
