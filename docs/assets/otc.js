@@ -154,8 +154,12 @@ async function showSale(id) {
       extra.push(el("p", { class: "otc-hint" }, `Your wallet has ${units(have, pay.decimals)} ${pay.symbol}. Add ${pay.symbol} on Robinhood Chain to pay.`));
     }
     b.addEventListener("click", async () => {
+      if (b.disabled) return;
+      b.disabled = true;   // before the allowance read: a second click must not queue a second approve + buy
       const steps = [];
-      if ((await allowance(s.payToken, wallet)) < s.price) steps.push([`Allow ${pay.symbol}`, s.payToken, SEL.approve + word(OTC) + word(s.price)]);
+      try {
+        if ((await allowance(s.payToken, wallet)) < s.price) steps.push([`Allow ${pay.symbol}`, s.payToken, SEL.approve + word(OTC) + word(s.price)]);
+      } catch (err) { say(errText(err), "err"); b.disabled = false; return; }
       steps.push(["Pay", OTC, SEL.buy + word(s.id)]);
       if (await run(b, steps)) { await showSale(id); say(s.lockSecs ? "Paid. Your FLYAI is locked in the contract until the date above." : "Paid. The FLYAI is in your wallet.", "ok"); }
     });
@@ -229,6 +233,10 @@ function createForm() {
   f.addEventListener("input", preview);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = f.querySelector("button[type=submit]");
+    if (btn.disabled) return;
+    btn.disabled = true;   // before the balance/allowance reads: a second submit must not escrow the sale twice
+    const refuse = (text) => { btn.disabled = false; return say(text, "err"); };
     const d = new FormData(f);
     const pay = payInfo(d.get("pay"));
     const buyer = String(d.get("buyer")).trim();
@@ -237,19 +245,20 @@ function createForm() {
     const price = parseUnits(d.get("price"), pay.decimals);
     const lockDays = Number(d.get("lock") || 0), expDays = Number(d.get("expires") || 0);
     const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a);
-    if (!isAddr(buyer)) return say("The buyer wallet isn't a valid address.", "err");
-    if (payTo && !isAddr(payTo)) return say("'Payment goes to' isn't a valid address.", "err");
-    if (!fly || !price) return say("Enter the FLYAI amount and the price.", "err");
-    if (!(lockDays >= 0 && lockDays <= 730) || !(expDays >= 0)) return say("Lock is 0–730 days; the end is 0 or more days.", "err");
-    const have = await balance(FLYAI, wallet);
-    if (have < fly) return say(`Your wallet has ${units(have, 18)} FLYAI.`, "err");
-    const lockSecs = BigInt(Math.round(lockDays * 86400));
-    const expires = expDays ? BigInt(Math.floor(Date.now() / 1000 + expDays * 86400)) : 0n;
+    if (!isAddr(buyer)) return refuse("The buyer wallet isn't a valid address.");
+    if (payTo && !isAddr(payTo)) return refuse("'Payment goes to' isn't a valid address.");
+    if (!fly || !price) return refuse("Enter the FLYAI amount and the price.");
+    if (!(lockDays >= 0 && lockDays <= 730) || !(expDays >= 0)) return refuse("Lock is 0–730 days; the end is 0 or more days.");
     const steps = [];
-    if ((await allowance(FLYAI, wallet)) < fly) steps.push(["Allow FLYAI", FLYAI, SEL.approve + word(OTC) + word(fly)]);
-    steps.push(["Create sale", OTC, SEL.createSale + word(buyer) + word(fly) + word(pay.address) + word(price)
-      + word(payTo || "0x0") + word(expires) + word(lockSecs)]);
-    const btn = f.querySelector("button[type=submit]");
+    try {
+      const have = await balance(FLYAI, wallet);
+      if (have < fly) return refuse(`Your wallet has ${units(have, 18)} FLYAI.`);
+      const lockSecs = BigInt(Math.round(lockDays * 86400));
+      const expires = expDays ? BigInt(Math.floor(Date.now() / 1000 + expDays * 86400)) : 0n;
+      if ((await allowance(FLYAI, wallet)) < fly) steps.push(["Allow FLYAI", FLYAI, SEL.approve + word(OTC) + word(fly)]);
+      steps.push(["Create sale", OTC, SEL.createSale + word(buyer) + word(fly) + word(pay.address) + word(price)
+        + word(payTo || "0x0") + word(expires) + word(lockSecs)]);
+    } catch (err) { return refuse(errText(err)); }
     if (!(await run(btn, steps))) return;
     const id = (await count()) - 1;
     location.href = `/otc?id=${id}`;
