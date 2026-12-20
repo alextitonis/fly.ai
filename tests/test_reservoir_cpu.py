@@ -301,3 +301,12 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_group_folds_accept_a_generator_of_labels():
+    # A generator of group labels used to yield no split at all: np.asarray
+    # reads it as a 0-d object, so the one "group" left nothing to train on.
+    groups = ["a", "b", "a", "b", "a", "b"]
+    from_gen = [(tr.tolist(), te.tolist()) for tr, te in folds(6, groups=(g for g in groups))]
+    from_list = [(tr.tolist(), te.tolist()) for tr, te in folds(6, groups=groups)]
+    assert from_gen == from_list and len(from_gen) == 2
