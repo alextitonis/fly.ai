@@ -259,10 +259,18 @@ class Readout:
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
         X = np.asarray(X)
-        if X.ndim == 2 and X.shape[0] == 0:
+        if X.ndim != 2:
+            # run() with aggregate="batch" returns (steps, features, batch):
+            # feeding that straight in used to die inside the PCA matmul with
+            # a broadcast error that never mentions the shape. Say what X is.
+            raise ValueError(f"X must be (n_samples, n_features), got shape {X.shape}")
+        if X.shape[0] == 0:
             raise ValueError("X has no samples: cannot fit a readout on zero-row activity")
-        if X.ndim == 2 and X.shape[1] == 0:
+        if X.shape[1] == 0:
             raise ValueError("X has no feature columns: cannot fit a readout on zero-width activity")
+        if np.asarray(y).shape[:1] != X.shape[:1]:
+            raise ValueError(f"y must have one label per sample ({X.shape[0]}), "
+                             f"got shape {np.asarray(y).shape}")
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
         grid = [(k, lam) for k in components for lam in lambdas]
         y = np.asarray(y)

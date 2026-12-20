@@ -301,3 +301,18 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_readout_fit_refuses_activity_that_is_not_a_sample_by_feature_matrix():
+    # run() with aggregate="batch" returns (steps, features, batch).
+    # Feeding that straight to fit used to die inside the PCA matmul
+    # with a broadcast error that never mentions the shape; a 1-D X
+    # died in SVD. Both must be refused by name.
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 2, 12)
+    with pytest.raises(ValueError, match=r"X must be \(n_samples, n_features\)"):
+        Readout.fit(rng.normal(size=(12, 4, 3)), y, kind="logistic")
+    with pytest.raises(ValueError, match=r"X must be \(n_samples, n_features\)"):
+        Readout.fit(rng.normal(size=12), y, kind="logistic")
+    with pytest.raises(ValueError, match="one label per sample"):
+        Readout.fit(rng.normal(size=(12, 4)), y[:11], kind="logistic")
