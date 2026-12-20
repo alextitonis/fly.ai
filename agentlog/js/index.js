@@ -154,6 +154,7 @@ async function rootOnChain(contract, day, rpc) {
  * the Bitcoin proof independently).
  */
 export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
+  if (!log || typeof log !== "object") return { ok: false, checks: [{ id: "log", ok: false, detail: "not a log object" }] };
   const checks = [];
   const add = (id, ok, detail) => checks.push({ id, ok, detail });
   const isFly = log.fly != null;
@@ -175,16 +176,18 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const w = v2 && setOk ? { wallets: hex(keccak_256(utf8(JSON.stringify(sw)))), ...(v3 && rs ? { resolves: hex(keccak_256(utf8(JSON.stringify(rs)))) } : {}) } : {};
   const ver = (v3 ? 3 : v2 ? 2 : 1) + (ident ? 2 : 0);
   const idf = fa != null ? { chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: fa } : {};
-  const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
-    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: log.trades.length, root: log.root })
-    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: log.trades.length, root: log.root });
+  const trades = Array.isArray(log.trades) && log.trades.every((t) => typeof t === "string") ? log.trades : null;
+  const canonical = !trades || (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
+    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: trades.length, root: log.root })
+    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: trades.length, root: log.root });
   add("message", log.message === canonical, log.message === canonical
-    ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`
+    ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${trades.length} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
-  const computed = merkleRoot(log.trades);
-  add("lines", computed === log.root, computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
-  const leaf = leafOf(log.leaf_format, log.message, log.signature);
-  const proofRoot = log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
+  const computed = trades ? merkleRoot(trades) : null;
+  add("lines", computed !== null && computed === log.root, !trades ? "the log's trades are not a list of trade lines" : computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
+  let leaf = null, proofRoot = null;
+  try { leaf = leafOf(log.leaf_format, log.message, log.signature); } catch { /* malformed signature: the proof check below fails */ }
+  if (leaf && log.day_root && Array.isArray(log.proof)) { try { proofRoot = rootFromProof(leaf, log.proof); } catch { proofRoot = null; } }
   add("proof", log.day_root ? proofRoot === log.day_root : null,
     !log.day_root ? "the day's root isn't made yet" : proofRoot === log.day_root ? "the Merkle proof leads from this log to the day's root" : "the proof doesn't lead to the day's root");
   const v = log.validation ?? {};
@@ -193,7 +196,8 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   // the validated tree (FlyLogRootsV2) has its own leaf format, root and proof; a fly's top-level ones are FlyLogRoots'
   const vd = log.validated;
   const vRoot = vd ? vd.root : log.day_root;
-  const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? rootFromProof(leafOf(vd.leaf_format, log.message, log.signature), vd.proof) === vd.root : null)
+  const proofOk = (fmt, proof, root) => { try { return rootFromProof(leafOf(fmt, log.message, log.signature), proof) === root; } catch { return false; } };
+  const vProof = vd ? (vd.root && Array.isArray(vd.proof) ? proofOk(vd.leaf_format, vd.proof, vd.root) : null)
     : proofRoot === log.day_root;
   if (vd && isFly) add("proof:validated", vd.root ? vProof : null,
     !vd.root ? "the validated day's root isn't made yet" : vProof ? `the ${vd.leaf_format} proof leads from this log to the validated day's root` : "the proof doesn't lead to the validated day's root");
@@ -211,11 +215,12 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
     }
   }
   // reported apart (ERC-8547 "Verification results"): they don't make a log fake, so they don't count toward ok
-  const c = log.completeness;
+  const c = log.completeness && typeof log.completeness.missing === "number" ? log.completeness : null;
   checks.push({ id: "completeness", separate: true, ok: c ? c.missing === 0 : null,
     detail: c ? (c.missing === 0 ? `all ${c.checked_transfers} of the agent's token transfers that day are in the log` : `${c.missing} of the agent's token transfers that day are missing from the log`) : "not checked for this log" });
-  checks.push({ id: "current-key", separate: true, ok: log.key_now ? log.key_now.toLowerCase() === String(log.public_key).toLowerCase() : null,
-    detail: !log.key_now ? "current key unknown" : log.key_now.toLowerCase() === String(log.public_key).toLowerCase() ? "the signing key is still the agent's key" : "the agent uses another key now (this log was signed by an earlier one)" });
+  const kn = typeof log.key_now === "string" ? log.key_now : null;
+  checks.push({ id: "current-key", separate: true, ok: kn ? kn.toLowerCase() === String(log.public_key).toLowerCase() : null,
+    detail: !kn ? "current key unknown" : kn.toLowerCase() === String(log.public_key).toLowerCase() ? "the signing key is still the agent's key" : "the agent uses another key now (this log was signed by an earlier one)" });
   const b = log.bitcoin;
   add("bitcoin", b?.status === "bitcoin" ? true : null, b?.status === "bitcoin" ? `timestamped in Bitcoin block ${b.height}` : b ? "Bitcoin timestamp pending" : "no Bitcoin timestamp yet");
   return { ok: !checks.some((c) => c.ok === false && !c.separate), checks };

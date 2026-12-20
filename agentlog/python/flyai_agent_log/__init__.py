@@ -256,6 +256,8 @@ def _root_on_chain(contract: str, day: str, rpc: str) -> str:
 def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     """Checks a log step by step on this machine. Each check: {id, ok: True | False | None (not decided yet), detail};
     ok overall = no check failed. Same checks as the JavaScript package's checkLog."""
+    if not isinstance(log, dict):
+        return {"ok": False, "checks": [{"id": "log", "ok": False, "detail": "not a log object"}]}
     checks = []
 
     def add(i, ok, detail):
@@ -267,7 +269,9 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
     except Exception:
         sig_ok = False
     add("signature", sig_ok, "ML-DSA-65 signature verifies with the published key" if sig_ok else "the signature does not match this message and key")
-    n = len(log["trades"])
+    trades = log.get("trades")
+    trades_ok = isinstance(trades, list) and all(isinstance(t, str) for t in trades)
+    n = len(trades) if trades_ok else 0
     try:
         mv = json.loads(log["message"]).get("v", 1)
     except Exception:
@@ -289,25 +293,36 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
         if v3 and rs:
             w["resolves"] = _hex(_k(json.dumps(rs, separators=(",", ":"), ensure_ascii=False).encode()))
     ver = (3 if v3 else 2 if v2 else 1) + (2 if ident else 0)
-    if (v2 and not set_ok) or not res_ok or (ident and fa is None):
+    try:
+        ident_id = int(log["fly"]) if is_fly else int(log["agent"])
+    except (KeyError, TypeError, ValueError):
+        ident_id = None
+    if not trades_ok or ident_id is None or (v2 and not set_ok) or not res_ok or (ident and fa is None):
         canonical = None
     elif is_fly:
-        msg = {"v": ver, "kind": "fly.ai trade log", "fly": int(log["fly"])}
+        msg = {"v": ver, "kind": "fly.ai trade log", "fly": ident_id}
         if fa is not None:
             msg.update({"chain": CHAIN_ID, "registry": IDENTITY_REGISTRY, "agent": fa})
-        msg.update({"day": log["day"], **w, "trades": n, "root": log["root"]})
+        msg.update({"day": log.get("day"), **w, "trades": n, "root": log.get("root")})
         canonical = json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
     else:
         msg = {"v": ver, "kind": "erc8004 trade log", "chain": CHAIN_ID, "registry": IDENTITY_REGISTRY,
-               "agent": int(log["agent"]), "day": log["day"], **w, "trades": n, "root": log["root"]}
+               "agent": ident_id, "day": log.get("day"), **w, "trades": n, "root": log.get("root")}
         canonical = json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
-    who = f"fly #{log['fly']}" if is_fly else f"agent {log['agent']}"
-    add("message", log["message"] == canonical, f"signed text names {who}, {log['day']}, {n} trades and the root"
-        if log["message"] == canonical else "the signed text doesn't match this log's id, day, count or root")
-    computed = merkle_root(log["trades"])
-    add("lines", computed == log["root"], "the trade lines hash to the signed root" if computed == log["root"] else f"the trade lines hash to {computed}, not the signed root")
+    who = f"fly #{log.get('fly')}" if is_fly else f"agent {log.get('agent')}"
+    add("message", log.get("message") == canonical, f"signed text names {who}, {log.get('day')}, {n} trades and the root"
+        if log.get("message") == canonical else "the signed text doesn't match this log's id, day, count or root")
+    computed = merkle_root(trades) if trades_ok else None
+    add("lines", computed is not None and computed == log.get("root"),
+        "the log's trades are not a list of trade lines" if not trades_ok
+        else "the trade lines hash to the signed root" if computed == log.get("root") else f"the trade lines hash to {computed}, not the signed root")
     day_root = log.get("day_root")
-    proof_root = root_from_proof(leaf_of(log.get("leaf_format"), log["message"], log["signature"]), log["proof"]) if day_root and isinstance(log.get("proof"), list) else None
+    proof_root = None
+    if day_root and isinstance(log.get("proof"), list):
+        try:
+            proof_root = root_from_proof(leaf_of(log.get("leaf_format"), log["message"], log["signature"]), log["proof"])
+        except Exception:
+            proof_root = None
     add("proof", (proof_root == day_root) if day_root else None, "the day's root isn't made yet" if not day_root else
         "the Merkle proof leads from this log to the day's root" if proof_root == day_root else "the proof doesn't lead to the day's root")
     v = log.get("validation") or {}
@@ -316,11 +331,14 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
         f"{v.get('said_valid', 0)} of {v.get('verdicts', 0)} validators and the server found it valid" if st == "valid"
         else f"invalid: {v.get('reason')}" if st == "invalid" else "still being checked")
     # the validated tree (FlyLogRootsV2) has its own leaf format, root and proof; a fly's top-level ones are FlyLogRoots'
-    vd = log.get("validated")
+    vd = log.get("validated") if isinstance(log.get("validated"), dict) else None
     v_root = vd.get("root") if vd else day_root
     if vd:
-        v_proof = (root_from_proof(leaf_of(vd.get("leaf_format"), log["message"], log["signature"]), vd["proof"]) == vd["root"]
-                   if vd.get("root") and isinstance(vd.get("proof"), list) else None)
+        try:
+            v_proof = (root_from_proof(leaf_of(vd.get("leaf_format"), log["message"], log["signature"]), vd["proof"]) == vd["root"]
+                       if vd.get("root") and isinstance(vd.get("proof"), list) else None)
+        except Exception:
+            v_proof = False
     else:
         v_proof = proof_root == day_root
     if vd and is_fly:
@@ -342,17 +360,18 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
                 add(f"chain:{name}", None, "couldn't read Robinhood Chain")
     # reported apart (ERC-8547 "Verification results"): they don't make a log fake, so they don't count toward ok
     c = log.get("completeness")
+    c = c if isinstance(c, dict) and isinstance(c.get("missing"), (int, float)) and not isinstance(c.get("missing"), bool) else None
     checks.append({"id": "completeness", "separate": True, "ok": (c["missing"] == 0) if c else None,
-                   "detail": (f"all {c['checked_transfers']} of the agent's token transfers that day are in the log" if c["missing"] == 0
+                   "detail": (f"all {c.get('checked_transfers')} of the agent's token transfers that day are in the log" if c["missing"] == 0
                               else f"{c['missing']} of the agent's token transfers that day are missing from the log") if c else "not checked for this log"})
-    kn = log.get("key_now")
-    same = bool(kn) and kn.lower() == str(log["public_key"]).lower()
+    kn = log.get("key_now") if isinstance(log.get("key_now"), str) else None
+    same = bool(kn) and kn.lower() == str(log.get("public_key")).lower()
     checks.append({"id": "current-key", "separate": True, "ok": same if kn else None,
                    "detail": "current key unknown" if not kn else "the signing key is still the agent's key" if same
                    else "the agent uses another key now (this log was signed by an earlier one)"})
     b = log.get("bitcoin")
     add("bitcoin", True if b and b.get("status") == "bitcoin" else None,
-        f"timestamped in Bitcoin block {b['height']}" if b and b.get("status") == "bitcoin" else "Bitcoin timestamp pending" if b else "no Bitcoin timestamp yet")
+        f"timestamped in Bitcoin block {b.get('height')}" if b and b.get("status") == "bitcoin" else "Bitcoin timestamp pending" if b else "no Bitcoin timestamp yet")
     return {"ok": not any(c["ok"] is False and not c.get("separate") for c in checks), "checks": checks}
 
 

@@ -62,5 +62,11 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// a malformed published log fails its checks instead of crashing the checker
+check("checkLog refuses a non-log", (await checkLog(null, { onChain: false })).ok === false);
+check("a log without trades fails, not crashes", (await checkLog({ ...fx, trades: undefined }, { onChain: false })).ok === false);
+check("a log with non-string trades fails the lines", (await fails({ ...fx, trades: [1, 2] })).includes("lines"));
+check("a malformed proof fails the proof, not crashes", (await fails({ ...fx, proof: [{}] })).includes("proof"));
+check("a numeric key_now does not crash the checker", (await checkLog({ ...fx, key_now: 5 }, { onChain: false })).checks.find((c) => c.id === "current-key")?.ok === null);
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

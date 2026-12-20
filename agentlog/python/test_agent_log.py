@@ -143,11 +143,24 @@ def test_vault_phrase_force_tightens_an_existing_phrase_files_permissions():
         assert stat.S_IMODE(f.stat().st_mode) == 0o600 and len(f.read_text().split()) == 24
 
 
+def test_check_log_malformed_logs_fail_instead_of_crashing():
+    fx = json.loads((pathlib.Path(__file__).parent.parent / "log-fixture.json").read_text())
+    assert check_log(None, on_chain=False)["ok"] is False
+    assert check_log({}, on_chain=False)["ok"] is False
+    r = check_log(dict(fx, trades="not-a-list"), on_chain=False)
+    assert not r["ok"] and any(c["id"] == "lines" and c["ok"] is False for c in r["checks"])
+    r = check_log(dict(fx, proof=[{}]), on_chain=False)
+    assert any(c["id"] == "proof" and c["ok"] is False for c in r["checks"])
+    r = check_log(dict(fx, key_now=5), on_chain=False)
+    assert any(c["id"] == "current-key" and c["ok"] is None for c in r["checks"])
+
+
 if __name__ == "__main__":
     test_vector()
     test_sign_and_tamper()
     test_small_numbers_written_as_javascript()
     test_check_log()
+    test_check_log_malformed_logs_fail_instead_of_crashing()
     test_keygen_force_tightens_an_existing_key_files_permissions()
     test_decimals_and_big_ints_written_as_javascript()
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
