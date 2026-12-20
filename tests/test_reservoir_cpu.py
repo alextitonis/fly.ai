@@ -301,3 +301,15 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_readout_fit_accepts_generator_grid_axes():
+    # components/lambdas are walked again per fold, so a generator axis used
+    # to be exhausted building the grid: components died with a KeyError in
+    # bases_for, and a lambdas generator silently left every component count
+    # after the first with no lambdas to score.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(80, 6))
+    y = X[:, 0] * 2.0 + rng.normal(0, 0.1, 80)
+    r = Readout.fit(X, y, components=(k for k in (2, 4)), lambdas=(lam for lam in (1e-2, 1.0)))
+    assert np.isfinite(r.cv_score)
