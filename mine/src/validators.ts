@@ -225,16 +225,30 @@ export function recoverKey(digest: string, signature: string): string | null {
 /** The signatures in an anchorDay calldata (lower-case 0x hex), in order; null if it isn't an anchorDay call. */
 export function anchorDaySignatures(input: string): { day: number; root: string; signatures: string[] } | null {
   const h = (input ?? "").replace(/^0x/, "").toLowerCase();
-  if (!h.startsWith(selector("anchorDay(uint32,bytes32,uint32,bytes[])").replace(/^0x/, "")) || h.length < 8 + 64 * 5) return null;
-  const b = h.slice(8), w = (i: number) => Number(BigInt("0x" + b.slice(i * 64, (i + 1) * 64)));
-  try {
-    const base = w(3) / 32, n = w(base), out: string[] = [];
-    for (let i = 0; i < n; i++) {
-      const at = base + 1 + w(base + 1 + i) / 32, len = w(at);
-      out.push("0x" + b.slice((at + 1) * 64, (at + 1) * 64 + len * 2));
-    }
-    return { day: w(0), root: "0x" + b.slice(64, 128), signatures: out };
-  } catch { return null; }
+  if (!h.startsWith(selector("anchorDay(uint32,bytes32,uint32,bytes[])").replace(/^0x/, "")) || h.length < 8 + 64 * 5
+    || h.length % 2 || !/^[0-9a-f]+$/.test(h)) return null;
+  const b = h.slice(8), words = Math.floor(b.length / 64);
+  const w = (i: number): number | null => {
+    if (!Number.isInteger(i) || i < 0 || i >= words) return null;
+    const v = BigInt("0x" + b.slice(i * 64, (i + 1) * 64));
+    return v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : null;
+  };
+  const baseOff = w(3);
+  if (baseOff === null || baseOff % 32) return null;
+  const base = baseOff / 32, n = w(base);
+  if (n === null || base + 1 + n > words) return null;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const off = w(base + 1 + i);
+    if (off === null || off % 32) return null;
+    const at = base + 1 + off / 32, len = w(at);
+    // a declared length past the calldata is not an anchorDay call the contract could have read:
+    // never hand back the truncated bytes as if they were the signature that was carried
+    if (len === null || (at + 1) * 64 + len * 2 > b.length) return null;
+    out.push("0x" + b.slice((at + 1) * 64, (at + 1) * 64 + len * 2));
+  }
+  const day = w(0);
+  return day === null ? null : { day, root: "0x" + b.slice(64, 128), signatures: out };
 }
 
 /** FlyLogRootsV2.anchorDay(uint32 day, bytes32 root, uint32 agents, bytes[] signatures) calldata. */

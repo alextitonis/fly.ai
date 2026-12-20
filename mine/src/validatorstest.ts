@@ -170,6 +170,9 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   const data = anchorDayData(20000, `0x${"ab".repeat(32)}`, 3, [`0x${"11".repeat(65)}`, `0x${"22".repeat(65)}`]);
   // selector + day + root + agents + offset + len + 2 offsets + 2 x (len + 3 words of 65 bytes padded)
   check("anchorDay calldata layout", data.length === 10 + 64 * (4 + 1 + 2 + 2 * (1 + 3)) && data.slice(10 + 64 * 3, 10 + 64 * 4).endsWith("80"), String(data.length));
+  check("anchorDay signatures round-trip, and a truncated one is not a signature",
+    JSON.stringify(anchorDaySignatures(data)?.signatures) === JSON.stringify([`0x${"11".repeat(65)}`, `0x${"22".repeat(65)}`])
+    && anchorDaySignatures(data.slice(0, data.length - 64 * 2)) === null);
 }
 
 // the SDK's shared test vector (agentlog/vectors.json, signed by the Python package): the validators' check takes it
