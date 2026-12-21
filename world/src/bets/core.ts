@@ -35,7 +35,12 @@ const WEI = 10n ** 18n;
 
 /** An amount as people type it ("90000", "90,000", "90 000", "90k", "1.5m") as a plain number of tokens, or null. */
 export function amountText(s: string): string | null {
-  const m = /^(\d+)(?:\.(\d+))?([km])?$/i.exec(s.trim().replace(/[\s,_']/g, ""));
+  const raw = s.trim();
+  // a separator is only a thousands separator in a thousands group: "90,000" and "90 000" read as
+  // ninety thousand, but "1,5" (a decimal comma in much of the world, and how fmt() prints 1.5 there)
+  // must not silently become 15 tokens, nor "12,34" 1234: refuse it and let the player retype
+  if (/[\s,_']/.test(raw) && !/^\d{1,3}(?:[\s,_']\d{3})+(?:\.\d+)?[km]?$/i.test(raw)) return null;
+  const m = /^(\d+)(?:\.(\d+))?([km])?$/i.exec(raw.replace(/[\s,_']/g, ""));
   if (!m) return null;
   const shift = m[3] ? (m[3].toLowerCase() === "k" ? 3 : 6) : 0;
   const frac = (m[2] ?? "").padEnd(shift, "0");
