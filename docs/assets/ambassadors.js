@@ -43,7 +43,7 @@ async function people() {
   } catch { /* the "none yet" line stays */ }
 }
 
-function form(me) {
+function form(me, token) {
   const app = me.application;
   if (me.ambassador) return $("amb-form").replaceChildren(el("p", { class: "amb-msg" }, t("ambassadors.apply.already")));
   const field = (key, input) => el("label", null, t(`ambassadors.apply.${key}`), input);
@@ -57,6 +57,9 @@ function form(me) {
   const send = el("button", { class: "btn red", type: "submit" }, t("ambassadors.apply.send"));
   const f = el("form", { class: "amb-form", on: { submit: async (e) => {
     e.preventDefault();
+    // the wallet changed since this form was drawn: never post one wallet's
+    // saved application under another's session - redraw for the new one
+    if (session()?.token !== token) return signedIn();
     send.disabled = true; msg.className = "amb-msg"; msg.textContent = "…";
     try {
       await call("/api/ambassadors/apply", { name: name.value, x: x.value, telegram: tg.value, lang: lang.value, community: community.value, why: why.value });
@@ -70,9 +73,19 @@ function form(me) {
   $("amb-form").replaceChildren(f);
 }
 
+// the signed-out prompt as shipped in the page, restored on sign-out
+const signedOut = [...$("amb-form").childNodes];
+let signedInSeq = 0;
 async function signedIn() {
-  if (!session()) return;
-  try { form(await call("/api/ambassadors/me")); } catch { /* stays on the sign-in prompt */ }
+  // only the newest session read may draw: a slow /me for the previous wallet
+  // landing after a switch (or sign-out) must not overwrite the new state
+  const seq = ++signedInSeq;
+  const s = session();
+  if (!s) return $("amb-form").replaceChildren(...signedOut);
+  try {
+    const me = await call("/api/ambassadors/me");
+    if (seq === signedInSeq) form(me, s.token);
+  } catch { /* stays on the sign-in prompt */ }
 }
 
 people();
