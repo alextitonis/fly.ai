@@ -222,11 +222,18 @@ def test_sleeper_refuses_rehearsal_and_gate_config_that_cannot_run_a_night():
     for kwargs in ({"rehearsal_ratio": -1.0}, {"rehearsal_ratio": float("nan")},
                    {"rehearsal_ratio": float("inf")}, {"rehearsal_cap": -1},
                    {"rehearsal_cap": 1.5}, {"blocks": 0}, {"blocks": 2.5},
-                   {"max_size": 0}, {"old_tol": -0.1}, {"old_tol": float("nan")}):
+                   {"max_size": 0}, {"old_tol": -0.1}, {"old_tol": float("nan")},
+                   {"rehearsal_ratio": True}, {"rehearsal_cap": True},
+                   {"blocks": np.bool_(True)}):
         with pytest.raises(ValueError):
             Sleeper(RidgeHeads(1e-2), **kwargs)
     Sleeper(RidgeHeads(1e-2), rehearsal_ratio=0.0, rehearsal_cap=0,
             blocks=1, max_size=1, old_tol=0.0)  # boundaries are fine
+    # NumPy integer scalars (e.g. from pandas pipelines) worked before this
+    # validation and stay valid, like np.floating already did.
+    Sleeper(RidgeHeads(1e-2), rehearsal_ratio=np.int64(2),
+            rehearsal_cap=np.int64(0), blocks=np.int64(1),
+            max_size=np.int64(1), old_tol=np.int64(0))
 
 
 def test_refused_new_expert_starts_as_the_current_shared_model():
