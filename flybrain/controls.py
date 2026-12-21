@@ -261,6 +261,14 @@ def _resolve_degree_preserving_conflicts(
     return post, pre
 
 
+def _check_match_input(match_input: bool) -> bool:
+    # bool("false") is True: a string flag (from a config/env value) would
+    # silently turn input matching ON, and the report would record True.
+    if not isinstance(match_input, (bool, np.bool_)):
+        raise TypeError(f"match_input must be a bool, not {match_input!r}")
+    return bool(match_input)
+
+
 def weight_shuffle(
     brain_or_W: FlyBrain | sparse.spmatrix,
     seed: int = 0,
@@ -277,6 +285,7 @@ def weight_shuffle(
     rescales each postsynaptic row back to its original L1 input sum, matching
     `flybrain.build`'s per-cell normalization.
     """
+    match_input = _check_match_input(match_input)
     W_orig, s_mask = _extract_matrix(brain_or_W, sensory_mask)
     rng = np.random.default_rng(seed)
     coo = W_orig.tocoo()
@@ -311,6 +320,7 @@ def degree_preserving(
     `RuntimeWarning` is emitted, and the resulting `nnz_after` and degree flags are
     recorded in the returned `ControlReport`.
     """
+    match_input = _check_match_input(match_input)
     W_orig, s_mask = _extract_matrix(brain_or_W, sensory_mask)
     rng = np.random.default_rng(seed)
     n = W_orig.shape[0]
@@ -377,6 +387,7 @@ def erdos_renyi(
     non-zero row L1 sum of `W_orig`. Pass `match_input=False` to keep the raw
     permuted weight magnitudes.
     """
+    match_input = _check_match_input(match_input)
     W_orig, s_mask = _extract_matrix(brain_or_W, sensory_mask)
     rng = np.random.default_rng(seed)
     n = W_orig.shape[0]
