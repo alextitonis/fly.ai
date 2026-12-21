@@ -141,27 +141,37 @@
     go.focus();
   }
 
+  const mounts = new WeakMap();   // li -> mount generation; nav re-mounts the same item on a wallet switch
   window.flyLock = {
     /** Fills `li` (hidden until there is something) with the button for `wallet`; never throws. */
     mount(li, wallet) {
       if (!FLYLOCK || !li || !wallet) return;
       style();
-      const draw = () => load(wallet).then((state) => {
-        li.replaceChildren();
-        if (state.locked === 0n && state.ready === 0n) { li.hidden = true; return; }
-        const b = Object.assign(document.createElement("button"), { type: "button", className: "flylock-btn",
-          textContent: t("button", { amount: fmt(state.locked + state.ready) }) });
-        b.addEventListener("click", (e) => { e.stopPropagation(); popup(wallet, state, draw); });
-        li.append(b);
-        li.hidden = false;
-      }).catch((err) => {
-        // a phone on a flaky connection, or the public RPC refusing a burst ("Too Many Requests" while a page's own
-        // reads run, 2026-11-10): try again for ~2 minutes, waiting longer each time, before giving up (it stays
-        // hidden meanwhile)
-        console.warn("flylock:", err);
-        li.hidden = true;
-        if (tries++ < 8) setTimeout(draw, Math.min(3000 * tries, 20000));
-      });
+      const gen = (mounts.get(li) || 0) + 1;
+      mounts.set(li, gen);
+      let seq = 0;
+      const draw = () => {
+        const my = ++seq;
+        const stale = () => my !== seq || mounts.get(li) !== gen;
+        return load(wallet).then((state) => {
+          if (stale()) return;   // a newer mount/draw owns the item now; this wallet's read must not overwrite it
+          li.replaceChildren();
+          if (state.locked === 0n && state.ready === 0n) { li.hidden = true; return; }
+          const b = Object.assign(document.createElement("button"), { type: "button", className: "flylock-btn",
+            textContent: t("button", { amount: fmt(state.locked + state.ready) }) });
+          b.addEventListener("click", (e) => { e.stopPropagation(); popup(wallet, state, draw); });
+          li.append(b);
+          li.hidden = false;
+        }).catch((err) => {
+          if (stale()) return;
+          // a phone on a flaky connection, or the public RPC refusing a burst ("Too Many Requests" while a page's own
+          // reads run, 2026-11-10): try again for ~2 minutes, waiting longer each time, before giving up (it stays
+          // hidden meanwhile)
+          console.warn("flylock:", err);
+          li.hidden = true;
+          if (tries++ < 8) setTimeout(draw, Math.min(3000 * tries, 20000));
+        });
+      };
       let tries = 0;
       draw();
     },
