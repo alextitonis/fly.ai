@@ -147,10 +147,19 @@ class Memory:
             if (m & ~held).any():
                 self._add(self.train, ctx, X[m & ~held], y[m & ~held])
 
+    @staticmethod
+    def _wanted(only):
+        # only: one context label, or a list/set of them. A tuple stays a single
+        # label (contexts may themselves be tuples), as does a string.
+        if only is None:
+            return None
+        return set(only) if isinstance(only, (list, set, frozenset)) else {only}
+
     def sample(self, n: int, only=None) -> tuple[np.ndarray, np.ndarray]:
         """n rows split EVENLY over the contexts (as far as each has rows): a context seen long ago gets the same
-        share as yesterday's."""
-        ctxs = [c for c in self.train if (only is None or c == only) and len(self.train[c][0])]
+        share as yesterday's. `only` is one context label or a list/set of labels to sample from."""
+        wanted = self._wanted(only)
+        ctxs = [c for c in self.train if (wanted is None or c in wanted) and len(self.train[c][0])]
         if not ctxs or n <= 0:
             return None, None
         Xs, ys, left, per = [], [], n, {}
@@ -165,13 +174,15 @@ class Memory:
         return np.concatenate(Xs), np.concatenate(ys)
 
     def old(self, only=None) -> tuple[np.ndarray, np.ndarray]:
-        parts = [v for c, v in self.held.items() if (only is None or c == only) and len(v[0])]
+        wanted = self._wanted(only)
+        parts = [v for c, v in self.held.items() if (wanted is None or c in wanted) and len(v[0])]
         if not parts:
             return None, None
         return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
 
     def rows(self, only=None) -> int:
-        return sum(len(v[0]) for c, v in self.train.items() if only is None or c == only)
+        wanted = self._wanted(only)
+        return sum(len(v[0]) for c, v in self.train.items() if wanted is None or c in wanted)
 
 
 # ---- dream ------------------------------------------------------------------------------------
