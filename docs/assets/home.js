@@ -6,17 +6,33 @@
   "use strict";
 
   // ---- pure core (no DOM, no network; exported for node tests) ----
-  // The "since your last visit" mark belongs to one wallet: it is only read back for that same
-  // wallet, so switching accounts in this browser neither shows a delta computed against the
-  // other wallet's profit nor overwrites that wallet's mark. A mark with no wallet recorded
-  // (written before this) is not trusted either. Returns { delta, mark }: delta null = show
-  // nothing; mark null = leave the stored mark as it is.
+  // The "since your last visit" marks are kept per wallet in one stored map
+  // ({ <wallet>: { profit, at } }), so switching accounts in this browser
+  // neither shows a delta computed against the other wallet's profit nor
+  // overwrites that wallet's mark, and switching back still finds it. A
+  // legacy single mark is migrated only when it names its wallet; one with
+  // no wallet recorded (written before this) is not trusted. A future or
+  // non-finite timestamp/profit is treated as no usable mark and refreshed.
+  // Returns { delta, mark }: delta null = show nothing; mark null = leave
+  // the stored marks as they are, otherwise the whole map to store.
   function sinceLastDelta(last, wallet, profit, now) {
-    const mine = last && wallet && typeof last.wallet === "string" && Number.isFinite(last.at)
-      && last.wallet.toLowerCase() === String(wallet).toLowerCase();
-    const mark = { wallet: String(wallet).toLowerCase(), profit, at: now };
-    if (!mine) return { delta: null, mark };
-    if (now - last.at > 30 * 60_000) return { delta: profit - Number(last.profit || 0), mark };
+    if (!wallet || typeof wallet !== "string") return { delta: null, mark: null };
+    if (!Number.isFinite(profit) || !Number.isFinite(now)) return { delta: null, mark: null };
+    const me = wallet.toLowerCase();
+    const marks = {};
+    if (last && typeof last === "object") {
+      if (typeof last.wallet === "string" && Number.isFinite(last.at) && Number.isFinite(last.profit)) {
+        marks[last.wallet.toLowerCase()] = { profit: last.profit, at: last.at };
+      } else if (!("profit" in last) && !("at" in last)) {
+        for (const [w, m] of Object.entries(last)) {
+          if (m && Number.isFinite(m.profit) && Number.isFinite(m.at)) marks[w.toLowerCase()] = { profit: m.profit, at: m.at };
+        }
+      }
+    }
+    const mine = marks[me];
+    const mark = { ...marks, [me]: { profit, at: now } };
+    if (!mine || mine.at > now) return { delta: null, mark };
+    if (now - mine.at > 30 * 60_000) return { delta: profit - mine.profit, mark };
     return { delta: null, mark: null };               // inside 30 minutes: a reload doesn't zero it
   }
   if (typeof module === "object" && module.exports) { module.exports = { sinceLastDelta }; return; }
@@ -52,7 +68,7 @@ if (s && s.expires_at > Date.now() && s.wallet) {
       const delta = `${d >= 0 ? "+" : "−"}${usd(Math.abs(d))}`;
       $("hh-back-text").textContent = window.flyI18n?.t?.("index.home.sinceLast", { delta }) || `Your flies since your last visit: ${delta}`;
       $("hh-back").hidden = false;
-    } else if (last) $("hh-back").hidden = true;
+    } else $("hh-back").hidden = true;
     if (mark) try { localStorage.setItem(KEY_LAST, JSON.stringify(mark)); } catch {}
   };
   if (window.flySummary) fill(window.flySummary); else window.addEventListener("fly:summary", (e) => fill(e.detail), { once: true });
