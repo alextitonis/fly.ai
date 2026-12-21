@@ -265,6 +265,10 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     sets) is restored on return, so the call leaves the brain as it found it. Parameters are not touched.
     Tested on the CPU path; on CUDA the noise generator is copied with copy.deepcopy, which is untested.
     """
+    if isinstance(seeds, (str, bytes)):
+        # "12" is iterable, so list(seeds) used to run seeds 1 and 2 -- one
+        # replication unit per character -- instead of refusing the string.
+        raise TypeError("seeds must be an iterable of ints, not a string")
     seeds = np.asarray(list(seeds), dtype=np.int64)
     steps = int(steps)
     if steps < 3:
