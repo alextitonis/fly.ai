@@ -15,7 +15,8 @@ it for the small models this repo trains (connectome readouts, LightGBM predicto
       4. gate         the candidate replaces the model only if it is not worse on tonight's held-out rows (the newest
                       `val_share`, never trained on) AND not worse on ANY context's old held-out slice (no forgetting)
       5. remember     tonight's rows go to long-term memory: a per-context reservoir sample, part of it held out for
-                      step 4 forever
+                      step 4 forever -- drawn only from rows no live model trained on tonight, so the held
+                      slice stays an exam the incumbent has not memorised
     EXPERTS  Sleeper(..., experts=True): one model chain per context, each slept only on its own rows; predict(X,
              context) uses that context's expert (the shared chain when the context has none yet)
 
@@ -131,15 +132,41 @@ class Memory:
                     mX[j], my[j] = X[i], y[i]
         store[ctx] = [mX, my, seen]
 
-    def add(self, X, y, contexts) -> None:
-        """contexts: one label per row, or one label for all rows (as in Sleeper.wake)."""
+    def add(self, X, y, contexts, trained=None) -> None:
+        """contexts: one label per row, or one label for all rows (as in Sleeper.wake).
+
+        trained: optional boolean per row -- rows a live model was fitted on
+        (tonight's training slice). Those rows go to the train store only: the
+        held share is only ever used to check for forgetting, so a row the
+        current model trained on must never join it, or the forgetting gate
+        compares the candidate against an incumbent that has memorised part
+        of its own exam. The draw over the eligible rows is rescaled so the
+        expected held count stays `hold_out` of the whole batch instead of
+        shrinking with the trained share; the held rows still come from
+        tonight's untrained rows (its newest val slice), so the exam's
+        composition leans recent by construction."""
         X, y = np.asarray(X, float), np.asarray(y, float)
         # A single label for the whole batch must not be read as an iterable of
         # labels: np.asarray("summer", dtype=object) is 0-d, iterating it yields
         # its characters, no row matches any of them, and every row was silently
         # dropped -- the memory stayed empty and rehearsal/gate saw no past.
         contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
-        held = self.rng.random(len(X)) < self.hold_out
+        draws = self.rng.random(len(X))
+        if trained is not None:
+            trained = np.asarray(trained, bool)
+            if trained.shape != (len(X),):
+                raise ValueError(f"trained must have one entry per row ({len(X)}), got shape {trained.shape}")
+            eligible = ~trained
+            n_eligible = int(eligible.sum())
+            # Rescale: drawing the eligible rows at hold_out * n / n_eligible
+            # keeps the expected held count at hold_out of the whole batch.
+            # Drawing them at plain hold_out would shrink the held store by
+            # the trained share every night (about 4x slower at the default
+            # val_share), leaving the forgetting gate a smaller exam.
+            p = min(1.0, self.hold_out * len(X) / n_eligible) if n_eligible else 0.0
+            held = eligible & (draws < p)
+        else:
+            held = draws < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
             if (m & held).any():
@@ -220,6 +247,7 @@ class Sleeper:
     def __post_init__(self):
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
+        self._trained_tonight = np.zeros(0, bool)
         if self.model is not None:
             self.chains["all"] = self.model
 
@@ -269,21 +297,25 @@ class Sleeper:
         # the new expert's train rows twice and could put its held-out rows in
         # the shared training slice, leaving the gate nothing held out to check.
         shared = self.chains.get("all")
-        report["chains"]["all"] = self._sleep_chain("all", X, y, None)
+        # Rows an accepted chain fits tonight, by tonight's row index: they are
+        # ineligible for the held store when memory.add runs below (see there).
+        self._trained_tonight = np.zeros(len(X), bool)
+        report["chains"]["all"] = self._sleep_chain("all", X, y, None, rows=np.arange(len(X)))
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
                 # Keep report["chains"]["all"] for the shared chain when a batch
                 # uses wake()'s default context="all".
                 rep_key = ("expert", c) if c == "all" else c
-                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
-        self.memory.add(X, y, ctx)
+                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared,
+                                                                rows=np.flatnonzero(m))
+        self.memory.add(X, y, ctx, trained=self._trained_tonight)
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
         return report
 
-    def _sleep_chain(self, key, X, y, only, shared=None) -> dict:
+    def _sleep_chain(self, key, X, y, only, shared=None, rows=None) -> dict:
         rng = np.random.default_rng(self.seed + self.nights)
         cur = self.chains.get(key)
         if cur is None and key != "all":
@@ -294,6 +326,11 @@ class Sleeper:
         # row whenever a train row remains.
         n_val = min(len(X) - 1, max(1, int(len(X) * self.val_share))) if cur is not None and len(X) >= 2 else 0
         Xt, yt, Xv, yv = X[:len(X) - n_val], y[:len(y) - n_val], X[len(X) - n_val:], y[len(y) - n_val:]
+        # Tonight's row indices this chain fits on (its training slice). They
+        # join _trained_tonight only if the fitted model becomes the live one:
+        # a refused candidate is discarded, so its rows stay eligible for the
+        # held store -- no live model has trained on them.
+        fitted_rows = None if rows is None else rows[:len(X) - n_val]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
@@ -304,6 +341,8 @@ class Sleeper:
         Xt, yt = Xt[order], yt[order]
         if cur is None:
             self.chains[key] = self.learner.fit(Xt, yt)
+            if fitted_rows is not None:
+                self._trained_tonight[fitted_rows] = True
             return {"mode": "first", "accepted": True, "size": self.learner.size(self.chains[key])}
         cand = self.learner.fit(Xt, yt, init=None if prune else cur)
         out = {"mode": "prune" if prune else "consolidate", "rehearsal": int(0 if rX is None else len(rX))}
@@ -331,6 +370,8 @@ class Sleeper:
         out["accepted"], out["why"] = not why, why
         if not why:
             self.chains[key] = cand
+            if fitted_rows is not None:
+                self._trained_tonight[fitted_rows] = True
         elif key not in self.chains:                     # a refused first night for an expert: it starts as the shared one
             # The shared chain as it now stands, not `cur` (last night's): the
             # candidate was built from last night's so its gate stayed held out,
