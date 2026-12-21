@@ -30,6 +30,9 @@ def of(key: int, n_kc: int) -> dict:
 
 def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
     """The dopamine that arrived now goes to the cells each fly's last look left active."""
+    keys, dopamine = list(keys), list(dopamine)
+    if len(keys) != len(dopamine):
+        raise ValueError(f"one dopamine value per fly: got {len(dopamine)} for {len(keys)} keys")
     for key, d in zip(keys, dopamine):
         s = of(key, n_kc)
         if s["elig"] is None or not d:
@@ -41,6 +44,10 @@ def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
 
 def value(keys: list[int], kc_counts: np.ndarray, n_kc: int) -> np.ndarray:
     """What each fly has learned about what it is looking at now, one number per fly. Leaves the trace learn() uses."""
+    keys = list(keys)
+    kc_counts = np.asarray(kc_counts)
+    if kc_counts.shape[0] != len(keys):
+        raise ValueError(f"one kc_counts row per fly: got {kc_counts.shape[0]} for {len(keys)} keys")
     out = np.zeros(len(keys), np.float32)
     for i, key in enumerate(keys):
         s = of(key, n_kc)
