@@ -247,6 +247,9 @@ def test_auc():
     assert auc(np.array([1, 0]), np.array([0.5, 0.5])) == 0.5
     assert auc(y, np.array([0.1, 0.5, 0.5, 0.9])) == 0.875
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
+    # one score per label: an extra score is refused, not an IndexError from ranks[pos]
+    with pytest.raises(ValueError, match="one score per label"):
+        auc(y, np.array([0.1, 0.2, 0.8, 0.9, 100.0]))
 
 
 def test_kfold_tests_every_sample_once_and_never_leaks():
