@@ -71,3 +71,16 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_eyes_refuse_a_two_dimensional_azimuth():
+    # One azimuth per photoreceptor: a 2-D array used to die inside
+    # render's boolean indexing with a shape error naming neither.
+    from flybrain.eyes import render
+
+    blob = [Blob(center=0.0, half_width=0.1, darkness=1.0)]
+    with pytest.raises(ValueError, match="one-dimensional"):
+        Eyes(np.array([[-1.0, 0.0], [0.0, 1.0]]))
+    with pytest.raises(ValueError, match="one-dimensional"):
+        render(np.array([[-1.0, 0.0], [0.0, 1.0]]), blob)
+    assert Eyes(AZ).drive(blob).shape == AZ.shape
