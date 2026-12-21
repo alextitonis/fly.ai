@@ -45,6 +45,7 @@
   let busy = false;
   let s = null;           // { staked, pending, unlocksAt, balance, cooldown } (wei / seconds)
   let total = null;
+  let loadSeq = 0;     // only the newest load may apply its reads (refresh vs wallet-change check)
   let stakedUsd = null;   // $ value of s.staked (null: no price)
 
   // ---- words on the chain ----
@@ -94,9 +95,13 @@
   }
 
   async function load() {
+    const seq = ++loadSeq, fresh = () => seq === loadSeq;
     try {
-      total = words(await read(STAKING, SEL.totalStaked))[0];
+      const t = words(await read(STAKING, SEL.totalStaked))[0];
+      if (!fresh()) return;   // a newer load (e.g. the wallet switched) owns the panel now
+      total = t;
     } catch { /* the total is a nicety */ }
+    if (!fresh()) return;
     const w = navWallet();
     if (w !== wallet) { wallet = w; s = null; }
     if (wallet) {
@@ -104,15 +109,17 @@
         const [staked, unstaking, balance, cooldown] = await Promise.all([
           read(STAKING, data(SEL.stakedOf, wallet)), read(STAKING, data(SEL.unstaking, wallet)),
           read(FLYAI, data(SEL.balanceOf, wallet)), read(STAKING, SEL.cooldown)]);
+        if (!fresh()) return;
         const [pending, unlocksAt] = words(unstaking);
         s = { staked: words(staked)[0], pending, unlocksAt: Number(unlocksAt), balance: words(balance)[0], cooldown: Number(words(cooldown)[0]) };
         const p = window.flyaiUsd ? await window.flyaiUsd() : null;   // staked.js: the stake's $ value under it
+        if (!fresh()) return;
         stakedUsd = p == null ? null : whole(s.staked) * p;
       } catch (e) {
-        if (!s) msg(t("down"), "err");
+        if (fresh() && !s) msg(t("down"), "err");
       }
     }
-    render();
+    if (fresh()) render();
   }
 
   function render() {
