@@ -46,12 +46,16 @@ def main(argv: list[str] | None = None) -> None:
         build_brain(args.data)
     else:
         from .brain import cuda_available
+        # A quoted "~/fly-data" reaches here unexpanded (the shell only expands
+        # an unquoted ~): stat the folder download() would use, not a literal
+        # tilde folder, or info reports both brain files missing.
+        data = args.data.expanduser()
         print(f"flybrain {__version__}")
-        print(f"data folder: {args.data}")
+        print(f"data folder: {data}")
         for name in FILES:
-            path = args.data / name
+            path = data / name
             print(f"  {name}: {f'{path.stat().st_size / 1e6:,.0f} MB' if path.exists() else 'missing'}")
-        if not has_data(args.data):
+        if not has_data(data):
             print("  run `flybrain download` (or just create a FlyBrain) to fetch them")
         gpu = "available" if cuda_available() else 'not available (pip install "flybrain[gpu]")'
         print(f"cuda: {gpu}")
