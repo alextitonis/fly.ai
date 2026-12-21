@@ -158,7 +158,13 @@ async function drawBoard() {
   $("badges-rows").replaceChildren(...rows);
 }
 
+// a claim in flight (voucher, wallet confirm, mining) must survive draw():
+// the flyai-session redraw used to re-enable the button and overwrite the
+// status line mid-claim, so a second click sent a second claim transaction
+let claiming = false;
 async function claim() {
+  if (claiming) return;
+  claiming = true;
   const go = $("badges-claim");
   go.disabled = true;
   let acct = null;
@@ -173,7 +179,9 @@ async function claim() {
     msg(t("badges.status.done"), "ok");
   } catch (err) {
     msg(acct ? acct.errorText(err) : String(err?.message || err), "err");
-    go.disabled = false;
+  } finally {
+    claiming = false;
+    if (!go.hidden) go.disabled = false;
   }
 }
 $("badges-claim").addEventListener("click", claim);
@@ -195,10 +203,11 @@ async function draw() {
   const open = (me?.badges || []).filter((b) => b.state === "claimable").length;
   const go = $("badges-claim");
   go.hidden = !open;
-  go.disabled = false;
+  go.disabled = claiming;
   go.textContent = t("badges.status.claim", { n: open });
   $("badges-signin").hidden = !on || signedIn;
-  if (!on) msg(t("badges.status.soon"));
+  if (claiming) { /* the claim's own status line stays until it settles */ }
+  else if (!on) msg(t("badges.status.soon"));
   else if (!signedIn) msg(t("badges.status.signedOut"));
   else if (!me.synced) msg(t("badges.status.syncing"));
   else if (open) msg(t("badges.status.ready", { n: open }));
