@@ -100,6 +100,13 @@ class Fly:
         d = {k: 0.0 for k in self.drive_in}
         seen = {}
         for t in things:
+            if not (math.isfinite(t.bearing) and math.isfinite(t.size)) or t.size < 0:
+                # NaN/inf here did not drop the monster: max/min against NaN
+                # handed one eye the whole share and min(cap, NaN) is the cap,
+                # so a corrupt bearing/size drove the chase/loom/threat
+                # channels at full volts instead of being refused.
+                raise ValueError(f"monster bearing/size must be finite with size >= 0, "
+                                 f"got bearing={t.bearing!r} size={t.size!r}")
             left = min(1.0, max(0.0, 0.5 - t.bearing / p["spread"]))   # share going to the left eye
             growth = max(0.0, t.size - self.prev_size.get(t.key, t.size))
             seen[t.key] = t.size
