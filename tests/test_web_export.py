@@ -1,5 +1,6 @@
 import json
 import numpy as np
+import pytest
 from scipy import sparse
 
 from flybrain.web import export_web
@@ -169,3 +170,12 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_export_web_refuses_a_false_string_sensory_input(tmp_path):
+    # bool("false") is True, so sensory_input="false" used to keep the
+    # sensory synapses the caller meant to drop. Refused before any
+    # folder is created or data is loaded.
+    with pytest.raises(TypeError):
+        export_web(tmp_path / "web", data=tmp_path / "missing", sensory_input="false")
+    assert not (tmp_path / "web").exists()
