@@ -139,6 +139,12 @@ class Memory:
         # its characters, no row matches any of them, and every row was silently
         # dropped -- the memory stayed empty and rehearsal/gate saw no past.
         contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
+        if contexts.shape != (len(X),):
+            # One label per row, or one scalar label for all rows (above).
+            # A length-1 list used to broadcast its mask over every row, so
+            # ["a"] silently labelled the whole batch; any other mismatch
+            # died in a broadcast error against the held-out mask.
+            raise ValueError(f"contexts must be one label or one per row ({len(X)}), got shape {contexts.shape}")
         held = self.rng.random(len(X)) < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
