@@ -90,27 +90,42 @@ class FeatureDetectors:
         """opp: (dx, size) of the opponent, or None; shots: hostile projectiles as
         (stable key, dx, size); threat: 0..1, how hard the opponent is attacking
         right now. dx is in screen units from the fly. Call once per game frame.
-        Amounts are numbers, or one per fly when encoder parameters are arrays."""
+        Amounts are numbers, or one per fly when encoder parameters are arrays.
+        dx (like size and threat) may also be one value per fly for a batched
+        brain, where each fly sees the opponent/projectile on its own side."""
         p = self.p
         drive = {key: np.float32(0.0) for key in self.last}
         seen = {}
 
         def angle_and_growth(key, dx, size):
-            angle = size / max(abs(dx), 8.0)
+            angle = size / np.maximum(np.abs(dx), 8.0)
             seen[key] = angle
-            return angle, max(0.0, angle - self.previous.get(key, angle))
+            return angle, np.maximum(0.0, angle - self.previous.get(key, angle))
+
+        def side_amounts(dx, amount):
+            # A per-fly dx can put the object left of some flies and right of
+            # others: each side then drives only the flies on that side.
+            if np.ndim(dx) == 0:
+                return {"L" if dx < 0 else "R": amount}
+            dx = np.asarray(dx)
+            amount = np.broadcast_to(np.asarray(amount), dx.shape)
+            return {"L": np.where(dx < 0, amount, 0), "R": np.where(dx < 0, 0, amount)}
 
         if opp is not None:
             dx, size = opp
-            s = "L" if dx < 0 else "R"
             angle, growth = angle_and_growth("opp", dx, size)
-            drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
-            drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
-            drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
+            for channel, amount in (
+                ("loom", np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])),
+                ("chase", np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])),
+                ("threat", np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])),
+            ):
+                for s, side_amount in side_amounts(dx, amount).items():
+                    drive[f"{channel}{s}"] = side_amount
         for key, dx, size in shots:
-            s = "L" if dx < 0 else "R"
             _, growth = angle_and_growth(key, dx, size)
-            drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
+            amount = np.clip(growth * p["shot_gain"], 0, p["cap"])
+            for s, side_amount in side_amounts(dx, amount).items():
+                drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], side_amount)
         self.previous = seen
         self.last = {key: float(np.mean(amount)) for key, amount in drive.items()}
         return [(self.cells[key[:-1]][key[-1]], amount) for key, amount in drive.items() if np.any(amount > 0)]
