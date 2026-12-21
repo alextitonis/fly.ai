@@ -96,6 +96,17 @@ def test_sign_flip_bad_n_perm():
         sign_flip(np.ones(20), n_perm=0)
 
 
+def test_sign_flip_refuses_a_matrix_of_deltas():
+    # One difference per unit of replication (per seed): a (seeds, cells)
+    # matrix used to be ravelled, counting every cell as its own seed --
+    # [[1, 2], [3, 4]] reported n=4 and p_min=2/16 for two seeds.
+    with pytest.raises(ValueError, match="one-dimensional"):
+        sign_flip([[1.0, 2.0], [3.0, 4.0]])
+    with pytest.raises(ValueError, match="one-dimensional"):
+        sign_flip(np.ones((4, 1)))
+    assert sign_flip([1.0, 2.0]).n == 2
+
+
 # ---------------------------------------------------------------- holm / bh
 
 # Benjamini & Hochberg (1995), section 4: 15 p-values; BH rejects 4 at q = 0.05, Holm 3
