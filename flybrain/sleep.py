@@ -179,7 +179,7 @@ class Memory:
 def dream(diff, n: int = 2000, seed: int = 0) -> dict:
     """Bootstrap of a per-block paired difference (candidate minus current): P(the candidate is worse) and a 90%
     interval. The reshuffled blocks are the 'dreams': a test, never training data."""
-    x = np.asarray(diff, float)
+    x = np.asarray(diff, float).ravel()   # one value per block, column or row
     x = x[np.isfinite(x)]
     if len(x) < 3:
         return {"blocks": int(len(x)), "mean": float(x.mean()) if len(x) else None, "p_worse": None}
