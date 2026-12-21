@@ -48,7 +48,13 @@ def download_all(raw: Path) -> None:
             if total > 0:
                 print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
 
-        urllib.request.urlretrieve(url, partial, progress)
+        try:
+            urllib.request.urlretrieve(url, partial, progress)
+        except BaseException:
+            # A failed fetch must not leave its .part behind: these sources
+            # are ~1.1 GB, and the next build would download over it anyway.
+            partial.unlink(missing_ok=True)
+            raise
         print()
         partial.replace(target)
 INHIBITORY = "gaba|glutamate|histamine"
