@@ -244,3 +244,25 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_experts_context_named_all_does_not_overwrite_shared_chain_report():
+    # wake()'s default context is "all". With experts=True, storing the expert
+    # report under report["chains"][c] overwrote the shared "all" chain's report
+    # — so a refused shared update could be reported as accepted (or vice versa).
+    day = _world(seed=2)
+    s = Sleeper(RidgeHeads(1e-2), experts=True, old_tol=0.0, prune_every=100)
+    for _ in range(3):
+        s.wake(*day("summer"), "summer")
+        s.sleep()
+    X_all, y_all = day("winter", 600)
+    s.wake(X_all, y_all * 5)                  # default context="all"; loud enough to make shared chain forget "summer"
+    shared_before = s.chains["all"]
+    rep = s.sleep()
+
+    assert s.chains["all"] is shared_before   # shared chain was refused
+    assert rep["chains"]["all"]["accepted"] is False
+    assert any("forgets summer" in w for w in rep["chains"]["all"]["why"])
+    assert ("expert", "all") in rep["chains"]
+    assert rep["chains"][("expert", "all")]["mode"] == "consolidate"
+    assert rep["chains"][("expert", "all")]["accepted"] is True
