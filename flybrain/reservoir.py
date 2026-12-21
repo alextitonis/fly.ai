@@ -133,9 +133,22 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
 
 # ---- PCA basis shared by training and inference ------------------------------------------
 
+def _real(name, values) -> np.ndarray:
+    """`values` as a float array, refusing complex values with an imaginary part.
+
+    Activity and labels are real: a complex X used to flow through the SVD /
+    ridge solve and come back as complex weights, with the projection's
+    float32 cast silently discarding imaginary parts on the way."""
+    arr = np.asarray(values)
+    if np.iscomplexobj(arr) and np.any(arr.imag != 0):
+        raise ValueError(f"{name} must be real, not complex")
+    return arr.astype(float)
+
+
 def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
+    X = _real("X", X)
     mu = X.mean(0)
     out, vt, rank = {}, None, 0
     for k in ks:
@@ -157,13 +170,14 @@ def bases_for(X: np.ndarray, ks) -> dict:
 
 def project(basis, X: np.ndarray) -> np.ndarray:
     mu, P, sd = basis
-    return ((X - mu) @ P) / sd
+    return ((_real("X", X) - mu) @ P) / sd
 
 
 # ---- fitting: linear (ridge) and logistic readouts ----------------------------------------
 
 def fit_logistic(Z: np.ndarray, y: np.ndarray, lam: float):
     """L2-regularised logistic regression, y in {0, 1}. Returns (weights, bias)."""
+    Z, y = _real("Z", Z), _real("y", y)
     def objective(w):
         z = Z @ w[:-1] + w[-1]
         loss = np.mean(np.logaddexp(0, z) - y * z) + 0.5 * lam * w[:-1] @ w[:-1]
@@ -178,6 +192,7 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     """Ridge regression. y is (n,) for one output or (n, outputs) for several
     (e.g. one column per class, fit jointly). Returns (weights, bias): weights
     is (features,) or (outputs, features) to match y; bias matches in the same way."""
+    Z, y = _real("Z", Z), _real("y", y)
     single = y.ndim == 1
     y2 = y[:, None] if single else y
     zm, ym = Z.mean(0), y2.mean(0)
