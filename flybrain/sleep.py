@@ -218,6 +218,11 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        # bool("false") is True: a string flag would silently switch the
+        # per-context experts on.
+        if not isinstance(self.experts, (bool, np.bool_)):
+            raise TypeError(f"experts must be a bool, not {self.experts!r}")
+        self.experts = bool(self.experts)
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:
