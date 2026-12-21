@@ -56,6 +56,16 @@ class ControlReport:
         )
 
 
+def _check_seed(seed: int) -> int:
+    """The controls document `seed: int` and the report stores it as an int.
+    A sequence seed is valid entropy for default_rng, so it used to shuffle
+    happily and only crash in _build_report's int(seed) -- after the work.
+    Refuse a non-int seed up front instead."""
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)):
+        raise TypeError(f"seed must be an int, not {type(seed).__name__}")
+    return int(seed)
+
+
 def _canonical_csr(W: sparse.spmatrix) -> sparse.csr_matrix:
     M = sparse.csr_matrix(W, dtype=np.float32, copy=True)
     M.sum_duplicates()
@@ -277,6 +287,7 @@ def weight_shuffle(
     rescales each postsynaptic row back to its original L1 input sum, matching
     `flybrain.build`'s per-cell normalization.
     """
+    seed = _check_seed(seed)
     W_orig, s_mask = _extract_matrix(brain_or_W, sensory_mask)
     rng = np.random.default_rng(seed)
     coo = W_orig.tocoo()
@@ -311,6 +322,7 @@ def degree_preserving(
     `RuntimeWarning` is emitted, and the resulting `nnz_after` and degree flags are
     recorded in the returned `ControlReport`.
     """
+    seed = _check_seed(seed)
     W_orig, s_mask = _extract_matrix(brain_or_W, sensory_mask)
     rng = np.random.default_rng(seed)
     n = W_orig.shape[0]
@@ -377,6 +389,7 @@ def erdos_renyi(
     non-zero row L1 sum of `W_orig`. Pass `match_input=False` to keep the raw
     permuted weight magnitudes.
     """
+    seed = _check_seed(seed)
     W_orig, s_mask = _extract_matrix(brain_or_W, sensory_mask)
     rng = np.random.default_rng(seed)
     n = W_orig.shape[0]
