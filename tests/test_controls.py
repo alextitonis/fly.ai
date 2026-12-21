@@ -350,3 +350,13 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+@pytest.mark.parametrize("fn", [weight_shuffle, degree_preserving, erdos_renyi])
+def test_controls_refuse_a_sequence_seed_before_shuffling(fn):
+    # default_rng accepts a sequence as entropy, but ControlReport.seed is an
+    # int: seed=[1, 2] used to shuffle and then crash in int(seed) while
+    # building the report. Refused up front, before the matrix is read
+    # (object() is not a brain or a sparse matrix).
+    with pytest.raises(TypeError, match="seed must be an int"):
+        fn(object(), seed=[1, 2])
