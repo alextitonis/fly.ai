@@ -264,6 +264,15 @@ class Readout:
         if X.ndim == 2 and X.shape[1] == 0:
             raise ValueError("X has no feature columns: cannot fit a readout on zero-width activity")
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
+        # A single component count / lambda is a one-point grid, not an
+        # iterable to unpack: components=20 used to die with
+        # "TypeError: 'int' object is not iterable" at the grid line.
+        if components is None or (isinstance(components, (int, np.integer))
+                                  and not isinstance(components, bool)):
+            components = (components,)
+        if isinstance(lambdas, (int, float, np.integer, np.floating)) \
+                and not isinstance(lambdas, bool):
+            lambdas = (lambdas,)
         grid = [(k, lam) for k in components for lam in lambdas]
         y = np.asarray(y)
         scores = {g: [] for g in grid}
