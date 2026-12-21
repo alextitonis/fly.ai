@@ -22,18 +22,19 @@ function load() {
   const els = {}, listeners = {}, intervals = [];
   const el = (id) => (els[id] ||= { id, textContent: "", hidden: false, disabled: false,
     className: "", addEventListener: (ev, fn) => { listeners[id + ":" + ev] = fn; } });
-  let next = view(111, 0), hold = false, release;
+  let next = view(111, 0), hold = false, release, rejectHeld, sess = { token: "tok", wallet: "0xabc" }, fail = false;
   const fetchStub = () => {
     const body = next;
     const reply = () => Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
-    if (hold) { hold = false; return new Promise((r) => { release = () => r(reply()); }); }
+    if (hold) { hold = false; return new Promise((r, rej) => { release = () => r(reply()); rejectHeld = () => rej(new Error("held draw failed")); }); }
+    if (fail) { fail = false; return Promise.reject(new Error("draw failed")); }
     return reply();
   };
   const sandbox = {
     console, Date, setTimeout, clearTimeout,
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
     t: (k, v) => k + (v ? JSON.stringify(v) : ""),
-    window: { flyI18n: {}, flyNav: { session: () => ({ token: "tok", wallet: "0xabc" }) } },
+    window: { flyI18n: {}, flyNav: { session: () => sess } },
     document: { getElementById: el, documentElement: { lang: "en" } },
     addEventListener: (ev, fn) => { listeners[ev] = fn; },
     fetch: fetchStub,
@@ -43,7 +44,10 @@ function load() {
   return { els, listeners, intervals,
     setNext: (v) => { next = v; },
     holdNext: () => { hold = true; },
-    release: () => release() };
+    failNext: () => { fail = true; },
+    setSession: (v) => { sess = v; },
+    release: () => release(),
+    rejectHeld: () => rejectHeld() };
 }
 
 test("a slow earlier draw does not overwrite the newer price/limit or re-arm the burn", async () => {
@@ -76,4 +80,61 @@ test("a single draw still renders and a later refresh replaces it", async () => 
   assert.match(h.els["fb-price"].textContent, /333/);
   assert.equal(h.els["fb-go"].hidden, false);
   assert.equal(h.els["fb-go"].disabled, false);
+});
+
+test("a failed newest draw disarms the burn instead of leaving the stale price armed", async () => {
+  const h = load();
+  await tick();                                        // price 111, burn armed
+  assert.equal(h.els["fb-go"].hidden, false);
+  h.holdNext();
+  h.intervals.find((i) => i.ms === 30000).fn();        // older refresh held
+  await tick();
+  h.failNext();
+  h.listeners["flyai-session"]();                      // newest draw fails
+  await tick();
+  assert.match(h.els["fb-msg"].textContent, /draw failed/);
+  assert.equal(h.els["fb-go"].hidden, true);           // not burnable at the stale 111
+  assert.equal(h.els["fb-go"].disabled, true);
+  assert.doesNotMatch(h.els["fb-price"].textContent, /111/);
+  h.release();                                         // stale draw lands, still suppressed
+  await tick();
+  assert.equal(h.els["fb-go"].hidden, true);
+  assert.doesNotMatch(h.els["fb-price"].textContent, /111/);
+});
+
+test("sign-out mid-draw clears the armed burn and the held draw cannot resurrect it", async () => {
+  const h = load();
+  await tick();
+  assert.equal(h.els["fb-go"].hidden, false);
+  h.holdNext();
+  h.intervals.find((i) => i.ms === 30000).fn();        // draw held in flight
+  await tick();
+  h.setSession(null);
+  h.listeners["flyai-session"]();                      // sign-out
+  await tick();
+  assert.equal(h.els["fb-trip"].hidden, true);
+  assert.equal(h.els["fb-go"].hidden, true);
+  assert.equal(h.els["fb-go"].disabled, true);
+  assert.doesNotMatch(h.els["fb-price"].textContent, /111/);
+  h.release();                                         // pre-sign-out draw lands last
+  await tick();
+  assert.equal(h.els["fb-go"].hidden, true);
+  assert.doesNotMatch(h.els["fb-price"].textContent, /111/);
+});
+
+test("a stale draw rejecting after a newer success does not overwrite it with an error", async () => {
+  const h = load();
+  await tick();
+  h.holdNext();
+  h.intervals.find((i) => i.ms === 30000).fn();        // older refresh held
+  await tick();
+  h.setNext(view(222, 0));
+  h.listeners["flyai-session"]();                      // newer draw renders 222
+  await tick();
+  assert.match(h.els["fb-price"].textContent, /222/);
+  h.rejectHeld();                                      // stale draw rejects last
+  await tick();
+  assert.match(h.els["fb-price"].textContent, /222/);
+  assert.doesNotMatch(h.els["fb-msg"]?.textContent || "", /held draw failed/);
+  assert.equal(h.els["fb-go"].hidden, false);
 });

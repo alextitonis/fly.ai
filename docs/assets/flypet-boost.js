@@ -27,16 +27,22 @@ async function draw() {
   const seq = ++drawSeq;   // only the newest draw may apply: a slow earlier one must not overwrite view/price/button
   const s = session();
   $("fb-out").hidden = !!s;
-  if (!s) { $("fb-trip").hidden = true; $("fb-none").hidden = true; return; }
+  const disarm = () => { view = null; $("fb-go").hidden = true; $("fb-go").disabled = true;
+    $("fb-price").textContent = ""; $("fb-limit").textContent = ""; };
+  if (!s) { disarm(); $("fb-trip").hidden = true; $("fb-none").hidden = true; return; }
   let fresh;
-  try { fresh = await call("/api/pet/exp"); } catch (err) { if (seq === drawSeq) msg(String(err.message || err), "err"); return; }
+  try { fresh = await call("/api/pet/exp"); } catch (err) {
+    // A failed newest draw must not leave the previous price/token armed
+    // behind the error: the click handler reads view.me.speedup directly.
+    if (seq === drawSeq) { disarm(); msg(String(err.message || err), "err"); }
+    return; }
   if (seq !== drawSeq) return;
   view = fresh;
   const tr = view.me?.trip, sp = view.me?.speedup;
   const out = !!tr && tr.ends_at > Date.now();
   $("fb-none").hidden = out;
   $("fb-trip").hidden = !out;
-  if (!out) return;
+  if (!out) { $("fb-go").hidden = true; $("fb-go").disabled = true; return; }
   const lang = LANGS.indexOf(document.documentElement.lang);
   const place = view.places.find((p) => p.id === tr.place);
   $("fb-where").textContent = t("flypetboost.out", { place: place ? (place.names[lang] || place.names[0]) : tr.place, time: left(tr.ends_at - Date.now()) });
