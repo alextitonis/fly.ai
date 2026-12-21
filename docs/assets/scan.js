@@ -125,7 +125,16 @@ function payBox(req) {
   box.hidden = false;
 }
 
+// a second pay click (either coin) while one payment is still in the wallet or mining must not pay again:
+// the server keeps one job per target, so a second transfer would be lost
+let paying = false;
 async function send(req, token, units) {
+  if (paying) return;
+  paying = true;
+  try { await sendOnce(req, token, units); } finally { paying = false; }
+}
+
+async function sendOnce(req, token, units) {
   const a = await loadAcct();
   const data = "0xa9059cbb" + word(cfg.pay_to) + word(units);
   try {

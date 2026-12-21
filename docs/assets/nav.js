@@ -704,7 +704,7 @@
     if (!chatJs) {
       chatJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flychat.js?v=20261218n", NAV_SRC).href : "/assets/flychat.js?v=20261218n";
+        tag.src = NAV_SRC ? new URL("flychat.js?v=20261221a", NAV_SRC).href : "/assets/flychat.js?v=20261221a";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);
@@ -745,7 +745,7 @@
     if (!badgesJs) {
       badgesJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flybadges.js?v=20261109a", NAV_SRC).href : "/assets/flybadges.js?v=20261109a";
+        tag.src = NAV_SRC ? new URL("flybadges.js?v=20261221a", NAV_SRC).href : "/assets/flybadges.js?v=20261221a";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);

@@ -39,12 +39,17 @@
     buyConfirm: "Burn {flyai} $FLYAI (sent to 0x…dEaD) for {n} chat messages? The messages never expire.",
     buyWallet: "Confirm the burn in your wallet…", buyWaiting: "Waiting for the chain…", buyDone: "+{n} messages",
     needHold: "Put money in this fly's wallet or hold 200k $FLYAI to chat.", cantLoad: "Couldn't load the chat",
-    quickAsk: "{what}? Here's what changes:", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
+    quickAsk: "{what}? Here's what changes:", watchFull: "Your watch list is full ({n} tokens) — remove one first.", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
     deskPending: "Sent to the Fly Desk for its rug checks…",
     q: { earn: "Only lending", letItFly: "Let it fly", safe: "Play safe", stocks: "Stocks", pause: "Pause", resume: "Resume", careful: "More careful", bolder: "Bolder", fastSwing: "Fast swing", grid: "Grid trading", proof: "My proof" },
     cardText: { withdraw: "Withdraw {pct}% on {chain}", move: "Move ${usd} from {from} to {to}", watch: "Always watch this token",
       watchNote: "Your fly trades watched tokens without its rug filters, so the risk is yours. The Fly Desk checks it too and may add it for every fly if it looks good.",
       moneyNote: "This moves money. It goes through the normal withdrawal rules (the profit fee applies).",
+      nftSell: "Sell {name} into its best offer", nftSellNote: "Sold right away at the best offer on OpenSea, whatever it pays.",
+      nftBuy: "Buy it if it costs at most ${usd}",
+      nftBuyNote: "The cheapest listing on OpenSea, paid from the wallet's cash. Your fly holds it and sells it into a good offer.",
+      nftBid: "Bid ${usd} for {hours} h",
+      nftBidNote: "A collection offer on OpenSea. The cash becomes WETH for it; if no one sells by then, it comes back.",
       proof: "Signed day {day} · trades: {n}", proofSig: "Signed with a post-quantum key (ML-DSA-65)",
       proofValid: "Validators: {ok} of {n} said valid", proofInvalid: "Validators: invalid", proofOpen: "Validators: still checking",
       proofAnchor: "Root on Robinhood Chain", proofNoAnchor: "Root on Robinhood Chain: not posted yet",
@@ -396,7 +401,10 @@
       } else if (c.kind === "watch") {
         const now = (await readView(fly).catch(() => null)) || view;   // the latest settings: add to them, not to an old copy
         const base = now.settings || settingsNow();
-        const watch = [...new Set([...((base && base.watch) || []), c.token])].slice(0, WATCH_MAX);
+        const have = (base && base.watch) || [];
+        if (!have.some((x) => String(x).toLowerCase() === String(c.token).toLowerCase()) && have.length >= WATCH_MAX)
+          throw new Error(t("watchFull", { n: WATCH_MAX }));   // full: say so, not a card marked approved for a watch that never happens
+        const watch = [...new Set([...have, c.token])].slice(0, WATCH_MAX);
         await api(walletPath(fly, w, "settings"), { settings: { ...base, watch }, chain: "robinhood" });
         await api(`/api/flychat/${fly}/watch`, { token: c.token, card: m.id }).catch(() => {});
       }
