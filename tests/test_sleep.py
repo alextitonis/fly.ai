@@ -216,6 +216,19 @@ def test_new_expert_starts_from_the_shared_model_as_of_last_night():
     assert r2(yt, s.predict(Xt, "B")) > 0.99
 
 
+def test_sleeper_refuses_rehearsal_and_gate_config_that_cannot_run_a_night():
+    # rehearsal_ratio<0 silently sampled no rehearsal (forgetting by config
+    # typo); NaN/inf ratio and fractional cap/blocks died mid-sleep instead.
+    for kwargs in ({"rehearsal_ratio": -1.0}, {"rehearsal_ratio": float("nan")},
+                   {"rehearsal_ratio": float("inf")}, {"rehearsal_cap": -1},
+                   {"rehearsal_cap": 1.5}, {"blocks": 0}, {"blocks": 2.5},
+                   {"max_size": 0}, {"old_tol": -0.1}, {"old_tol": float("nan")}):
+        with pytest.raises(ValueError):
+            Sleeper(RidgeHeads(1e-2), **kwargs)
+    Sleeper(RidgeHeads(1e-2), rehearsal_ratio=0.0, rehearsal_cap=0,
+            blocks=1, max_size=1, old_tol=0.0)  # boundaries are fine
+
+
 def test_refused_new_expert_starts_as_the_current_shared_model():
     # A context that first appears tonight builds its expert candidate from last
     # night's shared model (see the test above). If the gate refuses that
