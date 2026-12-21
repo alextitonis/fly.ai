@@ -112,7 +112,16 @@ class Memory:
     context), plus a held-out share per context that is only ever used to check for forgetting."""
 
     def __init__(self, cap: int = 20_000, hold_out: float = 0.1, seed: int = 0):
-        self.cap, self.hold_out = cap, hold_out
+        try:
+            cap_int = int(cap)
+        except (TypeError, ValueError, OverflowError):
+            cap_int = 0
+        if isinstance(cap, bool) or cap_int != cap or cap_int < 1:
+            # cap=2.5 stored 3 rows (len(mX) < 2.5), cap=nan stored none
+            # (every comparison is False) and cap=inf never capped at all:
+            # none of them is the per-context limit the caller asked for.
+            raise ValueError(f"cap must be a positive whole number, got {cap!r}")
+        self.cap, self.hold_out = cap_int, hold_out
         self.rng = np.random.default_rng(seed)
         self.train: dict = {}      # context -> [X, y, seen]
         self.held: dict = {}
