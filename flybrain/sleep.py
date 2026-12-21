@@ -288,7 +288,11 @@ class Sleeper:
         cur = self.chains.get(key)
         if cur is None and key != "all":
             cur = shared                                 # a new expert starts from last night's shared model
-        n_val = int(len(X) * self.val_share) if cur is not None else 0
+        # int() truncation would give a small night (3 rows at val_share
+        # 0.25) no held-out rows at all: the candidate then trains on every
+        # row and the tonight gate below never runs. Hold out at least one
+        # row whenever a train row remains.
+        n_val = min(len(X) - 1, max(1, int(len(X) * self.val_share))) if cur is not None and len(X) >= 2 else 0
         Xt, yt, Xv, yv = X[:len(X) - n_val], y[:len(y) - n_val], X[len(X) - n_val:], y[len(y) - n_val:]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
