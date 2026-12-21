@@ -266,3 +266,26 @@ def test_experts_context_named_all_does_not_overwrite_shared_chain_report():
     assert ("expert", "all") in rep["chains"]
     assert rep["chains"][("expert", "all")]["mode"] == "consolidate"
     assert rep["chains"][("expert", "all")]["accepted"] is True
+
+
+
+def test_a_small_night_still_holds_out_a_row_for_the_gate():
+    # int(3 * 0.25) == 0: a three-row night used to train on every row
+    # and skip the tonight held-out gate entirely, however bad the
+    # candidate was on those rows. One row must be held out whenever a
+    # train row remains.
+    s = Sleeper(RidgeHeads(1e-2), prune_every=100)
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 2))
+    s.wake(X, X[:, 0] * 2.0, "A")
+    s.sleep()
+    # Tonight: two rows from a flipped regime, then one row from the
+    # old regime. The old-regime row is the newest, so it is the
+    # held-out row: the candidate, pulled toward the flipped rows,
+    # predicts it worse than the current model and must be refused.
+    Xt = np.array([[1.0, 0.0], [-1.0, 0.0], [1.0, 0.0]])
+    yt = np.array([10.0, -10.0, 2.0])
+    s.wake(Xt, yt, "A")
+    rep = s.sleep()
+    assert rep["chains"]["all"]["accepted"] is False
+    assert "recent" in rep["chains"]["all"]
