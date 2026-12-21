@@ -32,6 +32,7 @@
       return isFinite(p) && p > 0 ? p : null;
     }).catch(() => null);
     price = { at: Date.now(), value };
+    value.then((v) => { if (v == null && price && price.value === value) price = null; });   // a failed read is not cached: the next call retries
     return value;
   }
 
@@ -40,7 +41,7 @@
     const r = await fetch(RPC, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1,
       method: "eth_call", params: [{ to: STAKING, data: STAKED_OF + wallet.slice(2).toLowerCase().padStart(64, "0") }, "latest"] }) });
     const b = await r.json();
-    if (b.error || !b.result || b.result === "0x") return 0n;
+    if (b.error || !b.result || b.result === "0x") return null;   // unreadable is not a zero stake
     return BigInt(b.result.slice(0, 66));
   }
 
@@ -48,8 +49,14 @@
     if (!wallet) return Promise.resolve({ wei: 0n, usd: null });
     const key = wallet.toLowerCase(), hit = cache.get(key);
     if (hit && Date.now() - hit.at < 60_000) return hit.value;
-    const value = Promise.all([stakedOf(wallet).catch(() => 0n), flyaiUsd()]).then(([wei, p]) =>
-      ({ wei, usd: p == null ? null : (Number(wei / WEI) + Number(wei % WEI) / 1e18) * p }));
+    const value = Promise.all([stakedOf(wallet).catch(() => null), flyaiUsd()]).then(([wei, p]) => {
+      if (wei == null || (wei > 0n && p == null)) {   // a failed read is not cached: the next call retries
+        const hit = cache.get(key);
+        if (hit && hit.value === value) cache.delete(key);
+      }
+      if (wei == null) return { wei: 0n, usd: null };
+      return { wei, usd: p == null ? null : (Number(wei / WEI) + Number(wei % WEI) / 1e18) * p };
+    });
     cache.set(key, { at: Date.now(), value });
     return value;
   };
