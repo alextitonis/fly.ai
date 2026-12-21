@@ -106,7 +106,11 @@ class FeatureDetectors:
             angle, growth = angle_and_growth("opp", dx, size)
             drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
-            drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
+            # A non-finite threat is an unknown attack, not a NaN drive:
+            # clip(NaN) is NaN, which poisoned `last` with NaN even though
+            # the NaN amount itself was filtered out of the return value.
+            known_threat = threat if np.isfinite(threat) else 0.0
+            drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(known_threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
             s = "L" if dx < 0 else "R"
             _, growth = angle_and_growth(key, dx, size)
