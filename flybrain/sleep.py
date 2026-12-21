@@ -224,15 +224,18 @@ class Sleeper:
         # fractional rehearsal_cap/blocks died inside the sampler/bootstrap.
         for name in ("rehearsal_ratio", "old_tol"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float, np.floating)) \
+            if isinstance(value, (bool, np.bool_)) \
+                    or not isinstance(value, (int, float, np.integer, np.floating)) \
                     or not np.isfinite(value) or value < 0:
                 raise ValueError(f"{name} must be a finite number >= 0, not {value!r}")
         for name, low in (("rehearsal_cap", 0), ("blocks", 1)):
             value = getattr(self, name)
-            if not isinstance(value, int) or isinstance(value, bool) or value < low:
+            if not isinstance(value, (int, np.integer)) \
+                    or isinstance(value, (bool, np.bool_)) or value < low:
                 raise ValueError(f"{name} must be an integer >= {low}, not {value!r}")
-        if self.max_size is not None and (not isinstance(self.max_size, int)
-                                          or isinstance(self.max_size, bool) or self.max_size < 1):
+        if self.max_size is not None and (not isinstance(self.max_size, (int, np.integer))
+                                          or isinstance(self.max_size, (bool, np.bool_))
+                                          or self.max_size < 1):
             raise ValueError(f"max_size must be None or a positive integer, not {self.max_size!r}")
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
