@@ -97,8 +97,13 @@ function renderList(reports) {
   $("list").replaceChildren(...out);
 }
 
+let sending = false;
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (sending) return;   // a second submit before the POST lands would post the same report twice
+  sending = true;
+  const btn = $("form").querySelector("button[type=submit]");
+  if (btn) btn.disabled = true;
   const msg = $("formmsg");
   msg.className = "msg"; msg.textContent = "Sending…";
   try {
@@ -107,9 +112,15 @@ $("form").addEventListener("submit", async (e) => {
     msg.textContent = "Sent. Thanks!";
     await load();
   } catch (err) { msg.className = "msg err"; msg.textContent = err.message; }
+  finally { sending = false; if (btn) btn.disabled = false; }
 });
+let adding = false;
 $("addform").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (adding) return;   // same double-submit guard as the report form above
+  adding = true;
+  const btn = $("addform").querySelector("button[type=submit]");
+  if (btn) btn.disabled = true;
   const msg = $("addmsg");
   msg.className = "msg"; msg.textContent = "";
   try {
@@ -118,6 +129,7 @@ $("addform").addEventListener("submit", async (e) => {
     msg.textContent = "Saved. They can sign in on this page now.";
     await load();
   } catch (err) { msg.className = "msg err"; msg.textContent = err.message; }
+  finally { adding = false; if (btn) btn.disabled = false; }
 });
 $("days").addEventListener("change", () => load().catch((e) => alert(e.message)));
 $("who").addEventListener("change", () => load().catch((e) => alert(e.message)));
