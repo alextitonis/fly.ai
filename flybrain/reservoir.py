@@ -306,6 +306,11 @@ class Readout:
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
         the raw ridge output, or the logistic probability, in the same shape."""
+        # A column sample (n_features, 1) -- as labels arrive in a column -- is one
+        # sample, not a batch: left as 2-D it broadcasts against mu into an
+        # (n_features, n_features) matrix and returns n_features wrong numbers.
+        if x.ndim == 2 and x.shape[1] == 1 and x.shape[0] == len(self.basis[0]) and len(self.basis[0]) != 1:
+            x = x[:, 0]
         single = x.ndim == 1
         z = project(self.basis, x[None] if single else x)
         raw = z @ self.w.T + self.b if self.w.ndim > 1 else z @ self.w + self.b
