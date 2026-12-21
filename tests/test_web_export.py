@@ -169,3 +169,23 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
+
+
+def test_meta_bin_gzip_header_carries_no_timestamp(tmp_path):
+    # The weights stream is written with mtime=0 so an export is
+    # reproducible byte for byte; meta.bin used gzip.open, which stamps
+    # the current time into the header, so two exports of the same brain
+    # differed in meta.bin alone.
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        ([0.5], ([0], [1])),
+        shape=(2, 2),
+        dtype=np.float32,
+    )
+    _write_custom_brain(src_dir, W)
+    out_dir = tmp_path / "web"
+    export_web(out_dir, data=src_dir)
+    header = (out_dir / "meta.bin").read_bytes()[:10]
+    assert header[:3] == b"\x1f\x8b\x08"
+    assert header[4:8] == b"\x00\x00\x00\x00"  # MTIME field

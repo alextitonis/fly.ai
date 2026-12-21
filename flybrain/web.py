@@ -116,7 +116,10 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
         "types": types.tolist(), "superclasses": classes.tolist(), "sensory_input": sensory_input,
         "params": {k: getattr(FlyBrain, k) for k in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp")},
     }).encode()
-    with gzip.open(out / "meta.bin", "wb", compresslevel=9) as f:
+    # mtime=0, like the weights stream above: gzip.open would stamp the
+    # current time into the header, so two exports of the same brain would
+    # differ byte for byte in meta.bin alone.
+    with gzip.GzipFile(filename=out / "meta.bin", mode="wb", compresslevel=9, mtime=0) as f:
         f.write(b"FLYM" + struct.pack("<III", VERSION, n, len(header)) + header)
         f.write(type_idx.astype(np.uint16).tobytes())
         f.write(class_idx.astype(np.uint8).tobytes())
