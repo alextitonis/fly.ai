@@ -64,4 +64,6 @@ class Encoder:
 
     def stimulate(self, seat: int, strength: float):
         """(neuron indices, amount) pair for `FlyBrain.step(inject=...)`."""
+        if isinstance(seat, bool) or not isinstance(seat, (int, np.integer)) or not 0 <= seat < len(self.idx):
+            raise ValueError(f"seat must be a candidate seat in 0..{len(self.idx) - 1}, not {seat!r}")
         return self.idx[seat], strength
