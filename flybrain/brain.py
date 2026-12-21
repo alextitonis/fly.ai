@@ -123,6 +123,13 @@ class FlyBrain:
         edges; on the CPU path that is the slower choice, and the GPU path already computes this
         way. Off by default, so existing runs are unchanged. It applies to the CPU path: a CUDA
         device already multiplies row by row, so the flag changes nothing there."""
+        # bool("false") is True: a string flag (from a config/env value) would
+        # keep the sensory synapses sensory_input=False removes, and switch
+        # deterministic summation on, the opposite of what was asked.
+        for _name, _flag in (("sensory_input", sensory_input), ("deterministic", deterministic)):
+            if not isinstance(_flag, (bool, np.bool_)):
+                raise TypeError(f"{_name} must be a bool, not {_flag!r}")
+        sensory_input, deterministic = bool(sensory_input), bool(deterministic)
         device = device or os.environ.get("FLY_DEVICE", "cpu")
         if device == "auto":
             device = "cuda" if cuda_available() else "cpu"
