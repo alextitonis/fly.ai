@@ -300,3 +300,10 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_refuses_a_string_of_seeds():
+    # "12" used to run seeds 1 and 2, one per character (as blank_rates
+    # already refuses). Refused before the brain is touched.
+    with pytest.raises(TypeError, match="not a string"):
+        paired_runs(object(), [], [], seeds="12", steps=9)
