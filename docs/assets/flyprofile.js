@@ -168,7 +168,9 @@
     document.head.append(css);
   }
 
-  /** A modal: Escape, the backdrop and Close shut it. */
+  /** A modal: Escape, the backdrop and Close shut it. Modals stack (the "?" help opens over the
+   * profile card), so Escape shuts only the top one. */
+  const modalStack = [];
   function modal(...kids) { return modalWith(null, ...kids); }
   function modalWith(onClose, ...kids) {
     style();
@@ -178,8 +180,16 @@
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-modal", "true");
     const back = el("div", { className: "flyprof-back" }, pop);
-    const close = () => { back.remove(); document.removeEventListener("keydown", esc); if (onClose) onClose(); };
-    const esc = (e) => { if (e.key === "Escape") close(); };
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      const i = modalStack.indexOf(back);
+      if (i >= 0) modalStack.splice(i, 1);
+      back.remove(); document.removeEventListener("keydown", esc); if (onClose) onClose();
+    };
+    const esc = (e) => { if (e.key === "Escape" && modalStack[modalStack.length - 1] === back) close(); };
+    modalStack.push(back);
     document.addEventListener("keydown", esc);
     back.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === back) close(); });
     shut.addEventListener("click", close);
