@@ -300,3 +300,11 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_sign_flip_refuses_complex_deltas():
+    # A complex ndarray cast to float only warns and drops the imaginary
+    # part, so [1+10j, 2+10j, 3+10j] was tested as [1, 2, 3] (p = 0.25).
+    with pytest.raises(ValueError, match="deltas must be real"):
+        sign_flip(np.array([1 + 10j, 2 + 10j, 3 + 10j]))
+    assert sign_flip([1.0, 2.0, 3.0]).p == 0.25
