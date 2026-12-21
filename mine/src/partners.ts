@@ -20,6 +20,7 @@ import { multicall } from "./multicall.ts";
 import { rpc } from "./orders.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
+import { randomInt } from "node:crypto";
 
 export interface PartnersDeps {
   pg: Pg;
@@ -71,6 +72,8 @@ export type Partner = {
   /** the fly chat (2026-11-13): its NFTs' chat id is id_base + our id, the desk's partnerflies.BASES (null: no chat);
    *  persona: one line of the NFT's own voice for the model */
   chat: { id_base: number | null; persona: string };
+  /** merges (2026-12-21): two of a holder's NFTs, one burned at random, the other a generation up (mergeStart) */
+  merge: { on: boolean };
   pool: { on: boolean; mode: string; asset: string; paper_usd: number; brains: number; rule: string; fee_bps: number;
           house_pct: number; house_dip_pct: number; launch_pct: number; epoch_days: number };
 };
@@ -129,9 +132,22 @@ export function parsePartner(row: { id: string; name: string; on: boolean; confi
     fee_bps: fee, partner_fee_to: feeTo ? checksumAddress(String(feeTo)) : null, partner_share: share, hold_flyai: hold,
     house_token: htAddress ? { address: checksumAddress(String(htAddress)), symbol: String((typeof ht === "object" && ht?.symbol) || "TOKEN") } : null,
     wallets: { on: (c.wallets?.on ?? true) !== false },
-    chat: { id_base: base, persona: String(c.chat?.persona ?? "").replace(/\s+/g, " ").trim().slice(0, 300) }, pool,
+    chat: { id_base: base, persona: String(c.chat?.persona ?? "").replace(/\s+/g, " ").trim().slice(0, 300) },
+    merge: { on: (c.merge?.on ?? MERGE_DEFAULT.includes(id)) === true }, pool,
   };
 }
+
+/** The partners whose holders can merge unless their row says merge.on false (2026-12-21). Bullas + Booga Bullas (one
+ *  row) are built but OFF until their row gets merge.on true (the user: "for boolas and boogabullas ... disable it, with a
+ *  flag we will enable later, only enjoyoors for now"). */
+export const MERGE_DEFAULT = ["enjoyoors"];
+
+/** What a generation is worth (flytrade/desk/generations.py, the same table the Trader Flies' merges use and what's
+ *  actually paid): the Partners pot share x1 / x2.2 / x3.3 / x4.4, the wallet's profit fee 2 points lower a generation. */
+export const PERK_CAP = 3;
+const capGen = (g: number) => Math.min(PERK_CAP, Math.max(0, Math.floor(g)));
+export const payoutMult = (g: number) => (capGen(g) === 0 ? 1 : Math.round((capGen(g) + 1) * 1.1 * 10) / 10);
+export const genFeeBps = (base: number, g: number) => Math.max(0, base - 200 * capGen(g));
 
 /** A partner NFT's chat id = its desk id (flytrade/desk/partnerflies.py BASES), far above any Trader Fly id. */
 export const CHAT_SPAN = 1_000_000_000;
@@ -368,6 +384,7 @@ export function createPartners(d: PartnersDeps) {
                       offset: e.offset, image: e.image ?? null, url: e.url ?? null, x: e.x ?? null })) },
       fee_bps: p.fee_bps, hold_flyai: p.hold_flyai, house_token: p.house_token, wallets: { on: p.wallets.on },
       chat: { id_base: p.chat.id_base },                // the fly chat: an NFT's chat id is id_base + our id
+      merge: { on: mergeOn(p), burn_to: DEAD },
       pool: { on: p.pool.on, mode: p.pool.mode, asset: p.pool.asset, fee_bps: p.pool.fee_bps, epoch_days: p.pool.epoch_days },
     };
   }
@@ -401,11 +418,13 @@ export function createPartners(d: PartnersDeps) {
     ]);
     const needsGas = gasWei != null && gasWei < NEEDS_GAS_WEI;
     const holder = ledger?.holder ?? null;
+    const gen = (await gensOf(p, [n]))[n]?.generation ?? 0;
     const holdOk = p.hold_flyai <= 0 ? true : flyai == null ? null : flyai >= p.hold_flyai;
     return {
       // the Fly Wallets' fly view (src/vaults.ts flyView): the site's wallet panel reads these
       fly: n, owner, wallet, chain: p.book, ledger, stats, settings, pass: null, away: [], elysium, perps, zero,
       partner: p.id, token: n, setup: setup ?? null,
+      generation: gen, perks: { payout_mult: payoutMult(gen), fee_bps: genFeeBps(p.fee_bps, gen) },
       hold: { flyai, needed: p.hold_flyai, ok: holdOk },
       gas: wallet ? { eth: gasWei == null ? null : Number(gasWei) / 1e18, needs_gas: needsGas, suggested_eth: SUGGESTED_GAS_ETH } : null,
       status: !owner ? "no_owner" : !wallet ? "no_wallet" : ledger?.closing ? "closing" : !holder ? "not_funded"
@@ -424,14 +443,17 @@ export function createPartners(d: PartnersDeps) {
       ? await pg.all<{ id: string; address: string }>("select id, address from mine.vault_wallets where id = any(?::text[])",
         `{${owned.tokens.map((t) => `${p.book}:${t}`).join(",")}}`)
       : [];
-    const funded = await pg.all<{ wallet: string; principal_usd: number; closing: boolean }>(
-      "select wallet, principal_usd, closing from mine.vault_ledger where chain = ? and lower(holder) = lower(?)", p.book, address);
+    const [funded, gens, merges] = await Promise.all([pg.all<{ wallet: string; principal_usd: number; closing: boolean }>(
+      "select wallet, principal_usd, closing from mine.vault_ledger where chain = ? and lower(holder) = lower(?)", p.book, address),
+      gensOf(p, owned.tokens), mergeOn(p) ? mergesOf(p, address) : Promise.resolve([])]);
     return {
       address, partner: p.id, flyai,
       hold: { needed: p.hold_flyai, ok: p.hold_flyai <= 0 ? true : flyai == null ? null : flyai >= p.hold_flyai },
       tokens: owned.tokens, tokens_checked_at: owned.at ? owned.at / 1000 : null,
       wallets: rows.map((r) => ({ token: Number(r.id.slice(r.id.lastIndexOf(":") + 1)), wallet: r.address })),
       holding_money_in: funded, pool: poolPart(pool),
+      // merges (2026-12-21): each owned NFT's generation (Gen 0 left out) and this holder's merges of the last week
+      gens: Object.fromEntries(Object.entries(gens).map(([k, g]) => [k, g.generation])), merges,
     };
   }
 
@@ -602,6 +624,140 @@ export function createPartners(d: PartnersDeps) {
     const r = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
       values (?, ?, ?, ?, ?::text::jsonb) returning id`, wallet, p.book, kind, me, JSON.stringify(params));
     return { token: n, wallet, id: r!.id, status: "new" };
+  }
+
+  // ---- merges (2026-12-21, the user: "the burning mechanism for flies ... do the same for Bullas and Enjoyoors, it'll
+  // burn 1 randomly (sending to the 0 address as there is no actual burn function) and keep 1 ... same rates with flies").
+  // The holder names two NFTs of one collection; one of them is picked at random to burn, and the pick never changes for
+  // that pair (asking again can't re-roll it). The holder sends it to the burn address on its own chain (0x...dEaD: most
+  // ERC-721s refuse a transfer to the zero address; a contract that allows it counts too, ownerOf then fails), and once
+  // ownerOf shows it gone the kept one is one generation past the older of the two, as FlyBreeder does for flies.
+  // Its wallet keeps going; the burned one's wallet pays its holder out like a sold NFT's (flytrade/vaults/partner.py).
+  // mine.partner_gens is what the pot's share and the wallet fee read (flytrade/vaults/allpool.py, partner.py).
+  const MERGE_DAYS = Number(d.env.PARTNER_MERGE_DAYS ?? "7");        // a merge whose burn never came is dropped after
+  type MergeRow = { id: number; partner: string; keep_id: number; burn_id: number; holder: string; status: string;
+                    generation: number | null; created_at: string; done_at: string | null };
+  const deskIdOf = (p: Partner, n: number) => CHAT_BASES[p.id] + n;
+  function mergeOn(p: Partner): boolean {
+    return p.merge.on && CHAT_BASES[p.id] != null && !successorOf(p);   // (a migrated collection's dead tokens are alive)
+  }
+  async function gensOf(p: Partner, ids: number[]): Promise<Record<number, { generation: number; merges: number }>> {
+    if (!ids.length || CHAT_BASES[p.id] == null) return {};
+    const rows = await pg.all<{ token: number; generation: number; merges: number }>(
+      "select token, generation, merges from mine.partner_gens where partner = ? and token = any(?::bigint[])", p.id, `{${ids.join(",")}}`);
+    return Object.fromEntries(rows.filter((r) => r.generation > 0).map((r) => [Number(r.token), { generation: r.generation, merges: r.merges }]));
+  }
+  function mergeView(p: Partner, r: MergeRow) {
+    const at = locate(p, Number(r.burn_id));
+    return { id: Number(r.id), partner: p.id, keep: Number(r.keep_id), burn: Number(r.burn_id), holder: r.holder, status: r.status,
+             generation: r.generation, created_at: r.created_at, done_at: r.done_at,
+             // what the holder's wallet sends: transferFrom(holder, burn_to, burn_token) on burn_contract, chain chain_id
+             chain_id: p.collection.chain_id, burn_contract: at?.part.contract ?? null, burn_token: at?.token ?? null, burn_to: DEAD };
+  }
+  async function mergesOf(p: Partner, holder: string) {
+    const rows = await pg.all<MergeRow>(`select * from mine.partner_merges where partner = ? and holder = ?
+      and (status = 'pending' or created_at > now() - interval '7 days') order by id desc limit 20`, p.id, holder.toLowerCase());
+    return rows.map((r) => mergeView(p, r));
+  }
+  const burned = (o: string | null) => !o || o.toLowerCase() === DEAD;
+  async function mergeStart(req: IncomingMessage, p: Partner, body: any) {
+    if (!mergeOn(p)) throw new HttpError(503, `${p.name} merges aren't open`);
+    const me = (await d.sessionWallet(req)).toLowerCase();
+    const a = tokenOf(p, String(body?.a ?? "")), b = tokenOf(p, String(body?.b ?? ""));
+    if (a === b) throw new HttpError(400, "pick two different NFTs");
+    const la = locate(p, a)!, lb = locate(p, b)!;
+    if (la.part.contract !== lb.part.contract) throw new HttpError(400, `both have to be ${la.part.name}`);
+    const [oa, ob] = await Promise.all([ownerOf(p, a, true), ownerOf(p, b, true)]);
+    if (oa?.toLowerCase() !== me || ob?.toLowerCase() !== me) throw new HttpError(403, "both NFTs have to be in your wallet");
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const row = await pg.tx(async (q) => {
+      const open = await q.all<MergeRow>(`select * from mine.partner_merges where partner = ? and status = 'pending'
+        and (keep_id = any(?::bigint[]) or burn_id = any(?::bigint[]))`, p.id, `{${lo},${hi}}`, `{${lo},${hi}}`);
+      const same = open.find((r) => Math.min(Number(r.keep_id), Number(r.burn_id)) === lo && Math.max(Number(r.keep_id), Number(r.burn_id)) === hi);
+      if (same) {
+        if (same.holder !== me) await q.run("update mine.partner_merges set holder = ? where id = ?", me, same.id);
+        return { ...same, holder: me };
+      }
+      if (open.length) {
+        const busy = [lo, hi].find((n) => open.some((r) => Number(r.keep_id) === n || Number(r.burn_id) === n))!;
+        throw new HttpError(409, `${p.name} #${locate(p, busy)?.token ?? busy} is in another merge: finish that one first`);
+      }
+      // the pair's first pick stands for good: asking again (after it expired) can't re-roll which one burns
+      const before = await q.one<{ keep_id: number; burn_id: number }>(`select keep_id, burn_id from mine.partner_merges
+        where partner = ? and least(keep_id, burn_id) = ? and greatest(keep_id, burn_id) = ? order by id limit 1`, p.id, lo, hi);
+      const heads = randomInt(2) === 1;
+      const keep = before ? Number(before.keep_id) : heads ? a : b, burn = before ? Number(before.burn_id) : heads ? b : a;
+      return (await q.one<MergeRow>(`insert into mine.partner_merges (partner, keep_id, burn_id, holder) values (?, ?, ?, ?)
+        returning *`, p.id, keep, burn, me))!;
+    }, `pmerge:${p.id}:${lo}`, `pmerge:${p.id}:${hi}`);
+    return mergeView(p, row);
+  }
+  /** Look at a pending merge on chain: its burned NFT gone -> done (the kept one a generation up); the kept one gone
+   *  instead -> void (nothing changes); neither after MERGE_DAYS -> expired. */
+  async function mergeCheck(p: Partner, r: MergeRow): Promise<MergeRow> {
+    if (r.status !== "pending") return r;
+    const keep = Number(r.keep_id), burn = Number(r.burn_id);
+    const [ok, ob] = await Promise.all([ownerOf(p, keep, true), ownerOf(p, burn, true)]);
+    if (burned(ok)) {
+      return (await pg.one<MergeRow>(`update mine.partner_merges set status = 'void', done_at = now() where id = ? and status = 'pending'
+        returning *`, r.id)) ?? r;
+    }
+    if (!burned(ob)) {
+      if (Date.now() - new Date(r.created_at).getTime() < MERGE_DAYS * 86_400_000) return r;
+      return (await pg.one<MergeRow>(`update mine.partner_merges set status = 'expired', done_at = now() where id = ? and status = 'pending'
+        returning *`, r.id)) ?? r;
+    }
+    return pg.tx(async (q) => {
+      const cur = await q.one<MergeRow>("select * from mine.partner_merges where id = ? for update", r.id);
+      if (!cur || cur.status !== "pending") return cur ?? r;
+      const g = await q.all<{ token: number; generation: number; merges: number }>(
+        "select token, generation, merges from mine.partner_gens where partner = ? and token = any(?::bigint[])", p.id, `{${keep},${burn}}`);
+      const gk = g.find((x) => Number(x.token) === keep), gb = g.find((x) => Number(x.token) === burn);
+      const gen = Math.max(gk?.generation ?? 0, gb?.generation ?? 0) + 1;
+      await q.run(`insert into mine.partner_gens (desk_id, partner, token, generation, merges, updated_at) values (?, ?, ?, ?, ?, now())
+        on conflict (desk_id) do update set generation = excluded.generation, merges = excluded.merges, updated_at = now()`,
+        deskIdOf(p, keep), p.id, keep, gen, (gk?.merges ?? 0) + 1);
+      return (await q.one<MergeRow>(`update mine.partner_merges set status = 'done', generation = ?, done_at = now() where id = ?
+        returning *`, gen, r.id))!;
+    }, `pmerge:${p.id}:${Math.min(keep, burn)}`, `pmerge:${p.id}:${Math.max(keep, burn)}`);
+  }
+  async function mergeCheckOne(p: Partner, id: number) {
+    const r = await pg.one<MergeRow>("select * from mine.partner_merges where id = ? and partner = ?", id, p.id);
+    if (!r) throw new HttpError(404, "no such merge");
+    return mergeView(p, await mergeCheck(p, r));
+  }
+  /** The holder drops a merge they won't burn for (its NFTs free for another; the pair's pick stays the same). */
+  async function mergeCancel(req: IncomingMessage, p: Partner, id: number) {
+    const me = (await d.sessionWallet(req)).toLowerCase();
+    const r = await pg.one<MergeRow>("select * from mine.partner_merges where id = ? and partner = ?", id, p.id);
+    if (!r) throw new HttpError(404, "no such merge");
+    if (r.holder !== me) throw new HttpError(403, "only the holder who asked can drop it");
+    const seen = await mergeCheck(p, r);                // a burn already made counts
+    if (seen.status !== "pending") return mergeView(p, seen);
+    return mergeView(p, (await pg.one<MergeRow>(`update mine.partner_merges set status = 'expired', done_at = now() where id = ?
+      and status = 'pending' returning *`, id)) ?? seen);
+  }
+  /** The watcher: every pending merge looked at once a minute (the site also asks right after the burn's receipt). */
+  let ticking = false;
+  async function mergeTick() {
+    if (ticking) return;
+    ticking = true;
+    try {
+      const rows = await pg.all<MergeRow>("select * from mine.partner_merges where status = 'pending' order by id limit 200");
+      const all = await partners();
+      for (const r of rows) {
+        const p = all.get(r.partner);
+        if (!p) continue;
+        try { await mergeCheck(p, r); } catch (err) { console.error(`partner merge ${r.id}: ${(err as Error)?.message ?? err}`); }
+      }
+    } catch (err) {
+      console.error(`partner merges: ${(err as Error)?.message ?? err}`);
+    } finally {
+      ticking = false;
+    }
+  }
+  function start() {
+    setInterval(() => void mergeTick(), Number(d.env.PARTNER_MERGE_TICK_SEC ?? "60") * 1000).unref();
   }
 
   // ---- admin: add or change a partner (no deploy: both processes re-read the table) ------------------------------
@@ -846,6 +1002,13 @@ export function createPartners(d: PartnersDeps) {
             .filter((n) => locate(pa, n)).slice(0, 60);
           return d.send(res, 200, { art: await artOf(pa, ids) }), true;
         }
+        if ((r = /^\/merges\/(0x[0-9a-fA-F]{40})$/.exec(rest))) return d.send(res, 200, { merges: await mergesOf(pa, addressOf(r[1])) }), true;
+        if (rest === "/gens") {                       // ?ids=1,2,3 -> {gens: {id: generation}} (Gen 0 left out)
+          const ids = [...new Set((url.searchParams.get("ids") ?? "").split(",").filter((x) => /^\d{1,7}$/.test(x)).map(Number))]
+            .filter((n) => locate(pa, n)).slice(0, 200);
+          const g = await gensOf(pa, ids);
+          return d.send(res, 200, { gens: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.generation])) }), true;
+        }
         if (rest === "/leaderboard") return d.send(res, 200, (await publicOf(`leaderboard:${pa.book}`)) ?? { all: [], d7: [], h24: [] }), true;
         if (rest === "/pool") {
           return d.send(res, 200, (await publicOf(`${pa.book}:pool`)) ?? { partner: pa.id, mode: pa.pool.mode, asset: pa.pool.asset,
@@ -862,6 +1025,14 @@ export function createPartners(d: PartnersDeps) {
     if (req.method === "POST") {
       if (p === "/api/partners-pool/feed") return d.send(res, 200, await setFeed(req, await d.readJson(req))), true;
       if ((m = /^\/api\/admin\/partners\/([^/]+)$/.exec(p))) { d.adminOnly(req); return d.send(res, 200, await adminSave(m[1], await d.readJson(req))), true; }
+      if ((m = /^\/api\/partners\/([a-z][a-z0-9]{1,19})\/merge$/.exec(p))) {
+        const pa = await partnerOf(m[1]);
+        return d.send(res, 200, await mergeStart(req, pa, await d.readJson(req))), true;
+      }
+      if ((m = /^\/api\/partners\/([a-z][a-z0-9]{1,19})\/merge\/(\d{1,12})\/(check|cancel)$/.exec(p))) {
+        const pa = await partnerOf(m[1]);
+        return d.send(res, 200, m[3] === "check" ? await mergeCheckOne(pa, Number(m[2])) : await mergeCancel(req, pa, Number(m[2]))), true;
+      }
       if ((m = /^\/api\/partners\/([a-z][a-z0-9]{1,19})\/token\/(\d{1,7})\/setup$/.exec(p))) {
         const pa = await partnerOf(m[1]);
         return d.send(res, 200, await setup(req, pa, tokenOf(pa, m[2]))), true;
@@ -900,7 +1071,7 @@ export function createPartners(d: PartnersDeps) {
     return out;
   }
 
-  return { route, partners, followWallet, followCandidates, chatView, chatWho, chatMine,
+  return { route, partners, start, mergeTick, followWallet, followCandidates, chatView, chatWho, chatMine,
            /** a partner's config view (/api/partners/<id>/config), for src/ruyui.ts's alias */
            configOf: async (id: string) => config(await partnerOf(id)) };
 }

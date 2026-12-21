@@ -4696,6 +4696,8 @@ const partners = createPartners({
   // staked + locked $FLYAI count toward a partner NFT's 200k, as for Trader Flies (2026-11-15)
   stakedOf: async (w) => (STAKING.contract ? readStake(STAKING.rpc, STAKING.contract, w, STAKING.locks) : 0n),
 });
+// partner NFT merges (2026-12-21): pending burns looked at on chain once a minute
+if (USER) partners.start();
 // RUYUI's own API for Ruyui's site (src/ruyui.ts): since 2026-11-18 an alias over the partners' (RUYUI is a partner row)
 const ruyui = createRuyui({ pg, adminOnly, HttpError, send, partners });
 // nicknames for the leaderboards (src/profiles.ts): set by the signed-in wallet, read by anyone
