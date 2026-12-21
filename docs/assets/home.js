@@ -2,6 +2,25 @@
  * wallet is asked for there and in the swap only (2026-10-16 brief: "ask for connection only when it unlocks a
  * specific action"): signed out the box explains why and offers Connect; signed in it shows the flies' numbers. The
  * session and nicknames come from nav.js (window.flyNav) when it loaded, else read here. */
+(function () {
+  "use strict";
+
+  // ---- pure core (no DOM, no network; exported for node tests) ----
+  // The "since your last visit" mark belongs to one wallet: it is only read back for that same
+  // wallet, so switching accounts in this browser neither shows a delta computed against the
+  // other wallet's profit nor overwrites that wallet's mark. A mark with no wallet recorded
+  // (written before this) is not trusted either. Returns { delta, mark }: delta null = show
+  // nothing; mark null = leave the stored mark as it is.
+  function sinceLastDelta(last, wallet, profit, now) {
+    const mine = last && wallet && typeof last.wallet === "string" && Number.isFinite(last.at)
+      && last.wallet.toLowerCase() === String(wallet).toLowerCase();
+    const mark = { wallet: String(wallet).toLowerCase(), profit, at: now };
+    if (!mine) return { delta: null, mark };
+    if (now - last.at > 30 * 60_000) return { delta: profit - Number(last.profit || 0), mark };
+    return { delta: null, mark: null };               // inside 30 minutes: a reload doesn't zero it
+  }
+  if (typeof module === "object" && module.exports) { module.exports = { sinceLastDelta }; return; }
+
 const NAV = window.flyNav;
 const KEY = "flyai.compute.session", API = NAV?.MINE_API || "https://flyai-mine.fly.dev";
 const $ = (id) => document.getElementById(id);
@@ -28,13 +47,13 @@ if (s && s.expires_at > Date.now() && s.wallet) {
     const KEY_LAST = "flyai.home.last";
     let last = null;
     try { last = JSON.parse(localStorage.getItem(KEY_LAST) || "null"); } catch {}
-    if (last && Date.now() - last.at > 30 * 60_000) {
-      const d = profit - Number(last.profit || 0);
+    const { delta: d, mark } = sinceLastDelta(last, s.wallet, profit, Date.now());
+    if (d != null) {
       const delta = `${d >= 0 ? "+" : "−"}${usd(Math.abs(d))}`;
       $("hh-back-text").textContent = window.flyI18n?.t?.("index.home.sinceLast", { delta }) || `Your flies since your last visit: ${delta}`;
       $("hh-back").hidden = false;
     } else if (last) $("hh-back").hidden = true;
-    if (!last || Date.now() - last.at > 30 * 60_000) try { localStorage.setItem(KEY_LAST, JSON.stringify({ profit, at: Date.now() })); } catch {}
+    if (mark) try { localStorage.setItem(KEY_LAST, JSON.stringify(mark)); } catch {}
   };
   if (window.flySummary) fill(window.flySummary); else window.addEventListener("fly:summary", (e) => fill(e.detail), { once: true });
   const w = $("welcome");
@@ -114,3 +133,4 @@ async function liveTrade() {
   $("hh-live").hidden = false;
 }
 liveTrade().catch(() => {});
+})();
