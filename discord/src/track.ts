@@ -13,14 +13,16 @@ export type Tally = { level: string; n: number; medianChange: number | null; dea
 let rows: Row[] | null = null;
 const all = async () => rows ??= await lines<Row>(LOG);
 
+const normCa = (ca: string) => (/^0x[0-9a-fA-F]{40}$/.test(ca) ? ca.toLowerCase() : ca);
+
 /** The last time this token was checked (over an hour ago): "last time" on the card. */
 export async function before(ca: string, chain: string, now = Date.now()): Promise<Row | null> {
-  const key = ca.toLowerCase();   // chain too: the same address can be a different token on another chain (#268)
+  const key = normCa(ca);   // chain too: the same address can be a different token on another chain (#268)
   return (await all()).filter((r) => r.ca === key && r.chain === chain && now - r.at > 3_600_000).at(-1) ?? null;
 }
 
 export async function log(r: Omit<Row, "at" | "ca"> & { ca: string }, now = Date.now()): Promise<void> {
-  const list = await all(), ca = r.ca.toLowerCase();
+  const list = await all(), ca = normCa(r.ca);
   if (list.some((x) => x.ca === ca && x.chain === r.chain && x.level === r.level && now - x.at < 7 * DAY)) return;
   const row = { ...r, ca, at: now };
   list.push(row);
@@ -58,7 +60,7 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
       const pairs = (await res.json()) as any[];
       const deepest = new Map<string, number>();
       for (const p of pairs) {
-        const ca = String(p.baseToken?.address ?? "").toLowerCase(), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
+        const ca = normCa(String(p.baseToken?.address ?? "")), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
         const had = out.get(key);
         out.set(key, { liq: (had?.liq ?? 0) + liq, price: liq >= (deepest.get(ca) ?? -1) ? Number(p.priceUsd ?? 0) || null : had?.price ?? null });
         deepest.set(ca, Math.max(liq, deepest.get(ca) ?? -1));
