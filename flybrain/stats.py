@@ -157,6 +157,10 @@ def wilson(k, n, z: float = 1.96) -> tuple:
     """
     if not z > 0:
         raise ValueError(f"z must be positive, not {z}")
+    if any(np.iscomplexobj(x) and np.any(np.asarray(x).imag != 0) for x in (k, n)):
+        # A complex count array cast to float only warns and drops the
+        # imaginary part, silently intervaling its real part.
+        raise ValueError("k and n must be real, not complex")
     k = np.asarray(k, dtype=float)
     n = np.asarray(n, dtype=float)
     if np.any(n < 0) or np.any(k < 0) or np.any(k > n):
@@ -177,6 +181,8 @@ def wilson(k, n, z: float = 1.96) -> tuple:
 
 def settled(first, last, mean, tol: tuple[float, float] = SETTLED_TOL):
     """The #103 settled rule: |last third - first third| <= max(tol[0] Hz, tol[1] * mean)."""
+    if any(np.iscomplexobj(x) and np.any(np.asarray(x).imag != 0) for x in (first, last, mean)):
+        raise ValueError("rates must be real, not complex")
     first, last, mean = (np.asarray(x, dtype=float) for x in (first, last, mean))
     return np.abs(last - first) <= np.maximum(tol[0], tol[1] * mean)
 
