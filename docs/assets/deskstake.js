@@ -111,9 +111,11 @@
           read(FLYAI, data(SEL.balanceOf, wallet)), read(STAKING, SEL.cooldown)]);
         if (!fresh()) return;
         const [pending, unlocksAt] = words(unstaking);
-        s = { staked: words(staked)[0], pending, unlocksAt: Number(unlocksAt), balance: words(balance)[0], cooldown: Number(words(cooldown)[0]) };
-        const p = window.flyaiUsd ? await window.flyaiUsd() : null;   // staked.js: the stake's $ value under it
-        if (!fresh()) return;
+        const next = { staked: words(staked)[0], pending, unlocksAt: Number(unlocksAt), balance: words(balance)[0], cooldown: Number(words(cooldown)[0]) };
+        let p = null;
+        try { p = window.flyaiUsd ? await window.flyaiUsd() : null; } catch { /* no price: stake still renders */ }
+        if (!fresh()) return;   // a newer load owns s now; never assign the stale wallet's state
+        s = next;
         stakedUsd = p == null ? null : whole(s.staked) * p;
       } catch (e) {
         if (fresh() && !s) msg(t("down"), "err");

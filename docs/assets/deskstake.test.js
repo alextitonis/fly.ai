@@ -24,7 +24,8 @@ function load() {
   const els = {};
   const el = (id) => (els[id] ||= { id, textContent: "", innerHTML: "", hidden: false,
     disabled: false, value: "", dataset: {}, addEventListener: () => {} });
-  let wallet = A, holdA = false, releaseA;
+  let wallet = A, holdA = false, releaseA, holdPrice = false, releasePrice, failB = false;
+  const BALANCE = { [A.slice(2)]: 333333n * WEI, [B.slice(2)]: 444444n * WEI };
   const fetchStub = (url, opts) => {
     const data = JSON.parse(opts.body).params[0].data;
     const sel = data.slice(0, 10), arg = data.slice(10, 74).replace(/^0+/, "");
@@ -33,25 +34,32 @@ function load() {
     if (sel === "0x817b1cd2") result = "0x" + word(999999n * WEI);            // totalStaked
     else if (sel === "0xaf500ba3") result = "0x" + word(STAKED[addr] || 0n);  // stakedOf
     else if (sel === "0xcb8d751a") result = "0x" + word(0n) + word(0n);       // unstaking
-    else if (sel === "0x70a08231") result = "0x" + word(333333n * WEI);       // balanceOf
+    else if (sel === "0x70a08231") result = "0x" + word(BALANCE[addr] || 0n); // balanceOf
     else if (sel === "0x787a08a6") result = "0x" + word(604800n);             // cooldown
+    if (failB && addr === B.slice(2)) return Promise.reject(new Error("rpc down"));
     const reply = () => Promise.resolve({ json: () => Promise.resolve({ result }) });
     if (holdA && sel === "0xaf500ba3" && addr === A.slice(2))
       return new Promise((r) => { releaseA = () => r(reply()); });
     return reply();
   };
   const intervals = [];
+  let clickHandler = null;
   const sandbox = {
     console, Intl, Date, setTimeout, clearTimeout,
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
     window: {
       flyI18n: { t: (k, v) => k + (v ? JSON.stringify(v) : ""), lang: "en" },
       flyNav: { session: () => ({ wallet }) },
+      flyaiUsd: () => holdPrice
+        ? new Promise((r) => { holdPrice = false; releasePrice = () => r(2); })
+        : Promise.resolve(2),
+      flyUsd: (v) => "$" + v,
       addEventListener: () => {},
     },
     document: {
       getElementById: el, querySelectorAll: () => [], querySelector: () => null,
-      addEventListener: () => {}, visibilityState: "visible",
+      addEventListener: (type, fn) => { if (type === "click") clickHandler = fn; },
+      visibilityState: "visible",
     },
     fetch: fetchStub,
   };
@@ -61,7 +69,11 @@ function load() {
   return { els, intervals,
     setWallet: (w) => { wallet = w; },
     holdNextA: () => { holdA = true; },
-    releaseA: () => { holdA = false; releaseA(); } };
+    releaseA: () => { holdA = false; releaseA(); },
+    holdNextPrice: () => { holdPrice = true; },
+    releasePrice: () => releasePrice(),
+    setFailB: (v) => { failB = v; },
+    clickMax: () => clickHandler({ target: { closest: (sel) => (sel === "#stk-max" ? {} : null) } }) };
 }
 
 test("a slow refresh for the old wallet does not overwrite the new wallet's stake", async () => {
@@ -91,4 +103,41 @@ test("a single wallet load still renders and a later refresh replaces it", async
   h.intervals.find((i) => i.ms === 2000).fn();
   await tick();
   assert.match(h.els["stk-tiles"].innerHTML, /222,222/);
+});
+
+test("a load parked on the price fetch does not assign the old wallet's state", async () => {
+  const h = load();
+  await tick();                                        // wallet A renders (111,111)
+  const refresh = h.intervals.find((i) => i.ms === 60000).fn;
+  const walletCheck = h.intervals.find((i) => i.ms === 2000).fn;
+  h.holdNextPrice();
+  refresh();                                           // A refresh parks on flyaiUsd()
+  await tick();
+  h.setWallet(B);
+  walletCheck();                                       // B load completes, renders 222,222
+  await tick();
+  assert.match(h.els["stk-tiles"].innerHTML, /222,222/);
+  h.releasePrice();                                    // stale A load resumes last
+  await tick();
+  assert.match(h.els["stk-tiles"].innerHTML, /222,222/);
+  h.clickMax();                                        // amount() max reads s.balance
+  assert.strictEqual(h.els["stk-amt"].value, "444444"); // B's balance, not A's 333333
+});
+
+test("a newer load that fails after a price-parked stale load keeps no stale state", async () => {
+  const h = load();
+  await tick();                                        // wallet A renders
+  const refresh = h.intervals.find((i) => i.ms === 60000).fn;
+  const walletCheck = h.intervals.find((i) => i.ms === 2000).fn;
+  h.holdNextPrice();
+  refresh();                                           // A refresh parks on flyaiUsd()
+  await tick();
+  h.setWallet(B);
+  h.setFailB(true);
+  walletCheck();                                       // B load fails; s was nulled on switch
+  await tick();
+  h.releasePrice();                                    // stale A load resumes
+  await tick();
+  h.clickMax();                                        // no s: max must not fill A's balance
+  assert.strictEqual(h.els["stk-amt"].value, "");
 });
