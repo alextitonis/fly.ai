@@ -146,3 +146,14 @@ test("a same-wallet token refresh still submits the drawn form", async () => {
   assert.equal(h.posts[0].body.name, "Alice");
   assert.equal(h.posts[0].token, "tokA2");             // posted under the fresh token
 });
+
+test("a failed same-wallet re-read keeps the drawn form", async () => {
+  const h = load();
+  await tick();
+  assert.equal(h.formName(), "Alice");
+  h.setSession({ wallet: "0xaaaa", token: "tokA2" });  // token refresh, same wallet
+  h.setFailMe(true);                                    // ...but the re-read fails
+  h.listeners["flyai-session"]();
+  await tick();
+  assert.equal(h.formName(), "Alice");                  // form and edits survive
+});

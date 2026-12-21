@@ -44,6 +44,7 @@ async function people() {
 }
 
 function form(me, owner) {
+  drawnOwner = owner;
   const app = me.application;
   if (me.ambassador) return $("amb-form").replaceChildren(el("p", { class: "amb-msg" }, t("ambassadors.apply.already")));
   const field = (key, input) => el("label", null, t(`ambassadors.apply.${key}`), input);
@@ -80,20 +81,27 @@ function form(me, owner) {
 // exists; the guard keeps a missing node from killing the whole module)
 const signedOut = [...($("amb-form")?.childNodes || [])];
 const ownerOf = (s) => s?.wallet?.toLowerCase() || s?.token || null;
+let drawnOwner = null;   // owner of the form currently on screen
 let signedInSeq = 0;
 async function signedIn() {
   // only the newest session read may draw: a slow /me for the previous wallet
   // landing after a switch (or sign-out) must not overwrite the new state
   const seq = ++signedInSeq;
   const s = session();
-  if (!s) return $("amb-form").replaceChildren(...signedOut);
+  if (!s) { drawnOwner = null; return $("amb-form")?.replaceChildren(...signedOut); }
   try {
     const me = await call("/api/ambassadors/me");
     if (seq === signedInSeq) form(me, ownerOf(s));
   } catch {
     // a failed newest read must not leave the previous wallet's filled
-    // form on screen after a switch - back to the signed-out prompt
-    if (seq === signedInSeq) $("amb-form")?.replaceChildren(...signedOut);
+    // form on screen after a switch - back to the signed-out prompt. But
+    // a transient failure re-reading the SAME wallet (token refresh while
+    // the network blips) keeps the drawn form and the user's edits: the
+    // session is still valid and the next session event re-reads.
+    if (seq === signedInSeq && drawnOwner !== ownerOf(s)) {
+      drawnOwner = null;
+      $("amb-form")?.replaceChildren(...signedOut);
+    }
   }
 }
 
