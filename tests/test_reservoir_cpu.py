@@ -301,3 +301,23 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_complex_activity_and_labels_are_refused_not_truncated():
+    # A complex X flowed through the SVD and the projection's float32 cast
+    # silently discarded imaginary parts; complex Z/y returned complex
+    # ridge weights instead of an error.
+    from flybrain.reservoir import bases_for, fit_logistic, fit_ridge, project
+    X = np.array([[1 + 10j, 2.0], [3.0, 4 + 10j], [5.0, 6.0], [7.0, 8.0]])
+    with pytest.raises(ValueError, match="X must be real"):
+        bases_for(X, [1])
+    basis = bases_for(np.abs(X), [1])[1]
+    with pytest.raises(ValueError, match="X must be real"):
+        project(basis, X)
+    Z, y = np.ones((4, 1)), np.array([0.0, 1.0, 0.0, 1.0])
+    with pytest.raises(ValueError, match="Z must be real"):
+        fit_ridge(Z + 5j, y, 0.1)
+    with pytest.raises(ValueError, match="y must be real"):
+        fit_logistic(Z, y + 5j, 0.1)
+    w, b = fit_ridge(Z, y, 0.1)   # real inputs still fit
+    assert np.isfinite(w).all() and np.isfinite(b)
