@@ -161,3 +161,15 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_bool_options_refuse_a_false_string(make_brain):
+    # bool("false") is True, so sensory_input="false" (a config/env string)
+    # used to keep the sensory synapses it was meant to cut, and
+    # deterministic="false" took the deterministic path.
+    with pytest.raises(TypeError, match="sensory_input must be a bool"):
+        make_brain(sensory_input="false")
+    with pytest.raises(TypeError, match="deterministic must be a bool"):
+        make_brain(deterministic="false")
+    assert make_brain(sensory_input=False).sensory_input is False
+    assert make_brain(deterministic=True).deterministic is True
