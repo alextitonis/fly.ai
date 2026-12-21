@@ -82,6 +82,15 @@ export function signDay({ agentId, day, lines, secretKey }) {
   const d = dayText(day);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("day is YYYY-MM-DD (UTC)");
   for (const l of lines) if (typeof l !== "string" || ![8, 10].includes(l.split("|").length) || /[\r\n]/.test(l) || l.length > 400) throw new Error(`not a trade line (8 or 10 fields, one line, at most 400 characters as the validators require): ${l}`);
+  // The validators also refuse a day whose entry time is unparseable or outside the
+  // log's UTC day (bundlecheck: Date.parse of field 1, then inDay), so a string time
+  // tradeLine passed through verbatim ("t", an offset time landing on another UTC
+  // day) must fail here, before signing, not after submission.
+  const dayStart = Date.parse(`${d}T00:00:00Z`) / 1000;
+  for (const l of lines) {
+    const t = Date.parse(l.split("|")[0] ?? "") / 1000;
+    if (!Number.isFinite(t) || t < dayStart || t >= dayStart + 86_400) throw new Error(`a trade line's time is outside the log's day (the validators refuse it): ${l}`);
+  }
   const root = merkleRoot(lines);
   const message = dayMessage(agentId, d, lines.length, root);
   return { day: d, trades: [...lines], root, message, signature: hex(ml_dsa65.sign(utf8(message), unhex(secretKey))) };

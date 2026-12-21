@@ -16,8 +16,37 @@
 // withdraw and cancel sign with a ONE-TIME key: the signed call is kept in --pending and printed again (never
 // re-signed) until the vault's key moves on. Resend that call; signing a different one with the same key is unsafe.
 // A kept call past its deadline (30 days) can't be mined: --resign-expired signs anew, only if it was never seen.
-import { closeSync, existsSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { CHAIN_ID, RPC, TOKENS, VAULT, Vault, approveTx, depositEthTx, depositTx, finishRecoveryTx, newPhrase, phraseValid, setupTx } from "./vault.js";
+import { randomBytes } from "node:crypto";
+import { dirname, join, resolve } from "node:path";
+
+// Write via an exclusively created temp file in the target's directory, fsync, then rename:
+// the target holds the complete old contents or the complete new ones, never a truncated
+// mix. The temp name is random and opened "wx" (like Python's mkstemp), so a pre-planted
+// symlink at a predictable path is never followed and a stale temp is never reused; only a
+// temp this process created is removed on failure. A symlinked target is replaced itself,
+// not written through. The directory fsync after the rename is best effort (some platforms
+// refuse it): the file contents are durable either way, the rename may not survive power loss.
+function writeAtomically(target, text) {
+  const dir = dirname(resolve(target));
+  let tmp = null, fd = null;
+  for (let i = 0; i < 16 && fd === null; i++) {
+    tmp = join(dir, `.vault-${process.pid}-${randomBytes(8).toString("hex")}.tmp`);
+    try { fd = openSync(tmp, "wx", 0o600); } catch (e) { if (e.code !== "EEXIST") throw e; tmp = null; }
+  }
+  if (fd === null) throw new Error(`could not create a temp file next to ${target}`);
+  try {
+    fchmodSync(fd, 0o600);
+    const buf = Buffer.from(text, "utf8");
+    for (let off = 0; off < buf.length;) off += writeSync(fd, buf, off, buf.length - off);
+    fsyncSync(fd);
+  } catch (e) { try { closeSync(fd); } catch {} try { unlinkSync(tmp); } catch {} throw e; }
+  closeSync(fd);
+  try { renameSync(tmp, target); } catch (e) { try { unlinkSync(tmp); } catch {} throw e; }
+  try { const dfd = openSync(dir, "r"); try { fsyncSync(dfd); } finally { closeSync(dfd); } } catch {}
+}
+
 
 const DECIMALS = { [TOKENS.FLYAI.toLowerCase()]: 18, [TOKENS.ETH]: 18, [TOKENS.USDG.toLowerCase()]: 6, [TOKENS.NVDA.toLowerCase()]: 18 };
 const json = (v) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2);
@@ -88,7 +117,10 @@ export async function runVault(argv) {
     }
     const p = await prepare();
     all[pendingKey(owner, p.index)] = JSON.parse(json(p));
-    writeFileSync(pendingFile, json(all) + "\n", { mode: 0o600 });       // kept BEFORE it is shown, so it can't be lost
+    // Single-writer assumption: each process reads the whole map, adds its entry and swaps
+    // the file whole, so two processes writing at once would keep only the last rename.
+    // Run one vault CLI process per pending file at a time.
+    writeAtomically(pendingFile, json(all) + "\n");   // kept BEFORE it is shown, so it can't be lost; swap whole: a crash mid-write must not take the signatures kept earlier with it
     print(`Signed with key #${p.index + 1n} (kept in ${pendingFile})`, p.tx, p.kind === "cancelRecovery" ? null : owner);
   };
 

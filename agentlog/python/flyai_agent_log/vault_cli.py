@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 from .vault import (CHAIN_ID, RPC, TOKENS, VAULT, Vault, approve_tx, deposit_eth_tx, deposit_tx, finish_recovery_tx,
@@ -109,6 +110,9 @@ def main(argv: list[str]) -> int:
 
     def one_time(owner, prepare):
         acct = v.account(owner)
+        # Single-writer assumption: each process reads the whole map, adds its entry and
+        # swaps the file whole, so two processes writing at once would keep only the last
+        # rename. Run one vault CLI process per pending file at a time.
         allp = read_pending()
         kept = allp.get(pkey(owner, acct["index"]))
         n = acct["index"] + 1
@@ -127,9 +131,29 @@ def main(argv: list[str]) -> int:
         rec = {**r, "tx": {**r["tx"], "value": str(r["tx"]["value"])}}   # same shape as the JS file
         rec["nextKey"] = rec.pop("next_key")
         allp[pkey(owner, r["index"])] = rec
-        fd = os.open(pending_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:            # kept BEFORE it is shown, so it can't be lost
-            fh.write(json.dumps(allp, indent=2) + "\n")
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(pending_file)), prefix=".vault-pending-", suffix=".tmp")
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:            # kept BEFORE it is shown, so it can't be lost
+                fh.write(json.dumps(allp, indent=2) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, pending_file)
+            try:   # best effort: make the rename itself durable where the platform allows a directory fsync
+                dfd = os.open(os.path.dirname(os.path.abspath(pending_file)), os.O_RDONLY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            except OSError:
+                pass   # swap whole: a crash mid-write must not take the signatures kept earlier with it
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
         show(f"Signed with key #{r['index'] + 1} (kept in {pending_file})", r["tx"], None if r["kind"] == "cancelRecovery" else owner)
 
     try:
