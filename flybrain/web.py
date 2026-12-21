@@ -61,6 +61,11 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
+    if out.resolve() == Path(data).resolve():
+        # Both folders hold a brain.json with different contents (the build's
+        # neuron groups vs the export's parts list): exporting into the data
+        # folder would silently replace the build's copy.
+        raise ValueError("export folder is the brain data folder; choose another folder")
     meta = np.load(data / "brain.npz")
     W = sparse.load_npz(data / "weights.npz").tocsr()   # rows = postsynaptic
     superclass = meta["superclass"].astype(str)
