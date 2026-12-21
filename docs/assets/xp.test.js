@@ -27,13 +27,13 @@ function load() {
     replaceChildren(...kids) { this.children = kids; },
     addEventListener: (ev, fn) => { listeners[id + ":" + ev] = fn; } });
   const el = (id) => (els[id] ||= mkEl(id));
-  let session = { wallet: "0xAAAA", token: "tok" }, next = board("0xaaaa", 111), hold = false, release;
+  let session = { wallet: "0xAAAA", token: "tok" }, next = board("0xaaaa", 111), hold = false, release, rejectRelease, roundNext = { total: 555, rows: [] };
   const fetchStub = (url) => {
     if (String(url).includes("/api/xp/boost"))
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-    const body = next;
+    const body = String(url).includes("/api/xp/rounds") ? [] : String(url).includes("/api/xp/round") ? roundNext : next;
     const reply = () => Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
-    if (hold) { hold = false; return new Promise((r) => { release = () => r(reply()); }); }
+    if (hold) { hold = false; return new Promise((r, rej) => { release = () => r(reply()); rejectRelease = () => rej(new Error("stale network down")); }); }
     return reply();
   };
   const sandbox = {
@@ -54,7 +54,9 @@ function load() {
     setSession: (s) => { session = s; },
     setNext: (v) => { next = v; },
     holdNext: () => { hold = true; },
-    release: () => release() };
+    setRoundNext: (v) => { roundNext = v; },
+    release: () => release(),
+    rejectRelease: () => rejectRelease() };
 }
 
 test("a slow earlier draw does not overwrite the newer wallet's board", async () => {
@@ -89,4 +91,52 @@ test("a single draw still renders and a later session redraw replaces it", async
   await tick();
   assert.match(h.els["xp-total"].textContent, /333/);
   assert.match(h.els["xp-msg"].innerHTML, /333/);
+});
+
+test("a stale draw that rejects does not overwrite the newer wallet's board or status", async () => {
+  const h = load();
+  await tick();
+  assert.match(h.els["xp-total"].textContent, /111/);
+  h.holdNext();
+  h.listeners["flyai-session"]();                      // redraw for A, held in flight
+  await tick();
+  h.setSession({ wallet: "0xBBBB", token: "tok" });
+  h.setNext(board("0xbbbb", 222));
+  h.listeners["flyai-session"]();                      // newer draw renders first
+  await tick();
+  assert.match(h.els["xp-total"].textContent, /222/);
+  h.rejectRelease();                                   // stale A draw rejects last
+  await tick();
+  assert.match(h.els["xp-total"].textContent, /222/);
+  assert.match(h.els["xp-msg"].innerHTML, /222/);
+  assert.doesNotMatch(h.els["xp-msg"].innerHTML, /stale network down/);
+});
+
+test("the newest draw's rejection still reaches the status line", async () => {
+  const h = load();
+  await tick();
+  h.holdNext();
+  h.listeners["flyai-session"]();
+  await tick();
+  h.rejectRelease();                                   // no newer draw superseded it
+  await tick();
+  assert.match(h.els["xp-msg"].innerHTML, /stale network down/);
+});
+
+test("a stale round draw that rejects does not overwrite the newer round or status", async () => {
+  const h = load();
+  await tick();
+  h.holdNext();
+  h.listeners["xp-tab-round:click"]();                 // round draw held in flight
+  await tick();
+  h.setRoundNext({ total: 999, rows: [] });
+  h.listeners["xp-tab-round:click"]();                 // newer round renders first
+  await tick();
+  assert.match(h.els["xp-round-total"].textContent, /999/);
+  const msgBefore = h.els["xp-msg"].innerHTML;
+  h.rejectRelease();                                   // stale round draw rejects last
+  await tick();
+  assert.match(h.els["xp-round-total"].textContent, /999/);
+  assert.equal(h.els["xp-msg"].innerHTML, msgBefore);
+  assert.doesNotMatch(h.els["xp-msg"].innerHTML, /stale network down/);
 });

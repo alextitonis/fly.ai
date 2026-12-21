@@ -53,7 +53,9 @@ $("xp-tab-pet").addEventListener("click", () => tab("pet"));
 let petSeq = 0;
 async function drawPet() {
   const seq = ++petSeq;   // only the newest draw may render: a slow earlier one must not overwrite it
-  const b = await fetch(`${READ}/api/pet/exp/board`).then((r) => r.json());
+  let b;
+  try { b = await fetch(`${READ}/api/pet/exp/board`).then((r) => r.json()); }
+  catch (err) { if (seq !== petSeq) return; throw err; }   // a stale rejection must not surface either
   const all = [...(b.streaks || []), ...(b.rares || []), ...(b.levels || [])].map((r) => r.wallet);
   const names = all.length && NAV?.names ? await NAV.names([...new Set(all)]).catch(() => ({})) : {};
   if (seq !== petSeq) return;
@@ -73,12 +75,14 @@ $("xp-today").addEventListener("click", () => { if (session() && NAV?.xp?.openTo
 let streakSeq = 0;
 async function drawStreaks() {
   const seq = ++streakSeq;   // only the newest draw may render
-  const b = await fetch(`${READ}/api/xp/streaks`).then((r) => r.json());
+  let b;
+  try { b = await fetch(`${READ}/api/xp/streaks`).then((r) => r.json()); }
+  catch (err) { if (seq !== streakSeq) return; throw err; }   // a stale rejection must not surface either
   if (seq !== streakSeq) return;
   const rows = b.rows || [];
-  $("xp-streaks-empty").hidden = rows.length > 0;
   const names = rows.length && NAV?.names ? await NAV.names(rows.map((r) => r.wallet)).catch(() => ({})) : {};
   if (seq !== streakSeq) return;
+  $("xp-streaks-empty").hidden = rows.length > 0;   // with the render, after the last await
   const mine = session()?.wallet.toLowerCase();
   $("xp-streaks").replaceChildren(...rows.map((r) => el("li", { class: `xp-row xp-srow${r.wallet === mine ? " me" : ""}` },
     el("span", { class: "xp-rank" }, r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : `#${r.rank}`),
@@ -97,10 +101,13 @@ let roundSeq = 0;
 async function drawRound() {
   const seq = ++roundSeq;   // only the newest draw may render
   const mine = session()?.wallet.toLowerCase();
-  const [cur, past] = await Promise.all([
-    fetch(`${READ}/api/xp/round${mine ? `?wallet=${mine}` : ""}`).then((r) => r.json()),
-    fetch(`${READ}/api/xp/rounds`).then((r) => r.json()),
-  ]);
+  let cur, past;
+  try {
+    [cur, past] = await Promise.all([
+      fetch(`${READ}/api/xp/round${mine ? `?wallet=${mine}` : ""}`).then((r) => r.json()),
+      fetch(`${READ}/api/xp/rounds`).then((r) => r.json()),
+    ]);
+  } catch (err) { if (seq !== roundSeq) return; throw err; }   // a stale rejection must not surface either
   if (seq !== roundSeq) return;
   if (cur.round) {
     $("xp-round-title").textContent = t("xp.round.title", { n: cur.round.id });
@@ -145,8 +152,11 @@ async function draw() {
   const seq = ++drawSeq;   // only the newest draw may render: a slow earlier one (previous wallet) must not overwrite it
   const s = session();
   const mine = s?.wallet.toLowerCase();
-  const r = await fetch(`${READ}/api/xp/leaderboard${mine ? `?wallet=${mine}` : ""}`);
-  const b = await r.json();
+  let r, b;
+  try {
+    r = await fetch(`${READ}/api/xp/leaderboard${mine ? `?wallet=${mine}` : ""}`);
+    b = await r.json();
+  } catch (err) { if (seq !== drawSeq) return; throw err; }   // a stale rejection must not surface either
   if (seq !== drawSeq) return;
   if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
   $("xp-signin").hidden = !!s;
@@ -174,6 +184,8 @@ try {
 addEventListener("flyai-session", () => {
   draw().catch((err) => msg(String(err?.message || err), "err"));
   if (!$("xp-panel-round").hidden) drawRound().catch(() => {});
+  if (!$("xp-panel-pet").hidden) drawPet().catch(() => {});        // visible panels follow the new wallet too
+  if (!$("xp-panel-quests").hidden) drawStreaks().catch(() => {});
 });
 
 // 2x XP windows (mine/src/xp.ts, set by the team): the live one with its countdown, or the next one's start
