@@ -71,3 +71,22 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_accept_a_position_per_fly(make_brain):
+    # Batched flies each see the opponent on their own side: dx is one value
+    # per fly, so the left fly gets the left drive and the right fly the
+    # right drive (amounts are per-fly arrays, zero on the other side).
+    fd = FeatureDetectors(make_brain(batch=2))
+    dx = np.array([-100.0, 100.0])
+    amounts = {id(idx): amount for idx, amount in
+               fd.inject(opp=(dx, 10.0), shots=[("s", dx, 10.0)], threat=np.array([1.0, 0.0]))}
+    assert np.allclose(amounts[id(fd.cells["chase"]["L"])], [0.62, 0.0], atol=1e-6)
+    assert np.allclose(amounts[id(fd.cells["chase"]["R"])], [0.0, 0.62], atol=1e-6)
+    assert np.allclose(amounts[id(fd.cells["threat"]["L"])], [0.8, 0.0], atol=1e-6)
+    amounts = {id(idx): amount for idx, amount in
+               fd.inject(opp=(dx, 20.0), shots=[("s", dx, 20.0)])}
+    assert np.allclose(amounts[id(fd.cells["loom"]["L"])], [0.8, 0.0], atol=1e-6)   # growth, capped
+    assert np.allclose(amounts[id(fd.cells["loom"]["R"])], [0.0, 0.8], atol=1e-6)
+    assert np.allclose(amounts[id(fd.cells["shot"]["L"])], [0.8, 0.0], atol=1e-6)
+    assert np.allclose(amounts[id(fd.cells["shot"]["R"])], [0.0, 0.8], atol=1e-6)
