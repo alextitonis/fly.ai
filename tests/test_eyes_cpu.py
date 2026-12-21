@@ -71,3 +71,15 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_non_finite_threat_drives_no_threat(make_brain):
+    # threat=NaN used to make the threat drive NaN: filtered out of the
+    # returned inject list, but `last["threatR"]` stayed NaN.
+    fd = FeatureDetectors(make_brain())
+    for threat in (float("nan"), float("inf"), float("-inf")):
+        fd.inject(opp=(30.0, 20.0), threat=threat)
+        assert fd.last["threatR"] == 0.0
+        assert fd.last["chaseR"] > 0.0
+    fd.inject(opp=(30.0, 20.0), threat=1.0)
+    assert fd.last["threatR"] > 0.0
