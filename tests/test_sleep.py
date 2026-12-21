@@ -62,6 +62,11 @@ def test_memory_samples_contexts_evenly_and_dream():
     X, y = m.sample(200)
     assert len(y) == 200 and y.sum() == 50 and m.rows("a") == 500
     assert dream(np.full(10, -1.0))["p_worse"] == 1.0
+    # A column (or any 2-D arrangement) of block differences is still one
+    # value per block: len() of a 2x2 array is 2, so it used to report
+    # blocks=2 and refuse to score four blocks.
+    assert dream(np.full((4, 1), -1.0))["blocks"] == 4
+    assert dream(np.full((2, 2), -1.0))["p_worse"] == 1.0
 
 
 def test_memory_add_accepts_one_context_label_for_all_rows():
