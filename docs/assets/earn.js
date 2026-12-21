@@ -246,7 +246,13 @@
    * keep the one just paid. An entry that is already gone leaves the list untouched. */
   function withoutUnpaid(list, entry) {
     const out = [...(list || [])];
-    const i = out.findIndex((u) => u && entry && u.venue === entry.venue && String(u.fee) === String(entry.fee) && u.at === entry.at);
+    // entries recorded with an id match on it alone (venue+fee+at can
+    // collide); legacy entries match the triple, with fee compared as an
+    // integer and at as a number so storage spellings ("010000", "1000")
+    // still match the recorded values
+    const feeEq = (a, b) => { try { return BigInt(String(a)) === BigInt(String(b)); } catch { return String(a) === String(b); } };
+    const i = out.findIndex((u) => u && entry && (entry.id ? u.id === entry.id
+      : u.venue === entry.venue && feeEq(u.fee, entry.fee) && Number(u.at) === Number(entry.at)));
     if (i >= 0) out.splice(i, 1);
     return out;
   }
@@ -254,7 +260,7 @@
   const core = {
     CHAIN, CHAIN_HEX, USDG, FEE_TO, TOKENS, arrived, FEE_BPS, MIN_DEPOSIT, MULTICALL, ALLOWED, SEL, TOPIC_DEPOSIT, TOPIC_WITHDRAW,
     units, decimalOf, feeOf, vaultOf, enc, decodeCall, buildDeposit, checkDeposit, buildWithdraw, checkWithdraw,
-    checkFeeOnly, withoutUnpaid, encodeAggregate3, decodeAggregate3, apyFromVsr, apyFromPrices, pauseReasons, netFromLogs,
+    checkFeeOnly, withoutUnpaid, sameWallet: same, encodeAggregate3, decodeAggregate3, apyFromVsr, apyFromPrices, pauseReasons, netFromLogs,
   };
   if (typeof module === "object" && module.exports) { module.exports = core; return; }
   if (typeof document === "undefined") return;
@@ -820,13 +826,13 @@
   }
 
   // the same nonce retry as buy.js (2026-10-05: a wallet sent step 2 before its node saw step 1)
-  async function sendOne(tx) {
+  async function sendOne(tx, from) {
     for (let attempt = 0; ; attempt++) {
       try {
         const value = tx.value && BigInt(tx.value) > 0n ? "0x" + BigInt(tx.value).toString(16) : undefined;
         if (acct) return await acct.transact(tx.to, tx.data, () => {}, CHAIN, value);
         await ensureChain(window.ethereum);
-        return await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from: wallet, to: tx.to, data: tx.data, value: value || "0x0", chainId: CHAIN_HEX }] });
+        return await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from: from || wallet, to: tx.to, data: tx.data, value: value || "0x0", chainId: CHAIN_HEX }] });
       } catch (e) {
         const why = String((e && (e.shortMessage || e.details || e.message)) || e);
         if (attempt >= 4 || !/nonce/i.test(why)) throw e;
@@ -885,7 +891,7 @@
         } catch (e) {
           if (i === 2) {                                   // the deposit landed; only the fee didn't: re-offer it
             const l = lsGet(unpaidKey()) || [];
-            l.push({ venue: v.cfg.id, fee: fee.toString(), at: Date.now() });
+            l.push({ venue: v.cfg.id, fee: fee.toString(), at: Date.now(), id: Date.now() + "-" + Math.random().toString(36).slice(2) });
             lsSet(unpaidKey(), l);
             break;
           }
@@ -972,6 +978,7 @@
 
   async function payFee(i) {
     if (busy || !wallet || watchOnly) return;
+    const payer = wallet;                                 // the wallet that must pay: a switch before sending aborts
     const key = unpaidKey();                              // the wallet this fee belongs to, even if it switches mid-payment
     const list = lsGet(key) || [];
     const u = list[i];
@@ -980,8 +987,9 @@
     try { checkFeeOnly(tx, u.fee); } catch (e) { return; }
     busy = true;
     try {
+      if (!same(wallet, payer)) { boxMsg(tr("msg.cancelled"), "err"); return; }
       boxMsg(tr("msg.confirm", { n: 1, of: 1 }));
-      const h = await sendOne(tx);
+      const h = await sendOne(tx, payer);                 // pinned sender: never the switched-to wallet
       boxMsg(tr("msg.waiting"));
       await minedOk(h);
       lsSet(key, withoutUnpaid(lsGet(key) || [], u));     // by identity: the list may have shifted while paying
