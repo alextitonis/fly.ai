@@ -18,6 +18,7 @@ Only NumPy is used.
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -285,7 +286,15 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     if cells.size == 0:
         raise ValueError("cells is empty")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
-    stim, blank = list(stim), list(blank)
+    # The same pairs are injected on every step of every seed, so an
+    # iterator inside a pair (generator indices or amounts) must be
+    # materialised once here: left as a generator it is exhausted by the
+    # first step and every later step/seed silently injects nothing.
+    def materialise(pairs):
+        return [(list(idx) if isinstance(idx, Iterator) else idx,
+                 list(amount) if isinstance(amount, Iterator) else amount)
+                for idx, amount in pairs]
+    stim, blank = materialise(stim), materialise(blank)
     window = steps * brain.dt
     third = steps // 3
 
