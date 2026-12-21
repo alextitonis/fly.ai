@@ -43,7 +43,7 @@ async function people() {
   } catch { /* the "none yet" line stays */ }
 }
 
-function form(me, token) {
+function form(me, owner) {
   const app = me.application;
   if (me.ambassador) return $("amb-form").replaceChildren(el("p", { class: "amb-msg" }, t("ambassadors.apply.already")));
   const field = (key, input) => el("label", null, t(`ambassadors.apply.${key}`), input);
@@ -58,8 +58,10 @@ function form(me, token) {
   const f = el("form", { class: "amb-form", on: { submit: async (e) => {
     e.preventDefault();
     // the wallet changed since this form was drawn: never post one wallet's
-    // saved application under another's session - redraw for the new one
-    if (session()?.token !== token) return signedIn();
+    // saved application under another's session - redraw for the new one.
+    // Identity is the wallet, not the token: a same-wallet token refresh
+    // (re-sign-in) between draw and submit keeps the user's edits.
+    if (ownerOf(session()) !== owner) return signedIn();
     send.disabled = true; msg.className = "amb-msg"; msg.textContent = "…";
     try {
       await call("/api/ambassadors/apply", { name: name.value, x: x.value, telegram: tg.value, lang: lang.value, community: community.value, why: why.value });
@@ -73,8 +75,11 @@ function form(me, token) {
   $("amb-form").replaceChildren(f);
 }
 
-// the signed-out prompt as shipped in the page, restored on sign-out
-const signedOut = [...$("amb-form").childNodes];
+// the signed-out prompt as shipped in the page, restored on sign-out and
+// when the newest /me read fails (module scripts are deferred, so #amb-form
+// exists; the guard keeps a missing node from killing the whole module)
+const signedOut = [...($("amb-form")?.childNodes || [])];
+const ownerOf = (s) => s?.wallet?.toLowerCase() || s?.token || null;
 let signedInSeq = 0;
 async function signedIn() {
   // only the newest session read may draw: a slow /me for the previous wallet
@@ -84,8 +89,12 @@ async function signedIn() {
   if (!s) return $("amb-form").replaceChildren(...signedOut);
   try {
     const me = await call("/api/ambassadors/me");
-    if (seq === signedInSeq) form(me, s.token);
-  } catch { /* stays on the sign-in prompt */ }
+    if (seq === signedInSeq) form(me, ownerOf(s));
+  } catch {
+    // a failed newest read must not leave the previous wallet's filled
+    // form on screen after a switch - back to the signed-out prompt
+    if (seq === signedInSeq) $("amb-form")?.replaceChildren(...signedOut);
+  }
 }
 
 people();

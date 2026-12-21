@@ -27,10 +27,16 @@ function load() {
   const els = { "amb-list": mkEl("div"), "amb-form": mkEl("div") };
   const prompt = mkEl("p"); prompt.textContent = "Sign in with your wallet to apply.";
   els["amb-form"].replaceChildren(prompt, mkEl("button"));
-  let session = { wallet: "0xAAAA", token: "tokA" }, nextMe = me("Alice"), hold = false, release;
-  const fetchStub = (url) => {
+  let session = { wallet: "0xAAAA", token: "tokA" }, nextMe = me("Alice"), hold = false, release, failMe = false;
+  const posts = [];
+  const fetchStub = (url, opts) => {
     if (String(url).endsWith("/api/ambassadors"))
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ ambassadors: [] }) });
+    if (String(url).endsWith("/api/ambassadors/apply")) {
+      posts.push({ body: JSON.parse(opts.body), token: opts.headers["x-flyai-session"] });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    }
+    if (failMe) return Promise.reject(new Error("network down"));
     const body = nextMe;
     const reply = () => Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
     if (hold) { hold = false; return new Promise((r) => { release = () => r(reply()); }); }
@@ -54,9 +60,11 @@ function load() {
     const label = f.children[0];            // first field label wraps the name input
     return label.children[label.children.length - 1].value;
   };
-  return { els, listeners, formName,
+  return { els, listeners, formName, posts,
     setSession: (s) => { session = s; }, setNextMe: (v) => { nextMe = v; },
-    holdNext: () => { hold = true; }, release: () => release() };
+    holdNext: () => { hold = true; }, release: () => release(),
+    setFailMe: (v) => { failMe = v; },
+    submit: () => listeners["form:submit"]({ preventDefault() {} }) };
 }
 
 test("a slow earlier /me does not overwrite the newer wallet's form", async () => {
@@ -101,4 +109,40 @@ test("a single sign-in still renders that wallet's form", async () => {
   h.listeners["flyai-session"]();
   await tick();
   assert.equal(h.formName(), "Carol");
+});
+
+test("a failed newest /me clears the previous wallet's form", async () => {
+  const h = load();
+  await tick();
+  assert.equal(h.formName(), "Alice");
+  h.setSession({ wallet: "0xBBBB", token: "tokB" });   // switch, but B's read fails
+  h.setFailMe(true);
+  h.listeners["flyai-session"]();
+  await tick();
+  assert.equal(h.formName(), null);                    // Alice's form is gone
+  assert.match(h.els["amb-form"].children[0].textContent, /Sign in/);
+});
+
+test("submit after a wallet switch redraws instead of posting the old form", async () => {
+  const h = load();
+  await tick();
+  assert.equal(h.formName(), "Alice");
+  h.setSession({ wallet: "0xBBBB", token: "tokB" });   // switched, no redraw yet
+  h.setNextMe(me("Bob"));
+  await h.submit();
+  await tick();
+  assert.equal(h.posts.length, 0);                     // nothing posted under B
+  assert.equal(h.formName(), "Bob");                   // redrawn for the new wallet
+});
+
+test("a same-wallet token refresh still submits the drawn form", async () => {
+  const h = load();
+  await tick();
+  assert.equal(h.formName(), "Alice");
+  h.setSession({ wallet: "0xaaaa", token: "tokA2" });  // re-sign-in, same wallet
+  await h.submit();
+  await tick();
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].body.name, "Alice");
+  assert.equal(h.posts[0].token, "tokA2");             // posted under the fresh token
 });
