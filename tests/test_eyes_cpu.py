@@ -71,3 +71,12 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_refuse_complex_encoder_values(make_brain):
+    # A per-fly complex cap array cast to float32 only warned and dropped
+    # the imaginary part, silently driving at its real part.
+    with pytest.raises(ValueError, match="must be real"):
+        FeatureDetectors(make_brain(), cap=np.array([0.8 + 10j, 0.8]))
+    fd = FeatureDetectors(make_brain(), cap=np.array([0.8, 0.8]))
+    assert fd.p["cap"].tolist() == pytest.approx([0.8, 0.8])
