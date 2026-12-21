@@ -301,3 +301,13 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_readout_fit_refuses_a_false_string_verbose(capsys):
+    # bool("false") is True, so verbose="false" printed the fit summary.
+    X, score, _ = _labelled(n=40, d=3)
+    y = (score > 0).astype(int)
+    with pytest.raises(TypeError, match="verbose must be a bool"):
+        Readout.fit(X, y, kind="logistic", components=(2,), lambdas=(0.1,), verbose="false")
+    Readout.fit(X, y, kind="logistic", components=(2,), lambdas=(0.1,), verbose=np.bool_(False))
+    assert capsys.readouterr().out == ""
