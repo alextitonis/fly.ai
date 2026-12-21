@@ -218,6 +218,14 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        if isinstance(self.seed, bool) or not isinstance(self.seed, (int, np.integer)):
+            # A sequence seed is valid entropy for default_rng, so Memory
+            # accepted it and the first sleep() only crashed on
+            # seed + nights -- after nights had already been incremented
+            # and with the day's buffer still queued. Refuse it up front:
+            # the per-night rngs are derived by adding the night count.
+            raise TypeError(f"seed must be an int, not {type(self.seed).__name__}")
+        self.seed = int(self.seed)
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:
