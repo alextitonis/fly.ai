@@ -161,3 +161,19 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_step_refuses_a_misshapen_eye_drive_before_advancing(make_brain):
+    # A drive that cannot broadcast over the photoreceptors used to raise
+    # only after decay/tonic/noise were applied: the step had half happened,
+    # so fixing the shape and retrying applied it twice. It is now refused
+    # up front, with the brain untouched; scalar and per-photoreceptor
+    # drives still work.
+    brain = make_brain(noise=False)
+    brain.stimulate([A], 0.5)
+    v_before, steps_before = brain.v.copy(), brain.steps
+    with pytest.raises(ValueError, match="eye_drive must be"):
+        brain.step(eye_drive=np.ones(len(PHOTO) - 1, np.float32))
+    assert np.array_equal(brain.v, v_before) and brain.steps == steps_before
+    brain.step(eye_drive=0.0)
+    assert brain.steps == steps_before + 1
