@@ -153,6 +153,7 @@
       const draw = () => {
         const my = ++seq;
         const stale = () => my !== seq || mounts.get(li) !== gen;
+        if (mounts.get(li) !== gen) return Promise.resolve();   // superseded mount's retry timer: do not even read
         return load(wallet).then((state) => {
           if (stale()) return;   // a newer mount/draw owns the item now; this wallet's read must not overwrite it
           li.replaceChildren();
