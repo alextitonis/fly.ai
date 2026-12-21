@@ -156,7 +156,11 @@ function render(log, result, changed) {
   $("pq-back").hidden = !changed;
 }
 
+// only the newest check may render: a slow earlier fetch/check landing after a
+// newer submit would otherwise overwrite its verdict with the previous log's
+let checkSeq = 0;
 async function run(kind, id, day) {
+  const seq = ++checkSeq;
   const box = $("pq-result");
   box.textContent = tr("loading");
   $("pq-tamper").hidden = true;
@@ -164,9 +168,12 @@ async function run(kind, id, day) {
     const r = await fetch(`${API}/api/validate/${kind === "agent" ? "agents" : "fly"}/${Number(id)}/days/${day}`);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    const result = await check(data);
+    if (seq !== checkSeq) return;
     real = data;
-    render(real, await check(real), null);
+    render(real, result, null);
   } catch (e) {
+    if (seq !== checkSeq) return;
     real = null;
     box.textContent = tr("error", { why: e.message });
   }
@@ -191,8 +198,12 @@ if (form) {
   }
   for (const how of ["trade", "signature", "root"]) $(`pq-t-${how}`).addEventListener("click", async () => {
     if (!real) return;
-    const w = tamper(real, how);
-    render(w.log, await check(w.log), w.changed);
+    const seq = ++checkSeq, w = tamper(real, how), result = await check(w.log);
+    if (seq === checkSeq) render(w.log, result, w.changed);
   });
-  $("pq-back").addEventListener("click", async () => { if (real) render(real, await check(real), null); });
+  $("pq-back").addEventListener("click", async () => {
+    if (!real) return;
+    const seq = ++checkSeq, log = real, result = await check(log);
+    if (seq === checkSeq) render(log, result, null);
+  });
 }
