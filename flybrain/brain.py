@@ -129,6 +129,12 @@ class FlyBrain:
         if device not in ("cpu", "cuda"):
             raise ValueError(f"device must be cpu, cuda or auto, not {device!r}")
         self.device = device
+        for name, value in (("sensory_input", sensory_input), ("deterministic", deterministic)):
+            if not isinstance(value, (bool, np.bool_)):
+                # bool("false") is True: a config/env string meant to turn
+                # the option off would silently turn it on instead (sensory
+                # synapses kept, deterministic path taken).
+                raise TypeError(f"{name} must be a bool, not {type(value).__name__}")
         self.deterministic = bool(deterministic)
         self.batch = int(batch)
         if dt is not None:
@@ -137,7 +143,7 @@ class FlyBrain:
         self.tonic = type(self).tonic * scale
         self.eye_gain = type(self).eye_gain * scale
         self.refractory_steps = int(round(refractory / self.dt))
-        self.sensory_input = sensory_input
+        self.sensory_input = bool(sensory_input)
         data = ensure_data(data)
         meta = np.load(data / "brain.npz")
         W = sparse.load_npz(data / "weights.npz")
