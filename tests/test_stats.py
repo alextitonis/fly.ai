@@ -300,3 +300,17 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_generator_inject_is_not_exhausted_after_one_step(make_brain):
+    # The stim pairs are reused on every step and seed: generator indices /
+    # amounts used to be exhausted by the first step, so later steps (and
+    # seeds) silently injected nothing instead of the stimulus.
+    from conftest import A, B
+    brain = make_brain(batch=2)
+    by_list = paired_runs(brain, [([A], 1.0)], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[A, B])
+    by_gen = paired_runs(brain, [((i for i in [A]), (a for a in [1.0]))], [],
+                         seeds=[0, 1], steps=20, settle_s=0.2, cells=[A, B])
+    assert np.array_equal(by_gen.stim, by_list.stim)
+    assert np.array_equal(by_gen.blank, by_list.blank)
+    assert np.allclose(by_gen.stim[:, 0], 1 / brain.dt)
