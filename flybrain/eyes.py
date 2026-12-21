@@ -73,7 +73,14 @@ class FeatureDetectors:
         unknown = set(encoder) - set(ENCODER)
         if unknown:
             raise ValueError(f"unknown encoder parameters: {sorted(unknown)}")
-        self.p = {k: np.asarray(encoder.get(k, v), np.float32) for k, v in ENCODER.items()}
+        self.p = {}
+        for k, v in ENCODER.items():
+            value = encoder.get(k, v)
+            if np.iscomplexobj(value) and np.any(np.asarray(value).imag != 0):
+                # A per-fly complex array cast to float32 only warns and
+                # drops the imaginary part, silently driving at its real part.
+                raise ValueError(f"encoder parameter {k} must be real, not complex")
+            self.p[k] = np.asarray(value, np.float32)
         self.cells = {ch: {s: brain.cells(types, s) for s in "LR"} for ch, types in CHANNELS.items()}
         self.previous: dict = {}
         self.last = {f"{ch}{s}": 0.0 for ch in CHANNELS for s in "LR"}   # for display: mean over flies
