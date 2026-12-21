@@ -44,12 +44,20 @@ __all__ = ["Sleeper", "RidgeHeads", "LightGBMLearner", "Memory", "dream", "r2", 
 
 # ---- metrics: higher is better ----------------------------------------------------------------
 
+def _real(values, name: str) -> np.ndarray:
+    if np.iscomplexobj(values):
+        # np.asarray(complex_array, float) only warns and discards the
+        # imaginary part, so 1+3j was scored as 1.
+        raise ValueError(f"{name} must be real, not complex")
+    return np.asarray(values, float)
+
+
 def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
-    return -float(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2))
+    return -float(np.mean((_real(y, "y") - _real(p, "p")) ** 2))
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
-    y, p = np.asarray(y, float), np.asarray(p, float)
+    y, p = _real(y, "y"), _real(p, "p")
     v = float(np.var(y))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 
@@ -179,7 +187,7 @@ class Memory:
 def dream(diff, n: int = 2000, seed: int = 0) -> dict:
     """Bootstrap of a per-block paired difference (candidate minus current): P(the candidate is worse) and a 90%
     interval. The reshuffled blocks are the 'dreams': a test, never training data."""
-    x = np.asarray(diff, float)
+    x = _real(diff, "diff")
     x = x[np.isfinite(x)]
     if len(x) < 3:
         return {"blocks": int(len(x)), "mean": float(x.mean()) if len(x) else None, "p_worse": None}
