@@ -107,9 +107,21 @@ def caption(readout: Readout, loudness_window: np.ndarray, dt: float) -> tuple[s
     the same length used at calibration time (windows(dt)[1] steps). Returns
     (context name, confidence 0..1)."""
     feats = bin_envelope(loudness_window[None, :].astype(np.float32), dt)
-    probs = np.clip(readout.predict(feats)[0], 0.0, None)
-    total = float(probs.sum())
-    probs = probs / total if total > 0 else np.full(len(NAMES), 1.0 / len(NAMES))
+    probs = np.clip(np.asarray(readout.predict(feats)[0], dtype=float), 0.0, None)
+    # A readout score can overflow to inf (or be NaN) on extreme features; dividing
+    # by the sum then made every probability NaN and the confidence NaN, outside
+    # the documented 0..1. NaN scores carry no evidence, +inf scores are the
+    # strongest evidence there is, and scaling by the peak first keeps huge
+    # finite scores from overflowing the sum to inf (which zeroed them all).
+    probs = np.where(np.isnan(probs), 0.0, probs)
+    if np.isinf(probs).any():
+        probs = np.isinf(probs).astype(float)
+    peak = float(probs.max()) if probs.size else 0.0
+    if peak > 0:
+        probs = probs / peak
+        probs = probs / probs.sum()
+    else:
+        probs = np.full(len(NAMES), 1.0 / len(NAMES))
     i = int(np.argmax(probs))
     return NAMES[i], float(probs[i])
 
