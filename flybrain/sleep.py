@@ -218,6 +218,22 @@ class Sleeper:
     history: list = field(default_factory=list)
 
     def __post_init__(self):
+        # Config that cannot describe a night is refused here, not mid-sleep:
+        # a negative rehearsal_ratio silently sampled no rehearsal rows at
+        # all, a NaN/inf one died in int() after the night had started, and a
+        # fractional rehearsal_cap/blocks died inside the sampler/bootstrap.
+        for name in ("rehearsal_ratio", "old_tol"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float, np.floating)) \
+                    or not np.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be a finite number >= 0, not {value!r}")
+        for name, low in (("rehearsal_cap", 0), ("blocks", 1)):
+            value = getattr(self, name)
+            if not isinstance(value, int) or isinstance(value, bool) or value < low:
+                raise ValueError(f"{name} must be an integer >= {low}, not {value!r}")
+        if self.max_size is not None and (not isinstance(self.max_size, int)
+                                          or isinstance(self.max_size, bool) or self.max_size < 1):
+            raise ValueError(f"max_size must be None or a positive integer, not {self.max_size!r}")
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
         if self.model is not None:
