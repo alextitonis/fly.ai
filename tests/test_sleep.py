@@ -244,3 +244,18 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_memory_only_accepts_a_list_of_contexts():
+    m = Memory(cap=10, hold_out=0.0, seed=0)
+    m.add(np.array([[1.0], [2.0], [3.0]]), np.array([10.0, 20.0, 30.0]),
+          ["summer", "winter", "spring"])
+    assert m.rows(only=["summer", "winter"]) == 2
+    assert m.rows(only="summer") == 1
+    X, y = m.sample(2, only=["summer", "winter"])
+    assert sorted(y.tolist()) == [10.0, 20.0]
+    held = Memory(cap=10, hold_out=1.0, seed=0)
+    held.add(np.array([[1.0], [2.0], [3.0]]), np.array([10.0, 20.0, 30.0]),
+             ["summer", "winter", "spring"])
+    _, oy = held.old(only={"winter", "spring"})
+    assert sorted(oy.tolist()) == [20.0, 30.0]
