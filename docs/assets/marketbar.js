@@ -73,14 +73,40 @@
 
   // A refresh where only some sources answer keeps the last known figures for the rest, instead of
   // blanking their cells and overwriting the kept copy with the partial answer. A source that answers
-  // with a field missing (undefined/null/NaN) likewise does not erase that field.
+  // with a field missing (undefined/null/NaN/Infinity) likewise does not erase that field. A value and
+  // its change/class are one vintage: a fresh value without its change drops the kept change rather
+  // than pairing new with old, and a lone change/class never overwrites the kept pair.
+  var PAIRS = [["cap", "capPct"], ["btc", "btcPct"], ["eth", "ethPct"], ["flyai", "flyaiPct"]];
+  function usable(v) { return v !== undefined && v !== null && !(typeof v === "number" && !isFinite(v)); }
   function mergeMarket(prev, next) {
     var out = Object.assign({}, prev || {});
-    Object.keys(next || {}).forEach(function (k) {
-      var v = next[k];
-      if (v !== undefined && v !== null && !(typeof v === "number" && isNaN(v))) out[k] = v;
+    next = next || {};
+    var paired = {};
+    PAIRS.forEach(function (pair) {
+      paired[pair[0]] = paired[pair[1]] = true;
+      if (!usable(next[pair[0]])) return;
+      out[pair[0]] = next[pair[0]];
+      if (usable(next[pair[1]])) out[pair[1]] = next[pair[1]]; else delete out[pair[1]];
     });
+    paired.fng = paired.fngClass = true;
+    if (usable(next.fng)) {
+      out.fng = next.fng;
+      if (typeof next.fngClass === "string" && next.fngClass) out.fngClass = next.fngClass; else delete out.fngClass;
+    }
+    Object.keys(next).forEach(function (k) { if (!paired[k] && usable(next[k])) out[k] = next[k]; });
     return out;
+  }
+
+  // The kept copy's `at` is when its figures were complete, so a partial refresh must not re-stamp
+  // kept figures as fresh: `at` only advances on a complete refresh (or the first answer), while
+  // `fetchedAt` records the attempt so the tick throttle still spaces refetches out.
+  function nextMarketState(last, next, now) {
+    next = next || {};
+    var answered = PAIRS.some(function (pair) { return usable(next[pair[0]]); }) || usable(next.fng);
+    if (!answered) return last ? { at: last.at, fetchedAt: now, m: last.m } : null;
+    var complete = PAIRS.every(function (pair) { return usable(next[pair[0]]) && usable(next[pair[1]]); }) &&
+      usable(next.fng) && typeof next.fngClass === "string" && !!next.fngClass;
+    return { at: !last || complete ? now : last.at, fetchedAt: now, m: mergeMarket(last && last.m, next) };
   }
 
   // NYSE regular hours, 9:30-16:00 New York time on weekdays (holidays not known here)
@@ -153,11 +179,13 @@
     var busy = false;
     var tick = function () {
       if (busy || document.visibilityState === "hidden") return;
-      if (last && Date.now() - last.at < REFRESH_MS - 1000) return;
+      if (last && Date.now() - (last.fetchedAt || last.at) < REFRESH_MS - 1000) return;
       busy = true;
       load().then(function (m) {
         if (!Object.keys(m).length) return;
-        last = { at: Date.now(), m: mergeMarket(last && last.m, m) };
+        var state = nextMarketState(last, m, Date.now());
+        if (!state) return;
+        last = state;
         try { localStorage.setItem(KEEP, JSON.stringify(last)); } catch (e) { /* private mode */ }
         render(el, last.m, say);
         el.classList.remove("mb-wait");
@@ -171,6 +199,6 @@
     document.addEventListener("visibilitychange", tick);
   }
 
-  if (typeof module === "object" && module.exports) { module.exports = { mergeMarket: mergeMarket }; return; }
+  if (typeof module === "object" && module.exports) { module.exports = { mergeMarket: mergeMarket, nextMarketState: nextMarketState }; return; }
   window.flyMarketBar = { mount: mount };
 })();
