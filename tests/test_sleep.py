@@ -244,3 +244,20 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_experts_predict_one_sample_as_a_feature_vector():
+    # A single sample is a 1-D feature vector (as Readout.predict takes).
+    # With experts, len(X) was read as the row count -- the feature count --
+    # so the scalar prediction came back broadcast once per feature.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 3))
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=100)
+    s.wake(X, X[:, 0], "summer")
+    s.sleep()
+    s.wake(X, X[:, 1], "winter")
+    s.sleep()
+    one = s.predict(X[0], "summer")
+    assert np.ndim(one) == 0
+    assert one == pytest.approx(s.predict(X[:1], "summer")[0])
+    assert s.predict(X[0]) == pytest.approx(s.predict(X[:1])[0])
