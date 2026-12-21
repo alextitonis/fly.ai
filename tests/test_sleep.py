@@ -244,3 +244,15 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_memory_refuses_a_context_count_that_is_not_one_per_row():
+    # ["a"] for 3 rows used to broadcast and label every row "a"; ["a", "b"]
+    # died in a broadcast error. A scalar label still labels the whole batch.
+    m = Memory(cap=100, hold_out=0.0)
+    with pytest.raises(ValueError, match="one label or one per row"):
+        m.add(np.ones((3, 2)), np.arange(3.0), ["a"])
+    with pytest.raises(ValueError, match="one label or one per row"):
+        m.add(np.ones((3, 2)), np.arange(3.0), ["a", "b"])
+    m.add(np.ones((3, 2)), np.arange(3.0), "a")
+    assert m.rows("a") == 3
