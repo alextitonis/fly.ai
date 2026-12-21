@@ -244,3 +244,16 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_memory_sample_refuses_a_count_that_is_not_whole():
+    # sample(2.5) died in rng.choice as a float count; sample(nan/inf)
+    # silently returned every stored row. A whole float still samples.
+    m = Memory(cap=100, hold_out=0.0)
+    m.add(np.ones((10, 2)), np.arange(10.0), "a")
+    for bad in (2.5, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="whole number"):
+            m.sample(bad)
+    X, y = m.sample(5.0)
+    assert len(y) == 5
+    assert m.sample(0) == (None, None)
