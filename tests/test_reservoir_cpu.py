@@ -301,3 +301,14 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_trace_observe_counts_a_neuron_listed_twice_twice(make_brain):
+    # fired can list a neuron twice (e.g. concatenated steps); fancy-index
+    # += would count the duplicate once, understating that neuron's trace.
+    brain = make_brain()
+    tr = Trace(brain, idx=np.array([A, B]))
+    assert tr.observe(np.array([A, A, B])).tolist() == [2.0, 1.0]
+    brain2 = make_brain(batch=2)
+    trb = Trace(brain2, idx=np.array([A, B]), aggregate="batch")
+    assert trb.observe([np.array([A, A]), np.array([B])]).tolist() == [[2.0, 0.0], [0.0, 1.0]]
