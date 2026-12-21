@@ -256,6 +256,11 @@ class Readout:
         (Scoring fold by fold there used to skip every fold, leave all scores
         at -inf, and silently pick the first grid point.)
         """
+        # bool("false") is True: a string flag (from a config/env value) would
+        # print the fit summary the caller asked to silence.
+        if not isinstance(verbose, (bool, np.bool_)):
+            raise TypeError(f"verbose must be a bool, not {verbose!r}")
+        verbose = bool(verbose)
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
         X = np.asarray(X)
