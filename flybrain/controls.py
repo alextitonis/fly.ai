@@ -467,6 +467,8 @@ def blank_rates(
         raise ValueError(f"steps must be positive, got {steps}")
     if warm < 0:
         raise ValueError(f"warm must be non-negative, got {warm}")
+    if isinstance(seeds, (str, bytes)):
+        raise TypeError("seeds must be an iterable of ints, not a string")
     seed_list = [int(s) for s in seeds]
     if not seed_list:
         raise ValueError("seeds must be non-empty")
