@@ -58,6 +58,11 @@ def _varints(values: np.ndarray) -> bytes:
 
 
 def export_web(out: Path | str, data: Path | str | None = None, sensory_input: bool = False) -> dict:
+    if not isinstance(sensory_input, (bool, np.bool_)):
+        # bool("false") is True: a config/env string meant to drop the
+        # sensory synapses would silently keep them in the export instead.
+        raise TypeError(f"sensory_input must be a bool, not {type(sensory_input).__name__}")
+    sensory_input = bool(sensory_input)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
