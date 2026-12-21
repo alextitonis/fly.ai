@@ -224,6 +224,11 @@ class FlyBrain:
 
     def _amount(self, amount):
         """A number, or one value per fly, shaped to broadcast over v[idx]."""
+        raw = self.xp.asarray(amount)
+        if self.xp.iscomplexobj(raw) and bool(self.xp.any(raw.imag != 0)):
+            # Casting a complex array to float32 silently discards the
+            # imaginary part, so a per-fly amount of 1+9j would add 1 volt.
+            raise ValueError("amount must be real, not complex")
         a = self.xp.asarray(amount, dtype=self.xp.float32)
         return a if a.ndim == 0 else a.reshape(1, -1)
 
@@ -253,6 +258,12 @@ class FlyBrain:
         added this step. Returns the indices of the neurons that fired (NumPy):
         one array with batch 1, else a list with one array per fly."""
         xp, B = self.xp, self.batch
+        if eye_drive is not None:
+            raw_drive = xp.asarray(eye_drive)
+            if xp.iscomplexobj(raw_drive) and bool(xp.any(raw_drive.imag != 0)):
+                # As in _amount: the float32 cast below would silently
+                # discard the imaginary part of a complex drive.
+                raise ValueError("eye_drive must be real, not complex")
         current = self.synaptic_input(self.fired) * self.gain
         self.v *= self.decay
         self.v += current + self.tonic
