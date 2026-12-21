@@ -46,12 +46,15 @@
       <p class="fine">${esc(t("keep", { when: end }))} ${esc(t("capLock", { cap: n0(s.cap_flyai) }))} ${esc(t("estimate"))}</p>`;
   }
 
-  let wallet = null, timer = null;
+  let wallet = null, timer = null, loadSeq = 0;
   async function load(fresh) {
     if (!wallet) { box.hidden = true; return; }
+    const seq = ++loadSeq;
     try {
       const r = await fetch(MINE + "/api/buyweek/" + wallet + (fresh ? "?fresh=1" : ""));
-      draw(r.ok ? await r.json() : null);
+      const s = r.ok ? await r.json() : null;
+      if (seq !== loadSeq) return;               // a newer load superseded this snapshot
+      draw(s);
     } catch (e) { /* the card just stays as it was */ }
   }
   function start() {
