@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from flybrain.reservoir import fit_ridge
-from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
+from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, neg_mse, r2
 
 D = 20
 
@@ -244,3 +244,16 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_metrics_and_dream_refuse_complex_values():
+    # A complex ndarray cast to float only warns and drops the imaginary
+    # part, so y=[1+3j, 2+3j] was scored as [1, 2] and a complex block
+    # difference was bootstrapped as its real part.
+    with pytest.raises(ValueError, match="must be real"):
+        neg_mse(np.array([1 + 3j, 2 + 3j]), np.array([1.0, 2.0]))
+    with pytest.raises(ValueError, match="must be real"):
+        r2(np.array([1.0, 2.0]), np.array([1 + 3j, 2 + 3j]))
+    with pytest.raises(ValueError, match="must be real"):
+        dream(np.array([0.1 + 5j] * 5))
+    assert neg_mse([1.0, 2.0], [1.0, 2.0]) == 0.0
