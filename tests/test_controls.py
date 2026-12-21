@@ -350,3 +350,14 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+@pytest.mark.parametrize("fn", [weight_shuffle, degree_preserving, erdos_renyi])
+def test_controls_refuse_a_false_string_match_input(fn):
+    # bool("false") is True, so a string flag silently turned matching on
+    # (and the report recorded match_input=True).
+    W = sparse.csr_matrix(np.array([[0.0, 1.0], [2.0, 0.0]], dtype=np.float32))
+    with pytest.raises(TypeError, match="match_input must be a bool"):
+        fn(W, seed=0, match_input="false")
+    _, report = fn(W, seed=0, match_input=np.bool_(False))
+    assert report.match_input is False
