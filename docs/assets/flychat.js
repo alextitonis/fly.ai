@@ -163,10 +163,10 @@
   // ---- state ----
   const S = { open: false, fly: null, inbox: null, inboxErr: "", msgs: [], me: null, view: null, who: null, starters: [], err: "", busy: false,
     wait: 0, doing: null, draft: "", localId: -1, loadSeq: 0, act: [] };
-  let root = null, timer = null, deskTimer = null, inboxAt = 0;
+  let root = null, timer = null, deskTimer = null, inboxAt = 0, inboxSeq = 0;
 
   async function loadInbox(force) {
-    if (!session()) { S.inbox = null; return null; }
+    if (!session()) { inboxSeq++; S.inbox = null; return null; }
     if (!force && S.inbox && Date.now() - inboxAt < 60_000) return S.inbox;
     const who = String(session().wallet || "").toLowerCase();
     if (!force && !S.inbox) {                                 // a page change: the last page's read, up to 2 minutes old
@@ -175,10 +175,14 @@
         if (hit && hit.wallet === who && Date.now() - hit.t < 120_000) { S.inbox = hit.v; inboxAt = hit.t; dot(); return S.inbox; }
       } catch {}
     }
+    const my = ++inboxSeq;
     try {
-      S.inbox = (await api("/api/flychat/inbox")).flies || []; S.inboxErr = ""; inboxAt = Date.now();
+      const flies = (await api("/api/flychat/inbox")).flies || [];
+      // a slow read for the previous wallet (or an older read) must not overwrite the newer inbox
+      if (my !== inboxSeq || String(session()?.wallet || "").toLowerCase() !== who) return S.inbox;
+      S.inbox = flies; S.inboxErr = ""; inboxAt = Date.now();
       tab.set("flychat:inbox", JSON.stringify({ wallet: who, t: inboxAt, v: S.inbox }));
-    } catch (e) { S.inboxErr = errText(e); }
+    } catch (e) { if (my === inboxSeq) S.inboxErr = errText(e); }
     dot();
     return S.inbox;
   }
