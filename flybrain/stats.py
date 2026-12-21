@@ -77,6 +77,10 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
     p = (k + 1) / (n_perm + 1), where k counts drawn patterns at least as extreme; the observed pattern is
     the +1, so p is never 0, and p = p_min means p <= p_min.
     """
+    if np.iscomplexobj(deltas):
+        # np.asarray(complex_array, dtype=float) only warns and discards the
+        # imaginary part, so 1+10j was tested as the difference 1.
+        raise ValueError("deltas must be real, not complex")
     d = np.asarray(deltas, dtype=float).ravel()
     if np.isinf(d).any():
         raise ValueError("deltas contain inf")
