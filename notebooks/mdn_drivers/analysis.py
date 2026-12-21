@@ -42,7 +42,10 @@ def screen_mdn(brain, W):
         d, t = direct.get((typ, side), 0.0), indirect.get((typ, side), 0.0)
         ranks.append(dict(cell_type=typ, side=side, n=len(idx), direct_weight=d,
                           two_step_weight=t, rank_weight=max(abs(d), abs(t))))
-    ranks.sort(key=lambda r: r['rank_weight'], reverse=True)
+    # Deterministic tie-break: candidates come from a set, whose iteration
+    # order varies with hash randomization, so equal rank_weight entries
+    # (and the top-TIER_SIZE cut in run_screen) must not depend on it.
+    ranks.sort(key=lambda r: (-r['rank_weight'], r['cell_type'], r['side']))
     return ranks, direct, indirect
 
 
@@ -279,3 +282,4 @@ def run_screen(brain, W, ranks, OUT, extra_readouts=None):
     with open(OUT / 'responses.csv', 'w', newline='', encoding='utf8') as f:
         w = csv.DictWriter(f, fieldnames=fields); w.writeheader(); w.writerows(rows)
     return rows
+
