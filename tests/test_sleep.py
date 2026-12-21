@@ -244,3 +244,14 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_memory_refuses_a_cap_that_is_not_a_whole_number():
+    # cap=2.5 stored 3 rows per context, cap=nan stored none at all and
+    # cap=inf never capped: the reservoir limit was silently not honoured.
+    for bad in (2.5, float("nan"), float("inf"), True, 0):
+        with pytest.raises(ValueError, match="cap must be a positive whole number"):
+            Memory(cap=bad)
+    m = Memory(cap=2, hold_out=0.0)
+    m.add(np.ones((5, 2)), np.ones(5), "a")
+    assert m.rows("a") == 2
