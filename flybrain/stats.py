@@ -111,6 +111,10 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
 
 
 def _adjust(pvals, step_up: bool) -> np.ndarray:
+    if np.iscomplexobj(pvals):
+        # np.asarray(complex_array, dtype=float) only warns and discards the
+        # imaginary part, so 0.01+5j was adjusted as the p-value 0.01.
+        raise ValueError("p-values must be real, not complex")
     p = np.asarray(pvals, dtype=float)
     shape = p.shape
     p = p.ravel()
