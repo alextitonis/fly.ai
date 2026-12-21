@@ -74,6 +74,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
             print(file=sys.stderr)
             if digest.hexdigest() != expected:
                 raise RuntimeError(f"{name} from {url} has the wrong checksum; not using it")
+            # NamedTemporaryFile creates the partial 0o600; published as-is,
+            # the brain files would be unreadable by any other user or
+            # service sharing the data folder (a locally built file is not).
+            partial.chmod(0o644)
             partial.replace(target)
         except OSError as e:
             raise RuntimeError(f"could not download {name} from {url}: {e}") from e
