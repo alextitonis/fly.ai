@@ -71,6 +71,18 @@
     });
   }
 
+  // A refresh where only some sources answer keeps the last known figures for the rest, instead of
+  // blanking their cells and overwriting the kept copy with the partial answer. A source that answers
+  // with a field missing (undefined/null/NaN) likewise does not erase that field.
+  function mergeMarket(prev, next) {
+    var out = Object.assign({}, prev || {});
+    Object.keys(next || {}).forEach(function (k) {
+      var v = next[k];
+      if (v !== undefined && v !== null && !(typeof v === "number" && isNaN(v))) out[k] = v;
+    });
+    return out;
+  }
+
   // NYSE regular hours, 9:30-16:00 New York time on weekdays (holidays not known here)
   function usOpen(now) {
     var ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
@@ -145,9 +157,9 @@
       busy = true;
       load().then(function (m) {
         if (!Object.keys(m).length) return;
-        last = { at: Date.now(), m: m };
+        last = { at: Date.now(), m: mergeMarket(last && last.m, m) };
         try { localStorage.setItem(KEEP, JSON.stringify(last)); } catch (e) { /* private mode */ }
-        render(el, m, say);
+        render(el, last.m, say);
         el.classList.remove("mb-wait");
       }).catch(function () { /* keep what is shown */ }).then(function () {
         busy = false;
@@ -159,5 +171,6 @@
     document.addEventListener("visibilitychange", tick);
   }
 
+  if (typeof module === "object" && module.exports) { module.exports = { mergeMarket: mergeMarket }; return; }
   window.flyMarketBar = { mount: mount };
 })();
