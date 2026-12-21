@@ -5,6 +5,8 @@ the build time), so a mismatch must warn, not overwrite.
 """
 import hashlib
 import importlib
+
+import pytest
 from pathlib import Path
 
 from flybrain import data as data_mod
@@ -76,3 +78,12 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_download_refuses_a_false_string_force(tmp_path, monkeypatch):
+    # bool("false") is True, so force="false" re-downloaded and replaced
+    # the existing (locally built) file instead of keeping it.
+    _, source, target = _setup(tmp_path, monkeypatch, b"a local build")
+    with pytest.raises(TypeError, match="force must be a bool"):
+        data_mod.download(target, url=source.as_uri(), force="false")
+    assert (target / "brain.npz").read_bytes() == b"a local build"
