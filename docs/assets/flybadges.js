@@ -58,6 +58,10 @@
   // holders against every wallet that holds any badge, as on /badges
   const rarity = (n, total) => (!n || !total ? null : n / total >= 0.25 ? "common" : n / total >= 0.1 ? "uncommon" : n / total >= 0.02 ? "rare" : "legendary");
 
+  // a badge newer than NAMES still reads as a name, not its raw key
+  const prettify = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || String(key);
+
   function badge(b, holders, total) {
     const p = b.progress;
     const line = b.state !== "working" || !p ? t(b.state)
@@ -68,7 +72,7 @@
     const tier = rarity(holders, total);
     return el("div", { className: `flybadges-one${on ? "" : " dim"}` },
       el("img", { src: image(b.id), alt: "", width: 512, height: 512 }),
-      el("b", { textContent: NAMES[b.key] || b.key }), el("small", { className: on ? "on" : "", textContent: line }),
+      el("b", { textContent: NAMES[b.key] || prettify(b.key) }), el("small", { className: on ? "on" : "", textContent: line }),
       tier ? el("small", { className: tier, textContent: t(tier) }) : "",
       holders ? el("small", { textContent: t("holders", { n: holders }) }) : "");
   }
