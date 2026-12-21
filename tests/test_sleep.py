@@ -244,3 +244,10 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_sleeper_refuses_a_false_string_experts():
+    # bool("false") is True, so experts="false" silently enabled experts.
+    with pytest.raises(TypeError, match="experts must be a bool"):
+        Sleeper(RidgeHeads(1e-2), experts="false")
+    assert Sleeper(RidgeHeads(1e-2), experts=np.bool_(False)).experts is False
