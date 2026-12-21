@@ -244,3 +244,17 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_sleeper_refuses_a_sequence_seed_up_front():
+    # default_rng accepts [1, 2] as entropy, so Memory took it and the
+    # first sleep() crashed on seed + nights, after nights was already
+    # incremented and the buffer left queued. Refused at construction.
+    with pytest.raises(TypeError, match="seed must be an int"):
+        Sleeper(RidgeHeads(1e-2), seed=[1, 2])
+    with pytest.raises(TypeError, match="seed must be an int"):
+        Sleeper(RidgeHeads(1e-2), seed=True)
+    s = Sleeper(RidgeHeads(1e-2), seed=np.int64(3))
+    X = np.tile([1.0, -1.0], (40, 1))
+    s.wake(X, X[:, 0] * 2.0, "a")
+    assert s.sleep()["chains"]["all"]["accepted"] is True
