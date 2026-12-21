@@ -131,6 +131,8 @@ def test_readout_single_sample_matches_batch():
     r = Readout.fit(X, (score > 0).astype(int), kind="logistic", components=(5,), lambdas=(0.1,))
     assert r.predict(X[7]) == pytest.approx(r.predict(X[:10])[7])
     assert 0.0 <= r.predict(X[7]) <= 1.0
+    # the same sample as a column is the same single prediction, not a broadcast matrix
+    assert r.predict(X[7][:, None]) == pytest.approx(r.predict(X[7]))
 
 
 @pytest.mark.parametrize("kind,components", [("logistic", 5), ("ridge", None)])
