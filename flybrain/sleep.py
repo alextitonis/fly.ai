@@ -233,12 +233,19 @@ class Sleeper:
     # -- use
     def predict(self, X, context=None):
         X = np.asarray(X, float)
+        # One sample as a 1-D feature vector, as Readout.predict takes: without
+        # this, len(X) below is the feature count, so an experts predict
+        # broadcast the scalar prediction into one copy per feature.
+        single = X.ndim == 1 and len(X) > 0
+        if single:
+            X = X[None]
         if "all" not in self.chains:
             # No model exists yet: sleep at least once before predicting,
             # instead of a bare KeyError('all') from the chain lookup.
             raise RuntimeError("no model yet: sleep at least once before predicting")
         if not self.experts or context is None or len(X) == 0:
-            return self.learner.predict(self.chains["all"], X)
+            pred = self.learner.predict(self.chains["all"], X)
+            return pred[0] if single else pred
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
         out = None
         for c in dict.fromkeys(ctx.tolist()):
@@ -247,7 +254,7 @@ class Sleeper:
             if out is None:
                 out = np.empty((len(X), *pred.shape[1:]), dtype=pred.dtype)
             out[m] = pred
-        return out
+        return out[0] if single else out
 
     # -- sleep
     def sleep(self) -> dict:
