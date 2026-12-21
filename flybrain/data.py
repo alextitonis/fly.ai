@@ -12,6 +12,7 @@ import hashlib
 import os
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -47,6 +48,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
     data = Path(data)
+    # A mirror URL may carry a query/fragment (a signed link) or surrounding
+    # whitespace from the environment: the file name belongs in the path,
+    # before the query, not appended after it.
+    base = urllib.parse.urlsplit(url.strip())
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
@@ -59,7 +64,8 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
         print(f"downloading {name}", file=sys.stderr)
         try:
             with (
-                urllib.request.urlopen(f"{url.rstrip('/')}/{name}") as response,
+                urllib.request.urlopen(urllib.parse.urlunsplit(
+                    base._replace(path=base.path.rstrip("/") + "/" + name))) as response,
                 tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
             ):
                 partial = Path(out.name)
