@@ -1,8 +1,9 @@
 "use strict";
 // node --test docs/assets/staked.test.js
 // A failed read is not an answer: an RPC blip must not cache "nothing staked"
-// for a minute, and a price blip must not cache "no price" for two. The next
-// call retries; only real answers (a true zero included) are cached.
+// for a minute, and a price blip must not cache "no price" for two. Failures
+// are negative-cached for 5s only, so an outage is not hammered either; only
+// real answers (a true zero included) get the full cache.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -24,31 +25,76 @@ function load(rpc, price) {
     return pick(rpc, counts.rpc++)();
   };
   const window = {};
-  vm.runInNewContext(SRC, { window, fetch, Intl, console });
-  return { window, counts };
+  const clock = { t: 1_000_000 };
+  vm.runInNewContext(SRC, { window, fetch, Intl, console, Date: { now: () => clock.t } });
+  return { window, counts, advance: (ms) => { clock.t += ms; } };
 }
 const rpcErr = () => Promise.resolve({ json: () => Promise.resolve({ error: { message: "boom" } }) });
 const rpcOk = (result) => () => Promise.resolve({ json: () => Promise.resolve({ result }) });
 const priceDown = () => Promise.reject(new Error("down"));
 const priceOk = () => Promise.resolve({ json: () => Promise.resolve(PAIRS) });
 
-test("an RPC error is not cached as nothing staked: the next call retries", async () => {
-  const { window, counts } = load([rpcErr, rpcOk(FIVE)], [priceOk]);
+test("an RPC error is not cached as nothing staked: a call after the 5s negative TTL retries", async () => {
+  const { window, counts, advance } = load([rpcErr, rpcOk(FIVE)], [priceOk]);
   assert.equal((await window.flyStaked(WALLET)).wei, 0n);
+  advance(5001);
   const st = await window.flyStaked(WALLET);
   assert.equal(st.wei, 5n * 10n ** 18n);
   assert.equal(st.usd, 10);
   assert.equal(counts.rpc, 2);
 });
 
-test("a price failure is not cached: the next call prices the stake", async () => {
-  const { window, counts } = load([rpcOk(FIVE)], [priceDown, priceOk]);
+test("a price failure is not cached: a call after the 5s negative TTL prices the stake, without re-reading it", async () => {
+  const { window, counts, advance } = load([rpcOk(FIVE)], [priceDown, priceOk]);
   const first = await window.flyStaked(WALLET);
   assert.equal(first.wei, 5n * 10n ** 18n);
   assert.equal(first.usd, null);
+  advance(5001);
   const second = await window.flyStaked(WALLET);
   assert.equal(second.usd, 10);
   assert.equal(counts.price, 2);
+  assert.equal(counts.rpc, 1);   // the good stake read was kept; only the price was retried
+});
+
+test("failures are negative-cached for 5s: an outage is not hammered", async () => {
+  const { window, counts, advance } = load([rpcErr], [priceDown]);
+  await window.flyStaked(WALLET);
+  await window.flyStaked(WALLET);
+  await window.flyStaked(WALLET);
+  assert.equal(counts.rpc, 1);
+  assert.equal(counts.price, 1);
+  advance(5001);
+  await window.flyStaked(WALLET);
+  assert.equal(counts.rpc, 2);
+  assert.equal(counts.price, 2);
+});
+
+test("a network-level RPC reject and an empty 0x result are unreadable, not zero", async () => {
+  const rpcReject = () => Promise.reject(new Error("down"));
+  const a = load([rpcReject, rpcOk(FIVE)], [priceOk]);
+  assert.equal((await a.window.flyStaked(WALLET)).wei, 0n);
+  a.advance(5001);
+  assert.equal((await a.window.flyStaked(WALLET)).wei, 5n * 10n ** 18n);
+  const b = load([rpcOk("0x"), rpcOk(FIVE)], [priceOk]);
+  assert.equal((await b.window.flyStaked(WALLET)).wei, 0n);
+  b.advance(5001);
+  assert.equal((await b.window.flyStaked(WALLET)).wei, 5n * 10n ** 18n);
+});
+
+test("concurrent calls share one in-flight read", async () => {
+  const { window, counts } = load([rpcOk(FIVE)], [priceOk]);
+  const [a, b] = await Promise.all([window.flyStaked(WALLET), window.flyStaked(WALLET)]);
+  assert.equal(a.wei, 5n * 10n ** 18n);
+  assert.equal(b.wei, 5n * 10n ** 18n);
+  assert.equal(counts.rpc, 1);
+  assert.equal(counts.price, 1);
+});
+
+test("a true zero stake is worth exactly $0 even with no price", async () => {
+  const { window } = load([rpcOk(ZERO)], [priceDown]);
+  const st = await window.flyStaked(WALLET);
+  assert.equal(st.wei, 0n);
+  assert.equal(st.usd, 0);
 });
 
 test("a true zero stake is still cached for the minute", async () => {

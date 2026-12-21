@@ -32,11 +32,14 @@
       return isFinite(p) && p > 0 ? p : null;
     }).catch(() => null);
     price = { at: Date.now(), value };
-    value.then((v) => { if (v == null && price && price.value === value) price = null; });   // a failed read is not cached: the next call retries
+    // a failed read is only negative-cached for 5s: the next call after that retries, but a real
+    // outage is not hammered by every balance line re-rendering in the meantime
+    value.then((v) => { if (v == null && price && price.value === value) price = { at: Date.now() - 115_000, value }; });
     return value;
   }
 
   const cache = new Map();                           // wallet -> { at, value }
+  const weiCache = new Map();                        // wallet -> { at, wei }: a good stake read survives a price failure
   async function stakedOf(wallet) {
     const r = await fetch(RPC, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1,
       method: "eth_call", params: [{ to: STAKING, data: STAKED_OF + wallet.slice(2).toLowerCase().padStart(64, "0") }, "latest"] }) });
@@ -49,13 +52,20 @@
     if (!wallet) return Promise.resolve({ wei: 0n, usd: null });
     const key = wallet.toLowerCase(), hit = cache.get(key);
     if (hit && Date.now() - hit.at < 60_000) return hit.value;
-    const value = Promise.all([stakedOf(wallet).catch(() => null), flyaiUsd()]).then(([wei, p]) => {
-      if (wei == null || (wei > 0n && p == null)) {   // a failed read is not cached: the next call retries
+    const known = weiCache.get(key);
+    const weiRead = known && Date.now() - known.at < 60_000
+      ? Promise.resolve(known.wei)
+      : stakedOf(wallet).catch(() => null).then((wei) => {
+          if (wei != null) weiCache.set(key, { at: Date.now(), wei });
+          return wei;
+        });
+    const value = Promise.all([weiRead, flyaiUsd()]).then(([wei, p]) => {
+      if (wei == null || (wei > 0n && p == null)) {   // a failed read is only negative-cached for 5s, then the next call retries
         const hit = cache.get(key);
-        if (hit && hit.value === value) cache.delete(key);
+        if (hit && hit.value === value) cache.set(key, { at: Date.now() - 55_000, value });
       }
       if (wei == null) return { wei: 0n, usd: null };
-      return { wei, usd: p == null ? null : (Number(wei / WEI) + Number(wei % WEI) / 1e18) * p };
+      return { wei, usd: wei === 0n ? 0 : p == null ? null : (Number(wei / WEI) + Number(wei % WEI) / 1e18) * p };
     });
     cache.set(key, { at: Date.now(), value });
     return value;
