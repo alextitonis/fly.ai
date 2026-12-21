@@ -300,3 +300,16 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_wilson_and_settled_refuse_complex_values():
+    # A complex count/rate array cast to float only warned and dropped the
+    # imaginary part, silently using its real part.
+    with pytest.raises(ValueError, match="must be real"):
+        wilson(np.array([5 + 10j]), 10)
+    with pytest.raises(ValueError, match="must be real"):
+        wilson(5, np.array([10 + 10j]))
+    with pytest.raises(ValueError, match="must be real"):
+        settled(np.array([1.0 + 10j]), 1.2, 1.1)
+    assert wilson(5, 10)[0] < 0.5 < wilson(5, 10)[1]
+    assert settled(1.0, 1.2, 1.1)
