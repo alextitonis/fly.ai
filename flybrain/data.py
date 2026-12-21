@@ -46,6 +46,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     """Fetch the prebuilt brain files into `data`, checking their sha256.
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
+    # bool("false") is True: a string flag would re-download and replace a
+    # locally built file that force=False is meant to keep.
+    if not isinstance(force, bool):
+        raise TypeError(f"force must be a bool, not {force!r}")
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
