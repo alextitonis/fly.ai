@@ -25,6 +25,11 @@ class Blob:
 
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
+    azimuth = np.asarray(azimuth)
+    if azimuth.ndim != 1:
+        # One azimuth per photoreceptor: a 2-D array used to die inside the
+        # boolean indexing below with a shape error that named neither.
+        raise ValueError(f"azimuth must be one-dimensional (one per photoreceptor), got shape {azimuth.shape}")
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
     for b in blobs:
         inside = np.abs(azimuth - b.center) <= b.half_width
@@ -34,6 +39,10 @@ def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
 
 class Eyes:
     def __init__(self, azimuth: np.ndarray):
+        azimuth = np.asarray(azimuth)
+        if azimuth.ndim != 1:
+            raise ValueError(
+                f"azimuth must be one-dimensional (one per photoreceptor), got shape {azimuth.shape}")
         self.azimuth = azimuth
         self.previous: np.ndarray | None = None
 
