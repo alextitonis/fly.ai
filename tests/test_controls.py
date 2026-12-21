@@ -341,6 +341,12 @@ def test_blank_rates_matches_manual_no_stimulus_runs(make_brain, batch):
     assert got.sum() > 0
 
 
+def test_blank_rates_refuses_a_string_of_seeds(make_brain):
+    # "12" is iterable, so it used to run seeds 1 and 2 instead of refusing
+    with pytest.raises(TypeError, match="not a string"):
+        blank_rates(make_brain(), steps=1, seeds="12")
+
+
 def test_report_str_contains_key_fields(make_brain):
     brain = make_brain(noise=False)
     _, rep = degree_preserving(brain, seed=0)
