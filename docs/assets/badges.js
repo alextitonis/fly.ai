@@ -168,6 +168,7 @@ async function claim() {
   const go = $("badges-claim");
   go.disabled = true;
   let acct = null;
+  let claimed = false;
   try {
     acct = await import(ACCOUNT_JS);
     const v = await call("/api/badges/vouchers", {});
@@ -175,13 +176,17 @@ async function claim() {
     const hash = await acct.transact(v.to, v.data, () => msg(t("badges.status.confirm")), v.chain_id);
     msg(t("badges.status.waiting"));
     await acct.mined(hash, v.chain_id);
+    claimed = true;
     await draw();
     msg(t("badges.status.done"), "ok");
   } catch (err) {
     msg(acct ? acct.errorText(err) : String(err?.message || err), "err");
   } finally {
     claiming = false;
-    if (!go.hidden) go.disabled = false;
+    // re-arm only on failure: after a mined claim the pre-claim draw may
+    // still show the button (me not yet synced), and re-enabling it would
+    // invite a second voucher + claim transaction for the same badges
+    if (!claimed && !go.hidden) go.disabled = false;
   }
 }
 $("badges-claim").addEventListener("click", claim);

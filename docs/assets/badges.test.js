@@ -94,6 +94,13 @@ test("a session redraw during a claim does not re-arm the claim button", async (
   await tick();
   assert.equal(sandbox.__transacts, 1);
   assert.match(byId["badges-msg"].textContent, /badges\.status\.done/);
+  // the stub's me still says claimable (not yet synced), so the button is
+  // still shown — it must stay disabled after success, not re-arm
+  assert.equal(go.hidden, false);
+  assert.equal(go.disabled, true, "a successful claim must not re-arm the button");
+  clickClaim();
+  await tick();
+  assert.equal(state.vouchers, 1, "no second voucher after a successful claim");
 });
 
 test("a failed claim re-arms the button for a retry", async () => {
