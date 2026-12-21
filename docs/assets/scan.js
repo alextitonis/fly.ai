@@ -125,7 +125,11 @@ function payBox(req) {
   box.hidden = false;
 }
 
+let paying = false;
 async function send(req, token, units) {
+  if (paying) return;   // a second pay click (either token) while one payment is pending must not pay twice
+  paying = true;
+  try {
   const a = await loadAcct();
   const data = "0xa9059cbb" + word(cfg.pay_to) + word(units);
   try {
@@ -147,6 +151,7 @@ async function send(req, token, units) {
   } catch (err) {
     msg(a ? a.errorText(err) : (err && (err.shortMessage || err.message)) || String(err), "err");
   }
+  } finally { paying = false; }
 }
 
 // ---- a report ---------------------------------------------------------------------------------------------
