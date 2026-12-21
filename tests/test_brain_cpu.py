@@ -161,3 +161,14 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+@pytest.mark.parametrize("flag", ["sensory_input", "deterministic"])
+def test_false_string_bool_flags_are_rejected(make_brain, flag):
+    # bool("false") is True: sensory_input="false" kept the sensory synapses
+    # (the runaway-loop wiring) and deterministic="false" switched the slow
+    # row-by-row summation on.
+    with pytest.raises(TypeError, match=f"{flag} must be a bool"):
+        make_brain(**{flag: "false"})
+    brain = make_brain(**{flag: np.bool_(False)})
+    assert getattr(brain, flag) is False
