@@ -76,3 +76,19 @@ def test_blank_fly_data_env_falls_back_to_home(monkeypatch):
     finally:
         monkeypatch.delenv("FLY_DATA", raising=False)
         importlib.reload(data_mod)
+
+
+def test_info_expands_a_tilde_data_folder(tmp_path, monkeypatch, capsys):
+    # A quoted --data "~/fly-data" is not shell-expanded: info used to stat a
+    # literal tilde folder and report both brain files missing.
+    from flybrain.__main__ import main
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = tmp_path / "fly-data"
+    data.mkdir()
+    (data / "brain.npz").write_bytes(b"x")
+    (data / "weights.npz").write_bytes(b"x")
+    main(["info", "--data", "~/fly-data"])
+    out = capsys.readouterr().out
+    assert f"data folder: {data}" in out
+    assert "missing" not in out
