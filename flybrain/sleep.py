@@ -240,6 +240,11 @@ class Sleeper:
         if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        if ctx.ndim != 1 or len(ctx) != len(X):
+            # A label list that is not one per row used to die inside the
+            # boolean indexing below (or as unhashable column labels).
+            raise ValueError(
+                f"context must be one label or one label per row ({len(X)}), got shape {ctx.shape}")
         out = None
         for c in dict.fromkeys(ctx.tolist()):
             m = ctx == c
