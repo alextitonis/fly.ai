@@ -22,12 +22,16 @@ async function call(path, body) {
   return j;
 }
 
-let view = null, busy = false;
+let view = null, busy = false, drawSeq = 0;
 async function draw() {
+  const seq = ++drawSeq;   // only the newest draw may apply: a slow earlier one must not overwrite view/price/button
   const s = session();
   $("fb-out").hidden = !!s;
   if (!s) { $("fb-trip").hidden = true; $("fb-none").hidden = true; return; }
-  try { view = await call("/api/pet/exp"); } catch (err) { msg(String(err.message || err), "err"); return; }
+  let fresh;
+  try { fresh = await call("/api/pet/exp"); } catch (err) { if (seq === drawSeq) msg(String(err.message || err), "err"); return; }
+  if (seq !== drawSeq) return;
+  view = fresh;
   const tr = view.me?.trip, sp = view.me?.speedup;
   const out = !!tr && tr.ends_at > Date.now();
   $("fb-none").hidden = out;
