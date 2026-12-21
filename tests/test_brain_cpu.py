@@ -161,3 +161,18 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_complex_amount_and_eye_drive_are_refused_not_truncated(make_brain):
+    # np.asarray(np.array([1+9j]), dtype=float32) is [1.] with only a
+    # ComplexWarning: the imaginary part of a per-fly amount / eye drive
+    # used to be silently discarded instead of refused.
+    brain = make_brain(noise=False, batch=2)
+    with pytest.raises(ValueError, match="amount must be real"):
+        brain.stimulate([A], np.array([1 + 9j, 0.5]))
+    assert not brain.v.any()
+    with pytest.raises(ValueError, match="eye_drive must be real"):
+        brain.step(eye_drive=np.full(len(PHOTO), 0.5 + 9j))
+    assert brain.steps == 0 and not brain.v.any()
+    brain.stimulate([A], np.array([1.5, 0.5]))   # real per-fly amounts still work
+    assert float(brain.v[A, 0]) == pytest.approx(1.5)
