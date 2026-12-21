@@ -93,7 +93,13 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
                     except ValueError:
                         continue
                     if body > 0:
-                        result[body] = (side, int(h1), int(h2))
+                        assignment = (side, int(h1), int(h2))
+                        previous = result.get(body)
+                        if previous is not None and previous != assignment:
+                            raise ValueError(
+                                f"body {body} is assigned to two optic columns: "
+                                f"{previous} and {assignment}")
+                        result[body] = assignment
     return result
 
 
