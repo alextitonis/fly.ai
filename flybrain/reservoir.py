@@ -93,11 +93,13 @@ class Trace:
         if self.aggregate == "mean":
             for f in flies:
                 slots = self.slot[f]
-                self.trace[slots[slots >= 0]] += 1.0 / len(flies)
+                # add.at, not fancy-index +=: a neuron listed twice in fired
+                # counts twice, instead of the duplicate being dropped.
+                np.add.at(self.trace, slots[slots >= 0], 1.0 / len(flies))
         else:
             for b, f in enumerate(flies):
                 slots = self.slot[f]
-                self.trace[slots[slots >= 0], b] += 1.0
+                np.add.at(self.trace[:, b], slots[slots >= 0], 1.0)
         return self.features()
 
     def features(self) -> np.ndarray:
