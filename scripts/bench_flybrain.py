@@ -172,7 +172,21 @@ def main() -> None:
     ap.add_argument("--deterministic", action="store_true",
                     help="bench the opt-in thread-independent path instead of the default scatter")
     args = ap.parse_args()
-    batches = [int(b) for b in args.batches.split(",")]
+    # Refuse counts that cannot measure anything before the brain is loaded:
+    # --steps 0 divided by zero in time_steps after the load, a 0/negative batch
+    # reached FlyBrain(batch=...) and the ms-per-fly division, an empty --batches
+    # entry died in int(), and a negative --warmup silently warmed up zero steps
+    # while the timings were still reported as warmed.
+    if args.steps < 1:
+        ap.error("--steps must be at least 1")
+    if args.warmup < 0:
+        ap.error("--warmup must be at least 0")
+    try:
+        batches = [int(b) for b in args.batches.split(",")]
+    except ValueError:
+        batches = []
+    if not batches or any(b < 1 for b in batches):
+        ap.error("--batches must be comma-separated positive integers, e.g. 1,8,32")
 
     import numba
     from flybrain import cuda_available
