@@ -50,10 +50,13 @@ $("xp-tab-round").addEventListener("click", () => tab("round"));
 $("xp-tab-quests").addEventListener("click", () => tab("quests"));
 $("xp-tab-pet").addEventListener("click", () => tab("pet"));
 // Fly Pet expeditions (mine/src/expeditions.ts board, 2026-11-18): streaks going, rare finds this week, pet levels
+let petSeq = 0;
 async function drawPet() {
+  const seq = ++petSeq;   // only the newest draw may render: a slow earlier one must not overwrite it
   const b = await fetch(`${READ}/api/pet/exp/board`).then((r) => r.json());
   const all = [...(b.streaks || []), ...(b.rares || []), ...(b.levels || [])].map((r) => r.wallet);
   const names = all.length && NAV?.names ? await NAV.names([...new Set(all)]).catch(() => ({})) : {};
+  if (seq !== petSeq) return;
   const mine = session()?.wallet.toLowerCase();
   const rows = (list, value) => list.map((r, i) => el("li", { class: `xp-row xp-srow${r.wallet === mine ? " me" : ""}` },
     el("span", { class: "xp-rank" }, i < 3 ? ["🥇", "🥈", "🥉"][i] : `#${i + 1}`),
@@ -67,11 +70,15 @@ async function drawPet() {
 }
 // the Today panel is nav.js's (check-in, streak, the 3 quests); signed out, the sign-in instead
 $("xp-today").addEventListener("click", () => { if (session() && NAV?.xp?.openToday) NAV.xp.openToday(); else document.querySelector("[data-nav-signin], nav .acct-in")?.click(); });
+let streakSeq = 0;
 async function drawStreaks() {
+  const seq = ++streakSeq;   // only the newest draw may render
   const b = await fetch(`${READ}/api/xp/streaks`).then((r) => r.json());
+  if (seq !== streakSeq) return;
   const rows = b.rows || [];
   $("xp-streaks-empty").hidden = rows.length > 0;
   const names = rows.length && NAV?.names ? await NAV.names(rows.map((r) => r.wallet)).catch(() => ({})) : {};
+  if (seq !== streakSeq) return;
   const mine = session()?.wallet.toLowerCase();
   $("xp-streaks").replaceChildren(...rows.map((r) => el("li", { class: `xp-row xp-srow${r.wallet === mine ? " me" : ""}` },
     el("span", { class: "xp-rank" }, r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : `#${r.rank}`),
@@ -86,12 +93,15 @@ const who = (r) => el("a", { class: "xp-who", href: "#", title: r.wallet, "data-
   r.nickname && r.x ? el("small", null, `@${r.x}`) : null);
 const avatar = (r) => (r.avatar ? el("img", { class: "xp-av", src: r.avatar, alt: "", width: "28", height: "28", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "xp-av" }));
 
+let roundSeq = 0;
 async function drawRound() {
+  const seq = ++roundSeq;   // only the newest draw may render
   const mine = session()?.wallet.toLowerCase();
   const [cur, past] = await Promise.all([
     fetch(`${READ}/api/xp/round${mine ? `?wallet=${mine}` : ""}`).then((r) => r.json()),
     fetch(`${READ}/api/xp/rounds`).then((r) => r.json()),
   ]);
+  if (seq !== roundSeq) return;
   if (cur.round) {
     $("xp-round-title").textContent = t("xp.round.title", { n: cur.round.id });
     $("xp-round-ends").textContent = t("xp.round.ends", { date: when(cur.round.ends) });
@@ -130,11 +140,14 @@ function row(r, me, apart) {
     el("span", { class: "xp-points" }, fmt(r.xp)));
 }
 
+let drawSeq = 0;
 async function draw() {
+  const seq = ++drawSeq;   // only the newest draw may render: a slow earlier one (previous wallet) must not overwrite it
   const s = session();
   const mine = s?.wallet.toLowerCase();
   const r = await fetch(`${READ}/api/xp/leaderboard${mine ? `?wallet=${mine}` : ""}`);
   const b = await r.json();
+  if (seq !== drawSeq) return;
   if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
   $("xp-signin").hidden = !!s;
   $("xp-profile").hidden = !s;
@@ -179,8 +192,13 @@ function drawBoost() {
       live ? el("span", { class: "xp-boost-left" }, t("xp.boost.left", { left: left(Date.parse(b.to) - Date.now()) })) : null),
     el("p", { class: "xp-boost-rules" }, t("xp.boost.rules", { mult, days: boost.clawback_days ?? 3 })));
 }
+let boostSeq = 0;
 async function loadBoost() {
-  try { boost = await fetch(`${READ}/api/xp/boost`).then((r) => r.json()); } catch { boost = null; }
+  const seq = ++boostSeq;   // only the newest load may apply
+  let fresh;
+  try { fresh = await fetch(`${READ}/api/xp/boost`).then((r) => r.json()); } catch { fresh = null; }
+  if (seq !== boostSeq) return;
+  boost = fresh;
   drawBoost();
 }
 loadBoost();
