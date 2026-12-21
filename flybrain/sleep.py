@@ -150,6 +150,11 @@ class Memory:
     def sample(self, n: int, only=None) -> tuple[np.ndarray, np.ndarray]:
         """n rows split EVENLY over the contexts (as far as each has rows): a context seen long ago gets the same
         share as yesterday's."""
+        if np.iscomplexobj(n) or not np.isfinite(n) or int(n) != n:
+            # A fractional n died in rng.choice as a float count; NaN/inf
+            # silently sampled every stored row (min(rows, nan) is rows).
+            raise ValueError(f"sample count must be a whole number, not {n}")
+        n = int(n)
         ctxs = [c for c in self.train if (only is None or c == only) and len(self.train[c][0])]
         if not ctxs or n <= 0:
             return None, None
