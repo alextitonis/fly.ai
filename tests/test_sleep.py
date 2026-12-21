@@ -244,3 +244,17 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
     assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
+def test_experts_predict_refuses_a_context_count_that_is_not_one_per_row():
+    # Two labels for three rows used to die in boolean indexing with a
+    # dimension-mismatch IndexError that never mentioned context.
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=100)
+    X = np.tile([1.0, -1.0], (40, 1))
+    s.wake(X, X[:, 0] * 2.0, "a")
+    s.sleep()
+    assert s.predict(X[:3], ["a", "b", "a"]).shape == (3,)
+    with pytest.raises(ValueError, match="one label per row"):
+        s.predict(X[:3], ["a", "b"])
+    with pytest.raises(ValueError, match="one label per row"):
+        s.predict(X[:3], [["a"], ["b"], ["a"]])
