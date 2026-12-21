@@ -148,7 +148,10 @@ body.fw-open { overflow: hidden; }
   const arm = () => {
     if (forced) setTimeout(once, 600);
     else if (pages >= 2) setTimeout(once, 1500);
-    else window.addEventListener("scroll", onScroll, { passive: true });
+    else {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();   // already past the first screen (an anchor link, or the browser restoring the scroll): no scroll event is coming
+    }
   };
   if (document.readyState === "complete") arm();
   else window.addEventListener("load", arm, { once: true });
