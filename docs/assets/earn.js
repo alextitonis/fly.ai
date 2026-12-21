@@ -240,10 +240,21 @@
     return { dep, wd };
   }
 
+  /** The unpaid-fee list without `entry` (matched by venue + fee + when it was recorded, one copy only). Removing
+   * by the row's index is wrong once the list can change under a payment in flight: dismissing an earlier row (or
+   * switching wallet) shifts every later index, so the completion would drop a different, still-unpaid fee and
+   * keep the one just paid. An entry that is already gone leaves the list untouched. */
+  function withoutUnpaid(list, entry) {
+    const out = [...(list || [])];
+    const i = out.findIndex((u) => u && entry && u.venue === entry.venue && String(u.fee) === String(entry.fee) && u.at === entry.at);
+    if (i >= 0) out.splice(i, 1);
+    return out;
+  }
+
   const core = {
     CHAIN, CHAIN_HEX, USDG, FEE_TO, TOKENS, arrived, FEE_BPS, MIN_DEPOSIT, MULTICALL, ALLOWED, SEL, TOPIC_DEPOSIT, TOPIC_WITHDRAW,
     units, decimalOf, feeOf, vaultOf, enc, decodeCall, buildDeposit, checkDeposit, buildWithdraw, checkWithdraw,
-    checkFeeOnly, encodeAggregate3, decodeAggregate3, apyFromVsr, apyFromPrices, pauseReasons, netFromLogs,
+    checkFeeOnly, withoutUnpaid, encodeAggregate3, decodeAggregate3, apyFromVsr, apyFromPrices, pauseReasons, netFromLogs,
   };
   if (typeof module === "object" && module.exports) { module.exports = core; return; }
   if (typeof document === "undefined") return;
@@ -670,7 +681,7 @@
       host.append(el("div", { class: "earn-unpaid-row" },
         el("span", { text: tr("unpaid.text", { fee: usdgText(BigInt(u.fee)), venue: v ? v.cfg.name : u.venue }) }),
         el("button", { class: "btn sm red", type: "button", text: tr("unpaid.pay"), on: { click: () => payFee(i) } }),
-        el("button", { class: "btn sm", type: "button", text: tr("unpaid.dismiss"), on: { click: () => { const l = lsGet(unpaidKey()) || []; l.splice(i, 1); lsSet(unpaidKey(), l); renderUnpaid(); } } })));
+        el("button", { class: "btn sm", type: "button", text: tr("unpaid.dismiss"), on: { click: () => { lsSet(unpaidKey(), withoutUnpaid(lsGet(unpaidKey()) || [], u)); renderUnpaid(); } } })));
     });
   }
 
@@ -961,7 +972,8 @@
 
   async function payFee(i) {
     if (busy || !wallet || watchOnly) return;
-    const list = lsGet(unpaidKey()) || [];
+    const key = unpaidKey();                              // the wallet this fee belongs to, even if it switches mid-payment
+    const list = lsGet(key) || [];
     const u = list[i];
     if (!u) return;
     const tx = { to: USDG, data: enc.transfer(FEE_TO, BigInt(u.fee)), value: "0x0" };
@@ -972,9 +984,7 @@
       const h = await sendOne(tx);
       boxMsg(tr("msg.waiting"));
       await minedOk(h);
-      const l = lsGet(unpaidKey()) || [];
-      l.splice(i, 1);
-      lsSet(unpaidKey(), l);
+      lsSet(key, withoutUnpaid(lsGet(key) || [], u));     // by identity: the list may have shifted while paying
       boxMsg(tr("msg.done"), "ok", h);
     } catch (e) {
       const why = errText(e);
