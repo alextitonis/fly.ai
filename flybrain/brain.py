@@ -253,12 +253,25 @@ class FlyBrain:
         added this step. Returns the indices of the neurons that fired (NumPy):
         one array with batch 1, else a list with one array per fly."""
         xp, B = self.xp, self.batch
+        drive = None
+        if eye_drive is not None:
+            drive = xp.asarray(eye_drive, dtype=xp.float32)
+            n_visual = len(self.visual)
+            # Validate before advancing any state: a drive that cannot
+            # broadcast over the photoreceptors used to raise only after
+            # decay, tonic and noise had already been applied, so a caller
+            # who fixed the shape and retried stepped the brain twice.
+            # Scalar / length-1 drives (uniform over the eye) and a
+            # (n_visual, 1) or (1, batch) drive keep broadcasting as before.
+            if drive.shape not in ((), (1,), (n_visual,), (n_visual, 1), (1, B), (n_visual, B)):
+                raise ValueError(
+                    f"eye_drive must be a scalar, ({n_visual},) per photoreceptor, or "
+                    f"({n_visual}, {B}) per photoreceptor and fly, got shape {drive.shape}")
         current = self.synaptic_input(self.fired) * self.gain
         self.v *= self.decay
         self.v += current + self.tonic
         self.v += (self.rng.random((self.n, B)) < self.noise_hz * self.dt) * np.float32(self.noise_amp)
-        if eye_drive is not None:
-            drive = xp.asarray(eye_drive, dtype=xp.float32)
+        if drive is not None:
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
             xp.add.at(self.v, xp.asarray(idx), self._amount(amount))
