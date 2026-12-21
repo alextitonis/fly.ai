@@ -32,6 +32,7 @@
     "test:referrals": "node --disable-warning=ExperimentalWarning src/referralstest.ts",
     "test:xlink": "node --disable-warning=ExperimentalWarning src/xlinktest.ts",
     "test:boxprizes": "node --disable-warning=ExperimentalWarning src/boxprizestest.ts",
+    "test:boxprizesrpc": "node --disable-warning=ExperimentalWarning --test src/boxprizesrpctest.ts",
     "test:activations": "node --disable-warning=ExperimentalWarning src/activationstest.ts",
     "test:gta": "node --disable-warning=ExperimentalWarning src/gtatest.ts",
     "test:badges": "node --disable-warning=ExperimentalWarning src/badgestest.ts",
