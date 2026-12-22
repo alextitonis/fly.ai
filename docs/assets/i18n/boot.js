@@ -6,7 +6,13 @@
 (function () {
   var lang = null;
   try { lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("flyai.lang"); } catch (e) { /* storage off */ }
-  if (!lang || lang === "en") return;
+  // Only a language i18n.js actually offers hides the page (its LANGUAGES list;
+  // this plain script cannot import it, so keep the two in sync -- a test checks).
+  // An unknown code (?lang=fr, a saved choice from a removed language) falls back
+  // to English in detectLang(), so hiding would blank an English page until the
+  // timeout below, and stamp a bogus html.lang on it meanwhile.
+  var KNOWN = ["zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"];
+  if (!lang || KNOWN.indexOf(lang) < 0) return;
   var html = document.documentElement;
   html.lang = lang;
   html.classList.add("i18n-pending");
