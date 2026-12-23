@@ -19,7 +19,7 @@ from autonomy.mission import Mission, MissionConfig  # noqa: E402
 from autonomy.report import Reporter  # noqa: E402
 from autonomy.steer import PlainSteer  # noqa: E402
 from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
-                           affords_detour)
+                           _around, affords_detour)
 from autonomy.udp_link import DEFAULT_MAX_BYTES, UdpLink, pick_free_udp_port  # noqa: E402
 
 
