@@ -30,6 +30,8 @@ per drone, stepped in lockstep, so trees and the people and animals' moves are i
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from .core import Command, Link, Vehicle
@@ -439,8 +441,19 @@ class SightingHandoff:
                 origin = int(sid.split(":", 1)[0])
             except ValueError:
                 continue
-            self.open[sid] = {"sid": sid, "kind": item[0], "xy": np.array([float(item[1]), float(item[2])]),
-                              "sure": float(item[3]), "src": origin, "heard": t}
+            # A non-finite or malformed coordinate is no sighting: claiming it
+            # would set a NaN detour goal, and a non-numeric one must not crash
+            # the tick that heard it.
+            if not isinstance(item[0], str) or any(isinstance(v, bool) for v in item[1:4]):
+                continue
+            try:
+                x, y, sure = (float(v) for v in item[1:4])
+            except (TypeError, ValueError):
+                continue
+            if not all(math.isfinite(v) for v in (x, y, sure)):
+                continue
+            self.open[sid] = {"sid": sid, "kind": item[0], "xy": np.array([x, y]),
+                              "sure": sure, "src": origin, "heard": t}
         for item in msg.get("looked") or []:
             if not isinstance(item, (list, tuple)) or len(item) < 2:
                 continue

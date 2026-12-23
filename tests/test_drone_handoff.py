@@ -18,7 +18,8 @@ from autonomy.localize import FusedLocalizer  # noqa: E402
 from autonomy.mission import Mission, MissionConfig  # noqa: E402
 from autonomy.report import Reporter  # noqa: E402
 from autonomy.steer import PlainSteer  # noqa: E402
-from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
+from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, SightingHandoff, TeamAgent, TeamReporter,  # noqa: E402
+                           TeamRoute,
                            affords_detour)
 from autonomy.udp_link import DEFAULT_MAX_BYTES, UdpLink, pick_free_udp_port  # noqa: E402
 
@@ -609,3 +610,25 @@ def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():
     tick(agents)
     assert agents[1].hf.holding == "0:1"
     assert agents[1].route.avoid == []
+
+
+def test_a_non_finite_or_malformed_sighting_is_dropped_not_claimed():
+    # A peer's sighting arrives over the link as JSON numbers; a NaN/inf coordinate
+    # (or a non-numeric one) is no sighting. Claiming it would set a NaN detour goal.
+    hf = SightingHandoff(me=1)
+    bad = [["person", float("nan"), 0.0, 0.9, "0:1"],
+           ["person", 5.0, float("inf"), 0.9, "0:2"],
+           ["person", 5.0, 0.0, float("nan"), "0:3"],
+           ["person", "east", 0.0, 0.9, "0:4"],
+           [7, 5.0, 0.0, 0.9, "0:5"]]
+    hf.hear({"id": 0, "t": 10.0, "sights": bad}, t=10.0)
+    assert hf.open == {}
+    me = {"state": "PATROL", "xy": np.array([5.0, 0.0]), "z": 6.5, "battery": 0.95,
+          "home": np.zeros(2), "sigma": 0.0}
+    hf.step(10.0, me, {}, EnergyPolicy(flight_time=240.0, cruise=1.2), 1.5, lambda kind, xy: False)
+    assert hf.holding is None and hf.detour is None
+    # A well-formed sighting from the same peer still opens and is claimed.
+    hf.hear({"id": 0, "t": 10.5, "sights": [["person", 5.0, 0.0, 0.9, "0:6"]]}, t=10.5)
+    hf.step(10.5, me, {}, EnergyPolicy(flight_time=240.0, cruise=1.2), 1.5, lambda kind, xy: False)
+    assert hf.holding == "0:6"
+    assert np.allclose(hf.detour, [5.0, 0.0])
