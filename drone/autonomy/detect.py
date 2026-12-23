@@ -62,9 +62,18 @@ class SmokeDetector(Detector):
             return []
         self.scores = deque(((t, s) for t, s in self.scores if pose.t - t <= self.max_gap),
                             maxlen=self.scores.maxlen)
-        self.scores.append((pose.t, float(self.eye.score([frame])[0])))
+        score = float(self.eye.score([frame])[0])
+        # A score is a probability: a non-finite or out-of-range one is no evidence, not a fire.
+        # NaN in particular slipped through, because `mean < cutoff` is False for a NaN mean, so a
+        # window of NaN scores confirmed a fire with NaN confidence. The same for a cutoff that is
+        # not a probability, and for a ground point that does not come out finite.
+        if not 0.0 <= score <= 1.0 or not 0.0 <= self.cutoff <= 1.0:
+            return []
+        self.scores.append((pose.t, score))
         mean = float(np.mean([s for _, s in self.scores]))
         if len(self.scores) < self.scores.maxlen or mean < self.cutoff:
             return []
         p = ground_point(pose, camera, 0.0, 0.33)
+        if not np.all(np.isfinite(p)):
+            return []
         return [Detection("fire", float(p[0]), float(p[1]), mean, pose.t, "smoke.py")]
