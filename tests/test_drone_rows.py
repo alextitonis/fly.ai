@@ -71,3 +71,16 @@ def test_area_no_taller_than_half_a_swath_still_gets_one_row():
         team = TeamRoute(0, 0.0, 0.0, 10.0, size, SWATH, np.zeros(2))
         team.advance(np.zeros(2), 1.0)
         assert team.row == 0 and team.goal() is not None
+
+
+def test_degenerate_area_or_swath_is_refused_not_a_row():
+    # The narrow-area fallback must not turn a zero-height area or a
+    # non-positive/NaN swath into a real route flown on repeat.
+    import pytest
+    for size, swath in ((0.0, SWATH), (10.0, 0.0), (10.0, -SWATH), (10.0, float("nan"))):
+        with pytest.raises(ValueError, match="positive height and swath"):
+            Lawnmower(0.0, 0.0, 10.0, size, swath)
+        with pytest.raises(ValueError, match="positive height and swath"):
+            TeamRoute(0, 0.0, 0.0, 10.0, size, swath, np.zeros(2))
+    # A narrow area away from y=0 still gets its middle row.
+    assert [float(y) for y in TeamRoute(0, 0.0, 5.0, 10.0, 7.5, SWATH, np.zeros(2)).rows] == [6.25]

@@ -182,6 +182,8 @@ class TeamRoute(Route):
         self.me, self.offset, self.step, self.cruise = me, np.asarray(offset, float), step, cruise
         self.x0, self.x1 = x0, x1
         lo, hi = min(y0, y1), max(y0, y1)
+        if not np.isfinite(swath) or swath <= 0 or hi <= lo:
+            raise ValueError(f"a patrol area needs a positive height and swath, not height {hi - lo} and swath {swath}")
         self.rows = list(np.arange(lo + swath / 2, hi, swath))
         if not self.rows:    # area no taller than half a swath: one row down the middle, as in Lawnmower
             self.rows = [(lo + hi) / 2]

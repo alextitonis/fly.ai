@@ -28,6 +28,8 @@ class Lawnmower(Route):
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
         pts = []
         lo, hi = min(y0, y1), max(y0, y1)
+        if not np.isfinite(swath) or swath <= 0 or hi <= lo:
+            raise ValueError(f"a patrol area needs a positive height and swath, not height {hi - lo} and swath {swath}")
         ys = np.arange(lo + swath / 2, hi, swath)
         if not len(ys):      # area no taller than half a swath: one row down the middle still sees both edges
             ys = np.array([(lo + hi) / 2])
