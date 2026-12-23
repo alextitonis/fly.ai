@@ -256,6 +256,11 @@ def test_paired_runs_batch1_and_bad_args(make_brain):
         paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=-1)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=[])
+    # Out-of-range / fractional indices used to alias silently: cells=[-1, n-1] read the same
+    # neuron as 0 Hz and its real rate (order-dependent), and 1.5 truncated to cell 1.
+    for bad in ([-1], [brain.n], [1.5], [-1, brain.n - 1]):
+        with pytest.raises(ValueError, match="cells must be neuron indices"):
+            paired_runs(brain, [], [], seeds=[0], steps=9, cells=bad)
 
 
 def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
