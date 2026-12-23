@@ -66,3 +66,15 @@ def test_nonfinite_fix_is_rejected_not_counted_and_does_not_poison_the_pose() ->
         assert (pose.x, pose.y) == (0.0, 0.0) and np.isfinite(pose.sigma)
         loc.correct(GpsFix(x=1.0, y=0.0, z=6.0, accuracy=1.0, t=2.0))   # and the next good fix still lands
         assert loc.fixes == 1 and 0.0 < loc.pose().x <= 1.0
+
+
+def test_non_covariance_R_is_rejected_and_does_not_corrupt_the_pose() -> None:
+    """A finite but indefinite or asymmetric R is not a covariance: the gate's quadratic form can go
+    negative, so a fix 50 m away is accepted and the covariance update corrupts P (sigma collapses to 0)."""
+    for R in (np.diag([-100.0, 1.0]), np.array([[0.0, 1.0], [0.0, 0.0]]), np.array([[1.0, 2.0], [2.0, 1.0]])):
+        loc = FusedLocalizer(0.0, 0.0, 0.0)
+        assert loc.correct_xy(np.array([50.0, 50.0]), R) is False
+        assert loc.rejected == 1
+        pose = loc.pose()
+        assert (pose.x, pose.y) == (0.0, 0.0) and pose.sigma > 0.0
+        assert loc.correct_xy(np.array([1.0, 0.0]), np.eye(2)) is True   # a real covariance still lands

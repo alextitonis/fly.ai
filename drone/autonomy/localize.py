@@ -83,6 +83,10 @@ class FusedLocalizer(Localizer):
         if xy.shape != (2,) or R.shape != (2, 2) or not (np.all(np.isfinite(xy)) and np.all(np.isfinite(R))):
             self.rejected += 1     # a non-finite fix is no fix: the gate below cannot refuse NaN, and one NaN pose never recovers
             return False
+        scale = max(1.0, float(np.max(np.abs(R))))
+        if abs(R[0, 1] - R[1, 0]) > 1e-9 * scale or float(np.linalg.eigvalsh((R + R.T) / 2)[0]) < -1e-9 * scale:
+            self.rejected += 1     # not a covariance: an indefinite/asymmetric R makes the gate's quadratic form
+            return False           # go negative, so a far fix is accepted and the update corrupts P
         P = self.P + np.eye(2) * self.run ** 2 if self.run else self.P
         r = xy - self.p
         S = P + R
