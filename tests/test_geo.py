@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 _DRONE = Path(__file__).resolve().parent.parent / "drone"
 if str(_DRONE) not in sys.path:
@@ -39,3 +40,25 @@ def test_ordinary_longitudes_are_unchanged():
     assert np.allclose([x, y], [69.298, 111.319], atol=1e-3)
     lat, lon, _ = frame.to_latlon(x, y)
     assert np.allclose([lat, lon], [51.501, -0.119], atol=1e-9)
+
+def test_non_finite_or_impossible_home_and_fix_are_refused():
+    for lat, lon in [(0.0, float("inf")), (float("nan"), 0.0), (91.0, 0.0), (-90.1, 0.0)]:
+        with pytest.raises(ValueError):
+            HomeFrame(lat, lon)
+    frame = HomeFrame(0.0, 0.0)
+    with pytest.raises(ValueError):
+        frame.to_local(0.0, float("inf"))
+    with pytest.raises(ValueError):
+        frame.to_latlon(float("nan"), 0.0)
+
+
+def test_boundary_spellings_and_antipode_sign_are_pinned():
+    assert HomeFrame(0.0, 180.0).lon0 == -180.0
+    assert HomeFrame(0.0, 370.0).lon0 == 10.0
+    frame = HomeFrame(0.0, 180.0)
+    assert frame.to_local(0.0, 180.0)[:2] == (0.0, 0.0)
+    west = HomeFrame(0.0, -179.9999)
+    lat, lon, _ = west.to_latlon(-100.0, 0.0)
+    assert lat == 0.0 and 179.999 < lon < 180.0
+    x, _, _ = HomeFrame(0.0, 0.0).to_local(0.0, 180.0)
+    assert x < 0.0
