@@ -139,6 +139,11 @@ def bases_for(X: np.ndarray, ks) -> dict:
     mu = X.mean(0)
     out, vt, rank = {}, None, 0
     for k in ks:
+        if k is not None and (not isinstance(k, (int, np.integer)) or isinstance(k, bool) or k < 1):
+            # vt[:k] with a negative k slices from the end, so k=-1 silently meant
+            # "all but one component" and Readout.fit could pick it and report a
+            # component count nobody asked for; k=0 built a zero-width basis.
+            raise ValueError(f"components k must be None or a positive integer, not {k!r}")
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:
