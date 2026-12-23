@@ -31,7 +31,10 @@ FILES = {
 
 def has_data(data: Path | str = DATA) -> bool:
     """True if both brain files are in `data`."""
-    return all((Path(data) / name).exists() for name in FILES)
+    # is_file, not exists: a directory named brain.npz (an interrupted
+    # extraction, a stray mkdir) is not the brain file, and reporting it as
+    # present sends FlyBrain to np.load a directory instead of downloading.
+    return all((Path(data) / name).is_file() for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -50,6 +53,11 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
+        if target.exists() and not target.is_file():
+            # Same refusal build.download_all makes for a directory named
+            # like a source: never delete it, and never hash/replace it --
+            # _sha256 on a directory dies with a bare IsADirectoryError.
+            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run")
         if target.exists() and not force:
             if _sha256(target) != expected:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)

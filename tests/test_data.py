@@ -106,3 +106,21 @@ def test_download_all_refuses_a_directory_named_like_a_source(tmp_path, monkeypa
     (raw / "table.feather").mkdir(parents=True)
     with pytest.raises(RuntimeError, match="not a file"):
         build_mod.download_all(raw)
+
+
+def test_a_directory_named_like_a_brain_file_is_not_data(tmp_path, monkeypatch):
+    # has_data used exists(), so a directory called brain.npz counted as the
+    # brain file: ensure_data returned the folder and FlyBrain went on to
+    # np.load a directory, while download() died hashing it with a bare
+    # IsADirectoryError. It is not data, and it is never deleted for you.
+    monkeypatch.setattr(data_mod, "FILES", {"brain.npz": "0" * 64, "weights.npz": "0" * 64})
+    target = tmp_path / "data"
+    (target / "brain.npz").mkdir(parents=True)
+    (target / "weights.npz").write_bytes(b"weights")
+
+    assert data_mod.has_data(target) is False
+    with pytest.raises(RuntimeError, match="not a file"):
+        data_mod.download(target, url=(tmp_path / "missing").as_uri())
+    with pytest.raises(FileNotFoundError, match="not a file"):
+        data_mod.ensure_data(target)
+    assert (target / "brain.npz").is_dir()          # left exactly as found
