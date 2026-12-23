@@ -21,14 +21,12 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
     original_abs_in = np.bincount(targets, weights=np.abs(weights_out), minlength=n)
     sign_edges = (np.flatnonzero(weights_out > 0), np.flatnonzero(weights_out < 0))
 
-    swapped_total = 0
     for sign_mask in (weights_out > 0, weights_out < 0):
         idx = np.flatnonzero(sign_mask)
         if len(idx) < 2:
             continue
         perm = rng.permutation(targets[idx])
         targets[idx] = perm
-        swapped_total += len(idx)
 
     def has_pair(source, target, excluded):
         lo, hi = indptr_out[source:source + 2]
@@ -68,7 +66,6 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
                     continue
                 targets[e1], targets[e2] = b, a
                 repaired = True
-                swapped_total += 2
                 break
         if not repaired:
             raise RuntimeError("could not repair self-loops/duplicate pairs in scrambled wiring")
@@ -88,7 +85,8 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
     repaired_abs_in = np.bincount(targets, weights=np.abs(weights_out), minlength=n)
     assert np.allclose(repaired_abs_in, original_abs_in, rtol=1e-6, atol=1e-8)
 
-    return indptr_out, targets, weights_out, swapped_total
+    rewired = int(np.count_nonzero(targets != np.asarray(indices)))
+    return indptr_out, targets, weights_out, rewired
 
 
 def apply_scramble(brain, *, seed: int):
