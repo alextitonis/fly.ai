@@ -58,3 +58,16 @@ def test_sliver_strip_spreads_rows_instead_of_adding_one():
     for rows in _both(30.0, SWATH):
         assert len(rows) == 5 and abs(rows[0] - SWATH / 2) < 1e-9 and abs(rows[-1] - (30.0 - SWATH / 2)) < 1e-9
         assert max(np.diff(rows)) <= 1.125 * SWATH + 1e-9
+
+
+def test_area_no_taller_than_half_a_swath_still_gets_one_row():
+    # arange(lo + swath/2, hi, swath) is empty once the area is no taller than half a swath:
+    # Lawnmower had no points (goal None, progress divided by zero) and TeamRoute.advance()
+    # raised on argmin of no rows. One row down the middle sees both edges.
+    for size in (2.5, SWATH / 2):
+        assert _both(size, SWATH) == [[size / 2]] * 2
+        mower = Lawnmower(0.0, 0.0, 10.0, size, SWATH)
+        assert mower.goal() is not None and mower.progress == 0.0
+        team = TeamRoute(0, 0.0, 0.0, 10.0, size, SWATH, np.zeros(2))
+        team.advance(np.zeros(2), 1.0)
+        assert team.row == 0 and team.goal() is not None
