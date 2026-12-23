@@ -121,7 +121,7 @@ export function expandSpec(spec: any, maxJobs: number): { spec: object; jobs: Ta
   const seeds = typeof spec.seeds === "number"
     ? Array.from({ length: int(spec.seeds, "seeds", 1, 1000) }, (_, i) => i + 1)
     : uniq(list(spec.seeds, "seeds").map((s) => int(s, "seed", 0, 2 ** 31 - 1)));
-  const warm = int(spec.warm ?? 250, "warm", 0, ORDER_STEPS - 1);
+  const warm = int(spec.warm ?? 250, "warm", 1, ORDER_STEPS - 1);
 
   const total = gains.length * tonics.length * seeds.length
     * ((channels.includes("none") ? 1 : 0) + channels.filter((c) => c !== "none").length * sides.length * amounts.length);

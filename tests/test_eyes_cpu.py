@@ -64,3 +64,10 @@ def test_feature_detectors_drive_the_side_the_opponent_is_on(make_brain):
 def test_feature_detectors_reject_unknown_parameters(make_brain):
     with pytest.raises(ValueError):
         FeatureDetectors(make_brain(), loom_gainz=1.0)
+
+
+def test_feature_detectors_threat_respects_cap(make_brain):
+    fd = FeatureDetectors(make_brain(), cap=0.2)
+    amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
+    assert amounts and max(amounts) <= 0.2 + 1e-6
+    assert fd.last["threatR"] == pytest.approx(0.2)

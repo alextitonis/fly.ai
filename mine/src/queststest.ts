@@ -57,7 +57,7 @@ const big = addr(0xa1), small = addr(0xa2), flyOwner = addr(0xa3), team = addr(0
 await pg.run(`insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, ?, 0, 0, 0), (?, ?, 0, 0, 0), (?, 0, 0, 0, 1), (?, ?, 0, 0, 0)`,
   big, (6_000n * E18).toString(), small, (9_999n * E18).toString(), flyOwner, team, (1_000_000n * E18).toString());
 await pg.run("update mine.xp_holders set staked = ? where wallet = ?", (4_000n * E18).toString(), big);   // 6k + 4k staked = 10k
-const Q = createQuests({ pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
+const Q = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
 const xpOf = async (w: string, src?: string) => Number((await pg.one<{ xp: number }>(
   `select coalesce(sum(xp), 0)::float8 as xp from mine.xp_events where wallet = ?${src ? " and source = ?" : ""}`, ...(src ? [w, src] : [w])))!.xp);
 
@@ -181,12 +181,12 @@ check("streaks board: big's streak of 8", sb.rows.some((r) => r.wallet === big &
 for (let i = 0; i < 7; i++) await Q.checkin(team).then(() => { clock += DAY; });
 check("team wallets get no bell notes", !(await pg.one("select 1 from mine.notices where wallet = ?", team)));
 clock -= DAY;   // the team's last check-in day: its streak is going, and stays off the board
-const Q2 = createQuests({ pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => team, now: () => clock });
+const Q2 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => team, now: () => clock });
 check("team wallets stay off the streaks board", !((await Q2.streaks()) as { rows: { wallet: string }[] }).rows.some((r) => r.wallet === team));
 clock += DAY;
 
 // the season end
-const ended = createQuests({ pg, end: clock - 1, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
+const ended = createQuests({ stars: async () => [], pg, end: clock - 1, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => big, now: () => clock });
 err = null;
 await ended.checkin(flyOwner).catch((e) => { err = e; });
 check("nothing after the season ends", (err as HttpError)?.status === 409 && (await ended.today(flyOwner)).ended);
@@ -207,7 +207,7 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   // a wallet whose first paid move slot is the top-up quest
   const w = Array.from({ length: 2000 }, (_, i) => addr(0xe000 + i)).find((x) => questAt(x, D, "move", null, 1) === "topup")!;
   await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, 0, 0, 0, 1)", w);
-  const Q3 = createQuests({ pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => w,
+  const Q3 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => w,
     now: () => qclock, receipt: async (tx) => receipts.get(tx) ?? null });
   let e: any = null;
   const tryIt = async (f: () => Promise<unknown>) => { e = null; try { await f(); } catch (x) { e = x; } return e; };
@@ -226,6 +226,11 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   const mv = r1.today.quests[2];
   check("a paid reroll moves the group to its next quest, even a done one", mv.slot === 1 && mv.id === "topup" && !mv.done, JSON.stringify(mv));
   check("the same burn counts once", (await tryIt(() => Q3.buyReroll(w, "move", TX(3))))?.status === 409);
+  // one burn pays for one thing anywhere (#306): a burn already spent on a chat pack can't buy a reroll
+  receipts.set(TX(30), burnRec(w, 20_000n));
+  await pg.run("insert into mine.burn_spends (tx, what) values (?, 'pack')", TX(30));
+  check("a burn spent elsewhere: refused", (await tryIt(() => Q3.buyReroll(w, "move", TX(30))))?.status === 409);
+  check("…and nothing was bought with it", !(await pg.one("select 1 from mine.xp_quest_buys where tx = ?", TX(30))));
   check("the earlier deposit doesn't count for the paid slot", !(await Q3.today(w)).quests[2].done);
   qclock += 60_000;
   await pg.run(`insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'robinhood', 'deposit', ?, 'USDG', '12', 12, ?)`,
@@ -247,7 +252,7 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   const xw = Array.from({ length: 2000 }, (_, i) => addr(0xe9000 + i)).find((x) => pick(x, D)[1] === "xpost")!;
   const ow = Array.from({ length: 2000 }, (_, i) => addr(0xea000 + i)).find((x) => pick(x, D)[1] !== "xpost")!;
   for (const x of [xw, ow]) await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, 0, 0, 0, 1)", x);
-  const Q4 = createQuests({ pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => xw,
+  const Q4 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => xw,
     now: () => qclock });
   const posted = new Date(qclock - 3_600_000).toISOString();
   await pg.run(`insert into mine.xp_quest_posts (post_id, wallet, day, posted_at) values ('5555555', ?, ?, ?), ('6666666', ?, ?, ?)`,
@@ -265,7 +270,7 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
 {
   const rw = addr(0xb100);
   await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, 0, 0, 0, 1)", rw);
-  const Q5 = createQuests({ pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => rw, now: () => clock });
+  const Q5 = createQuests({ stars: async () => [], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => rw, now: () => clock });
   const t0 = await Q5.today(rw);
   check("referral quests listed, none done with no referrals", t0.referrals.real === 0 && t0.referrals.quests.length === REF_QUESTS.length && t0.referrals.quests.every((q) => !q.done));
   for (let i = 0; i < 3; i++) {
@@ -293,6 +298,9 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   body = { name: "Ann", x: "https://x.com/Ann_1", telegram: "@ann", lang: "ko", community: "KR group, 2k", why: "I run a Korean trading group of 2,000 people." };
   const r1 = await A.apply({ headers: {} } as any);
   check("an application is stored, handles cleaned", r1.application.x === "Ann_1" && r1.application.telegram === "ann" && r1.application.lang === "ko");
+  body = { ...body, x: "twitter.com/Ann_1?lang=en", telegram: "https://t.me/ann" };
+  const r1b = await A.apply({ headers: {} } as any);
+  check("pasted profile links keep just the handle", r1b.application.x === "Ann_1" && r1b.application.telegram === "ann");
   body = { ...body, lang: "xx" };
   await A.apply({ headers: {} } as any);
   const apps = await A.applications();
@@ -329,9 +337,78 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'robinhood', 'withdraw', ?, 'USDG', '5', 5, ?)", fw, w, ago(2));
   const t2 = await Q.today(w);
   check("a withdrawal restarts the count; paid milestones stay paid", t2.keep.days === 2 && t2.keep.quests[1].done && (await xpOf("keep:%")) === 200);
+  // a pooled fly (2026-12-16): the Fly Pool's trade after its money went in counts as its first trade
+  {
+    const pw = addr(0xd101), pfw = addr(0xd102);
+    const { FLY_POOL_STATE } = await import("./quests.ts");
+    await pg.run("insert into mine.vault_ledger (wallet, chain, holder, principal_usd) values (?, 'p_t00ns', ?, 30)", pfw, pw);
+    await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, token, amount, usd, at) values (?, 'p_t00ns', 'pool_in', ?, 'USDG', '15', 15, ?)", pfw, pw, ago(5));
+    const secs = (d: string) => new Date(d).getTime() / 1000;
+    await pg.run("insert into mine.vault_state (key, value) values (?, ?)", FLY_POOL_STATE, { trade_ats: [secs(ago(6))] } as any);
+    const before = await Q.today(pw);
+    check("a pool trade before its money went in doesn't count", !before.journey.steps.find((s) => s.id === "trade")!.done);
+    await pg.run("update mine.vault_state set value = ? where key = ?", { trade_ats: [secs(ago(6)), secs(ago(1))] } as any, FLY_POOL_STATE);
+    const after = await Q.today(pw);
+    check("the pool's trade for it ticks its first trade", after.journey.steps.find((s) => s.id === "trade")!.done, JSON.stringify(after.journey));
+  }
   const tt = await Q2.today(team);
   check("team wallets book no getting-started XP", Number((await pg.one<{ n: number }>("select count(*)::int as n from mine.xp_events where wallet = ? and ref like 'journey:%'", team))!.n) === 0 && !!tt.journey);
 }
+
+// ---- 2026-12-15: wake a fly as an agent NFT (one time) ----
+{
+  const holder = `0x${"a7".repeat(20)}`, nobody = `0x${"a8".repeat(20)}`;
+  await pg.run("insert into mine.xp_flies (id, owner) values (701, ?), (702, ?)", holder, holder);
+  check("no flies, never woke: no agent quest", (await Q.today(nobody)).agent_nft === null);
+  let a = (await Q.today(holder)).agent_nft;
+  check("a holder sees it, linked to a fly", a?.done === false && a.fly === 701 && a.xp === 50 && a.link === "/traderflies/fly?id=701", JSON.stringify(a));
+  await pg.run(`insert into mine.vault_public (key, value) values ('agent_nfts', ?::text::jsonb)
+    on conflict (key) do update set value = excluded.value`, JSON.stringify({ cursor: 1, bound: [{ fly: 701, agent: 9, by: holder, block: 1, tx: "0x1" }] }));
+  a = (await Q.today(holder)).agent_nft;
+  await Q.today(holder);
+  const n = Number((await pg.one<{ n: number }>("select coalesce(sum(xp), 0)::int as n from mine.xp_events where ref = ?", `agentnft:${holder}`))!.n);
+  check("woken: done, booked once, links the fly not woken yet", a?.done === true && a.fly === 702 && n === 50, `${JSON.stringify(a)} ${n}`);
+  // a partner NFT holder: sees it linked to the partner page, and waking a partner NFT counts
+  const ph = `0x${"a9".repeat(20)}`, pw = `0x${"aa".repeat(20)}`;
+  await pg.run(`insert into mine.vault_wallets (id, fly_id, address, enc_key, nonce) values ('p_bullas:12', null, ?, 'x', 'x')`, pw).catch(async () =>
+    pg.run(`insert into mine.vault_wallets (id, address, enc_key, nonce) values ('p_bullas:12', ?, 'x', 'x')`, pw));
+  await pg.run("insert into mine.vault_ledger (wallet, chain, holder) values (?, 'p_bullas', ?)", pw, ph);
+  let pa = (await Q.today(ph)).agent_nft;
+  check("a partner holder sees it, linked to the partner page", pa?.done === false && pa.link === "/traderflies/partner?p=bullas&n=12", JSON.stringify(pa));
+  await pg.run(`update mine.vault_public set value = jsonb_set(value, '{partners}', ?::text::jsonb) where key = 'agent_nfts'`,
+    JSON.stringify([{ partner: "bullas", n: 12, chain_id: 4663, agent: 10, by: ph, block: 2, tx: "0x2" }]));
+  pa = (await Q.today(ph)).agent_nft;
+  check("waking a partner NFT counts", pa?.done === true, JSON.stringify(pa));
+}
+
+// ---- 2026-12-16: star an agent NFT (one time + daily "star" from STAR_FROM) ----
+{
+  const { listsOf: lo, STAR_FROM } = await import("./quests.ts");
+  check("star only from STAR_FROM", !lo("2026-12-16").social.includes("star") && lo(STAR_FROM).social.includes("star"));
+  const fan = `0x${"b7".repeat(20)}`, holderW = `0x${"b8".repeat(20)}`;
+  await pg.run("insert into mine.xp_holders (wallet, liquid, staked, locked, flies) values (?, ?, 0, 0, 0)", fan, (50_000n * 10n ** 18n).toString());
+  const TF = "0x18d4d831ca89672126172b73ba05f5a318ad5a72";
+  let made: { at: number; contract: string; holder: string }[] = [];
+  const S = createQuests({ stars: async () => made, pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  check("no star yet", (await S.today(fan)).agent_star.done === false);
+  made = [{ at: clock, contract: "0x" + "99".repeat(20), holder: holderW }];
+  check("a star on another collection doesn't count", (await S.today(fan)).agent_star.done === false);
+  const S2 = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: fan }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  check("a star on your own fly doesn't count", (await S2.today(fan)).agent_star.done === false);
+  const S3 = createQuests({ stars: async () => [{ at: clock, contract: TF, holder: holderW }], pg, end: Infinity, exclude: [team], HttpError, send: () => {}, readJson: async () => ({}), sessionWallet: async () => fan, now: () => clock });
+  const st = (await S3.today(fan)).agent_star;
+  await S3.today(fan);
+  const sx = Number((await pg.one<{ n: number }>("select coalesce(sum(xp), 0)::int as n from mine.xp_events where ref = ?", `agentstar:${fan}`))!.n);
+  check("a star on someone else's fly: done, booked once", st.done && sx === 20, `${JSON.stringify(st)} ${sx}`);
+}
+
+// ---- 2026-12-16: "wake" in the daily move quests ----
+{
+  const { listsOf, QUESTS, WAKE_FROM } = await import("./quests.ts");
+  check("wake only from WAKE_FROM", !listsOf("2026-12-15").move.includes("wake") && listsOf(WAKE_FROM).move.includes("wake") && QUESTS.move.includes("wake"));
+  check("earlier days keep their lists", JSON.stringify(listsOf("2026-12-15").move) === JSON.stringify(["topup", "swap", "claimstake", "market", "feed"]));
+}
+
 
 await PG.stop();
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

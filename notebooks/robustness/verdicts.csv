@@ -1,0 +1,6 @@
+result,verdict,points_passing,fails_at,effect_min,effect_max,effect_at_default,not_settled_points
+1. sugar → MN9,holds in part,20,"tonic ×0.8 / gain ×0.8, tonic ×0.8 / gain ×0.9, tonic ×0.8 / gain ×1.0, tonic ×0.8 / gain ×1.1, tonic ×0.9 / gain ×0.8",0.0,3.05,2.05,6
+2. JO-CE → aBN1,holds across the grid,25,,12.25,13.6875,12.8125,14
+3. LC4/LPLC2 → DNp01,holds across the grid,25,,5.9375,10.9375,9.375,14
+4. APL ×16: odors − null,holds across the grid,25,,0.08024114173228347,0.5235564304461943,0.09207267060367454,2
+5. E-PG bump forms,holds in part,21,"tonic ×0.8 / gain ×0.8, tonic ×0.8 / gain ×0.9, tonic ×0.8 / gain ×1.0, tonic ×0.9 / gain ×0.8",0.35720979392004315,0.9892124996097537,0.5512107189887716,8

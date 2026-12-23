@@ -1,0 +1,175 @@
+{
+  "meta": {
+    "title": "Fly Slots",
+    "description": "Một máy slot hoạt hình với bộ não ruồi thật bên cạnh các cuộn quay. Quay cho vui hoặc bằng $FLYAI: các cuộn quay công bằng có thể kiểm chứng, hoàn trả 95%, và một connectome 166,700 nơ-ron giật mình trước mỗi con nhện."
+  },
+  "head": {
+    "title": "Fly <span>Slots</span>",
+    "sub": "Ba cuộn quay, một đường trả thưởng, và một bộ não ruồi thật dõi theo từng lượt quay. Nhện trên đường trả thưởng sẽ làm nó giật mình. Xếp ba vương miện để nhận 400x."
+  },
+  "mode": {
+    "label": "Cách chơi",
+    "fun": "Chơi cho vui",
+    "bet": "Chơi bằng $FLYAI"
+  },
+  "status": {
+    "loading": "đang đánh thức não ruồi…",
+    "progress": "{text}",
+    "labels": "nhãn",
+    "brain": "não ruồi",
+    "wiring": "đang nối 25 M synapse",
+    "ready": "não ruồi đã thức: {n} nơ-ron",
+    "error": "chú ruồi đang ngủ trưa; các cuộn quay vẫn chạy"
+  },
+  "deck": {
+    "balance": "Số dư",
+    "coins": "xu chơi thử",
+    "flyai": "FLYAI",
+    "signedOut": "đăng nhập",
+    "stake": "Tiền cược",
+    "lower": "Giảm tiền cược",
+    "higher": "Tăng tiền cược",
+    "spin": "Quay",
+    "win": "Thắng",
+    "auto": "Tự động",
+    "stop": "Dừng",
+    "autoLeft": {
+      "one": "còn {count} lượt quay",
+      "other": "còn {count} lượt quay"
+    },
+    "spaceHint": "phím cách để quay",
+    "soundOn": "Âm thanh: bật",
+    "soundOff": "Âm thanh: tắt",
+    "reelsLabel": "Các cuộn quay"
+  },
+  "msg": {
+    "ready": "Bấm Quay hoặc phím cách.",
+    "lost": "Lần này chưa may mắn.",
+    "won": "{line}: {mult}x, +{amount}",
+    "big": "THẮNG LỚN! {line}: {mult}x, +{amount}",
+    "broke": "Số dư không đủ cho mức cược này.",
+    "brokeFun": "Hết xu chơi thử: bấm Nạp lại.",
+    "stakeBad": "Nhập tiền cược lớn hơn 0.",
+    "autoBig": "Tự động quay đã dừng vì thắng lớn.",
+    "autoBroke": "Tự động quay đã dừng: hết số dư.",
+    "signInFirst": "Hãy đăng nhập ở bảng $FLYAI để quay thật.",
+    "betClosed": "Các lượt quay $FLYAI đang đóng. Chế độ chơi cho vui vẫn mở."
+  },
+  "line": {
+    "three": "Ba {sym}",
+    "two": "Hai {sym}",
+    "crown": "Vương miện ở cuộn 1"
+  },
+  "sym": {
+    "crown": "vương miện",
+    "fly": "ruồi",
+    "honey": "hũ mật",
+    "grape": "nho",
+    "banana": "chuối",
+    "apple": "táo",
+    "spider": "nhện"
+  },
+  "fun": {
+    "title": "Xu chơi thử",
+    "text": "Chơi miễn phí: không tốn tiền, chỉ là xu trên thiết bị này. Cùng các cuộn quay và cùng tỷ lệ như thật.",
+    "refill": "Nạp lại lên {n}",
+    "stats": "{spins} lượt quay · cao nhất {best}x · thắng {won} xu"
+  },
+  "brain": {
+    "title": "Bên trong đầu nó",
+    "wing": "Nhảy",
+    "wingMn": "nơ-ron vận động cánh",
+    "loom": "Hoảng sợ nhện",
+    "spiders": {
+      "zero": "không có nhện trên đường trả thưởng",
+      "one": "{count} nhện trên đường trả thưởng",
+      "other": "{count} nhện trên đường trả thưởng"
+    },
+    "idle": "đang xem các cuộn quay",
+    "thinking": "đang nhìn đường trả thưởng…",
+    "flinch": "GIẬT MÌNH!",
+    "calm": "đứng yên",
+    "napping": "não đang ngủ, chỉ để vui",
+    "note": "Xung từ một connectome ruồi thật 166,700 nơ-ron, chạy ngay trong trình duyệt của bạn. Nhện trên đường trả thưởng lao tới nó và nó phản ứng. Nó không bao giờ ảnh hưởng đến kết quả."
+  },
+  "pay": {
+    "title": "Bảng trả thưởng",
+    "crownFirst": "vương miện ở cuộn 1",
+    "any": "bất kỳ",
+    "spider": "Nhện không bao giờ trả thưởng.",
+    "note": "Mức trả là bội số của tiền cược, đã gồm tiền cược, trên đường giữa tính từ bên trái.",
+    "rtp": "Tỷ lệ hoàn trả cho người chơi {rtp}% · khoảng 1 trên {hit} lượt quay thắng"
+  },
+  "recent": {
+    "title": "Các lượt quay gần đây",
+    "none": "Chưa có lượt quay nào."
+  },
+  "pop": {
+    "win": ["Ngon!", "Vù vù!", "Ngọt!", "Tuyệt!", "Ting ting!"],
+    "big": ["JACKPOT!", "VÙUUU!", "Ruồi giàu rồi!", "Vù vù cực đại!"],
+    "flinch": ["Ối!", "NHỆN!", "Không!", "Ôi trời!", "Chạy!"],
+    "meh": ["Hmm.", "Thường.", "Lại nữa?", "Bzz…"]
+  },
+  "bet": {
+    "title": "Chơi bằng $FLYAI",
+    "loading": "Đang mở bàn $FLYAI…",
+    "closed": "Các lượt quay $FLYAI chưa mở. Chế độ chơi cho vui đang bật.",
+    "unreachable": "Hiện không kết nối được các lượt quay $FLYAI; chơi cho vui vẫn dùng được.",
+    "intro": "Quay bằng $FLYAI thật từ số dư fly.ai của bạn, cùng số dư với Fly Roulette và compute.",
+    "signIn": "Đăng nhập bằng ví của bạn",
+    "deposit": "Nạp",
+    "withdraw": "Rút",
+    "signOut": "Đăng xuất",
+    "depositLabel": "Gửi $FLYAI từ ví của bạn vào số dư",
+    "withdrawLabel": "Yêu cầu rút $FLYAI về ví của bạn",
+    "amount": "số lượng",
+    "send": "Gửi",
+    "ask": "Yêu cầu",
+    "withdrawNote": "Lệnh rút được gửi thủ công, thường trong vòng một ngày.",
+    "withdrawAsked": "Bạn đã yêu cầu rút {amount} FLYAI; khoản này được gửi thủ công, thường trong vòng một ngày.",
+    "limits": "Quay từ {min} đến {max} FLYAI · tối đa {day} một ngày · hôm nay đã cược {staked}",
+    "paused": "Các lượt quay $FLYAI đang tạm dừng; hãy thử lại sau.",
+    "nextCommit": "commit của lượt quay tiếp theo:",
+    "noneYet": "chưa có",
+    "commitShown": "commit (hiển thị trước lượt quay)",
+    "serverSeed": "seed của máy chủ (tiết lộ sau)",
+    "yourSeed": "seed của bạn",
+    "verifyBtn": "Xác minh lượt quay này",
+    "notRevealed": "chưa được tiết lộ",
+    "resWon": "Lượt quay #{id}: thắng <b>+{amount} FLYAI</b> ({mult}x)",
+    "resLost": "Lượt quay #{id}: thua <b>{amount} FLYAI</b>",
+    "vBadSeed": "✗ seed của máy chủ không khớp với commit",
+    "vBadCommit": "✗ đây không phải commit được hiển thị trước lượt quay",
+    "vBadStops": "✗ hai seed cho ra các cuộn quay khác nhau",
+    "vOk": "✓ công bằng: seed khớp với commit hiển thị trước lượt quay, và hai seed chạy lại ra đúng các cuộn quay này",
+    "vOkOld": "✓ công bằng: seed khớp với commit của nó, và hai seed chạy lại ra đúng các cuộn quay này",
+    "yourSpins": "Các lượt quay của bạn",
+    "noSpins": "Chưa có lượt quay nào.",
+    "stakeRange": "Tiền cược phải nằm trong khoảng {min} đến {max} FLYAI.",
+    "overBalance": "Vượt quá số dư của bạn.",
+    "overDay": "Mức này sẽ vượt giới hạn {day} FLYAI của hôm nay.",
+    "sessionExpired": "phiên đăng nhập của bạn đã hết hạn; hãy đăng nhập lại",
+    "enterAmount": "nhập số lượng",
+    "mining": "đang chờ giao dịch được xác nhận…",
+    "deposited": "✓ đã cộng {amount} FLYAI",
+    "withdrawOk": "✓ đã yêu cầu; khoản này được gửi thủ công về ví của bạn, thường trong vòng một ngày",
+    "howTitle": "Các lượt quay $FLYAI hoạt động thế nào",
+    "how1": "<b>Chơi cho vui luôn miễn phí.</b> Xu chơi thử không bao giờ liên quan đến tiền; lượt quay thật chỉ diễn ra ở chế độ này.",
+    "how2": "<b>Bạn đấu với nhà cái.</b> Bảng trả thưởng hoàn lại 94.95% tiền cược về lâu dài; phần còn lại là lợi thế của nhà cái.",
+    "how3": "<b>Số dư của bạn</b> chính là số dư $FLYAI mà Fly Roulette và các đơn compute dùng: tiền nạp, tiền thắng và tiền hoàn đều vào đó.",
+    "how4": "<b>Công bằng có thể kiểm chứng.</b> Máy chủ cam kết seed của mình trước lượt quay của bạn và tiết lộ sau đó; \"Xác minh lượt quay này\" chạy lại các cuộn quay từ cả hai seed ngay trong trình duyệt của bạn. Con ruồi chỉ phản ứng mà thôi.",
+    "footer": "<a href=\"/roulette-terms\">Điều khoản</a> · chỉ từ 18 tuổi · chơi có trách nhiệm"
+  },
+  "terms": {
+    "title": "Trước lượt quay thật đầu tiên",
+    "t1": "Bạn quay bằng $FLYAI thật từ số dư của mình. Bạn có thể mất toàn bộ.",
+    "t2": "Các cuộn quay là ngẫu nhiên. Bảng trả thưởng hoàn lại 94.95% tiền cược về lâu dài; phần còn lại là lợi thế của nhà cái.",
+    "t3": "Máy chủ cam kết seed của mình trước mỗi lượt quay và tiết lộ sau đó, nên bạn có thể kiểm tra từng lượt quay.",
+    "t4": "Tiền thắng được cộng vào số dư của bạn. Lệnh rút được gửi thủ công và có thể mất một ngày.",
+    "t5": "Cá cược có thể là bất hợp pháp ở nơi bạn sống. Bạn có trách nhiệm tuân thủ luật pháp địa phương.",
+    "over18": "Tôi từ 18 tuổi trở lên",
+    "accept": "Tôi chấp nhận <a href=\"/roulette-terms\" target=\"_blank\" rel=\"noopener\">điều khoản</a> (cùng điều khoản với Fly Roulette)",
+    "cancel": "Hủy",
+    "continue": "Tiếp tục"
+  }
+}

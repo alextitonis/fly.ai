@@ -1,0 +1,159 @@
+{
+  "meta": {
+    "title": "fly.ai terminal — bộ não ruồi thật giao dịch trực tiếp",
+    "description": "Xem các Trader Fly giao dịch trực tiếp trên Robinhood Chain: lệnh mua và bán của mọi ví ruồi, các bộ phận của desk sáng lên, băng giao dịch, đường cong, ai giữ gì."
+  },
+  "sub": "bộ não ruồi thật giao dịch trực tiếp · Robinhood Chain",
+  "status": {
+    "connecting": "ĐANG KẾT NỐI",
+    "live": "ĐANG TRỰC TIẾP",
+    "reconnecting": "ĐANG KẾT NỐI LẠI"
+  },
+  "kpi": {
+    "value": "TRONG CÁC CON RUỒI",
+    "profit": "LÃI/LỖ RÒNG",
+    "day": "LÃI/LỖ 24H",
+    "trades": "GIAO DỊCH 24H",
+    "hit": "TỈ LỆ THẮNG"
+  },
+  "panel": {
+    "stream": "DÒNG HOẠT ĐỘNG",
+    "core": "LÕI NÃO / TRƯỜNG BỘ PHẬN",
+    "coreNote": "connectome · 166.700 nơ-ron",
+    "mode": "CHẾ ĐỘ: TRỰC TIẾP",
+    "equity": "TẤT CẢ RUỒI · LỢI NHUẬN 7 NGÀY",
+    "pulse": "NHỊP THỊ TRƯỜNG",
+    "pulseNote": "những gì các con ruồi đang giữ",
+    "tape": "BĂNG GIAO DỊCH",
+    "heat": "RUỒI × TOKEN",
+    "heatNote": "kích thước = giá trị · màu = lãi/lỗ",
+    "leaders": "RUỒI HÀNG ĐẦU",
+    "leadersNote": "mọi thời đại",
+    "beat": "NHỊP DESK",
+    "placeholder": "help · top · watch 168 · token FLYAI · share 849",
+    "run": "CHẠY"
+  },
+  "stream": {
+    "buy": "{fly} đã mua {sym}",
+    "sell": "{fly} đã bán {sym}",
+    "take_profit": "{fly} đã chốt lời {sym}",
+    "panic_sell": "{fly} đã cắt lỗ {sym}",
+    "stop": "{fly} bị dừng lỗ khỏi {sym}",
+    "linking": "đang kết nối tới desk Fly Wallets…",
+    "listening": "đang lắng nghe desk",
+    "linked": "đã kết nối · {wallets} ví ruồi · đã tải {fills} lệnh khớp gần đây",
+    "count": "{fills} lệnh khớp · {live} trực tiếp",
+    "bar": "nến {time} · đã đọc {w} ví · {n} giao dịch mới"
+  },
+  "kpis": {
+    "wallets": "{count} ví đang hoạt động",
+    "on": "{pct} trên {usd} đã bỏ vào",
+    "week": "7 ngày {usd}",
+    "last": "gần nhất {ago} trước",
+    "lastNone": "gần nhất —",
+    "wl": "{w} thắng / {l} thua",
+    "closedNone": "— đã đóng"
+  },
+  "tape": {
+    "buy": "▲ MUA",
+    "sell": "▼ BÁN",
+    "count": "{count} lệnh khớp"
+  },
+  "pulse": {
+    "flies": {
+      "one": "{count} con ruồi",
+      "other": "{count} con ruồi"
+    },
+    "reading": "đang đọc các ví…"
+  },
+  "equity": {
+    "reading": "đang đọc các đường cong…"
+  },
+  "beat": {
+    "rate": "{n} giao dịch/giờ · {w} ví"
+  },
+  "parts": {
+    "live": "TRỰC TIẾP",
+    "idle": "NGHỈ",
+    "routed": "{n} lệnh khớp đã định tuyến",
+    "fills": "{n} lệnh khớp",
+    "won": "thắng {w}/{c}"
+  },
+  "role": {
+    "brain": "connectome",
+    "trend": "đi theo xu hướng",
+    "dip": "mua khi giá giảm",
+    "momentum": "đuổi theo sức mạnh",
+    "fomo": "lệnh mua của trader hàng đầu",
+    "copy": "sao chép ví",
+    "launch": "pool mới",
+    "exec": "định tuyến mọi lệnh khớp"
+  },
+  "cmd": {
+    "help": "help · top · watch 168 · unwatch · token FLYAI · open 168 · share 168 · clear",
+    "top": "{rank}. {fly} {profit} · {value} · {n} giao dịch",
+    "watch": "đang theo dõi {fly} · {value} · {profit} · các giao dịch của nó sẽ sáng lên",
+    "noWallet": "{fly} chưa có tiền trong ví",
+    "unwatch": "đang theo dõi mọi con ruồi",
+    "token": "{sym} {price} · {n} con ruồi giữ {value} · {pct} trên giá vốn · {list}",
+    "tokenNone": "hiện không có con ruồi nào giữ {sym}",
+    "unknown": "lệnh không xác định · {help}"
+  },
+  "cycle": {
+    "next": "NẾN DESK TIẾP THEO",
+    "reading": "đang đọc các ví…",
+    "miners": "MINER",
+    "online": "trực tuyến",
+    "tasks": "job hôm nay",
+    "rate": "mỗi giây"
+  },
+  "desk": {
+    "title": "FLY DESK",
+    "open": "mở desk ↗",
+    "total": "TỔNG",
+    "pnl": "LÃI/LỖ",
+    "books": "RUỒI",
+    "peak": "ĐỈNH",
+    "payout": "CHIA THƯỞNG TIẾP THEO",
+    "payoutNote": "lợi nhuận vượt đỉnh được chia cho holder dưới dạng $FLYAI",
+    "mode": {
+      "paper": "GIẢ LẬP",
+      "shadow": "SHADOW",
+      "live": "TRỰC TIẾP"
+    },
+    "split": "đang giao dịch {trading} · trong pool {pool}",
+    "trading": "toàn bộ nằm trong sổ của các con ruồi",
+    "updated": "cập nhật {ago} trước",
+    "days": "{d}n {hms}",
+    "build": {
+      "chip": "ĐANG XÂY",
+      "title": "ĐANG XÂY DỰNG",
+      "line": "Các con ruồi đang xây Fly Desk.",
+      "sub": "Một desk. Giao dịch thật. Holder được chia thưởng mỗi Chủ nhật."
+    }
+  },
+  "foot": {
+    "mine": "MINE",
+    "desk": "DESK",
+    "fills": "LỆNH KHỚP",
+    "bar": "NẾN CUỐI",
+    "down": "NGỪNG",
+    "src": "chỉ đọc · mọi con số đều lấy từ Fly Wallets và Fly Desk"
+  },
+  "why": {
+    "brain": "quyết định của bộ não",
+    "target": "đạt mục tiêu",
+    "stop": "dừng lỗ",
+    "time": "đã giữ đủ lâu",
+    "flat": "đi ngang",
+    "pool_drain": "pool bị rút cạn: đã thoát",
+    "fly_sold": "con ruồi đã bị bán",
+    "funding": "cấp vốn cho các bộ phận",
+    "house_buy": "lệnh mua của nhà",
+    "fast_take_profit": "chốt lời nhanh",
+    "fast_stop": "dừng lỗ nhanh",
+    "master_take_profit": "chốt lời",
+    "week_end_cash_out": "rút tiền cuối tuần",
+    "colony": "đàn"
+  }
+}

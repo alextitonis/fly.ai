@@ -5,8 +5,8 @@
 import { t } from "./i18n.ts";
 import { API, BUILD, CONNECTOME } from "./config.ts";
 import { $, compact, num } from "./format.ts";
-import { api, ApiError, Miner, probeGpu, setMinerText } from "./mine-core.ts";
-import { isPhone, mountAccount, onAccount, requireWallet, sessionHeaders, sessionLost, signedIn } from "./account.ts";
+import { api, ApiError, Miner, probeGpu, setMinerText, validatorKey } from "./mine-core.ts";
+import { errorText, isPhone, mined, mountAccount, onAccount, requireWallet, sessionHeaders, sessionLost, signedIn, transact } from "./account.ts";
 import { shortAddress } from "./wallet.ts";
 
 
@@ -370,3 +370,112 @@ void gpuProbed.then(() => {
   } catch { /* a bad saved value: leave it stopped */ }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); void refreshMining(); } });
+
+// ---- Fly Validators (src/validators.ts): the fleet's numbers and this browser's signing key -------------------------
+const RH_RPC = "https://rpc.mainnet.chain.robinhood.com";
+const SEL = { register: "0x4420e486", isValidator: "0xfacd743b", walletOf: "0x1982640c" };   // FlyLogRootsV2
+const addrWord = (a: string) => a.replace(/^0x/, "").toLowerCase().padStart(64, "0");
+async function rhCall(to: string, data: string): Promise<string> {
+  const r = await fetch(RH_RPC, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }) }).then((x) => x.json());
+  if (typeof r?.result !== "string") throw new Error("RPC error");
+  return r.result;
+}
+let vContract: string | null = null;
+// ?key=0x... (from Fly Pet's settings, 2026-12-08): register THAT key, the pet's miner's signing key, from this browser's
+// wallet. The pet can't send a wallet transaction itself; its key never leaves the pet, only its address comes here.
+const linkedKey = (() => {
+  const k = new URLSearchParams(location.search).get("key")?.toLowerCase() ?? "";
+  return /^0x[0-9a-f]{40}$/.test(k) ? k : null;
+})();
+async function signingKey(): Promise<{ address: string } | null> {
+  return linkedKey ? { address: linkedKey } : validatorKey();
+}
+async function refreshValidator(): Promise<void> {
+  const st = await api(API, "/api/validate/stats", null).catch(() => null);
+  if (!st) return;
+  $("validator-card").hidden = false;
+  $("v-tasks").textContent = t("compute.index.logsCheckedValue", { valid: num(st.tasks.valid), invalid: num(st.tasks.invalid), open: num(st.tasks.open) });
+  $("v-count").textContent = num(st.last_24h.validators_24h);
+  // only registered keys sign the day's root: "1 of 3 needed" until the quorum is there
+  if (st.anchor?.registered_signers != null) $("v-signers").textContent = t("compute.index.registeredSignersValue",
+    { n: num(st.anchor.registered_signers), q: num(st.anchor.quorum ?? 3) });
+  $("v-day").textContent = st.last_validated_day ?? "—";
+  vContract = st.anchor?.contract ?? null;
+  vRewards = st.rewards ?? null;
+  // what a validator earns (2026-12-08): shown so registering isn't an invisible extra
+  if (vRewards) $("v-rewards").textContent = t("compute.index.validatorRewards", { check: num(vRewards.check_points), sign: num(vRewards.sign_points), xp: num(vRewards.register_xp) });
+  const key = await signingKey();
+  if (!key) return;
+  $("v-row").hidden = false;   // next to Start mining (the user, 12-08: registering was too far down the page)
+  if (linkedKey && !$("v-note").dataset.linked) {
+    $("v-note").dataset.linked = "1";
+    $("v-note").textContent = t("compute.index.petKey");
+    $("v-row").scrollIntoView({ block: "center" });
+  }
+  $("v-key").textContent = shortAddress(key.address);
+  if (!vContract) return;
+  const registered = BigInt(await rhCall(vContract, SEL.isValidator + addrWord(key.address)).catch(() => "0x0")) === 1n;
+  const owner = registered ? `0x${(await rhCall(vContract, SEL.walletOf + addrWord(key.address))).slice(-40)}` : null;
+  const me = signedIn();
+  $("v-key").textContent = owner
+    ? t("compute.index.keyRegistered", { key: shortAddress(key.address), wallet: shortAddress(owner) })
+    : t("compute.index.keyNotRegistered", { key: shortAddress(key.address) });
+  $("v-register").hidden = !!owner && !!me && owner.toLowerCase() === me.toLowerCase();
+  // registered to this wallet: claim the one-time XP (the server checks the chain; asking again gives nothing)
+  if (owner && me && owner.toLowerCase() === me.toLowerCase() && store.get(TOKEN_KEY) && !xpClaimed) {
+    xpClaimed = true;
+    const r = await api(API, "/api/validate/registered", store.get(TOKEN_KEY), { key: key.address }).catch(() => null);
+    if (r?.xp > 0) $("v-note").textContent = t("compute.index.registerXpDone", { xp: num(r.xp) });
+  }
+}
+let vRewards: { check_points: number; sign_points: number; register_xp: number; free_gas_wei: string | null; free_gas_min_correct: number | null } | null = null;
+let xpClaimed = false;
+// Registering needs a little gas on Robinhood Chain (~60k gas). A wallet with less than this asks the server for the
+// free gas first, in the same click (the user, 12-08: "why is the free gas a button?"); the server decides who gets it.
+const LOW_GAS_WEI = 5_000_000_000_000n;   // 0.000005 ETH, a few times what registering costs today
+async function ethBalance(wallet: string): Promise<bigint> {
+  const r = await fetch(RH_RPC, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [wallet, "latest"] }) }).then((x) => x.json());
+  return BigInt(typeof r?.result === "string" ? r.result : "0x0");
+}
+/** Free gas when the wallet is short: true when it has enough to register (now or after the gas arrived). */
+async function gasToRegister(wallet: string): Promise<boolean> {
+  const before = await ethBalance(wallet).catch(() => 0n);
+  if (before >= LOW_GAS_WEI || !vRewards?.free_gas_wei || !store.get(TOKEN_KEY)) return before > 0n;
+  $("v-note").textContent = t("compute.index.gettingGas");
+  try {
+    await api(API, "/api/validate/gas", store.get(TOKEN_KEY), {});
+  } catch (err) {
+    // not given (too few right checks yet, the day's grants used up...): go on if the wallet has some gas of its own
+    $("v-note").textContent = t("compute.index.noFreeGas", { why: errorText(err) });
+    return before > 0n;
+  }
+  for (let i = 0; i < 30; i++) {     // the server waits for its own transaction; the RPC may lag a few seconds behind
+    if ((await ethBalance(wallet).catch(() => 0n)) >= LOW_GAS_WEI) return true;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return (await ethBalance(wallet).catch(() => 0n)) > 0n;
+}
+$("v-register").addEventListener("click", async () => {
+  const btn = $<HTMLButtonElement>("v-register");
+  try {
+    const key = await signingKey();
+    const wallet = vContract && key ? await requireWallet() : null;
+    if (!vContract || !key || !wallet) return;
+    btn.disabled = true;
+    if (!(await gasToRegister(wallet))) return;   // the note says why
+    const hash = await transact(vContract, SEL.register + addrWord(key.address), (text) => { $("v-note").textContent = text; });
+    await mined(hash);
+    $("v-note").textContent = t("compute.index.keyRegisteredDone");
+    await refreshValidator();
+  } catch (err) {
+    $("v-note").textContent = errorText(err);
+  } finally {
+    btn.disabled = false;
+  }
+});
+onAccount(() => { void refreshValidator().catch(() => {}); });
+void refreshValidator().catch(() => {});
+setInterval(() => { void refreshValidator().catch(() => {}); }, 5 * 60_000);
+

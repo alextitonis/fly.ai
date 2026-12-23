@@ -43,17 +43,21 @@ import { createRoulette } from "./roulette.ts";
 import { createSlots } from "./slots.ts";
 import { createArena } from "./arena.ts";
 import { createVaults } from "./vaults.ts";
+import { createMcp, stockTickers } from "./mcp.ts";
 import { createRuyui } from "./ruyui.ts";
 import { flyverseRoute, startFlyverse } from "./flyverse-hook.ts";
 import { createPartners } from "./partners.ts";
+import { createDeskMint } from "./deskmint.ts";
 import { createProfiles } from "./profiles.ts";
 import { createXLink } from "./xlink.ts";
 import { createReferrals } from "./referrals.ts";
 import { createAmbassadors } from "./ambassadors.ts";
 import { createActivations } from "./activations.ts";
 import { CHAINS as BOX_CHAINS, createBoxPrizes, rpcOn } from "./boxprizes.ts";
+import { createBoxKeeper } from "./boxkeeper.ts";
 import { createBounties } from "./bounties.ts";
 import { createTeam } from "./team.ts";
+import { createVaultRecord } from "./vaultrecord.ts";
 import { blockscoutTransfers, createDeskChat, TEAM as CHAT_TEAM_WALLETS } from "./deskchat.ts";
 import { buyWeekConfig, createBuyWeek } from "./buyweek.ts";
 import { boxDropConfig, createBoxDrop } from "./boxdrop.ts";
@@ -68,7 +72,14 @@ import { createQuests } from "./quests.ts";
 import { createExpeditions } from "./expeditions.ts";
 import { createLeague } from "./league.ts";
 import { createTgLink } from "./tglink.ts";
-import { createAgents } from "./agents.ts";
+import { createDcLink } from "./dclink.ts";
+import { createAgents, REPUTATION as AGENT_REPUTATION } from "./agents.ts";
+import { createBtcStamps } from "./btcstamps.ts";
+import { createQuantum, POSTED, RECOVERY_STARTED } from "./quantum.ts";
+import { countedTransfers, createValidate, interactionLinks, type AgentRegistry } from "./validators.ts";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { AGENT_REGISTRY, FLY_CHAIN_RPCS, rpcLookup } from "./bundlecheck.ts";
 import { createFollow } from "./follow.ts";
 import { multicall } from "./multicall.ts";
 import { createSupply } from "./supply.ts";
@@ -76,6 +87,7 @@ import { createGta, gtaConfig, marketPrices, robinhoodChain } from "./gta.ts";
 import { createTradeboard } from "./tradeboard.ts";
 import { createFeedrop, feedropConfig } from "./feedrop.ts";
 import { createScan, scanConfig, FLYAI as SCAN_FLYAI } from "./scan.ts";
+import { createResearch, researchConfig } from "./research.ts";
 import { createLaunchpad, launchpadChain } from "./launchpad.ts";
 import { createLaunchLogo, pinataPin } from "./launchlogo.ts";
 import { createRace } from "./race.ts";
@@ -85,7 +97,9 @@ import { connectPg, lockWallet, type Q } from "./pg.ts";
 import { copyLegacy } from "./legacy.ts";
 import { decodePack, readMember, type Placed } from "./pack.ts";
 import { allocate, claimCalldata, fromWei, hasClaimedCalldata, leafHash, merkleTree, monthCalldata, monthId, paidCalldata, toWei, vestCalldata, withReferrals } from "./payouts.ts";
-import { parseTiers, readStake, STAKE_SELECTORS, tierFor } from "./staking.ts";
+import { parseTiers, readStake, STAKE_SELECTORS, tierFor, lockList, selector } from "./staking.ts";
+import { postRpc } from "./rpcpool.ts";
+import { createTxWatch } from "./txwatch.ts";
 import {
   cachedCharge, expandSpec, intentMessage, orderConfig, orderTerms, poolPart, rpc, SpecError, sweepCost, TAG_MAX, TRANSFER_SELECTOR, transfersIn,
 } from "./orders.ts";
@@ -183,6 +197,12 @@ const STAKING = {
   contract: process.env.STAKING_CONTRACT ?? null,
   /** FlyLock (FLYAI we send locked for 7 days, proxy deployed 2026-10-27): counts like a stake everywhere a stake counts */
   lock: process.env.FLYLOCK_CONTRACT || "0x87Ded9d9788a1F6653A0261eF84c56658D0bf5e9",
+  /** + the Quantum Vault (2026-12-05, flytrade/QUANTUM-PLAN.md): its $FLYAI (lockedOf) counts like a stake too. Both go
+   *  into every reader as one comma list (staking.ts lockList); QVAULT_CONTRACT unset = only FlyLock. */
+  get locks(): string { return [this.lock, process.env.QVAULT_CONTRACT].filter(Boolean).join(","); },
+  /** for STAKE perks (tier samples, stakers' prices, the 1M check): the vault's $FLYAI only once it has been in 7 days
+   *  (QuantumVault.maturedOf; review 2026-12-05). Holdings (the 200k, partners, weights) keep `locks`: all of it. */
+  get stakeLocks(): string { return [this.lock, process.env.QVAULT_CONTRACT && `${process.env.QVAULT_CONTRACT}#maturedOf`].filter(Boolean).join(","); },
   token: env("TOKEN_ADDRESS", "0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C"),
   rpc: env("STAKE_RPC", CLAIMS.rpc),
   tiers: parseTiers(process.env.STAKE_TIERS),
@@ -1816,7 +1836,7 @@ function stakeOf(snap: WalletSnap, wallet: string) {
  */
 async function sampleStake(wallet: string): Promise<void> {
   if (!STAKING.contract) return;
-  const staked = await readStake(STAKING.rpc, STAKING.contract, wallet, STAKING.lock);
+  const staked = await readStake(STAKING.rpc, STAKING.contract, wallet, STAKING.stakeLocks);
   const day = today();
   // the day's lowest, kept by the upsert itself: both processes sample (a sign-in link on one, the loop on the other)
   await pg.run(`insert into mine.stake_samples (wallet, day, staked_wei, last_wei, sampled_at) values (?, ?, ?, ?, ?)
@@ -4206,6 +4226,8 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     return reference;
   };
   let m: RegExpExecArray | null;
+  // fly.ai for AI agents (mcp.ts): read-only Trader Fly data over MCP, handles its own CORS preflight
+  if (p === "/mcp" || p === "/mcp/.well-known/glama.json") return mcp.route(req, res, readJson, CORS);
   if (req.method !== "OPTIONS" && (p.startsWith("/api/roulette/") || p.startsWith("/api/balance/") || p === "/api/admin/roulette")) {
     if (await roulette.route(req, res, url)) return;
   }
@@ -4226,6 +4248,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   }
   if (req.method !== "OPTIONS" && (p.startsWith("/api/ruyui/") || p === "/api/admin/ruyui")) {
     if (await ruyui.route(req, res, url)) return;
+  }
+  if (req.method !== "OPTIONS" && (p === "/api/admin/deskmint" || p === "/api/admin/deskmint/sell" || p === "/api/mints/picks")) {
+    if (await deskMint.route(req, res, url)) return;
   }
   if (req.method !== "OPTIONS" && (p === "/api/partners" || p.startsWith("/api/partners/") || p.startsWith("/api/partners-pool")
       || p.startsWith("/api/admin/partners") || p === "/api/admin/flypool")) {
@@ -4278,11 +4303,22 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && p.startsWith("/api/follow/")) {
     if (await follow.route(req, res, url)) return;
   }
-  if (req.method !== "OPTIONS" && (p === "/api/agents" || p.startsWith("/api/agents/"))) {
+  if (req.method !== "OPTIONS" && p.startsWith("/api/validate/") && MINING) {
+    if (p.startsWith("/api/validate/btc") && await btcStamps.route(req, res, url)) return;
+    if (await validate.route(req, res, url)) return;
+  }
+  if (req.method !== "OPTIONS" && p.startsWith("/api/vault/record/")) {
+    if (await vaultRecord.route(req, res, url)) return;
+  }
+  if (req.method !== "OPTIONS" && (p === "/api/agents" || p.startsWith("/api/agents/") || p.startsWith("/api/qvault/"))) {
+    if (await quantum.route(req, res, url)) return;
     if (await agents.route(req, res, url)) return;
   }
   if (req.method !== "OPTIONS" && (p === "/api/tg" || p.startsWith("/api/tg/"))) {
     if (await tgLink.route(req, res, url)) return;
+  }
+  if (req.method !== "OPTIONS" && (p === "/api/discord" || p.startsWith("/api/discord/"))) {
+    if (await dcLink.route(req, res, url)) return;
   }
   if (req.method !== "OPTIONS" && p.startsWith("/api/pet/")) {
     if (await expeditions.route(req, res, url)) return;
@@ -4313,6 +4349,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (req.method !== "OPTIONS" && (p === "/api/scan" || p.startsWith("/api/scan/"))) {
     if (await scan.route(req, res, url)) return;
   }
+  if (req.method !== "OPTIONS" && p.startsWith("/api/research/")) {
+    if (await research.route(req, res, url)) return;
+  }
   if (req.method === "POST" && p === "/api/launchpad/logo") {
     if (!launchpad) return send(res, 404, { error: "the launchpad isn't live yet" });
     if (await launchLogo.route(req, res, url)) return;
@@ -4339,6 +4378,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     // the training page's cart-pole template (Vercel copies it to /compute/examples/)
     if (p === "/compute/examples/es_cartpole.wasm") return serveBlobFile(res, join(ROOT, "examples", "es-cartpole", "es_cartpole.wasm"));
     if (p === "/compute/mine/web/compute.css") return serveFile(res, join(ROOT, "web", "compute.css"));
+    if (p === "/compute/mine/web/vendor/validator.js") return serveFile(res, join(ROOT, "web", "vendor", "validator.js"), 3600);   // Fly Validators' checker
     if (p === "/compute/compute-api.md") return serveFile(res, join(ROOT, "web", "compute-api.md"));
     if ((m = /^\/compute\/mine\/web\/([\w-]+(?:\.worker)?)\.js$/.exec(p))) return serveFile(res, join(ROOT, "web", `${m[1]}.ts`));
     // the wagmi bundle, when built locally (cd wallet && npm ci && npm run build); Vercel builds its own
@@ -4460,6 +4500,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     }
     if (p === "/api/claim") {
       const miner = minerOf(req);
+      if (VALIDATE_ONLY) return send(res, 204, null);   // mining is validating now: jobs come from /api/validate/claim
       loaded();
       const body = await readJson(req);
       const want = body.count === undefined ? 1 : Number(body.count);
@@ -4641,6 +4682,8 @@ const vaults = createVaults({
   // the deposit competition's admins (2026-10-04): the admin token or a signed-in BOUNTY_ADMINS wallet
   isAdminToken: isAdmin, admins: (process.env.BOUNTY_ADMINS ?? "").split(","),
 });
+const mcp = createMcp({ board: () => vaults.board(), feed: () => vaults.feedRows(), flyView: (fly) => vaults.flyView(fly), stocks: stockTickers() });
+
 if (USER) vaults.start();
 // partners' NFTs on our wallets and shared pots, on our site (src/partners.ts, flytrade/PARTNERS.md): one mine.partners
 // row each, no deploy to add one
@@ -4651,8 +4694,10 @@ const partners = createPartners({
   env: process.env,
   walletLog: (w) => vaults.walletLog(w),
   // staked + locked $FLYAI count toward a partner NFT's 200k, as for Trader Flies (2026-11-15)
-  stakedOf: async (w) => (STAKING.contract ? readStake(STAKING.rpc, STAKING.contract, w, STAKING.lock) : 0n),
+  stakedOf: async (w) => (STAKING.contract ? readStake(STAKING.rpc, STAKING.contract, w, STAKING.locks) : 0n),
 });
+// partner NFT merges (2026-12-21): pending burns looked at on chain once a minute
+if (USER) partners.start();
 // RUYUI's own API for Ruyui's site (src/ruyui.ts): since 2026-11-18 an alias over the partners' (RUYUI is a partner row)
 const ruyui = createRuyui({ pg, adminOnly, HttpError, send, partners });
 // nicknames for the leaderboards (src/profiles.ts): set by the signed-in wallet, read by anyone
@@ -4703,12 +4748,21 @@ const boxPrizes = /^0x[0-9a-fA-F]{40}$/.test(process.env.FLYBOXES ?? "")
   })()
   : null;
 if (USER && boxPrizes) boxPrizes.start();
+// Fly Boxes keeper (src/boxkeeper.ts, 2026-12-11): the opening's timed steps (close at the sale end, the draw's seeds)
+// from the box contract's keeper wallet, here rather than on the team's PC. Off without BOX_KEEPER_KEY.
+if (USER && /^0x[0-9a-fA-F]{40}$/.test(process.env.FLYBOXES ?? "") && process.env.BOX_KEEPER_KEY) {
+  createBoxKeeper({ rh: rpcOn(CLAIMS.rpc), boxes: process.env.FLYBOXES!,
+    sender: new Relayer(process.env.BOX_KEEPER_KEY, CLAIMS.rpc, "BOX_KEEPER_KEY") }).start();
+}
 // team reports (src/team.ts, 2026-11-11): allowlisted wallets post what they did on the hidden /team page
 // admin = the dev wallet only (the user, 11-11: "visible only to the dev wallet no other"); TEAM_ADMINS overrides
 const team = createTeam({
   pg, HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
   admins: (process.env.TEAM_ADMINS ?? "0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea").split(","),
 });
+// Quantum Vault signing records (src/vaultrecord.ts, 2026-12-09): the SDK's sealed record of what a device signed, so a
+// vault restored on another device knows whether its current one-time key is unused (ERC-8553 "Lost signer state")
+const vaultRecord = createVaultRecord({ pg, HttpError, send, readJson: (req) => readJson(req, 100_000), ip: (req) => clientIp(req) });
 // bounties (src/bounties.ts): the team posts them on /bounties, signed-in wallets enter; admins = BOUNTY_ADMINS wallets
 const bounties = createBounties({
   pg, HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
@@ -4716,24 +4770,29 @@ const bounties = createBounties({
 });
 // the GTA VI giveaway (src/gta.ts): half the Fly Desk and Pons fees, a copy per $70, drawn among 100k+ holders
 const gta = createGta({
-  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), prices: marketPrices(), cfg: gtaConfig(process.env),
+  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks), prices: marketPrices(), cfg: gtaConfig(process.env),
   HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
   admins: (process.env.BOUNTY_ADMINS ?? "").split(","), explorer: "https://robinhoodchain.blockscout.com",
 });
 if (USER && process.env.GTA_OFF !== "1") gta.start();
+// the Fly Desk's NFT mints from the admin panel (src/deskmint.ts, flytrade/desk/deskmint.py, 2026-12-14)
+const deskMint = createDeskMint({
+  pg, HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
+  admins: (process.env.BOUNTY_ADMINS ?? "").split(","),
+});
 // the Trader Flies market's trading leaderboard from Season 5 (src/tradeboard.ts): scored here with the linked-wallet checks
 const tradeboard = createTradeboard({ chain: robinhoodChain(CLAIMS.rpc, null), HttpError, send });
 if (USER && process.env.TRADEBOARD_OFF !== "1") tradeboard.start();
 // the fee drop (src/feedrop.ts, 2026-11-06): the month's Pons fees less 10% split by average holding, paid via FlyLock
 const feedrop = createFeedrop({
-  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), cfg: feedropConfig(process.env),
+  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks), cfg: feedropConfig(process.env),
   HttpError, send, readJson, sessionWallet: sessionAddress, isAdminToken: isAdmin,
   admins: (process.env.BOUNTY_ADMINS ?? "").split(","),
 });
 if (USER && process.env.FEEDROP_OFF !== "1") feedrop.start();
 // Fly Scan (src/scan.ts): paid contract / website scans; the scanning runs in the scan worker (flytrade/scan)
 const scanCfg = scanConfig(process.env);
-const scanChain = robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock);
+const scanChain = robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks);
 const scanPrices = marketPrices();
 const scan = createScan({
   pg, cfg: scanCfg, HttpError, send, readJson, sessionWallet: sessionAddress,
@@ -4741,11 +4800,13 @@ const scan = createScan({
   holdings: async (w) => (await scanChain.holdings([w]))[0] ?? 0n,
   flyaiPrice: () => process.env.FLYAI_USD_PRICE ? Promise.resolve(Number(process.env.FLYAI_USD_PRICE)) : scanPrices.usd(SCAN_FLYAI),
 });
+// research jobs for partner apps (src/research.ts): the Discord bot runs !research's checks on them
+const research = createResearch({ pg, cfg: researchConfig(process.env), partners: scanCfg.partners, HttpError, send, readJson });
 // the Fly Desk chat (src/deskchat.ts): holders' messages with their weight; the desk replies with its rug checks
 const deskChat = createDeskChat({
-  pg, staking: [STAKING.contract, STAKING.lock], HttpError, send, readJson, sessionWallet: sessionAddress,
+  pg, staking: [STAKING.contract, ...lockList(STAKING.locks)], HttpError, send, readJson, sessionWallet: sessionAddress,
   chain: {
-    holdings: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock).holdings,
+    holdings: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks).holdings,
     transfers: blockscoutTransfers("https://robinhoodchain.blockscout.com", STAKING.token),
   },
   team: (process.env.CHAT_TEAM ?? "").split(","),
@@ -4780,7 +4841,7 @@ const flyChat = createFlyChat({
   pg, HttpError, send, readJson, sessionWallet: sessionOrPet,   // the site's session or Fly Pet's token
   flyView: (fly) => vaults.flyView(fly), flyLog: (fly) => vaults.flyLog(fly),
   starters: async () => ((await vaults.config()).starters as any[] | null) ?? [],
-  holdings: async (w) => (await robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock).holdings([w]))[0] ?? 0n,
+  holdings: async (w) => (await robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks).holdings([w]))[0] ?? 0n,
   standing: (w) => deskChat.standing(w),
   ownedFlies: (w) => pet.ownedBy(w),
   // partner NFTs chat too (2026-11-13): Bullas, Enjoyoors... by their desk id (partners.ts chatView)
@@ -4789,31 +4850,36 @@ const flyChat = createFlyChat({
   holdFlyai: Number(process.env.VAULT_HOLD_FLYAI ?? "200000"),
   dailyUsd: Number(process.env.FLYCHAT_DAILY_USD ?? "1"),
   rpc: CLAIMS.rpc,                                   // checking a chat pack's burn
+  // "show me your proof" (2026-12-08): the fly's signed day with its proofs, as the public day view has it
+  proof: async (fly, day) => {
+    const n = Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+    return Number.isSafeInteger(n) ? validate.dayView("fly", fly, n).catch(() => null) : null;
+  },
 });
 if (USER) flyChat.start();
 // the Fly Pet Coach pass (src/coachpass.ts, flytrade/COACH-PLAN.md): USDG or $FLYAI checked on chain, stakers pay less
 const coachPass = createCoachPass({
   pg, HttpError, send, readJson, cfg: coachConfig(process.env), rpc: CLAIMS.rpc,
   flyaiUsd: async () => (await flyaiPrice()).usd,
-  stakeOf: async (w) => (STAKING.contract ? Number(fromWei(await readStake(STAKING.rpc, STAKING.contract, w, STAKING.lock))) : 0),
+  stakeOf: async (w) => (STAKING.contract ? Number(fromWei(await readStake(STAKING.rpc, STAKING.contract, w, STAKING.stakeLocks))) : 0),
 });
 // Follow a fly (src/follow.ts, flytrade/UTILITY-PLAN.md): a week's pass to copy another fly, paid in $FLYAI to its owner
 const follow = createFollow({
   pg, HttpError, send, readJson, sessionWallet: sessionAddress, rpc: CLAIMS.rpc,
-  holdings: async (w) => (await robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock).holdings([w]))[0] ?? 0n,
+  holdings: async (w) => (await robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks).holdings([w]))[0] ?? 0n,
   starterSettings: async () => (((await vaults.config()).starters as any[] | null) ?? []).find((s) => s?.id === "let_it_fly")?.settings ?? null,
   partnerWallet: (partner, token) => partners.followWallet(partner, token),
   partnerCandidates: (req) => partners.followCandidates(req),
 });
 // the buy flow (src/buyweek.ts): Buy Week standing for the "You're in" card, and where swap-box visitors drop off
 const buyWeek = createBuyWeek({
-  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), prices: marketPrices(), cfg: buyWeekConfig(process.env),
+  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks), prices: marketPrices(), cfg: buyWeekConfig(process.env),
   HttpError, send, readJson, adminOnly, team: CHAT_TEAM_WALLETS,
 });
 if (USER) buyWeek.start();
 // Fly Box drop (src/boxdrop.ts, 2026-12-03): a website buy of 500k+ $FLYAI rolls for 0 / 1 / 2 free Fly Boxes, 48 h
 const boxDrop = createBoxDrop({
-  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), cfg: boxDropConfig(process.env),
+  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks), cfg: boxDropConfig(process.env),
   HttpError, send, readJson, adminOnly, team: CHAT_TEAM_WALLETS,
 });
 if (USER) boxDrop.start().catch((e) => console.error("boxdrop table", e));
@@ -4822,13 +4888,13 @@ const hunt = createHunt({ pg, HttpError, send, readJson, sessionWallet: sessionA
 if (USER) hunt.start();
 // soulbound badges (src/badges.ts, FlyBadges.sol): reads the transfers, signs claim vouchers; off until BADGES_CONTRACT + BADGE_SIGNER_KEY
 const badges = createBadges({
-  pg, chain: { ...robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), batch: multicall(CLAIMS.rpc).batch }, cfg: badgeConfig(process.env),
+  pg, chain: { ...robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks), batch: multicall(CLAIMS.rpc).batch }, cfg: badgeConfig(process.env),
   HttpError, send, sessionWallet: sessionAddress,
 });
 if (USER) badges.start();
 // XP season 1 (src/xp.ts): holding, flies, deposits, feeding, trades, box buys, breeding, badges, referrals, X, Flybook
 const xp = createXp({
-  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.lock), cfg: xpConfig(process.env),
+  pg, chain: robinhoodChain(CLAIMS.rpc, STAKING.contract, STAKING.locks), cfg: xpConfig(process.env),
   HttpError, send, readJson, sessionWallet: sessionAddress, adminOnly, admins: (process.env.BOUNTY_ADMINS ?? "").split(","),
 });
 if (USER) xp.start();
@@ -4866,8 +4932,292 @@ if (USER) league.start();
 // Connect Telegram (src/tglink.ts): the Login Widget's signed answer, and the bot's word on group membership (XP)
 const tgLink = createTgLink({ pg, HttpError, send, readJson, sessionWallet: sessionAddress, env: process.env });
 if (USER) tgLink.start();
+// Connect Discord (src/dclink.ts): OAuth link, XP while in the server, and the bot's Holder role for $FLYAI / Trader Fly holders
+const dcLink = createDcLink({ pg, HttpError, send, readJson, sessionWallet: sessionAddress, env: process.env, api: process.env.DISCORD_API_URL });
+if (USER) dcLink.start();
 // Trader Flies as ERC-8004 agents (src/agents.ts): each fly's registration file, read live
-const agents = createAgents({ pg, send, rpc: CLAIMS.rpc, exclude: xpConfig(process.env).exclude });
+// Quantum-signed flies (src/quantum.ts, flytrade/QUANTUM-PLAN.md part 2): each fly signs its day's trades with ML-DSA-65;
+// one FlyLogRoots.post a day anchors them all. Off until QUANTUM_AGENT_SECRET is set; posts once LOGROOTS_* are set too.
+const LOGROOTS = /^0x[0-9a-fA-F]{40}$/.test(process.env.LOGROOTS_CONTRACT ?? "") ? process.env.LOGROOTS_CONTRACT! : null;
+const QVAULT = /^0x[0-9a-fA-F]{40}$/.test(process.env.QVAULT_CONTRACT ?? "") ? process.env.QVAULT_CONTRACT!.toLowerCase() : null;
+const qChain = robinhoodChain(CLAIMS.rpc, null);
+/** QuantumAccountFactory on Robinhood Chain (deployed 2026-12-09, flytrade/QUANTUM-ACCOUNT-PLAN.md) */
+const QACCOUNT_FACTORY = "0x29eb567e01fA5b0b769a350a89ed1203dE552B99";
+// LINE_V2_FROM=YYYY-MM-DD: from that UTC day on, fly log lines also name chain and token (ERC-8547). Set it to the first
+// full day after the vaults deploy that records them, so no line of that day is missing its token.
+const LINE_V2_FROM = (() => { const t = Date.parse(`${process.env.LINE_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
+// MSG_V2_FROM=YYYY-MM-DD: from that UTC day on, a fly's signed message is version 2 and signs its wallet set (ERC-8547,
+// 2026-12-08). Set it only after the site and validators that check version 2 are live; unset = version 1.
+const MSG_V2_FROM = (() => { const t = Date.parse(`${process.env.MSG_V2_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
+// IDENTITY_FROM=YYYY-MM-DD: from that UTC day on, a fly with an ERC-8004 agent (FLY_CHECKS) signs its chain, registry
+// and agent id too (version 4, review 12-12). Set it only after the site, SDK and validator pages that read it are live.
+const IDENTITY_FROM = (() => { const t = Date.parse(`${process.env.IDENTITY_FROM ?? ""}T00:00:00Z`); return Number.isFinite(t) ? t / 86_400_000 : null; })();
+const FLY_AGENTS = new Map((process.env.FLY_CHECKS ?? "34:25918,483:20801,849:20844").split(",").map((x) => x.split(":").map(Number))
+  .filter(([f, a]) => Number.isInteger(f) && Number.isInteger(a)) as [number, number][]);
+const quantum = createQuantum({
+  pg, send, secret: process.env.QUANTUM_AGENT_SECRET || null, lineV2FromDay: LINE_V2_FROM, msgV2FromDay: MSG_V2_FROM,
+  identityFromDay: IDENTITY_FROM, flyAgents: FLY_AGENTS,
+  anchor: LOGROOTS && process.env.LOGROOTS_KEY
+    ? Object.assign(new Relayer(process.env.LOGROOTS_KEY, CLAIMS.rpc, "LOGROOTS_KEY"), {
+      contract: LOGROOTS,
+      // what FlyLogRoots already holds for a day, and the Posted log that put it there (a post our record missed)
+      onChain: async (day: number) => {
+        const word = day.toString(16).padStart(64, "0");
+        const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call",
+          params: [{ to: LOGROOTS, data: `${selector("rootOf(uint32)")}${word}` }, "latest"] });
+        const root = typeof r.result === "string" ? `0x${r.result.slice(2, 66).padStart(64, "0")}` : null;
+        if (!root || /^0x0+$/.test(root)) return null;
+        const head = await qChain.head();
+        const logs = await qChain.logs({ address: LOGROOTS, topics: [POSTED, `0x${word}`], from: Math.max(0, head - 9_000_000), to: head }).catch(() => []);
+        return { root, tx: logs[0]?.transactionHash ?? null };
+      },
+    })
+    : null,
+  session: (req) => sessionWallet(req), readJson: (req) => readJson(req),
+  // a waiting signature is checked against the owner's current one-time key on chain before it is stored
+  vault: QVAULT ? { address: QVAULT, chainId: 4663, account: async (owner: string) => {
+    const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call",
+      params: [{ to: QVAULT, data: `${selector("accounts(address)")}${owner.slice(2).toLowerCase().padStart(64, "0")}` }, "latest"] });
+    if (typeof r.result !== "string" || r.result.length < 2 + 64 * 2) throw new Error("accounts read failed");
+    return { key: `0x${r.result.slice(2, 66)}`, index: BigInt(`0x${r.result.slice(66, 130)}`) };
+  } } : null,
+  // Quantum Accounts (2026-12-09): the owner's account (CREATE2 from QuantumAccountFactory) and its current key
+  accounts: { chainId: 4663, state: async (owner: string) => {
+    const call = async (to: string, data: string) => {
+      const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] });
+      if (typeof r.result !== "string" || r.result.length < 66) throw new Error("account read failed");
+      return r.result as string;
+    };
+    const account = `0x${(await call(QACCOUNT_FACTORY, `${selector("accountOf(address)")}${owner.slice(2).toLowerCase().padStart(64, "0")}`)).slice(-40)}`;
+    const code = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getCode", params: [account, "latest"] });
+    if (typeof code.result !== "string" || code.result === "0x") return { account, exists: false, key: `0x${"0".repeat(64)}`, index: 0n };
+    const [key, idx] = await Promise.all([call(account, selector("key()")), call(account, selector("index()"))]);
+    return { account, exists: true, key: `0x${key.slice(2, 66)}`, index: BigInt(`0x${idx.slice(2, 66)}`) };
+  } },
+  // the recovery alerts start at the vault's deploy block: QVAULT_FROM_BLOCK is required (no scan from block 0)
+  recoveries: QVAULT && /^\d+$/.test(process.env.QVAULT_FROM_BLOCK ?? "") ? {
+    vault: QVAULT, fromBlock: Number(process.env.QVAULT_FROM_BLOCK), head: () => qChain.head(),
+    logs: (from, to) => qChain.logs({ address: QVAULT, topics: [RECOVERY_STARTED], from, to }),
+  } : null,
+  fromDay: process.env.QUANTUM_FROM_DAY ? Number(process.env.QUANTUM_FROM_DAY) : undefined,
+});
+if (USER) quantum.start();
+// Fly Validators (src/validators.ts, flytrade/VALIDATORS-PLAN.md): miners check every fly's signed day, 3 wallets each,
+// re-checked here; registered validators sign the day root for FlyLogRootsV2 (k of n). The mining process runs it
+// (miners and day_credit live there). VALIDATE_ONLY=1 makes validating the only mining job (/api/claim hands out none).
+const LOGROOTS2 = /^0x[0-9a-fA-F]{40}$/.test(process.env.LOGROOTS2_CONTRACT ?? "") ? process.env.LOGROOTS2_CONTRACT!.toLowerCase() : null;
+const VALIDATE_ONLY = process.env.VALIDATE_ONLY === "1";
+const call2 = async (data: string) => {
+  const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: LOGROOTS2, data }, "latest"] });
+  if (typeof r.result !== "string" || r.result.length < 66) throw new Error("FlyLogRootsV2 read failed");
+  return r.result as string;
+};
+const validators = new Map<string, { wallet: string | null; at: number }>();   // key -> wallet, 2 minutes
+// outside agents: ERC-8004 Identity Registry (ERC-721) on Robinhood Chain, and their agent file. The file's address is
+// the agent owner's to set, so the fetch is fenced: https (or ipfs:// through a public gateway, or a data: URI), no IP
+// literals or local names, no redirects, 64 KB, 8 s.
+const idCall = async (data: string) => {
+  const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: AGENT_REGISTRY, data }, "latest"] });
+  return typeof r.result === "string" && r.result.length >= 66 ? r.result as string : null;
+};
+const agentRegistry: AgentRegistry = {
+  agentWallet: async (id) => {
+    const r = await idCall(`${selector("getAgentWallet(uint256)")}${id.toString(16).padStart(64, "0")}`);
+    const a = r ? `0x${r.slice(-40)}` : null;
+    return a && !/^0x0{40}$/.test(a) ? checksumAddress(a) : null;
+  },
+  owner: async (id) => {
+    const r = await idCall(`${selector("ownerOf(uint256)")}${id.toString(16).padStart(64, "0")}`);
+    const a = r ? `0x${r.slice(-40)}` : null;
+    return a && !/^0x0{40}$/.test(a) ? checksumAddress(a) : null;
+  },
+  uri: async (id) => {
+    const r = await idCall(`${selector("tokenURI(uint256)")}${id.toString(16).padStart(64, "0")}`);
+    if (!r || r.length < 2 + 128) return null;
+    const len = Number(BigInt(`0x${r.slice(66, 130)}`));
+    if (len > 100_000) return null;
+    return Buffer.from(r.slice(130, 130 + len * 2), "hex").toString("utf8") || null;
+  },
+  file: async (uri) => {
+    const data = /^data:application\/json(;base64)?,(.*)$/s.exec(uri);
+    if (data) return JSON.parse(data[1] ? Buffer.from(data[2], "base64").toString("utf8") : decodeURIComponent(data[2]));
+    const url = new URL(uri.startsWith("ipfs://") ? `https://ipfs.io/ipfs/${uri.slice(7).replace(/^ipfs\//, "")}` : uri);
+    if (url.protocol !== "https:") throw new Error("the agent file must be https, ipfs:// or a data: URI");
+    const host = url.hostname.toLowerCase();
+    if (/^[\d.]+$/.test(host) || host.includes(":") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || !host.includes("."))
+      throw new Error("the agent file's host must be a public name");
+    // the name must not lead to this machine or a private network (a public name can point anywhere)
+    const addrs = await dnsLookup(host, { all: true }).catch(() => []);
+    if (!addrs.length || addrs.some((a) => !publicIp(a.address))) throw new Error("the agent file's host must resolve to public addresses");
+    const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(8_000), headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    if (text.length > 65_536) throw new Error("the agent file is over 64 KB");
+    try { return JSON.parse(text); } catch { throw new Error("the agent file isn't JSON"); }   // never echo its content
+  },
+};
+// an outside agent's bond (2026-12-06): posted with its first day, slashed only on proven fraud. AGENT_BOND_FLYAI, 0 = off
+const agentBond = Number(process.env.AGENT_BOND_FLYAI ?? "5000");
+const AGENT_BOND_WEI = BigInt(Math.round((Number.isFinite(agentBond) && agentBond >= 0 ? agentBond : 5000) * 1000)) * 10n ** 15n;
+/** Takes `wei` off a wallet's mine balance as a 'fee' ledger row (once per ref), or false if the balance is short. */
+const chargeMine = (owner: string, wei: bigint, ref: string, month: string) => pg.tx(async (q) => {
+  if (await q.one("select 1 from mine.ledger where ref = ? and kind = 'fee'", ref)) return true;
+  if (await balanceOf(q, owner) < wei) return false;
+  await q.run("insert into mine.ledger (wallet, order_id, kind, amount_wei, month, at, ref) values (?, null, 'fee', ?, ?, ?, ?)",
+    owner, wei.toString(), month, Date.now(), ref);
+  return true;
+}, lockWallet(owner));
+// an agent's day is "incomplete" when its wallets sent token transfers on Robinhood Chain that its log leaves out
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+// Approval(address,address,uint256), ApprovalForAll(address,address,bool), DelegateChanged(address,address,address)
+const LINK_TOPICS = ["0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+  "0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31", "0x3134e8a2e6d97e929a7e54011ea5485d7d196dd5f0ba4d4ef95803e8e3fc257f"];
+const dayBlocks = new Map<number, number>();     // a UTC midnight (unix s) -> the first block at or after it
+async function blockAt(ts: number): Promise<number> {
+  const hit = dayBlocks.get(ts);
+  if (hit !== undefined) return hit;
+  let lo = 0, hi = await qChain.head();
+  if ((await qChain.blockTime(hi)) < ts) return hi + 1;            // not reached yet
+  while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if ((await qChain.blockTime(mid)) < ts) lo = mid + 1; else hi = mid; }
+  if (dayBlocks.size > 400) dayBlocks.clear();
+  dayBlocks.set(ts, lo);
+  return lo;
+}
+// every transaction the agents' wallets execute (ERC-8547 tx-from source, direct-transaction links; mine/src/txwatch.ts)
+const txWatch = createTxWatch({ pg, rpc: (body) => postRpc(CLAIMS.rpc, body),
+  watched: async () => (await pg.all<{ w: string }>(`select distinct lower(w) as w from (
+      select jsonb_array_elements_text(wallets) as w from mine.agent_wallet_obs where at > now() - interval '60 days'
+      union all select jsonb_array_elements_text(wallets) from mine.agent_days where wallets is not null and day > ?) x`,
+    Math.floor(Date.now() / 86_400_000) - 60)).map((r) => r.w) });
+async function walletActivity(wallets: string[], day: number): Promise<{ sent: string[]; contracts: string[]; flows: { from: string; to: string; tx: string }[]; executed: Awaited<ReturnType<typeof txWatch.day>> } | null> {
+  const from = await blockAt(day * 86_400), to = (await blockAt((day + 1) * 86_400)) - 1;
+  const executed = await txWatch.day(wallets, day).catch(() => ({ covered: [], txs: [] }));
+  if (to < from) return { sent: [], contracts: [], flows: [], executed };
+  // which wallets have code: their own moves can be in transactions others send (ERC-8547). Read at the latest block
+  // (public RPCs may not serve old state); the check runs right after the day closes
+  const code = await postRpc(CLAIMS.rpc, wallets.map((w, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getCode", params: [w, "latest"] }))).catch(() => null);
+  if (!Array.isArray(code) || code.length !== wallets.length || code.some((x) => typeof x?.result !== "string")) return null;
+  const contracts = code.filter((x) => /^0x[0-9a-f]+$/i.test(x.result) && x.result.length > 2).map((x) => wallets[Number(x.id)]).filter(Boolean);
+  // Transfers (the actions counted) and, for the disown check, the other ways a wallet deals with another: approvals,
+  // operator approvals and vote delegations (12-10, after a LinkedIn review: moving value isn't the only link)
+  const topics = [[TRANSFER_TOPIC, ...LINK_TOPICS], wallets.map((w) => `0x${"0".repeat(24)}${w.slice(2).toLowerCase()}`)];
+  const all: { transactionHash?: string; topics?: string[]; data?: string }[] = [];
+  let a = from, span = 500_000;
+  while (a <= to) {
+    const b = Math.min(to, a + span - 1);
+    const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getLogs",
+      params: [{ topics, fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }] }).catch(() => null);
+    if (!r || r.error || !Array.isArray(r.result)) { if (span <= 5_000) return null; span = Math.floor(span / 4); continue; }
+    all.push(...r.result);
+    if (all.length > 20_000) return null;               // flooded (a spam contract): too many to judge, say so
+    a = b + 1;
+  }
+  // who sent each candidate transaction: only the wallets' own transactions count (countedTransfers, ERC-8547)
+  const logs = all.filter((l) => l.topics?.[0]?.toLowerCase() === TRANSFER_TOPIC);
+  const hashes = [...new Set(logs.filter((l) => (l.topics?.length ?? 0) === 4 || /[1-9a-f]/i.test((l.data ?? "0x").slice(2)))
+    .map((l) => String(l.transactionHash ?? "").toLowerCase()).filter((h) => /^0x[0-9a-f]{64}$/.test(h)))];
+  if (hashes.length > 2_000) return null;
+  const senders = new Map<string, string | null>();
+  for (let i = 0; i < hashes.length; i += 50) {
+    const part = hashes.slice(i, i + 50);
+    const r = await postRpc(CLAIMS.rpc, part.map((h, j) => ({ jsonrpc: "2.0", id: j, method: "eth_getTransactionByHash", params: [h] }))).catch(() => null);
+    if (!Array.isArray(r)) return null;
+    for (const x of r) { const h = part[Number(x?.id)]; if (h) senders.set(h, typeof x?.result?.from === "string" ? x.result.from : null); }
+  }
+  const sent = countedTransfers(logs, senders, wallets);
+  return sent ? { sent, contracts, flows: interactionLinks(all), executed } : null;
+}
+// per logged day, after 30 free days; a malformed AGENT_FEE_FLYAI falls back to 100 rather than stopping the server
+const agentFee = Number(process.env.AGENT_FEE_FLYAI ?? "100");
+if (!(Number.isFinite(agentFee) && agentFee >= 0)) console.error(`AGENT_FEE_FLYAI=${process.env.AGENT_FEE_FLYAI} isn't a number: using 100`);
+const AGENT_FEE_WEI = BigInt(Math.round((Number.isFinite(agentFee) && agentFee >= 0 ? agentFee : 100) * 1000)) * 10n ** 15n;
+/** Not loopback, private, link-local, CGNAT, multicast or reserved (v4), nor loopback/ULA/link-local/mapped-private (v6). */
+function publicIp(ip: string): boolean {
+  if (isIP(ip) === 4) {
+    const [a, b] = ip.split(".").map(Number);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)));
+  }
+  const v6 = ip.toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
+  if (mapped) return publicIp(mapped[1]);
+  return !(v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6) || v6.startsWith("64:ff9b:") || v6.startsWith("2001:db8"));
+}
+const validate = createValidate({
+  // an outside agent's day is up to 5000 lines plus a 3.3 KB signature (6.6 KB hex): a bigger body for that one route
+  pg, send, readJson: (req) => readJson(req, /\/days$/.test(req.url ?? "") ? 2_600_000 : 64_000), HttpError,
+  miner: (req) => minerOf(req), ip: (req) => clientIp(req), only: VALIDATE_ONLY,
+  walletOf: (miner) => one<{ wallet: string | null } | undefined>("select wallet from miners where id = ?", miner)?.wallet ?? null,
+  credit: (miner, day, units, ok) => {
+    db.prepare(`insert into day_credit (day, miner, units, accepted, rejected) values (?, ?, ?, ?, ?)
+      on conflict (day, miner) do update set units = units + excluded.units, accepted = accepted + excluded.accepted,
+        rejected = rejected + excluded.rejected`).run(day, miner, ok ? units : 0, ok ? 1 : 0, ok ? 0 : 1);
+  },
+  flyBundle: (fly, day) => quantum.attest(fly, day),
+  flyWallet: async (fly) => (await pg.one<{ address: string }>("select address from mine.vault_wallets where fly_id = ?", fly))?.address ?? null,
+  lookup: rpcLookup(FLY_CHAIN_RPCS),
+  registry: agentRegistry,
+  // flies whose days also get the outside agents' checks (12-10): FLY_CHECKS="fly:agentId,..."; the three that log daily
+  flyChecks: new Map((process.env.FLY_CHECKS ?? "34:25918,483:20801,849:20844").split(",").map((x) => x.split(":").map(Number))
+    .filter(([f, a]) => Number.isInteger(f) && Number.isInteger(a) && f > 0 && a > 0) as [number, number][]),
+  bond: AGENT_BOND_WEI > 0n ? { wei: AGENT_BOND_WEI, charge: chargeMine } : null,
+  session: async (req) => (await sessionWallet(req))?.wallet ?? null,
+  activity: walletActivity,
+  reputation: AGENT_REPUTATION, publicUrl: "https://flyai-mine.fly.dev",
+  // the fee comes off the owner's mine balance (the compute-orders balance) as a 'fee' row, once per agent-day (ref)
+  fee: { wei: AGENT_FEE_WEI, freeDays: 30, charge: (owner, wei, ref, month) => pg.tx(async (q) => {
+    if (await balanceOf(q, owner) < wei) return false;
+    await q.run("insert into mine.ledger (wallet, order_id, kind, amount_wei, month, at, ref) values (?, null, 'fee', ?, ?, ?, ?) on conflict do nothing",
+      owner, wei.toString(), month, Date.now(), ref);
+    return true;
+  }, lockWallet(owner)) },
+  // its own sender key: the V1 keeper (LOGROOTS_KEY) posts from the user process, and one key in two processes clashes on nonces
+  anchor: LOGROOTS2 && process.env.LOGROOTS2_KEY ? Object.assign(new Relayer(process.env.LOGROOTS2_KEY, CLAIMS.rpc, "LOGROOTS2_KEY"), {
+    contract: LOGROOTS2, chainId: 4663,
+    quorum: async () => Number(BigInt(await call2(selector("quorum()")))),
+    rootOf: async (day: number) => `0x${(await call2(`${selector("rootOf(uint32)")}${day.toString(16).padStart(64, "0")}`)).slice(2, 66)}`,
+    walletOfValidator: async (key: string) => {
+      const hit = validators.get(key);
+      if (hit && hit.at > Date.now() - 120_000) return hit.wallet;
+      const word = key.slice(2).toLowerCase().padStart(64, "0");
+      const ok = BigInt(await call2(`${selector("isValidator(address)")}${word}`)) === 1n;
+      const wallet = ok ? `0x${(await call2(`${selector("walletOf(address)")}${word}`)).slice(-40)}` : null;
+      validators.set(key, { wallet, at: Date.now() });
+      return wallet;
+    },
+    validatorCount: async () => Number(BigInt(await call2(selector("validatorCount()")))),
+    // which stored signatures an anchor tx carried (validators.ts lateSignatures)
+    txInput: async (hash: string) => ((await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [hash] }) as any)?.result?.input as string | undefined) ?? null,
+    // the free gas for registering a validator key (validators.ts gas)
+    keyOfWallet: async (wallet: string) => {
+      const k = `0x${(await call2(`${selector("keyOf(address)")}${wallet.slice(2).toLowerCase().padStart(64, "0")}`)).slice(-40)}`;
+      return /^0x0{40}$/.test(k) ? null : k;
+    },
+    ethBalance: async (wallet: string) => BigInt((await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [wallet, "latest"] }) as any)?.result ?? "0x0"),
+    sendValue(this: Relayer, to: string, wei: bigint) { return this.send(to, "0x", wei); },
+  }) : null,
+  // free gas for registering a validator key: 0.00002 ETH (registering costs ~0.0000012), to wallets with 3+ right
+  // checks in 14 days and no key, once each, 10 a day; and 100 XP once for registering (the user, 12-08)
+  gasGrant: { wei: BigInt(process.env.VALIDATOR_GAS_WEI ?? "20000000000000"), perDay: Number(process.env.VALIDATOR_GAS_PER_DAY ?? "10"), minCorrect: 3 },
+  registerXp: Number(process.env.VALIDATOR_REGISTER_XP ?? "100"),
+});
+if (MINING && process.env.QUANTUM_AGENT_SECRET) {
+  validate.start();
+  let polling = false;
+  setInterval(() => {
+    if (polling) return;
+    polling = true;
+    void txWatch.poll().catch((e) => console.error("txwatch:", e instanceof Error ? e.message : e)).finally(() => { polling = false; });
+  }, 60_000).unref();
+}
+// every day's two roots (flies' logs, validated logs) also timestamped on Bitcoin through OpenTimestamps (btcstamps.ts)
+const btcStamps = createBtcStamps({ pg, send, HttpError, contracts: { logs: LOGROOTS, validated: LOGROOTS2 } });
+if (MINING && process.env.BTC_STAMPS !== "0") {
+  setTimeout(() => void btcStamps.tick(), 90_000);
+  setInterval(() => void btcStamps.tick(), 10 * 60_000).unref();
+}
+const agents = createAgents({ pg, send, rpc: CLAIMS.rpc, exclude: xpConfig(process.env).exclude, quantumKey: quantum.publicKey,
+  partners: () => partners.partners() });
 if (USER) agents.start();      // ratings from the ERC-8004 Reputation Registry, every 3 minutes
 // Fly Launchpad (src/launchpad.ts): indexes the FlyLaunchpad contract once LAUNCHPAD_ADDRESS is set
 const launchpad = /^0x[0-9a-fA-F]{40}$/.test(process.env.LAUNCHPAD_ADDRESS ?? "")
@@ -5036,7 +5386,13 @@ const server = createServer(async (req, res) => {
 void startFlyverse({
   sessionWallet, key: () => flyChatKey, isAmbassador: (w) => ambassadors.isAmbassador(w),
   // creators hear about plays, likes, reviews and tips in the site's 🔔 (mine.notices)
-  notify: async (wallet, text, href) => { await pg.run("insert into mine.notices (wallet, text, href) values (?, ?, ?)", wallet.toLowerCase(), text.slice(0, 240), href); },
+  // the same note to the same wallet at most once a day (12-09: the daily-challenge note's in-memory guard reset on
+  // every restart and on each machine, so owners got it two or three times)
+  notify: async (wallet, text, href) => {
+    await pg.run(`insert into mine.notices (wallet, text, href) select ?, ?, ? where not exists (select 1 from mine.notices
+        where wallet = ? and text = ? and at > now() - interval '20 hours')`,
+      wallet.toLowerCase(), text.slice(0, 240), href, wallet.toLowerCase(), text.slice(0, 240));
+  },
   // Flyverse quests + milestones book XP like the site's quests (source 'quest', refs "fv:..."), once per ref
   awardXp: async (wallet, xp, ref) => { await pg.run("insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, now()) on conflict (ref) do nothing", wallet.toLowerCase(), ref.slice(0, 200), xp); },
   // only wallets that can earn XP elsewhere on fly.ai (10k FLYAI or a fly) earn it in Flyverse and count in jams
@@ -5052,7 +5408,7 @@ void startFlyverse({
       const [bal, st] = await Promise.all([
         fetch(STAKING.rpc, { method: "POST", signal: AbortSignal.timeout(8000), headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: STAKING.token, data: "0x70a08231" + w.slice(2).padStart(64, "0") }, "latest"] }) })
           .then((r) => r.json() as Promise<{ result?: string }>).then((j) => (j.result && j.result !== "0x" ? BigInt(j.result) : 0n)).catch(() => 0n),
-        STAKING.contract ? readStake(STAKING.rpc, STAKING.contract, w, STAKING.lock).catch(() => 0n) : Promise.resolve(0n),
+        STAKING.contract ? readStake(STAKING.rpc, STAKING.contract, w, STAKING.stakeLocks).catch(() => 0n) : Promise.resolve(0n),
       ]);
       if (bal > liquid) liquid = bal;
       if (st > staked) staked = st;

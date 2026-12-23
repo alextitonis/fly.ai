@@ -660,6 +660,12 @@
 
   // ---- unpaid fees (a skipped third prompt): re-offered, never enforced ----
   const unpaidKey = () => "unpaid." + (wallet || "").toLowerCase();
+  // drop one fee from a wallet's list by what it is, not its index: the list can change while a fee is paying
+  const dropUnpaid = (key, u) => {
+    const l = lsGet(key) || [];
+    const j = l.findIndex((x) => x.venue === u.venue && String(x.fee) === String(u.fee) && x.at === u.at);
+    if (j >= 0) { l.splice(j, 1); lsSet(key, l); }
+  };
   function renderUnpaid() {
     const host = $("earn-unpaid");
     host.textContent = "";
@@ -670,7 +676,7 @@
       host.append(el("div", { class: "earn-unpaid-row" },
         el("span", { text: tr("unpaid.text", { fee: usdgText(BigInt(u.fee)), venue: v ? v.cfg.name : u.venue }) }),
         el("button", { class: "btn sm red", type: "button", text: tr("unpaid.pay"), on: { click: () => payFee(i) } }),
-        el("button", { class: "btn sm", type: "button", text: tr("unpaid.dismiss"), on: { click: () => { const l = lsGet(unpaidKey()) || []; l.splice(i, 1); lsSet(unpaidKey(), l); renderUnpaid(); } } })));
+        el("button", { class: "btn sm", type: "button", text: tr("unpaid.dismiss"), on: { click: () => { dropUnpaid(unpaidKey(), u); renderUnpaid(); } } })));
     });
   }
 
@@ -961,7 +967,8 @@
 
   async function payFee(i) {
     if (busy || !wallet || watchOnly) return;
-    const list = lsGet(unpaidKey()) || [];
+    const key = unpaidKey();                           // the wallet this fee belongs to, even if the account switches mid-payment
+    const list = lsGet(key) || [];
     const u = list[i];
     if (!u) return;
     const tx = { to: USDG, data: enc.transfer(FEE_TO, BigInt(u.fee)), value: "0x0" };
@@ -972,9 +979,7 @@
       const h = await sendOne(tx);
       boxMsg(tr("msg.waiting"));
       await minedOk(h);
-      const l = lsGet(unpaidKey()) || [];
-      l.splice(i, 1);
-      lsSet(unpaidKey(), l);
+      dropUnpaid(key, u);
       boxMsg(tr("msg.done"), "ok", h);
     } catch (e) {
       const why = errText(e);

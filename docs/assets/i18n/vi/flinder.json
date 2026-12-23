@@ -1,0 +1,238 @@
+{
+  "meta": {
+    "title": "Flinder",
+    "description": "Tinder dành cho ruồi. Một bộ não ruồi thật với 166.700 neuron, chạy ngay trong trình duyệt của bạn, lướt qua các hồ sơ hẹn hò: các neuron thúc đẩy giao phối pC1 quyết định trái hay phải. Là một cặp đôi khi não của con ruồi kia cũng lướt phải."
+  },
+  "head": {
+    "title": "Fl<span>inder</span>",
+    "sub": "Tinder dành cho ruồi. Một bộ não ruồi thật lướt qua các hồ sơ hẹn hò và các neuron thúc đẩy giao phối của nó nói trái hay phải. Nếu não của con ruồi kia cũng lướt phải, hai bạn là một cặp."
+  },
+  "status": {
+    "loading": "đang tải bộ não ruồi…",
+    "progress": "đang tải bộ não ruồi: {text}",
+    "error": "không tải được bộ não: {text}",
+    "ready": "bộ não sẵn sàng · {n} neuron",
+    "labels": "nhãn",
+    "brain": "não ruồi",
+    "wiring": "đấu dây 25 M synapse"
+  },
+  "phone": {
+    "swiping": "đang lướt:",
+    "nope": "Bỏ qua",
+    "superLike": "Siêu thích",
+    "like": "Thích",
+    "back": "Quay lại",
+    "match": "Ghép đôi rồi!"
+  },
+  "controls": {
+    "start": "Bắt đầu lướt",
+    "pause": "Tạm dừng",
+    "keepGoing": "Lướt tiếp",
+    "newFly": "Ruồi mới",
+    "speedNormal": "Tốc độ: thường",
+    "speedFast": "Tốc độ: nhanh",
+    "soundOn": "Âm thanh: bật",
+    "soundOff": "Âm thanh: tắt"
+  },
+  "swiper": {
+    "title": "Người lướt",
+    "statsCard": "📸 Thẻ thống kê",
+    "post": "𝕏 Đăng",
+    "challenge": "🔗 Thách bạn bè",
+    "note": "Hồ sơ của chính nó là thứ não của những con ruồi khác đánh giá. Gửi liên kết và một người bạn sẽ chạy đúng con ruồi này. Hãy vượt điểm của nó.",
+    "nameAge": "{name}, {age} ngày",
+    "stats": "{swipes} lượt lướt · {matches} cặp đôi · {dates} buổi hẹn · 👻 {ghosted} · 💔 {unmatched} · ⭐ {supers}"
+  },
+  "meter": {
+    "title": "Bên trong đầu nó",
+    "nobodyYet": "chưa có ai",
+    "intoIt": "Say mê",
+    "pc1": "neuron pC1",
+    "swipeRight": "lướt phải",
+    "superLike": "siêu thích",
+    "panic": "Hoảng loạn",
+    "giantFibre": "sợi khổng lồ",
+    "spooked": "hoảng sợ",
+    "grooming": "Chải chuốt",
+    "blushing": "Đỏ mặt",
+    "note": "Các xung từ connectome 166.700 neuron thật của ruồi, chạy ngay trong trình duyệt của bạn. Nó ngửi từng hồ sơ (cVA, Or47b, giấm), nhìn thấy (LC10a) và nghe thấy (cơ quan Johnston). Vượt qua vạch đầu tiên thì nó lướt phải, vượt vạch thứ hai thì là siêu thích. Trong một cuộc trò chuyện, mỗi tin nhắn đều được cảm nhận theo cách tương tự: pC1 tán tỉnh lại, một con ruồi quá sỗ sàng sẽ kích sợi khổng lồ và nó bỏ chạy, còn một bộ não chán thì chải râu.",
+    "thinking": "đang nghĩ…",
+    "typing": "đang gõ…",
+    "reads": "{name} đang đọc…",
+    "superLikeV": "SIÊU THÍCH ⭐",
+    "rightV": "ĐÃ LƯỚT PHẢI ♥",
+    "leftV": "ĐÃ LƯỚT TRÁI ✕"
+  },
+  "panels": {
+    "matches": "Cặp đôi",
+    "matchesTap": "Chạm vào một người để đọc cuộc trò chuyện.",
+    "noMatches": "chưa có cặp đôi nào",
+    "board": "Bảng tan vỡ",
+    "boardNote": "Những con ruồi bạn đã chạy trong trình duyệt này.",
+    "boardEmpty": "hãy chạy một con ruồi để lên bảng",
+    "noHeartbreaks": "chưa có ai tan vỡ",
+    "swipes": "Lượt lướt"
+  },
+  "tally": "tổng cộng ở đây: {swipes} lượt lướt · {matches} cặp đôi · {dates} buổi hẹn",
+  "card": {
+    "like": "THÍCH",
+    "nope": "BỎ QUA",
+    "super": "SIÊU<br>THÍCH",
+    "mosquito": "⚠️ có thể là muỗi",
+    "rival": "👀 có mùi như một con ruồi khác",
+    "age": "{age} ngày",
+    "meta": "{job} · cách {cm} cm"
+  },
+  "match": {
+    "bot": "Bạn đã ghép đôi với một con muỗi. Chúc may mắn 🩸",
+    "super": "{name} được siêu thích và đã đồng ý 😳",
+    "mutual": "Bạn và {name} thích nhau.",
+    "log": "💖 ghép đôi với {name}"
+  },
+  "chat": {
+    "ex": "người yêu cũ của bạn 💀",
+    "earlier": "ghép đôi trước đó",
+    "bot": "⚠️ tài khoản này có thể là muỗi",
+    "justNow": "vừa ghép đôi",
+    "anEx": "người yêu cũ",
+    "superLike": "siêu thích",
+    "nervous": "lo lắng",
+    "unsent": "🚫 đã thu hồi tin nhắn",
+    "stoppedTyping": "đã ngừng gõ…",
+    "giantFibre": "sợi khổng lồ {n}",
+    "grooming": "chải chuốt {n}",
+    "exBack": "🔁 {name} quay lại trong tin nhắn riêng"
+  },
+  "reply": {
+    "flirt": "tán tỉnh",
+    "spooked": "hoảng sợ",
+    "groom": "chải chuốt",
+    "dry": "nhạt nhẽo"
+  },
+  "verdict": {
+    "flirt": "TÁN TỈNH 😘",
+    "spooked": "HOẢNG SỢ 😱",
+    "groom": "CHẢI CHUỐT 🧼",
+    "dry": "NHẠT NHẼO 😐"
+  },
+  "end": {
+    "date": "📍 Đã hẹn: {place}, {time}",
+    "texting": "💬 vẫn đang nhắn tin…",
+    "unmatchedYou": "💔 {name} đã hủy ghép đôi với bạn",
+    "youUnmatched": "💔 bạn đã hủy ghép đôi với {name}",
+    "ghostedYou": "👻 {name} đã bơ bạn",
+    "youGhosted": "👻 bạn đã bơ {name}",
+    "seen": "Đã xem ✓✓ {time} sáng",
+    "places": ["quả chuối thối", "thùng rác sau tiệm pizza", "đèn bếp", "ly rượu vang để qua đêm", "đĩa trái cây", "hũ mứt của bà"],
+    "times": ["8 giờ tối", "hoàng hôn", "ngay bây giờ", "bình minh ngày mai", "sau khi tắt đèn"]
+  },
+  "date": {
+    "log": "🌙 đêm hẹn hò: {how}",
+    "together": ["cùng bay vào hoàng hôn 💕", "dọn về sống chung. sau tủ lạnh", "giờ đang đăng ảnh đôi trên Flybook"],
+    "bailed": ["một trong hai đã bỏ chạy qua cửa sổ 💨", "bỏ giữa buổi hẹn. bảo quả chuối 'tệ'", "giả vờ có chuyện khẩn cấp với vỉ đập ruồi rồi bay mất"],
+    "groomed": ["chải râu cho nhau cả tiếng đồng hồ 🧼", "cả buổi hẹn chỉ lo lau chân. lãng mạn chăng?"],
+    "awkward": ["im lặng gượng gạo. chia đôi quả chuối 50/50", "nói chuyện thời tiết suốt 2 tiếng", "'cứ làm ruồi thôi nhé'"]
+  },
+  "swipe": {
+    "super": "⭐ siêu thích",
+    "right": "♥ phải",
+    "left": "✕ trái",
+    "log": "{what} với {name}",
+    "waiting": "💌 đang chờ {name}…",
+    "rejected": ["{name} đã xem mà không trả lời 💀", "không ghép đôi… {name} lướt trái", "{name} đang \"tập trung vào sự nghiệp\""],
+    "ignoredSuper": "{name} đã phớt lờ siêu thích của bạn 💀",
+    "ew": "{name} nói \"ghê\"",
+    "leftOn": "{name} đã lướt trái với {swiper}",
+    "meet": "gặp {name} 🪰",
+    "sharedFly": "🔗 {name} được gửi đến bạn. bạn có vượt được điểm của nó không?",
+    "copied": "🔗 đã sao chép liên kết: gửi cho một người bạn",
+    "sendLink": "Gửi liên kết này cho một người bạn:"
+  },
+  "fx": {
+    "ghosted": "BỊ BƠ",
+    "unmatched": "HỦY GHÉP ĐÔI",
+    "date": "CÓ HẸN RỒI 📍",
+    "texting": "VẪN ĐANG NHẮN",
+    "swat": "ĐẬP!",
+    "swatSub": "phiên lướt bị gián đoạn"
+  },
+  "traits": {
+    "musk": "💪 Mùi xạ",
+    "moves": "🕺 Dáng nhảy",
+    "snack": "🍌 Đồ ăn vặt",
+    "scent": "🌸 Hương thơm",
+    "song": "🎵 Tiếng hót"
+  },
+  "profile": {
+    "jobs": [
+      "thanh tra đĩa trái cây", "chuyên gia đập đầu vào cửa sổ", "CEO của đống ủ phân", "khách không mời đám cưới (dã ngoại)",
+      "chuyên gia quay quanh đèn", "cố vấn độ chín của chuối", "vo ve toàn thời gian", "người nếm súp (không mời)",
+      "người ảnh hưởng thùng rác", "người sống sót kính chắn gió", "ruồi phòng thí nghiệm, 40 năm di truyền học", "người đi trên trần nhà"
+    ],
+    "lines": {
+      "musk": {
+        "low": ["không nước hoa, chỉ có vibe", "không mùi gì cả, như một quý ông ruồi"],
+        "high": ["ruồi tập gym. bạn ngửi là biết 💪", "đẫm cVA và tự hào", "chỉ pheromone alpha thôi"]
+      },
+      "moves": {
+        "low": ["mình chủ yếu ngồi trên tường", "không biết nhảy, xin lỗi"],
+        "high": ["điệu nhảy cánh của mình bị cấm ở 3 căn bếp", "mình sẽ đuổi theo bạn quanh đĩa trái cây 🕺", "đi zíc zắc mượt mà"]
+      },
+      "snack": {
+        "low": ["ăn rồi", "đang detox nước ép"],
+        "high": ["buổi hẹn đầu ở thùng rác, mình mời 🍌", "mình biết chỗ có giấm ngon", "ăn sáng muộn không? mình CHÍNH LÀ bữa ăn đó"]
+      },
+      "scent": {
+        "low": ["không mùi", "mùi xạ kitin tự nhiên"],
+        "high": ["ngửi thấy mình từ cách 3 phòng 🌸", "ừ đây là pheromone tự nhiên của mình", "vừa ra khỏi nhộng, thơm ngát"]
+      },
+      "song": {
+        "low": ["không hát, mình ngại", "thật lòng là lạc tông"],
+        "high": ["mình sẽ hát tình ca cho bạn bằng cánh trái 🎵", "pulse song? sine song? cả hai.", "viết cho bạn một bản tình ca 150 Hz"]
+      }
+    },
+    "red": [
+      "sống trong thùng rác", "có 400 anh chị em", "sẽ chết trong 30 ngày", "vẫn sống chung với đám giòi", "đậu lên phân trước, rồi mới đến đồ ăn",
+      "nôn lên đồ ăn rồi mới ăn", "chưa tắm từ hồi nhộng", "tưởng cửa sổ đang mở", "bếp nào cũng có một đĩa trái cây",
+      "người yêu cũ là một con nhện", "chỉ nhắn tin lúc 3 giờ sáng", "không ngừng xoa tay được"
+    ],
+    "green": ["không bao giờ cắn", "hay lau chân", "5.000 con mắt, tất cả đều hướng về bạn", "nhớ món trái cây bạn hay gọi", "sẽ chia chuối"],
+    "prompts": [
+      { "q": "Tật xấu của mình", "a": ["đậu lên đồ ăn của bạn", "vo ve bên tai bạn lúc 3 giờ sáng", "mình sẽ không bao giờ tìm thấy cửa sổ mở", "mình ngửi được chuối từ cách 2 phòng"] },
+      { "q": "Điểm cộng", "a": ["mình không cắn (nhiều lắm)", "mình luôn quay lại với cái đèn", "mình rửa mặt 40 lần mỗi ngày"] },
+      { "q": "Buổi hẹn đầu hoàn hảo", "a": ["thùng rác sau tiệm pizza", "quay vòng quanh đèn bếp", "ly rượu vang để qua đêm", "buổi dã ngoại của bạn, không mời mà đến"] },
+      { "q": "Nỗi sợ lớn nhất", "a": ["tờ báo cuộn tròn", "vỉ đập ruồi", "giấy dính ruồi. đừng hỏi", "kính chắn gió ô tô"] },
+      { "q": "Đang tìm", "a": ["người chia sẻ đống ủ phân", "một con ruồi sẽ ở lại quá ngày 30", "tri kỷ đĩa trái cây của mình", "vibe và giấm"] }
+    ],
+    "botBios": ["những người độc thân nóng bỏng gần bạn 🩸", "bấm liên kết trong bio để xác minh 🔗", "gửi 0,1 ETH rồi mình sẽ lướt phải", "không phải bot. chắc chắn là ruồi. bíp"],
+    "botJob": "🩸 người ảnh hưởng",
+    "botRed": "là một con muỗi",
+    "botPromptQ": "Đang tìm",
+    "botPromptA": "máu. à ý mình là tình yêu"
+  },
+  "board": {
+    "player": "😎 Tay chơi lớn nhất",
+    "dates": "📍 Nhiều buổi hẹn nhất",
+    "ghosted": "👻 Bị bơ nhiều nhất",
+    "unmatched": "💔 Bị hủy ghép đôi nhiều nhất",
+    "supers": "⭐ Người siêu thích"
+  },
+  "share": {
+    "swipes": "lượt lướt",
+    "matches": "cặp đôi",
+    "dates": "buổi hẹn",
+    "ghosted": "bị bơ",
+    "unmatched": "bị hủy ghép đôi",
+    "superLikes": "siêu thích",
+    "footer": "một bộ não ruồi thật đang lướt · flyaiworld.com/flinder",
+    "tweet": "con ruồi {name} của mình đã lướt {swipes} lần trên Flinder: {matches} cặp đôi, {dates} buổi hẹn, bị bơ {ghosted} lần 💀 rizz: {rizz}. một bộ não ruồi thật quyết định mỗi lần lướt. vượt con ruồi của mình đi 👇",
+    "rizz": {
+      "heartbreaker": "kẻ phá vỡ trái tim chính hiệu 🔥",
+      "hasRizz": "có rizz 😎",
+      "royalty": "hoàng gia đĩa trái cây 👑",
+      "pupa": "rizz cấp nhộng",
+      "larva": "rizz cấp ấu trùng 🐛",
+      "zero": "rizz bằng không. trứng. 🥚"
+    }
+  }
+}

@@ -3,6 +3,8 @@ import { drawCard } from "./card.ts";
 import { LANGS, t, type Key, type Lang } from "./i18n.ts";
 import { daysTogether, type Fly } from "./mood.ts";
 import { applyLang, minerLinkUrl, minerWallet, prefs, setPrefs, walletFeed } from "./store.ts";
+import { toggleFly } from "./logic.ts";
+import { validatorKey } from "../../mine/web/mine-core.ts";
 
 const native = window.flyNative;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -36,7 +38,11 @@ function fillBasics() {
   minUsd.value = String(p.minUsd);
   bubbles.checked = p.bubbles;
   perch.checked = p.perch !== false;
-  $("perchRow").hidden = !!window.flyNative && window.flyNative.platform !== "win32";   // the watcher is Windows only
+  // the watcher runs on Windows and on Linux (X11); on macOS the row stays hidden, on Linux without X11 (Wayland,
+  // or xprop missing) it shows disabled and the help says why
+  const plat = window.flyNative?.platform;
+  $("perchRow").hidden = !!window.flyNative && plat !== "win32" && plat !== "linux";
+  void window.flyNative?.perchAvailable?.().then((ok) => { perch.disabled = ok === false; });   // async check, no blocked preload
   $("perchRow").title = t("set.perchHelp");
   lessMotion.checked = p.lessMotion;
   $("lessMotionRow").title = t("set.lessMotionHelp");
@@ -73,9 +79,7 @@ async function fillWallet() {
       pick.checked = !chosen || chosen.includes(f.id);
       pick.disabled = !f.funded;
       pick.addEventListener("change", () => {
-        const now = prefs().flies ?? flies.map((x) => x.id);
-        const next = pick.checked ? [...new Set([...now, f.id])] : now.filter((id) => id !== f.id);
-        setPrefs({ flies: next.length === flies.length ? null : next });
+        setPrefs({ flies: toggleFly(prefs().flies, flies.map((x) => x.id), f.id, pick.checked) });
         void fillCard();
       });
       left.append(pick, ` #${f.id}`);
@@ -156,7 +160,45 @@ async function fillMining() {
     const wallet = await minerWallet();
     $("mineWallet").textContent = wallet ? t("set.mineLinked", { wallet: `${wallet.slice(0, 6)}…${wallet.slice(-4)}` }) : t("set.mineUnlinked");
   } catch { $("mineWallet").textContent = ""; }
+  void fillSigner();
 }
+
+// ---- the validator signing key: the pet's miner signs day roots with it once a wallet registers it (2026-12-08) ----
+// Registering is a transaction from the owner's wallet, which the pet can't send: the button opens /compute with this
+// key in the link, and the site registers it from the browser wallet (free gas included).
+const SITE = "https://www.flyaiworld.com";
+const RH_RPC = "https://rpc.mainnet.chain.robinhood.com";
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+async function rhCall(to: string, data: string): Promise<string> {
+  const r = await fetch(RH_RPC, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }) }).then((x) => x.json());
+  if (typeof r?.result !== "string") throw new Error("RPC error");
+  return r.result;
+}
+let signerKey: string | null = null;
+async function fillSigner() {
+  try {
+    const key = await validatorKey();
+    if (!key) return;
+    signerKey = key.address;
+    const st = await fetch("https://flyai-mine.fly.dev/api/validate/stats").then((r) => r.json()).catch(() => null);
+    const contract: string | undefined = st?.anchor?.contract;
+    let owner: string | null = null;
+    if (contract) {
+      const word = key.address.slice(2).toLowerCase().padStart(64, "0");
+      if (BigInt(await rhCall(contract, "0xfacd743b" + word).catch(() => "0x0")) === 1n)   // isValidator(address)
+        owner = `0x${(await rhCall(contract, "0x1982640c" + word)).slice(-40)}`;          // walletOf(address)
+    }
+    $("mineSigner").textContent = t("set.signer", { key: short(key.address),
+      state: owner ? t("set.signerYes", { wallet: short(owner) }) : t("set.signerNo") });
+    $("mineRegister").hidden = !!owner;
+  } catch { $("mineSigner").textContent = ""; }
+}
+$("mineRegister").addEventListener("click", async () => {
+  if (!signerKey) return;
+  const url = `${SITE}/compute?key=${signerKey}`;
+  if (native) await native.openUrl(url); else window.open(url);
+});
 const saveMining = () => {
   setPrefs({ mineOn: mineOn.checked, mineAnyTime: mineOn.checked && mineAnyTime.checked });
   void fillMining();
@@ -164,11 +206,15 @@ const saveMining = () => {
 mineOn.addEventListener("change", saveMining);
 mineAnyTime.addEventListener("change", saveMining);
 native?.onComputeState(fillMineState);
+let mineLinking = false;
 $("mineLink").addEventListener("click", async () => {
+  if (mineLinking) return;
+  mineLinking = true;
   try {
     const url = await minerLinkUrl();
     if (native) await native.openUrl(url); else window.open(url);
   } catch { $("mineWallet").textContent = t("set.failed"); }
+  finally { mineLinking = false; }
 });
 window.addEventListener("focus", () => { void fillMining(); });   // back from linking in the browser
 

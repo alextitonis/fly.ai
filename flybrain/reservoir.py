@@ -26,7 +26,9 @@ example of a visual encoder for SSH Fighter.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 from scipy.optimize import minimize
@@ -42,7 +44,8 @@ class Trace:
     """Exponentially decaying spike trace of a neuron population.
 
     Pick the population by `types` (a list of MaleCNS cell types, via `brain.cells`),
-    `group` (a name from `brain.groups`), or your own `idx` array. `side` restricts
+    `group` (a name from `brain.groups`), or your own `idx` array (neuron indices, or a
+    boolean mask over all neurons, as `brain.stimulate` takes). `side` restricts
     `types` to "L" or "R" (see `FlyBrain.cells`).
 
     With a batched brain (`batch > 1`, several flies stepped together), `aggregate`
@@ -61,12 +64,24 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
-        self.idx = np.asarray(idx)
+        idx = np.asarray(idx)
+        if idx.dtype == bool:
+            if idx.shape != (brain.n,):
+                raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
+            idx = np.flatnonzero(idx)
+        self.idx = idx.astype(np.int64).ravel()
+        if self.idx.size == 0:
+            asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
+            raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
+        # A neuron may appear more than once (overlapping populations concatenated):
+        # keep one trace per unique neuron and expand it back in features(), so every
+        # duplicate entry tracks the neuron instead of all but the last staying at 0.
+        uniq, self._inv = np.unique(self.idx, return_inverse=True)
         self.slot = np.full(brain.n, -1, np.int64)
-        self.slot[self.idx] = np.arange(len(self.idx))
+        self.slot[uniq] = np.arange(len(uniq))
         self.aggregate = aggregate
         self.batch = brain.batch
-        width = len(self.idx)
+        width = len(uniq)
         self.trace = np.zeros(width if aggregate == "mean" else (width, self.batch), np.float32)
         self.decay = np.float32(np.exp(-brain.dt / tau))
 
@@ -86,7 +101,7 @@ class Trace:
         return self.features()
 
     def features(self) -> np.ndarray:
-        return self.trace.copy()
+        return self.trace[self._inv].copy()
 
     def reset(self) -> None:
         self.trace[...] = 0
@@ -122,14 +137,19 @@ def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
     mu = X.mean(0)
-    out, vt = {}, None
+    out, vt, rank = {}, None, 0
     for k in ks:
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:
             if vt is None:
-                vt = np.linalg.svd(X - mu, full_matrices=False)[2]
-            P = vt[:min(k, len(vt))].T.astype(np.float32)
+                _, s, vt = np.linalg.svd(X - mu, full_matrices=False)
+                # Centred X has rank at most n - 1 (less if rows repeat): past the
+                # rank a "component" is a null direction whose training scale is
+                # ~0, so standardising by sd + 1e-6 would blow new data up by ~1e6
+                # along it. Keep only the components that exist.
+                rank = int((s > s[0] * max(X.shape) * np.finfo(float).eps).sum()) if s.size and s[0] > 0 else 0
+            P = vt[:min(k, rank)].T.astype(np.float32)
         sd = ((X - mu) @ P).std(0) + 1e-6
         out[k] = (mu, P, sd)
     return out
@@ -228,32 +248,60 @@ class Readout:
         from the same episode landing in both train and test.
 
         Every (k, lambda) in the grid is scored by cross-validated held-out AUC
-        (logistic) or negative MSE (ridge); the best is refit on all of X, y.
+        (logistic) or negative MSE (ridge), averaged over folds; the best is
+        refit on all of X, y. One exception: when a held-out fold carries a
+        single logistic class -- grouped CV where each episode has one label,
+        say its outcome -- that fold's AUC is undefined, so the score instead
+        pools every fold's out-of-fold predictions and scores them once.
+        (Scoring fold by fold there used to skip every fold, leave all scores
+        at -inf, and silently pick the first grid point.)
         """
         if kind not in ("ridge", "logistic"):
             raise ValueError('kind must be "ridge" or "logistic"')
+        X = np.asarray(X)
+        if X.ndim == 2 and X.shape[0] == 0:
+            raise ValueError("X has no samples: cannot fit a readout on zero-row activity")
+        if X.ndim == 2 and X.shape[1] == 0:
+            raise ValueError("X has no feature columns: cannot fit a readout on zero-width activity")
         fit_fn = fit_logistic if kind == "logistic" else fit_ridge
         grid = [(k, lam) for k in components for lam in lambdas]
+        y = np.asarray(y)
         scores = {g: [] for g in grid}
+        oof = {g: np.full((len(X),) + y.shape[1:], np.nan) for g in grid}
+        pool = False
         for train, test in folds(len(X), groups):
             Xtr, ytr, Xte, yte = X[train], y[train], X[test], y[test]
-            if kind == "logistic" and (ytr.min() == ytr.max() or yte.min() == yte.max()):
-                continue
+            if kind == "logistic" and ytr.min() == ytr.max():
+                continue                    # nothing to learn a boundary from in this fold
+            pool |= kind == "logistic" and yte.min() == yte.max()
             bases = bases_for(Xtr, components)
             for k, lam in grid:
                 w, b = fit_fn(project(bases[k], Xtr), ytr, lam)
                 pred = project(bases[k], Xte) @ w.T + b if w.ndim > 1 else project(bases[k], Xte) @ w + b
-                score = auc(yte, expit(pred)) if kind == "logistic" else -np.mean((pred - yte) ** 2)
-                if not np.isnan(score):
-                    scores[(k, lam)].append(score)
-        avg = {g: (float(np.mean(s)) if s else float("-inf")) for g, s in scores.items()}
+                oof[(k, lam)][test] = expit(pred) if kind == "logistic" else pred
+                if not pool:
+                    score = auc(yte, expit(pred)) if kind == "logistic" else -np.mean((pred - yte) ** 2)
+                    if not np.isnan(score):
+                        scores[(k, lam)].append(score)
+        avg = {}
+        for g in grid:
+            if pool:
+                ok = np.isfinite(oof[g]).reshape(len(X), -1).all(axis=1)
+                score = auc(y[ok], oof[g][ok]) if ok.any() else float("nan")
+                avg[g] = float(score) if np.isfinite(score) else float("-inf")
+            else:
+                avg[g] = float(np.mean(scores[g])) if scores[g] else float("-inf")
         k, lam = max(avg, key=avg.get)
+        if avg[(k, lam)] == float("-inf"):
+            raise ValueError("cross-validation produced no score (too few samples or groups, "
+                             "or a single logistic class); cannot pick components/lambda")
         basis = bases_for(X, [k])[k]
         w, b = fit_fn(project(basis, X), y, lam)
+        components_used = None if k is None else basis[1].shape[1]
         if verbose:
-            print(f"readout: {k} components, lambda {lam:g}, "
+            print(f"readout: {components_used} components, lambda {lam:g}, "
                   f"cross-validated {'AUC' if kind == 'logistic' else 'neg-MSE'} {avg[(k, lam)]:.3f}")
-        return cls(kind, basis, w, b, avg[(k, lam)], k, lam)
+        return cls(kind, basis, w, b, avg[(k, lam)], components_used, lam)
 
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
@@ -270,7 +318,21 @@ class Readout:
                  components=self.components if self.components is not None else -1, lam=self.lam)
 
     @classmethod
-    def load(cls, path: str | Path) -> "Readout":
+    def load(cls, path: str | os.PathLike | BinaryIO) -> "Readout":
+        # np.load accepts open files and BytesIO, and save() can write to
+        # them, so only do the .npz fallback for real paths — anything else
+        # goes straight to np.load.
+        if isinstance(path, (str, os.PathLike)):
+            path = Path(path)
+            if not path.exists() and not path.name.endswith(".npz"):
+                # np.savez() appends .npz when saving, so a readout saved to
+                # "model" lives at "model.npz" — and one saved to "readout.v2"
+                # lives at "readout.v2.npz". Append the suffix instead of
+                # replacing it: with_suffix("readout.v2") would look for
+                # "readout.npz" and miss the file save() wrote.
+                candidate = path.with_name(path.name + ".npz")
+                if candidate.exists():
+                    path = candidate
         d = np.load(path, allow_pickle=False)
         basis = (d["mu"], d["P"], d["sd"])
         b = d["b"]

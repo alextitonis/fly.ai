@@ -16,9 +16,8 @@ import itertools
 import sys
 
 import numpy as np
-import pyarrow.feather as feather
 
-from flybrain import DATA, FlyBrain
+from flybrain import FlyBrain
 from flybrain.eyes import Eyes, blob_for
 
 SECONDS = 2.0
@@ -26,10 +25,8 @@ STATIONS = ["R1-6", "L1", "LC4", "LPLC2", "DNp01", "DNa02", "MDN", "DNg100"]
 
 
 def sides(brain: FlyBrain) -> np.ndarray:
-    ann = feather.read_table(DATA / "raw" / "body-annotations-male-cns-v1.0-minconf-0.5.feather",
-                             columns=["bodyId", "somaSide", "rootSide"]).to_pandas()
-    ann = ann.drop_duplicates("bodyId").set_index("bodyId").reindex(np.load(DATA / "brain.npz")["ids"])
-    return ann["somaSide"].fillna(ann["rootSide"]).fillna("").astype(str).str.upper().to_numpy()
+    # brain.npz's side (build.py: somaSide, else rootSide, upper-cased): the same as the raw annotations gave
+    return brain.side.astype(str)
 
 
 def run(brain, scene, groups, seed=64):

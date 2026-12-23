@@ -12,9 +12,12 @@ export function screenKey(params: TaskParams): { key: string; params: Omit<TaskP
 }
 
 export function screenRates(params: Omit<TaskParams, "seed">, r: TaskResult, outputSizes: number[], dt: number): { base: number[]; stim: number[] } {
+  // a zero-length window (warm 0, which an order may ask for, or warm = steps) counted no
+  // spikes, so its rate is 0, not 0/0 = NaN poisoning every sum and spread it is folded into
+  const rate = (n: number, g: number, steps: number) => (steps > 0 ? n / (outputSizes[g] || 1) / (steps * dt) : 0);
   return {
-    base: r.base.map((n, g) => n / (outputSizes[g] || 1) / (params.warm * dt)),
-    stim: r.stim.map((n, g) => n / (outputSizes[g] || 1) / ((params.steps - params.warm) * dt)),
+    base: r.base.map((n, g) => rate(n, g, params.warm)),
+    stim: r.stim.map((n, g) => rate(n, g, params.steps - params.warm)),
   };
 }
 

@@ -39,8 +39,13 @@ def download_all(raw: Path) -> None:
     raw.mkdir(parents=True, exist_ok=True)
     for name, url in SOURCES.items():
         target = raw / name
-        if target.exists():
+        if target.is_file() and target.stat().st_size > 0:
             continue
+        if target.exists() and not target.is_file():
+            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run the build")
+        # A zero-byte target is a truncated/interrupted earlier fetch, not a
+        # present source: fall through and download it again instead of
+        # handing feather/zipfile an empty file on every later build.
         partial = target.with_suffix(target.suffix + ".part")
         print(f"downloading {name}")
 
@@ -48,7 +53,13 @@ def download_all(raw: Path) -> None:
             if total > 0:
                 print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
 
-        urllib.request.urlretrieve(url, partial, progress)
+        try:
+            urllib.request.urlretrieve(url, partial, progress)
+        except BaseException:
+            # A failed fetch must not leave its .part behind: these sources
+            # are ~1.1 GB, and the next build would download over it anyway.
+            partial.unlink(missing_ok=True)
+            raise
         print()
         partial.replace(target)
 INHIBITORY = "gaba|glutamate|histamine"

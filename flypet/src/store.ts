@@ -26,11 +26,20 @@ export interface Prefs {
   coachSource: CoachSource | null;   // the game window the coach looks at (picked in the pet's window)
   coachNote: string;           // what the player told the coach about their run (optional)
   coachShare: boolean;         // "Help train the coach": share what the coach reads (never frames) - off until switched on
+  coachSlot: string;           // coach memory (2026-12-10): which character / save / world the coach remembers for
+  coachSpoil: CoachSpoil;      // spoilers in the coach's answers: none / hints / full
+  coachMemGame: string | null; // the game the coach last remembered things for (the memory panel shows it)
+  coachVoice: boolean;         // read the coach's answers aloud (2026-12-10; the computer's own voice) - off until turned on
+  coachVoiceWatch: boolean;    // also read Coach mode's own tips aloud, not only answers to what was asked
+  coachVoiceVol: number;       // 0..1
+  coachTipBox: boolean;        // also show tips in a small box on top of the game (2026-12-10) - off until turned on
+  coachTipCorner: "tl" | "tr" | "bl" | "br";
   perch: boolean;              // sit on the window in front now and then (Windows; 2026-11-18)
   lessMotion: boolean;         // calm the pet down: no trail, no take-off/landing animation (issue #58)
 }
 export interface CoachSource { id: string; name: string; process: string | null }
-const DEFAULTS = (): Prefs => ({ name: "Fly", born: Date.now(), wallet: null, flies: null, bubbles: true, notifications: true, minUsd: 0, quiet: false, homeX: null, lang: null, mineOn: false, mineAnyTime: false, minerToken: null, petToken: null, petTokenUntil: 0, fly: null, coachSource: null, coachNote: "", coachShare: false, perch: true, lessMotion: false });
+export type CoachSpoil = "none" | "hints" | "full";
+const DEFAULTS = (): Prefs => ({ name: "Fly", born: Date.now(), wallet: null, flies: null, bubbles: true, notifications: true, minUsd: 0, quiet: false, homeX: null, lang: null, mineOn: false, mineAnyTime: false, minerToken: null, petToken: null, petTokenUntil: 0, fly: null, coachSource: null, coachNote: "", coachShare: false, coachSlot: "main", coachSpoil: "hints", coachMemGame: null, coachVoice: false, coachVoiceWatch: false, coachVoiceVol: 0.8, coachTipBox: false, coachTipCorner: "tr", perch: true, lessMotion: false });
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -41,7 +50,9 @@ function load<T>(key: string, fallback: T): T {
 const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
 
 export function prefs(): Prefs {
-  const had = localStorage.getItem("prefs") != null, p = load("prefs", DEFAULTS());
+  let had = true;
+  try { had = localStorage.getItem("prefs") != null; } catch { /* private window */ }
+  const p = load("prefs", DEFAULTS());
   if (!had) save("prefs", p);    // born once
   return p;
 }
@@ -120,13 +131,16 @@ async function authed<T>(path: string, body?: unknown): Promise<T> {
     signal: AbortSignal.timeout(body === undefined ? 40_000 : 60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401) { setPrefs({ petToken: null, petTokenUntil: 0 }); throw new SignedOut(json.error ?? "signed out"); }
+  if (res.status === 401) {   // a newer sign-in saved while this call was out stays: only clear the token this call used
+    if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
+    throw new SignedOut(json.error ?? "signed out");
+  }
   if (!res.ok) throw new Error(json.error ?? `the server said ${res.status}`);
   return json as T;
 }
 export interface Who { partner: string; name: string; token: number; n: number; chat: number; image: string | null; page: string }
 export interface InboxRow { fly: number; funded: boolean; who?: Who; last: { at: number; role: string; text: string } | null }
-export interface LogRow { at: number; type: string; side?: string; symbol?: string; usd?: number | null; status?: string; why?: string | null; kind?: string; pnl_pct?: number | null }
+export interface LogRow { at: number; type: string; side?: string; symbol?: string; usd?: number | null; status?: string; why?: string | null; kind?: string; pnl_pct?: number | null; tx?: string | null }
 export interface FlyFeed { fly: Fly | null; who: Who | null; wallet: string | null; settings: any; log: LogRow[] }
 export type Card = { kind: "settings"; summary: string; before: any; after: any } | { kind: "withdraw"; pct: number; chain: string }
   | { kind: "move"; usd: number; chain: string; to_chain: string } | { kind: "watch"; token: string };
@@ -158,7 +172,9 @@ export const saveSettings = (wallet: string, settings: unknown, who: Who | null)
 export const COACH_SERVER: string = (import.meta.env?.VITE_FLYPET_COACH as string | undefined) || "https://flyai-x402.fly.dev/coach";
 export interface CoachMe { wallet: string; pass: boolean; open: boolean; free_left: number | null; watch_ok: boolean }
 export interface CoachAnswer { say: string | null; options?: { text: string; why: string; p: number | null }[]; by?: string | null;
-  game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string }
+  game?: string | null; profile?: string; screen?: string | null; free_left?: number | null; skipped?: string;
+  memory?: { game: string; slot: string; saved: number } | null; heard?: string | null;
+  tip?: string | null; alert?: boolean; review?: boolean; looked_up?: string | null }
 export class CoachRefused extends Error { constructor(msg: string, public status: number) { super(msg); } }
 async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const token = prefs().petToken;
@@ -170,17 +186,33 @@ async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Pr
     signal: AbortSignal.timeout(60_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401) { setPrefs({ petToken: null, petTokenUntil: 0 }); throw new SignedOut(json.detail ?? "signed out"); }
+  if (res.status === 401) {
+    if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
+    throw new SignedOut(json.detail ?? "signed out");
+  }
   if (!res.ok) throw new CoachRefused(json.detail ?? `the coach said ${res.status}`, res.status);
   return json as T;
 }
 export const coachMe = () => coachCall<CoachMe>("/me");
+/** 👍 / 👎 on a tip (2026-12-10): which games and answers are weak */
+export const coachFeedback = (tip: string, good: boolean, why?: string) => coachCall<{ thanks: boolean }>("/feedback", { tip, good, ...(why ? { why } : {}) });
 export const coachHint = (body: { image: string; mode: "hint" | "watch"; process?: string | null; title?: string; question?: string;
-  note?: string; lang?: string; session?: string; session_s?: number; share?: boolean }) => coachCall<CoachAnswer>("/hint", body);
+  note?: string; lang?: string; session?: string; session_s?: number; share?: boolean; slot?: string; spoil?: CoachSpoil;
+  audio?: string; audio_format?: "wav" }) =>
+  coachCall<CoachAnswer>("/hint", body);
+// ---- coach memory (2026-12-10, flytrade/COACH-PLAN.md): what the coach remembers from the pass holder's own screens -----
+export interface CoachFact { id: number; slot: string; kind: string; value: string; area: string | null; first_at: string; seen_at: string }
+const q = (o: Record<string, string | number | undefined>) =>
+  Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
+/** one game's facts (one slot) */
+export const coachMemory = (game: string, slot?: string) => coachCall<{ game: string; facts: CoachFact[] }>(`/memory?${q({ game, slot })}`);
+/** forget one fact (id), a game's memory (keepNotes = New run), or everything */
+export const coachMemForget = (o: { id?: number; game?: string; slot?: string; keepNotes?: boolean }) =>
+  coachCall<{ forgotten: boolean }>(`/memory?${q({ id: o.id, game: o.game, slot: o.slot, keep_notes: o.keepNotes ? 1 : undefined })}`, undefined, "DELETE");
 /** "Delete what I shared": every training record of this wallet on the coach server */
 export const coachForget = () => coachCall<{ deleted: boolean }>("/records", undefined, "DELETE");
 /** what the coach looks for to find the game window by itself: names and patterns only (matched on this PC) */
-export interface CoachGames { games: { id: string; name: string | null; process: string[]; title: string | null }[];
+export interface CoachGames { games: { id: string; name: string | null; process: string[]; title: string | null; borderless?: string }[];
   learned: { id: string; name: string | null; key: string }[] }
 let gamesCache: { at: number; v: CoachGames } | null = null;
 export async function coachGames(): Promise<CoachGames> {

@@ -152,9 +152,9 @@ const ms = (at: number) => (at < 1e12 ? at * 1000 : at);
  *  suggestions, tokens it can send some"): what the feed called, then top traders' tokens, the desk's and the top wallets' buys of
  *  the last day, then new pools. All of them through the same scam filter as the feed; a source that fails is skipped. */
 export async function alphaNow(max = 3, flies = 5): Promise<Post[]> {
-  const out: Call[] = [...RECENT];
-  const d = await desk().catch(() => null);
   const since = Date.now() - ASK_WINDOW_MS;
+  const out: Call[] = RECENT.filter((c) => ms(c.at) >= since);   // the last day only, like the buys: no day-old call shown as current (from #588)
+  const d = await desk().catch(() => null);
   for (const t of (d?.alpha?.fomo?.tokens ?? []).filter((t) => hot(t) || (t.buyers_6h ?? 0) >= FOMO_MIN_BUYERS)) {
     out.push({ key: `:${t.token.toLowerCase()}`, sym: t.symbol ?? "?", ca: t.token, chain: "", at: Date.now(), color: COLOR.hot,
       head: hot(t) ? `🔥 top traders buying: ${t.buyers_1h ?? 0} wallet${t.buyers_1h === 1 ? "" : "s"}, ${k(t.buy_usd_1h ?? 0)} in 1h`
@@ -179,6 +179,7 @@ export async function alphaNow(max = 3, flies = 5): Promise<Post[]> {
     if (ca) out.push({ key: `${chain}:${ca.toLowerCase()}`, sym: b.sym, ca, chain, at: b.at, head: b.head, why: b.why ?? null, color: COLOR.buy });
   }
   for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) {
+    if (f.at * 1000 < since) continue;
     const chain = chainOf(f.symbol);
     out.push({ key: `${chain}:${f.token.toLowerCase()}`, sym: f.symbol, ca: f.token, chain, at: f.at * 1000, head: "🆕 new pool, passed the checks", color: COLOR.found });
   }
@@ -251,7 +252,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     const now = Date.now();
     while (sentAt.length && now - sentAt[0]! > 3600_000) sentAt.shift();
     if (sentAt.length >= MAX_PER_HOUR) return null;
-    sentAt.push(now);
+    sentAt.push(now);                                // held now so posts at the same moment can't pass the cap together
     const sent: Sent = new Map();
     for (const t of targets) {
       const under = replyTo?.get(t.channelId);
@@ -264,6 +265,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       } catch (err) {
         console.error(`alpha: post failed in ${t.channelId}`, (err as Error).message);
       }
+    }
+    if (!sent.size) {                                // reached no channel: not a call, and the hourly slot is given back (#289)
+      const i = sentAt.lastIndexOf(now);
+      if (i >= 0) sentAt.splice(i, 1);
+      return null;
     }
     return sent;
   }

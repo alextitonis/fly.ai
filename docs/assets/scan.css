@@ -60,3 +60,10 @@
 .scan-how p:last-child { margin-bottom: 0; }
 .scan-two { gap: 18px; }
 @media (max-width: 720px) { .scan-two { grid-template-columns: 1fr; } .scan-row select, .scan-row .btn { flex: 1 1 auto; } }
+
+/* NFT honeypots (2026-12-15) */
+.scan-nft { margin-top: 18px; }
+.scan-nft-list li { align-items: flex-start; }
+.scan-nft-row { min-width: 0; }
+.scan-nft-row small { display: block; font: 12px var(--mono); color: var(--dim); margin: 2px 0 4px; }
+.scan-nft-row p { margin: 0; color: var(--muted); font-size: 13px; }

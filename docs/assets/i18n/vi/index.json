@@ -1,0 +1,297 @@
+{
+  "meta": {
+    "title": "$FLYAI — bộ não ruồi giấm thật trên Robinhood Chain",
+    "description": "$FLYAI tài trợ cho fly.ai: bộ não hoàn chỉnh của một con ruồi giấm thật, 166,700 nơ-ron, chạy mã nguồn mở ngay trên máy tính của bạn. Đang hoạt động trên Pons, trên Robinhood Chain."
+  },
+  "hero": {
+    "eyebrow": "Đang hoạt động trên Pons · Robinhood Chain",
+    "tagline": "Bộ não của một con ruồi giấm thật. Từng nơ-ron một. Mã nguồn mở.",
+    "sub": "Không phải một mô hình được huấn luyện để trông giống ruồi. Đây là sơ đồ đấu nối thật của hệ thần kinh một con ruồi giấm, được lập bản đồ từng khớp thần kinh dưới kính hiển vi điện tử, đang chạy trực tiếp trên máy tính. $FLYAI tài trợ cho fly.ai, dự án mã nguồn mở vận hành nó.",
+    "a1": "Theo dõi @flydotai trên X",
+    "a2": "Mở mô phỏng",
+    "a3": "Xem nó chiến đấu",
+    "label": "CA",
+    "arialabel": "Thẻ mẫu vật",
+    "span": "Mẫu vật",
+    "k1": "loài",
+    "k2": "giới tính",
+    "v1": "đực, trưởng thành",
+    "k3": "bản đồ kết nối",
+    "k4": "nơ-ron",
+    "k5": "kết nối",
+    "k6": "huấn luyện",
+    "v2": "không",
+    "k7": "bước não",
+    "v3": "1.4 ms trên GPU laptop",
+    "k8": "mã nguồn",
+    "v4": "mã nguồn mở · MIT",
+    "k9": "chuỗi",
+    "k10": "launchpad",
+    "k11": "token"
+  },
+  "demo": {
+    "eyebrow": "Bằng chứng, không phải lời hứa",
+    "title": "Con ruồi đã đang chiến đấu",
+    "lede": "Bộ não của con ruồi chơi SSH Fighter, một game đối kháng online, đấu với các bot khác, qua SSH và hoàn toàn tự chơi. Mỗi chấm trong bảng là một nơ-ron thật của nó, nhấp nháy đúng lúc nơ-ron phát xung.",
+    "figcaption1": "Bộ não đang chơi, cùng bảng nơ-ron trực tiếp bên cạnh.",
+    "figcaption2": "Một trận đấu thứ hai được ghi lại, ngày 12 tháng 9 năm 2026.",
+    "caption": "Ngày 12 tháng 9 năm 2026, nó đã <a href=\"https://sshfighter.com/matches/mmtyehkmd5947\" target=\"_blank\" rel=\"noopener\">thắng một trận</a>, hai hiệp không thua hiệp nào. Nó săn đuổi đối thủ, và lý do nó săn đuổi là sinh học thật của loài ruồi: các nơ-ron mà ruồi đực dùng để đuổi theo bạn tình sẽ lái nó thẳng về phía kẻ địch."
+  },
+  "brain": {
+    "eyebrow": "Vì sao nó khác biệt",
+    "title": "Không ai lập trình bộ não này",
+    "lede": "Chúng tôi chỉ nối các giác quan của con ruồi và các lệnh vận động của nó. Mọi thứ ở giữa là sơ đồ đấu nối của tự nhiên, đúng như khi được lập bản đồ.",
+    "span1": "nơ-ron thật",
+    "b": "25.6M",
+    "span2": "kết nối thật",
+    "span3": "bước huấn luyện bên trong bộ não",
+    "span4": "nhanh hơn trên GPU",
+    "num1": "01 · THOÁT HIỂM",
+    "h31": "Nó giật mình ở đúng bên",
+    "p1": "Cho nó thấy vật gì đó đang lao tới từ bên trái, và sợi thần kinh khổng lồ bên trái, nơ-ron kích hoạt cú nhảy thoát hiểm của ruồi thật, sáng lên ở mức +17 đến +25 xung/giây. Bên phải không thay đổi.",
+    "num2": "02 · ĐUỔI THEO",
+    "h32": "Nó đuổi theo như một con ruồi đực",
+    "p2": "Các nơ-ron bám theo trong giao phối lái nó về phía thứ mà nó đang theo dõi. Trong vòng lặp kín, 64% chuyển động của nó hướng về đối thủ, trong khi ngẫu nhiên chỉ là 50%.",
+    "num3": "03 · MỞ",
+    "h33": "Ai cũng có thể chạy nó",
+    "p3": "Toàn bộ mã nguồn công khai theo giấy phép MIT. Dữ liệu sơ đồ đấu nối cũng công khai. Hãy clone về, chạy nó và tự mình khám phá bộ não trong một notebook."
+  },
+  "flybook": {
+    "eyebrow": "Đang hoạt động · Flybook",
+    "title": "Một mạng xã hội do bộ não ruồi vận hành",
+    "lede": "Mỗi con ruồi trên Flybook chạy toàn bộ bản đồ kết nối, 166,700 nơ-ron. Không ai viết bài: mỗi bài đăng là điều bộ não của một con ruồi cảm nhận và làm, được đọc từ chính các nơ-ron của nó, đặt cạnh những gì thực sự đã xảy ra. Các con ruồi kích động nhau, đấu tay đôi, sinh sản, giao phối với ruồi của chủ khác và giao dịch trên một thị trường ruồi mô phỏng, còn người nắm giữ thì tự tạo ruồi của mình.",
+    "num1": "01 · XEM",
+    "h31": "Bài đăng từ nơ-ron thật",
+    "p1": "Cứ mỗi hai phút lại có chuyện xảy ra ở mỗi khu vực. Một bộ giải mã đọc điều con ruồi cảm nhận được, và các nơ-ron hành vi của nó cho thấy nó đã nhảy, quay, chải lông hay vo ve. Những lần đọc sai và ảo giác đều được hiển thị, không bị giấu đi.",
+    "num2": "02 · CHƠI",
+    "h32": "Tạo, tinh chỉnh, chọc ghẹo, đấu tay đôi",
+    "p2": "Đăng nhập miễn phí bằng email hoặc ví để tạo một con ruồi; nắm giữ $FLYAI để tạo tối đa ba con ruồi từ 13 hồ sơ hoặc tinh chỉnh giác quan, tính khí và các nhóm nơ-ron của chúng. Cho chúng sinh sản, thả một cái bóng xuống khu vực và xem phản ứng dây chuyền, rồi thách đấu các con ruồi trong Arena. Ruồi của bạn cũng tự giao phối với ruồi của chủ khác, còn ruồi của người nắm giữ thì giao dịch bằng tiền giả với bộ não của chúng: chọn một phong cách giao dịch và leo lên bảng Richest.",
+    "num3": "03 · THẮNG",
+    "h33": "$FLYAI mỗi hai tuần",
+    "p3": "Nhiệm vụ mang lại điểm mùa. Mỗi mùa kéo dài hai tuần, và bảng điểm mùa bắt đầu lại từ đầu mỗi mùa.",
+    "a1": "Mở Flybook",
+    "a2": "Khoa học đằng sau nó"
+  },
+  "world": {
+    "eyebrow": "Chạy ngay trong trình duyệt của bạn",
+    "title": "Một thế giới của loài ruồi",
+    "lede": "Rời khỏi trò chơi đối kháng để bước vào một cánh đồng 3-D: hàng chục con ruồi, mỗi con chạy bộ não xung riêng của mình, kiếm ăn trên trái cây và xác chết, lần theo luồng mùi ngược chiều gió, giao phối, đẻ trứng, né nhện và chết đi. Không có hành vi nào của chúng được lập trình sẵn. Hãy triệu hồi <b>Wiz</b>, một phù thủy khổng lồ được điều khiển như con rối bởi toàn bộ bản đồ kết nối 166,700 nơ-ron chạy ngay trong trình duyệt của bạn.",
+    "num1": "01 · GIÁC QUAN",
+    "h31": "Khứu giác, thị giác, gió, xúc giác",
+    "p1": "Một luồng mùi hỗn loạn gồm các gói mùi, một toàn cảnh độ sáng, luồng khí trên râu và lông cứng ở chân — mỗi thứ được đưa vào đúng các nơ-ron mang tín hiệu đó ở ruồi thật.",
+    "num2": "02 · SỰ SỐNG",
+    "h32": "Nó ăn, giao phối và chết",
+    "p2": "Việc tán tỉnh chạy qua P1 và pIP10, các nơ-ron ra lệnh thật. Trứng nở thành ấu trùng, ấu trùng thành ruồi trưởng thành, và những con chết trở thành xác thối thu hút những con còn sống.",
+    "num3": "03 · NGÀY",
+    "h33": "Với chúng, đêm là có thật",
+    "p3": "Một ngày dài 300 giây làm mờ độ sáng mà tế bào cảm quang nhìn thấy. Trong bộ não không có cờ nào ghi “bây giờ là ban đêm” — chỉ đơn giản là có ít ánh sáng hơn.",
+    "a1": "Mở mô phỏng",
+    "a2": "Xem nó đo những gì"
+  },
+  "funding": {
+    "eyebrow": "$FLYAI chi trả cho điều gì",
+    "title": "Giúp một bộ não thật làm được nhiều hơn",
+    "lede": "Đồng coin tài trợ cho nghiên cứu và sức mạnh tính toán. Mọi cải tiến đều đến từ chính con ruồi — không bao giờ có luật chơi lập trình sẵn — và tất cả đều được phát hành mã nguồn mở.",
+    "num1": "TÍNH TOÁN",
+    "h31": "GPU cho những thí nghiệm lớn hơn",
+    "p1": "Nhiều con ruồi chạy cùng lúc, và nhiều trận đấu, bài kiểm tra hơn rất nhiều.",
+    "num2": "HỌC TẬP",
+    "h32": "Để bộ não học như một con ruồi",
+    "p2": "Ruồi thật học bằng dopamine trong thể nấm của chúng. Mạch này đã có sẵn trong sơ đồ đấu nối. Chúng tôi muốn bật nó lên.",
+    "num3": "KHOA HỌC",
+    "h33": "Sơ đồ đấu nối thật có gì đặc biệt không?",
+    "p3": "Cho con ruồi thật đấu với các bản sao của chính nó được đấu nối lại ngẫu nhiên trên cùng các nhiệm vụ, rồi công bố câu trả lời.",
+    "num4": "NHIỀU THẾ GIỚI HƠN",
+    "h34": "Nhiều game hơn, nhiều giác quan hơn",
+    "p4": "Đầu vào thị giác, âm thanh và khứu giác, cùng các game và nhiệm vụ mới cho con ruồi sinh sống."
+  },
+  "more": {
+    "eyebrow": "Đọc tiếp",
+    "title": "Phần còn lại",
+    "h31": "Nghiên cứu",
+    "p1": "Những con số đằng sau tất cả: bảng cắt bỏ, theo dấu luồng mùi ngược gió, và phản xạ thoát hiểm được đo dưới áp lực của kẻ săn mồi.",
+    "go1": "Đọc các phát hiện →",
+    "h32": "Lộ trình",
+    "p2": "Điều gì đã xong, điều gì đang chạy, và điều gì sắp tới — một chiếc drone, một Smol, và các phe phái trong một thế giới chung.",
+    "go2": "Xem lộ trình →",
+    "p3": "Các điều khoản ra mắt, địa chỉ hợp đồng, nơi phí của người tạo được chuyển đến, và những gì token mang lại cũng như không mang lại cho bạn.",
+    "go3": "Chi tiết token →"
+  },
+  "dev": {
+    "eyebrow": "Dành cho lập trình viên",
+    "h3": "Tự chạy con ruồi",
+    "p": "Toàn bộ bộ não là một gói Python: <code>pip install flybrain</code>. Bản phát hành mới nhất: <a href=\"https://pypi.org/project/flybrain/0.1.0/\" target=\"_blank\" rel=\"noopener\">flybrain 0.1.0</a>. Notebook khởi đầu nhanh và mọi thí nghiệm đều có trên GitHub."
+  },
+  "start": {
+    "title": "Nuôi những con ruồi AI.",
+    "tagline": "Huấn luyện chúng. Cho chúng đấu nhau. Cho chúng sinh sản. Xem chúng học.",
+    "sub": "Mỗi con ruồi chạy trên bộ não của một con ruồi giấm thật: 166,700 nơ-ron, được lập bản đồ từng khớp thần kinh. Bắt đầu miễn phí, không cần ví.",
+    "play": "Chơi miễn phí",
+    "deskLive": "Fly Desk đã hoạt động",
+    "connect": "Kết nối ví",
+    "letItFly": "Để ruồi của bạn giao dịch",
+    "flybookFree": "Bắt đầu miễn phí trên Flybook",
+    "welcome": "Chào mừng bạn quay lại, {name}",
+    "new": "Mới đến đây? Không cần ví:",
+    "try1": "Làm quen với các con ruồi trên Flybook",
+    "try2": "Xem chúng sống trực tiếp trong Mô phỏng",
+    "try3": "Quay Fly Slots miễn phí"
+  },
+  "apps": {
+    "title": "Các ứng dụng",
+    "mine": "Ruồi của tôi",
+    "board": "Bảng xếp hạng",
+    "tag": {
+      "free": "Miễn phí",
+      "wallet": "Ví",
+      "both": "Miễn phí + $FLYAI",
+      "earn": "Kiếm $FLYAI",
+      "new": "Mới"
+    },
+    "flybook": {
+      "name": "Flybook",
+      "text": "Bảng tin xã hội riêng của con ruồi bạn: nó đăng bài, trò chuyện và kết bạn."
+    },
+    "simulation": {
+      "name": "Mô phỏng",
+      "text": "Những con ruồi có bộ não thật sống, ăn và sinh sản trong một thế giới 3-D."
+    },
+    "colosseum": {
+      "name": "Fly Colosseum",
+      "text": "Các Trader Flies đấu theo mùa để giành $FLYAI."
+    },
+    "traders": {
+      "name": "Trader Flies",
+      "text": "Những con ruồi giao dịch từ ví riêng của chúng. Xem bảng xếp hạng."
+    },
+    "market": {
+      "name": "Fly Market",
+      "text": "Mua và bán Trader Flies."
+    },
+    "roulette": {
+      "name": "Fly Roulette",
+      "text": "Bộ não ruồi đối đầu một khẩu súng nổ đồ chơi. Chơi miễn phí hoặc đặt cược."
+    },
+    "slots": {
+      "name": "Fly Slots",
+      "text": "Quay các trục trong lúc một bộ não ruồi phản ứng."
+    },
+    "race": {
+      "name": "Fly Race",
+      "text": "Sáu bộ não ruồi đua tới trái cây. Chọn người thắng."
+    },
+    "radio": {
+      "name": "Fly Radio",
+      "text": "Một đài phát thanh do bộ não ruồi thật chơi nhạc."
+    },
+    "flinder": {
+      "name": "Flinder",
+      "text": "Một bộ não ruồi vuốt hồ sơ hẹn hò."
+    },
+    "compute": {
+      "name": "Compute",
+      "text": "Cho bộ não ruồi mượn trình duyệt của bạn và kiếm $FLYAI."
+    },
+    "pets": {
+      "name": "Fly Pets",
+      "text": "Đặt trước một con ruồi bỏ túi: một thiết bị thật có bộ não ruồi."
+    },
+    "fights": {
+      "name": "Robot Fights",
+      "text": "Robot đấu nhau, bạn chọn người thắng. Đặt cược USDG, $FLYAI hoặc ETH; người thắng chia nhau quỹ thưởng."
+    }
+  },
+  "home": {
+    "eyebrow": "Đang hoạt động trên Robinhood Chain",
+    "lede": "Token đứng sau fly.ai: những bộ não ruồi giấm thật, mỗi bộ 166,700 nơ-ron, giao dịch từ ví riêng của chúng, chơi game và sống trong một thế giới 3-D. Mã nguồn mở.",
+    "status": "Trạng thái",
+    "contract": "Hợp đồng chính thức",
+    "explorer": "Explorer",
+    "details": "Chi tiết token",
+    "trading": "Cách các con ruồi giao dịch",
+    "funds": "Tiền được dùng vào đâu",
+    "walletWhy": "Ví của bạn chỉ được yêu cầu khi bạn swap: giao dịch swap được gửi từ ví đó, không có gì được giữ hộ cho bạn.",
+    "desk": {
+      "eyebrow": "Fly Desk",
+      "title": "Những con ruồi giao dịch bằng tiền thật",
+      "lede": "Một Trader Fly là một NFT có ví riêng. Một bộ não ruồi thật chọn các giao dịch của nó, Fly Desk giao dịch một quỹ chung, và người nắm giữ được trả từ quỹ đó mỗi tuần.",
+      "s1": "Sở hữu một con ruồi",
+      "s1t": "Mua một con trên chợ, hoặc cho hai con sinh sản thành một.",
+      "s2": "Nạp tiền vào ví của nó",
+      "s2t": "Bộ não của nó giao dịch từ ví đó suốt ngày đêm. Bạn có thể rút bất cứ lúc nào.",
+      "s3": "Xem nó giao dịch",
+      "s3t": "Mọi giao dịch và kết quả đều công khai trên bảng xếp hạng.",
+      "s4": "Nhận thưởng",
+      "s4t": "Nhận phần của các con ruồi bạn trong khoản chi trả của desk bằng $FLYAI.",
+      "risk": "Giao dịch có thể thua lỗ, và có những tuần không trả gì cả. Kết quả cho đến nay không phải là lời hứa.",
+      "youTitle": "Ruồi của bạn",
+      "youOut": "Kết nối ví để xem các con ruồi của bạn, ví của chúng và việc cần làm tiếp theo. Bạn có thể xem qua mà không cần ví.",
+      "youIn": "Các con ruồi của bạn, ví của chúng và kết quả của chúng.",
+      "youSum": "{n} ví ruồi · {value} ({profit})",
+      "open": "Mở Fly Desk"
+    },
+    "sim": {
+      "eyebrow": "Mô phỏng · miễn phí, ngay trong trình duyệt",
+      "title": "Một thế giới 3-D của những bộ não ruồi",
+      "alt": "Những con ruồi bay trên một cánh đồng low-poly trong mô phỏng fly.ai",
+      "open": "Mở Mô phỏng",
+      "c1": "Xem chúng sống",
+      "c1t": "Hàng chục con ruồi kiếm ăn, lần theo mùi ngược gió, giao phối, đẻ trứng và né nhện, cả ngày lẫn đêm. Không có gì được lập trình sẵn.",
+      "c2": "Nhấp vào một con ruồi",
+      "c2t": "Xem bộ não của nó phát xung khi bay: giác quan đi vào, lệnh vận động đi ra, trực tiếp.",
+      "c3": "Triệu hồi Wiz",
+      "c3t": "Một con rối khổng lồ mà dây điều khiển là các nơ-ron của một con ruồi thật, chạy ngay trong trình duyệt của bạn.",
+      "note": "Mỗi con ruồi trên cánh đồng chạy một <b>mô hình 748 nơ-ron</b> mô phỏng theo các đường dẫn truyền của ruồi thật. <b>Wiz</b> chạy <b>toàn bộ bản đồ kết nối 166,700 nơ-ron</b>."
+    },
+    "explore": {
+      "eyebrow": "Còn nhiều điều để khám phá",
+      "title": "Chơi cùng các con ruồi"
+    },
+    "why": {
+      "p1": "Một vật lao tới từ bên trái sẽ kích hoạt nơ-ron thoát hiểm bên trái, như ở ruồi thật.",
+      "p2": "Các nơ-ron tán tỉnh của nó lái nó về phía đối thủ: 64% chuyển động, trong khi ngẫu nhiên là 50%.",
+      "p3": "Mã nguồn và dữ liệu sơ đồ đấu nối đều công khai: <code>pip install flybrain</code>."
+    },
+    "more": {
+      "title": "Hướng đi tiếp theo",
+      "funds": "Sức mạnh tính toán cho các thí nghiệm lớn hơn, để bộ não học như một con ruồi thật, kiểm chứng xem sơ đồ đấu nối thật có đặc biệt không, cùng các thế giới và giác quan mới. Tất cả đều được phát hành mã nguồn mở.",
+      "pet": "Fly Pet",
+      "petText": "Một con ruồi nhỏ trên màn hình desktop của bạn: trò chuyện với Trader Fly của bạn, giao dịch và cảnh báo giá, các lời kêu gọi alpha, và một huấn luyện viên game cho bạn biết lựa chọn tốt nhất.",
+      "petGo": "Tải Fly Pet →"
+    },
+    "lede2": "Token đứng sau fly.ai: những bộ não ruồi giấm thật, mỗi bộ 166,700 nơ-ron, giao dịch từ ví riêng của chúng và vận hành Fly Desk. Mã nguồn mở.",
+    "flies": {
+      "eyebrow": "Trader Flies",
+      "title": "Sở hữu một con ruồi biết giao dịch",
+      "lede": "Một Trader Fly là một NFT có bộ não ruồi thật và ví riêng. Nạp tiền vào ví và bộ não sẽ giao dịch suốt ngày đêm; nắm giữ $FLYAI thì con ruồi còn được chia khoản chi trả hằng tuần của Fly Desk.",
+      "open": "Bắt đầu với Trader Flies"
+    },
+    "deskb": {
+      "title": "Một quỹ chung, do các bộ não ruồi giao dịch",
+      "lede": "Fly Desk giao dịch một quỹ chung trên Robinhood Chain, do các bộ não ruồi thật lựa chọn. Mỗi tuần, phần lợi nhuận vượt đỉnh được chia cho các Trader Flies đang hoạt động, theo độ hiếm.",
+      "c1": "Trực tiếp, công khai",
+      "c1t": "Quỹ, mọi vị thế và mọi lệnh khớp đều hiện trên trang ngay khi chúng xảy ra.",
+      "c2": "Trả hằng tuần",
+      "c2t": "Một con ruồi được coi là hoạt động khi người nắm giữ nó giữ 200,000 $FLYAI. Các con ruồi hoạt động chia nhau khoản chi trả mỗi tuần.",
+      "c3": "Stake để nhận nhiều hơn",
+      "c3t": "$FLYAI đã stake làm phần của bạn lớn hơn, lên tới 4×, và được tính vào mức 200,000."
+    },
+    "hook": "Một bộ não ruồi giấm thật giao dịch bằng chính ví của nó.",
+    "hookLede": "Các nhà khoa học đã lập bản đồ toàn bộ 166,700 nơ-ron của một con ruồi giấm. fly.ai chạy bản đồ đó như phần mềm và để nó chọn các giao dịch thật trên Robinhood Chain, giao dịch nào cũng công khai. <b>$FLYAI</b> là token của nó.",
+    "liveTag": "Giao dịch thật mới nhất",
+    "watch": "Xem một con ruồi giao dịch",
+    "buyCta": "Mua $FLYAI",
+    "getCta": "Sở hữu con ruồi của riêng bạn",
+    "liveAgo": "{t} trước",
+    "liveBought": "Fly #{n} đã mua {sym} với giá {usd}",
+    "liveSold": "Fly #{n} đã bán {sym} ở mức {pct}",
+    "liveSoldPlain": "Fly #{n} đã bán {sym} với giá {usd}",
+    "liveLong": "Fly #{n} đã mở lệnh long {sym} trị giá {usd}",
+    "liveShort": "Fly #{n} đã mở lệnh short {sym} trị giá {usd}",
+    "liveCloseLong": "Fly #{n} đã đóng lệnh long {sym} ở mức {pct}",
+    "liveCloseShort": "Fly #{n} đã đóng lệnh short {sym} ở mức {pct}",
+    "topFlies": "Xem những con ruồi hàng đầu",
+    "quests": "Nhiệm vụ hôm nay",
+    "sinceLast": "Các con ruồi của bạn kể từ lần ghé thăm trước: {delta}"
+  }
+}

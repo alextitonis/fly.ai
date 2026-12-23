@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "title": "Điều khoản Fly Roulette — fly.ai",
+    "description": "Quy tắc đặt cược $FLYAI trên Fly Roulette: tỷ lệ cược, lợi thế nhà cái, giới hạn, tính công bằng có thể kiểm chứng, số dư và rút tiền."
+  },
+  "head": {
+    "eyebrow": "Fly Roulette",
+    "title": "Điều khoản đặt cược",
+    "lede": "Áp dụng khi đặt cược $FLYAI trên <a href=\"/roulette/\">Fly Roulette</a>. Khi đặt cược, bạn chấp nhận các điều khoản này. Cập nhật lần cuối ngày 19 tháng 9 năm 2026."
+  },
+  "main": {
+    "h31": "Ai được chơi",
+    "li1": "<b>Từ 18 tuổi trở lên.</b> Bạn xác nhận độ tuổi trước lần đặt cược đầu tiên.",
+    "li2": "<b>Nơi được phép.</b> Cá cược trực tuyến bị hạn chế hoặc bất hợp pháp ở nhiều quốc gia và tiểu bang. Chỉ chơi nếu điều đó hợp pháp ở nơi bạn sống; đây là trách nhiệm của bạn.",
+    "li3": "<b>Ví của chính bạn.</b> Bạn đăng nhập bằng một ví do bạn kiểm soát. Một người, một tài khoản.",
+    "h32": "Trò chơi và tỷ lệ cược",
+    "li4": "Bạn chọn một ghế tại bàn có 2 đến 10 chú ruồi và đặt cược $FLYAI vào ghế đó. Connectome thật của mỗi chú ruồi quyết định nó bóp cò một khẩu súng đồ chơi hay bay đi; một trong sáu khoang chứa viên nổ. Chú ruồi cuối cùng còn lại ở bàn là người thắng.",
+    "li5": "<b>Mọi ghế đều có khả năng thắng như nhau.</b> Bộ não của các chú ruồi nhận các seed ngẫu nhiên độc lập và người bắn đầu tiên là một ghế ngẫu nhiên, nên với n chú ruồi, ghế của bạn thắng 1 lần trong n.",
+    "li6": "<b>Thắng được trả tiền cược &times; n &times; 0.95</b>: 2 chú ruồi trả 1.9&times;, 5 chú ruồi 4.75&times;, 10 chú ruồi 9.5&times;. 5% là lợi thế nhà cái. Thua sẽ mất tiền cược của bạn.",
+    "li7": "Các giới hạn hiện hành (mức cược nhỏ nhất và lớn nhất, số tiền tối đa bạn có thể đặt trong một ngày, khoản thắng lớn nhất trong một lần) được hiển thị cạnh nút đặt cược.",
+    "h33": "Công bằng có thể kiểm chứng",
+    "p1": "Trước khi bạn đặt cược, máy chủ hiển thị mã băm của một seed bí mật (cam kết, hay commit). Trình duyệt của bạn thêm seed riêng của nó. Mọi thứ ngẫu nhiên trong trò chơi đều đến từ cả hai seed cùng nhau. Khi trò chơi kết thúc, máy chủ tiết lộ seed của mình: mã băm của nó phải khớp với commit, và chơi lại trò chơi từ cả hai seed phải cho ra cùng các lượt. Nút <b>Verify this game</b> thực hiện cả hai bước kiểm tra trên chính bộ não ruồi của bạn, ngay trong trình duyệt (Chrome cho kết quả giống hệt từng bit; các trình duyệt khác có thể làm tròn phép toán của bộ não theo cách khác).",
+    "h34": "Số dư của bạn",
+    "li8": "<b>Nạp tiền</b> là các lần chuyển $FLYAI từ ví bạn đã đăng nhập đến địa chỉ nạp tiền của fly.ai trên Robinhood Chain. Số tiền được ghi có sau khi giao dịch chuyển được đào xong.",
+    "li9": "<b>Tiền thắng</b> được cộng vào số dư của bạn. Số dư của bạn do fly.ai giữ thay cho bạn và là cùng một số dư mà các lệnh compute sử dụng.",
+    "li10": "<b>Rút tiền</b> được yêu cầu trên trang và được gửi đến ví của bạn thủ công, thường trong vòng một ngày.",
+    "li11": "Nếu máy chủ không thể hoàn tất một ván, ván đó bị hủy và tiền cược của bạn được trả lại vào số dư.",
+    "h35": "Giới hạn, tạm dừng và thay đổi",
+    "li12": "Việc đặt cược có thể tự tạm dừng một thời gian nếu nhà cái đã thua nhiều trong một ngày, và có thể bị tắt. Số dư và việc rút tiền vẫn hoạt động.",
+    "li13": "Chúng tôi có thể thay đổi các điều khoản này, các giới hạn hoặc lợi thế nhà cái cho các lần cược trong tương lai. Một lần cược đã đặt được thanh toán theo các điều khoản có hiệu lực khi nó được đặt.",
+    "li14": "Chúng tôi có thể từ chối hoặc hủy các lần cược lợi dụng lỗi, và đóng các tài khoản dùng để gian lận.",
+    "h36": "Chơi có trách nhiệm",
+    "p2": "Chỉ đặt cược số tiền bạn có thể chấp nhận mất. Giá của $FLYAI biến động, nên số dư có thể có giá trị cao hơn hoặc thấp hơn về sau. Không có bất kỳ đảm bảo nào về lợi nhuận. Nếu việc cá cược không còn vui nữa, hãy dừng lại."
+  },
+  "notice": "Bản dịch này được cung cấp để thuận tiện; bản tiếng Anh là bản có giá trị ràng buộc."
+}

@@ -1,0 +1,87 @@
+{
+  "title": "Fly Pet trên điện thoại của bạn",
+  "head": {
+    "eyebrow": "Miễn phí · iPhone và Android",
+    "title": "Fly Pet trên điện thoại của bạn",
+    "lede": "Trò chuyện với con ruồi của bạn, và nhận thông báo khi nó giao dịch, khi tiền di chuyển, khi nó trả lời, và cho các alpha call."
+  },
+  "install": {
+    "title": "Thêm vào màn hình chính",
+    "done": "Đã cài đặt. Bạn đang dùng ứng dụng.",
+    "ios": "Trong Safari (không phải trình duyệt của ví):",
+    "ios1": "Nhấn nút Chia sẻ (hình vuông có mũi tên).",
+    "ios2": "Nhấn \"Thêm vào Màn hình chính\", rồi \"Thêm\".",
+    "ios3": "Mở Fly Pet từ màn hình chính và quay lại bước 2.",
+    "iosWhy": "Trên iPhone, thông báo chỉ hoạt động từ ứng dụng trên màn hình chính.",
+    "inapp": "Bạn đang ở trong trình duyệt của một ví, không thể cài ứng dụng. Hãy mở trang này trong Safari (iPhone) hoặc Chrome (Android).",
+    "copy": "Sao chép link",
+    "android": "Nhấn Cài đặt, hoặc trong menu của Chrome (⋮) nhấn \"Cài đặt ứng dụng\" / \"Thêm vào màn hình chính\".",
+    "button": "Cài đặt Fly Pet",
+    "desktop": "Hãy mở trang này trên điện thoại của bạn: flyaiworld.com/pet-mobile. Trên máy tính, hãy tải Fly Pet cho máy tính.",
+    "desktopLink": "Fly Pet cho máy tính"
+  },
+  "sign": {
+    "title": "Đăng nhập bằng ví của bạn",
+    "out": "Cùng cách đăng nhập như trên trang web. Tiền của con ruồi bạn không bao giờ di chuyển từ đây.",
+    "button": "Đăng nhập",
+    "in": "Đã đăng nhập với",
+    "ios": "Trên iPhone, ứng dụng ở màn hình chính có phiên đăng nhập riêng: hãy đăng nhập lại ở đây. Sau khi bạn phê duyệt trong ứng dụng ví, hãy tự chuyển lại Fly Pet."
+  },
+  "push": {
+    "title": "Bật thông báo",
+    "need": "Hãy làm bước 1 và 2 trước.",
+    "nosupport": "Trình duyệt này không nhận được thông báo. Trên iPhone, hãy mở Fly Pet từ màn hình chính (bước 1).",
+    "blocked": "Thông báo đang bị chặn cho trang này. Hãy cho phép trong cài đặt điện thoại, rồi quay lại.",
+    "on": "Bật thông báo",
+    "test": "Gửi thử",
+    "off": "Tắt trên điện thoại này",
+    "iosFirst": "Trên iPhone, thông báo chỉ hoạt động trong ứng dụng Fly Pet ở màn hình chính. Hãy thêm nó bằng bước 1 (Chia sẻ, rồi \"Thêm vào Màn hình chính\"), mở nó từ màn hình chính, và bật thông báo ở đó.",
+    "after": "Nhấn \"Gửi thử\": một thông báo sẽ hiện trong vài giây, kể cả khi ứng dụng đã đóng. Sau đó chúng tự đến (máy chủ kiểm tra mỗi phút)."
+  },
+  "kind": {
+    "trades": "Giao dịch",
+    "tradesHint": "Con ruồi của bạn đã mua hoặc bán gì đó",
+    "money": "Tiền vào và ra",
+    "moneyHint": "Nạp, rút, hoàn tiền và thưởng",
+    "chat": "Trả lời chat",
+    "chatHint": "Con ruồi của bạn đã trả lời bạn",
+    "alpha": "Alpha call",
+    "alphaHint": "Cùng các call như trên Discord của chúng tôi (vài lần mỗi ngày)"
+  },
+  "msg": {
+    "saved": "Đã lưu.",
+    "sent": "Đã gửi. Nó sẽ hiện trong vài giây.",
+    "fail": "Không được. Hãy thử lại.",
+    "off": "Thông báo đang tắt trên điện thoại này.",
+    "serverOff": "Thông báo chưa được bật. Hãy quay lại sớm."
+  },
+  "chat": {
+    "title": "Trò chuyện với con ruồi của bạn",
+    "p": "Hỏi nó đang làm gì, vì sao nó giao dịch, hoặc bảo nó cần đổi gì. Nó chỉ đề xuất: không có gì thay đổi cho đến khi bạn phê duyệt.",
+    "open": "Mở chat",
+    "flies": "Ruồi của tôi"
+  },
+  "alpha": {
+    "title": "Alpha call mới nhất",
+    "note": "Là call, không phải lời khuyên: luôn tự kiểm tra token."
+  },
+  "help": {
+    "title": "Không nhận được thông báo?",
+    "safari": "iPhone: hãy thêm từ Safari và mở từ biểu tượng ở màn hình chính, không phải từ Safari hay trình duyệt của ví.",
+    "ios": "iPhone cần iOS 16.4 trở lên (Cài đặt, Cài đặt chung, Giới thiệu).",
+    "settings": "Kiểm tra Cài đặt, Thông báo, Fly Pet đã được cho phép, và Tập trung hoặc Không làm phiền đã tắt.",
+    "again": "Vẫn không có? Nhấn \"Tắt trên điện thoại này\", rồi bật lại."
+  },
+  "act": {
+    "title": "Các con ruồi của bạn đã làm gì",
+    "note": "Lệnh mua và bán trong 24 giờ qua. Nhấn vào một lệnh để xem con ruồi đó.",
+    "signin": "Đăng nhập (bước 2) để xem các con ruồi của bạn ở đây.",
+    "none": "Không có giao dịch nào trong 24 giờ qua.",
+    "bought": "đã mua",
+    "sold": "đã bán"
+  },
+  "update": {
+    "ready": "Đã có phiên bản mới của Fly Pet.",
+    "button": "Làm mới"
+  }
+}

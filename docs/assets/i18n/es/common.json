@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "Pon tus moscas en piloto automático"
     },
-    "desk-api": {
-      "label": "API y skills",
-      "desc": "Compra las respuestas del desk por x402"
-    },
     "traderflies_inventory": {
       "label": "Inventario",
       "desc": "Tus moscas y sus wallets"
@@ -249,6 +245,8 @@
       "q_leaderboard": "Mira la clasificación",
       "q_desk": "Echa un vistazo al Fly Desk",
       "q_feed": "Alimenta al Fly Desk",
+      "q_wake": "Despierta una mosca o NFT de socio como NFT agente",
+      "q_star": "Da una estrella al NFT agente de otra persona",
       "q_xpost": "Publica un meme o lo que sea sobre fly.ai en X",
       "todayBurnTip": "Quema {n} $FLYAI por una misión nueva en este hueco, aunque ya esté hecha",
       "todayBurnAsk": "¿Quemar {n} $FLYAI por una misión nueva en lugar de \"{q}\"? Funciona aunque esté hecha, y la nueva vuelve a dar XP.",
@@ -275,7 +273,30 @@
       "kNone": "Ahora: nada dentro todavía",
       "b_fvtester": "Tester",
       "b_fvcreator": "Creador",
-      "b_fvace": "As"
+      "b_fvace": "As",
+      "dcLabel": "Discord",
+      "connectDc": "Conectar Discord",
+      "dcIn": "En el servidor de fly.ai · +50 XP",
+      "dcOut": "Aún no estás en el servidor",
+      "dcJoin": "Unirse al servidor",
+      "dcHolder": "Rol de holder de $FLYAI ✓",
+      "dcNotHolder": "Rol de holder de $FLYAI: ten {n} $FLYAI",
+      "dc_linked": "Discord conectado",
+      "dc_denied": "Cancelado en Discord",
+      "dc_expired": "Tardó demasiado, inténtalo de nuevo",
+      "dc_taken": "Esa cuenta de Discord está vinculada a otra wallet",
+      "dc_failed": "Discord no respondió, inténtalo de nuevo",
+      "aTitle": "Despierta un NFT agente",
+      "a_wake": "Despierta una de tus moscas o NFT de socios como NFT agente",
+      "a_star": "Da una estrella a la mosca o NFT agente de socio de otra persona",
+      "aHint": "Una sola vez. En su página: Despertar como NFT agente (una transacción). Aparece en agentnfts.io.",
+      "cTitle": "Conecta tus cuentas",
+      "cHint": "Abre tu perfil para conectar. Salir del grupo o del servidor quita el XP.",
+      "c_x": "Conecta tu X",
+      "c_telegram": "Conecta Telegram y únete al grupo",
+      "c_discord": "Conecta Discord y únete al servidor",
+      "dcFly": "Rol Fly Holder ✓",
+      "dcNotFly": "Rol Fly Holder: ten una Trader Fly"
     },
     "terminal": {
       "label": "Fly Terminal",
@@ -408,6 +429,18 @@
     "buzz": {
       "label": "Buzz",
       "desc": "¿Sube o baja? Blitz, rondas y mercados"
+    },
+    "quantumVault": {
+      "label": "Bóveda Cuántica",
+      "desc": "Bloquea tokens tras una clave poscuántica"
+    },
+    "postQuantum": {
+      "label": "Poscuántico",
+      "desc": "Bóveda, registros firmados, validadores, ERC-8547"
+    },
+    "explorer": {
+      "label": "Explorador de agentes",
+      "desc": "Cada operación firmada, verificada y anclada"
     }
   },
   "footer": {
@@ -592,7 +625,11 @@
     "b_boxhoarder": "Coleccionista de cajas",
     "bn_boxhoarder": "Abre 10 Fly Boxes",
     "b_jackpot": "Premio gordo",
-    "bn_jackpot": "Abre la única Fly Box del premio gordo"
+    "bn_jackpot": "Abre la única Fly Box del premio gordo",
+    "s_discord": "En el servidor de Discord",
+    "h_discord": "<b>Discord</b>: 50 XP mientras tu cuenta conectada esté en el servidor de fly.ai. Tener 10.000 $FLYAI te da el rol de holder, y tener una Trader Fly el rol Fly Holder.",
+    "s_validator": "Clave de Fly Validator",
+    "h_validator": "<b>Fly Validator</b>: 100 XP una sola vez por registrar la clave de validador de este navegador en /compute, para que cofirme cada día la raíz de los registros firmados de las moscas."
   },
   "flychat": {
     "title": "Mosca #{id}",
@@ -619,7 +656,8 @@
       "careful": "Más prudente",
       "bolder": "Más audaz",
       "fastSwing": "Swing rápido",
-      "grid": "Trading en grid"
+      "grid": "Trading en grid",
+      "proof": "Mi prueba"
     },
     "status": {
       "approved": "Hecho",
@@ -632,7 +670,28 @@
       "move": "Mover ${usd} de {from} a {to}",
       "watch": "Vigilar siempre este token",
       "watchNote": "Tu mosca opera los tokens vigilados sin sus filtros anti-rug, así que el riesgo es tuyo. La Fly Desk también lo revisa y puede añadirlo para todas las moscas si se ve bien.",
-      "moneyNote": "Esto mueve dinero. Sigue las reglas normales de retiro (se aplica la comisión sobre beneficios)."
+      "moneyNote": "Esto mueve dinero. Sigue las reglas normales de retiro (se aplica la comisión sobre beneficios).",
+      "proof": "Día firmado {day} · operaciones: {n}",
+      "proofSig": "Firmado con una clave poscuántica (ML-DSA-65)",
+      "proofValid": "Validadores: {ok} de {n} dijeron válido",
+      "proofInvalid": "Validadores: inválido",
+      "proofOpen": "Validadores: aún revisando",
+      "proofAnchor": "Raíz en Robinhood Chain",
+      "proofNoAnchor": "Raíz en Robinhood Chain: aún no publicada",
+      "proofV2": "Árbol validado: esperando el quórum de validadores",
+      "proofV2Done": "Árbol validado anclado por los validadores",
+      "proofBtc": "Sello de tiempo en Bitcoin: bloque {h}",
+      "proofBtcWait": "Sello de tiempo en Bitcoin: en camino",
+      "proofCheck": "Compruébalo tú mismo",
+      "proofReport": "Informe ERC-8547",
+      "proofRaw": "Datos en bruto",
+      "proofNone": "No hay registro firmado de los últimos dos días.",
+      "nftSell": "Vender {name} a su mejor oferta",
+      "nftSellNote": "Se vende al instante a la mejor oferta en OpenSea, pague lo que pague.",
+      "nftBuy": "Comprarlo si cuesta como mucho ${usd}",
+      "nftBuyNote": "El anuncio más barato en OpenSea, pagado con el efectivo de la billetera. Tu mosca lo guarda y lo vende con una buena oferta.",
+      "nftBid": "Ofertar ${usd} durante {hours} h",
+      "nftBidNote": "Una oferta de colección en OpenSea. El efectivo pasa a WETH; si nadie vende antes, vuelve."
     },
     "chats": "Chats",
     "chatsAria": "Tus chats con moscas",

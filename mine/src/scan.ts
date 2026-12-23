@@ -14,11 +14,17 @@
  *
  *   GET  /api/scan/config                  prices, the $FLYAI amount for a scan now, where to pay, the chains
  *   GET  /api/scan/recent                  the latest finished scans (public)
+ *   GET  /api/scan/nft-flags               NFT drops a new holder can't sell on OpenSea (public; 2026-12-15, the user:
+ *                                          "when you find such scam honeypot mints, put them in the rug checker"): the mint
+ *                                          radar's finds (desk_state "nft_flags") and the team's own, with the reasoning
+ *                                          (desk_state "nft_flags_manual"), newest first
  *   GET  /api/scan/job/<id>                one scan: status, and the report when done (public)
  *   GET  /api/scan/lookup?kind=&target=&chain=   the latest fresh report of a target, or null
  *   GET  /api/scan/me                      the signed-in wallet's scans, its free scan today, a payment to spend
  *   POST /api/scan { kind, target, chain?, tx? }   a new scan (signed in); 402 when it needs paying
  *   POST /api/scan/bot { kind, target, chain? }    the Discord bot's (x-scan-bot-token), SCAN_BOT_PER_DAY a day
+ *   POST /api/scan/partner { kind, target, chain? } a partner app's (x-scan-partner-token), each with its own daily cap:
+ *                                          SCAN_PARTNERS="wintr=<token>:30,other=<token>:10" (the partner charges its users)
  *   POST /api/scan/worker/claim            the worker takes the oldest queued job (Authorization: Bearer SCAN_WORKER_TOKEN)
  *   POST /api/scan/worker/done { id, verdict, title, report, cost_usd } | { id, error }
  *
@@ -51,7 +57,34 @@ export type ScanConfig = {
   workerToken: string | null;
   botToken: string | null;
   botPerDay: number;
+  partners: Map<string, { name: string; perDay: number }>;   // token -> partner
 };
+export type NftFlag = { slug: string; name: string; chain: string; url: string; contract: string | null; why: string;
+  minted: number | null; at: number; source: "radar" | "team" };
+
+/** The radar's and the team's NFT honeypot finds as one list: a slug the team wrote up keeps the team's reasoning (and
+ *  the earlier "found" time of the two), newest first. */
+export function nftFlags(auto: any, manual: any): NftFlag[] {
+  const out = new Map<string, NftFlag>();
+  const add = (f: any, source: "radar" | "team") => {
+    if (!f || typeof f.slug !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(f.slug)) return;
+    const old = out.get(f.slug);
+    const at = Number(f.at) || 0;
+    out.set(f.slug, {
+      slug: f.slug, name: String(f.name ?? f.slug).slice(0, 80), chain: String(f.chain ?? "").slice(0, 24),
+      url: `https://opensea.io/collection/${f.slug}`, contract: typeof f.contract === "string" ? f.contract : null,
+      why: String(f.why ?? "").slice(0, 600), minted: f.minted == null ? null : Number(f.minted),
+      at: old ? Math.min(old.at || at, at || old.at) : at, source,
+    });
+  };
+  // a collection made non-transferable on purpose (a soulbound pass, "Transfers disabled") can't be sold either, but it isn't a
+  // trap: the radar's finds with that reason stay off the honeypot list (2026-12-15: Collectr, a non-transferable pass on Base)
+  const byDesign = (f: any) => /transfers?\s+(are\s+)?disabled|soul\s*bound|non.?transferable|not\s+transferable/i.test(String(f?.why ?? ""));
+  for (const f of Object.values(auto ?? {})) if (!byDesign(f)) add(f, "radar");
+  for (const f of Array.isArray(manual) ? manual : Object.values(manual ?? {})) add(f, "team");
+  return [...out.values()].sort((a, b) => b.at - a.at).slice(0, 100);
+}
+
 export function scanConfig(env: NodeJS.ProcessEnv): ScanConfig {
   return {
     payTo: (env.SCAN_PAY_TO ?? "0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea").toLowerCase(),   // the dev wallet, as the fees
@@ -66,6 +99,10 @@ export function scanConfig(env: NodeJS.ProcessEnv): ScanConfig {
     workerToken: env.SCAN_WORKER_TOKEN || null,
     botToken: env.SCAN_BOT_TOKEN || null,
     botPerDay: Number(env.SCAN_BOT_PER_DAY ?? 40),
+    partners: new Map((env.SCAN_PARTNERS ?? "").split(",").map((x) => x.trim()).filter(Boolean).flatMap((x) => {
+      const m = x.match(/^([a-z0-9-]+)=([^:]{16,}):(\d+)$/);
+      return m ? [[m[2], { name: m[1], perDay: Number(m[3]) }] as const] : [];
+    })),
   };
 }
 
@@ -173,19 +210,21 @@ export function createScan(d: {
         await q.run("update mine.scan_payments set job_id = ? where tx = ?", jobId, tx);
         return used.token;
       }
+      let refusal: string | null = null;
       for (const token of ["usdg", "flyai"] as const) {
         const got = await d.transfersIn(tx, token === "usdg" ? USDG : FLYAI);
         if (got === null) throw new HttpError(409, "that transfer isn't confirmed yet: try again in a few seconds");
-        if (!got.length) continue;
+        const mine = got.filter((t) => t.from.toLowerCase() === wallet.toLowerCase());
+        if (!mine.length) continue;
         const price = token === "flyai" ? await d.flyaiPrice().catch(() => null) : null;
-        const total = { ...got[0], value: got.reduce((s, t) => s + t.value, 0n) };
+        const total = { ...mine[0], value: mine.reduce((s, t) => s + t.value, 0n) };
         const ok = payment(total, wallet, token, price, cfg, now());
-        if (!ok.ok) throw new HttpError(402, ok.why);
+        if (!ok.ok) { refusal = ok.why; continue; }
         await q.run("insert into mine.scan_payments (tx, wallet, token, amount, usd, job_id) values (?, ?, ?, ?, ?, ?)",
           tx, wallet, token, total.value.toString(), ok.usd, jobId);
         return token;
       }
-      throw new HttpError(402, "that transaction sent no USDG or $FLYAI to the scan wallet");
+      throw new HttpError(402, refusal ?? "that transaction sent no USDG or $FLYAI to the scan wallet");
     }
     const credit = await q.one<{ tx: string; token: "usdg" | "flyai" }>(
       "select tx, token from mine.scan_payments where wallet = ? and job_id is null order by at limit 1", wallet);
@@ -203,7 +242,8 @@ export function createScan(d: {
     throw new HttpError(402, "payment required");
   }
 
-  async function create(wallet: string | null, body: any, bot = false) {
+  /** `bot`: false for a paying wallet, true for the Discord bot, or a partner app (its own label and daily cap). */
+  async function create(wallet: string | null, body: any, bot: boolean | { name: string; perDay: number } = false) {
     let n;
     try { n = normalize(body?.kind, body?.target, body?.chain); } catch (e) { throw new HttpError(400, (e as Error).message); }
     const tx = body?.tx ? String(body.tx).toLowerCase() : null;
@@ -213,13 +253,17 @@ export function createScan(d: {
       if (have) return { id: have.id, status: have.status, cached: have.status === "done" };
       const id = newId();
       // the job row first (payments point at it), then the payment; a refused payment rolls both back
+      // a partner's jobs: paid_by 'bot' with wallet = 'partner:<name>' (no wallet of their users is known or kept)
+      const label = bot && bot !== true ? `partner:${bot.name}` : null;
       await q.run(`insert into mine.scan_jobs (id, kind, target, chain, wallet, paid_by) values (?, ?, ?, ?, ?, 'bot')`,
-        id, n.kind, n.target, n.chain, wallet);
+        id, n.kind, n.target, n.chain, label ?? wallet);
       let paidBy: string = "bot";
       if (bot) {
+        const cap = label ? (bot as { perDay: number }).perDay : cfg.botPerDay;
         const used = await q.one<{ n: number }>(`select count(*)::int as n from mine.scan_jobs where paid_by = 'bot'
-          and created_at >= ?::date`, today());
-        if ((used?.n ?? 0) > cfg.botPerDay) throw new HttpError(429, "the bot's scans for today are used up");
+          and wallet is not distinct from ? and created_at >= ?::date`, label, today());
+        if ((used?.n ?? 0) > cap) throw new HttpError(429, label ? "today's scans are used up" : "the bot's scans for today are used up");
+        paidBy = label ?? "bot";
       } else {
         paidBy = await pay(q, wallet!, tx, id);
         await q.run("update mine.scan_jobs set paid_by = ? where id = ?", paidBy, id);
@@ -301,6 +345,13 @@ export function createScan(d: {
     const p = url.pathname;
     if (req.method === "GET" && p === "/api/scan/config") { d.send(res, 200, await config()); return true; }
     if (req.method === "GET" && p === "/api/scan/recent") { d.send(res, 200, await recent()); return true; }
+    if (req.method === "GET" && p === "/api/scan/nft-flags") {
+      const rows = await pg.all<{ key: string; value: any }>(
+        "select key, value from public.desk_state where key in ('nft_flags', 'nft_flags_manual')");
+      const of = (k: string) => rows.find((x) => x.key === k)?.value;
+      d.send(res, 200, { flags: nftFlags(of("nft_flags"), of("nft_flags_manual")) });
+      return true;
+    }
     if (req.method === "GET" && p.startsWith("/api/scan/job/")) { d.send(res, 200, await job(p.slice("/api/scan/job/".length))); return true; }
     if (req.method === "GET" && p === "/api/scan/lookup") {
       let n;
@@ -319,6 +370,14 @@ export function createScan(d: {
     if (req.method === "POST" && p === "/api/scan/bot") {
       bearer(req, cfg.botToken, "x-scan-bot-token");
       d.send(res, 200, await create(null, await d.readJson(req), true));
+      return true;
+    }
+    if (req.method === "POST" && p === "/api/scan/partner") {
+      const t = req.headers["x-scan-partner-token"];
+      const got = Buffer.from(typeof t === "string" ? t : "");
+      const partner = [...cfg.partners].find(([k]) => k.length === got.length && timingSafeEqual(Buffer.from(k), got))?.[1];
+      if (!partner) throw new HttpError(401, "unauthorized");
+      d.send(res, 200, await create(null, await d.readJson(req), partner));
       return true;
     }
     if (req.method === "POST" && p === "/api/scan/worker/claim") {

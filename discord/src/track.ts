@@ -5,7 +5,7 @@ import { append, lines } from "./store.ts";
 const LOG = "research-log.jsonl";
 const DAY = 86_400_000;
 const DEAD_LIQ_USD = 1_000;
-const DEX_BATCH = 30, MAX_ROWS = 300;
+const DEX_BATCH = 30, MAX_ROWS = 1000;
 
 export type Row = { at: number; symbol: string; chain: string; ca: string; level: string; price: number | null; liq: number | null; source?: "scout" };   // scout: src/scout.ts, not a person's ask
 export type Tally = { level: string; n: number; medianChange: number | null; dead: number };
@@ -13,15 +13,17 @@ export type Tally = { level: string; n: number; medianChange: number | null; dea
 let rows: Row[] | null = null;
 const all = async () => rows ??= await lines<Row>(LOG);
 
+const normCa = (ca: string) => (/^0x[0-9a-fA-F]{40}$/.test(ca) ? ca.toLowerCase() : ca);
+
 /** The last time this token was checked (over an hour ago): "last time" on the card. */
-export async function before(ca: string, now = Date.now()): Promise<Row | null> {
-  const key = ca.toLowerCase();
-  return (await all()).filter((r) => r.ca === key && now - r.at > 3_600_000).at(-1) ?? null;
+export async function before(ca: string, chain: string, now = Date.now()): Promise<Row | null> {
+  const key = normCa(ca);   // chain too: the same address can be a different token on another chain (#268)
+  return (await all()).filter((r) => r.ca === key && r.chain === chain && now - r.at > 3_600_000).at(-1) ?? null;
 }
 
 export async function log(r: Omit<Row, "at" | "ca"> & { ca: string }, now = Date.now()): Promise<void> {
-  const list = await all(), ca = r.ca.toLowerCase();
-  if (list.some((x) => x.ca === ca && x.level === r.level && now - x.at < 7 * DAY)) return;
+  const list = await all(), ca = normCa(r.ca);
+  if (list.some((x) => x.ca === ca && x.chain === r.chain && x.level === r.level && now - x.at < 7 * DAY)) return;
   const row = { ...r, ca, at: now };
   list.push(row);
   await append(LOG, row);
@@ -40,7 +42,8 @@ export function tally(list: Row[], current: Map<string, { price: number | null; 
   }
   return [...out].map(([level, t]) => {
     const s = t.changes.sort((a, b) => a - b);
-    return { level, n: t.n, dead: t.dead, medianChange: s.length ? s[Math.floor(s.length / 2)]! : null };
+    const mid = Math.floor(s.length / 2);   // an even count is the mean of the two middle values (#319)
+    return { level, n: t.n, dead: t.dead, medianChange: s.length ? (s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2) : null };
   });
 }
 
@@ -51,11 +54,13 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
   for (const r of list) byChain.set(r.chain, [...new Set([...(byChain.get(r.chain) ?? []), r.ca])]);
   for (const [chain, cas] of byChain) {
     for (let i = 0; i < cas.length; i += DEX_BATCH) {
-      const pairs: any[] = await fetch(`https://api.dexscreener.com/tokens/v1/${chain}/${cas.slice(i, i + DEX_BATCH).join(",")}`, { signal: AbortSignal.timeout(20_000) })
-        .then((r) => (r.ok ? r.json() : [])).catch(() => []) as any[];
+      const res = await fetch(`https://api.dexscreener.com/tokens/v1/${chain}/${cas.slice(i, i + DEX_BATCH).join(",")}`, { signal: AbortSignal.timeout(20_000) });
+      // no answer isn't "no pools": tally() would call every token dead (from #433); the command replies "couldn't get that"
+      if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
+      const pairs = (await res.json()) as any[];
       const deepest = new Map<string, number>();
       for (const p of pairs) {
-        const ca = String(p.baseToken?.address ?? "").toLowerCase(), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
+        const ca = normCa(String(p.baseToken?.address ?? "")), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
         const had = out.get(key);
         out.set(key, { liq: (had?.liq ?? 0) + liq, price: liq >= (deepest.get(ca) ?? -1) ? Number(p.priceUsd ?? 0) || null : had?.price ?? null });
         deepest.set(ca, Math.max(liq, deepest.get(ca) ?? -1));
@@ -66,8 +71,9 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
 }
 
 export async function record(): Promise<{ total: number; week: Tally[]; month: Tally[] }> {
-  const list = (await all()).slice(-MAX_ROWS);
-  const old = list.filter((r) => Date.now() - r.at >= 7 * DAY);
+  const rows = await all();
+  // cap after the age filter: the scout logs many rows a week, so the newest MAX_ROWS could all be under 7 days old (from #784)
+  const old = rows.filter((r) => Date.now() - r.at >= 7 * DAY).slice(-MAX_ROWS);
   const current = old.length ? await currents(old) : new Map();
-  return { total: list.length, week: tally(old, current, 7), month: tally(old, current, 30) };
+  return { total: rows.length, week: tally(old, current, 7), month: tally(old, current, 30) };
 }

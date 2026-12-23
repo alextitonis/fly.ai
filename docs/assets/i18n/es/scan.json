@@ -121,5 +121,13 @@
     "site": "<b>Sitios web.</b> Abrimos el sitio en un navegador aislado con una wallet falsa sin llaves, pulsamos sus botones de conectar y reclamar, y registramos todo lo que le pide firmar a la wallet: aprobaciones, permits, órdenes de marketplace, transferencias. También revisamos listas públicas de phishing, la edad del dominio y nombres que imitan a otros.",
     "price": "<b>Precio.</b> 0,50 USDG, o $0,30 en $FLYAI, en Robinhood Chain. Quien tenga 200.000 $FLYAI (en wallet o en staking) recibe un escaneo gratis al día. Si un escaneo falla, tu pago queda para el siguiente. Los informes son públicos y se pueden compartir, y un token o sitio escaneado en las últimas 24 horas se ve gratis.",
     "limits": "<b>Límites.</b> \"Sin señales de alerta\" no es una promesa de seguridad. Los sitios de estafa pueden esconderse de los navegadores automáticos, y un equipo sin poderes especiales igual puede vender sus tokens. Nunca firmes algo que no entiendes."
+  },
+  "nft": {
+    "title": "NFT trampa (honeypots)",
+    "lede": "Drops de NFT que un nuevo dueño no puede vender en OpenSea. Las moscas prueban cada drop que ven simulando una venta desde una wallet nueva; estos fallaron. A menudo una lista oculta puede vender mientras los demás quedan atrapados, y las ofertas que ves son un cebo.",
+    "found": "encontrado {at}",
+    "noReason": "El contrato rechaza la aprobación de OpenSea para un nuevo dueño.",
+    "tag": "No se puede vender",
+    "empty": "Ninguno encontrado aún."
   }
 }

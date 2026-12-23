@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "파리를 자동 조종으로"
     },
-    "desk-api": {
-      "label": "API 및 스킬",
-      "desc": "x402로 데스크의 답변 구매"
-    },
     "traderflies_inventory": {
       "label": "인벤토리",
       "desc": "내 파리와 지갑"
@@ -249,6 +245,8 @@
       "q_leaderboard": "리더보드 확인하기",
       "q_desk": "Fly Desk 보기",
       "q_feed": "Fly Desk에 먹이 주기",
+      "q_wake": "파리나 파트너 NFT를 에이전트 NFT로 깨우기",
+      "q_star": "다른 사람의 에이전트 NFT에 별 주기",
       "q_xpost": "X에 fly.ai 밈이나 아무 글이나 올리기",
       "todayBurnTip": "{n} $FLYAI를 소각하고 이 자리에 새 퀘스트 받기 (완료한 것도 가능)",
       "todayBurnAsk": "{n} $FLYAI를 소각하고 \"{q}\" 대신 새 퀘스트를 받을까요? 완료한 퀘스트도 가능하고, 새 퀘스트도 XP를 줍니다.",
@@ -275,7 +273,30 @@
       "kNone": "현재: 아직 넣어둔 금액 없음",
       "b_fvtester": "테스터",
       "b_fvcreator": "크리에이터",
-      "b_fvace": "에이스"
+      "b_fvace": "에이스",
+      "dcLabel": "Discord",
+      "connectDc": "Discord 연결",
+      "dcIn": "fly.ai 서버 참여 중 · +50 XP",
+      "dcOut": "아직 서버에 없음",
+      "dcJoin": "서버 참여",
+      "dcHolder": "$FLYAI 홀더 역할 ✓",
+      "dcNotHolder": "$FLYAI 홀더 역할: {n} $FLYAI 보유",
+      "dc_linked": "Discord 연결됨",
+      "dc_denied": "Discord에서 취소됨",
+      "dc_expired": "시간이 너무 오래 걸렸어요, 다시 시도하세요",
+      "dc_taken": "이 Discord 계정은 다른 지갑에 연결되어 있어요",
+      "dc_failed": "Discord가 응답하지 않았어요, 다시 시도하세요",
+      "aTitle": "에이전트 NFT 깨우기",
+      "a_wake": "내 파리나 파트너 NFT 하나를 에이전트 NFT로 깨우기",
+      "a_star": "다른 사람의 파리나 파트너 에이전트 NFT에 별 주기",
+      "aHint": "한 번만. 해당 페이지에서: 에이전트 NFT로 깨우기(트랜잭션 한 번). agentnfts.io에 표시됩니다.",
+      "cTitle": "계정 연결",
+      "cHint": "프로필을 열어 연결하세요. 그룹이나 서버를 나가면 XP가 회수돼요.",
+      "c_x": "X 연결",
+      "c_telegram": "Telegram 연결 후 그룹 참여",
+      "c_discord": "Discord 연결 후 서버 참여",
+      "dcFly": "Fly Holder 역할 ✓",
+      "dcNotFly": "Fly Holder 역할: Trader Fly 보유"
     },
     "terminal": {
       "label": "Fly 터미널",
@@ -408,6 +429,18 @@
     "buzz": {
       "label": "Buzz",
       "desc": "오를까 내릴까? 블리츠, 라운드, 마켓"
+    },
+    "quantumVault": {
+      "label": "퀀텀 볼트",
+      "desc": "양자 내성 키로 토큰 잠그기"
+    },
+    "postQuantum": {
+      "label": "양자내성",
+      "desc": "금고, 서명된 기록, 검증자, ERC-8547"
+    },
+    "explorer": {
+      "label": "에이전트 탐색기",
+      "desc": "서명된 모든 거래, 검증 및 고정 완료"
     }
   },
   "footer": {
@@ -592,7 +625,11 @@
     "b_boxhoarder": "박스 수집가",
     "bn_boxhoarder": "Fly Box를 10개 여세요",
     "b_jackpot": "잭팟",
-    "bn_jackpot": "단 하나뿐인 잭팟 Fly Box를 여세요"
+    "bn_jackpot": "단 하나뿐인 잭팟 Fly Box를 여세요",
+    "s_discord": "Discord 서버 참여",
+    "h_discord": "<b>Discord</b>: 연결한 계정이 fly.ai 서버에 있는 동안 50 XP. 10,000 $FLYAI를 보유하면 홀더 역할을, Trader Fly를 보유하면 Fly Holder 역할을 받아요.",
+    "s_validator": "Fly Validator 키",
+    "h_validator": "<b>Fly Validator</b>: /compute에서 이 브라우저의 검증자 키를 등록하면 한 번 100 XP. 키가 플라이들의 서명된 기록의 매일 루트에 공동 서명합니다."
   },
   "flychat": {
     "title": "플라이 #{id}",
@@ -619,7 +656,8 @@
       "careful": "더 신중하게",
       "bolder": "더 과감하게",
       "fastSwing": "빠른 스윙",
-      "grid": "그리드 거래"
+      "grid": "그리드 거래",
+      "proof": "내 증명"
     },
     "status": {
       "approved": "완료",
@@ -632,7 +670,28 @@
       "move": "{from}에서 {to}로 ${usd} 이동",
       "watch": "이 토큰 항상 지켜보기",
       "watchNote": "지켜보는 토큰은 러그 필터 없이 거래되므로 위험은 본인 책임이에요. Fly Desk도 검사하고 괜찮아 보이면 모든 플라이에 추가할 수 있어요.",
-      "moneyNote": "자금이 이동해요. 일반 출금 규칙을 따릅니다(수익 수수료 적용)."
+      "moneyNote": "자금이 이동해요. 일반 출금 규칙을 따릅니다(수익 수수료 적용).",
+      "proof": "서명된 날 {day} · 거래 {n}건",
+      "proofSig": "양자 내성 키(ML-DSA-65)로 서명됨",
+      "proofValid": "검증자: {n}명 중 {ok}명이 유효하다고 판단",
+      "proofInvalid": "검증자: 유효하지 않음",
+      "proofOpen": "검증자: 확인 중",
+      "proofAnchor": "Robinhood Chain의 루트",
+      "proofNoAnchor": "Robinhood Chain의 루트: 아직 게시되지 않음",
+      "proofV2": "검증된 트리: 검증자 정족수 대기 중",
+      "proofV2Done": "검증자들이 앵커링한 검증된 트리",
+      "proofBtc": "비트코인 타임스탬프: 블록 {h}",
+      "proofBtcWait": "비트코인 타임스탬프: 진행 중",
+      "proofCheck": "직접 확인하기",
+      "proofReport": "ERC-8547 보고서",
+      "proofRaw": "원본 데이터",
+      "proofNone": "최근 이틀 동안 서명된 기록이 없습니다.",
+      "nftSell": "{name}을(를) 최고 오퍼에 판매",
+      "nftSellNote": "OpenSea의 최고 오퍼에 바로 판매합니다. 금액은 그 오퍼대로입니다.",
+      "nftBuy": "${usd} 이하라면 구매",
+      "nftBuyNote": "OpenSea에서 가장 싼 매물을 지갑 현금으로 삽니다. 플라이가 보유하다가 좋은 오퍼가 오면 팝니다.",
+      "nftBid": "${usd} 입찰, {hours}시간 유지",
+      "nftBidNote": "OpenSea 컬렉션 오퍼입니다. 현금이 WETH로 바뀌고, 그때까지 아무도 팔지 않으면 다시 현금으로 돌아옵니다."
     },
     "chats": "채팅",
     "chatsAria": "내 파리 채팅",

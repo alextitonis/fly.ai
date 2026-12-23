@@ -65,13 +65,15 @@ export function createAmbassadors(d: {
   }
 
   const clean = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
-  const handle = (v: unknown) => clean(v, 40).replace(/^@+/, "").replace(/^https?:\/\/(x|twitter)\.com\//i, "").replace(/[^A-Za-z0-9_]/g, "");
+  // a pasted profile link keeps just the handle: t.me/ann, twitter.com/Ann_1?lang=en (from #580)
+  const handle = (v: unknown, host: RegExp) =>
+    clean(v, 200).replace(/^@+/, "").replace(host, "").split(/[/?#]/)[0].replace(/^@+/, "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40);
 
   async function apply(req: IncomingMessage) {
     const wallet = (await d.sessionWallet(req)).toLowerCase();
     const b = await d.readJson(req);
     const app: Application = {
-      wallet, name: clean(b?.name, MAX.name), x: handle(b?.x), telegram: handle(b?.telegram),
+      wallet, name: clean(b?.name, MAX.name), x: handle(b?.x, /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\//i), telegram: handle(b?.telegram, /^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//i),
       lang: (LANGS as readonly string[]).includes(b?.lang) ? b.lang : "other",
       community: clean(b?.community, MAX.community), why: clean(b?.why, MAX.why), at: now(),
     };

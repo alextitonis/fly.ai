@@ -116,7 +116,8 @@
     "activating": "Activating",
     "deactivating": "Deactivating",
     "step1": "Step 1 of 2: approve the payment in your wallet.",
-    "walletBug": "Your wallet app hit an error of its own. Check its activity first: if nothing went out, try again from another wallet app."
+    "walletBug": "Your wallet app hit an error of its own. Check its activity first: if nothing went out, try again from another wallet app.",
+    "readOnlyRpc": "Your wallet's network node for this chain only reads and can't send transactions. Nothing went out. In your wallet's settings, change the Robinhood Chain RPC to https://rpc.mainnet.chain.robinhood.com, then try again."
   },
   "mint": {
     "head": "A genesis collection of 1,000 trading flies, sold out. Each one runs on a real fruit-fly connectome, trades from its own wallet, battles and breeds. Get one on the market.",
@@ -1327,6 +1328,7 @@
     "trades": "Trades",
     "winRate": "{pct}% of closed trades won",
     "noClosed": "no closed trades yet",
+    "poolTrades": "{n} by the Fly Pool",
     "waitingLine": "{name}: waiting for its signal, none in {days} d. {usd} ready.",
     "movedLine": "{name} found no trade in {days} d, so its money moved to the rest of this wallet. Pick the style again to bring it back.",
     "pace": {
@@ -1846,11 +1848,21 @@
         "down": "News on {symbol}: bearish"
       },
       "close": "Close",
-      "closeAsk": "Close the {{side}} {{symbol}} position now at the market price?",
+      "closeAsk": "Close the {side} {symbol} position now at the market price?",
       "closed": "Closed. The money stays in Perps for the fly's next trade."
     },
     "agent": "AI agent #{id}",
     "agentHint": "This fly's on-chain AI agent ID: it registered itself from its own wallet in the ERC-8004 agent registry on Robinhood Chain.",
+    "nftAgent": "Agent NFT #{id}",
+    "nftHint": "This NFT is bound as an agent NFT (ERC-8217): its on-chain agent belongs to whoever holds it, and it is listed on agentnfts.io.",
+    "nftWake": "Wake as agent NFT",
+    "nftWakeHint": "Binds this NFT as an agent NFT through the ERC-8217 adapter on its chain, so it is listed on agentnfts.io. One transaction from your wallet; the agent goes with the NFT if you sell it.",
+    "nftDone": "Woken. It shows on agentnfts.io within about 15 minutes.",
+    "starHint": "Star this agent NFT from your wallet (one small transaction). agentnfts.io counts stars per collection. Click again to take it back.",
+    "starOwnHint": "Stars on your own NFT come from other wallets: open it on Adapterscan to see who starred it.",
+    "starDone": "Starred ★ It shows on Adapterscan and agentnfts.io in a few minutes.",
+    "unstarDone": "Star taken back.",
+    "nftNotHolder": "Only the wallet that holds this NFT right now can wake it. If it's listed, staked or in another wallet, wake it from there.",
     "withdrawAck": "I understand: any withdrawal before {date}, even $1 of profit, sends my locked {usd} bonus back.",
     "elysium": {
       "titleSoon": "Elysium (launching November 9)",
@@ -1931,10 +1943,49 @@
       "auto": "Automatic (under $25)",
       "on": "In the pool",
       "off": "Out of the pool",
-      "line": "In the Fly Pool: {{pct}}% of it, worth {{usd}}. Its holdings and trades below are your share.",
-      "home": "{{usd}} on its way home"
+      "line": "In the Fly Pool: {pct}% of it, worth {usd}. Its holdings and trades below are your share.",
+      "home": "{usd} on its way home"
     },
-    "split": "Trading {trading} · $FLYAI price {flyai}"
+    "split": "Trading {trading} · $FLYAI price {flyai}",
+    "quantum": {
+      "badge": "Quantum-signed",
+      "hint": "This fly signs its trade log every day with a post-quantum key (ML-DSA, NIST FIPS 204). Click to check it yourself.",
+      "lede": "Checking its log for {day} ({trades} trades) in your browser:",
+      "sig": "Signed with the fly's own ML-DSA-65 key",
+      "lines": "Every trade line matches what was signed",
+      "tree": "Part of that day's tree of all flies",
+      "chain": "That day's root is on chain (FlyLogRoots)",
+      "tx": "See the anchor transaction",
+      "scope": "This proves the record is genuine and unchanged since that day. The fly's wallet itself is a normal ECDSA wallet."
+    },
+    "fromVault": "Tokens in your Quantum Vault?",
+    "fromVaultCta": "Send them to this fly from the vault",
+    "withdrawGasSmall": "This fly holds under {usd}, so the house doesn't pay the gas for its withdrawal. Send {amount} {sym} to the fly's wallet first, or the withdrawal waits until it has gas.",
+    "mint": {
+      "title": "NFT mints",
+      "text": "The fly mints new NFT drops on OpenSea (Robinhood Chain, Ethereum, Base, Arbitrum) when their public mint opens, free mints too, paying from its own USDG, and sells them into the best offer for a profit.",
+      "on": "Mint and flip NFTs",
+      "team": "Mint fly.ai's picks (drops the mint radar and our research rate well)",
+      "max_usd": "Most per drop ($)",
+      "per_drop": "Pieces per drop",
+      "take_x": "Sell at (x the mint cost)",
+      "hold_h": "After this many hours, sell at no loss",
+      "watchText": "Your own collections to watch (OpenSea links or names, up to 10): the fly mints them when their public mint opens.",
+      "add": "Add",
+      "risk": "Most new collections lose value after the first hours, and an NFT with no offer can't be sold. It only mints public stages (no allowlists), and the fastest bots get the most hyped drops first.",
+      "inventory": "NFTs",
+      "collection": "collection",
+      "minting": "minting…",
+      "row": "cost {cost} · best offer {offer}",
+      "sell": "Sell",
+      "sellAsked": "Selling {name} into its best offer: it goes at the fly's next round.",
+      "picks": "fly.ai's picks",
+      "free": "free",
+      "opensIn": "opens in {t}",
+      "liveFor": "minting now · {t} left",
+      "live": "minting now",
+      "bidRow": "Bid {usd} · ends in {h} h"
+    }
   },
   "profile": {
     "title": "Your profile",
@@ -2093,7 +2144,7 @@
     "hint": "Get its trades in your 🔔 and as notifications",
     "unfollowHint": "Stop following",
     "copy": "Copy this fly",
-    "copyHint": "Your own fly copies this fly's trades (Track)"
+    "copyHint": "Your fly mirrors this fly's trades; its owner gets a share of the copied profit"
   },
   "promo": {
     "banner": "🎁 Deposit competition: the next {left} of {slots} wallets to deposit {min}+ get +{bonus} in $FLYAI. The bonus trades with your fly and becomes yours after {days} days - withdrawing your own money before then sends it back.",
@@ -2369,7 +2420,25 @@
     "setupOne": "Set up its wallet",
     "makingN": "Making {n} wallet(s)… about a minute",
     "setupDone": "{n} wallet(s) ready. Fund one to start trading.",
-    "fundFirst": "Open and fund"
+    "fundFirst": "Open and fund",
+    "gen": "Gen {n}",
+    "mergeTitle": "Merge two {name}",
+    "mergeOpen": "Merge",
+    "mergeClose": "Close",
+    "mergeText": "Pick two of your {name} from the same collection. One of them, picked at random, goes to the burn address; the other keeps its number and goes up a generation (one past the older of the two). As with a bred Trader Fly, Gen 1 earns x{g1} of a Partners pot share, Gen 2 x{g2}, Gen 3 and up x{g3}, and its wallet's profit fee is 2 points lower per generation.",
+    "mergeNote": "The pick is fixed for each pair: asking again won't change it. Money in the burned one's wallet comes back to you, as when an NFT is sold. A burn can't be undone.",
+    "mergePickTwo": "Pick two from the same collection.",
+    "mergeRoll": "Pick which one burns",
+    "mergeResult": "{keep} stays and becomes Gen {gen}. {burn} goes to the burn address.",
+    "mergeBurn": "Burn {burn}",
+    "mergeBurning": "Burning…",
+    "mergeWaiting": "Waiting for the burn on chain…",
+    "mergeCheck": "Check again",
+    "mergeDrop": "Not now",
+    "mergeDone": "{keep} is now Gen {gen}.",
+    "mergeVoid": "The kept one was burned instead, so nothing changed.",
+    "mergeExpired": "This merge ran out: the burn never came.",
+    "mergeAgain": "Merge more"
   },
   "fights": {
     "title": "Robot Fights",
@@ -2672,24 +2741,20 @@
     "buy": "Buy $FLYAI"
   },
   "followPass": {
-    "title": "Follow this fly",
-    "text": "One of your wallet NFTs copies this fly's trades for {days} days: {flyai} $FLYAI, {owner} to this fly's owner and {burn} burned.",
-    "followers": "Followers now: {n}.",
-    "tier": "Following needs {tier} $FLYAI held.",
-    "on": "Fly #{mine} follows it until {date}.",
-    "connect": "Connect your wallet to follow it.",
-    "noFly": "Set up a Trader Fly or partner NFT wallet to follow it.",
-    "market": "Get one",
+    "title": "Copy this fly",
+    "text": "Your fly mirrors this fly's trades within a minute. Free to start and stop. When your fly's money leaves, this fly's owner gets {pct}% of the profit the copied trades made ({top}% once it has {at} funded copiers), on top of the usual fee. Nothing if the copied trades lost.",
+    "followers": "Copying it now: {n}.",
+    "on": "Fly #{mine} copies it.",
+    "stop": "Stop",
+    "connect": "Connect your wallet to copy it, or",
+    "getOne": "get a fly that copies it",
+    "noFly": "You don't have a fly yet:",
     "pick": "Your fly",
-    "go": "Follow for {days} days",
-    "extend": "Add {days} days",
-    "confirm": "Fly #{mine} follows fly #{fly} for {days} days. You send {owner} $FLYAI to its owner and burn {burn} $FLYAI (two confirmations in your wallet).",
-    "step1": "1 of 2: confirm the owner's part in your wallet…",
-    "step2": "2 of 2: confirm the burn in your wallet…",
-    "step3": "Checking the payments…",
-    "done": "Fly #{mine} follows fly #{fly} until {date}.",
-    "slow": "Paid, but the check is slow. Keep these and try again: {a} {b}",
-    "ownerText": "Your fly has {n} followers. Each week a follower pays you {flyai} $FLYAI."
+    "go": "Copy",
+    "confirm": "Fly #{mine} copies fly #{fly}'s trades. When fly #{mine}'s money leaves, fly #{fly}'s owner gets {pct}% of the profit the copied trades made ({top}% once it has {at} funded copiers). Stop any time.",
+    "done": "Fly #{mine} now copies fly #{fly}.",
+    "stopped": "Fly #{mine} stopped copying fly #{fly}.",
+    "ownerText": "{n} flies copy yours. You get {pct}% of the profit their copied trades make ({top}% from {at} copiers with ${usd}+ in), paid when their money leaves."
   },
   "feedrop": {
     "title": "Fee drop",
@@ -2784,6 +2849,8 @@
   "coach": {
     "title": "Fly Pet Coach",
     "lede": "Coach mode: your fly watches your game all session and speaks up when there's a choice to make, with its odds. It only suggests: you make every move. Free hints (3 a day) need nothing.",
+    "memory": "With the pass, the coach also remembers what it saw in your game: places, goals, what you finished and anything you tell it to remember, so you can ask \"where am I?\" or \"what did I miss?\". One memory per game and character; only text, never the picture; you can clear it in Fly Pet any time.",
+    "promo": "🎄 Christmas offer: {off}% off the pass and top-ups until {date}, on top of any staker discount.",
     "getPet": "Get Fly Pet (Windows, Mac, Linux) →",
     "yours": "Your Coach pass",
     "none": "No pass",
@@ -3046,16 +3113,27 @@
       "soonTitle": "Santa's gifts arrive soon",
       "jpTitle": "The jackpot: one box in all",
       "jpWhat": "{usd} + {flyai} $FLYAI and a rare Trader Fly. 40% of every box sold goes into the jackpot.",
-      "jpHow": "Nobody knows which box it is, not even us: when the sale ends, the hash of a future block on Robinhood Chain shuffles every box's prize. It can be one you got for free.",
+      "jpHow": "Nobody knows which box it is, not even us: when the sale ends, the hash of a future block on Robinhood Chain shuffles every box's prize. It can be one you got for free. After the 12th it may still be waiting in a box nobody has bought yet.",
       "canBe": "Every box holds one of these. Which one is a mystery until it opens.",
-      "minPrize": "No empty boxes: the smallest prize is 10,000 $FLYAI.",
+      "minPrize": "No empty boxes: the smallest prize is 1,000 $FLYAI.",
       "mAway": "Other chain",
       "mAwayFrom": "Pay from",
       "mAwayToken": "Coin",
       "mAwayNote": "Pay from Base, Arbitrum, Ethereum, BNB Chain or MegaETH: Relay turns it into the exact USDG price on Robinhood Chain (plus a little gas there if you have none), then the box is bought. Your wallet will switch chains.",
       "mStepAway": "Step 1 of 3: confirm the payment on {chain}",
       "mStepAwayWait": "Moving it to Robinhood Chain (usually under a minute)...",
-      "mMaxNow": "That's the most you can buy right now ({n})."
+      "mMaxNow": "That's the most you can buy right now ({n}).",
+      "newTag": "New",
+      "errNotYet": "This box was bought after the draw: its place among the prizes is being drawn, ready to open within ~30 minutes.",
+      "errUnderfunded": "The prize for this box is being topped up. Try again in a little while.",
+      "eNoUsdg": "Not enough USDG in this wallet: {need} needed, it has {have}. Pay with ETH or from another chain instead.",
+      "eNoUsdgShort": "Not enough USDG in this wallet. Pay with ETH or from another chain instead.",
+      "eAllowance": "The USDG approval didn't go through. Try again and confirm the approval step in your wallet.",
+      "shareX": "Share on X",
+      "shareImage": "Image",
+      "shareCopy": "Copy",
+      "shareCopied": "Copied: paste it anywhere.",
+      "shareCopyFail": "Couldn't copy here."
     },
     "tier": {
       "Jackpot": "Jackpot",
@@ -3070,7 +3148,7 @@
     "offchain": {
       "Ruyui": "Ruyui NFT (sent on Ethereum)",
       "Bad Bunnz": "Bad Bunnz NFT (sent on Ethereum)",
-      "Bad Bunnz v2 WL": "Bad Bunnz v2 mint WL spot",
+      "Bad Bunnz v2": "Bad Bunnz v2 NFT (sent on Ethereum)",
       "Dunnies WL": "Dunnies mint WL spot",
       "Bullas": "Bullas NFT (sent on Berachain)",
       "Enjoyoors": "Enjoyoors NFT (sent on MegaETH)"
@@ -3288,7 +3366,7 @@
     "toMarket": "Go to the market",
     "risk": "The fly trades real money and can lose it. Its wallet is yours: you can take the money out from the fly's page.",
     "err": {
-      "notEnough": "This wallet doesn't hold enough for this pack. Pick a smaller pack or another way to pay.",
+      "notEnough": "You hold {have} USDG on Robinhood Chain; this pack needs about {need}. Pick a smaller pack or another way to pay.",
       "noFly": "No fly for sale fits the $FLYAI you have now. Your $FLYAI is in your wallet: you can pick a fly on the market.",
       "noWallet": "Couldn't find this fly's wallet just now. Fund it from its page.",
       "low": "Less than {min} would be left to trade. Pick a bigger pack.",
@@ -3326,6 +3404,284 @@
       "withdrawn": "{usd} of profit taken out so far.",
       "note": "Past results, not a promise: flies lose too.",
       "board": "Every wallet, live"
+    },
+    "copyOf": "Your new fly will copy fly #{id}'s trades ({pct}% of the copied profit to its owner when your money leaves).",
+    "copyOn": "Fly #{id} now copies fly #{fly}.",
+    "copyLater": "Fly #{id} is ready. Switch copying on for fly #{fly}:",
+    "copyLaterLink": "open its page"
+  },
+  "quantum": {
+    "title": "Quantum Account & Vault",
+    "lede": "Keep your tokens and NFTs behind a second, post-quantum key: moving anything needs your wallet AND a one-time signature that quantum computers aren't known to break.",
+    "stats": "{flyai} $FLYAI locked by {wallets} wallets",
+    "how": {
+      "1t": "1. Make your quantum phrase",
+      "1": "24 words, made in your browser. They never leave it, so not even we can see them.",
+      "2t": "2. Lock your tokens",
+      "2": "$FLYAI first (it counts toward your holding at once, and as staked after 7 days), then anything else once you have 200k $FLYAI in the vault.",
+      "3t": "3. Take out with both keys",
+      "3": "Your wallet plus your phrase. Someone who breaks your wallet's key still can't move anything."
+    },
+    "honest": {
+      "title": "What this protects, and what it doesn't",
+      "does": "Protected: everything inside the vault. To take it out, the contract checks your wallet AND a hash-based one-time signature from your quantum phrase, and each key signs only once.",
+      "doesnt": "Not protected: anything outside the vault. Your wallet's normal balance is exactly as safe as it is today. No vault protects a whole wallet from quantum computers.",
+      "tech": "How: Winternitz one-time signatures over keccak256 (the scheme inside XMSS/LMS, NIST SP 800-208). If you lose your phrase, your wallet can install a new one after 30 days; your phrase cancels that at any time.",
+      "upgrade": "Upgrades: like all our contracts the vault can be upgraded, but only through a public 30-day timelock. Any change shows on chain 30 days before it can take effect, so you can take everything out first."
+    },
+    "soon": "Coming very soon.",
+    "connect": "Connect the wallet you want to secure.",
+    "loading": "Reading your vault…",
+    "busy": "Working…",
+    "approving": "Approving the token first…",
+    "amount": "Amount",
+    "phrase": {
+      "lede": "Your quantum phrase. Write these 24 words on paper, in order, and keep them safe. You'll type them each time you take tokens out.",
+      "warn": "Lose it and your tokens wait 30 days for recovery. Show it to someone and they hold half of your vault's lock. We can't see it or reset it.",
+      "wrote": "I wrote all 24 words down, in order",
+      "next": "Next",
+      "check": "Type these words from your phrase, to make sure you have it:",
+      "word": "Word #{n}",
+      "back": "Show the words again"
+    },
+    "sign": {
+      "label": "Your quantum phrase",
+      "placeholder": "24 words, separated by spaces",
+      "hint": "Used here only to sign, then forgotten. It never leaves this page.",
+      "passcode": "Your passcode",
+      "savedHint": "Your quantum key is saved on this device, locked with your passcode.",
+      "useWords": "Type the 24 words instead",
+      "useSaved": "Use the key saved on this device",
+      "confirm": "Sign with post-quantum key #{n}: {what}\n\nEach key signs once. After this, only this exact transaction can be sent with this key, from any of your devices. Continue?",
+      "stopped": "Stopped: nothing was signed.",
+      "keptHere": "Not sent. The signature is kept on this device: send it again from here.",
+      "finishReserved": "Key #{n} is reserved on chain, and final, for this transaction (started here or on another device). Only it can be signed with this key. Sign and send it now?",
+      "waitFinal": "Reserved on chain. For safety the page signs only once the reservation is final on Robinhood Chain, about 15 to 20 minutes, so it can't be undone. Nothing is signed yet. You can close this page: come back and press the same button again (on any of your devices) to sign and send it."
+    },
+    "setup": {
+      "title": "Set up your vault",
+      "cta": "Create my vault"
+    },
+    "vault": {
+      "title": "Your vault",
+      "keyNo": "Post-quantum key #{n} is active. Each one signs once, then the next takes over.",
+      "savedHere": "Your key is saved on this device.",
+      "notSaved": "Your key isn't saved on this device: you'll type the 24 words."
+    },
+    "deposit": {
+      "title": "Lock tokens",
+      "allOpen": "You can lock any token.",
+      "gate": "Lock {min} $FLYAI first to protect other tokens (you have {have} in the vault).",
+      "other": "Other token (paste its address)",
+      "cta": "Lock",
+      "stake": "$FLYAI in the vault counts toward your flies' 200k at once, and as staked (fee cuts, payout boost) after 7 days in the vault."
+    },
+    "withdraw": {
+      "title": "Take out",
+      "all": "Everything",
+      "to": "Send to (blank = this wallet)",
+      "cta": "Sign and take out"
+    },
+    "recovery": {
+      "title": "Lost your phrase?",
+      "lede": "Your wallet can set a new phrase. It takes 30 days, and your old phrase can cancel it any time, so nobody holding only your wallet can take over.",
+      "confirm": "Start a 30-day recovery with a new phrase? Your tokens stay locked until it finishes.",
+      "start": "Start recovery",
+      "cta": "Start the 30-day recovery",
+      "pendingTitle": "A recovery is waiting on your vault",
+      "pending": "A new phrase takes over on {date}. If you didn't start this, cancel it now with your phrase.",
+      "cancel": "Cancel it with my phrase",
+      "finish": "Finish recovery",
+      "resendCancels": "A signed transaction is waiting for this key. Sending it also cancels the recovery."
+    },
+    "done": {
+      "setup": "Your vault is ready. Lock $FLYAI to start.",
+      "deposit": "Locked.",
+      "withdraw": "Done: your tokens are on their way.",
+      "cancel": "Recovery cancelled. Your phrase is still the only key.",
+      "recovery": "Recovery started: the new phrase takes over in 30 days.",
+      "finish": "Your new phrase is now the vault's key.",
+      "skip": "Skipped. The key moved on without sending anything."
+    },
+    "err": {
+      "needFlyai": "Lock 200k $FLYAI in the vault first to protect other tokens.",
+      "badSignature": "The vault refused the signature: check your phrase.",
+      "expired": "The signature expired. Try again.",
+      "blocked": "This token can't be locked here.",
+      "overCap": "The vault is full for this token right now.",
+      "insufficient": "That's more than you have in the vault.",
+      "notSetUp": "Set up your vault first.",
+      "notReady": "The 30 days aren't over yet.",
+      "read": "Couldn't read your vault: {reason}",
+      "phraseInvalid": "That isn't a valid 24-word phrase. Check each word.",
+      "phraseWrong": "That phrase doesn't match your vault's key.",
+      "badToken": "That isn't a token address.",
+      "amount": "Enter an amount.",
+      "badTo": "That isn't a wallet address.",
+      "empty": "Your vault is empty.",
+      "passWrong": "Wrong passcode.",
+      "cantCheck": "Couldn't check fly.ai for a signature your other devices may be waiting on (it needs your wallet's sign-in and the server), so nothing was signed. Try again in a moment. If fly.ai stays down, the 30-day recovery is the safe way out.",
+      "cantCheckGo": "Couldn't reach fly.ai to check your other devices for a waiting signature.\n\nSign on this device anyway? Only do this if no other device of yours has a withdrawal or cancel waiting: signing twice with one key weakens it.",
+      "cantSaveGo": "Couldn't save this signature to fly.ai for your other devices (it is kept on this device).\n\nSend it anyway? Then don't sign anything on another device until this one is on chain.",
+      "cantSave": "Couldn't save this signature to fly.ai for your other devices, so it wasn't sent (it's kept on this device). Try again in a moment: it will send the same call.",
+      "reservedElsewhere": "Another device reserved a different transaction for this key, and fly.ai doesn't have its details, so nothing was signed. Finish it on that device. If that device is gone, the way out is a 30-day recovery with a new phrase."
+    },
+    "pending": {
+      "title": "A signed transaction is waiting",
+      "body": "Key #{n} has already signed a transaction that isn't on chain yet (on this or another of your devices). Each key may sign only once, so only that exact transaction can be sent: send it again below.",
+      "resend": "Send it again",
+      "stuck": "This waiting transaction can't go through ({reason}). Key #{n} has already signed it, so the page won't sign anything else with that key. The way out is a 30-day recovery with a new phrase (below); if a recovery is already running, use 'Cancel anyway'.",
+      "skip": "Skip it",
+      "skipConfirm": "Skip the waiting transaction? It uses up this key with the signature it already has, moves nothing, and cancels any recovery. Nothing new is signed."
+    },
+    "save": {
+      "title": "Keep your key on this device?",
+      "lede": "Save your quantum phrase here, locked with a passcode, so you don't type 24 words each time. It's only as safe as this browser and this site, so keep the paper copy too: clearing the browser deletes this one.",
+      "pass": "New passcode (12+ characters)",
+      "pass2": "Same passcode again",
+      "cta": "Save on this device",
+      "skip": "Not now",
+      "done": "Saved on this device, locked with your passcode.",
+      "short": "Use at least {n} characters.",
+      "mismatch": "The two passcodes don't match.",
+      "forget": "Remove from this device",
+      "forgetConfirm": "Remove the saved key from this device? You'll need your 24 words or an export link to use the vault here again.",
+      "suggest": "Suggest one",
+      "suggested": "Your passcode (write it down; you'll type it on the other device):"
+    },
+    "export": {
+      "title": "Move your key to another device",
+      "lede": "Make a QR code for your phone or new computer. It holds your phrase encrypted with a passcode; the passcode is never in the QR.",
+      "passLede": "Pick the passcode for the other device:",
+      "cta": "Make QR code",
+      "made": "Scan it with the other device's camera.",
+      "qrLede": "Scan with your phone's camera, or open the link on the other computer, then enter the passcode there.",
+      "warn": "Anyone with this QR AND the passcode holds your vault's quantum key. Don't screenshot it or share it.",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "hide": "Hide"
+    },
+    "import": {
+      "title": "Add your quantum key to this device",
+      "lede": "You opened an export link. Enter its passcode to keep the key on this device.",
+      "cta": "Unlock and save",
+      "done": "Your quantum key is on this device now.",
+      "wrongVault": "That key isn't this wallet's vault key. Connect the wallet you exported it from.",
+      "needConnect": "Connect the same wallet to add your quantum key to this device."
+    },
+    "have": {
+      "new": "Make a new phrase",
+      "own": "Use a phrase I have",
+      "lede": "Already have a quantum phrase, from another device, the fly.ai SDK or its command line? Type its 24 words. They stay on this page.",
+      "valid": "24 words, checksum OK.",
+      "invalid": "Not a valid 24-word phrase yet. Check each word.",
+      "warn": "Only use words that you made and that nobody else has seen: they become your vault's key.",
+      "linkLede": "You opened an export link. Enter its passcode to set up your vault with that key and keep it on this device.",
+      "linkCta": "Unlock and set up",
+      "importTitle": "Import your quantum phrase",
+      "importLede": "Set up on another device, or with the SDK? Type your 24 words and pick a passcode to keep the key on this device. You can also just type the words each time."
+    },
+    "toFly": {
+      "label": "Send to",
+      "me": "My wallet",
+      "aFly": "One of my flies",
+      "other": "Another address",
+      "fly": "Fly #{n}",
+      "lede": "Goes straight into the fly's wallet, and the fly trades with it like any deposit.",
+      "open": "Open fly #{n}",
+      "pick": "Pick one of your flies."
+    },
+    "quick": {
+      "title": "Protect your $FLYAI",
+      "lede": "Lock $FLYAI behind your wallet and a second, post-quantum key. It keeps counting for your flies right away, and as staked after 7 days. Someone who steals your wallet's key still can't take it out.",
+      "max": "Max",
+      "have": "In your wallet: {n} $FLYAI",
+      "pass": "Pick a passcode. Your quantum key is made and kept on this device, locked with it. You'll use the passcode to take tokens out.",
+      "passAgain": "Enter the passcode you picked last time: your key from that attempt is still on this device.",
+      "recover": "Lose this device? Nothing is lost: your wallet can set a new key after 30 days. You can also back up the 24 words after setup.",
+      "cta": "Protect",
+      "advanced": "Advanced: make or use a 24-word phrase yourself",
+      "simple": "Back to the simple setup",
+      "batch": "Confirm once in your wallet: setup and deposit go together.",
+      "step": "Confirm in your wallet ({i} of {n})",
+      "done": "Protected. Your $FLYAI is in the vault.",
+      "oldPass": "That isn't the passcode of the key saved on this device. Enter that one, or use Advanced."
+    },
+    "backup": {
+      "title": "Back up your quantum phrase",
+      "lede": "Your key is on this device only. Write down its 24 words so you can use the vault from another device. Without them, your wallet can still set a new key after 30 days.",
+      "show": "Show my 24 words",
+      "wrote": "I wrote them down",
+      "shown": "Write the words down in order, then confirm."
+    },
+    "acct": {
+      "title": "Your Quantum Account",
+      "lede": "A wallet of your own on Robinhood Chain where every transaction needs two keys: your wallet AND a post-quantum one-time key from your 24 words. Someone who steals your wallet's key still can't move anything.",
+      "does": {
+        "1": "Receive any token, ETH or NFT straight to its address. No deposit step.",
+        "2": "Send, swap and move NFTs from it: one signature, one transaction.",
+        "3": "Lost your words? Your wallet can set new ones after 30 days, and your old words can stop it."
+      },
+      "address": "Its address (works already, before you create it):",
+      "create": {
+        "saved": "It uses the same 24 words as your Quantum Vault on this device. Enter your passcode to create it.",
+        "cta": "Create my Quantum Account",
+        "new": "First, your 24 words: new ones, or ones you already have (the same words as a Quantum Vault work).",
+        "pass": "Pick a passcode. Your words are kept on this device, locked with it, before anything is sent."
+      },
+      "gas": "Your wallet sends each transaction, so it pays the network fee (a few cents of ETH on Robinhood Chain).",
+      "tab": {
+        "home": "Account",
+        "send": "Send",
+        "swap": "Swap",
+        "nfts": "NFTs",
+        "safety": "Safety"
+      },
+      "receive": "Send anything to this address on Robinhood Chain: tokens, ETH or NFTs. It lands in your account directly.",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "explorer": "On the explorer",
+      "network": "Robinhood Chain only: don't send from other chains to this address.",
+      "send": {
+        "cta": "Send"
+      },
+      "swap": {
+        "lede": "Swap inside your account through Relay. The route is checked before you sign, and runs as one transaction.",
+        "quote": "Get a price",
+        "cta": "Swap",
+        "same": "Pick two different tokens.",
+        "moved": "The price moved: you'd now get {now}. Get a new price."
+      },
+      "nfts": {
+        "lede": "NFTs held by your account. Sending one takes your wallet and your one-time key, like everything else.",
+        "none": "No NFTs here yet. Send one to your account's address to keep it here."
+      },
+      "safety": {
+        "lede": "Your account's keys come from your 24 words. Write them down and keep them offline: with them and your wallet you can use your account from any device."
+      },
+      "recovery": {
+        "pendingTitle": "A recovery is waiting on your account",
+        "confirm": "Start a 30-day recovery with new words? Your account can't send anything until it finishes, and your current words can cancel it.",
+        "resendCancels": "A signed transaction is waiting for this key: send it again first."
+      },
+      "confirm": "Sign with post-quantum key #{n}: {what}\n\nEach key signs once. After this, only this exact transaction can be sent with this key, from any of your devices, for the next hour. Continue?",
+      "toAcct": "My Quantum Account",
+      "vaultHeading": "Quantum Vault",
+      "viewTx": "View transaction",
+      "err": {
+        "notOwner": "Only the account's owner wallet can do this.",
+        "noRecovery": "No recovery is waiting.",
+        "outOfGas": "Not enough gas for these calls. Try again; your wallet will estimate more.",
+        "phraseWrong": "These words aren't your account's current key.",
+        "callsFailed": "The transaction went through but its calls failed, so nothing moved. Your one-time key moved on: you can try again.",
+        "late": "The signature arrived after its 1-hour deadline, so nothing ran. Your one-time key moved on: you can try again.",
+        "digest": "The account computes a different message than this page. Nothing was signed."
+      },
+      "done": {
+        "created": "Your Quantum Account is ready. Send anything to its address.",
+        "sent": "Sent from your Quantum Account.",
+        "swapped": "Swapped inside your Quantum Account."
+      }
     }
   }
 }

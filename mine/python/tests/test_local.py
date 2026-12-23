@@ -42,6 +42,18 @@ def test_shards_round_trip():
     assert reg["y_kind"] == 1 and reg["y"][3] == [1.5]
 
 
+def test_train_infers_one_class_count_for_every_shard():
+    # classes omitted and the data sorted by class: the first shard and the eval
+    # shard hold only class 0, but every shard must still claim all 3 classes
+    uploads = []
+    local = Fleet(server="http://localhost", admin_token="local")
+    local.upload = lambda b: uploads.append(b) or "h"
+    local._start = lambda spec, wallet, order: spec
+    x = [[float(i)] for i in range(8)]
+    local.train(mlp([1, 4, 3]), x, [0, 0, 0, 0, 1, 1, 2, 2], shards=2, eval=(x[:2], [0, 0]))
+    assert [decode_shard(b)["y_dim"] for b in uploads] == [3, 3, 3]
+
+
 def test_evolve_sphere():
     run = fleet.evolve(fitness=sphere(target=[1, -2, 0.5]), dim=3, generations=25, pairs=16, pairs_per_job=8, sigma=0.3, lr=0.2, timeout_s=30)
     points = list(run.watch(every=0.5))
@@ -79,6 +91,19 @@ def test_complete():
     texts = order.texts()
     assert len(texts) >= 3 and all(t for t in texts[:3]), texts
     print("complete:", texts[:3])
+
+
+def test_complete_texts_pads_unsettled_trailing_jobs():
+    # only the first of three jobs settled: the trailing prompts are still
+    # answered for, as None, so texts() lines up with the prompts sent
+    from flyai_compute import Order
+    local = Fleet(server="http://localhost", admin_token="local")
+    local.upload = lambda b: "h"
+    local.create = lambda spec, wallet=None, **kw: Order(local, {"id": "o"})
+    order = local.complete(["p1", "p2", "p3", "p4", "p5"], batch=2)
+    order.results = lambda: [{"index": 0, "output": {"url": "/api/blobs/a"}}]
+    local.blob = lambda url: b'{"texts": ["a", "b"]}'
+    assert order.texts() == ["a", "b", None, None, None]
 
 
 if __name__ == "__main__":

@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "title": "Fly Test",
+    "description": "Cho một bộ não ruồi giấm thật xem một bức ảnh. 166,700 neuron chạy ngay trong trình duyệt của bạn, xem ảnh thu nhỏ của bạn cuộn vào tầm nhìn: con ruồi sẽ bỏ chạy, quay lại nhìn, lùi lại hay thờ ơ? Ảnh của bạn không bao giờ rời khỏi thiết bị."
+  },
+  "head": {
+    "title": "Fly <span>Test</span>",
+    "sub": "Cho một bộ não ruồi thật xem ảnh thu nhỏ của bạn. 166,700 neuron từ connectome của ruồi giấm nhìn nó cuộn vào tầm nhìn, và các lệnh chúng gửi xuống cơ thể cho biết con ruồi sẽ làm gì. Ảnh của bạn không bao giờ rời khỏi thiết bị."
+  },
+  "status": {
+    "loading": "đang tải bộ não ruồi…",
+    "progress": "đang tải bộ não ruồi: {text}",
+    "error": "không tải được bộ não: {text}",
+    "ready": "bộ não sẵn sàng · {n} neuron",
+    "labels": "nhãn",
+    "brain": "não ruồi",
+    "wiring": "đang nối 25 M synapse",
+    "looking": "con ruồi đang nhìn…",
+    "looked": "đã nhìn trong {ms} ms"
+  },
+  "drop": {
+    "title": "Thả ảnh vào đây",
+    "or": "hoặc",
+    "pick": "Chọn một ảnh",
+    "paste": "Bạn cũng có thể dán ảnh (Ctrl+V).",
+    "samples": "Chưa có ảnh? Thử một ảnh mẫu:",
+    "sampleText": "Chữ vàng lớn",
+    "sampleSpot": "Một đốm tối",
+    "sampleSky": "Bầu trời yên ả",
+    "sampleFace": "Hai con mắt to",
+    "bad": "Tệp đó không phải ảnh mà trình duyệt này mở được."
+  },
+  "view": {
+    "yours": "Ảnh của bạn",
+    "heat": "Mắt nó nhìn vào đâu",
+    "heatNote": "Càng sáng = mắt ruồi càng bắt được nhiều: các cạnh sáng và tối, và những gì thay đổi khi ảnh hiện dần ra.",
+    "fly": "Con ruồi nhìn thấy gì",
+    "flyNote": "32 × 18 chấm trên cả hai mắt, theo màu của ruồi: ruồi nhìn màu xanh lá và xanh dương tốt hơn nhiều so với màu đỏ."
+  },
+  "result": {
+    "title": "Phản ứng của con ruồi",
+    "waiting": "Hãy cho nó xem một bức ảnh.",
+    "score": "Điểm kích động",
+    "beats": "kích động ruồi hơn {p}% ảnh thu nhỏ YouTube thật",
+    "spikes": "{n} xung từ các neuron đi xuống của nó, tức là các lệnh của não gửi xuống cơ thể",
+    "flee": "Nó nhảy bật ra xa!",
+    "fleeLine": "Các neuron thoát hiểm của nó phát xung mạnh. Sợi thần kinh khổng lồ là cách ruồi tránh cú đập.",
+    "turn": "Nó quay lại nhìn.",
+    "turnLine": "Các neuron lái của nó phát xung: nó muốn nhìn rõ hơn.",
+    "back": "Nó lùi lại.",
+    "backLine": "Các neuron moonwalker của nó phát xung, những neuron khiến ruồi đi lùi.",
+    "walk": "Nó đi tới gần.",
+    "walkLine": "Các neuron lệnh đi bộ của nó phát xung: nó tiến lại xem cho rõ.",
+    "shrug": "Nó thờ ơ.",
+    "shrugLine": "Không có lệnh nào nổi bật. Với một con ruồi, đây chỉ là một bức ảnh nữa.",
+    "commands": "Não nó đã bảo cơ thể làm gì",
+    "escape": "Thoát",
+    "turnG": "Quay",
+    "backG": "Lùi",
+    "walkG": "Đi",
+    "vsTypical": "so với một ảnh thu nhỏ thông thường",
+    "card": "📸 Lưu thẻ",
+    "again": "Thử ảnh khác",
+    "history": "Các ảnh của bạn",
+    "historyNote": "Đang thử hai ảnh thu nhỏ? Lựa chọn của con ruồi là ảnh có điểm kích động cao hơn. Chỉ lưu trong tab này, không lưu gì cả."
+  },
+  "honest": {
+    "title": "Cái này có dự đoán lượt xem không?",
+    "body": "Không. Chúng tôi đã thử trên 13,784 ảnh thu nhỏ YouTube thật: mức độ phản ứng của ruồi không nói lên video nào có nhiều lượt xem hơn (50.2%, tức là tung đồng xu). Các mô hình ảnh AI thông thường làm tốt hơn một chút. Đây chỉ là cách một con ruồi phản ứng với ảnh của bạn, để vui thôi.",
+    "how": "Cách hoạt động",
+    "howBody": "Ảnh của bạn cuộn vào tầm nhìn như một đoạn phim ngắn, được nhìn ở độ phân giải của ruồi với màu của ruồi. Tín hiệu sáng, tối và thay đổi của mỗi mắt kích hoạt khoảng 320 loại neuron chiếu thị giác, và từ đó là hệ dây thật của connectome MaleCNS. Chúng tôi đếm các neuron đi xuống: thoát hiểm (sợi khổng lồ và các đối tác của nó), lái, lệnh moonwalker và đi bộ, rồi so với những gì 400 ảnh thu nhỏ thật nhận được."
+  },
+  "card": {
+    "made": "flyaiworld.com/flytest"
+  }
+}

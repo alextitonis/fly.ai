@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "Quyền riêng tư — fly.ai",
+    "description": "Những gì trang web fly.ai compute và tiện ích mở rộng trình duyệt fly.ai compute lưu trữ, và những gì chúng không bao giờ thu thập."
+  },
+  "head": {
+    "eyebrow": "Quyền riêng tư",
+    "title": "Chính sách quyền riêng tư",
+    "lede": "Dành cho fly.ai compute: các trang web dưới flyaiworld.com/compute và tiện ích mở rộng trình duyệt \"fly.ai compute\". Cập nhật lần cuối ngày 18 tháng 9 năm 2026."
+  },
+  "main": {
+    "h31": "Tóm tắt",
+    "p1": "fly.ai compute cho mượn GPU hoặc CPU nhàn rỗi của máy tính bạn để phục vụ nghiên cứu bộ não ruồi giấm. Để làm vậy, nó cần một token ngẫu nhiên cho thiết bị của bạn và, nếu bạn muốn nhận phần thưởng, một địa chỉ ví. Nó không bao giờ đọc các trang bạn truy cập, lịch sử duyệt web, thao tác gõ phím hay bất cứ thứ gì khác trên máy tính của bạn. Chúng tôi không bán dữ liệu, không hiển thị quảng cáo và không chạy công cụ phân tích.",
+    "h32": "Những gì tiện ích mở rộng lưu trên máy tính của bạn",
+    "li1": "<b>Cài đặt của bạn:</b> công tắc bật/tắt, GPU hoặc CPU, cường độ, tên hiển thị tùy chọn và địa chỉ máy chủ.",
+    "li2": "<b>Một token thiết bị:</b> một mã ngẫu nhiên máy chủ cấp cho thiết bị này, để công việc của nó được tính. Nó không liên kết với danh tính của bạn.",
+    "p2": "Những dữ liệu này nằm trong bộ nhớ của tiện ích mở rộng trong trình duyệt và bị xóa khi bạn gỡ cài đặt tiện ích.",
+    "h33": "Những gì máy chủ của chúng tôi lưu giữ",
+    "li3": "<b>Thiết bị của bạn:</b> một mã băm của token thiết bị, tên hiển thị tùy chọn bạn đã nhập, và thời điểm nó được tạo cũng như lần cuối được thấy.",
+    "li4": "<b>Công việc:</b> thiết bị đã chạy những job mô phỏng nào, kết quả của chúng và chúng có được kiểm chứng hay không, cùng số điểm chúng kiếm được.",
+    "li5": "<b>Một địa chỉ ví, chỉ khi bạn liên kết:</b> để trả phần thưởng. Đó là một địa chỉ blockchain công khai, được chứng minh bằng chữ ký trong ví của bạn; chúng tôi không bao giờ thấy khóa của bạn. Số tiền stake của nó trong contract staking được đọc từ blockchain công khai.",
+    "li6": "<b>Đơn hàng, nếu bạn mua compute:</b> cài đặt của đơn hàng, ví đã thanh toán, giao dịch thanh toán, và các tệp bạn tải lên cho job của mình (lưu 14 ngày trừ khi chúng là một phần nghiên cứu của chính chúng tôi).",
+    "p3": "Địa chỉ IP chỉ được dùng trong bộ nhớ, tối đa một giờ, để hạn chế lạm dụng (ví dụ, một địa chỉ có thể đăng ký bao nhiêu thiết bị mới). Chúng tôi không lưu chúng. Các nhà cung cấp hosting của chúng tôi (Fly.io cho máy chủ, Vercel cho trang web) có thể giữ nhật ký kết nối tiêu chuẩn của riêng họ.",
+    "h34": "Những gì chúng tôi không bao giờ thu thập",
+    "p4": "Không lịch sử duyệt web, không nội dung trang, không lượt nhấp hay thao tác gõ phím, không vị trí ngoài những gì nêu trên, không tin nhắn cá nhân, không địa chỉ email và không thông tin thẻ thanh toán. Tiện ích mở rộng không có quyền truy cập vào các trang bạn truy cập.",
+    "h35": "Ai thấy gì",
+    "li7": "<b>Công khai:</b> bảng xếp hạng hiển thị các địa chỉ ví đã liên kết (rút gọn) cùng điểm của chúng. Kết quả nghiên cứu từ các thí nghiệm của chính chúng tôi được công bố.",
+    "li8": "<b>Miner:</b> bất kỳ ai nhận một job đều thấy đầu vào của job đó. Đó là cách điện toán phân tán hoạt động, nên người mua được dặn không gửi bí mật.",
+    "li9": "<b>Không ai khác:</b> chúng tôi không bán hay chia sẻ dữ liệu với bên thứ ba, và không dùng nó cho việc gì ngoài vận hành mạng lưới, trả phần thưởng và ngăn chặn lạm dụng.",
+    "h36": "Lựa chọn của bạn",
+    "li10": "Tiện ích mở rộng không làm gì cho đến khi bạn bật nó, và dừng ngay lập tức khi bạn tắt.",
+    "li11": "Gỡ cài đặt tiện ích mở rộng sẽ xóa cài đặt và token của nó khỏi trình duyệt của bạn.",
+    "li12": "Để yêu cầu xóa dữ liệu của thiết bị hoặc ví của bạn khỏi máy chủ của chúng tôi, hãy liên hệ với chúng tôi kèm địa chỉ ví hoặc tên hiển thị. Dữ liệu đã được ghi lên blockchain công khai (các lần nhận và stake) không ai có thể xóa.",
+    "h37": "Liên hệ",
+    "p5": "Nhắn tin cho <a href=\"https://x.com/flydotai\" target=\"_blank\" rel=\"noopener\">@flydotai trên X</a> hoặc mở một issue trên <a href=\"https://github.com/alextitonis/fly.ai/issues\" target=\"_blank\" rel=\"noopener\">GitHub</a>. Nếu chính sách này thay đổi, trang này sẽ thay đổi theo, và ngày ở trên sẽ được cập nhật."
+  },
+  "notice": "Bản dịch này được cung cấp để thuận tiện; bản tiếng Anh mới là bản có giá trị ràng buộc."
+}

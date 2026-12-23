@@ -206,19 +206,67 @@ try {
   check("feed: the owner turns it on", fd.status === 200 && fd.json.tokens[0].on === true, JSON.stringify(fd.json));
   check("feed: and off", (await api("/api/partners-pool/feed", a, { fly: BULLA, on: false })).json.tokens[0].on === false);
 
+  // ---- merges (2026-12-21): two NFTs, one burned at random, the other a generation up
+  const DEAD = "0x000000000000000000000000000000000000dEaD";
+  owner[1] = alice.address; owner[2] = alice.address; owner[3] = alice.address; owner[4] = alice.address; owner[5] = alice.address;
+  check("merges: not on for a partner outside the list", (await api("/api/partners/testers/merge", a, { a: 1, b: 2 })).status === 503);
+  check("merges: Bullas off by default", (await api("/api/admin/partners/bullas", null, { name: "Bullas", on: true, config: cfg }, admin)).status === 200
+    && (await api("/api/partners/bullas/config", null)).json.partner.merge.on === false
+    && (await api("/api/partners/bullas/merge", a, { a: 1, b: 2 })).status === 503);
+  check("merges: the admin switches Bullas merges on (merge.on)", (await api("/api/admin/partners/bullas", null,
+    { name: "Bullas", on: true, config: { ...cfg, merge: { on: true } } }, admin)).status === 200);
+  await sleep(1100);
+  check("merges: on in its config", (await api("/api/partners/bullas/config", null)).json.partner.merge.on === true);
+  check("merges: need a sign-in", (await api("/api/partners/bullas/merge", null, { a: 1, b: 2 })).status === 401);
+  check("merges: both have to be yours", (await api("/api/partners/bullas/merge", b, { a: 1, b: 2 })).status === 403
+    && (await api("/api/partners/bullas/merge", a, { a: 1, b: 9 })).status === 403);
+  check("merges: two different ones", (await api("/api/partners/bullas/merge", a, { a: 1, b: 1 })).status === 400);
+  const m1 = await api("/api/partners/bullas/merge", a, { a: 1, b: 2 });
+  check("merges: one picked to burn", m1.status === 200 && m1.json.status === "pending" && [1, 2].includes(m1.json.keep)
+    && m1.json.keep + m1.json.burn === 3 && m1.json.burn_to.toLowerCase() === DEAD.toLowerCase() && m1.json.burn_token === m1.json.burn
+    && m1.json.burn_contract.toLowerCase() === NFT, JSON.stringify(m1.json));
+  const m1b = await api("/api/partners/bullas/merge", a, { a: 2, b: 1 });
+  check("merges: asking again keeps the pick", m1b.json.id === m1.json.id && m1b.json.burn === m1.json.burn);
+  check("merges: one merge per NFT at a time", (await api("/api/partners/bullas/merge", a, { a: 1, b: 3 })).status === 409);
+  check("merges: still pending before the burn", (await api(`/api/partners/bullas/merge/${m1.json.id}/check`, null, {})).json.status === "pending");
+  owner[m1.json.burn] = DEAD;
+  const c1 = await api(`/api/partners/bullas/merge/${m1.json.id}/check`, null, {});
+  check("merges: burned -> done, Gen 1", c1.json.status === "done" && c1.json.generation === 1, JSON.stringify(c1.json));
+  const k1 = m1.json.keep;
+  const tv = (await api(`/api/partners/bullas/token/${k1}`, null)).json;
+  check("merges: the kept one's perks", tv.generation === 1 && tv.perks.payout_mult === 2.2 && tv.perks.fee_bps === 200, JSON.stringify(tv.perks));
+  const hv = (await api(`/api/partners/bullas/holder/${alice.address}`, null)).json;
+  check("merges: the holder sees its generation and the merge", hv.gens[k1] === 1 && Object.keys(hv.gens).length === 1
+    && hv.merges.length === 1 && hv.merges[0].status === "done", JSON.stringify([hv.gens, hv.merges]));
+  check("merges: gens by desk id for the wallets process", (await PG.pg.one<any>("select desk_id, generation from mine.partner_gens"))?.desk_id === 1_000_000_000 + k1);
+  const m2 = (await api("/api/partners/bullas/merge", a, { a: k1, b: 3 })).json;
+  delete owner[m2.burn];                                  // a contract that burns to the zero address: ownerOf reverts
+  const c2 = (await api(`/api/partners/bullas/merge/${m2.id}/check`, null, {})).json;
+  check("merges: Gen 2 whichever stayed (one past the older)", c2.status === "done" && c2.generation === 2
+    && (await api("/api/partners/bullas/gens?ids=1,2,3", null)).json.gens[m2.keep] === 2, JSON.stringify(c2));
+  const m3 = (await api("/api/partners/bullas/merge", a, { a: 4, b: 5 })).json;
+  check("merges: only its holder drops it", (await api(`/api/partners/bullas/merge/${m3.id}/cancel`, b, {})).status === 403);
+  check("merges: dropped", (await api(`/api/partners/bullas/merge/${m3.id}/cancel`, a, {})).json.status === "expired");
+  const m3b = (await api("/api/partners/bullas/merge", a, { a: 5, b: 4 })).json;
+  check("merges: asked again after a drop: the same pick", m3b.id !== m3.id && m3b.status === "pending" && m3b.burn === m3.burn, JSON.stringify(m3b));
+  owner[m3.keep] = DEAD;                                  // the wrong one sent: nothing changes
+  const c3 = (await api(`/api/partners/bullas/merge/${m3b.id}/check`, null, {})).json;
+  check("merges: the kept one burned instead -> void", c3.status === "void" && c3.generation === null
+    && (await api(`/api/partners/bullas/gens?ids=4,5`, null)).json.gens[m3.burn] === undefined, JSON.stringify(c3));
+
   // ---- a sale, then the admin switches it off
   owner[7] = bob.address;
   await sleep(1100);
   check("sold: owner_changed until the desk closes it", (await api("/api/partners/testers/token/7", null)).json.status === "owner_changed");
   check("the new owner can't change the old holder's settings", (await api(`/api/partners/testers/wallet/${W7}/settings`, b, { settings: doc })).status === 403);
   check("switched off", (await api("/api/admin/partners/testers", null, { on: false }, admin)).status === 200
-    && (await api("/api/partners/testers/token/7", null)).status === 404 && (await api("/api/partners", null)).json.partners.length === 0);
+    && (await api("/api/partners/testers/token/7", null)).status === 404 && (await api("/api/partners", null)).json.partners.every((x: any) => x.id !== "testers"));
 } catch (err) {
   console.error(err);
   failed++;
 } finally {
   const s = server as ReturnType<typeof spawn> | null;
-  if (s) { const gone = new Promise((r) => s.once("exit", r)); s.kill("SIGKILL"); await gone; }
+  if (s) { const gone = (s.exitCode !== null || s.signalCode !== null ? Promise.resolve() : new Promise((r) => s.once("exit", r))); s.kill("SIGKILL"); await gone; }
   await PG.stop();
   chain.close();
   for (const suffix of ["", "-wal", "-shm"]) rmSync(DB + suffix, { force: true });

@@ -14,7 +14,7 @@ repository where the token is described; the rest of the repo is about the fly.
 | launchpad | [Pons](https://www.ponsfamily.com/launchpad/0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C) |
 | explorer | [Blockscout](https://robinhoodchain.blockscout.com/token/0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C) |
 | contract | `0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C` |
-| supply | 943,395,364 (1,000,000,000 minted; 56,604,636 burned, see [Burns](#burns)) |
+| supply | 942,174,792 (1,000,000,000 minted; 57,825,208 burned, see [Burns](#burns)) |
 | supply API | live from the chain: [total](https://flyai-mine.fly.dev/api/supply/total), [circulating](https://flyai-mine.fly.dev/api/supply/circulating) (total minus the locker and 0x...dEaD), [details](https://flyai-mine.fly.dev/api/supply) |
 | pair | NVDA (bonding curve, then Uniswap V4) |
 | liquidity | bonding curve -> Uniswap V4; the pool position is locked permanently by Pons |
@@ -223,8 +223,9 @@ address.
 | 9 November 2026 | dev wallet `0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea` | 1,286,799.19 FLYAI: a buyback, bought on the market and burned in full | [`0x52a12a5c…5c12a008`](https://robinhoodchain.blockscout.com/tx/0x52a12a5c85855074bcaef892f066d8fe1c8a3dd4b19bd7e9b6e4917c5c12a008) |
 | 16 October to 26 November 2026 | app contracts and the dev wallet | 317,836.76 FLYAI in 39 small burns: fly breeding fees, breeding speed-ups and other in-app burns | `Transfer` events to `0x0` on the token |
 | 28 November 2026 | dev wallet `0x625862521777E19Ad54Ce6C7ABeD9Ca54D6589ea` | 5,000,000 FLYAI (0.5% of the original supply) | [`0x85799310…51bdd4248`](https://robinhoodchain.blockscout.com/tx/0x857993108d1cf295ee4d8eb96b294d257f785d7edb6a7b85f8e742551bdd4248) |
+| 12 December 2026 | dev wallet and app contracts | a buyback burned in full, plus small in-app burns since 28 November: 1,220,572 FLYAI in all | `Transfer` events to `0x0` on the token |
 
-**Total burned: 56,604,636 FLYAI (5.66% of the original supply). Supply now 943,395,364** (on chain `totalSupply` 943,395,364.05, checked 28 November 2026).
+**Total burned: 57,825,208 FLYAI (5.78% of the original supply). Supply now 942,174,792** (on chain `totalSupply` 942,174,792.05, checked 15 December 2026).
 
 ## Funding the work
 

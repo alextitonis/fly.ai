@@ -296,7 +296,7 @@ async function stopServer(): Promise<void> {
   if (!server) return;
   const s = server;
   server = null;
-  const gone = new Promise((r) => s.once("exit", r));
+  const gone = (s.exitCode !== null || s.signalCode !== null ? Promise.resolve() : new Promise((r) => s.once("exit", r)));
   s.kill("SIGKILL");
   await gone;
 }
@@ -570,15 +570,30 @@ try {
   const cash0 = await balance(a);
   const fb = await foreverBuy(a, { fly: 2, potion: "hopium" });
   check("a potion for good: paid once, owned by the fly", fb.status === 200 && (await balance(a)) === cash0 - 2500 && JSON.stringify(fb.json.potions_owned) === '["hopium"]', JSON.stringify(fb.json).slice(0, 200));
-  check("twice, someone else's fly, an unknown potion, too little balance", (await foreverBuy(a, { fly: 2, potion: "hopium" })).status === 409 && (await foreverBuy(b, { fly: 2, potion: "copium" })).status === 403
-    && (await foreverBuy(a, { fly: 2, potion: "redbull" })).status === 400 && (await foreverBuy(b, { fly: 5, potion: "copium" })).status === 402);
+  check("twice, someone else's fly, an unknown potion", (await foreverBuy(a, { fly: 2, potion: "hopium" })).status === 409 && (await foreverBuy(b, { fly: 2, potion: "copium" })).status === 403
+    && (await foreverBuy(a, { fly: 2, potion: "redbull" })).status === 400);
+  // Bob's balance rides on the season's random podium: his two flies can
+  // take 1st and 2nd (4,425) or 2nd and 3rd (2,400) or nothing (600), so
+  // "too little balance" below is only meaningful once he is poor for
+  // sure. Spend him down with one more potion for good when he can afford
+  // it (200), and leave him as he is when he already cannot (402).
+  const drain = await foreverBuy(b, { fly: 6, potion: "preworkout" });
+  const drained = drain.status === 200;
+  check("bob spends down first when he can afford one more potion for good", drain.status === 200 || drain.status === 402);
+  check("too little balance", (await foreverBuy(b, { fly: 5, potion: "copium" })).status === 402);
   const inv = (await api("/api/arena/auras", null)).json;
   check("the marketplace sees it: potions owned for good per fly", JSON.stringify(inv.potions["2"]) === '["hopium"]' && (await api("/api/arena/me", a)).json.flies.find((f: any) => f.fly === 2).potions_owned.join() === "hopium"
     && (await api("/api/arena/config", null)).json.potion_forever_price === "2500");
   const o5 = await api("/api/admin/arena/open", null, {}, true);
   const T5 = o5.json.id;
   const cash1 = await balance(a);
+  await api("/api/arena/flies/2", null);
+  const bred = { rarity: 3, pose: 9, colorway: 1, background: 3, gear: 4, extra: 9 }, traits2 = TRAITS.get(2)!;
+  TRAITS.set(2, bred);
   const e5a = await enter(a, { fly: 2, client_seed: "forever", potions: ["hopium", "copium"] });
+  check("an entry reads the fly's traits fresh, not the card's cached copy", JSON.stringify(e5a.json.entries?.[0]?.traits) === JSON.stringify(bred),
+    JSON.stringify(e5a.json.entries?.[0]?.traits));
+  TRAITS.set(2, traits2);
   check("entering with a potion the fly owns: it's free, the other is paid, only the entry joins the pot", e5a.status === 200 && (await balance(a)) === cash1 - 1400 && e5a.json.pot === "1000"
     && JSON.stringify(e5a.json.entries[0].potions) === '["hopium","copium"]' && (await ledger(`arena-potion:${T5}:%`)).length === 1, JSON.stringify(e5a.json.entries?.[0]?.potions));
   check("a potion it owns is free to add too", (await api("/api/arena/potion", a, { fly: 2, potion: "hopium" })).status === 409);   // already in
@@ -590,7 +605,7 @@ try {
   const potionMoney = async (id: string) => (await ledger(`arena-potion:${id}:%`)).reduce((n, r) => n + BigInt(r.amount_wei), 0n);
   let expected = 0n;
   for (const x of doneSeasons) expected += BigInt(Math.round(Number(x.fee))) * WEI + (await potionMoney(x.id));
-  expected += 25_000n * WEI + 2_500n * WEI;
+  expected += 25_000n * WEI + (drained ? 2n : 1n) * 2_500n * WEI;   // the auras, plus alice's potion for good and bob's spend-down one when he bought it
   const sent = transfers.filter((x) => x.to.toLowerCase() === FEE_TO.toLowerCase()).reduce((n, x) => n + x.amount, 0n);
   check("the dev wallet got the fees plus the shop's money, exactly", sent === expected && transfers.every((x) => x.to.toLowerCase() === FEE_TO.toLowerCase())
     && doneSeasons.every((x: any) => typeof x.fee_tx === "string" && x.fee_tx.startsWith("0x") && x.fee_to === FEE_TO), `${sent / WEI} vs ${expected / WEI}`);

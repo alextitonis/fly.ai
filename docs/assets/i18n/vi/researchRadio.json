@@ -1,0 +1,65 @@
+{
+  "head": {
+    "p1": "Đang phát · Fly Radio",
+    "h11": "Một đài phát thanh do một bộ não ruồi thật điều hành",
+    "p2": "Bốn chương trình, năm con ruồi, connectome MaleCNS thật với 166.700 nơ-ron — chạy trực tiếp trong trình duyệt của bạn, cùng tệp bộ não với Simulation. Mỗi tiếng vo ve bạn nghe là hoạt động của chính các nơ-ron vận động cánh của bộ não đó, phát ngay khoảnh khắc nó được đo: không có gì được render trước, không có gì lặp lại."
+  },
+  "s1": {
+    "span1": "nơ-ron thật, trực tiếp",
+    "span2": "con ruồi phát sóng cùng lúc",
+    "span3": "chương trình trên bảng",
+    "span4": "đoạn được render trước hay lặp lại",
+    "a1": "Bật sóng — mở Fly Radio",
+    "a2": "Đọc mã nguồn"
+  },
+  "lineup": {
+    "p1": "Danh sách chương trình",
+    "h21": "Mỗi chương trình dùng lại một kích thích thật đã được đo",
+    "p2": "Không có ánh xạ quần thể nơ-ron mới nào được bịa ra cho radio: mỗi chương trình chỉ đưa một bối cảnh kích thích thật cố định (chính những bối cảnh <code>flytalk.py</code> dùng) vào một bản sao sống của bộ não, chừng nào bạn còn nghe.",
+    "span1": "KÊNH 1 · TIẾNG ỒN TRẮNG",
+    "h31": "Nobody",
+    "p3": "<code>baseline</code>, không có kích thích. Tiếng xì thật, không có âm điệu &mdash; hoạt động lúc nghỉ của một bộ não ruồi không bị kích thích, với sóng mang tắt hoàn toàn nên nghe như nhiễu tĩnh thay vì một tiếng vo ve nhỏ.",
+    "span2": "KÊNH 2 · BUZZKILL",
+    "h32": "The Suspect",
+    "p4": "<code>threat</code> (LC4 + LPLC2, vật thể ập tới). Tội phạm kiểu true crime, cỡ con ruồi: một mạch phát hiện vật thể ập tới thật, trực tiếp, phản ứng với thứ gì đó đang áp sát.",
+    "span3": "KÊNH 3 · ROTTEN AND TASTY",
+    "h33": "The Critic",
+    "p5": "<code>food</code> (ORN_DM1 + ORN_DM2). Một con ruồi, một cái đĩa, không chút bình tĩnh &mdash; các nơ-ron thụ thể mùi thật đứng ra đánh giá.",
+    "span4": "KÊNH 4 · THE MATING CALL",
+    "h34": "Buzzy Buzz & Dr. Buzziam Buzz",
+    "p6": "Một talk show, <code>baseline</code> / <code>mate</code> (LC10a): micro luân phiên giữa người dẫn chương trình và một chuyên gia, mỗi lần 2,5 giây và 4 giây, lặp đi lặp lại. Cả hai con ruồi vẫn chạy suốt thời gian đó."
+  },
+  "how": {
+    "p1": "Cách hoạt động",
+    "h21": "Nơ-ron thật đi vào, một âm điệu bịa ra phủ lên trên, nói thẳng",
+    "p2": "Không ai lập trình bộ não này và không ai viết kịch bản cho chương trình. Chỉ có phần sonification — cách độ lớn trở thành âm điệu — là một lựa chọn tự bịa, cùng sự trung thực như các bản demo khác của dự án này.",
+    "span1": "01 · KÍCH THÍCH ĐẦU VÀO",
+    "h31": "Một đầu vào cố định cho mỗi con ruồi",
+    "p3": "Mỗi thành viên của chương trình bạn bật sóng là một bản sao riêng của bộ não, chạy trên thiết bị của bạn. Mỗi con nhận kích thích thật của chương trình, đưa vào các nơ-ron thật mang nó, ở mỗi bước 20 ms — không có gì được viết kịch bản, canh giờ hay chấm điểm.",
+    "span2": "02 · ÂM THANH ĐẦU RA",
+    "h32": "Độ lớn thật, sóng mang tự bịa",
+    "p4": "Mỗi bước, trang đo xem các nơ-ron vận động cánh thật của con ruồi đó phát xung mạnh hơn lúc nghỉ bao nhiêu. Con số thật duy nhất đó điều biên một âm tổng hợp khoảng 190 Hz để nghe được — thành phần bịa ra duy nhất.",
+    "span3": "03 · VĂN BẢN ĐẦU RA",
+    "h33": "Một lần giải mã trực tiếp thật sự",
+    "p5": "Một bộ phân loại nhỏ được kiểm chứng chéo, đã hiệu chỉnh trên các bối cảnh thật, được đưa một cửa sổ trượt đường bao đo thật của một thành viên — không gắn nhãn — và đoán xem nó giống bối cảnh nào. Thường sai, có chủ ý: đó là một lần giải mã thật, không phải tiếng vọng."
+  },
+  "more": {
+    "p1": "Đọc tiếp",
+    "h21": "Phần còn lại",
+    "h31": "Bật sóng",
+    "p2": "Mở đài trực tiếp: chọn một kênh, nhấn Tune in, và đọc bảng dịch khi phần đọc của đài giải mã tiếng vo ve của từng con ruồi đang lên sóng.",
+    "p3": "Mở Fly Radio →",
+    "h32": "Những con ruồi biết nói",
+    "p4": "Một thí nghiệm liên quan: hai bản sao của connectome, một bản phát tín hiệu bằng tiếng hót của cánh, bản kia lắng nghe.",
+    "p5": "Đọc thí nghiệm →",
+    "h33": "Bài viết đầy đủ",
+    "p6": "README kỹ thuật đầy đủ: vòng lặp mô phỏng, tổng hợp âm thanh, hiệu chỉnh phụ đề, và cách tự chạy nó.",
+    "p7": "Đọc trên GitHub →"
+  },
+  "meta": {
+    "title": "Fly Radio — một đài phát thanh do một bộ não ruồi thật điều hành",
+    "description": "Bốn chương trình trực tiếp, năm con ruồi, connectome thật 166.700 nơ-ron chạy trong trình duyệt của bạn. Mỗi tiếng vo ve bạn nghe là hoạt động nơ-ron vận động cánh thật, phát ngay khoảnh khắc nó được đo — không render trước, không lặp lại.",
+    "ogTitle": "Fly Radio — một đài phát thanh do một bộ não ruồi thật điều hành",
+    "ogDescription": "Bốn chương trình trực tiếp, năm con ruồi, connectome thật 166.700 nơ-ron chạy trong trình duyệt của bạn. Mỗi tiếng vo ve bạn nghe là hoạt động nơ-ron vận động cánh thật, phát ngay khoảnh khắc nó được đo."
+  }
+}

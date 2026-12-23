@@ -1,0 +1,133 @@
+{
+  "meta": {
+    "title": "Fly Scan: kiểm tra token hoặc trang web trước khi bạn ký",
+    "description": "Dán một hợp đồng token hoặc một trang claim. Fly Scan cho bạn biết ai kiểm soát nó, họ vẫn có thể làm gì với người nắm giữ, và trang web thực sự yêu cầu ví của bạn ký những gì."
+  },
+  "head": {
+    "eyebrow": "Fly Scan",
+    "title": "Kiểm tra trước khi ký",
+    "lede": "Dán một hợp đồng token hoặc một trang claim. Fly Scan đọc mã và chain, mở trang web bằng một ví giả, và nói bằng lời dễ hiểu ai kiểm soát nó và nó có thể làm gì với tiền của bạn."
+  },
+  "form": {
+    "contract": "Hợp đồng token",
+    "site": "Trang web",
+    "contractHint": "0x… địa chỉ hợp đồng token",
+    "siteHint": "claim-site.xyz hoặc một đường link đầy đủ",
+    "go": "Quét",
+    "price": "Một lần quét là {usd} USDG hoặc {n} $FLYAI (${fusd}). Các báo cáo trong 24 giờ qua được xem miễn phí."
+  },
+  "pay": {
+    "ask": "Thanh toán cho lần quét này trên Robinhood Chain:",
+    "usdg": "Trả {usd} USDG",
+    "flyai": "Trả {n} $FLYAI (${usd})",
+    "buy": "Mua $FLYAI",
+    "free": "Người nắm giữ {n} $FLYAI (giữ hoặc stake) được quét miễn phí một lần mỗi ngày."
+  },
+  "msg": {
+    "looking": "Đang tìm báo cáo gần đây…",
+    "cached": "Vừa được quét gần đây: đây là báo cáo đó.",
+    "signIn": "Đăng nhập để bắt đầu quét.",
+    "starting": "Đang bắt đầu quét…",
+    "checkingPayment": "Đang kiểm tra thanh toán của bạn…",
+    "free": "Lượt quét miễn phí hôm nay của bạn.",
+    "confirm": "Hãy xác nhận thanh toán trong ví của bạn…",
+    "waiting": "Đang chờ thanh toán được xác nhận…",
+    "slowTx": "Thanh toán của bạn đang xác nhận lâu. Hãy bấm Quét lại sau một phút: sẽ không bị tính phí hai lần.",
+    "noWallet": "Không tìm thấy ví nào trong trình duyệt này."
+  },
+  "wait": {
+    "queued": {
+      "one": "Đang xếp hàng: {n} lượt quét trước bạn.",
+      "other": "Đang xếp hàng: {n} lượt quét trước bạn."
+    },
+    "running": "Đang quét. Việc này mất 15 đến 60 giây.",
+    "failed": "Lần quét này không hoàn tất được. Khoản thanh toán của bạn được giữ lại cho lần quét tiếp theo."
+  },
+  "verdict": {
+    "danger": "Nguy hiểm",
+    "caution": "Thận trọng",
+    "clear": "Không thấy dấu hiệu đáng ngờ",
+    "unknown": "Không thể xác định"
+  },
+  "status": {
+    "queued": "Đang chờ",
+    "running": "Đang quét",
+    "done": "Xong",
+    "failed": "Thất bại"
+  },
+  "severity": {
+    "high": "cao",
+    "medium": "trung bình",
+    "low": "thấp",
+    "info": "thông tin"
+  },
+  "facts": {
+    "owner": "Chủ sở hữu",
+    "role": "Quyền khác",
+    "upgradeable": "Mã có thể bị thay thế",
+    "source": "Mã nguồn",
+    "sell": "Thử bán",
+    "pool": "Pool sâu nhất",
+    "domainAge": "Tuổi tên miền",
+    "lists": "Danh sách phishing",
+    "lookalike": "Giống với",
+    "asked": "Yêu cầu tới ví",
+    "sendsTo": "Gửi địa chỉ của bạn tới",
+    "none": "không có",
+    "no": "không",
+    "unknown": "không rõ",
+    "verified": "đã xác minh ({via})",
+    "unverified": "chưa xác minh",
+    "sellOk": "lệnh bán thực hiện được",
+    "sellBlocked": "LỆNH BÁN BỊ CHẶN",
+    "sellNotRun": "chưa chạy",
+    "days": "{n} ngày",
+    "notListed": "không có trong danh sách",
+    "requests": "{n} ({gives} yêu cầu giao tài sản)",
+    "nothingAsked": "không có gì để ký"
+  },
+  "report": {
+    "when": "đã quét {at}",
+    "request": "yêu cầu #{n}:",
+    "script": "script:",
+    "noFindings": "Không có gì đáng báo cáo ngoài mã tiêu chuẩn.",
+    "disclaimer": "Đây là bản đọc tự động, không phải lời đảm bảo. Các trang lừa đảo có thể né các trình duyệt tự động, và một đội ngũ không có quyền đặc biệt nào vẫn có thể bán token. Đừng bao giờ ký thứ bạn không hiểu.",
+    "copy": "Sao chép link",
+    "copied": "Đã sao chép",
+    "share": "Chia sẻ trên X",
+    "explorer": "Xem trên explorer",
+    "tweet": "Fly Scan về {what}: {verdict}"
+  },
+  "recent": {
+    "title": "Các lượt quét mới nhất",
+    "empty": "Chưa có lượt quét nào."
+  },
+  "mine": {
+    "title": "Các lượt quét của bạn",
+    "signedOut": "Đăng nhập để quét và xem các lượt quét của bạn. Người nắm giữ 200,000 $FLYAI được quét miễn phí mỗi ngày.",
+    "signIn": "Đăng nhập",
+    "free": "Hôm nay bạn có một lượt quét miễn phí.",
+    "freeUsed": "Bạn đã dùng lượt quét miễn phí hôm nay.",
+    "noFree": "Nắm giữ {n} $FLYAI để được quét miễn phí mỗi ngày.",
+    "credits": {
+      "one": "{count} lượt quét đã trả phí đang chờ được dùng (từ một lượt quét thất bại).",
+      "other": "{count} lượt quét đã trả phí đang chờ được dùng (từ các lượt quét thất bại)."
+    },
+    "empty": "Chưa có lượt quét nào."
+  },
+  "how": {
+    "title": "Cách hoạt động",
+    "contract": "<b>Hợp đồng token.</b> Chúng tôi đọc mã nguồn đã xác minh và chain: chủ sở hữu là ai (một ví, một multisig, một timelock hay không ai cả), mã có thể bị thay không (proxy), và mọi quyền còn lại: mint, blacklist, tạm dừng, công tắc thuế, công tắc giao dịch. Chúng tôi cũng mô phỏng một lệnh mua và một lệnh bán để bắt honeypot. Một AI đọc mã và giải thích từng quyền, và mọi điểm nó nêu ra đều gắn với một dòng mã hoặc một sự thật trên chain.",
+    "site": "<b>Trang web.</b> Chúng tôi mở trang web trong một trình duyệt kín với một ví giả không chứa khóa nào, bấm các nút kết nối và claim của nó, và ghi lại mọi thứ nó yêu cầu ví ký: approval, permit, lệnh trên marketplace, chuyển khoản. Chúng tôi cũng kiểm tra các danh sách phishing công khai, tuổi của tên miền và các tên giống hệt.",
+    "price": "<b>Giá.</b> 0.50 USDG, hoặc $0.30 bằng $FLYAI, trên Robinhood Chain. Người nắm giữ 200,000 $FLYAI (giữ hoặc stake) được quét miễn phí một lần mỗi ngày. Một lượt quét thất bại sẽ trả lại khoản thanh toán của bạn cho lần sau. Báo cáo công khai và có thể chia sẻ, và một token hoặc trang web đã quét trong 24 giờ qua được xem miễn phí.",
+    "limits": "<b>Giới hạn.</b> \"Không thấy dấu hiệu đáng ngờ\" không phải lời hứa về sự an toàn. Các trang lừa đảo có thể né các trình duyệt tự động, và một đội ngũ không nắm quyền đặc biệt nào vẫn có thể bán token của mình. Đừng bao giờ ký thứ bạn không hiểu."
+  },
+  "nft": {
+    "title": "NFT honeypot",
+    "lede": "Các đợt drop NFT mà người nắm giữ mới không bán được trên OpenSea. Những chú ruồi kiểm tra mọi đợt drop chúng thấy bằng cách mô phỏng một lệnh bán từ ví mới; những cái này đã thất bại. Thường thì một danh sách ẩn có thể bán trong khi mọi người khác bị kẹt, và những lệnh đặt giá bạn thấy chỉ là mồi nhử.",
+    "found": "tìm thấy {at}",
+    "noReason": "Hợp đồng từ chối approval của OpenSea đối với người nắm giữ mới.",
+    "tag": "Không bán được",
+    "empty": "Chưa tìm thấy cái nào."
+  }
+}

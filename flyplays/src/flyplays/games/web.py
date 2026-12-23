@@ -83,6 +83,7 @@ class WebGame(Game):
         self.ctx = browser().new_context(viewport=self.viewport)
         self.ctx.route("**/*", self._route)
         self.page = self.ctx.new_page()
+        self._ms_carry = 0.0
         self.page.add_init_script(SEED_JS % seed)
         self.page.clock.install(time=0)
         self.page.clock.pause_at(1)          # the fake clock only stands still once paused
@@ -98,14 +99,23 @@ class WebGame(Game):
         if self.same_site_only and urlparse(url).netloc not in ("", urlparse(self.url).netloc):
             route.abort()
             return
+        if route.request.method != "GET" or "range" in route.request.headers:
+            r = route.fetch()
+            route.fulfill(status=r.status, headers=r.headers, body=r.body())
+            return
         if url not in self._cache:
             r = route.fetch()
+            if not 200 <= r.status < 300:          # an error answer is passed on, not kept: the next load fetches again (#566)
+                route.fulfill(status=r.status, headers=r.headers, body=r.body())
+                return
             self._cache[url] = (r.status, r.headers, r.body())
         status, headers, body = self._cache[url]
         route.fulfill(status=status, headers=headers, body=body)
 
     def advance(self, seconds: float) -> None:
-        ms = int(round(seconds * 1000))
+        total = getattr(self, "_ms_carry", 0.0) + seconds * 1000   # carry the fraction: the page moves exactly dt (#565)
+        ms = int(round(total))
+        self._ms_carry = total - ms
         if ms:
             self.page.clock.run_for(ms)
             self.page.evaluate(ANIM_JS, ms)
@@ -192,6 +202,7 @@ class PixelGame(WebGame):
         self.start_keys = start_keys
         self.refractory = refractory
         self.grid = grid
+        self._blob_prev, self._blob_next = {}, 0
         if viewport:
             self.viewport = {"width": viewport[0], "height": viewport[1]}
 
@@ -201,6 +212,7 @@ class PixelGame(WebGame):
             self.page.keyboard.press(k)
         self.keys = Keys(self.page, self.keymap, self.refractory)
         self.prev = None
+        self._blob_prev, self._blob_next = {}, 0
         self.t = 0.0
         self.dt = 0.02
         self.img = self.screenshot()
@@ -216,17 +228,17 @@ class PixelGame(WebGame):
     def _blobs(self, mask: np.ndarray, kind: str):
         from scipy import ndimage
         lab, n = ndimage.label(mask)
-        if not n:
-            return []
         g = self.grid
         H, W = mask.shape
         px, py = self.player[0] * W, self.player[1] * H
-        out = []
-        for i, sl in enumerate(ndimage.find_objects(lab)):
+        found = []
+        for sl in (ndimage.find_objects(lab) if n else []):
             ys, xs = sl
             h, w = ys.stop - ys.start, xs.stop - xs.start
             if h * w < 2:
                 continue
+            if xs.start <= px < xs.stop and ys.start <= py < ys.stop:
+                continue                               # the player's own sprite (#563)
             cx, cy = (xs.start + xs.stop) / 2, (ys.start + ys.stop) / 2
             if self.facing == "right":                 # side view: ahead = right of the player, up = the fly's left
                 dx, ahead = cy - py, cx - px
@@ -234,20 +246,39 @@ class PixelGame(WebGame):
                 dx, ahead = cx - px, py - cy
             if abs(np.arctan2(dx, ahead)) > np.radians(165):
                 continue                               # the blind spot straight behind
-            # a stable key: the nearest blob of the same kind in the last frame (coarse grid cell)
-            out.append(self.thing_at(dx * g, ahead * g, max(h, w) * g / 2, kind, key=(kind, int(cx) // 6, int(cy) // 6)))
-        return sorted(out, key=lambda t: -t.size)[:8]
+            found.append((cx, cy, self.thing_at(dx * g, ahead * g, max(h, w) * g / 2, kind)))
+        found = sorted(found, key=lambda f: -f[2].size)[:8]
+        # a stable key: the nearest blob of the same kind in the last frame (within 12 cells), else a new one, so a
+        # creature crossing a grid cell keeps its key and its growth still looms (#561)
+        prev, cur, used = self._blob_prev.get(kind, []), [], set()
+        for cx, cy, t in found:
+            near = [((cx - a) ** 2 + (cy - b) ** 2, j) for j, (a, b, _) in enumerate(prev) if j not in used]
+            d2, j = min(near, default=(1e9, -1))
+            if d2 <= 12.0 ** 2:
+                t.key = prev[j][2]
+                used.add(j)
+            else:
+                t.key = (kind, self._blob_next)
+                self._blob_next += 1
+            cur.append((cx, cy, t.key))
+        self._blob_prev[kind] = cur
+        return [t for _, _, t in found]
 
     def sense(self):
+        from scipy import ndimage
         g = self.grid
         small = self.img[: self.img.shape[0] // g * g, : self.img.shape[1] // g * g].astype(np.float32)
         small = small.reshape(small.shape[0] // g, g, small.shape[1] // g, g, 3).mean((1, 3))
+        target = None if self.target is None else np.abs(small - self.target).sum(2) < 60
         things = []
         if self.prev is not None:
             moving = np.abs(small - self.prev).mean(2) > 18
+            if target is not None:     # a moving target-colour thing is a target, not also a creature (+1-cell rim) (#562)
+                was = np.abs(self.prev - self.target).sum(2) < 60
+                moving &= ~ndimage.binary_dilation(target | was, structure=np.ones((3, 3), bool))
             things += self._blobs(moving, "creature")
-        if self.target is not None:
-            things += self._blobs(np.abs(small - self.target).sum(2) < 60, "target")
+        if target is not None:
+            things += self._blobs(target, "target")
         self.prev = small
         return things
 

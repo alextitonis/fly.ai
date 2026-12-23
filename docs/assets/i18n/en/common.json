@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "Put your flies on autopilot"
     },
-    "desk-api": {
-      "label": "API & skills",
-      "desc": "Buy the desk's answers over x402"
-    },
     "traderflies_inventory": {
       "label": "Inventory",
       "desc": "Your flies and their wallets"
@@ -249,6 +245,8 @@
       "q_leaderboard": "Check the leaderboard",
       "q_desk": "Look at the Fly Desk",
       "q_feed": "Feed the Fly Desk",
+      "q_wake": "Wake a fly or partner NFT as an agent NFT",
+      "q_star": "Star someone else's agent NFT",
       "q_xpost": "Post a meme or anything about fly.ai on X",
       "todayBurnTip": "Burn {n} $FLYAI for a new quest in this slot, even if it's done",
       "todayBurnAsk": "Burn {n} $FLYAI for a new quest instead of \"{q}\"? It works even if that one is done, and the new one pays XP again.",
@@ -275,7 +273,30 @@
       "kNone": "Now: nothing kept in yet",
       "b_fvtester": "Tester",
       "b_fvcreator": "Creator",
-      "b_fvace": "Ace"
+      "b_fvace": "Ace",
+      "dcLabel": "Discord",
+      "connectDc": "Connect Discord",
+      "dcIn": "In the fly.ai server · +50 XP",
+      "dcOut": "Not in the server yet",
+      "dcJoin": "Join the server",
+      "dcHolder": "$FLYAI holder role ✓",
+      "dcNotHolder": "$FLYAI holder role: hold {n} $FLYAI",
+      "dc_linked": "Discord connected",
+      "dc_denied": "Cancelled on Discord",
+      "dc_expired": "That took too long, try again",
+      "dc_taken": "That Discord account is linked to another wallet",
+      "dc_failed": "Discord didn't answer, try again",
+      "aTitle": "Wake an agent NFT",
+      "a_wake": "Wake one of your flies or partner NFTs as an agent NFT",
+      "a_star": "Star someone else's fly or partner agent NFT",
+      "aHint": "One time. On its page: Wake as agent NFT (one transaction). It gets listed on agentnfts.io.",
+      "cTitle": "Connect your accounts",
+      "cHint": "Open your profile to connect. Leaving the group or server takes the XP back.",
+      "c_x": "Connect your X",
+      "c_telegram": "Connect Telegram and join the group",
+      "c_discord": "Connect Discord and join the server",
+      "dcFly": "Fly Holder role ✓",
+      "dcNotFly": "Fly Holder role: own a Trader Fly"
     },
     "terminal": {
       "label": "Fly Terminal",
@@ -408,6 +429,18 @@
     "buzz": {
       "label": "Buzz",
       "desc": "Call it: up or down. Blitz, rounds, markets"
+    },
+    "quantumVault": {
+      "label": "Quantum Vault",
+      "desc": "Lock tokens behind a post-quantum key"
+    },
+    "postQuantum": {
+      "label": "Post-quantum",
+      "desc": "Vault, signed logs, validators, ERC-8547"
+    },
+    "explorer": {
+      "label": "Agent explorer",
+      "desc": "Every signed trade, checked and anchored"
     }
   },
   "footer": {
@@ -592,7 +625,11 @@
     "b_boxhoarder": "Box Hoarder",
     "bn_boxhoarder": "Open 10 Fly Boxes",
     "b_jackpot": "Jackpot",
-    "bn_jackpot": "Open the one jackpot Fly Box"
+    "bn_jackpot": "Open the one jackpot Fly Box",
+    "s_discord": "In the Discord server",
+    "h_discord": "<b>Discord</b>: 50 XP while your connected account is in the fly.ai server. Holding 10,000 $FLYAI gets you the holder role, and owning a Trader Fly the Fly Holder role.",
+    "s_validator": "Fly Validator key",
+    "h_validator": "<b>Fly Validator</b>: 100 XP once for registering this browser's validator key on /compute, so it co-signs each day's root of the flies' signed logs."
   },
   "flychat": {
     "title": "Fly #{id}",
@@ -617,7 +654,10 @@
       "pause": "Pause",
       "resume": "Resume",
       "careful": "More careful",
-      "bolder": "Bolder"
+      "bolder": "Bolder",
+      "fastSwing": "Fast swing",
+      "grid": "Grid trading",
+      "proof": "My proof"
     },
     "status": {
       "approved": "Done",
@@ -630,7 +670,37 @@
       "move": "Move ${usd} from {from} to {to}",
       "watch": "Always watch this token",
       "watchNote": "Your fly trades watched tokens without its rug filters, so the risk is yours. The Fly Desk checks it too and may add it for every fly if it looks good.",
-      "moneyNote": "This moves money. It goes through the normal withdrawal rules (the profit fee applies)."
+      "moneyNote": "This moves money. It goes through the normal withdrawal rules (the profit fee applies).",
+      "nftSell": "Sell {name} into its best offer",
+      "nftSellNote": "Sold right away at the best offer on OpenSea, whatever it pays.",
+      "proof": "Signed day {day} · trades: {n}",
+      "proofSig": "Signed with a post-quantum key (ML-DSA-65)",
+      "proofValid": "Validators: {ok} of {n} said valid",
+      "proofInvalid": "Validators: invalid",
+      "proofOpen": "Validators: still checking",
+      "proofAnchor": "Root on Robinhood Chain",
+      "proofNoAnchor": "Root on Robinhood Chain: not posted yet",
+      "proofV2": "Validated tree: waiting for the validators' quorum",
+      "proofV2Done": "Validated tree anchored by the validators",
+      "proofBtc": "Bitcoin timestamp: block {h}",
+      "proofBtcWait": "Bitcoin timestamp: on its way",
+      "proofCheck": "Check it yourself",
+      "proofReport": "ERC-8547 report",
+      "proofRaw": "Raw data",
+      "proofNone": "No signed log for the last two days.",
+      "nftBuy": "Buy it if it costs at most ${usd}",
+      "nftBuyNote": "The cheapest listing on OpenSea, paid from the wallet's cash. Your fly holds it and sells it into a good offer.",
+      "nftBid": "Bid ${usd} for {hours} h",
+      "nftBidNote": "A collection offer on OpenSea. The cash becomes WETH for it; if no one sells by then, it comes back."
+    },
+    "act": {
+      "buy": "Bought {sym} · {usd}",
+      "sell": "Sold {sym} · {usd}",
+      "deposit": "Money in · {usd}",
+      "withdraw": "Withdrawal sent · {usd}",
+      "refund": "Refund in · {usd}",
+      "grant": "Bonus in · {usd}",
+      "release": "Paid out · {usd}"
     },
     "chats": "Chats",
     "chatsAria": "Your fly chats",

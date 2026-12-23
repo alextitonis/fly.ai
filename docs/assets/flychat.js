@@ -18,7 +18,7 @@
   const API = NAV.MINE_API || "https://flyai-mine.fly.dev";
   const SESSION_KEY = "flyai.compute.session";
   const SEEN_KEY = "flyai.chat.seen", CLOSED_KEY = "flychat:closed", LAST_KEY = "flychat:fly";
-  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es"];
+  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"];
   const WATCH_MAX = 5;
   // chat packs (2026-11-05, flytrade/UTILITY-PLAN.md): past the free messages, a pack is bought by burning $FLYAI
   const ACCOUNT_JS = "/compute/mine/web/account.js";
@@ -39,12 +39,23 @@
     buyConfirm: "Burn {flyai} $FLYAI (sent to 0x…dEaD) for {n} chat messages? The messages never expire.",
     buyWallet: "Confirm the burn in your wallet…", buyWaiting: "Waiting for the chain…", buyDone: "+{n} messages",
     needHold: "Put money in this fly's wallet or hold 200k $FLYAI to chat.", cantLoad: "Couldn't load the chat",
-    quickAsk: "{what}? Here's what changes:", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
+    quickAsk: "{what}? Here's what changes:", watchFull: "Your watch list is full ({n} tokens) — remove one first.", approve: "Approve", decline: "Decline", desk: "Fly Desk:",
     deskPending: "Sent to the Fly Desk for its rug checks…",
-    q: { earn: "Only lending", letItFly: "Let it fly", safe: "Play safe", stocks: "Stocks", pause: "Pause", resume: "Resume", careful: "More careful", bolder: "Bolder", fastSwing: "Fast swing", grid: "Grid trading" },
+    q: { earn: "Only lending", letItFly: "Let it fly", safe: "Play safe", stocks: "Stocks", pause: "Pause", resume: "Resume", careful: "More careful", bolder: "Bolder", fastSwing: "Fast swing", grid: "Grid trading", proof: "My proof" },
     cardText: { withdraw: "Withdraw {pct}% on {chain}", move: "Move ${usd} from {from} to {to}", watch: "Always watch this token",
       watchNote: "Your fly trades watched tokens without its rug filters, so the risk is yours. The Fly Desk checks it too and may add it for every fly if it looks good.",
-      moneyNote: "This moves money. It goes through the normal withdrawal rules (the profit fee applies)." },
+      moneyNote: "This moves money. It goes through the normal withdrawal rules (the profit fee applies).",
+      nftSell: "Sell {name} into its best offer", nftSellNote: "Sold right away at the best offer on OpenSea, whatever it pays.",
+      nftBuy: "Buy it if it costs at most ${usd}",
+      nftBuyNote: "The cheapest listing on OpenSea, paid from the wallet's cash. Your fly holds it and sells it into a good offer.",
+      nftBid: "Bid ${usd} for {hours} h",
+      nftBidNote: "A collection offer on OpenSea. The cash becomes WETH for it; if no one sells by then, it comes back.",
+      proof: "Signed day {day} · trades: {n}", proofSig: "Signed with a post-quantum key (ML-DSA-65)",
+      proofValid: "Validators: {ok} of {n} said valid", proofInvalid: "Validators: invalid", proofOpen: "Validators: still checking",
+      proofAnchor: "Root on Robinhood Chain", proofNoAnchor: "Root on Robinhood Chain: not posted yet",
+      proofV2: "Validated tree: waiting for the validators' quorum", proofV2Done: "Validated tree anchored by the validators",
+      proofBtc: "Bitcoin timestamp: block {h}", proofBtcWait: "Bitcoin timestamp: on its way",
+      proofCheck: "Check it yourself", proofReport: "ERC-8547 report", proofRaw: "Raw data", proofNone: "No signed log for the last two days." },
     status: { approved: "Done", declined: "Declined", failed: "Didn't go through", pending: "" },
     act: { buy: "Bought {sym} · {usd}", sell: "Sold {sym} · {usd}", deposit: "Money in · {usd}", withdraw: "Withdrawal sent · {usd}",
       refund: "Refund in · {usd}", grant: "Bonus in · {usd}", release: "Paid out · {usd}" },
@@ -152,10 +163,10 @@
   // ---- state ----
   const S = { open: false, fly: null, inbox: null, inboxErr: "", msgs: [], me: null, view: null, who: null, starters: [], err: "", busy: false,
     wait: 0, doing: null, draft: "", localId: -1, loadSeq: 0, act: [] };
-  let root = null, timer = null, deskTimer = null, inboxAt = 0;
+  let root = null, timer = null, deskTimer = null, inboxAt = 0, inboxSeq = 0;
 
   async function loadInbox(force) {
-    if (!session()) { S.inbox = null; return null; }
+    if (!session()) { inboxSeq++; S.inbox = null; return null; }
     if (!force && S.inbox && Date.now() - inboxAt < 60_000) return S.inbox;
     const who = String(session().wallet || "").toLowerCase();
     if (!force && !S.inbox) {                                 // a page change: the last page's read, up to 2 minutes old
@@ -164,10 +175,14 @@
         if (hit && hit.wallet === who && Date.now() - hit.t < 120_000) { S.inbox = hit.v; inboxAt = hit.t; dot(); return S.inbox; }
       } catch {}
     }
+    const my = ++inboxSeq;
     try {
-      S.inbox = (await api("/api/flychat/inbox")).flies || []; S.inboxErr = ""; inboxAt = Date.now();
+      const flies = (await api("/api/flychat/inbox")).flies || [];
+      // a slow read for the previous wallet (or an older read) must not overwrite the newer inbox
+      if (my !== inboxSeq || String(session()?.wallet || "").toLowerCase() !== who) return S.inbox;
+      S.inbox = flies; S.inboxErr = ""; inboxAt = Date.now();
       tab.set("flychat:inbox", JSON.stringify({ wallet: who, t: inboxAt, v: S.inbox }));
-    } catch (e) { S.inboxErr = errText(e); }
+    } catch (e) { if (my === inboxSeq) S.inboxErr = errText(e); }
     dot();
     return S.inbox;
   }
@@ -257,6 +272,22 @@
     if (S.open && S.fly && S.msgs.some((m) => m.desk && m.desk.pending)) deskTimer = setInterval(() => void loadChat(S.fly), 20_000);
   }
 
+  /** a settings card's change over the latest settings (as flypet/src/logic.ts applySettingsCard): only the keys that
+   * differ between the card's before and after move, objects merge key by key, a key the card removed stays removed */
+  function applyCard(fresh, before, after) {
+    const isObj = (x) => x != null && typeof x === "object" && !Array.isArray(x);
+    if (!isObj(fresh) || !isObj(after)) return after;
+    if (!isObj(before)) return { ...fresh, ...after };
+    const out = { ...fresh };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (same(before[k], after[k])) continue;
+      if (!(k in after)) { delete out[k]; continue; }
+      out[k] = isObj(before[k]) && isObj(after[k]) && isObj(out[k]) ? applyCard(out[k], before[k], after[k]) : after[k];
+    }
+    return out;
+  }
+
   function settingsNow() {
     const v = S.view;
     const s = v && v.settings;
@@ -287,6 +318,28 @@
     render(true);
   }
 
+  // "My proof" (2026-12-08): the fly's last signed day with its proofs, read from the public day view (mine
+  // validators.ts dayView), no model and no message used; the same card the chat gives for "proof" (flychat.ts proofCard)
+  function proofCardOf(fly, v) {
+    const btc = (b) => (b && b.status === "bitcoin" && b.height ? b.height : null), val = v.validation || {}, vd = v.validated || {};
+    return { kind: "proof", fly, day: v.day, trades: (v.trades || []).length, root: v.root, validation: val.status || "open",
+      verdicts: val.verdicts || 0, said_valid: val.said_valid || 0, anchor: v.anchor && v.anchor.tx ? { tx: v.anchor.tx } : null,
+      validated: { in_day: !!vd.in_day, root: vd.root || null, tx: (vd.anchor && vd.anchor.tx) || null },
+      bitcoin: { logs: btc(v.bitcoin), validated: btc(vd.bitcoin) },
+      links: { day: `/api/validate/fly/${fly}/days/${v.day}`, report: v.report || `/api/validate/fly/${fly}/days/${v.day}/report`, ots: (v.bitcoin && v.bitcoin.ots) || null } };
+  }
+  async function proofQuick() {
+    const fly = S.fly, day = (ms) => new Date(ms).toISOString().slice(0, 10);
+    let card = null;
+    for (const d of [day(Date.now() - 86_400_000), day(Date.now() - 2 * 86_400_000)]) {
+      const r = await fetch(`${API}/api/validate/fly/${fly}/days/${d}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      if (r && r.ok) { card = proofCardOf(fly, await r.json()); break; }
+    }
+    if (S.fly !== fly) return;
+    S.msgs.push({ id: S.localId--, at: Date.now(), role: "fly", text: card ? t("q.proof") : t("cardText.proofNone"), local: true, card, status: null, desk: null });
+    render(true);
+  }
+
   async function send(text) {
     const fly = S.fly, s = text.trim();
     if (!s || S.busy || S.wait > 0) return;
@@ -300,7 +353,13 @@
       if (S.fly === fly) {
         S.msgs = [...S.msgs.filter((m) => m.id !== id), ...r.messages];
         S.wait = (S.me && S.me.gap_s) || 30;
-        if (S.me) S.me.left_today = Math.max(0, S.me.left_today - 1);
+        // mirror the server's spend order (flychat.ts talk): a free message first, then one off the packs --
+        // the reply carries no fresh counts, and free_left/credits gate the counter and the buy-a-pack button
+        if (S.me) {
+          if (S.me.free_left > 0) S.me.free_left -= 1;
+          else if (S.me.credits > 0) S.me.credits -= 1;
+          S.me.left_today = Math.max(0, S.me.left_today - 1);
+        }
       }
       const row = (S.inbox || []).find((f) => f.fly === fly);
       const last = r.messages[r.messages.length - 1];
@@ -327,15 +386,29 @@
     try {
       if (!ok) { await tell("declined"); mark("declined"); return; }
       const c = m.card, w = view.wallet;
-      if (c.kind === "settings") await api(walletPath(fly, w, "settings"), { settings: c.after, chain: "robinhood" });
+      if (c.kind === "settings") {
+        // the latest settings with only the card's own change laid over them: saving `after` verbatim would undo
+        // anything changed since the card was made (the server replaces the whole document)
+        const now = (await readView(fly).catch(() => null)) || view;
+        await api(walletPath(fly, w, "settings"), { settings: applyCard(now.settings, c.before, c.after), chain: "robinhood" });
+      }
       else if (c.kind === "withdraw") await api(walletPath(fly, w, "withdraw"), { bps: Math.round(c.pct * 100), chain: c.chain });
       else if (c.kind === "move") {
         if (isPartner(fly)) throw new Error("Robinhood Chain only");
         await api(`/api/vaults/${w}/move`, { usd: c.usd, to_chain: c.to_chain, chain: c.chain });
+      } else if (c.kind === "nft_sell") {           // one of its minted NFTs into its best offer (vmint.py)
+        await api(walletPath(fly, w, "nft"), { slug: c.slug, token_id: c.token_id || "" });
+      } else if (c.kind === "nft_buy") {            // a listed NFT bought, at most max_usd (vmint.ask, 2026-12-18)
+        await api(walletPath(fly, w, "nft"), { action: "buy", slug: c.slug, token_id: c.token_id || "", max_usd: c.max_usd });
+      } else if (c.kind === "nft_bid") {            // a collection offer, live c.hours (vmint.ask, 2026-12-18)
+        await api(walletPath(fly, w, "nft"), { action: "bid", slug: c.slug, usd: c.usd, hours: c.hours });
       } else if (c.kind === "watch") {
         const now = (await readView(fly).catch(() => null)) || view;   // the latest settings: add to them, not to an old copy
         const base = now.settings || settingsNow();
-        const watch = [...new Set([...((base && base.watch) || []), c.token])].slice(0, WATCH_MAX);
+        const have = (base && base.watch) || [];
+        if (!have.some((x) => String(x).toLowerCase() === String(c.token).toLowerCase()) && have.length >= WATCH_MAX)
+          throw new Error(t("watchFull", { n: WATCH_MAX }));   // full: say so, not a card marked approved for a watch that never happens
+        const watch = [...new Set([...have, c.token])].slice(0, WATCH_MAX);
         await api(walletPath(fly, w, "settings"), { settings: { ...base, watch }, chain: "robinhood" });
         await api(`/api/flychat/${fly}/watch`, { token: c.token, card: m.id }).catch(() => {});
       }
@@ -405,7 +478,8 @@
       [...S.msgs, ...S.act].sort((a, b) => a.at - b.at).map((m) => m.act ? el("div", { class: "fcm-msg fly fcm-act" }, el("p", null, m.text))
         : el("div", { class: `fcm-msg ${m.role}${m.sending ? " sending" : ""}` }, el("p", null, m.text), m.card ? cardView(m) : null)),
       S.msgs.some((m) => m.sending) ? el("div", { class: "fcm-msg fly fcm-typing", "aria-label": "…" }, el("p", null, el("i"), el("i"), el("i"))) : null);
-    const chips = el("div", { class: "fcm-quick" }, quicks().map(([label, s]) => el("button", { type: "button", class: "fcm-chip", onclick: () => quick(label, s) }, label)));
+    const chips = el("div", { class: "fcm-quick" }, quicks().map(([label, s]) => el("button", { type: "button", class: "fcm-chip", onclick: () => quick(label, s) }, label)),
+      isPartner(S.fly) ? null : el("button", { type: "button", class: "fcm-chip", onclick: () => void proofQuick() }, t("q.proof")));
     fill(root, head(label(S.fly), true), msgs, chips,
       S.err ? el("p", { class: "fcm-err" }, S.err) : null, el("div", { class: "fcm-formbox" }));
     renderForm();
@@ -466,15 +540,36 @@
     }
     root.replaceChildren(head(t("chats"), false), el("div", { class: "fcm-list" }, body));
   }
+  function proofView(c) {
+    const TX = "https://robinhoodchain.blockscout.com/tx/", a = (href, text) => el("a", { href, target: "_blank", rel: "noopener" }, text);
+    const check = `/quantum?fly=${c.fly}&day=${c.day}#check`;
+    return el("div", { class: "fcm-card proof" },
+      el("b", null, t("cardText.proof", { day: c.day, n: c.trades })),
+      el("small", null, t("cardText.proofSig")),
+      el("span", null, c.validation === "valid" ? t("cardText.proofValid", { ok: c.said_valid, n: c.verdicts })
+        : c.validation === "invalid" ? t("cardText.proofInvalid") : t("cardText.proofOpen")),
+      c.anchor ? a(TX + c.anchor.tx, t("cardText.proofAnchor")) : el("span", null, t("cardText.proofNoAnchor")),
+      c.validated.in_day ? (c.validated.tx ? a(TX + c.validated.tx, t("cardText.proofV2Done")) : el("span", null, t("cardText.proofV2"))) : null,
+      c.bitcoin.logs ? (c.links.ots ? a(API + c.links.ots, t("cardText.proofBtc", { h: c.bitcoin.logs })) : el("span", null, t("cardText.proofBtc", { h: c.bitcoin.logs })))
+        : el("span", null, t("cardText.proofBtcWait")),
+      el("span", { class: "fcm-token" }, c.root),
+      el("div", { class: "fcm-actions" }, el("a", { class: "fcm-yes", href: check }, t("cardText.proofCheck")),
+        a(API + c.links.report, t("cardText.proofReport")), a(API + c.links.day, t("cardText.proofRaw"))));
+  }
   function cardView(m) {
-    const c = m.card, money = c.kind === "withdraw" || c.kind === "move", busy = S.doing === m.id;
+    if (m.card.kind === "proof") return proofView(m.card);
+    const c = m.card, money = c.kind === "withdraw" || c.kind === "move" || c.kind === "nft_buy" || c.kind === "nft_bid",
+      busy = S.doing === m.id;
     const net = (x) => NETS[x] || x;
     return el("div", { class: `fcm-card${money ? " money" : ""}` },
       c.kind === "settings" ? [el("b", null, c.summary), el("ul", null, diff(c.before, c.after).map((l) => el("li", null, l)))] : null,
       c.kind === "withdraw" ? el("b", null, t("cardText.withdraw", { pct: c.pct, chain: net(c.chain) })) : null,
       c.kind === "move" ? el("b", null, t("cardText.move", { usd: c.usd, from: net(c.chain), to: net(c.to_chain) })) : null,
       c.kind === "watch" ? [el("b", null, t("cardText.watch")), el("span", { class: "fcm-token" }, c.token), el("small", null, t("cardText.watchNote"))] : null,
-      money ? el("small", null, t("cardText.moneyNote")) : null,
+      c.kind === "nft_sell" ? [el("b", null, t("cardText.nftSell", { name: c.name || c.slug })), el("span", { class: "fcm-token" }, c.token_id ? `${c.slug} #${c.token_id}` : c.slug), el("small", null, t("cardText.nftSellNote"))] : null,
+      c.kind === "nft_buy" ? [el("b", null, t("cardText.nftBuy", { usd: c.max_usd })), el("span", { class: "fcm-token" }, c.token_id ? `${c.slug} #${c.token_id}` : c.slug), el("small", null, t("cardText.nftBuyNote"))] : null,
+      c.kind === "nft_bid" ? [el("b", null, t("cardText.nftBid", { usd: c.usd, hours: c.hours })), el("span", { class: "fcm-token" }, c.slug), el("small", null, t("cardText.nftBidNote"))] : null,
+      money && c.kind !== "nft_buy" && c.kind !== "nft_bid" ? el("small", null, t("cardText.moneyNote")) : null,
       m.status === "pending"
         ? el("div", { class: "fcm-actions" },
             el("button", { type: "button", class: "fcm-yes", disabled: busy || !S.view, onclick: () => void answer(m, true) }, busy ? "…" : t("approve")),
@@ -536,6 +631,10 @@ html.flychat-full body { overflow: hidden; }
 .fcm-card { margin-top: 6px; padding: 10px; border: 1px solid var(--line-2, #2a2f2d); border-radius: 12px; display: flex; flex-direction: column; gap: 6px;
   font-size: 13px; background: var(--bg-2, #060707); }
 .fcm-card.money { border-color: var(--red, #ff5c6c); }
+.fcm-card.proof { border-color: var(--mint, #5ef2cc); font-size: 13px; }
+.fcm-card.proof a:not(.fcm-yes) { color: var(--mint, #5ef2cc); }
+.fcm-card.proof .fcm-actions { flex-wrap: wrap; align-items: center; gap: 10px; }
+.fcm-card.proof a.fcm-yes { text-decoration: none; }
 .fcm-card ul { margin: 0; padding-left: 16px; color: var(--muted, #9ba5a1); font: 12px/1.4 var(--mono, ui-monospace, monospace); }
 .fcm-card small { color: var(--muted, #9ba5a1); font-size: 11px; }
 .fcm-token { font: 11px var(--mono, ui-monospace, monospace); overflow-wrap: anywhere; }

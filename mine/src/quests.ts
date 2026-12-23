@@ -45,7 +45,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Arg, Pg } from "./pg.ts";
-import { burnedBy, FLYAI, type Receipt } from "./burns.ts";
+import { burnedBy, claimBurn, FLYAI, type Receipt } from "./burns.ts";
 
 const DAY_MS = 86_400_000;
 export const QUEST_RATES = { checkin: 2, quest: 2, allDone: 4, milestones: { 7: 10, 14: 20, 30: 50 } as Record<number, number>,
@@ -68,6 +68,9 @@ export const JOURNEY: { id: string; xp: number }[] = [
   { id: "hold", xp: 25 }, { id: "own", xp: 25 }, { id: "fund", xp: 50 }, { id: "trade", xp: 50 }, { id: "claim", xp: 50 }];
 export const JOURNEY_ALL = 100;
 export const JOURNEY_HOLD = 200_000n * 10n ** 18n;
+/** The Fly Pool's state row (flytrade/vaults/vpool.py): a pooled fly's trades are made by the pool, whose trade times
+ *  (unix seconds, 90 days kept) it keeps in this row's trade_ats; they are not in vault_trades. */
+export const FLY_POOL_STATE = process.env.FLY_POOL_STATE ?? "p_flypool_pool:flypool";
 export const KEEP: [number, number][] = [[7, 50], [30, 150], [90, 300]];
 export const KEEP_EVERY = 100;
 export const KEEP_USD = 20;
@@ -86,13 +89,30 @@ export const QUESTS_V1: Record<Group, string[]> = {
   social: ["flybook", "flychat", "rate"],
   move: ["topup", "swap", "claimstake", "market"],
 };
-export const QUESTS: Record<Group, string[]> = {
+/** the lists from QUESTS_FROM to WAKE_FROM */
+export const QUESTS_V2: Record<Group, string[]> = {
   visit: ["fly", "squads", "xp", "leaderboard", "desk"],
   social: ["flybook", "flychat", "rate", "xpost"],
   move: ["topup", "swap", "claimstake", "market", "feed"],
 };
+/** 2026-12-16 (the user: "as daily also it's good"): + wake (a fly or partner NFT woken as an ERC-8217 agent NFT from
+ *  this wallet that day, agents.ts 'agent_nfts' with its time); from the next UTC day so nobody's quest changes mid-day */
+export const QUESTS_V3: Record<Group, string[]> = {
+  visit: ["fly", "squads", "xp", "leaderboard", "desk"],
+  social: ["flybook", "flychat", "rate", "xpost"],
+  move: ["topup", "swap", "claimstake", "market", "feed", "wake"],
+};
+/** 2026-12-17 (the user: "add it as quest too", "and can be daily too"): + star (a STAR on someone else's fly or
+ *  partner agent NFT that day, read from Adapterscan); from the next UTC day so nobody's quest changes mid-day */
+export const QUESTS: Record<Group, string[]> = {
+  visit: ["fly", "squads", "xp", "leaderboard", "desk"],
+  social: ["flybook", "flychat", "rate", "xpost", "star"],
+  move: ["topup", "swap", "claimstake", "market", "feed", "wake"],
+};
 export const QUESTS_FROM = "2026-11-07";
-export const listsOf = (day: string) => (day < QUESTS_FROM ? QUESTS_V1 : QUESTS);
+export const WAKE_FROM = "2026-12-16";
+export const STAR_FROM = "2026-12-17";
+export const listsOf = (day: string) => (day < QUESTS_FROM ? QUESTS_V1 : day < WAKE_FROM ? QUESTS_V2 : day < STAR_FROM ? QUESTS_V3 : QUESTS);
 export const groupOf = (q: string): Group | null => GROUPS.find((g) => QUESTS[g].includes(q)) ?? null;
 
 /** "2026-11-06" for a time in ms (UTC) */
@@ -149,7 +169,36 @@ export type Today = {
   referrals: { real: number; quests: { need: number; xp: number; done: boolean }[] };
   journey: { steps: { id: string; xp: number; done: boolean }[]; all_xp: number; all_done: boolean };
   keep: { usd: number; days: number | null; min_usd: number; quests: { days: number; xp: number; done: boolean }[] };
+  connect: { id: "x" | "telegram" | "discord"; xp: number; done: boolean }[];
+  /** wake a fly as an agent NFT (null: the wallet holds no Trader Fly and never woke one) */
+  agent_nft: { xp: number; done: boolean; fly: number | null; link: string } | null;
+  /** star someone else's agent NFT (one time); link = a woken fly to star */
+  agent_star: { xp: number; done: boolean; link: string };
 };
+
+/**
+ * Agent NFT quest (2026-12-15, the user: "add also in quests to do it"): one time, AGENT_NFT_XP when a fly this wallet
+ * held was woken as an ERC-8217 agent NFT FROM this wallet (agents.ts books the adapter's AgentBound logs into
+ * vault_public 'agent_nfts', `by` = the sender). Partner NFTs count too (the user: "also partner nfts should be able
+ * to do it"). Source 'quest', ref "agentnft:<wallet>". `link` = the page of one of its flies or partner NFTs not woken yet.
+ */
+export const AGENT_NFT_XP = 50;
+/**
+ * Star an agent NFT (2026-12-16, the user: "add it as quest too" for the star button): one time AGENT_STAR_XP, and the
+ * daily "star" quest, for a STAR (data 0x01, not revoked) from this wallet on a Trader Fly or partner NFT agent it does
+ * not hold itself (stars from the agent's own side don't count, and would be farming). Read from Adapterscan's API
+ * (attestations by attester; its target names the collection, token and current holder). Ref "agentstar:<wallet>".
+ */
+export const AGENT_STAR_XP = 20;
+const TRADERFLY = "0x18d4d831ca89672126172b73ba05f5a318ad5a72";
+export type StarMade = { at: number; contract: string; holder: string };
+
+/**
+ * Connect your accounts (2026-12-07, the user: "the way we have telegram and x connect your account, for discord and a
+ * quest"): X linked, the linked Telegram in the fly.ai group, the linked Discord in the fly.ai server. Shown as quests;
+ * the XP itself is xp.ts's "x" / "telegram" / "discord" sources (so leaving the group or server takes it back there).
+ */
+export const CONNECT_XP = { x: 50, telegram: 50, discord: 50 } as const;
 
 export function createQuests(d: {
   pg: Pg; end: number; exclude: string[];
@@ -161,8 +210,35 @@ export function createQuests(d: {
   on?: boolean;
   rpc?: string;
   receipt?: (tx: string) => Promise<Receipt>;
+  /** tests: the stars a wallet made (Adapterscan) */
+  stars?: (wallet: string) => Promise<StarMade[]>;
 }) {
   const { pg, HttpError } = d;
+  const starsMade = d.stars ?? (async (wallet: string): Promise<StarMade[]> => {
+    const r = await fetch(`https://adapterscan.com/api/attestations?type=STAR&attester=${wallet}&limit=200`,
+      { headers: { "user-agent": "fly.ai quests" }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`adapterscan ${r.status}`);
+    const j = await r.json() as { items?: { data?: string; revoked?: boolean; order?: { timestamp?: number }; target?: { boundAddress?: string; currentControllerHolder?: string } }[] };
+    return (j.items ?? []).filter((x) => x.data === "0x01" && !x.revoked && x.target?.boundAddress)
+      .map((x) => ({ at: Number(x.order?.timestamp ?? 0) * 1000, contract: String(x.target!.boundAddress).toLowerCase(),
+        holder: String(x.target!.currentControllerHolder ?? "").toLowerCase() }));
+  });
+  const starCache = new Map<string, { at: number; list: StarMade[] }>();
+  /** this wallet's stars on our collections (Trader Fly + every partner's) on NFTs it doesn't hold; a minute's cache */
+  async function goodStars(wallet: string): Promise<StarMade[]> {
+    const c = starCache.get(wallet);
+    if (c && now() - c.at < 60_000) return c.list;
+    const ours = new Set([TRADERFLY]);
+    for (const r of await pg.all<{ config: any }>("select config from mine.partners").catch(() => [] as { config: any }[])) {
+      const col = r.config?.collection ?? {};
+      for (const x of [col.contract, ...(Array.isArray(col.extra) ? col.extra.map((e: any) => e?.contract) : [])]) {
+        if (typeof x === "string") ours.add(x.toLowerCase());
+      }
+    }
+    const list = (await starsMade(wallet).catch(() => c?.list ?? [])).filter((x) => ours.has(x.contract) && x.holder !== wallet);
+    starCache.set(wallet, { at: now(), list });
+    return list;
+  }
   const receipt = d.receipt ?? (async (tx: string) => {
     const r = await fetch(d.rpc ?? "https://rpc.mainnet.chain.robinhood.com", { method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [tx] }) });
@@ -200,7 +276,7 @@ export function createQuests(d: {
         return yes("select 1 from mine.fly_chat where wallet = ? and role = 'user' and at >= ? and at < ? limit 1", wallet, from, to);
       case "rate":
         return yes(`select 1 from mine.vault_public v, jsonb_array_elements(v.value->'ratings') r where v.key = 'agent_ratings'
-          and lower(r->>'client') = ? and (r->>'at')::float8 >= ? and (r->>'at')::float8 < ? limit 1`, wallet, dayMs(day), dayMs(day) + DAY_MS);
+          and lower(r->>'client') = ? and (r->>'at')::float8 >= ? and (r->>'at')::float8 < ? limit 1`, wallet, Date.parse(from), Date.parse(to));
       case "topup":
         return yes(`select 1 from mine.vault_moves where kind in ('deposit', 'sol_deposit') and lower(holder) = ? and usd >= ? and at >= ? and at < ? limit 1`,
           wallet, QUEST_RATES.topupUsd, from, to);
@@ -215,10 +291,16 @@ export function createQuests(d: {
         return (await yes("select 1 from mine.xp_events where wallet = ? and source = 'claimstake' and at >= ? and at < ? limit 1",
           wallet, from, to))
           || yes("select 1 from mine.xp_events where wallet = ? and source = 'feed' and at >= ? and at < ? limit 1",
-            wallet, new Date(Date.parse(from) - DAY_MS).toISOString(), to);
+            wallet, new Date(Date.parse(from) - (since ? 0 : DAY_MS)).toISOString(), to);
       case "market": case "feed":
         return yes("select 1 from mine.xp_events where wallet = ? and source = ? and at >= ? and at < ? limit 1",
           wallet, quest, from, to);
+      case "star":        // a star on someone else's fly or partner agent NFT today (Adapterscan's time of the block)
+        return (await goodStars(wallet)).some((x) => x.at >= Date.parse(from) && x.at < Date.parse(to));
+      case "wake":        // a wake this wallet sent today (agents.ts stamps each binding with when it was seen)
+        return yes(`select 1 from mine.vault_public v, jsonb_array_elements(coalesce(v.value->'bound', '[]'::jsonb) || coalesce(v.value->'partners', '[]'::jsonb)) b
+          where v.key = 'agent_nfts' and lower(b->>'by') = ? and (b->>'at')::float8 >= ? and (b->>'at')::float8 < ? limit 1`,
+          wallet, Date.parse(from), Date.parse(to));
       case "xpost":       // the post's own time, so a post made before a paid reroll doesn't count for it
         return yes("select 1 from mine.xp_quest_posts where wallet = ? and posted_at >= ? and posted_at < ? limit 1", wallet, from, to);
       default:
@@ -310,7 +392,68 @@ export function createQuests(d: {
       rates: { checkin: QUEST_RATES.checkin, quest: QUEST_RATES.quest, all: QUEST_RATES.allDone, milestones: QUEST_RATES.milestones },
       referrals: { real, quests: REF_QUESTS.map(([need, xp]) => ({ need, xp, done: refDone.has(`refquest:${wallet}:${need}`) })) },
       ...(await journey(wallet)),
+      connect: await connect(wallet),
+      agent_nft: await agentNft(wallet),
+      agent_star: await agentStar(wallet),
     };
+  }
+
+  async function agentStar(wallet: string): Promise<Today["agent_star"]> {
+    const ref = `agentstar:${wallet}`;
+    const starred = (await goodStars(wallet)).length > 0;
+    if (starred && on && !ended() && !d.exclude.includes(wallet)) {
+      await pg.run("insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, ?) on conflict (ref) do nothing",
+        wallet, ref, AGENT_STAR_XP, new Date(now()).toISOString()).catch(() => null);
+    }
+    const paid = await pg.one("select 1 from mine.xp_events where ref = ?", ref).then((r) => !!r).catch(() => false);
+    // somewhere to star: a woken fly this wallet doesn't hold
+    const bound = (await pg.one<{ value: { bound?: { fly: number }[] } }>("select value from mine.vault_public where key = 'agent_nfts'")
+      .catch(() => null))?.value?.bound ?? [];
+    const own = new Set((await pg.all<{ id: number }>("select id from mine.xp_flies where lower(owner) = ?", wallet).catch(() => [] as { id: number }[]))
+      .map((x) => Number(x.id)));
+    const other = bound.map((b) => Number(b.fly)).filter((f) => !own.has(f));
+    const pickFly = other.length ? other[Math.floor(now() / 86_400_000) % other.length] : null;
+    return { xp: AGENT_STAR_XP, done: starred || paid, link: pickFly != null ? `/traderflies/fly?id=${pickFly}` : "/traderflies/leaderboard" };
+  }
+
+  async function agentNft(wallet: string): Promise<Today["agent_nft"]> {
+    type Store = { bound?: { fly: number; by: string }[]; partners?: { partner: string; n: number; by: string }[] };
+    const [store, owned, theirs] = await Promise.all([
+      pg.one<{ value: Store }>("select value from mine.vault_public where key = 'agent_nfts'").then((r) => r?.value ?? {}).catch(() => ({} as Store)),
+      pg.all<{ id: number }>("select id from mine.xp_flies where lower(owner) = ? order by id", wallet)
+        .then((r) => r.map((x) => Number(x.id))).catch(() => [] as number[]),
+      pg.all<{ id: string }>(`select w.id from mine.vault_wallets w join mine.vault_ledger l on lower(l.wallet) = lower(w.address)
+        where lower(l.holder) = ? and (left(l.chain, 2) = 'p_' or l.chain = 'ruyui') order by w.id`, wallet)
+        .then((r) => r.map((x) => { const m = /^(?:p_)?([a-z][a-z0-9]*):(\d+)$/.exec(x.id); return m ? { partner: m[1], n: Number(m[2]) } : null; })
+          .filter((x): x is { partner: string; n: number } => !!x)).catch(() => [] as { partner: string; n: number }[]),
+    ]);
+    const bound = store.bound ?? [], pbound = store.partners ?? [];
+    const woke = [...bound, ...pbound].some((b) => (b.by ?? "").toLowerCase() === wallet);
+    const ref = `agentnft:${wallet}`;
+    if (woke && on && !ended() && !d.exclude.includes(wallet)) {
+      await pg.run("insert into mine.xp_events (wallet, source, ref, xp, at) values (?, 'quest', ?, ?, ?) on conflict (ref) do nothing",
+        wallet, ref, AGENT_NFT_XP, new Date(now()).toISOString()).catch(() => null);
+    }
+    const paid = await pg.one("select 1 from mine.xp_events where ref = ?", ref).then((r) => !!r).catch(() => false);
+    if (!woke && !paid && !owned.length && !theirs.length) return null;
+    const awake = new Set(bound.map((b) => Number(b.fly)));
+    const pAwake = new Set(pbound.map((b) => `${b.partner}:${b.n}`));
+    const fly = owned.find((f) => !awake.has(f)) ?? null;
+    const pn = theirs.find((x) => !pAwake.has(`${x.partner}:${x.n}`)) ?? null;
+    const link = fly != null ? `/traderflies/fly?id=${fly}` : pn ? `/traderflies/partner?p=${pn.partner}&n=${pn.n}`
+      : owned.length ? `/traderflies/fly?id=${owned[0]}` : "/traderflies/";
+    return { xp: AGENT_NFT_XP, done: woke || paid, fly, link };
+  }
+
+  async function connect(wallet: string): Promise<Today["connect"]> {
+    const yes = (sql: string) => pg.one(sql, wallet).then((r) => !!r).catch(() => false);
+    const [x, telegram, discord] = await Promise.all([
+      yes("select 1 from mine.x_links where wallet = ?"),
+      yes("select 1 from mine.tg_links where wallet = ? and member"),
+      yes("select 1 from mine.discord_links where wallet = ? and in_server"),
+    ]);
+    return [{ id: "x", xp: CONNECT_XP.x, done: x }, { id: "telegram", xp: CONNECT_XP.telegram, done: telegram },
+      { id: "discord", xp: CONNECT_XP.discord, done: discord }];
   }
 
   /** where the wallet is on the getting-started steps and how long its money has stayed in; books what's newly done */
@@ -322,8 +465,14 @@ export function createQuests(d: {
       yes(`select 1 from mine.xp_holders where wallet = ? and flies > 0
         union all select 1 from mine.vault_ledger where lower(holder) = ? and (left(chain, 2) = 'p_' or chain = 'ruyui') limit 1`, wallet, wallet),
       yes("select 1 from mine.vault_moves where kind in ('deposit', 'sol_deposit') and lower(holder) = ? and usd >= 5 limit 1", wallet),
+      // its own wallet's trade, or (2026-12-16, the user: "should count the trades even from pool") the Fly Pool's once
+      // one of its wallets is in the pool: a pool trade after that wallet's first money went in is made for it
       yes(`select 1 from mine.vault_trades t join mine.vault_ledger l on lower(l.wallet) = lower(t.vault)
-        where lower(l.holder) = ? and t.status = 'filled' and t.side in ('buy', 'sell') limit 1`, wallet),
+        where lower(l.holder) = ? and t.status = 'filled' and t.side in ('buy', 'sell')
+        union all select 1 from mine.vault_moves m where m.kind = 'pool_in' and lower(m.holder) = ?
+          and exists (select 1 from mine.vault_state s, jsonb_array_elements_text(s.value->'trade_ats') x
+                      where s.key = ? and x::float8 > extract(epoch from m.at))
+        limit 1`, wallet, wallet, FLY_POOL_STATE),
       yes("select 1 from mine.xp_events where wallet = ? and source in ('claimstake', 'feed') limit 1", wallet),
       pg.one<{ usd: number; first: string | null; last_out: string | null }>(`select
           (select coalesce(sum(principal_usd), 0)::float8 from mine.vault_ledger where lower(holder) = ?) as usd,
@@ -430,9 +579,11 @@ export function createQuests(d: {
     if (burnedBy(rec, wallet) < BigInt(QUEST_RATES.rerollBurn) * 10n ** 18n) {
       throw new HttpError(400, `no burn of ${QUEST_RATES.rerollBurn.toLocaleString("en-US")} $FLYAI from your wallet in that transaction`);
     }
-    const ok = await pg.run(`insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?, ?, ?, ?)
-      on conflict (tx) do nothing`, tx, wallet, t.day, group, burnedBy(rec, wallet).toString(), new Date(now()).toISOString());
-    if (ok !== 1) throw new HttpError(409, "that burn was used already");
+    await pg.tx(async (q) => {
+      const ok = await q.run(`insert into mine.xp_quest_buys (tx, wallet, day, grp, burned_wei, at) values (?, ?, ?, ?, ?, ?)
+        on conflict (tx) do nothing`, tx, wallet, t.day, group, burnedBy(rec, wallet).toString(), new Date(now()).toISOString());
+      if (ok !== 1 || !(await claimBurn(q, tx, "reroll"))) throw new HttpError(409, "that burn was used already");   // one burn pays once, anywhere (#306)
+    });
     return { today: await today(wallet) };
   }
 

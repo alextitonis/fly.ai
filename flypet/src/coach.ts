@@ -10,8 +10,9 @@
 // grey and compared with the last (microseconds); a full JPEG is made only when the screen changed a lot and then settled,
 // in a worker (coachworker.ts); nothing runs while the user is away; the app reads its own CPU and slows the looking down
 // (1 s → 2 s → 5 s) when it works too hard. Frames go to the coach server only, and it doesn't keep them.
-import { t } from "./i18n.ts";
-import { CoachRefused, coachGames, coachHint, prefs, setPrefs, SignedOut, type CoachAnswer, type CoachGames, type CoachSource } from "./store.ts";
+import { currentLang, t } from "./i18n.ts";
+import { recordQuestion, speak, stopSpeaking, type Recording } from "./voice.ts";
+import { CoachRefused, coachFeedback, coachGames, coachHint, prefs, setPrefs, SignedOut, type CoachAnswer, type CoachGames, type CoachSource } from "./store.ts";
 
 const native = window.flyNative;
 const TINY_W = 64, TINY_H = 36, SEND_MAX = 1280;
@@ -55,13 +56,29 @@ export function pickGame(wins: Win[], list: CoachGames): { win: Win; name: strin
   }
   return best ? { win: best.win, name: best.name } : null;
 }
-export interface Coach { toggle(): void; hint(question?: string): void; isOn(): boolean; picked(): boolean }
+export interface Coach { toggle(): void; hint(question?: string): void; voice(): void; listening(): boolean; isOn(): boolean; picked(): boolean;
+  canRate(): boolean; rate(good: boolean, why?: string): Promise<void> }
+
+/** how to leave exclusive full screen in the picked game (games.json "borderless"), for the black-frame message */
+async function borderlessSteps(): Promise<{ game: string; steps: string } | null> {
+  const src = prefs().coachSource;
+  if (!src) return null;
+  try {
+    const list = await coachGames(), proc = (src.process ?? "").toLowerCase(), title = src.name.toLowerCase();
+    for (const g of list.games) {
+      let hit = !!proc && g.process.includes(proc);
+      if (!hit && g.title) { try { hit = new RegExp(g.title).test(title); } catch { /* a bad pattern */ } }
+      if (hit && g.borderless) return { game: g.name ?? src.name, steps: g.borderless };
+    }
+  } catch { /* offline: the plain message */ }
+  return null;
+}
 
 export function setupCoach(hooks: CoachHooks): Coach {
   let on = false, stream: MediaStream | null = null, video: HTMLVideoElement | null = null, opening: Promise<boolean> | null = null;
   let timer = 0, loadTimer = 0, level = 0, away = false, inFlight = false;
   let prev: Uint8ClampedArray | null = null, base: Uint8ClampedArray | null = null, firstLook = false, blackRun = 0, toldBlack = false;
-  let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined;
+  let lastSent = 0, session = "", sessionAt = 0, pending: "on" | "hint" | null = null, pendingQ: string | undefined, pendingAudio: string | undefined;
   const tiny = new OffscreenCanvas(TINY_W, TINY_H).getContext("2d", { willReadFrequently: true })!;
   let worker: Worker | null = null, jobs = 0, sentToPass = false;
   const waiting = new Map<number, (r: { jpeg?: string; error?: string }) => void>();
@@ -149,7 +166,14 @@ export function setupCoach(hooks: CoachHooks): Coach {
       const g = await tinyFrame();
       if (!g) return;
       // exclusive full screen hands window capture a black picture
-      if (mean(g) < BLACK) { if (++blackRun === 5 && !toldBlack) { toldBlack = true; hooks.say(t("c.black")); } return; }
+      if (mean(g) < BLACK) {
+        if (++blackRun === 5 && !toldBlack) {
+          toldBlack = true;
+          // the exact menu for this game when we know it (2026-12-10)
+          void borderlessSteps().then((b) => { hooks.say(t("c.black")); if (b) hooks.note(`🖥️ ${t("c.blackSteps", { game: b.game })} ${b.steps}`); });
+        }
+        return;
+      }
       blackRun = 0;
       const settled = prev ? meanDiff(g, prev) < SETTLED : false;
       prev = g;
@@ -174,21 +198,37 @@ export function setupCoach(hooks: CoachHooks): Coach {
       worker!.postMessage({ id, bitmap }, [bitmap]);
     });
   }
-  async function send(mode: "hint" | "watch", question?: string): Promise<CoachAnswer | null> {
+  async function send(mode: "hint" | "watch", question?: string, audio?: string): Promise<CoachAnswer | null> {
     if (!frameReady()) return null;
     inFlight = true;
+    const sentSession = session;
     lastSent = Date.now();
     if (mode === "hint") hooks.think(true);
     try {
       const jpeg = await encode(await createImageBitmap(video!));
+      if (mode === "watch" && (!on || session !== sentSession)) return null;
       const src = prefs().coachSource;
       const r = await coachHint({ image: jpeg, mode, process: src?.process, title: src?.name, question, note: prefs().coachNote || undefined,
-        lang: prefs().lang ?? navigator.language, share: prefs().coachShare === true, ...(mode === "watch" ? { session, session_s: Math.round((Date.now() - sessionAt) / 1000) } : {}) });
-      if (r.say) { hooks.say(r.say); hooks.note(`🎮 ${r.say}`); }
+        lang: prefs().lang ?? navigator.language, share: prefs().coachShare === true, slot: prefs().coachSlot || "main",
+        spoil: prefs().coachSpoil ?? "hints", ...(audio ? { audio, audio_format: "wav" as const } : {}), ...(mode === "watch" ? { session, session_s: Math.round((Date.now() - sessionAt) / 1000) } : {}) });
+      if (mode === "watch" && (!on || session !== sentSession)) return null;
+      // the game the coach remembers things for (pass holders): the memory panel in the pet's window shows it
+      if (r.memory?.game && r.memory.game !== prefs().coachMemGame) setPrefs({ coachMemGame: r.memory.game });
+      if (r.heard) hooks.note(`🎤 “${r.heard}”`);
+      if (r.say) {
+        hooks.say(r.say); hooks.note(`${r.review ? "🏁" : r.alert ? "" : "🎮"} ${r.say}`.trim());
+        lastTip = r.tip ?? null;
+        // read aloud (2026-12-10): answers to what was asked and danger alerts; Coach mode's own tips only if wanted too
+        const p = prefs();
+        if (p.coachVoice && (mode === "hint" || r.alert || r.review || p.coachVoiceWatch)) speak(r.say, currentLang(), p.coachVoiceVol ?? 0.8);
+        if (p.coachTipBox) native?.coachTip?.(r.say, p.coachTipCorner ?? "tr");
+      }
       else if (mode === "hint") hooks.say(t("c.nothing"));
       if (mode === "hint" && r.free_left != null) hooks.note(`🎮 ${t("c.freeLeft", { n: r.free_left })}`);
       return r;
     } catch (e) {
+      if ((e as Error)?.message === "stopped") return null;      // the coach was stopped mid-encode: nothing to say
+      if (mode === "watch" && (!on || session !== sentSession)) return null;
       if (e instanceof SignedOut) { stop(); native?.openPanel(); }
       else if (e instanceof CoachRefused) {
         // no pass for Coach mode, testing only, the day's free hints used: say why, once; watching stops
@@ -218,9 +258,14 @@ export function setupCoach(hooks: CoachHooks): Coach {
   }
 
   // ---- on / off ----------------------------------------------------------------------------------------------------------
+  let starting = false;
   async function start() {
-    if (!(await ensureSource(true))) { pending = "on"; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
-    if (!(await open())) { pending = "on"; hooks.say(t("c.lost")); native?.openPanel("coach"); return; }
+    if (on || starting) return;        // a second press while it starts is ignored: it would start twice and leak the load timer (#538)
+    starting = true;
+    try {
+      if (!(await ensureSource(true))) { pending = "on"; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
+      if (!(await open())) { pending = "on"; hooks.say(t("c.lost")); native?.openPanel("coach"); return; }
+    } finally { starting = false; }
     on = true;
     session = Math.random().toString(36).slice(2, 12);
     sessionAt = Date.now();
@@ -238,17 +283,52 @@ export function setupCoach(hooks: CoachHooks): Coach {
     clearTimeout(timer); clearInterval(loadTimer);
     close();
     worker?.terminate(); worker = null;
+    // a frame still being encoded when the coach stops: its waiter would otherwise
+    // never settle, leaving inFlight true forever and every later hint and watch
+    // silently ignored until the app restarts. Reject them so send() finishes.
+    for (const [, f] of waiting) f({ error: "stopped" });
+    waiting.clear();
     native?.coachState(false);
     hooks.state?.(false);
     if (was && !quiet) hooks.say(t("c.off"));
   }
-  async function hint(question?: string) {
+  let asking = false;   // a hint that's still finding the game: a second press would spend a second hint (#542)
+  async function hint(question?: string, audio?: string) {
+    if (inFlight || asking) return;
+    asking = true;
+    try {
+      if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; pendingAudio = audio; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
+      const had = !!stream;
+      if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; pendingAudio = audio; native?.openPanel("coach"); return; }
+      await send("hint", question, audio);
+      if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
+    } finally { asking = false; }
+  }
+
+  // ---- 👍 / 👎 on the last tip (2026-12-10) ------------------------------------------------------------------------
+  let lastTip: string | null = null;
+  async function rate(good: boolean, why?: string) {
+    const tip = lastTip;
+    if (!tip) return;
+    lastTip = null;
+    try { await coachFeedback(tip, good, why?.trim().slice(0, 300) || undefined); hooks.note(t("c.rated")); }
+    catch (e) { console.error("coach feedback:", e); }
+  }
+
+  // ---- asking by voice (2026-12-10): press once, speak; it stops when you go quiet (or press again) ------------------
+  let rec: Recording | null = null;
+  async function voice() {
+    if (rec) { rec.stop(); return; }
     if (inFlight) return;
-    if (!stream && !(await ensureSource(false))) { pending = "hint"; pendingQ = question; hooks.say(t("c.notFound")); native?.openPanel("coach"); return; }
-    const had = !!stream;
-    if (!(await open()) || !(await waitFrame())) { hooks.say(t("c.lost")); pending = "hint"; pendingQ = question; native?.openPanel("coach"); return; }
-    await send("hint", question);
-    if (!had && !on) { close(); worker?.terminate(); worker = null; }      // a one-off look: nothing stays open
+    stopSpeaking();
+    try { rec = await recordQuestion(); }
+    catch (e) { console.error("coach mic:", e); hooks.say(t("c.micDenied")); return; }
+    hooks.say(t("c.listening"));
+    try {
+      const clip = await rec.done;
+      if (!clip) { hooks.say(t("c.heardNothing")); return; }
+      await hint(undefined, clip);
+    } finally { rec = null; }
   }
 
   // picked in the pet's window (panel.ts): carry on with what was asked
@@ -258,14 +338,18 @@ export function setupCoach(hooks: CoachHooks): Coach {
     if (id === pickedId) return;
     pickedId = id;
     if (on) { stop(); void start(); return; }                   // a new game window while on: look at that one
-    const p = pending, q = pendingQ;
-    pending = null; pendingQ = undefined;
-    if (p === "on") void start(); else if (p === "hint") void hint(q);
+    const p = pending, q = pendingQ, a = pendingAudio;
+    pending = null; pendingQ = undefined; pendingAudio = undefined;
+    if (p === "on") void start(); else if (p === "hint") void hint(q, a);
   });
 
   return {
     toggle: () => { if (on) stop(); else void start(); },
     hint: (q?: string) => void hint(q),
+    voice: () => void voice(),
+    canRate: () => !!lastTip,
+    rate,
+    listening: () => !!rec,
     isOn: () => on,
     picked: () => !!prefs().coachSource,
   };

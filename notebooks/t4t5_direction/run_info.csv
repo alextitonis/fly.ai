@@ -1,0 +1,2 @@
+seeds,flies_per_seed,conditions_per_wiring,wirings,condition_seed_runs,fly_runs,run_min,threads,family,p_floor,verdict
+16,4,26,2,832,3328,65.47462834914525,2,536,3.0517578125e-05,no

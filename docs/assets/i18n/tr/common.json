@@ -139,10 +139,6 @@
       "label": "FlightPass",
       "desc": "Sineklerini otomatik pilota al"
     },
-    "desk-api": {
-      "label": "API ve skill'ler",
-      "desc": "Desk'in cevaplarını x402 ile al"
-    },
     "traderflies_inventory": {
       "label": "Envanter",
       "desc": "Sineklerin ve cüzdanları"
@@ -249,6 +245,8 @@
       "q_leaderboard": "Lider tablosuna bak",
       "q_desk": "Fly Desk'e göz at",
       "q_feed": "Fly Desk'i besle",
+      "q_wake": "Bir sineği veya partner NFT'yi ajan NFT olarak uyandır",
+      "q_star": "Başkasının ajan NFT'sine yıldız ver",
       "q_xpost": "X'te fly.ai hakkında bir meme ya da herhangi bir şey paylaş",
       "todayBurnTip": "{n} $FLYAI yak, bu yere yeni bir görev al (tamamlanmış olsa bile)",
       "todayBurnAsk": "\"{q}\" yerine yeni bir görev için {n} $FLYAI yakılsın mı? Tamamlanmış görevde de çalışır ve yeni görev yine XP verir.",
@@ -275,7 +273,30 @@
       "kNone": "Şimdi: henüz içeride para yok",
       "b_fvtester": "Testçi",
       "b_fvcreator": "Yaratıcı",
-      "b_fvace": "As"
+      "b_fvace": "As",
+      "dcLabel": "Discord",
+      "connectDc": "Discord'u bağla",
+      "dcIn": "fly.ai sunucusunda · +50 XP",
+      "dcOut": "Henüz sunucuda değilsin",
+      "dcJoin": "Sunucuya katıl",
+      "dcHolder": "$FLYAI holder rolü ✓",
+      "dcNotHolder": "$FLYAI holder rolü: {n} $FLYAI tut",
+      "dc_linked": "Discord bağlandı",
+      "dc_denied": "Discord'da iptal edildi",
+      "dc_expired": "Çok uzun sürdü, tekrar dene",
+      "dc_taken": "Bu Discord hesabı başka bir cüzdana bağlı",
+      "dc_failed": "Discord yanıt vermedi, tekrar dene",
+      "aTitle": "Bir ajan NFT uyandır",
+      "a_wake": "Sineklerinden veya partner NFT'lerinden birini ajan NFT olarak uyandır",
+      "a_star": "Başkasının sineğine veya partner ajan NFT'sine yıldız ver",
+      "aHint": "Tek sefer. Sayfasında: Ajan NFT olarak uyandır (tek işlem). agentnfts.io'da listelenir.",
+      "cTitle": "Hesaplarını bağla",
+      "cHint": "Bağlamak için profilini aç. Gruptan ya da sunucudan ayrılırsan XP geri alınır.",
+      "c_x": "X hesabını bağla",
+      "c_telegram": "Telegram'ı bağla ve gruba katıl",
+      "c_discord": "Discord'u bağla ve sunucuya katıl",
+      "dcFly": "Fly Holder rolü ✓",
+      "dcNotFly": "Fly Holder rolü: bir Trader Fly sahibi ol"
     },
     "terminal": {
       "label": "Fly Terminal",
@@ -408,6 +429,18 @@
     "buzz": {
       "label": "Buzz",
       "desc": "Yukarı mı aşağı mı? Blitz, turlar, piyasalar"
+    },
+    "quantumVault": {
+      "label": "Kuantum Kasası",
+      "desc": "Tokenları kuantum sonrası bir anahtarla kilitle"
+    },
+    "postQuantum": {
+      "label": "Kuantum sonrası",
+      "desc": "Kasa, imzalı kayıtlar, doğrulayıcılar, ERC-8547"
+    },
+    "explorer": {
+      "label": "Ajan gezgini",
+      "desc": "İmzalanan her işlem, doğrulanmış ve sabitlenmiş"
     }
   },
   "footer": {
@@ -592,7 +625,11 @@
     "b_boxhoarder": "Kutu Koleksiyoncusu",
     "bn_boxhoarder": "10 Fly Box aç",
     "b_jackpot": "Büyük İkramiye",
-    "bn_jackpot": "Tek büyük ikramiye Fly Box'ını aç"
+    "bn_jackpot": "Tek büyük ikramiye Fly Box'ını aç",
+    "s_discord": "Discord sunucusunda",
+    "h_discord": "<b>Discord</b>: bağlı hesabın fly.ai sunucusunda olduğu sürece 50 XP. 10.000 $FLYAI tutmak holder rolünü, bir Trader Fly sahibi olmak Fly Holder rolünü verir.",
+    "s_validator": "Fly Validator anahtarı",
+    "h_validator": "<b>Fly Validator</b>: Bu tarayıcının doğrulayıcı anahtarını /compute'ta kaydettiğin için bir kez 100 XP; böylece sineklerin imzalı kayıtlarının günlük kökünü ortak imzalar."
   },
   "flychat": {
     "title": "Sinek #{id}",
@@ -619,7 +656,8 @@
       "careful": "Daha temkinli",
       "bolder": "Daha cesur",
       "fastSwing": "Hızlı swing",
-      "grid": "Grid işlem"
+      "grid": "Grid işlem",
+      "proof": "Kanıtım"
     },
     "status": {
       "approved": "Tamam",
@@ -632,7 +670,28 @@
       "move": "{from} ağından {to} ağına ${usd} taşı",
       "watch": "Bu tokeni hep izle",
       "watchNote": "Sineğin izlenen tokenlerde rug filtrelerini kullanmaz, yani risk senin. Fly Desk de kontrol eder ve iyi görünürse tüm sinekler için ekleyebilir.",
-      "moneyNote": "Bu para taşır. Normal çekim kurallarından geçer (kâr ücreti uygulanır)."
+      "moneyNote": "Bu para taşır. Normal çekim kurallarından geçer (kâr ücreti uygulanır).",
+      "proof": "İmzalı gün {day} · işlem: {n}",
+      "proofSig": "Kuantum sonrası bir anahtarla imzalandı (ML-DSA-65)",
+      "proofValid": "Doğrulayıcılar: {n} doğrulayıcıdan {ok} tanesi geçerli dedi",
+      "proofInvalid": "Doğrulayıcılar: geçersiz",
+      "proofOpen": "Doğrulayıcılar: hâlâ kontrol ediyor",
+      "proofAnchor": "Robinhood Chain'deki kök",
+      "proofNoAnchor": "Robinhood Chain'deki kök: henüz gönderilmedi",
+      "proofV2": "Doğrulanmış ağaç: doğrulayıcı yeter sayısı bekleniyor",
+      "proofV2Done": "Doğrulanmış ağaç doğrulayıcılarca sabitlendi",
+      "proofBtc": "Bitcoin zaman damgası: blok {h}",
+      "proofBtcWait": "Bitcoin zaman damgası: yolda",
+      "proofCheck": "Kendin kontrol et",
+      "proofReport": "ERC-8547 raporu",
+      "proofRaw": "Ham veri",
+      "proofNone": "Son iki gün için imzalı kayıt yok.",
+      "nftSell": "{name} en iyi teklifine sat",
+      "nftSellNote": "OpenSea'deki en iyi teklife hemen satılır, ne öderse.",
+      "nftBuy": "En fazla ${usd} ise satın al",
+      "nftBuyNote": "OpenSea'deki en ucuz ilan, cüzdanın nakdiyle alınır. Sineğin onu tutar ve iyi bir teklif gelince satar.",
+      "nftBid": "{hours} saat için ${usd} teklif",
+      "nftBidNote": "OpenSea'de koleksiyon teklifi. Nakit bunun için WETH'e çevrilir; o zamana kadar satan olmazsa geri döner."
     },
     "chats": "Sohbetler",
     "chatsAria": "Sinek sohbetlerin",

@@ -14,6 +14,6 @@ from .fly import DEFAULT, Decision, Fly, Thing
 from .game import Game, State, Tap
 from .runner import Result, play
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = ["DEFAULT", "Decision", "Fly", "Thing", "Game", "State", "Tap", "Result", "play"]

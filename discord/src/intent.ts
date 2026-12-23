@@ -32,6 +32,7 @@ const RULES: [RegExp, string][] = [
   [/\bbuy (a |an |one |some )?(trader )?fl(y|ies)\b(?!\.ai)|\bbuy (an? )?nft\b/i, "marketplace"],
   [/\bhow (can|do|to|should|could)\b.*\b(buy|get|purchase)\b|\bwhere\b.*\b(buy|get|purchase)\b|\bbuy (the |some )?\$?(fly\.?ai|token)\b|\bhow to (start|buy)\b|\bget started\b|\bwant to buy\b/i, "buy"],
   [/\bleader ?board\b|\blb\b|\btop (flies|fly|wallets?|traders?)\b|\bbest (flies|fly|wallets?|traders?)\b|\branking\b/i, "leaderboard"],
+  [/\bfloor[ -]prices?\b/i, "marketplace"],   // the NFT floor, not the $FLYAI price (from #441)
   [/\b(market ?cap|mcap|fdv|volume|liquidity|chart|stats)\b/i, "stats"],
   [/\b(contract|ca|supply|burn(s|ed)?|tokenomics|circulating)\b|\b(token )?address\b/i, "token"],
   [/\b(price|worth)\b|\bhow much\b/i, "price"],
@@ -47,7 +48,7 @@ export function intentOf(text: string): Intent | null {
   const t = text.replace(/\s+/g, " ").trim();
   if (!t) return null;
   // a scan needs the word and something to scan: a site or a contract, never just a mention of an address
-  const target = /\b(scan|rug ?check|is .* safe)\b/i.test(t) ? /0x[0-9a-fA-F]{40}/.exec(t)?.[0] : null;
+  const target = /\b(scan|rug ?check|is .* safe)\b/i.test(t) ? /(?<![0-9a-fA-F])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/.exec(t)?.[0] : null;   // not a tx hash (from #1051)
   if (target) {
     const chain = /\b(robinhood|base|bsc|arbitrum)\b/i.exec(t)?.[1]?.toLowerCase();
     return { command: "scan", args: chain ? [target, chain] : [target] };
@@ -59,7 +60,8 @@ export function intentOf(text: string): Intent | null {
   for (const [re, command] of RULES) {
     if (!re.test(t)) continue;
     if (command !== "leaderboard") return { command, args: [] };
-    const span = /\b(24 ?h|today|day)\b/i.test(t) ? "24h" : /\b(7 ?d|week|weekly)\b/i.test(t) ? "7d" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
+    // 7 days first: "7 day leaderboard" isn't the 24h board (from #475)
+    const span = /\b(7[ -]?d(ays?)?|week|weekly)\b/i.test(t) ? "7d" : /\b(24[ -]?h(?:ours?|rs?)?|today|day)\b/i.test(t) ? "24h" : /\b(all ?time|ever|all)\b/i.test(t) ? "all" : null;
     return { command, args: span ? [span] : [] };
   }
   return null;

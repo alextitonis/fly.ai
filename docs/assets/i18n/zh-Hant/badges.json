@@ -26,7 +26,7 @@
     "held": "已在錢包中",
     "claimable": "可領取",
     "progress": "{days} / {need} 天",
-    "progressPayouts": "{n} / {need} 次分紅",
+    "progressPayouts": "{n} / {need} 次分配",
     "progressReferrals": "{n} / {need} 位推薦",
     "revoked": "已移除",
     "team": "不適用於團隊錢包",
@@ -71,15 +71,15 @@
     },
     "payday": {
       "name": "Payday",
-      "need": "領取 4 次 Fly Desk 分紅。"
+      "need": "領取 4 次 Fly Desk 分配。"
     },
     "payroll": {
       "name": "On Payroll",
-      "need": "領取 8 次 Fly Desk 分紅。"
+      "need": "領取 8 次 Fly Desk 分配。"
     },
     "recruiter": {
       "name": "Recruiter",
-      "need": "帶來 1 位真實推薦:在 Fly Wallets 持有 $20 以上達 7 天,或獲得一次 Fly Desk 分紅。"
+      "need": "帶來 1 位真實推薦:在 Fly Wallets 持有 $20 以上達 7 天,或獲得一次 Fly Desk 分配。"
     },
     "piedpiper": {
       "name": "Pied Piper",

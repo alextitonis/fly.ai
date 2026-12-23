@@ -26,6 +26,32 @@ from .data import DATA, ensure_data
 
 
 @numba.njit(nogil=True, parallel=True)
+def _propagate_csr(indptr, indices, weights, fired, n):
+    """Sum, for every postsynaptic neuron, the weights of the neurons that fired.
+
+    Row-wise on the canonical CSR: one accumulator per row, its incoming edges visited in the
+    matrix's own ascending order. The sum order is therefore a property of the connectome and not
+    of NUMBA_NUM_THREADS, so every thread count gives the same bits. That order is also the one the
+    scatter below produces at one thread, so a deterministic brain reproduces the old 1-thread
+    result exactly instead of drifting away from it.
+
+    Cost: one pass over every edge, where the scatter touches only the fired neurons' edges. The
+    GPU path below already pays exactly this, since a sparse matrix-vector product is row-wise.
+    """
+    fired_flag = np.zeros(n, np.bool_)
+    for k in range(len(fired)):
+        fired_flag[fired[k]] = True
+    current = np.zeros(n, np.float32)
+    for i in numba.prange(n):
+        s = np.float32(0.0)
+        for e in range(indptr[i], indptr[i + 1]):
+            if fired_flag[indices[e]]:
+                s += weights[e]
+        current[i] = s
+    return current
+
+
+@numba.njit(nogil=True, parallel=True)
 def _propagate(indptr, indices, weights, fired, n):
     """Sum the outgoing weights (CSC columns) of every neuron that spiked.
     Each thread scatters into its own buffer; buffers are summed at the end."""
@@ -70,15 +96,17 @@ class FlyBrain:
     tonic = 0.14            # calibrated at dt = 0.020; rescaled for other steps (see __init__)
     noise_hz = 1.2
     noise_amp = 0.22
-    eye_gain = 0.62
+    eye_gain = 0.62         # calibrated at dt = 0.020; rescaled for other steps (see __init__)
 
     def __init__(self, data: Path | str | None = None, seed: int = 64, device: str | None = None, batch: int = 1,
-                 dt: float | None = None, sensory_input: bool = True, refractory: float = 0.0):
+                 dt: float | None = None, sensory_input: bool = True, refractory: float = 0.0,
+                 deterministic: bool = False):
         """data: folder with brain.npz and weights.npz (default $FLY_DATA, else ~/fly-data).
         If they aren't there, the prebuilt brain is downloaded into it first (~260 MB, once).
 
-        dt: step length in seconds (default 0.020). tonic is rescaled so a silent
-        neuron settles at the same voltage as in the calibrated 20 ms model.
+        dt: step length in seconds (default 0.020). tonic and the eye input are
+        rescaled so a silent neuron, and a photoreceptor under constant drive,
+        settle at the same voltage as in the calibrated 20 ms model.
 
         sensory_input: False removes every synapse onto sensory neurons (any superclass
         containing "sensory"), so they fire only from noise and what you inject. With
@@ -86,17 +114,28 @@ class FlyBrain:
         runaway loop and sit near maximum rate at rest, so odours add nothing.
 
         refractory: seconds a neuron is held at 0 after it spikes (0 = none; at 20 ms
-        steps the step itself already caps rates at 50 Hz)."""
+        steps the step itself already caps rates at 50 Hz).
+
+        deterministic: sum each neuron's input row by row instead of scattering from the neurons
+        that fired, so the result no longer depends on NUMBA_NUM_THREADS. It also reproduces the
+        old one-thread result bit for bit, so an existing 1-thread trace can be replayed at any
+        thread count. Costs one pass over every edge per step rather than only the fired neurons'
+        edges; on the CPU path that is the slower choice, and the GPU path already computes this
+        way. Off by default, so existing runs are unchanged. It applies to the CPU path: a CUDA
+        device already multiplies row by row, so the flag changes nothing there."""
         device = device or os.environ.get("FLY_DEVICE", "cpu")
         if device == "auto":
             device = "cuda" if cuda_available() else "cpu"
         if device not in ("cpu", "cuda"):
             raise ValueError(f"device must be cpu, cuda or auto, not {device!r}")
         self.device = device
+        self.deterministic = bool(deterministic)
         self.batch = int(batch)
         if dt is not None:
             self.dt = float(dt)
-        self.tonic = type(self).tonic * (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
+        scale = (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
+        self.tonic = type(self).tonic * scale
+        self.eye_gain = type(self).eye_gain * scale
         self.refractory_steps = int(round(refractory / self.dt))
         self.sensory_input = sensory_input
         data = ensure_data(data)
@@ -115,6 +154,12 @@ class FlyBrain:
         W = W.tocsr()
         W.sum_duplicates()
         W.sort_indices()
+        # The canonical CSR itself, kept only for the deterministic path: rows = postsynaptic, every
+        # row's column indices ascending, which is the order that path sums in.
+        if self.deterministic:
+            self.csr_indptr = np.ascontiguousarray(W.indptr, np.int64)
+            self.csr_indices = np.ascontiguousarray(W.indices, np.int64)
+            self.csr_weights = np.ascontiguousarray(W.data, np.float32)
         if device == "cuda":
             import cupy
             from cupyx.scipy import sparse as cusparse
@@ -135,6 +180,27 @@ class FlyBrain:
         self._visual = self.xp.asarray(self.visual)
         self.decay = np.float32(np.exp(-self.dt / self.tau))
         self.reset(seed)
+
+    def refresh_csr(self) -> None:
+        """Rebuild the snapshots taken from the CSC wiring (indptr/indices/weights) at
+        construction: the deterministic path's CSR arrays and, on CUDA, the uploaded
+        _W matrix. Call after mutating the wiring in place -- a lesion, plasticity,
+        flytalk.rewire, a scrambled control -- or those paths keep summing the
+        connectome as it was at construction. No-op on the default CPU path, which
+        reads the CSC arrays live."""
+        if not self.deterministic and self.device != "cuda":
+            return
+        W = sparse.csc_matrix((self.weights, self.indices, self.indptr),
+                              shape=(self.n, self.n)).tocsr()
+        W.sum_duplicates()
+        W.sort_indices()
+        if self.deterministic:
+            self.csr_indptr = np.ascontiguousarray(W.indptr, np.int64)
+            self.csr_indices = np.ascontiguousarray(W.indices, np.int64)
+            self.csr_weights = np.ascontiguousarray(W.data, np.float32)
+        if self.device == "cuda":
+            from cupyx.scipy import sparse as cusparse
+            self._W = cusparse.csr_matrix(W.astype(np.float32))
 
     def reset(self, seed: int | None = None) -> None:
         """Silence the network (all voltages 0, no spikes) and restart the noise."""
@@ -163,7 +229,7 @@ class FlyBrain:
 
     def stimulate(self, idx: np.ndarray, amount) -> None:
         """Add voltage to these neurons right now (before the next step)."""
-        self.v[self.xp.asarray(idx)] += self._amount(amount)
+        self.xp.add.at(self.v, self.xp.atleast_1d(self.xp.asarray(idx)), self._amount(amount))
 
     def synaptic_input(self, fired):
         """Input current (n, batch) from the flat spike indices of the last step."""
@@ -175,6 +241,9 @@ class FlyBrain:
                 return (self._W @ spikes[:, 0])[:, None]
             return self._W @ spikes
         rows, cols = np.divmod(fired, B)
+        if self.deterministic:
+            return np.column_stack([_propagate_csr(self.csr_indptr, self.csr_indices, self.csr_weights,
+                                                   rows[cols == b], self.n) for b in range(B)])
         return np.column_stack([_propagate(self.indptr, self.indices, self.weights, rows[cols == b], self.n)
                                 for b in range(B)])
 
@@ -192,7 +261,7 @@ class FlyBrain:
             drive = xp.asarray(eye_drive, dtype=xp.float32)
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
-            self.v[xp.asarray(idx)] += self._amount(amount)
+            xp.add.at(self.v, xp.atleast_1d(xp.asarray(idx)), self._amount(amount))
         if self.refractory_steps:
             self.v[(self.steps - self.last_spike) <= self.refractory_steps] = 0.0
         fired = xp.flatnonzero(self.v >= 1.0)

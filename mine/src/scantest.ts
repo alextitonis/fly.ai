@@ -4,7 +4,7 @@
  * a failed scan gives its payment back, stale jobs are retried, and the bot has its own daily cap.
  *   npm run test:scan
  */
-import { createScan, normalize, payment, scanConfig, flyaiAmount, USDG, FLYAI } from "./scan.ts";
+import { createScan, normalize, nftFlags, payment, scanConfig, flyaiAmount, USDG, FLYAI } from "./scan.ts";
 import type { Transfer } from "./orders.ts";
 import { startPg } from "./pgtest.ts";
 
@@ -24,6 +24,20 @@ async function status(p: Promise<unknown>): Promise<number> {
 }
 
 // --- pure parts ---
+// NFT honeypots on Fly Scan (2026-12-15): the radar's finds and the team's write-ups as one list, newest first
+{
+  const auto = { brilhanteart: { slug: "brilhanteart", name: "Brilhante", chain: "robinhood", why: "custom error 0x3b7e9193", at: 200 },
+                 later: { slug: "later", name: "Later", chain: "robinhood", why: "Approvals are blocked", at: 300 },
+                 "bad slug!": { slug: "bad slug!", at: 400 } };
+  const manual = [{ slug: "brilhanteart", name: "Brilhante", chain: "robinhood", why: "insider list sells; outsiders can't", at: 100 }];
+  const f = nftFlags(auto, manual);
+  check("nft flags: newest first, a bad slug left out", JSON.stringify(f.map((x) => x.slug)) === JSON.stringify(["later", "brilhanteart"]));
+  check("nft flags: the team's reasoning wins, the earlier time kept", f[1].why.startsWith("insider") && f[1].at === 100 && f[1].source === "team");
+  check("nft flags: url from the slug", f[0].url === "https://opensea.io/collection/later");
+  check("nft flags: nothing saved yet", nftFlags(undefined, undefined).length === 0);
+  check("nft flags: a pass made non-transferable on purpose isn't a honeypot",
+    nftFlags({ collectr: { slug: "collectr", why: "Transfers disabled", at: 500 } }, []).length === 0);
+}
 check("contract: lowercased, default chain robinhood", JSON.stringify(normalize("contract", " 0x" + "AB".repeat(20) + " ")) ===
   JSON.stringify({ kind: "contract", target: "0x" + "ab".repeat(20), chain: "robinhood" }));
 check("contract: unknown chain refused", (() => { try { normalize("contract", TOKEN, "solana"); return false; } catch { return true; } })());
@@ -47,7 +61,7 @@ check("flyaiAmount rounds up", flyaiAmount(cfg, 0.0007) === 429 && flyaiAmount(c
 const PG = await startPg(5561);
 const pg = PG.pg;
 let now = NOW;
-const transfers = new Map<string, { token: string; t: Transfer } | null>();   // null: not mined yet
+const transfers = new Map<string, { token: string; t: Transfer | Transfer[] } | null>();   // null: not mined yet
 const holdings = new Map<string, bigint>([[W2, 250_000n * E18]]);
 const scan = createScan({
   pg, cfg, HttpError,
@@ -55,7 +69,7 @@ const scan = createScan({
   transfersIn: async (h, token) => {
     const got = transfers.get(h);
     if (got === null) return null;
-    return got && got.token === token ? [got.t] : [];
+    return got && got.token === token ? [got.t].flat() : [];
   },
   holdings: async (w) => holdings.get(w) ?? 0n,
   flyaiPrice: async () => 0.001,
@@ -77,6 +91,13 @@ try {
   transfers.set(tx(3), { token: FLYAI, t: t(300n * E18) });
   const b = await scan.create(W1, { kind: "site", target: "claim-xyz.io", tx: tx(3) });
   check("FLYAI transfer pays a site scan", b.paid_by === "flyai");
+  transfers.set(tx(4), { token: USDG, t: [t(400_000n, W2), t(100_000n)] });
+  check("another wallet's transfer in the same tx doesn't top a scan up",
+    await status(scan.create(W1, { kind: "contract", target: "0x" + "dd".repeat(20), tx: tx(4) })) === 402);
+  transfers.set(tx(5), { token: USDG, t: [t(500_000n, W2), t(500_000n)] });
+  const mixed = await scan.create(W1, { kind: "contract", target: "0x" + "dd".repeat(20), tx: tx(5) });
+  check("the payer's own transfer pays, whoever else the tx paid", mixed.paid_by === "usdg" &&
+    (await pg.one<{ amount: string }>("select amount::text as amount from mine.scan_payments where tx = ?", tx(5)))?.amount === "500000");
 
   // the worker
   check("the worker claims the oldest queued job", (await scan.claim())?.id === a.id);
@@ -128,6 +149,13 @@ try {
   await scan.create(null, { kind: "contract", target: "0x" + "b2".repeat(20) }, true);
   check("the bot scans without paying", b1.paid_by === "bot");
   check("the bot's daily cap", await status(scan.create(null, { kind: "contract", target: "0x" + "b3".repeat(20) }, true)) === 429);
+  // a partner app (Wintr): its own label and daily cap, apart from the bot's
+  const parsed = scanConfig({ SCAN_PARTNERS: `wintr=${"p".repeat(24)}:5, bad=short:1` }).partners;
+  check("partners parse from SCAN_PARTNERS (short tokens refused)", parsed.size === 1 && parsed.get("p".repeat(24))?.name === "wintr");
+  const wintr = { name: "wintr", perDay: 1 };
+  const p1 = await scan.create(null, { kind: "contract", target: "0x" + "c1".repeat(20) }, wintr);
+  check("a partner scans without paying, labelled", p1.paid_by === "partner:wintr");
+  check("the partner's own daily cap", await status(scan.create(null, { kind: "contract", target: "0x" + "c2".repeat(20) }, wintr)) === 429);
   const r = await scan.recent();
   check("recent lists finished scans, newest first", r.scans.length === 2 && r.scans[0].id === nj.id && r.scans[1].id === a.id);
   check("bad ids are 404", await status(scan.job("nope")) === 404);

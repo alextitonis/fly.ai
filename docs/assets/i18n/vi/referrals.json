@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "title": "Giới thiệu: mời bạn bè, hưởng từ lợi nhuận của họ",
+    "description": "Chia sẻ link fly.ai của bạn. Bạn nhận 0.5% lợi nhuận Fly Wallet của bạn bè và 0.5% khoản chi trả Fly Desk của họ, lên tới 1.25% khi có thêm bạn bè, cùng mức phí thấp hơn cho chính các ví của bạn."
+  },
+  "head": {
+    "eyebrow": "Giới thiệu",
+    "title": "Mời bạn bè, hưởng từ lợi nhuận của họ",
+    "lede": "Chia sẻ link của bạn. Mỗi lần một người bạn rút lợi nhuận từ Fly Wallet, hoặc nhận khoản chi trả Fly Desk hằng tuần, một phần sẽ về tay bạn. Mời thêm bạn bè thì phần của bạn tăng lên, và phí của chính bạn giảm xuống."
+  },
+  "invited": {
+    "by": "Bạn được {name} mời.",
+    "signIn": "Đăng nhập để tham gia qua link của họ.",
+    "joined": "Bạn đã tham gia qua link của {name}."
+  },
+  "link": {
+    "title": "Link của bạn",
+    "signedOut": "Đăng nhập để lấy link của bạn.",
+    "signInBtn": "Đăng nhập",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "share": "Chia sẻ trên X",
+    "shareText": "Con ruồi của tôi giao dịch giúp tôi bằng một bộ não ruồi thật. Tham gia qua link của tôi:",
+    "code": "Mã của bạn: {code}"
+  },
+  "tiles": {
+    "referred": "Bạn bè đã giới thiệu",
+    "real": "Lượt giới thiệu thật",
+    "cut": "Phần của bạn",
+    "earned": "Đã kiếm được",
+    "earnedSplit": "{wallet} ví · {desk} desk · {mining} mining",
+    "ofProfit": "trên lợi nhuận của họ"
+  },
+  "tiers": {
+    "title": "Các mốc",
+    "th": {
+      "at": "Lượt giới thiệu thật",
+      "cut": "Phần của bạn",
+      "fee": "Giảm phí của bạn"
+    },
+    "none": "–",
+    "you": "bạn",
+    "next": {
+      "one": "Còn {count} lượt giới thiệu thật nữa để đạt {cut}% và giảm {fee}% phí của bạn.",
+      "other": "Còn {count} lượt giới thiệu thật nữa để đạt {cut}% và giảm {fee}% phí của bạn."
+    },
+    "top": "Bạn đang ở bậc cao nhất."
+  },
+  "by": {
+    "title": "Người giới thiệu",
+    "locked": "{name} · đã đặt vĩnh viễn",
+    "none": "Chưa có ai: lượt giới thiệu dành cho tài khoản mới, được đặt trong {days} ngày đầu.",
+    "hint": "Mã hoặc nickname của một người bạn",
+    "set": "Đặt",
+    "once": "Chỉ đặt được một lần và không thể đổi."
+  },
+  "list": {
+    "title": "Những người bạn đã giới thiệu",
+    "empty": "Chưa có ai. Hãy chia sẻ link của bạn.",
+    "th": {
+      "who": "Bạn bè",
+      "since": "Tham gia",
+      "status": "Trạng thái",
+      "earned": "Đã mang về cho bạn"
+    },
+    "real": "Thật",
+    "counting": "Đã nạp tiền, đang tính",
+    "waiting": "Chưa nạp tiền"
+  },
+  "recent": {
+    "title": "Thu nhập gần đây",
+    "wallet": "Rút từ Fly Wallet",
+    "desk": "Fly Desk tuần {epoch}",
+    "from": "từ {name}",
+    "mining": "Mining {month}"
+  },
+  "how": {
+    "title": "Cách hoạt động",
+    "wallets": "<b>Fly Wallets.</b> Khi một người bạn rút lợi nhuận, họ trả mức phí bình thường, và phần của bạn trên lợi nhuận của họ được lấy từ phần của fly.ai trong khoản phí đó. Nó được gửi tới ví của bạn ngay trong lần rút đó, bằng cùng loại coin.",
+    "desk": "<b>Fly Desk.</b> Khoản chi trả hằng tuần của một người bạn mang về cho bạn 0.5%. Các mốc cao hơn cộng thêm, do fly.ai trả chứ không phải bạn của bạn. Bạn nhận được mỗi tuần trên <a href=\"/traderflies/claim\">trang Claim</a>, ở dòng Referrals.",
+    "mining": "<b>Mining.</b> Khi một người bạn mine, bạn nhận 0.5% khoản chi trả mining hằng tháng của họ, do fly.ai trả thêm: bạn của bạn vẫn giữ trọn phần của họ. Nó nằm trong claim của tháng trên <a href=\"/compute/claim\">trang Compute claim</a>.",
+    "real": "<b>Lượt giới thiệu thật.</b> Một người bạn được tính vào mốc khi họ giữ ít nhất $20 trong Fly Wallets trong 7 ngày, hoặc nhận một khoản chi trả Fly Desk.",
+    "new": "<b>Chỉ tài khoản mới.</b> Link được dùng khi bạn của bạn đăng nhập lần đầu. Một tài khoản mới cũng có thể nhập mã hoặc nickname trong hồ sơ, trong 14 ngày đầu. Đã đặt thì không thể đổi.",
+    "fair": "<b>Chơi công bằng.</b> Tự giới thiệu chính mình hoặc nuôi tài khoản ảo sẽ không được tính, và những lượt giới thiệu đó có thể bị xóa."
+  },
+  "amb": {
+    "title": "Trở thành ambassador",
+    "text": "Bạn đưa người vào bằng ngôn ngữ của mình? Ambassador được bậc cao nhất ngay từ ngày đầu, một huy hiệu soulbound và 50 XP mỗi ngày. Cần có tài khoản X đã xác minh.",
+    "btn": "Xem chương trình ambassador"
+  }
+}

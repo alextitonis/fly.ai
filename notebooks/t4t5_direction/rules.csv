@@ -1,0 +1,10 @@
+rule,value
+settled seeds (real / scrambled),16 / 16 of 16
+T4/T5 subtype x side selective in the expected direction (rule 3),0
+"T4/T5 subtype x side reversed (significant, wrong sign)",0
+T4/T5 subtype x side with any Holm-significant FtB/BtF difference,0
+first stage with any Holm-significant FtB/BtF difference (rule 5),None
+verdict (rule 4),no
+family size (Holm),536
+smallest reachable Holm p,0.0164
+run minutes (2 threads),65.5

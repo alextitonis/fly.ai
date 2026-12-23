@@ -17,7 +17,7 @@
     "macBtn": "Mac için indir",
     "linuxBtn": "Linux (.AppImage)",
     "debBtn": "Linux (.deb)",
-    "macNote": "Mac: uygulama henüz Apple tarafından imzalı değil, bu yüzden ilk seferde macOS onu engeller (aşağıya bak). Oyun koçu için istendiğinde Ekran Kaydı'na izin ver. Linux: .AppImage'ı çalıştırılabilir yap ya da .deb'i kur. Mac ve Linux'ta koç için oyun penceresini kendin seç (otomatik algılama yalnızca Windows'ta).",
+    "macNote": "Mac: uygulama henüz Apple tarafından imzalı değil, bu yüzden ilk seferde macOS onu engeller (aşağıya bak). Oyun koçu için istendiğinde Ekran Kaydı'na izin ver. Linux: .AppImage'ı çalıştırılabilir yap ya da .deb'i kur. Mac ve Linux'ta koç için oyun penceresini kendin seç (otomatik algılama yalnızca Windows'ta). Koça sesle sormak için Mikrofon iznini de ver.",
     "macHelpT": "Mac, Fly Pet'te kötü amaçlı yazılım olup olmadığını denetleyemediğini söyleyip açmıyor mu?",
     "macHelp1": "Uygulamalar'da Fly Pet'e çift tıkla, ardından uyarıda <b>Bitti</b>'ye bas.",
     "macHelp2": "<b>Sistem Ayarları → Gizlilik ve Güvenlik</b>'i aç ve “Fly Pet engellendi” satırına kadar kaydır.",
@@ -43,7 +43,7 @@
     },
     "coach": {
       "t": "Oyun koçu",
-      "p": "Oyun mu oynuyorsun? Sineğin oyunu kendisi bulur ve bir seçim, mağaza ya da seviye atlama açıldığında en iyi seçimi olasılığıyla söyler. Her gün ücretsiz ipuçları; Koç modu, Koç pasıyla tüm oturum boyunca izler."
+      "p": "Oyun mu oynuyorsun? Sineğin oyunu kendisi bulur; bir mağaza, ödül ya da seviye atlama açıldığında neyi neden seçeceğini söyler. Ona yazarak ya da sesli (Alt+Shift+V) her şeyi sor: boss'ları, eşyaları ve build'leri araştırır, nerelere gittiğini ve neleri bitirdiğini hatırlar, satranç sitelerinde gerçek motor hamleleri verir. Her gün ücretsiz ipuçları; Koç pasıyla Koç modu tüm oturum boyunca izler, tehlikedeyken uyarır ve her turu değerlendirir."
     },
     "safe": {
       "t": "Güvenli tasarım",
@@ -59,7 +59,7 @@
     "s1": "Fly Pet'i indir ve aç. Sinek ekranının altında belirir.",
     "s2": "Bağlan'a tıkla ve tarayıcında flyaiworld.com'da onayla.",
     "s3": "Masaüstünde hangi sineğinin (ya da ortak NFT'nin) yaşayacağını seç.",
-    "s4": "Sohbet için sineğe tıkla. Oyun mu oynuyorsun? Sohbetindeki \"Koç modu\"na dokun ya da ipucu için Alt+Shift+C'ye bas.",
+    "s4": "Sohbet için sineğe tıkla. Oyun mu oynuyorsun? Sohbetinde \"Koç modu\"na dokun, ipucu için Alt+Shift+C'ye ya da sesli sormak için Alt+Shift+V'ye bas.",
     "close": "Kapatmak için: sineğe sağ tıkla ya da sistem tepsisindeki simgesini kullan."
   }
 }

@@ -1,0 +1,9 @@
+kind,side,cell_type,cells,superclass
+hot,L,TRN_VP2,4,cb_sensory
+hot,R,TRN_VP2,3,cb_sensory
+cold,L,TRN_VP3a,3,cb_sensory
+cold,L,TRN_VP3b,0,
+cold,R,TRN_VP3a,3,cb_sensory
+cold,R,TRN_VP3b,1,cb_sensory
+VP1m,L,TRN_VP1m,5,cb_sensory
+VP1m,R,TRN_VP1m,6,cb_sensory

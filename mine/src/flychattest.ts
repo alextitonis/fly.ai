@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
-import { cardOf, context, createFlyChat, mergeSettings, openRouter, shortcut, GAP_MS, PER_DAY, type Llm } from "./flychat.ts";
+import { cardOf, context, createFlyChat, mergeSettings, openRouter, proofAsk, proofCard, proofDays, shortcut, GAP_MS, PER_DAY, type Llm } from "./flychat.ts";
 import { startPg } from "./pgtest.ts";
 
 let failed = 0;
@@ -57,6 +57,15 @@ check("merge: options by id, params kept, unknown ids dropped", m.options.length
   check("card: a BNB Chain token to watch", typeof w !== "string" && w.kind === "watch" && w.token === "bsc:0x" + "cd".repeat(20), JSON.stringify(w));
   const pw = cardOf({ name: "watch_token", args: { address: "0x" + "cd".repeat(20), chain: "bsc" } }, SETTINGS, [], true);
   check("card: a partner wallet watches Robinhood Chain only", typeof pw === "string", JSON.stringify(pw)); }
+// buying and bidding on existing NFTs (2026-12-18): cards the owner approves; a link works as the slug
+{ const b = cardOf({ name: "buy_nft", args: { slug: "https://opensea.io/collection/Hooja?tab=items", max_usd: 12.345 } }, SETTINGS, []);
+  check("card: buy an NFT from a pasted OpenSea link, at most $12.35", typeof b !== "string" && b.kind === "nft_buy" && b.slug === "hooja" && b.max_usd === 12.35, JSON.stringify(b));
+  check("card: a buy needs a most-to-pay", typeof cardOf({ name: "buy_nft", args: { slug: "hooja" } }, SETTINGS, []) === "string");
+  check("card: no buy over $250", typeof cardOf({ name: "buy_nft", args: { slug: "hooja", max_usd: 999 } }, SETTINGS, []) === "string");
+  const d = cardOf({ name: "bid_nft", args: { slug: "hooja", usd: 40 } }, SETTINGS, []);
+  check("card: a bid for 24 h unless said", typeof d !== "string" && d.kind === "nft_bid" && d.usd === 40 && d.hours === 24, JSON.stringify(d));
+  check("card: a bid lasts at most 72 h", typeof cardOf({ name: "bid_nft", args: { slug: "hooja", usd: 4, hours: 200 } }, SETTINGS, []) === "string");
+  check("card: partner wallets don't buy NFTs", typeof cardOf({ name: "buy_nft", args: { slug: "hooja", max_usd: 5 } }, SETTINGS, [], true) === "string"); }
 { const e = mergeSettings(SETTINGS, { zero: { on: true } });
   check("merge: the chat sets the fly up for Zero and the style stays", e.zero?.on === true && e.starter === "let_it_fly", JSON.stringify(e));
   const k = cardOf({ name: "change_settings", args: { summary: "Just earn", starter: "just_earn" } }, { ...SETTINGS, zero: { on: true } }, STARTERS);
@@ -89,7 +98,7 @@ check("context: numbers and log lines", /profit \$1\.5/.test(context({ fly: 7, s
 const PG = await startPg(5552);
 try {
   const { pg } = PG;
-  for (const f of ["20261026120000_desk_chat.sql", "20261027130000_mine_fly_chat.sql", "20261105140000_mine_chat_packs.sql"]) {
+  for (const f of ["20261026120000_desk_chat.sql", "20261027130000_mine_fly_chat.sql", "20261105140000_mine_chat_packs.sql", "20261215120000_mine_fly_chat_paid.sql"]) {
     const sql = readFileSync(new URL(`../../flybook/supabase/migrations/${f}`, import.meta.url), "utf8").replace(/do \$\$[\s\S]*?end \$\$;/, "");
     for (const s of sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").split(";").map((x) => x.trim()).filter(Boolean)) await pg.run(s);
   }
@@ -265,9 +274,69 @@ try {
     p = await call("POST", "/api/flychat/7", { text: "from the pack" });
     g = await call("GET", "/api/flychat/7");
     check("past the free ones a message takes one off the pack", p.status === 200 && g.body.me.credits === 299 && g.body.me.free_left === 0, JSON.stringify(g.body.me));
+    now += 86_400_000 - 60_000;                                        // the free ones age out; the pack message is still in the window
+    g = await call("GET", "/api/flychat/7");
+    check("a pack message doesn't eat the next day's free ones", g.body.me.free_left === 5 && g.body.me.credits === 299, JSON.stringify(g.body.me));
+    p = await call("POST", "/api/flychat/7", { text: "free again" });
+    g = await call("GET", "/api/flychat/7");
+    check("the next message is free, not off the pack", p.status === 200 && g.body.me.credits === 299 && g.body.me.free_left === 4, JSON.stringify(g.body.me));
     session = WHALE;
     g = await call("GET", "/api/flychat/8");
     check("a big holder gets the same 5 free a day (no 500k bonus)", g.body.me.free_per_day === 5 && g.body.me.left_today === 5, JSON.stringify(g.body.me));
+  }
+
+  // ---- proofs (2026-12-08): "show me your proof" returns the signed day with its proofs; read-only, no answer needed ----
+  {
+    check("proof asks", proofAsk("proof") === "" && proofAsk("Show me your proof!") === "" && proofAsk("proof for 2026-12-06") === "2026-12-06"
+      && proofAsk("evidence yesterday") === "" && proofAsk("proof that you trade well") === null && proofAsk("pause") === null);
+    const P_NOW = Date.parse("2026-12-08T12:00:00Z");
+    check("proof days: the last two finished, or the one asked; never today or a bad date",
+      JSON.stringify(proofDays("", P_NOW)) === '["2026-12-07","2026-12-06"]' && JSON.stringify(proofDays("2026-12-05", P_NOW)) === '["2026-12-05"]'
+      && typeof proofDays("2026-12-08", P_NOW) === "string" && typeof proofDays("2026-02-30", P_NOW) === "string" && typeof proofDays("1999-01-01", P_NOW) === "string");
+    const VIEW = { fly: 9, day: "2026-12-06", trades: ["a", "b"], root: `0x${"11".repeat(32)}`, validation: { status: "valid", verdicts: 3, said_valid: 3 },
+      anchor: { tx: `0x${"22".repeat(32)}` }, bitcoin: { status: "bitcoin", height: 979104, ots: "/api/validate/btc/logs/2026-12-06.txt.ots" },
+      validated: { in_day: true, root: `0x${"33".repeat(32)}`, anchor: null, bitcoin: { status: "pending" } }, report: "/api/validate/fly/9/days/2026-12-06/report" };
+    const pc = proofCard(9, VIEW);
+    check("proof card: trades, verdict, V1 anchor, validated but not anchored on V2, Bitcoin only where confirmed",
+      pc.trades === 2 && pc.validation === "valid" && pc.said_valid === 3 && pc.anchor?.tx === VIEW.anchor.tx && pc.validated.in_day && pc.validated.tx === null
+      && pc.bitcoin.logs === 979104 && pc.bitcoin.validated === null && pc.links.day === "/api/validate/fly/9/days/2026-12-06", JSON.stringify(pc));
+    const PROVER = addr(0xbeef);
+    views[9] = { fly: 9, wallet: addr(0x1009), owner: PROVER, ledger: null, settings: SETTINGS, stats: null };
+    held.set(PROVER, 300_000n * E18);
+    const asked: string[] = [];
+    let pnow = P_NOW, ptool: any = null, pcalls = 0;
+    const psent: { status: number; body: any }[] = [];
+    const pchat = createFlyChat({ pg, HttpError, send: (_r, status, b) => { psent.push({ status, body: b }); }, readJson: async () => body,
+      sessionWallet: async () => PROVER, flyView: async (f) => views[f] ?? null, flyLog: async () => ({ rows: [] }), starters: async () => STARTERS,
+      holdings: async (w) => held.get(w) ?? 0n, standing: async () => ({ weight: 0, held: 0, days: 0 }),
+      llm: async () => { pcalls++; return { text: "Here it is, bzz.", tool: ptool, cost: 0.001 }; }, dailyUsd: 5, now: () => pnow,
+      proof: async (f, day) => { asked.push(day); return f === 9 && day === "2026-12-06" ? VIEW : null; } });
+    const pcall = async (path: string, b?: unknown, pet = false) => {
+      body = b ?? null;
+      try { await pchat.route({ method: b === undefined ? "GET" : "POST", headers: pet ? { "x-flyai-pet": "t" } : {} } as any, {} as ServerResponse, new URL(`http://x${path}`)); }
+      catch (e) { psent.push({ status: (e as HttpError).status ?? 500, body: { error: (e as Error).message } }); }
+      return psent[psent.length - 1];
+    };
+    let q = await pcall("/api/flychat/9", { text: "proof" });
+    let fm = q.body.messages?.[1];
+    check("'proof' with no model: yesterday unsigned, so the day before, as a proof card with no approve step",
+      q.status === 200 && pcalls === 0 && asked.join() === "2026-12-07,2026-12-06" && fm.card?.kind === "proof" && fm.card.day === "2026-12-06" && fm.status === null,
+      JSON.stringify(q.body).slice(0, 300));
+    pnow += 31_000;
+    q = await pcall("/api/flychat/9", { text: "proof 2026-12-05" });
+    check("a day with no signed log: said, no card", q.body.messages?.[1].card === null && /no signed log for 2026-12-05/.test(q.body.messages?.[1].text), JSON.stringify(q.body.messages?.[1]));
+    pnow += 31_000; ptool = { name: "show_proof", args: { day: "2026-12-06" } };
+    q = await pcall("/api/flychat/9", { text: "can I see what you signed on dec 6?" });
+    fm = q.body.messages?.[1];
+    check("the model's show_proof tool gives the same card", pcalls === 1 && fm.card?.kind === "proof" && fm.card.day === "2026-12-06" && fm.status === null && fm.text === "Here it is, bzz.",
+      JSON.stringify(fm).slice(0, 200));
+    q = await pcall("/api/flychat/9", undefined, true);
+    const petMsgs = q.body.messages ?? [];
+    check("the Fly Pet (which can't draw it) gets the proof as a line with the site link, no card",
+      petMsgs.filter((x: any) => x.role === "fly").every((x: any) => x.card === null) && petMsgs.some((x: any) => /quantum\?fly=9&day=2026-12-06#check/.test(x.text)),
+      JSON.stringify(petMsgs.map((x: any) => x.text)).slice(0, 300));
+    q = await pcall("/api/flychat/9");
+    check("the site gets the card back in the history", (q.body.messages ?? []).filter((x: any) => x.card?.kind === "proof").length === 2);
   }
 } finally {
   await PG.stop();

@@ -174,7 +174,8 @@ const quiet = { parse: [] as never[], repliedUser: false };
 /** The measured numbers the read may lean on (posts can say anything, these can't). */
 export function numbersOf(f: Facts): string {
   const n = f.nft, t = f.token, v = f.verdict;
-  const holders = v?.top10 != null ? ` Top 10 wallets hold ${Math.round(v.top10 * 100)}%, grouped wallets ${Math.round((v.cluster ?? 0) * 100)}%.` : "";
+  // GoPlus chains have no bundling read: say so, not "0%" (from #489)
+  const holders = v?.top10 != null ? ` Top 10 wallets hold ${Math.round(v.top10 * 100)}%${v.cluster != null ? `, grouped wallets ${Math.round(v.cluster * 100)}%` : ", grouped wallets not read"}.` : "";
   if (n) return `NFT collection on ${n.chain}, created ${n.created ? new Date(n.created).toISOString().slice(0, 10) : "?"}. Items ${n.supply ?? "?"}, owners ${n.owners ?? "?"}, floor ${n.floor ?? "?"} ${n.symbol}. Volume all time ${n.volume ?? "?"} ${n.symbol}, last 30 days ${n.volume30 ?? "?"}. Sales last 7 days ${n.sales7 ?? "?"}, last 30 days ${n.sales30 ?? "?"}. OpenSea verified: ${n.verified ? "yes" : "no"}. Creator fee ${n.feePct}%.${holders}`;
   if (t) return `Token on ${t.chain}. Market cap ${v?.mcap ?? "?"} USD, liquidity ${v?.liq ?? "?"} USD, volume 24h ${v?.vol24 ?? "?"} USD, oldest pool ${t.ageH != null ? `${Math.round(t.ageH / 24)} days` : "?"}, holders ${v?.holders ?? "?"}.${holders} Contract checks: ${v?.contractClean ? "no owner powers found" : v?.contractChecked ? "see failed" : "couldn't be read"}${v?.why.length ? `; failed: ${v.why.join(", ")}` : ""}.${deepNumbers(f)}`;
   return deepNumbers(f).trim();
@@ -230,10 +231,9 @@ export const research: Command = {
     try {
       const f = await gather(target);
       const g = grade(f);
-      const last = f.token ? await before(f.token.ca) : null;
+      const last = f.token ? await before(f.token.ca, f.token.chain) : null;
       let e = card(f, g, last);
       const components = f.token ? tokenLinks(f.token.chain, f.token.ca) : [];
-      if (f.token) void log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null });
       await note.edit({ content: canRead() && searchOf(f) ? "🪰 Thinking… reading their posts, replies, the web and their site (up to two minutes)" : "", embeds: [e], components }).catch(() => {});
       const asked = searchOf(f);
       await readsReady();
@@ -246,8 +246,10 @@ export const research: Command = {
         // a site Fly Scan calls dangerous counts against the project on the facts card too
         if (site.verdict === "danger") { g.bad.push(`Fly Scan flags its website: ${site.findings[0] ?? "see the report"}`); g.level = "red"; }
       }
+      // logged after the site check, which can still lift the verdict to red (#294)
+      if (f.token) void log({ symbol: f.token.symbol, chain: f.token.chain, ca: f.token.ca, level: g.level, price: f.token.price ? Number(f.token.price) : null, liq: f.verdict?.liq ?? null });
       // the final verdict to the desk (flytrade/desk/verdicts.py follows it), and what its own screen knows back on the card
-      const desk = f.token ? await toDesk("ask", f, g) : null;
+      const desk = f.token || f.nft ? await toDesk("ask", f, g) : null;
       if (site || desk) e = card(f, g, last, site, desk);
       await note.edit({ content: "", embeds: [e], components }).catch(() => message.reply({ embeds: [e], components, allowedMentions: quiet }));
       // its own message: the two cards together can be over Discord's limit for one message

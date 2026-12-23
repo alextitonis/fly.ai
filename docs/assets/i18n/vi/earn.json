@@ -1,0 +1,103 @@
+{
+  "meta": {
+    "title": "Earn: cho vay USDG từ ví của chính bạn",
+    "description": "Cho vay USDG trên Robinhood Chain từ ví của bạn vào Steakhouse USDG trên Morpho, thanh toán bằng USDG, ETH hoặc $FLYAI. Lãi suất trực tiếp, phí 1% trên khoản gửi, rút tiền miễn phí."
+  },
+  "head": {
+    "eyebrow": "Earn",
+    "title": "Cho vay USDG, nhận lãi",
+    "lede": "Cho USDG, ETH hoặc $FLYAI đang nằm yên làm việc trong một trong những vault cho vay sâu nhất trên Robinhood Chain, ngay từ ví của bạn (ETH và $FLYAI được swap sang USDG trước). Cổ phần vault thuộc về bạn, nằm trong ví của bạn: fly.ai không bao giờ giữ tiền của bạn. Rút bất cứ lúc nào, miễn phí."
+  },
+  "venue": {
+    "by": "{protocol} · do {curator} quản lý",
+    "rateNow": "lãi suất hiện tại · biến động, không đảm bảo",
+    "avg30": "Trung bình 30 ngày",
+    "tvl": "Tổng đã cho vay",
+    "redeemable": "Có thể rút ngay",
+    "vault": "Vault",
+    "rewards": "+ khoảng {pct}% phần thưởng, nhận riêng",
+    "loading": "Đang tải…"
+  },
+  "status": {
+    "live": "Đang mở",
+    "paused": "fly.ai đã tạm dừng",
+    "pausedNote": "Tạm ngừng gửi mới; việc rút tiền luôn hoạt động.",
+    "why": {
+      "manual": "đội ngũ đã tạm dừng",
+      "data": "không có dữ liệu trực tiếp",
+      "price": "giá cổ phần đã giảm",
+      "liquidity": "có thể rút ít hơn $5M",
+      "tvl": "tiền gửi giảm hơn 20% trong một ngày"
+    }
+  },
+  "box": {
+    "title": "Cho vay USDG",
+    "amount": "Bạn đưa vào",
+    "balance": "Số dư: {amt}",
+    "max": "Tối đa",
+    "breakdown": "Bạn cho vay {net} USDG · phí fly.ai {fee} USDG (1%) · rút tiền miễn phí",
+    "connect": "Kết nối ví",
+    "noWallet": "Không tìm thấy ví",
+    "lend": "Cho vay",
+    "paused": "Tạm dừng gửi tiền",
+    "how": "Ví hỗ trợ gộp lệnh chỉ ký một lần; ví khác sẽ hỏi ba lần: phê duyệt đúng số tiền, cho vay, rồi trả phí.",
+    "into": "Cho vay vào {venue}",
+    "breakdownSwap": "Bạn trả {pay} {sym} → khoảng {usdg} USDG → bạn cho vay {net} USDG · phí {fee} USDG (1%)",
+    "swapNote": "Hai bước: Relay swap {sym} của bạn sang USDG (phí swap 0,25%, đã tính trong báo giá), rồi số USDG nhận được sẽ được cho vay. Nếu bạn hủy bước cho vay, USDG vẫn nằm trong ví của bạn.",
+    "quoting": "Đang lấy báo giá swap…",
+    "noQuote": "Hiện chưa có báo giá swap. Hãy thử số tiền khác.",
+    "swapLend": "Swap {sym} & cho vay"
+  },
+  "msg": {
+    "enterAmount": "Hãy nhập số tiền trước.",
+    "min": "Khoản gửi tối thiểu là {min} USDG.",
+    "tooMuch": "Số này nhiều hơn số dư trong ví của bạn.",
+    "checking": "Đang kiểm tra vault trên chuỗi…",
+    "wrongAsset": "Vault này không còn nhận USDG nữa. Chưa có gì được gửi đi.",
+    "overCap": "Hiện vault này nhận được tối đa {max} USDG. Hãy thử số nhỏ hơn.",
+    "checkFailed": "Kiểm tra an toàn thất bại: {why}. Chưa có gì được gửi đi.",
+    "readFailed": "Không đọc được chuỗi. Hãy thử lại sau giây lát.",
+    "confirm": "Xác nhận trong ví của bạn ({n}/{of})…",
+    "confirmBatch": "Xác nhận lô lệnh trong ví của bạn…",
+    "waiting": "Đang chờ chuỗi…",
+    "done": "Xong! Vị thế của bạn ở bên dưới.",
+    "doneNoFee": "Đã cho vay! Bước trả phí chưa thành công; khoản gửi của bạn vẫn ổn. Bạn có thể trả phí bên dưới.",
+    "cancelled": "Đã hủy trong ví.",
+    "failed": "Không thành công: {why}",
+    "viewTx": "Xem giao dịch",
+    "withdrawn": "Đã rút về ví của bạn.",
+    "onlyX": "Hiện chỉ rút được {amt} USDG; phần còn lại sẽ được giải phóng khi các khoản vay được trả.",
+    "notEnough": "Bạn có {amt} USDG trong vault này.",
+    "swapConfirm": "Swap: xác nhận trong ví của bạn ({n}/{of})…",
+    "swapWaiting": "Đang chờ USDG về ví…",
+    "swapped": "Đã swap: {amt} USDG đã về. Đang cho vay…",
+    "swapKept": "Swap đã thành công, nên {amt} USDG nằm trong ví của bạn và cứ ở đó. Bạn có thể cho vay từ tab USDG bất cứ lúc nào.",
+    "swapSmall": "Swap đã thành công, nhưng {amt} USDG thấp hơn mức tối thiểu {min} USDG để cho vay. Số này vẫn nằm trong ví của bạn.",
+    "notArrived": "Swap đã thành công, nhưng USDG chưa về. Hãy kiểm tra ví, rồi cho vay từ tab USDG."
+  },
+  "pos": {
+    "title": "Vị thế của bạn",
+    "signIn": "Đăng nhập ở góc trên bên phải để xem vị thế của bạn.",
+    "loading": "Đang tải vị thế của bạn…",
+    "none": "Ví này chưa cho vay gì.",
+    "value": "Giá trị hiện tại",
+    "shares": "Cổ phần",
+    "earned": "Đã kiếm được",
+    "earnedNote": "Giá trị hiện tại trừ đi số tiền ví này đã đưa vào và rút ra.",
+    "withdraw": "Rút",
+    "withdrawAll": "Rút hết",
+    "free": "Rút tiền không mất phí."
+  },
+  "unpaid": {
+    "text": "Phí 1% ({fee} USDG) cho khoản gửi của bạn vào {venue} chưa được trả. Dù vậy khoản gửi của bạn vẫn ổn.",
+    "pay": "Trả phí",
+    "dismiss": "Bỏ qua"
+  },
+  "about": {
+    "title": "Cần biết",
+    "fees": "<b>Phí.</b> 1% mỗi khoản gửi đi vào ví dev của fly.ai, được trừ ngay trong cùng luồng từ ví của bạn. Rút tiền miễn phí. Cho vay ở đây giống như cho vay trực tiếp trên Morpho; phí này trả cho mức lãi ở một nơi, việc thanh toán bằng ETH hoặc $FLYAI, và các công tắc an toàn của fly.ai. Thanh toán bằng ETH hoặc $FLYAI sẽ thêm swap của Relay với phí 0,25%.",
+    "checks": "<b>Trước khi bạn ký</b>, trang kiểm tra từng lệnh gọi: chỉ Robinhood Chain, chỉ USDG và vault ở trên, phê duyệt đúng số tiền (không bao giờ không giới hạn), khoản gửi đứng tên ví của chính bạn và phí đúng 1%. Swap được kiểm tra giống như ô swap ở trang token.",
+    "pause": "<b>Công tắc an toàn.</b> fly.ai tạm dừng khoản gửi mới vào một vault nếu giá cổ phần của nó giảm, nếu có thể rút ít hơn $5M, hoặc nếu tiền gửi giảm hơn 20% trong một ngày. Việc tạm dừng không bao giờ chặn việc rút tiền.",
+    "risk": "<b>Rủi ro.</b> Cho vay nhận lãi suất biến động và có rủi ro: tài sản thế chấp của người vay có thể không đủ bù khoản vay, smart contract có thể có lỗi, và USDG có thể mất neo giá. Chỉ cho vay số tiền bạn có thể chấp nhận khóa lại."
+  }
+}

@@ -685,7 +685,7 @@
 
   // ---- paying from Solana (assets/solana.js): its own wallet, and an address on Robinhood Chain for the $FLYAI ----
   let sol = null, solWallet = null, solAcct = null, toAuto = true;
-  const loadSol = () => (sol ? Promise.resolve(sol) : import(new URL("solana.js?v=20261101c", HERE).href).then((m) => (sol = m)));
+  const loadSol = () => (sol ? Promise.resolve(sol) : import(new URL("solana.js?v=20261215a", HERE).href).then((m) => (sol = m)));
   const solAddr = () => (solAcct ? solAcct.address : null);
   function toAddr() {
     const v = (($("buy-to") && $("buy-to").value) || "").trim();

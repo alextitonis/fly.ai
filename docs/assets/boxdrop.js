@@ -27,6 +27,9 @@
     "zh-Hant": { banner: "🎁 在這裡買 50 萬+ $FLYAI：<b>65% 機率</b>免費獲得 1 或 2 個 Fly Box", ends: "{t} 後結束",
           two: "🎁🎁 你贏得了 2 個 Fly Box！", one: "🎁 你贏得了 1 個 Fly Box！", none: "這次沒有盒子。感謝購買！",
           soon: "約 10 分鐘內到達你的錢包。", see: "查看你的盒子", held: "需要繼續持有所買的數量才能參與。" },
+    vi: { banner: "🎁 Mua từ 500k $FLYAI tại đây: <b>65% cơ hội</b> nhận 1 hoặc 2 Fly Box miễn phí", ends: "kết thúc sau {t}",
+          two: "🎁🎁 Bạn đã trúng 2 Fly Box!", one: "🎁 Bạn đã trúng một Fly Box!", none: "Lần này chưa có hộp. Cảm ơn bạn đã mua!",
+          soon: "Hộp sẽ về ví của bạn trong khoảng 10 phút.", see: "Xem hộp của bạn", held: "Hãy giữ số bạn đã mua để được tham gia." },
   };
   function tr(k, v) {
     var lang = (window.flyI18n && window.flyI18n.lang) || document.documentElement.lang || "en";

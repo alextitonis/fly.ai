@@ -28,6 +28,12 @@ import { postRpc } from "./rpcpool.ts";
 
 export const OPENED_SIG = "Opened(uint256,address,address,uint256,uint256,uint256,uint256,address,uint256,string)";
 export const OPENED = `0x${Buffer.from(keccak_256(new TextEncoder().encode(OPENED_SIG))).toString("hex")}`;
+/** Round 2 (FlyBoxes upgrade 2026-12-06): boxes bought after the first draw, $FLYAI prizes. Stored in mine.box_opens
+ *  with tier = ROUND2_TIER + its round-2 tier, so they count for the open badges and show in the feed, but never take a
+ *  first-batch prize item or the jackpot badge. */
+export const OPENED2_SIG = "Opened2(uint256,address,address,uint256,uint256)";
+export const OPENED2 = `0x${Buffer.from(keccak_256(new TextEncoder().encode(OPENED2_SIG))).toString("hex")}`;
+export const ROUND2_TIER = 100;
 const sel = (sig: string) => Buffer.from(keccak_256(new TextEncoder().encode(sig))).toString("hex").slice(0, 8);
 const word = (v: string | bigint) => (typeof v === "bigint" ? v.toString(16) : v.toLowerCase().replace(/^0x/, "")).padStart(64, "0");
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
@@ -44,6 +50,12 @@ export type Opened = { box_id: number; tier: number; holder: string; sent_to: st
 /** One Opened log -> its fields (topics: id, holder, to; data: tier, flyai, usd, eth, nftCollection, nftId, offchain). */
 export function decodeOpened(l: { topics: string[]; data: string; transactionHash: string; blockNumber: string }): Opened {
   const d = l.data.replace(/^0x/, "");
+  if (l.topics[0]?.toLowerCase() === OPENED2) {
+    // Opened2(id, holder, to; tier, flyai)
+    const a = (t: string) => `0x${t.slice(-40)}`.toLowerCase();
+    return { box_id: Number(BigInt(l.topics[1])), holder: a(l.topics[2]), sent_to: a(l.topics[3]),
+      tier: ROUND2_TIER + Number(BigInt(`0x${d.slice(0, 64)}`)), offchain: "", tx: l.transactionHash, block: Number(BigInt(l.blockNumber)) };
+  }
   const w = (i: number) => d.slice(i * 64, i * 64 + 64);
   const off = Number(BigInt(`0x${w(6)}`)) / 32;
   const len = Number(BigInt(`0x${w(off)}`));
@@ -88,7 +100,7 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
       const to = Math.min(head, from + step - 1);
       let logs: any[];
       try {
-        logs = await d.rh("eth_getLogs", [{ address: boxes, topics: [OPENED], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]);
+        logs = await d.rh("eth_getLogs", [{ address: boxes, topics: [[OPENED, OPENED2]], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]);
       } catch (err) {
         if (step > 100) { step = Math.floor(step / 2); continue; }
         throw err;
@@ -125,6 +137,26 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
     return n;
   }
 
+  /** Multi-copy tokens (ERC-1155, e.g. Lost Pixel City V1 #14 x2, 12-11): asked once per collection. */
+  const is1155 = new Map<string, boolean>();
+  async function multiCopy(chain: string, collection: string): Promise<boolean | null> {
+    const k = `${chain}:${collection.toLowerCase()}`;
+    if (!is1155.has(k)) {
+      let r: unknown;
+      try {
+        r = await d.chains[chain]("eth_call", [{ to: collection, data: `0x${sel("supportsInterface(bytes4)")}${"d9b67a26".padEnd(64, "0")}` }, "latest"]);
+      } catch {
+        return null;
+      }
+      is1155.set(k, typeof r === "string" && r.length >= 66 && BigInt(r) === 1n);
+    }
+    return is1155.get(k)!;
+  }
+  const balanceOf1155 = async (chain: string, collection: string, who: string, id: string): Promise<bigint> => {
+    const r = await d.chains[chain]("eth_call", [{ to: collection, data: `0x${sel("balanceOf(address,uint256)")}${word(who)}${word(BigInt(id))}` }, "latest"]);
+    return typeof r === "string" && r.length >= 66 ? BigInt(r) : 0n;
+  };
+
   const ownerOf = async (chain: string, collection: string, id: string): Promise<string | null> => {
     const r = await d.chains[chain]("eth_call", [{ to: collection, data: `0x${sel("ownerOf(uint256)")}${word(BigInt(id))}` }, "latest"]);
     return typeof r === "string" && r.length >= 66 ? `0x${r.slice(-40)}`.toLowerCase() : null;
@@ -143,6 +175,14 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
     for (const it of stuck) {
       const s = d.senders[it.chain];
       if (!s) continue;
+      const stuckCopies = await multiCopy(it.chain, it.collection);
+      if (stuckCopies === null) continue;
+      if (stuckCopies) {
+        const got = await balanceOf1155(it.chain, it.collection, it.recipient!, it.token_id).catch(() => null);
+        if (got === null) continue;
+        await d.pg.run(`update mine.box_prize_items set status = ?, updated_at = now() where id = ?`, got > 0n ? "sent" : "pending", it.id);
+        continue;
+      }
       const owner = await ownerOf(it.chain, it.collection, it.token_id).catch(() => null);
       if (owner === it.recipient) await d.pg.run(`update mine.box_prize_items set status = 'sent', updated_at = now() where id = ?`, it.id);
       else if (owner === s.address.toLowerCase()) await d.pg.run(`update mine.box_prize_items set status = 'pending', updated_at = now() where id = ?`, it.id);
@@ -152,12 +192,26 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
       const s = d.senders[it.chain];
       if (!s || !d.chains[it.chain]) continue;          // that chain's sender isn't set up: waits
       const fail = (why: string) => d.pg.run(`update mine.box_prize_items set status = 'failed', error = ?, updated_at = now() where id = ?`, why, it.id);
-      if (!(await plainWallet(it.chain, it.recipient!).catch(() => true))) { await fail("the holder is a contract on this chain"); continue; }
-      const owner = await ownerOf(it.chain, it.collection, it.token_id).catch(() => null);
-      if (owner !== s.address.toLowerCase()) { await fail(`the prize wallet doesn't hold it (owner ${owner})`); continue; }
+      const plain = await plainWallet(it.chain, it.recipient!).catch(() => null);
+      if (plain === null) continue;
+      if (!plain) { await fail("the holder is a contract on this chain"); continue; }
+      const copies = await multiCopy(it.chain, it.collection);
+      if (copies === null) continue;
+      if (copies) {
+        const have = await balanceOf1155(it.chain, it.collection, s.address, it.token_id).catch(() => null);
+        if (have === null) continue;
+        if (have < 1n) { await fail("the prize wallet holds no copy of it"); continue; }
+      } else {
+        const owner = await ownerOf(it.chain, it.collection, it.token_id).catch((e) => (/revert/i.test(String(e)) ? null : undefined));
+        if (owner === undefined) continue;
+        if (owner !== s.address.toLowerCase()) { await fail(`the prize wallet doesn't hold it (owner ${owner})`); continue; }
+      }
       const claimed = await d.pg.run(`update mine.box_prize_items set status = 'sending', updated_at = now() where id = ? and status = 'pending'`, it.id);
       if (!claimed) continue;
-      const data = `0x${sel("transferFrom(address,address,uint256)")}${word(s.address)}${word(it.recipient!)}${word(BigInt(it.token_id))}`;
+      // one copy of a multi-copy token: safeTransferFrom(from, to, id, 1, "")
+      const data = copies
+        ? `0x${sel("safeTransferFrom(address,address,uint256,uint256,bytes)")}${word(s.address)}${word(it.recipient!)}${word(BigInt(it.token_id))}${word(1n)}${word(160n)}${word(0n)}`
+        : `0x${sel("transferFrom(address,address,uint256)")}${word(s.address)}${word(it.recipient!)}${word(BigInt(it.token_id))}`;
       try {
         const tx = await s.send(it.collection, data);
         await d.pg.run(`update mine.box_prize_items set status = 'sent', tx = ?, error = null, updated_at = now() where id = ?`, tx, it.id);
@@ -242,7 +296,7 @@ export function createBoxPrizes(d: BoxPrizesDeps) {
     }
     // the latest openings, for the page's live feed (?skip=0,13 leaves out tiers by index, e.g. the near-empty Common)
     if (req.method === "GET" && p === "/api/boxes/recent") {
-      const skip = (url.searchParams.get("skip") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 16);
+      const skip = (url.searchParams.get("skip") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < ROUND2_TIER + 16);
       const rows = await d.pg.all<{ box_id: string; tier: number; holder: string; at: Date }>(`select box_id::text, tier, holder, at
         from mine.box_opens where not (tier = any(?::int[])) order by block desc, box_id desc limit 30`, `{${skip.join(",")}}`);
       return d.send(res, 200, { opens: rows.map((r) => ({ box_id: Number(r.box_id), tier: r.tier, holder: r.holder, at: new Date(r.at).getTime() })) }), true;

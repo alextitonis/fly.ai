@@ -125,7 +125,16 @@ function payBox(req) {
   box.hidden = false;
 }
 
+// a second pay click (either coin) while one payment is still in the wallet or mining must not pay again:
+// the server keeps one job per target, so a second transfer would be lost
+let paying = false;
 async function send(req, token, units) {
+  if (paying) return;
+  paying = true;
+  try { await sendOnce(req, token, units); } finally { paying = false; }
+}
+
+async function sendOnce(req, token, units) {
   const a = await loadAcct();
   const data = "0xa9059cbb" + word(cfg.pay_to) + word(units);
   try {
@@ -251,6 +260,20 @@ async function loadRecent() {
   } catch { $("scan-recent").replaceChildren(el("li", { class: "scan-muted" }, "—")); }
 }
 
+// NFT drops a new holder can't sell (mine /api/scan/nft-flags, 2026-12-15): the mint radar's finds and the team's
+const NFT_CHAINS = { ...CHAIN_NAMES, ethereum: "Ethereum" };   // (CHAIN_NAMES is the scan form's, above: 12-15's redeclaration broke the page)
+async function loadNft() {
+  try {
+    const j = await call("/api/scan/nft-flags");
+    $("scan-nft").replaceChildren(...(j.flags.length ? j.flags.map((f) => el("li", null,
+      el("div", { class: "scan-nft-row" },
+        el("a", { href: f.url, target: "_blank", rel: "noopener nofollow" }, f.name),
+        el("small", null, [NFT_CHAINS[f.chain] || f.chain, f.at ? t("scan.nft.found", { at: when(f.at * 1000) }) : null].filter(Boolean).join(" · ")),
+        el("p", null, f.why || t("scan.nft.noReason"))),
+      el("span", { class: "scan-dot danger" }, t("scan.nft.tag")))) : [el("li", { class: "scan-muted" }, t("scan.nft.empty"))]));
+  } catch { $("scan-nft").replaceChildren(el("li", { class: "scan-muted" }, "—")); }
+}
+
 async function loadMine() {
   if (!session()) return;
   try {
@@ -271,6 +294,7 @@ async function loadConfig() {
 
 await loadConfig();
 loadRecent();
+loadNft();
 loadMine();                      // (signing in or out reloads the page: nav.js sessionChanged)
 const r = new URLSearchParams(location.search).get("r");
 if (r) open(r);

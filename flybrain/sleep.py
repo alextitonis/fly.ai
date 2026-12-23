@@ -132,7 +132,13 @@ class Memory:
         store[ctx] = [mX, my, seen]
 
     def add(self, X, y, contexts) -> None:
-        X, y, contexts = np.asarray(X, float), np.asarray(y, float), np.asarray(contexts, dtype=object)
+        """contexts: one label per row, or one label for all rows (as in Sleeper.wake)."""
+        X, y = np.asarray(X, float), np.asarray(y, float)
+        # A single label for the whole batch must not be read as an iterable of
+        # labels: np.asarray("summer", dtype=object) is 0-d, iterating it yields
+        # its characters, no row matches any of them, and every row was silently
+        # dropped -- the memory stayed empty and rehearsal/gate saw no past.
+        contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
         held = self.rng.random(len(X)) < self.hold_out
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
@@ -179,7 +185,7 @@ def dream(diff, n: int = 2000, seed: int = 0) -> dict:
         return {"blocks": int(len(x)), "mean": float(x.mean()) if len(x) else None, "p_worse": None}
     rng = np.random.default_rng(seed)
     means = x[rng.integers(0, len(x), (n, len(x)))].mean(axis=1)
-    return {"blocks": int(len(x)), "mean": float(x.mean()), "p_worse": float((means <= 0).mean()),
+    return {"blocks": int(len(x)), "mean": float(x.mean()), "p_worse": float((means < 0).mean()),
             "lo": float(np.percentile(means, 5)), "hi": float(np.percentile(means, 95))}
 
 
@@ -227,6 +233,10 @@ class Sleeper:
     # -- use
     def predict(self, X, context=None):
         X = np.asarray(X, float)
+        if "all" not in self.chains:
+            # No model exists yet: sleep at least once before predicting,
+            # instead of a bare KeyError('all') from the chain lookup.
+            raise RuntimeError("no model yet: sleep at least once before predicting")
         if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
@@ -246,25 +256,43 @@ class Sleeper:
         X = np.concatenate([b[0] for b in self._buf])
         y = np.concatenate([b[1] for b in self._buf])
         ctx = np.concatenate([b[2] for b in self._buf])
+        if len(X) == 0:
+            # a day with no examples is nothing learned, like no day at all:
+            # fitting on zero rows used to die in fit_ridge (singular matrix)
+            self._buf = []
+            return {"night": self.nights, "skipped": "nothing learned today"}
         self.nights += 1
         report = {"night": self.nights, "rows": int(len(X)), "chains": {}}
+        # A context that first appears tonight starts from the shared model as of
+        # last night, not the one the shared chain is about to become: tonight's
+        # shared head is trained on tonight's rows, so starting there would fit
+        # the new expert's train rows twice and could put its held-out rows in
+        # the shared training slice, leaving the gate nothing held out to check.
+        shared = self.chains.get("all")
         report["chains"]["all"] = self._sleep_chain("all", X, y, None)
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
-                report["chains"][c] = self._sleep_chain(("expert", c), X[m], y[m], c)
+                # Keep report["chains"]["all"] for the shared chain when a batch
+                # uses wake()'s default context="all".
+                rep_key = ("expert", c) if c == "all" else c
+                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
         self.memory.add(X, y, ctx)
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
         return report
 
-    def _sleep_chain(self, key, X, y, only) -> dict:
+    def _sleep_chain(self, key, X, y, only, shared=None) -> dict:
         rng = np.random.default_rng(self.seed + self.nights)
         cur = self.chains.get(key)
         if cur is None and key != "all":
-            cur = self.chains.get("all")                 # a new expert starts from the shared model
-        n_val = int(len(X) * self.val_share) if cur is not None else 0
+            cur = shared                                 # a new expert starts from last night's shared model
+        # int() truncation would give a small night (3 rows at val_share
+        # 0.25) no held-out rows at all: the candidate then trains on every
+        # row and the tonight gate below never runs. Hold out at least one
+        # row whenever a train row remains.
+        n_val = min(len(X) - 1, max(1, int(len(X) * self.val_share))) if cur is not None and len(X) >= 2 else 0
         Xt, yt, Xv, yv = X[:len(X) - n_val], y[:len(y) - n_val], X[len(X) - n_val:], y[len(y) - n_val:]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
@@ -281,10 +309,14 @@ class Sleeper:
         out = {"mode": "prune" if prune else "consolidate", "rehearsal": int(0 if rX is None else len(rX))}
         why = []
         if n_val:
-            d = dream(_blocks(self.metric, yv, self.learner.predict(cand, Xv), self.learner.predict(cur, Xv), self.blocks),
-                      seed=self.seed + self.nights)
+            candidate_pred = self.learner.predict(cand, Xv)
+            current_pred = self.learner.predict(cur, Xv)
+            d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
             out["recent"] = d
-            if d["p_worse"] is not None and d["p_worse"] >= self.p_worse:
+            if d["p_worse"] is None:
+                if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
+                    why.append("worse on tonight's held-out rows")
+            elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
         # forgetting is checked per context: a gain on one never pays for a loss on another
         out["old"] = {}
@@ -300,6 +332,11 @@ class Sleeper:
         if not why:
             self.chains[key] = cand
         elif key not in self.chains:                     # a refused first night for an expert: it starts as the shared one
-            self.chains[key] = cur
+            # The shared chain as it now stands, not `cur` (last night's): the
+            # candidate was built from last night's so its gate stayed held out,
+            # but pinning the refused expert there would throw away tonight's
+            # accepted shared update and leave this context predicting worse
+            # than one that has never been seen (which falls back to shared).
+            self.chains[key] = self.chains.get("all", cur)
         out["size"] = self.learner.size(self.chains[key])
         return out

@@ -6,15 +6,16 @@ import { addNote, applyLang, flyFeed, prefs, priceSamples, publicFeed, seenOf, s
 import { setupTalk } from "./talk.ts";
 import { setupCoach } from "./coach.ts";
 import { itemArt, setupExpeditions } from "./expeditions.ts";
-import { FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
+import { CRUMB_MS, CRUMB_SIZE, FOCUS_MS, H, SPRITE, SWAT_MS, W, clampX as clampTo, crumbDelay, crumbEnd, crumbLanded, crumbOver, crumbSpot, crumbStep, fallsOff, focusClock, focusDay, groundY as groundOf, hopDelay, hopSpot, landing, nameOf, perchSpot, perchUntil, span, swatEnd, swatOver, type Win } from "./logic.ts";
 import type { ExpView } from "./store.ts";
 
 const native = window.flyNative;                    // vite in a plain browser has no window to move
 const fly = document.getElementById("fly") as HTMLImageElement;
 const look = document.getElementById("look") as HTMLDivElement;      // the fly + what it wears (mirrored together)
 const bubble = document.getElementById("bubble") as HTMLDivElement;
+const stage = document.getElementById("stage") as HTMLDivElement;
 
-const POLL_MS = 60_000, PRICE_MS = 5 * 60_000, FRAME_MS = 33;
+const POLL_MS = 60_000, PRICE_MS = 5 * 60_000, FRAME_MS = 33, IDLE_TICK_MS = 250;
 const WALK_PX = 1.6, GRAVITY = 1.1;
 const REACTION_MS = 5_000, QUEUE_MAX = 6;
 
@@ -80,8 +81,8 @@ async function pollFlies() {
       if (f.fly) {
         const name = f.who ? `${f.who.name} #${f.who.token}` : null;
         // its money in and out (deposits, withdrawals, refunds, bonuses), told and notified like its trades
-        const mkey = `money:${p.fly}`, m = moneyMoves(seenOf(mkey).profit ?? null, f.log ?? [], true);
-        setSeen(mkey, { lastAt: {}, profit: m.last });
+        const mkey = `money:${p.fly}`, seen = seenOf(mkey), m = moneyMoves(seen.profit ?? null, seen.lastKeys?.money, f.log ?? [], true);
+        setSeen(mkey, { lastAt: {}, lastKeys: { money: m.lastKeys }, profit: m.last });
         m.reactions.forEach(react);
         return follow(`fly:${p.fly}`, [f.fly], true, name ? () => name : undefined);
       }
@@ -133,6 +134,14 @@ function setHome(at: number) {
   setPrefs({ homeX: at });
 }
 
+let tickTimer = 0;
+function wake(): void {
+  clearTimeout(tickTimer);
+  const busy = state === "falling" || state === "walking" || state === "held";
+  // finally, so one throw in tick cannot end the loop and leave the pet frozen
+  tickTimer = window.setTimeout(() => { try { tick(); } finally { wake(); } }, busy ? FRAME_MS : IDLE_TICK_MS);
+}
+
 function tick() {
   const now = Date.now();
   nextReaction(now);
@@ -162,7 +171,7 @@ function tick() {
     else {
       const d = targetX - x;
       if (Math.abs(d) <= WALK_PX) { state = "idle"; restUntil = now + 4000 + Math.random() * 15000; play("idle"); }
-      else { x += Math.sign(d) * WALK_PX; place(); }
+      else { x += Math.sign(d) * WALK_PX; place(); dropTrail(now); }
     }
   } else if (state === "sleeping") {
     if (!asleepAt(new Date().getHours())) { state = "idle"; restUntil = now + 1000; play("wave"); say(t("gm", { day: daysTogether(prefs().born, now) + 1 })); }
@@ -190,7 +199,7 @@ fly.addEventListener("contextmenu", (e) => {
 });
 fly.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
-  if (game) { swatHit(); return; }                     // the swat game: a click is a swat, not a grab
+  if (game) { if (game.kind === "swat") swatHit(); return; }   // the swat game: a click is a swat, not a grab
   fly.setPointerCapture(e.pointerId);
   grab = { dx: e.screenX - x, dy: e.screenY - y, startX: e.screenX, startY: e.screenY, moved: false, lastX: e.screenX, lastY: e.screenY, lastAt: Date.now() };
 });
@@ -211,7 +220,7 @@ fly.addEventListener("pointerup", () => {
   if (!was) return;
   if (was.moved) {
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
-    else { state = "falling"; play("fall"); }
+    else { state = "falling"; play("fall"); wake(); }
     void measure();
     return;
   }
@@ -228,12 +237,13 @@ function feed() {
 
 // ---- the swat game (2026-11-18): 20 seconds, the fly darts around the screen, every click on it counts ---------------
 const BEST = "swatBest";
-let game: { until: number; score: number; timer: number } | null = null;
+let game: { kind: "swat" | "crumb"; until: number; score: number; timer: number } | null = null;
 function swatGame() {
   if (game || away) return;
   closeTalk();
   perched = null;
-  game = { until: Date.now() + SWAT_MS, score: 0, timer: 0 };
+  game = { kind: "swat", until: Date.now() + SWAT_MS, score: 0, timer: 0 };
+  native?.round?.(SWAT_MS);               // the window cannot take focus, so Escape is held for the round
   sayCoach(t("g.start"), 2500);
   game.timer = window.setTimeout(hop, 1200);
 }
@@ -257,29 +267,105 @@ function swatHit() {
 }
 function endGame() {
   if (!game) return;
-  const score = game.score;
+  const kind = game.kind, score = game.score;
   clearTimeout(game.timer);
+  if (kind === "crumb") { clearCrumb(); window.clearTimeout(crumbHardEnd); crumbHardEnd = 0; }   // the falling crumbs go with it
   game = null;
+  native?.round?.(0);                     // the round is over: Escape belongs to the rest of the desktop again
+  const key = kind === "crumb" ? CRUMB_BEST : BEST;
   let best = 0;
-  try { best = Number(localStorage.getItem(BEST)) || 0; } catch { /* private */ }
-  const end = swatEnd(score, best);
-  if (end.record) { try { localStorage.setItem(BEST, String(end.best)); } catch { /* private */ } }
+  try { best = Number(localStorage.getItem(key)) || 0; } catch { /* private */ }
+  const end = kind === "crumb" ? crumbEnd(score, best) : swatEnd(score, best);
+  if (end.record) { try { localStorage.setItem(key, String(end.best)); } catch { /* private */ } }
   x = home; y = groundY(); place();
   state = "acting"; busyUntil = Date.now() + 3000; play(end.mood);
   sayCoach(t(end.line, end.vars), 5000);
 }
 
+// ---- the crumb game (issue #59): 30 seconds, crumbs fall inside the pet window, click one to catch it ---------------
+const CRUMB_BEST = "crumbBest";
+let crumbs: { el: HTMLButtonElement; y: number }[] = [];
+let crumbFall = 0;
+let crumbLastTick = 0;   // when dropCrumbs last ran (issue #59: the fall is timed from this, not from the tick count)
+let crumbHardEnd = 0;   // the round ends at CRUMB_MS even if spawnCrumb hasn't checked yet (it only checks every 500–900 ms)
+function crumbGame() {
+  if (game || away) return;
+  closeTalk();
+  perched = null;
+  game = { kind: "crumb", until: Date.now() + CRUMB_MS, score: 0, timer: 0 };
+  sayCoach(t("g.crumbStart"), 2500);
+  game.timer = window.setTimeout(spawnCrumb, 600);
+  crumbLastTick = Date.now();   // the fall is timed from this round's start, never from a previous round's last tick
+  crumbFall = window.setInterval(dropCrumbs, 50);
+  native?.round?.(CRUMB_MS);   // the window cannot take focus, so Escape is held for the round (the #105 mechanism)
+  window.clearTimeout(crumbHardEnd);
+  crumbHardEnd = window.setTimeout(() => { if (game?.kind === "crumb") endGame(); }, CRUMB_MS);
+}
+function spawnCrumb() {
+  if (!game) return;
+  if (crumbOver(Date.now(), game.until)) { endGame(); return; }
+  const spot = crumbSpot(Math.random());
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "crumb";
+  b.textContent = "🍪";
+  b.style.left = `${spot.x}px`;
+  b.style.top = `${spot.y}px`;
+  b.addEventListener("click", () => crumbHit(b));
+  stage.append(b);
+  crumbs.push({ el: b, y: spot.y });
+  // faster as the seconds run out
+  game.timer = window.setTimeout(spawnCrumb, crumbDelay(Date.now(), game.until));
+}
+function dropCrumbs() {
+  if (!game) return;
+  const now = Date.now();   // one clock read per tick: every crumb steps by the time that actually passed (issue #59)
+  for (const c of [...crumbs]) {
+    c.y = crumbStep(c.y, now, crumbLastTick);
+    if (crumbLanded(c.y)) { c.el.remove(); crumbs = crumbs.filter((x) => x !== c); continue; }   // missed: it just goes
+    c.el.style.top = `${c.y}px`;
+  }
+  crumbLastTick = now;
+}
+function crumbHit(b: HTMLButtonElement) {
+  if (!game) return;
+  const c = crumbs.find((x) => x.el === b);
+  if (!c) return;
+  b.remove();
+  crumbs = crumbs.filter((x) => x !== c);
+  game.score++;
+  play("eat");
+  sayCoach(`🍪 ${game.score}`, 700);
+}
+/** clear the falling crumbs (a game over, or a trip starting mid-game) */
+function clearCrumb() {
+  window.clearInterval(crumbFall);
+  crumbFall = 0;
+  crumbLastTick = 0;   // no stale timestamp survives into the next round (crumbGame sets it again at the start)
+  for (const c of crumbs) c.el.remove();
+  crumbs = [];
+}
+
 // ---- focus time (2026-11-18): 25 minutes where it sits still beside you; it cheers when the time is up ---------------
-let focusUntil = 0;
+let focusUntil = 0, focusTimer = 0;
 const focusTag = document.getElementById("focus") as HTMLDivElement;
 function focusStart() {
   if (away || game) return;
   closeTalk();
-  perched = null;
+  comeDown();
   focusUntil = Date.now() + FOCUS_MS;
   if (state === "walking") { state = "idle"; play("idle"); }
   sayCoach(t("f.on"), 4000);
   focusShow();
+  window.clearTimeout(focusTimer);                    // the countdown ticks only while focus time runs (issue #60)
+  focusTimer = window.setTimeout(focusTick, 1000);
+}
+function focusTick() {
+  focusTimer = 0;
+  if (!focusUntil) return;
+  if (Date.now() >= focusUntil) { focusStop(true); return; }
+  focusShow();
+  focusTimer = window.setTimeout(focusTick, 1000);
 }
 function focusShow() {
   focusTag.hidden = !focusUntil || talking;
@@ -290,6 +376,7 @@ function focusShow() {
 function focusStop(done: boolean) {
   if (!focusUntil) return;
   focusUntil = 0;
+  window.clearTimeout(focusTimer); focusTimer = 0;
   focusShow();
   if (!done) { say(t("f.stop"), 2500); return; }
   const key = focusDay(Date.now());
@@ -299,7 +386,6 @@ function focusStop(done: boolean) {
   sayCoach(t("f.done", { n }), 8000);
   notify(t("f.done", { n }));
 }
-setInterval(() => { if (focusUntil) { if (Date.now() >= focusUntil) focusStop(true); else focusShow(); } }, 1000);
 focusTag.addEventListener("click", () => focusStop(false));
 
 // ---- sitting on your windows (2026-11-18, Windows): now and then it flies up onto the title bar of the window in front;
@@ -324,13 +410,20 @@ function onFront(w: Win | null) {
     // its window moved or went away: it buzzes off and falls to the ground
     perched = null;
     if (lessMotion()) { y = groundY(); vx = vy = 0; state = "idle"; restUntil = Date.now() + 1500; setHome(x); play("idle"); place(); }
-    else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); }
+    else { state = "falling"; vx = (Math.random() - 0.5) * 8; vy = -5; play("fall"); wake(); }
   }
+}
+/** a perch cancelled by focus time or the perch/quiet setting: back on the ground, not left at window height (from #386) */
+function comeDown() {
+  if (!perched) return;
+  perched = null;
+  vx = vy = 0; y = groundY(); setHome(x);
+  if (!talking) place();      // closeTalk() re-places the small window at the grounded y itself
 }
 
 // A transparent window still catches clicks, so it lets them through except over the fly's own pixels. The native side
 // sends the cursor (electron/main.ts).
-let drawHit: ImageData | null = null;
+let drawHit: ImageData | null = null, drawHitAt = 0;
 const probe = document.createElement("canvas");
 probe.width = probe.height = SPRITE;
 function overFly(cx: number, cy: number): boolean {
@@ -338,11 +431,12 @@ function overFly(cx: number, cy: number): boolean {
   const r = fly.getBoundingClientRect();
   const px = Math.floor(cx - r.left), py = Math.floor(cy - r.top);
   if (px < 0 || py < 0 || px >= SPRITE || py >= SPRITE) return false;
+  if (drawHit && Date.now() - drawHitAt >= 500) drawHit = null;   // GIFs move on; the mask follows (checked here, no timer: issue #60)
   if (!drawHit) {
     const c = probe.getContext("2d", { willReadFrequently: true })!;
     c.clearRect(0, 0, SPRITE, SPRITE);
     c.imageSmoothingEnabled = false;
-    try { c.drawImage(fly, 0, 0, SPRITE, SPRITE); drawHit = c.getImageData(0, 0, SPRITE, SPRITE); } catch { return true; }
+    try { c.drawImage(fly, 0, 0, SPRITE, SPRITE); drawHit = c.getImageData(0, 0, SPRITE, SPRITE); drawHitAt = Date.now(); } catch { return true; }
   }
   const sx = look.classList.contains("left") ? SPRITE - 1 - px : px;
   // a few pixels of slack, so thin legs and antennae can be grabbed
@@ -388,23 +482,32 @@ function dress(v: ExpView | null) {
   if (bub?.colors) { bubble.style.setProperty("--bub-bg", bub.colors.bg); bubble.style.setProperty("--bub-ink", bub.colors.ink); }
   look.classList.toggle("set", (v?.me.sets.length ?? 0) > 0);
 }
-/** its trail: a few glyphs left behind it while it walks (CSS only, gone in a second) */
-setInterval(() => {
-  if (!trailItem || away || talking || state !== "walking") return;
+/** its trail: a few glyphs left behind it while it walks (CSS only, gone in a second). Dropped from the
+ * walking tick, which already runs at frame rate then, instead of a timer waking all day (issue #60) */
+let trailAt = 0;
+function dropTrail(now: number) {
+  if (!trailItem || away || talking || state !== "walking" || now - trailAt < 380) return;
+  trailAt = now;
   const e = itemArt(trailItem, 20), toLeft = look.classList.contains("left");
   e.classList.add("trail");
   e.style.left = `${W / 2 + (toLeft ? 40 : -56)}px`;
   e.style.setProperty("--dx", `${toLeft ? 24 : -24}px`);
   document.getElementById("stage")!.append(e);
   setTimeout(() => e.remove(), 1300);
-}, 380);
+}
 
 const placeName = (v: ExpView | null, id: string) => { const p = v?.places.find((x) => x.id === id); return p ? nameOf(p.names) : id; };
 const NOTIFIED = "expBack";
 /** away while a trip runs; back (a gift over its head, one notification) once it ends */
+let tripTimer = 0;
 function syncTrip(v: ExpView | null) {
   const tr = v?.me.trip ?? null, out = !!tr && tr.ends_at > Date.now();
+  // the pill countdown and the moment it's back need a 1 s tick only while a trip runs; a trip starting
+  // or ending reaches here through changed()/the left timeout, which re-arms or stops it (issue #60)
+  window.clearTimeout(tripTimer); tripTimer = 0;
+  if (out && !look.classList.contains("leaving")) tripTimer = window.setTimeout(() => syncTrip(expeditions.view()), 1000);
   if (out && !away) {
+    endGame();                                         // it leaves: no round can run while it is away
     away = true;
     if (state === "walking" || state === "falling" || state === "held") { vx = vy = 0; y = groundY(); place(); state = "idle"; }
     document.body.classList.add("away");
@@ -449,13 +552,14 @@ const expeditions = setupExpeditions({
     say(xp > 0 ? t("x.fedSay", { n: xp }) : t(FEED_LINES[Math.floor(Math.random() * FEED_LINES.length)]), 3000);
   },
   swat: () => swatGame(),
+  crumb: () => crumbGame(),
   focus: () => focusStart(),
   onSignedOut: () => { closeTalk(); native?.openPanel(); },
 });
-// the countdown on the pill, and the moment it's back
-setInterval(() => { if (expeditions.view()?.me.trip && !look.classList.contains("leaving")) syncTrip(expeditions.view()); }, 1000);
+// (the pill countdown timer lives in syncTrip: it runs only while a trip does)
 const talk = setupTalk(talkBox, { onClose: () => closeTalk(), onSignedOut: () => { closeTalk(); native?.openPanel(); },
-  coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), exp: expeditions });
+  coach: (q?: string) => coach.hint(q), coachMode: () => coach.toggle(), coachOn: () => coach.isOn(), coachVoice: () => coach.voice(),
+  coachCanRate: () => coach.canRate(), coachRate: (good: boolean, why?: string) => coach.rate(good, why), exp: expeditions });
 // the game coach (src/coach.ts): looks at the picked game window, suggests in the bubble and in the chat
 const coach = setupCoach({
   say: (text) => {
@@ -472,6 +576,7 @@ const inside = (e: HTMLElement, cx: number, cy: number) => {
   return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
 };
 function openTalk(what?: string) {
+  endGame();                                           // the chat takes the keyboard: the round is over
   if (!signedIn() || prefs().fly == null) { native?.openPanel(); return; }
   if (!what && lootWaiting()) what = "exp";           // back from a trip: its finds first
   if (talking) { talk.open(what); return; }
@@ -522,8 +627,11 @@ async function start() {
   const p = prefs(), day = daysTogether(p.born, Date.now());
   say(day === 0 ? t("hello") : t("missed", { name: p.name, day: day + 1 }), 6000);
 
-  setInterval(tick, FRAME_MS);
-  setInterval(() => { drawHit = null; }, 500);        // GIFs move on; the mask follows
+  // Full rate only while something is actually moving: a fall needs its physics step, a walk its step,
+  // and a held fly follows the pointer. Idle, asleep, perched or away, tick only compares timestamps with
+  // the clock, so waking it four times a second instead of thirty looks identical and costs a fraction.
+  // wake() is there so a release can start a fall at once instead of waiting for the next idle tick.
+  wake();
   setTimeout(() => { void pollFlies(); void pollPrice(); }, 2000);
   // always asks to sign in, then for the fly (2026-11-13): the pet's window opens until both are done
   if (!signedIn() || prefs().fly == null) setTimeout(() => native?.openPanel(), 1500);
@@ -544,8 +652,13 @@ async function start() {
 
   native?.onCursor((c) => {
     if (grab) return pass(false);
+    // while crumbs fall, the whole window catches clicks: a crumb moves ~7 px between cursor polls (up to 35 px
+    // when a tick is late), so the hit list can lag it and a click on a crumb that just moved would reach the app
+    // behind (issue #59: never send input out)
+    if (game?.kind === "crumb") return pass(false);
     pass(!(c.inside && (overFly(c.x, c.y) || inside(talkBox, c.x, c.y) || (bubble.classList.contains("on") && inside(bubble, c.x, c.y))
-      || inside(awayTag, c.x, c.y) || inside(gift, c.x, c.y) || inside(focusTag, c.x, c.y))));
+      || inside(awayTag, c.x, c.y) || inside(gift, c.x, c.y) || inside(focusTag, c.x, c.y)
+      || crumbs.some((cr) => inside(cr.el, c.x, c.y)))));   // a falling crumb catches the click, not the app behind
   });
   native?.onOpen((what) => openTalk(what === "exp" ? "exp" : undefined));
   bubble.addEventListener("click", () => openTalk());
@@ -554,12 +667,13 @@ async function start() {
   // sitting on your windows: the native watcher runs only while the setting is on (Windows)
   native?.onPerch?.((w) => onFront(w));
   let perchOn: boolean | null = null;
-  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; perched = null; } } };
+  const perchSync = () => { const on = prefs().perch !== false && !prefs().quiet; if (on !== perchOn) { perchOn = on; native?.perch?.(on); if (!on) { front = null; comeDown(); } } };
   perchSync();
   window.addEventListener("storage", perchSync);
-  native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else coach.hint(); });
+  native?.onCoach((what) => { if (what === "toggle") coach.toggle(); else if (what === "voice") coach.voice(); else coach.hint(); });
+  native?.onEscape?.(() => endGame());     // only arrives while a round runs; otherwise a no-op
 
-  // in a dev browser: flypet.react("rugged", "...") acts anything out
-  if (import.meta.env.DEV) Object.assign(window, { flypet: { react: (m: Mood, text: string) => react({ mood: m, text, notify: false }), feed } });
+  // in a dev browser: flypet.react("rugged", "...") acts anything out, flypet.crumb() starts the crumb game
+  if (import.meta.env.DEV) Object.assign(window, { flypet: { react: (m: Mood, text: string) => react({ mood: m, text, notify: false }), feed, crumb: () => crumbGame() } });
 }
 void start();

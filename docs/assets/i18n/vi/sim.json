@@ -1,0 +1,345 @@
+{
+  "meta": {
+    "title": "fly.ai world — những con ruồi có bộ não phát xung",
+    "description": "Một thế giới low-poly của loài ruồi, mỗi con bay bằng mạng nơ-ron phát xung riêng của nó, cùng góc nhìn trực tiếp vào bộ não."
+  },
+  "top": {
+    "title": "fly.ai <b>world</b>",
+    "starting": "đang khởi động…",
+    "togglePanel": "bật/tắt bảng"
+  },
+  "stats": {
+    "line": "{clock} {phase} · {flies} ruồi × {neurons} nơ-ron ({synapses} khớp thần kinh mỗi con) · {fps} fps · {where}{puffs} luồng mùi · gió {wind} m/s · {matings} lần giao phối, {eggs} trứng, {hatched} đã nở · tử vong: {old} già, {starved} chết đói, {eaten} bị ăn, {swatted} bị đập",
+    "whereLive": "{status} · {viewers} người đang xem · ",
+    "wherePrivate": "cánh đồng riêng · bước não {ms} ms · ",
+    "empty": "trực tiếp · cánh đồng đang trống",
+    "connecting": "đang kết nối tới thế giới trực tiếp…"
+  },
+  "status": {
+    "live": "trực tiếp",
+    "connecting": "đang kết nối…",
+    "reconnecting": "đang kết nối lại…",
+    "failed": "thất bại…"
+  },
+  "phase": {
+    "night": "đêm",
+    "dawn": "bình minh",
+    "morning": "buổi sáng",
+    "midday": "giữa trưa",
+    "afternoon": "buổi chiều",
+    "dusk": "hoàng hôn"
+  },
+  "state": {
+    "PANIC": "HOẢNG LOẠN",
+    "SURGING": "LAO TỚI",
+    "CASTING": "DÒ MÙI",
+    "FEEDING": "ĐANG ĂN",
+    "LANDED": "ĐÃ ĐẬU",
+    "TAKE-OFF": "CẤT CÁNH",
+    "FLYING": "ĐANG BAY"
+  },
+  "shared": {
+    "note": "Cánh đồng này dùng chung: mọi người trên trang này xem cùng những con ruồi, trực tiếp từ máy chủ. Wiz chỉ của riêng bạn: ông ấy đi trên màn hình của bạn, và những con ruồi chung không thấy ông ấy.",
+    "unreachable": "Không thể kết nối tới thế giới chung, nên đây là một cánh đồng riêng chạy trong trình duyệt của bạn."
+  },
+  "about": {
+    "title": "Đây là gì",
+    "hide": "ẩn",
+    "show": "đây là gì?",
+    "p1": "Một cánh đồng ruồi giấm, mỗi con bay bằng <b>mạng nơ-ron phát xung</b> riêng của nó &mdash; 748 nơ-ron tích hợp và phát xung rò rỉ, được đặt tên theo các loại tế bào <i>Drosophila</i> thật và đấu nối theo hình dạng các đường dẫn truyền đã đo trong bản đồ kết nối MaleCNS.",
+    "p2": "Mỗi con ruồi có một <b>thể nấm</b>: các tế bào Kenyon cho mỗi mùi một dấu ấn riêng, còn các nơ-ron dopamine phát xung khi có vật lao tới đe dọa, một cú va chạm, CO<sub>2</sub> báo động hoặc một vị nước ép sẽ ghi lại mùi nào nó bị thu hút. Bật nó trong thẻ Data.",
+    "p3": "<b>Không có hành vi nào của ruồi được lập trình sẵn.</b> Ánh sáng, luồng mùi, luồng khí và tiếp xúc ở chân được đưa vào các nơ-ron cảm giác; mạng chạy; và chuyến bay được đọc ngược ra từ các <b>nơ-ron vận động</b>. Không hề có <code>if (nearFruit) goToFruit</code>. Việc ăn, đáp xuống, thoát khỏi cây đập, theo dấu luồng mùi, tán tỉnh và đẻ trứng đều tự nảy sinh từ sơ đồ đấu nối &mdash; hoặc không nảy sinh được, và điều đó cũng được báo cáo thẳng thắn như vậy.",
+    "p4": "Một vòng đời đầy đủ diễn ra ở đây: ruồi <b>ăn, giao phối, đẻ trứng, nở, tìm thức ăn, bị nhện ăn thịt và chết</b> &mdash; mỗi việc đó đánh dấu một điểm trên bản đồ nơi nó xảy ra. Đồng hồ chạy một ngày 300 giây, và đêm là có thật với ruồi: nó làm mờ độ sáng mà tế bào cảm quang của chúng nhìn thấy, thay vì đặt bất kỳ cờ &ldquo;bây giờ là ban đêm&rdquo; nào.",
+    "p5": "Nhấp vào bất kỳ con ruồi nào để xem bộ não của nó phát xung. Mọi thanh, nhãn và con số trong bảng này chỉ là kết quả đọc tốc độ phát xung của quần thể, không bao giờ là thứ điều khiển chúng.",
+    "warn": "Đây <b>không phải</b> bản đồ kết nối thật: 748 nơ-ron so với 166,700, với tên loại tế bào thật nhưng số lượng và trọng số tự đặt ra. Không có gì ở đây được huấn luyện. <a href=\"https://github.com/alextitonis/fly.ai/blob/main/world/README.md\" target=\"_blank\" rel=\"noreferrer\">Điều gì là thật và không thật →</a>"
+  },
+  "wiz": {
+    "title": "Wiz · một con ruồi điều khiển một con khỉ",
+    "note": "Một phù thủy khỉ khổng lồ được điều khiển như con rối bởi <b>toàn bộ bản đồ kết nối ruồi giấm</b> &mdash; 166,700 nơ-ron và 25 M khớp thần kinh, chạy trong trình duyệt của bạn. <b>Những sợi dây là các nơ-ron thật:</b> điều ông thấy đi vào các tế bào lao tới, đe dọa và mục tiêu của con ruồi, bước chân ông đi vào các tế bào cảm giác chạm ở chân, còn các nơ-ron đi xuống phát xung sẽ giơ tay ông lên, đá chân ông vấp ngã, xoay đầu ông, lái ông và khiến ông nhảy. <b>Chỉ có ý muốn đi lang thang của ông là được lập trình</b>; thăng bằng, bước đi và cú ngã của ông được mô phỏng (lò xo và IK) &mdash; không có gì trong bộ não ruồi biết cách điều khiển một con khỉ đi bộ. Con ruồi phía trên là hình biếm họa của bộ não đó: các sợi dây của nó sáng xanh khi nơ-ron của chúng phát xung. Những con ruồi thấy ông lao tới. Tải khoảng 58 MB.",
+    "summon": "triệu hồi Wiz",
+    "cam": "camera Wiz",
+    "status": {
+      "asleep": "đang ngủ",
+      "loading": "đang tải",
+      "failed": "thất bại: {error}",
+      "ready": "{n} nơ-ron · {m} M khớp thần kinh",
+      "labels": "nhãn {mb} MB",
+      "connectome": "bản đồ kết nối {mb} MB",
+      "wiring": "đấu nối 25 M khớp thần kinh"
+    },
+    "doing": {
+      "stand": "đang tìm hiểu cách đôi chân hoạt động",
+      "walk": "đang thử đi bộ",
+      "stumble": "đang mất thăng bằng",
+      "fallen": "đã ngã",
+      "getup": "đang đứng dậy"
+    },
+    "line": "{doing} · đã ngã {falls}× · {fired} nơ-ron phát xung ở bước này · {ms} ms/bước ({rt}% thời gian thực)",
+    "rows": {
+      "arms": {
+        "label": "dây tay",
+        "tip": "DNp02/03/04/11, DNg40: vật lao tới và mối đe dọa giật tay · trái · phải"
+      },
+      "legs": {
+        "label": "dây chân",
+        "tip": "DNge104/122, DNg20, DNge102: xúc giác đá chân · trái · phải"
+      },
+      "head": {
+        "label": "dây đầu",
+        "tip": "DNa05/07, DNg111, DNae002: giật đầu · trái · phải"
+      },
+      "steer": "lái: xoay ông · trái · phải",
+      "escape": "sợi khổng lồ: nhảy · trái · phải"
+    }
+  },
+  "brain": {
+    "title": "Hệ thần kinh",
+    "flyNone": "ruồi —",
+    "raster": "biểu đồ xung · 5 giây gần nhất",
+    "fly": "{name} {sex} · thế hệ {gen}{parents} · {age} giây tuổi{mated} · não thay đổi {drift}%{courting}",
+    "childOf": " · con của {mother} & {father}",
+    "founder": " · con sáng lập",
+    "mated": " · đã giao phối",
+    "courting": " · P1 {hz} Hz"
+  },
+  "modality": {
+    "vision": "thị giác",
+    "olfaction": "khứu giác",
+    "mechanosensory": "cảm giác cơ học",
+    "central": "trung tâm",
+    "descending": "đi xuống",
+    "motor": "vận động",
+    "memory": "trí nhớ",
+    "inhibitory": "ức chế (GABA)"
+  },
+  "senses": {
+    "title": "Giác quan → não",
+    "sides": "trái · phải",
+    "food": "khứu giác — thức ăn",
+    "cva": "khứu giác — cVA (những con ruồi khác)",
+    "aversive": "khứu giác — gây né tránh",
+    "loom": "lao tới: vật gì đó đang to dần",
+    "threat": "lao tới nhanh / đe dọa",
+    "small": "vật nhỏ đang tiến lại gần",
+    "chase": "một mục tiêu ở cự ly gần",
+    "jo": "cơ quan Johnston: luồng khí, tốc độ gió, nhịp vỗ cánh",
+    "leg": "tiếp xúc ở bàn chân (nhất thời)",
+    "load": "tấm lông / campaniform: va chạm",
+    "taste": "vị giác ở môi: thức ăn",
+    "flow": "dòng quang học bụng: thấp đến đâu và nhanh đến đâu"
+  },
+  "ligand": {
+    "ORN_DM1": "ethyl acetate: trái cây chín",
+    "ORN_VM5d": "ethyl butyrate: trái cây lên men",
+    "ORN_VL2a": "acid acetic: giấm",
+    "IR92a": "amoniac và amin: xác thối, phân, chất thải",
+    "ORN_DA1": "cVA: pheromone mà những con ruồi khác tiết ra",
+    "ORN_VA1d": "cVA: pheromone mà những con ruồi khác tiết ra",
+    "Or56a": "geosmin: nấm mốc. Gây né tránh.",
+    "Gr21a": "CO2: phân ủ, và những con ruồi đang sợ hãi. Gây né tránh."
+  },
+  "rates": {
+    "title": "Tốc độ phát xung",
+    "unit": "Hz mỗi nơ-ron · T · P"
+  },
+  "pop": {
+    "R1_6": "tế bào cảm quang (histamine, ức chế)",
+    "L1_L2": "chuyển tiếp lớp lamina",
+    "LPLC2": "lao tới",
+    "LC4": "lao tới nhanh / đe dọa",
+    "LPLC1": "vật nhỏ đang tiến lại gần",
+    "LC10a": "theo dõi mục tiêu, tiếp cận gần",
+    "VS": "VS của lobula plate: dòng quang học bụng (độ cao)",
+    "ORN_DM1": "ORN DM1: ethyl acetate, trái cây chín",
+    "ORN_VM5d": "ORN VM5d: ethyl butyrate, trái cây lên men",
+    "ORN_VL2a": "ORN VL2a: acid acetic, giấm",
+    "IR92a": "IR92a: amoniac và amin, xác thối và phân",
+    "ORN_DA1": "ORN DA1: cVA, pheromone của ruồi",
+    "ORN_VA1d": "ORN VA1d: cVA, pheromone của ruồi",
+    "Or56a": "Or56a -> DA2: geosmin, vi sinh vật có hại. Gây né tránh.",
+    "Gr21a": "Gr21a/Gr63a -> V: CO2. Gây né tránh.",
+    "Gr68a": "Gr68a/ppk23: thụ thể hóa học tiếp xúc ở chân trước, pheromone con cái",
+    "AL_LN": "nơ-ron cục bộ của thùy râu (GABA)",
+    "lPN": "nơ-ron chiếu, AL -> protocerebrum (lái và lực đẩy)",
+    "DA2_PN": "PN của tiểu cầu DA2 và V: đường dây gây né tránh",
+    "LH": "sừng bên: giá trị bản năng",
+    "JO": "cơ quan Johnston: gió, tốc độ gió, nhịp vỗ cánh",
+    "WED": "wedge / AMMC, đích của JO",
+    "SNta": "nơ-ron cảm giác ở bàn chân (tiếp xúc ở chân)",
+    "LgLG": "tấm lông / campaniform (tải, va chạm)",
+    "LB3": "lông vị giác ở môi (nước ép)",
+    "PVLP": "liên nơ-ron của tiểu cầu thị giác",
+    "PLP": "protocerebrum bên sau",
+    "LPi": "nội tại lobula plate (GABA)",
+    "LAL": "thùy phụ bên, tiền vận động",
+    "PFL3": "lái của phức hợp trung tâm",
+    "P1": "P1: các nơ-ron ra lệnh tán tỉnh ở ruồi đực",
+    "DNa02": "lái (rẽ cùng phía)",
+    "DNp01": "sợi khổng lồ, cất cánh thoát hiểm",
+    "DNg100": "bay tiến",
+    "MDN": "đi lùi",
+    "pIP10": "pIP10: lệnh hót tán tỉnh",
+    "VNC_IN": "liên nơ-ron tiền vận động của VNC (chung)",
+    "IN19A": "liên nơ-ron dòng 19A (GABA)",
+    "DLM_MN": "cơ dọc lưng: lực của cánh",
+    "b1_MN": "basalar b1: lái cánh",
+    "b2_MN": "basalar b2: lái cánh",
+    "Ti_flexor_MN": "cơ gập chày",
+    "Ti_extensor_MN": "cơ duỗi chày (nhảy)",
+    "Tr_flexor_MN": "cơ gập đốt chuyển",
+    "Sternotrochanter_MN": "sternotrochanter: cất cánh",
+    "uPN": "PN đơn tiểu cầu tới thể nấm: hai cái mỗi tiểu cầu",
+    "KC": "tế bào Kenyon: mã thưa cho mùi",
+    "APL": "APL (GABA): ức chế phản hồi giữ cho mã KC thưa",
+    "MBON_g2a1": "MBON-g2a'1 (cholinergic): đầu ra hướng về phía mùi",
+    "MBON_g5b2a": "MBON-g5b2a: đầu ra tránh xa mùi",
+    "PPL1_g2a1": "PPL1-g2a1: người dạy hình phạt (dopamine)",
+    "PAM_g5": "PAM-g5: người dạy phần thưởng (dopamine)"
+  },
+  "body": {
+    "title": "Não → cơ thể",
+    "path": "đi xuống → VNC → cơ",
+    "dn": "nơ-ron đi xuống",
+    "mn": "nơ-ron vận động — chuyến bay được đọc ở đây",
+    "turn": "lái: phải trừ trái",
+    "thrust": "bay tiến",
+    "back": "lùi",
+    "escape": "thoát hiểm bằng sợi khổng lồ",
+    "dlm": "lực cánh, và do đó là lực nâng",
+    "b1": "cơ basalar: lái cánh",
+    "jump": "cơ duỗi chày + sternotrochanter: cất cánh",
+    "flex": "cơ gập chân: lùi lại",
+    "flexLabel": "Gập Ti/Tr",
+    "motor": "DLM {dlm} Hz → lực nâng {lift} m/s² (trọng lực {gravity}) · quay {turn} rad/s · tốc độ {speed} m/s · độ cao {height} m · {state}"
+  },
+  "field": {
+    "title": "Cánh đồng",
+    "sub": "những gì ở ngoài kia"
+  },
+  "ecology": {
+    "fruit": "trái cây lên men",
+    "mould": "trái cây mốc (geosmin)",
+    "carrion": "xác thối (amin)",
+    "dung": "phân (amin)",
+    "compost": "phân ủ (thức ăn + CO2)",
+    "plant": "cây",
+    "spider": "nhện",
+    "egg": "trứng",
+    "larva": "ấu trùng",
+    "poop": "phân ruồi",
+    "obstacle": "tảng đá",
+    "threat": "cây đập ruồi",
+    "fly": "ruồi"
+  },
+  "feed": {
+    "title": "Đang diễn ra",
+    "empty": "chưa có gì — giao phối, trứng, bữa ăn, cú vồ của nhện và cái chết sẽ hiện ở đây và trên con ruồi mà chúng xảy ra.",
+    "now": "bây giờ",
+    "ago": "{s} giây trước"
+  },
+  "population": {
+    "title": "Quần thể",
+    "adults": "con trưởng thành",
+    "brood": "trứng + ấu trùng",
+    "now": "{adults} con trưởng thành · {brood} lứa",
+    "waiting": "đang chờ phút đầu tiên…",
+    "axisNow": "bây giờ",
+    "stats": "<span>trưởng thành <b>{adults}</b> ({males} đực / {females} cái)</span><span>tuổi trung bình <b>{age} giây</b></span><span>giao phối <b>{matings}</b> · trứng <b>{eggs}</b></span><span>đã nở <b>{hatched}</b></span><span>chết già <b>{old}</b> · chết đói <b>{starved}</b></span><span>bị ăn <b>{eaten}</b> · bị đập <b>{swatted}</b></span>"
+  },
+  "data": {
+    "title": "Dữ liệu &amp; phát hiện",
+    "reward": "học theo phần thưởng",
+    "rewardTip": "các khớp thần kinh hoạt động ngay trước một bữa ăn sẽ phát triển; trước một cú va chạm hoặc cú vồ của nhện thì chúng teo lại",
+    "hebb": "học kiểu hebbian",
+    "hebbTip": "một khớp thần kinh phát triển khi đầu vào của nó phát xung ngay trước đầu ra",
+    "memory": "trí nhớ về mùi (thể nấm)",
+    "memoryTip": "thể nấm: một người dạy dopamine làm suy giảm các tế bào Kenyon đang phát xung, nên mùi mà chúng mã hóa đổi ý nghĩa",
+    "gather": "chúng có tụ tập không?",
+    "friends": "bạn bè và kẻ thù",
+    "drift": "bộ não có thay đổi không?",
+    "herit": "con cái có giống cha mẹ không?",
+    "fates": "trứng và ấu trùng: chúng ra sao",
+    "report": "báo cáo (PDF)",
+    "blocks": "brain blocks.csv",
+    "collecting": "đang thu thập…",
+    "shareInGroups": "tỷ lệ trong nhóm (0-1)",
+    "nnRatio": "tỷ số láng giềng gần nhất",
+    "random": "phân bố ngẫu nhiên = 1",
+    "meanDrift": "thay đổi khớp thần kinh trung bình %",
+    "maxDrift": "con thay đổi nhiều nhất %",
+    "now": "{clock} · học {learning}",
+    "groupNote": "<span>nhóm <b>{groups}</b></span><span>lớn nhất <b>{largest}</b></span><span>trong một nhóm <b>{inGroup}%</b></span><span>trong số đó ở chỗ thức ăn <b>{atFood}%</b></span><span>tỷ số <b>{ratio}</b> (dưới 1 = đã tụ tập)</span>",
+    "died": "đã chết: {cause} ({stage})",
+    "emerged": "đã thành con trưởng thành",
+    "still": "vẫn {fate}",
+    "noEggs": "chưa có trứng nào được đẻ",
+    "stage": {
+      "egg": "trứng",
+      "larva": "ấu trùng"
+    },
+    "cause": {
+      "background": "nền",
+      "mould": "nấm mốc",
+      "bare_substrate": "nền trống",
+      "crowding": "chen chúc",
+      "spider": "nhện",
+      "trampled": "bị giẫm"
+    },
+    "waitFamilies": "đang chờ các gia đình: {n} con ruồi biết cả cha lẫn mẹ",
+    "parentsAxis": "trung bình của cha mẹ →",
+    "childAxis": "con ↑",
+    "heritNote": "{n} con · độ dốc <b>{slope}</b> · r <b>{r}</b> (độ dốc 1 = con giống cha mẹ, 0 = không giống; nét đứt = bằng nhau)",
+    "rel": {
+      "mates": "bạn tình",
+      "family": "gia đình",
+      "enemies": "kẻ thù",
+      "friends": "bạn bè",
+      "acquaintances": "người quen"
+    },
+    "clashes": "{n} lần xung đột",
+    "together": "{n} giây bên nhau",
+    "noFriends": "chưa có bạn bè hay kẻ thù nào trong số những con còn sống",
+    "trait": {
+      "lifespan": "gen: tuổi thọ",
+      "flight": "gen: lực bay",
+      "clutch": "gen: số trứng mỗi lứa",
+      "gene_loom_escape": "gen: lao tới → thoát hiểm",
+      "gene_odour_steer": "gen: mùi → lái",
+      "gene_contact_courtship": "gen: tiếp xúc → tán tỉnh",
+      "olfaction_gain": "gen: độ nhạy khứu giác",
+      "reward_rate": "gen: tốc độ học theo phần thưởng",
+      "memory_rate": "gen: tốc độ nhớ mùi",
+      "meals_per_min": "đã sống: bữa ăn mỗi phút",
+      "age_at_death": "đã sống: tuổi lúc chết",
+      "final_drift": "đã sống: mức thay đổi của não lúc chết"
+    }
+  },
+  "board": {
+    "title": "Bảng xếp hạng",
+    "live": "trực tiếp",
+    "fed": "{s} giây đã ăn · {m}m",
+    "panics": "{n} lần hoảng loạn",
+    "swatted": " · bị đập"
+  },
+  "controls": {
+    "title": "Điều khiển",
+    "reset": "đặt lại",
+    "swat": "ĐẬP!",
+    "gust": "cơn gió giật",
+    "flycam": "camera ruồi",
+    "drama": "camera kịch tính",
+    "next": "con ruồi kế tiếp",
+    "followOn": "theo dõi: bật",
+    "followOff": "theo dõi: tắt",
+    "note": "Nhấp vào một con ruồi để chọn nó. Kéo để xoay quanh, cuộn để phóng to. Mỗi con ruồi chạy mạng tích hợp và phát xung rò rỉ riêng của nó: mắt, râu, cơ quan Johnston và lông chân đi vào, nơ-ron vận động đi ra. Không có gì trong chuyến bay của nó được lập trình sẵn. <a href=\"https://github.com/alextitonis/fly-streetfighter\" target=\"_blank\" rel=\"noreferrer\">fly.ai</a>",
+    "slider": {
+      "flies": "số ruồi",
+      "wind": "gió (m/s)",
+      "odour": "cường độ mùi",
+      "tonic": "kích thích nền",
+      "gain": "độ khuếch đại khớp thần kinh",
+      "noise": "tần số nhiễu (Hz)",
+      "speed": "tốc độ mô phỏng"
+    }
+  }
+}

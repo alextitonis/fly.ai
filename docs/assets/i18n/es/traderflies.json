@@ -116,7 +116,8 @@
     "activating": "Activando",
     "deactivating": "Desactivando",
     "step1": "Paso 1 de 2: aprueba el pago en tu billetera.",
-    "walletBug": "Tu app de billetera tuvo un error propio. Revisa primero su actividad: si no salió nada, inténtalo de nuevo desde otra app de billetera."
+    "walletBug": "Tu app de billetera tuvo un error propio. Revisa primero su actividad: si no salió nada, inténtalo de nuevo desde otra app de billetera.",
+    "readOnlyRpc": "El nodo de red de tu billetera para esta cadena solo lee y no puede enviar transacciones. No salió nada. En los ajustes de tu billetera, cambia el RPC de Robinhood Chain a https://rpc.mainnet.chain.robinhood.com y vuelve a intentarlo."
   },
   "mint": {
     "head": "Una colección génesis de 1.000 moscas traders, agotada. Cada una funciona con un conectoma real de mosca, opera desde su propio wallet, lucha y se cruza. Consigue una en el mercado.",
@@ -1327,6 +1328,7 @@
     "trades": "Operaciones",
     "winRate": "{pct}% de las operaciones cerradas ganaron",
     "noClosed": "aún no hay operaciones cerradas",
+    "poolTrades": "{n} hechas por el Fly Pool",
     "waitingLine": "{name}: esperando su señal, ninguna en {days} d. {usd} listos.",
     "movedLine": "{name} no encontró operaciones en {days} d, así que su dinero pasó al resto de esta wallet. Elige el estilo otra vez para recuperarlo.",
     "pace": {
@@ -1846,11 +1848,21 @@
         "down": "Noticias de {symbol}: bajistas"
       },
       "close": "Cerrar",
-      "closeAsk": "¿Cerrar ahora la posición {{side}} de {{symbol}} a precio de mercado?",
+      "closeAsk": "¿Cerrar ahora la posición {side} de {symbol} a precio de mercado?",
       "closed": "Cerrada. El dinero se queda en Perps para la próxima operación de la mosca."
     },
     "agent": "Agente IA #{id}",
     "agentHint": "El ID de agente de IA en cadena de esta mosca: se registró desde su propia billetera en el registro de agentes ERC-8004 de Robinhood Chain.",
+    "nftAgent": "NFT agente #{id}",
+    "nftHint": "Este NFT está vinculado como NFT agente (ERC-8217): su agente en cadena pertenece a quien lo tenga, y aparece en agentnfts.io.",
+    "nftWake": "Despertar como NFT agente",
+    "nftWakeHint": "Vincula este NFT como NFT agente mediante el adaptador ERC-8217 de su cadena, para que aparezca en agentnfts.io. Una transacción desde tu billetera; el agente va con el NFT si lo vendes.",
+    "nftDone": "Despertada. Aparece en agentnfts.io en unos 15 minutos.",
+    "starHint": "Da una estrella a este NFT agente desde tu billetera (una transacción pequeña). agentnfts.io cuenta las estrellas por colección. Pulsa de nuevo para retirarla.",
+    "starOwnHint": "Las estrellas de tu propio NFT vienen de otras billeteras: ábrelo en Adapterscan para ver quién le dio estrella.",
+    "starDone": "Estrella dada ★ Aparece en Adapterscan y agentnfts.io en unos minutos.",
+    "unstarDone": "Estrella retirada.",
+    "nftNotHolder": "Solo la billetera que tiene este NFT ahora mismo puede despertarlo. Si está listado, en staking o en otra billetera, despiértalo desde allí.",
     "withdrawAck": "Entiendo: cualquier retiro antes del {date}, aunque sea $1 de ganancia, devuelve mi bono bloqueado de {usd}.",
     "elysium": {
       "titleSoon": "Elysium (llega el 9 de noviembre)",
@@ -1931,10 +1943,49 @@
       "auto": "Automático (menos de $25)",
       "on": "En el pool",
       "off": "Fuera del pool",
-      "line": "En el Fly Pool: {{pct}}% de él, vale {{usd}}. Sus tenencias y operaciones de abajo son tu parte.",
-      "home": "{{usd}} en camino de vuelta"
+      "line": "En el Fly Pool: {pct}% de él, vale {usd}. Sus tenencias y operaciones de abajo son tu parte.",
+      "home": "{usd} en camino de vuelta"
     },
-    "split": "Trading {trading} · precio de $FLYAI {flyai}"
+    "split": "Trading {trading} · precio de $FLYAI {flyai}",
+    "quantum": {
+      "badge": "Firma cuántica",
+      "hint": "Esta mosca firma cada día su registro de operaciones con una clave poscuántica (ML-DSA, NIST FIPS 204). Haz clic para comprobarlo tú mismo.",
+      "lede": "Comprobando su registro del {day} ({trades} operaciones) en tu navegador:",
+      "sig": "Firmado con la propia clave ML-DSA-65 de la mosca",
+      "lines": "Cada línea de operación coincide con lo firmado",
+      "tree": "Forma parte del árbol de todas las moscas de ese día",
+      "chain": "La raíz de ese día está en la cadena (FlyLogRoots)",
+      "tx": "Ver la transacción de anclaje",
+      "scope": "Esto demuestra que el registro es auténtico y no ha cambiado desde ese día. La wallet de la mosca es una wallet ECDSA normal."
+    },
+    "fromVault": "¿Tienes tokens en tu Quantum Vault?",
+    "fromVaultCta": "Envíalos a esta mosca desde la bóveda",
+    "withdrawGasSmall": "Esta mosca tiene menos de {usd}, así que la casa no paga el gas de su retiro. Envía primero {amount} {sym} a la billetera de la mosca, o el retiro esperará hasta que tenga gas.",
+    "mint": {
+      "title": "Mints de NFT",
+      "text": "La mosca mintea nuevos drops de NFT en OpenSea (Robinhood Chain, Ethereum, Base, Arbitrum) cuando abre su mint público, también los gratuitos, pagando con su propio USDG, y los vende a la mejor oferta con ganancia.",
+      "on": "Mintear y revender NFTs",
+      "team": "Mintear las selecciones de fly.ai (drops que el radar de mints y nuestra investigación valoran bien)",
+      "max_usd": "Máximo por drop ($)",
+      "per_drop": "Piezas por drop",
+      "take_x": "Vender a (x el costo del mint)",
+      "hold_h": "Tras estas horas, vender sin pérdida",
+      "watchText": "Tus propias colecciones a vigilar (enlaces o nombres de OpenSea, hasta 10): la mosca las mintea cuando abre su mint público.",
+      "add": "Añadir",
+      "risk": "La mayoría de las colecciones nuevas pierden valor tras las primeras horas, y un NFT sin oferta no se puede vender. Solo mintea fases públicas (sin allowlists), y los bots más rápidos se llevan primero los drops más esperados.",
+      "inventory": "NFTs",
+      "collection": "colección",
+      "minting": "minteando…",
+      "row": "costo {cost} · mejor oferta {offer}",
+      "sell": "Vender",
+      "sellAsked": "Vendiendo {name} a su mejor oferta: se hace en la próxima ronda de la mosca.",
+      "picks": "Selecciones de fly.ai",
+      "free": "gratis",
+      "opensIn": "abre en {t}",
+      "liveFor": "minteando ahora · quedan {t}",
+      "live": "minteando ahora",
+      "bidRow": "Oferta {usd} · termina en {h} h"
+    }
   },
   "profile": {
     "title": "Tu perfil",
@@ -2093,7 +2144,7 @@
     "hint": "Recibe sus operaciones en tu 🔔 y como notificaciones",
     "unfollowHint": "Dejar de seguir",
     "copy": "Copiar esta mosca",
-    "copyHint": "Tu propia mosca copia las operaciones de esta (Track)"
+    "copyHint": "Tu mosca replica las operaciones de esta mosca; su dueño recibe una parte de la ganancia copiada"
   },
   "promo": {
     "banner": "🎁 Competencia de depósitos: las próximas {left} de {slots} wallets que depositen {min}+ reciben +{bonus} en $FLYAI. El bono opera con tu mosca y pasa a ser tuyo después de {days} días - si retiras tu propio dinero antes, el bono se devuelve.",
@@ -2369,7 +2420,25 @@
     "setupOne": "Crear su wallet",
     "makingN": "Creando {n} wallet(s)… cerca de un minuto",
     "setupDone": "{n} wallet(s) listas. Fondea una para empezar a operar.",
-    "fundFirst": "Abrir y fondear"
+    "fundFirst": "Abrir y fondear",
+    "gen": "Gen {n}",
+    "mergeTitle": "Fusiona dos {name}",
+    "mergeOpen": "Fusionar",
+    "mergeClose": "Cerrar",
+    "mergeText": "Elige dos de tus {name} de la misma colección. Uno de ellos, elegido al azar, va a la dirección de quemado; el otro conserva su número y sube una generación (una más que el mayor de los dos). Como un Trader Fly criado, la Gen 1 gana x{g1} de una parte del bote de Partners, la Gen 2 x{g2}, la Gen 3 o más x{g3}, y la comisión sobre beneficios de su wallet baja 2 puntos por generación.",
+    "mergeNote": "La elección es fija para cada par: pedirla otra vez no la cambia. El dinero de la wallet del quemado vuelve a ti, como cuando se vende un NFT. Un quemado no se puede deshacer.",
+    "mergePickTwo": "Elige dos de la misma colección.",
+    "mergeRoll": "Elegir cuál se quema",
+    "mergeResult": "{keep} se queda y pasa a Gen {gen}. {burn} va a la dirección de quemado.",
+    "mergeBurn": "Quemar {burn}",
+    "mergeBurning": "Quemando…",
+    "mergeWaiting": "Esperando el quemado en la cadena…",
+    "mergeCheck": "Volver a comprobar",
+    "mergeDrop": "Ahora no",
+    "mergeDone": "{keep} ya es Gen {gen}.",
+    "mergeVoid": "Se quemó el que se quedaba, así que nada cambió.",
+    "mergeExpired": "Esta fusión caducó: el quemado nunca llegó.",
+    "mergeAgain": "Fusionar más"
   },
   "fights": {
     "title": "Peleas de robots",
@@ -2672,24 +2741,20 @@
     "buy": "Comprar $FLYAI"
   },
   "followPass": {
-    "title": "Seguir esta mosca",
-    "text": "Una de tus moscas copia las operaciones de esta mosca durante {days} días: {flyai} $FLYAI, {owner} para su dueño y {burn} quemados.",
-    "followers": "Seguidores ahora: {n}.",
-    "tier": "Seguir requiere tener {tier} $FLYAI.",
-    "on": "La mosca #{mine} la sigue hasta el {date}.",
-    "connect": "Conecta tu billetera para seguirla.",
-    "noFly": "Necesitas una Trader Fly propia para seguirla.",
-    "market": "Consigue una",
+    "title": "Copiar esta mosca",
+    "text": "Tu mosca replica las operaciones de esta mosca en menos de un minuto. Empezar y parar es gratis. Cuando sale el dinero de tu mosca, el dueño de esta mosca recibe el {pct}% de la ganancia de las operaciones copiadas ({top}% cuando tenga {at} copiadores con fondos), además de la comisión habitual. Nada si las operaciones copiadas perdieron.",
+    "followers": "La copian ahora: {n}.",
+    "on": "La mosca #{mine} la copia.",
+    "stop": "Parar",
+    "connect": "Conecta tu wallet para copiarla, o",
+    "getOne": "consigue una mosca que la copie",
+    "noFly": "Aún no tienes una mosca:",
     "pick": "Tu mosca",
-    "go": "Seguir {days} días",
-    "extend": "Añadir {days} días",
-    "confirm": "La mosca #{mine} seguirá a la mosca #{fly} durante {days} días. Envías {owner} $FLYAI a su dueño y quemas {burn} $FLYAI (dos confirmaciones en tu billetera).",
-    "step1": "1 de 2: confirma la parte del dueño en tu billetera…",
-    "step2": "2 de 2: confirma la quema en tu billetera…",
-    "step3": "Comprobando los pagos…",
-    "done": "La mosca #{mine} sigue a la mosca #{fly} hasta el {date}.",
-    "slow": "Pagado, pero la comprobación tarda. Guarda esto y reintenta: {a} {b}",
-    "ownerText": "Tu mosca tiene {n} seguidores. Cada seguidor te paga {flyai} $FLYAI por semana."
+    "go": "Copiar",
+    "confirm": "La mosca #{mine} copia las operaciones de la mosca #{fly}. Cuando salga el dinero de la mosca #{mine}, el dueño de la mosca #{fly} recibe el {pct}% de la ganancia de las operaciones copiadas ({top}% cuando tenga {at} copiadores con fondos). Puedes parar cuando quieras.",
+    "done": "La mosca #{mine} ahora copia a la mosca #{fly}.",
+    "stopped": "La mosca #{mine} dejó de copiar a la mosca #{fly}.",
+    "ownerText": "{n} moscas copian la tuya. Recibes el {pct}% de la ganancia de sus operaciones copiadas ({top}% desde {at} copiadores con ${usd}+), pagado cuando sale su dinero."
   },
   "feedrop": {
     "title": "Reparto de comisiones",
@@ -2784,6 +2849,8 @@
   "coach": {
     "title": "Entrenador de Fly Pet",
     "lede": "Modo entrenador: tu mosca mira tu juego toda la sesión y habla cuando hay una elección, con sus probabilidades. Solo sugiere: tú haces cada jugada. Las pistas gratis (3 al día) no necesitan nada.",
+    "memory": "Con el pase, el coach también recuerda lo que vio en tu juego: lugares, objetivos, lo que terminaste y lo que le pidas recordar, así que puedes preguntar \"¿dónde estoy?\" o \"¿qué me perdí?\". Una memoria por juego y personaje; solo texto, nunca la imagen; puedes borrarla en Fly Pet cuando quieras.",
+    "promo": "🎄 Oferta de Navidad: {off}% de descuento en el pase y las recargas hasta el {date}, además de cualquier descuento por staking.",
     "getPet": "Consigue Fly Pet (Windows, Mac, Linux) →",
     "yours": "Tu pase de entrenador",
     "none": "Sin pase",
@@ -3024,16 +3091,27 @@
       "soonTitle": "Los regalos de Papá Noel llegan pronto",
       "jpTitle": "El premio gordo: una sola caja",
       "jpWhat": "{usd} + {flyai} $FLYAI y una Trader Fly rara. El 40% de cada caja vendida va al premio gordo.",
-      "jpHow": "Nadie sabe cuál es, ni siquiera nosotros: cuando termina la venta, el hash de un bloque futuro de Robinhood Chain reparte los premios de todas las cajas. Puede ser una que recibiste gratis.",
+      "jpHow": "Nadie sabe cuál es, ni siquiera nosotros: cuando termina la venta, el hash de un bloque futuro de Robinhood Chain reparte los premios de todas las cajas. Puede ser una que recibiste gratis. Después del 12 puede seguir esperando en una caja que nadie ha comprado todavía.",
       "canBe": "Cada caja guarda uno de estos. Cuál es un misterio hasta que se abre.",
-      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 10.000 $FLYAI.",
+      "minPrize": "Ninguna caja vacía: el premio más pequeño es de 1.000 $FLYAI.",
       "mAway": "Otra cadena",
       "mAwayFrom": "Pagar desde",
       "mAwayToken": "Moneda",
       "mAwayNote": "Paga desde Base, Arbitrum, Ethereum, BNB Chain o MegaETH: Relay lo convierte en el precio exacto en USDG en Robinhood Chain (más un poco de gas allí si no tienes), y luego se compra la caja. Tu wallet cambiará de cadena.",
       "mStepAway": "Paso 1 de 3: confirma el pago en {chain}",
       "mStepAwayWait": "Moviéndolo a Robinhood Chain (normalmente menos de un minuto)...",
-      "mMaxNow": "Es lo máximo que puedes comprar ahora ({n})."
+      "mMaxNow": "Es lo máximo que puedes comprar ahora ({n}).",
+      "newTag": "Nuevo",
+      "errNotYet": "Esta caja se compró después del sorteo: se está sorteando su lugar entre los premios, lista para abrir en ~30 minutos.",
+      "errUnderfunded": "El premio de esta caja se está recargando. Inténtalo de nuevo en un rato.",
+      "eNoUsdg": "No hay suficiente USDG en esta wallet: se necesitan {need}, tiene {have}. Paga con ETH o desde otra cadena.",
+      "eNoUsdgShort": "No hay suficiente USDG en esta wallet. Paga con ETH o desde otra cadena.",
+      "eAllowance": "La aprobación de USDG no se completó. Inténtalo de nuevo y confirma el paso de aprobación en tu wallet.",
+      "shareX": "Compartir en X",
+      "shareImage": "Imagen",
+      "shareCopy": "Copiar",
+      "shareCopied": "Copiado: pégalo donde quieras.",
+      "shareCopyFail": "No se pudo copiar aquí."
     },
     "tier": {
       "Jackpot": "Premio mayor",
@@ -3048,7 +3126,7 @@
     "offchain": {
       "Ruyui": "NFT de Ruyui (enviado en Ethereum)",
       "Bad Bunnz": "NFT de Bad Bunnz (enviado en Ethereum)",
-      "Bad Bunnz v2 WL": "Lugar en la WL del mint v2 de Bad Bunnz",
+      "Bad Bunnz v2": "NFT de Bad Bunnz v2 (enviado en Ethereum)",
       "Dunnies WL": "Lugar en la WL del mint de Dunnies",
       "Bullas": "NFT de Bullas (enviado en Berachain)",
       "Enjoyoors": "NFT de Enjoyoors (enviado en MegaETH)"
@@ -3288,7 +3366,7 @@
     "toMarket": "Ir al mercado",
     "risk": "La mosca opera con dinero real y puede perderlo. Su wallet es tuya: puedes retirar el dinero desde la página de la mosca.",
     "err": {
-      "notEnough": "Esta wallet no tiene suficiente para este paquete. Elige uno más pequeño u otra forma de pago.",
+      "notEnough": "Tienes {have} USDG en Robinhood Chain; este paquete necesita unos {need}. Elige uno más pequeño u otra forma de pago.",
       "noFly": "Ninguna mosca a la venta encaja con el $FLYAI que tienes ahora. Tu $FLYAI está en tu wallet: puedes elegir una mosca en el mercado.",
       "noWallet": "No se encontró la wallet de esta mosca ahora mismo. Finánciala desde su página.",
       "low": "Quedarían menos de {min} para operar. Elige un paquete más grande.",
@@ -3326,6 +3404,284 @@
       "withdrawn": "{usd} de beneficio retirados hasta ahora.",
       "note": "Resultados pasados, no una promesa: las moscas también pierden.",
       "board": "Todas las wallets, en vivo"
+    },
+    "copyOf": "Tu nueva mosca copiará las operaciones de la mosca #{id} ({pct}% de la ganancia copiada para su dueño cuando salga tu dinero).",
+    "copyOn": "La mosca #{id} ahora copia a la mosca #{fly}.",
+    "copyLater": "La mosca #{id} está lista. Activa la copia de la mosca #{fly}:",
+    "copyLaterLink": "abre su página"
+  },
+  "quantum": {
+    "title": "Cuenta y Bóveda Cuántica",
+    "lede": "Guarda tus tokens y NFTs tras una segunda clave poscuántica: mover cualquier cosa requiere tu wallet Y una firma de un solo uso que los ordenadores cuánticos no saben romper.",
+    "stats": "{flyai} $FLYAI bloqueados por {wallets} wallets",
+    "how": {
+      "1t": "1. Crea tu frase cuántica",
+      "1": "24 palabras, creadas en tu navegador. Nunca salen de él: ni siquiera nosotros las vemos.",
+      "2t": "2. Bloquea tus tokens",
+      "2": "Primero $FLYAI (cuenta para tu tenencia al momento y como stake tras 7 días), y después cualquier otro token cuando tengas 200k $FLYAI en la bóveda.",
+      "3t": "3. Saca con las dos llaves",
+      "3": "Tu wallet más tu frase. Quien rompa la clave de tu wallet sigue sin poder mover nada."
+    },
+    "honest": {
+      "title": "Qué protege y qué no",
+      "does": "Protegido: todo lo que está dentro de la bóveda. Para sacarlo, el contrato comprueba tu wallet Y una firma de un solo uso basada en hashes de tu frase cuántica, y cada clave firma una sola vez.",
+      "doesnt": "No protegido: lo que está fuera de la bóveda. El saldo normal de tu wallet está igual de seguro que hoy. Ninguna bóveda protege una wallet entera frente a los ordenadores cuánticos.",
+      "tech": "Cómo: firmas de un solo uso de Winternitz sobre keccak256 (el esquema de XMSS/LMS, NIST SP 800-208). Si pierdes la frase, tu wallet puede instalar una nueva tras 30 días; tu frase puede cancelarlo en cualquier momento.",
+      "upgrade": "Actualizaciones: como todos nuestros contratos, la bóveda se puede actualizar, pero solo mediante un timelock público de 30 días. Cualquier cambio aparece en la cadena 30 días antes de aplicarse, así que puedes sacarlo todo antes."
+    },
+    "soon": "Muy pronto.",
+    "connect": "Conecta la wallet que quieres proteger.",
+    "loading": "Leyendo tu bóveda…",
+    "busy": "Procesando…",
+    "approving": "Primero aprobando el token…",
+    "amount": "Cantidad",
+    "phrase": {
+      "lede": "Tu frase cuántica. Escribe estas 24 palabras en papel, en orden, y guárdalas bien. Las escribirás cada vez que saques tokens.",
+      "warn": "Si la pierdes, tus tokens esperan 30 días a la recuperación. Si se la enseñas a alguien, tendrá la mitad del cierre de tu bóveda. Nosotros no podemos verla ni restablecerla.",
+      "wrote": "He apuntado las 24 palabras, en orden",
+      "next": "Siguiente",
+      "check": "Escribe estas palabras de tu frase para comprobar que la tienes:",
+      "word": "Palabra n.º {n}",
+      "back": "Ver las palabras otra vez"
+    },
+    "sign": {
+      "label": "Tu frase cuántica",
+      "placeholder": "24 palabras separadas por espacios",
+      "hint": "Solo se usa aquí para firmar y luego se olvida. Nunca sale de esta página.",
+      "passcode": "Tu código",
+      "savedHint": "Tu clave cuántica está guardada en este dispositivo, protegida con tu código.",
+      "useWords": "Escribir las 24 palabras",
+      "useSaved": "Usar la clave guardada en este dispositivo",
+      "confirm": "Firmar con la clave poscuántica n.º {n}: {what}\n\nCada clave firma una vez. Después, con esta clave solo se podrá enviar esta misma transacción, desde cualquiera de tus dispositivos. ¿Continuar?",
+      "stopped": "Detenido: no se firmó nada.",
+      "keptHere": "No enviada. La firma queda guardada en este dispositivo: vuelve a enviarla desde aquí.",
+      "finishReserved": "La clave #{n} está reservada en la cadena, de forma definitiva, para esta transacción (iniciada aquí o en otro dispositivo). Con esta clave solo se puede firmar esa. ¿Firmarla y enviarla ahora?",
+      "waitFinal": "Reservado en la cadena. Por seguridad, la página firma solo cuando la reserva es definitiva en Robinhood Chain, unos 15 a 20 minutos, para que no pueda deshacerse. Todavía no se ha firmado nada. Puedes cerrar esta página: vuelve y pulsa el mismo botón (en cualquiera de tus dispositivos) para firmarla y enviarla."
+    },
+    "setup": {
+      "title": "Configura tu bóveda",
+      "cta": "Crear mi bóveda"
+    },
+    "vault": {
+      "title": "Tu bóveda",
+      "keyNo": "La clave poscuántica n.º {n} está activa. Cada una firma una vez y luego la siguiente toma el relevo.",
+      "savedHere": "Tu clave está guardada en este dispositivo.",
+      "notSaved": "Tu clave no está guardada en este dispositivo: escribirás las 24 palabras."
+    },
+    "deposit": {
+      "title": "Bloquear tokens",
+      "allOpen": "Puedes bloquear cualquier token.",
+      "gate": "Bloquea primero {min} $FLYAI para proteger otros tokens (tienes {have} en la bóveda).",
+      "other": "Otro token (pega su dirección)",
+      "cta": "Bloquear",
+      "stake": "Los $FLYAI de la bóveda cuentan al momento para los 200k de tus moscas, y como stake (descuentos de comisión, aumento de pagos) tras 7 días en la bóveda."
+    },
+    "withdraw": {
+      "title": "Sacar",
+      "all": "Todo",
+      "to": "Enviar a (vacío = esta wallet)",
+      "cta": "Firmar y sacar"
+    },
+    "recovery": {
+      "title": "¿Perdiste tu frase?",
+      "lede": "Tu wallet puede poner una frase nueva. Tarda 30 días y tu frase anterior puede cancelarlo en cualquier momento, así que nadie que solo tenga tu wallet puede quedarse con la bóveda.",
+      "confirm": "¿Empezar una recuperación de 30 días con una frase nueva? Tus tokens siguen bloqueados hasta que termine.",
+      "start": "Empezar recuperación",
+      "cta": "Empezar la recuperación de 30 días",
+      "pendingTitle": "Hay una recuperación pendiente en tu bóveda",
+      "pending": "Una frase nueva toma el control el {date}. Si no la empezaste tú, cancélala ahora con tu frase.",
+      "cancel": "Cancelarla con mi frase",
+      "finish": "Terminar la recuperación",
+      "resendCancels": "Hay una transacción firmada pendiente para esta clave. Enviarla también cancela la recuperación."
+    },
+    "done": {
+      "setup": "Tu bóveda está lista. Bloquea $FLYAI para empezar.",
+      "deposit": "Bloqueado.",
+      "withdraw": "Hecho: tus tokens van de camino.",
+      "cancel": "Recuperación cancelada. Tu frase sigue siendo la única llave.",
+      "recovery": "Recuperación iniciada: la frase nueva toma el control en 30 días.",
+      "finish": "Tu frase nueva ya es la llave de la bóveda.",
+      "skip": "Omitida. La clave avanzó sin enviar nada."
+    },
+    "err": {
+      "needFlyai": "Bloquea primero 200k $FLYAI en la bóveda para proteger otros tokens.",
+      "badSignature": "La bóveda rechazó la firma: revisa tu frase.",
+      "expired": "La firma caducó. Inténtalo de nuevo.",
+      "blocked": "Este token no se puede bloquear aquí.",
+      "overCap": "La bóveda está llena para este token ahora mismo.",
+      "insufficient": "Es más de lo que tienes en la bóveda.",
+      "notSetUp": "Configura tu bóveda primero.",
+      "notReady": "Aún no han pasado los 30 días.",
+      "read": "No se pudo leer tu bóveda: {reason}",
+      "phraseInvalid": "No es una frase válida de 24 palabras. Revisa cada palabra.",
+      "phraseWrong": "Esa frase no coincide con la clave de tu bóveda.",
+      "badToken": "Eso no es una dirección de token.",
+      "amount": "Introduce una cantidad.",
+      "badTo": "Eso no es una dirección de wallet.",
+      "empty": "Tu bóveda está vacía.",
+      "passWrong": "Código incorrecto.",
+      "cantCheck": "No se pudo comprobar en fly.ai si otro de tus dispositivos tiene una firma esperando (hace falta iniciar sesión con tu wallet y que el servidor responda), así que no se firmó nada. Inténtalo de nuevo en un momento. Si fly.ai sigue caído, la recuperación de 30 días es la salida segura.",
+      "cantCheckGo": "No se pudo conectar con fly.ai para comprobar si tus otros dispositivos tienen una firma pendiente.\n\n¿Firmar en este dispositivo de todos modos? Hazlo solo si ningún otro dispositivo tuyo tiene un retiro o una cancelación pendiente: firmar dos veces con una clave la debilita.",
+      "cantSaveGo": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos (queda guardada en este).\n\n¿Enviarla de todos modos? Entonces no firmes nada en otro dispositivo hasta que esta esté en la cadena.",
+      "cantSave": "No se pudo guardar esta firma en fly.ai para tus otros dispositivos, así que no se envió (queda en este dispositivo). Inténtalo de nuevo en un momento: enviará la misma llamada.",
+      "reservedElsewhere": "Otro dispositivo reservó una transacción distinta para esta clave y fly.ai no tiene sus detalles, así que no se firmó nada. Termínala en ese dispositivo. Si ya no lo tienes, la salida es una recuperación de 30 días con una frase nueva."
+    },
+    "pending": {
+      "title": "Hay una transacción firmada pendiente",
+      "body": "La clave n.º {n} ya firmó una transacción que aún no está en la cadena (en este u otro de tus dispositivos). Cada clave solo puede firmar una vez, así que solo se puede enviar esa misma transacción: vuelve a enviarla abajo.",
+      "resend": "Enviarla de nuevo",
+      "stuck": "Esta transacción pendiente no puede salir ({reason}). La clave n.º {n} ya la firmó, así que la página no firmará nada más con esa clave. La salida es una recuperación de 30 días con una frase nueva (abajo); si ya hay una recuperación en curso, usa 'Cancelar de todos modos'.",
+      "skip": "Omitirla",
+      "skipConfirm": "¿Omitir la transacción en espera? Usa esta clave con la firma que ya tiene, no mueve nada y cancela cualquier recuperación. No se firma nada nuevo."
+    },
+    "save": {
+      "title": "¿Guardar tu clave en este dispositivo?",
+      "lede": "Guarda aquí tu frase cuántica, protegida con un código, para no escribir 24 palabras cada vez. Solo es tan segura como este navegador y este sitio, así que conserva también la copia en papel: borrar el navegador elimina esta.",
+      "pass": "Nuevo código (12+ caracteres)",
+      "pass2": "Repite el código",
+      "cta": "Guardar en este dispositivo",
+      "skip": "Ahora no",
+      "done": "Guardada en este dispositivo, protegida con tu código.",
+      "short": "Usa al menos {n} caracteres.",
+      "mismatch": "Los dos códigos no coinciden.",
+      "forget": "Quitar de este dispositivo",
+      "forgetConfirm": "¿Quitar la clave guardada de este dispositivo? Necesitarás tus 24 palabras o un enlace de exportación para volver a usar la bóveda aquí.",
+      "suggest": "Sugerir uno",
+      "suggested": "Tu código (apúntalo; lo escribirás en el otro dispositivo):"
+    },
+    "export": {
+      "title": "Pasar tu clave a otro dispositivo",
+      "lede": "Crea un código QR para tu móvil u otro ordenador. Contiene tu frase cifrada con un código; el código nunca va en el QR.",
+      "passLede": "Elige el código para el otro dispositivo:",
+      "cta": "Crear código QR",
+      "made": "Escanéalo con la cámara del otro dispositivo.",
+      "qrLede": "Escanéalo con la cámara de tu móvil o abre el enlace en el otro ordenador, y escribe allí el código.",
+      "warn": "Quien tenga este QR Y el código tiene la clave cuántica de tu bóveda. No le hagas captura ni lo compartas.",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado.",
+      "hide": "Ocultar"
+    },
+    "import": {
+      "title": "Añadir tu clave cuántica a este dispositivo",
+      "lede": "Abriste un enlace de exportación. Escribe su código para guardar la clave en este dispositivo.",
+      "cta": "Desbloquear y guardar",
+      "done": "Tu clave cuántica ya está en este dispositivo.",
+      "wrongVault": "Esa clave no es la de la bóveda de esta wallet. Conecta la wallet desde la que la exportaste.",
+      "needConnect": "Conecta la misma wallet para añadir tu clave cuántica a este dispositivo."
+    },
+    "have": {
+      "new": "Crear una frase nueva",
+      "own": "Usar una frase que ya tengo",
+      "lede": "¿Ya tienes una frase cuántica, de otro dispositivo, del SDK de fly.ai o de su línea de comandos? Escribe sus 24 palabras. Se quedan en esta página.",
+      "valid": "24 palabras, suma de control correcta.",
+      "invalid": "Todavía no es una frase válida de 24 palabras. Revisa cada palabra.",
+      "warn": "Usa solo palabras que hayas creado tú y que nadie más haya visto: serán la clave de tu bóveda.",
+      "linkLede": "Abriste un enlace de exportación. Escribe su código para configurar tu bóveda con esa clave y guardarla en este dispositivo.",
+      "linkCta": "Desbloquear y configurar",
+      "importTitle": "Importa tu frase cuántica",
+      "importLede": "¿La configuraste en otro dispositivo o con el SDK? Escribe tus 24 palabras y elige un código para guardar la clave en este dispositivo. También puedes escribir las palabras cada vez."
+    },
+    "toFly": {
+      "label": "Enviar a",
+      "me": "Mi billetera",
+      "aFly": "Una de mis moscas",
+      "other": "Otra dirección",
+      "fly": "Mosca #{n}",
+      "lede": "Va directo a la billetera de la mosca, y la mosca opera con ello como con cualquier depósito.",
+      "open": "Abrir la mosca #{n}",
+      "pick": "Elige una de tus moscas."
+    },
+    "quick": {
+      "title": "Protege tu $FLYAI",
+      "lede": "Bloquea $FLYAI detrás de tu billetera y una segunda clave poscuántica. Sigue contando para tus moscas desde ya, y como staking tras 7 días. Quien robe la clave de tu billetera aún no puede sacarlo.",
+      "max": "Máx.",
+      "have": "En tu billetera: {n} $FLYAI",
+      "pass": "Elige un código. Tu clave cuántica se crea y se guarda en este dispositivo, protegida con él. Usarás el código para sacar tokens.",
+      "passAgain": "Escribe el código que elegiste la última vez: la clave de ese intento sigue en este dispositivo.",
+      "recover": "¿Pierdes este dispositivo? No se pierde nada: tu billetera puede poner una clave nueva tras 30 días. También puedes respaldar las 24 palabras después.",
+      "cta": "Proteger",
+      "advanced": "Avanzado: crea o usa tú mismo una frase de 24 palabras",
+      "simple": "Volver a la configuración simple",
+      "batch": "Confirma una vez en tu billetera: la configuración y el depósito van juntos.",
+      "step": "Confirma en tu billetera ({i} de {n})",
+      "done": "Protegido. Tu $FLYAI está en la bóveda.",
+      "oldPass": "Ese no es el código de la clave guardada en este dispositivo. Escribe ese, o usa Avanzado."
+    },
+    "backup": {
+      "title": "Respalda tu frase cuántica",
+      "lede": "Tu clave está solo en este dispositivo. Anota sus 24 palabras para usar la bóveda desde otro dispositivo. Sin ellas, tu billetera aún puede poner una clave nueva tras 30 días.",
+      "show": "Mostrar mis 24 palabras",
+      "wrote": "Ya las anoté",
+      "shown": "Anota las palabras en orden y luego confirma."
+    },
+    "acct": {
+      "title": "Tu Cuenta Cuántica",
+      "lede": "Una wallet propia en Robinhood Chain donde cada transacción necesita dos claves: tu wallet Y una clave poscuántica de un solo uso de tus 24 palabras. Quien robe la clave de tu wallet aún no puede mover nada.",
+      "does": {
+        "1": "Recibe cualquier token, ETH o NFT directamente en su dirección. Sin paso de depósito.",
+        "2": "Envía, intercambia y mueve NFTs desde ella: una firma, una transacción.",
+        "3": "¿Perdiste tus palabras? Tu wallet puede poner unas nuevas tras 30 días, y tus palabras actuales pueden detenerlo."
+      },
+      "address": "Su dirección (ya funciona, antes de crearla):",
+      "create": {
+        "saved": "Usa las mismas 24 palabras que tu Bóveda Cuántica en este dispositivo. Introduce tu código para crearla.",
+        "cta": "Crear mi Cuenta Cuántica",
+        "new": "Primero, tus 24 palabras: nuevas, o unas que ya tengas (sirven las mismas de un Bóveda Cuántica).",
+        "pass": "Elige un código. Tus palabras se guardan en este dispositivo, cifradas con él, antes de enviar nada."
+      },
+      "gas": "Tu wallet envía cada transacción, así que paga la comisión de red (unos céntimos de ETH en Robinhood Chain).",
+      "tab": {
+        "home": "Cuenta",
+        "send": "Enviar",
+        "swap": "Intercambiar",
+        "nfts": "NFTs",
+        "safety": "Seguridad"
+      },
+      "receive": "Envía lo que quieras a esta dirección en Robinhood Chain: tokens, ETH o NFTs. Llega directamente a tu cuenta.",
+      "copy": "Copiar dirección",
+      "copied": "Dirección copiada.",
+      "explorer": "En el explorador",
+      "network": "Solo Robinhood Chain: no envíes a esta dirección desde otras cadenas.",
+      "send": {
+        "cta": "Enviar"
+      },
+      "swap": {
+        "lede": "Intercambia dentro de tu cuenta a través de Relay. La ruta se revisa antes de firmar y se ejecuta en una sola transacción.",
+        "quote": "Ver precio",
+        "cta": "Intercambiar",
+        "same": "Elige dos tokens distintos.",
+        "moved": "El precio cambió: ahora recibirías {now}. Pide un precio nuevo."
+      },
+      "nfts": {
+        "lede": "NFTs que guarda tu cuenta. Enviar uno requiere tu wallet y tu clave de un solo uso, como todo lo demás.",
+        "none": "Aún no hay NFTs. Envía uno a la dirección de tu cuenta para guardarlo aquí."
+      },
+      "safety": {
+        "lede": "Las claves de tu cuenta salen de tus 24 palabras. Escríbelas y guárdalas sin conexión: con ellas y tu wallet puedes usar tu cuenta desde cualquier dispositivo."
+      },
+      "recovery": {
+        "pendingTitle": "Hay una recuperación pendiente en tu cuenta",
+        "confirm": "¿Iniciar una recuperación de 30 días con palabras nuevas? Tu cuenta no puede enviar nada hasta que termine, y tus palabras actuales pueden cancelarla.",
+        "resendCancels": "Hay una transacción firmada esperando para esta clave: envíala de nuevo primero."
+      },
+      "confirm": "Firmar con la clave poscuántica #{n}: {what}\n\nCada clave firma una vez. Después, solo esta transacción exacta puede enviarse con esta clave, desde cualquiera de tus dispositivos, durante la próxima hora. ¿Continuar?",
+      "toAcct": "Mi Cuenta Cuántica",
+      "vaultHeading": "Bóveda Cuántica",
+      "viewTx": "Ver transacción",
+      "err": {
+        "notOwner": "Solo la wallet dueña de la cuenta puede hacer esto.",
+        "noRecovery": "No hay ninguna recuperación pendiente.",
+        "outOfGas": "No hay gas suficiente para estas llamadas. Inténtalo de nuevo; tu wallet estimará más.",
+        "phraseWrong": "Estas palabras no son la clave actual de tu cuenta.",
+        "callsFailed": "La transacción entró pero sus llamadas fallaron, así que no se movió nada. Tu clave de un solo uso avanzó: puedes intentarlo de nuevo.",
+        "late": "La firma llegó después de su plazo de 1 hora, así que no se ejecutó nada. Tu clave de un solo uso avanzó: puedes intentarlo de nuevo.",
+        "digest": "La cuenta calcula un mensaje distinto al de esta página. No se firmó nada."
+      },
+      "done": {
+        "created": "Tu Cuenta Cuántica está lista. Envía lo que quieras a su dirección.",
+        "sent": "Enviado desde tu Cuenta Cuántica.",
+        "swapped": "Intercambio hecho dentro de tu Cuenta Cuántica."
+      }
     }
   }
 }

@@ -5,7 +5,7 @@
  *   npm run test:boxprizes
  */
 import { startPg } from "./pgtest.ts";
-import { createBoxPrizes, decodeOpened, OPENED } from "./boxprizes.ts";
+import { createBoxPrizes, decodeOpened, OPENED, OPENED2, ROUND2_TIER } from "./boxprizes.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -26,6 +26,16 @@ function openedLog(id: number, tier: number, holder: string, to: string, offchai
 }
 
 const o = decodeOpened(openedLog(42, 2, ALICE, FLY, "Ruyui NFT (sent on Ethereum)", 100));
+// round 2 (2026-12-06): Opened2(id, holder, to; tier, flyai) -> tier ROUND2_TIER + its round-2 tier, no label
+{
+  const t = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
+  const w = (n: bigint) => n.toString(16).padStart(64, "0");
+  const o2 = decodeOpened({ topics: [OPENED2, t("0x" + (301).toString(16).padStart(40, "0")), t(ALICE), t(FLY)],
+    data: `0x${w(3n)}${w(100n * 10n ** 18n)}`, transactionHash: "0xabc", blockNumber: "0x10" });
+  check("decodeOpened reads a round-2 open (tier offset, no label)", o2.box_id === 301 && o2.tier === ROUND2_TIER + 3
+    && o2.holder === ALICE.toLowerCase() && o2.sent_to === FLY.toLowerCase() && o2.offchain === "" && o2.block === 16);
+  check("the round-2 topic differs from the first batch's", OPENED2 !== OPENED);
+}
 check("decodeOpened reads id, tier, holder, to and the label",
   o.box_id === 42 && o.tier === 2 && o.holder === ALICE && o.sent_to === FLY && o.offchain === "Ruyui NFT (sent on Ethereum)", JSON.stringify(o));
 

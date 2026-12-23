@@ -106,18 +106,18 @@ export class Relayer {
   /**
    * Simulate, sign, send and wait for one call. A call that would revert (a bad or used signature, too little USDC)
    * throws before any gas is spent. Resolves with the transaction hash once it's mined successfully. An error marked
-   * `unsent` means nothing reached the chain; any other may have been sent.
+   * `unsent` means nothing of value left the wallet (never sent, or mined and reverted); any other may have been sent.
    */
-  send(to: string, data: string): Promise<string> {
-    const run = this.queue.then(() => this.sendNow(to, data));
+  send(to: string, data: string, value = 0n): Promise<string> {
+    const run = this.queue.then(() => this.sendNow(to, data, value));
     this.queue = run.catch(() => {});
     return run;
   }
 
-  private async sendNow(to: string, data: string): Promise<string> {
+  private async sendNow(to: string, data: string, value = 0n): Promise<string> {
     let hash: string;
     try {
-      hash = await this.broadcast(to, data);
+      hash = await this.broadcast(to, data, value);
     } catch (err) {
       if ((err as { maybeSent?: boolean }).maybeSent) throw err;
       throw Object.assign(err instanceof Error ? err : new Error(String(err)), { unsent: true });
@@ -125,7 +125,7 @@ export class Relayer {
     for (let i = 0; i < 120; i++) {
       const receipt = await rpc(this.rpcUrl, "eth_getTransactionReceipt", [hash]);
       if (receipt) {
-        if (receipt.status !== "0x1") throw new Error(`the transfer reverted on-chain (${hash})`);
+        if (receipt.status !== "0x1") throw Object.assign(new Error(`the transfer reverted on-chain (${hash})`), { reverted: true, unsent: true });
         return hash;
       }
       await new Promise((r) => setTimeout(r, 1000));
@@ -134,8 +134,9 @@ export class Relayer {
   }
 
   /** Signs and sends; throws only while nothing has left (a node's own error reply included). */
-  private async broadcast(to: string, data: string): Promise<string> {
-    const call = { from: this.address, to, data };
+  private async broadcast(to: string, data: string, value = 0n): Promise<string> {
+    // value: wei sent with the call (0 for contract calls; a plain ETH send has data "0x")
+    const call = { from: this.address, to, data, ...(value > 0n ? { value: `0x${value.toString(16)}` } : {}) };
     let gas: bigint;
     try {
       gas = BigInt(await rpc(this.rpcUrl, "eth_estimateGas", [call]));
@@ -151,7 +152,7 @@ export class Relayer {
     const baseFee = BigInt(block.baseFeePerGas ?? "0x0");
     const priority = BigInt(tip) || 1_000_000n; // at least 0.001 gwei
     const maxFee = baseFee * 2n + priority;
-    const fields: Rlp = [int(BigInt(chainId)), int(BigInt(nonce)), int(priority), int(maxFee), int((gas * 12n) / 10n), bytes(to), int(0n), bytes(data), []];
+    const fields: Rlp = [int(BigInt(chainId)), int(BigInt(nonce)), int(priority), int(maxFee), int((gas * 12n) / 10n), bytes(to), int(value), bytes(data), []];
     const unsigned = concat([Uint8Array.of(2), rlp(fields)]);
     const sig = secp256k1.sign(keccak_256(unsigned), this.key, { prehash: false, format: "recovered" });
     // noble's recovered format is recovery || r || s

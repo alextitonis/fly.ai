@@ -57,11 +57,14 @@ class Chooser:
         self.value: dict[int, float] = {}
         self.i, self.steps, self.counts = 0, 0, np.zeros(len(colours.kc), np.float32)
         self.current = None
+        self.look = None          # the shape this look started on: its colour holds for the whole look (from #1016)
         self.blink = BLINK_STEPS
 
     @staticmethod
     def key(hue: float) -> int:
-        return int(round(hue / 40.0))
+        # nine 40-degree bins around the circle: hue 350 and hue 10 are the same red bin (centred on
+        # 0), so the bin past 340 wraps to 0 instead of becoming a tenth bin nothing at hue ~0 hits
+        return int(round(hue / 40.0)) % 9
 
     def before(self, shapes: list[dict]) -> None:
         """Before each brain step: a blink, or drive the visual neurons with the shape being looked at."""
@@ -70,7 +73,11 @@ class Chooser:
             self.c.brain.v[self.c.quiet] = -1.0
             self.blink -= 1
             return
-        self.current = shapes[self.i % len(shapes)] if shapes else None
+        # the shapes list is rebuilt from the cameras as the look goes on, so index i can point at another
+        # colour mid-look: latch the shape when the look starts, and drive and credit that colour to the end
+        if self.look is None and shapes:
+            self.look = shapes[self.i % len(shapes)]
+        self.current = self.look
         if self.current is not None:
             self.c.brain.v[self.c.cells] += self.c.drive(self.current["hue"])[:, None]
 
@@ -85,6 +92,7 @@ class Chooser:
             k = self.key(self.current["hue"])
             self.value[k] = self.value.get(k, v) + STICK * (v - self.value.get(k, v))
             self.steps, self.counts = 0, np.zeros_like(self.counts)
+            self.look = None
             self.i += 1
             self.blink = BLINK_STEPS
 

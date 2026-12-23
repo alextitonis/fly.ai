@@ -6,7 +6,7 @@
 //   - the alpha calls (the Discord bot's, discord/src/alpha.ts), each with Watch, Chart and Copy
 // with quick buttons (What are you doing? / Need anything? / Watch a token / Pause-Resume) and the box to type in.
 import { t, type Key } from "./i18n.ts";
-import { addWatch } from "./logic.ts";
+import { addWatch, applySettingsCard, hasPendingWatch, watchMax } from "./logic.ts";
 import {
   alphaCalls, chatAnswer, chatRead, chatSend, chatWatch, flyFeed, notes, prefs, saveSettings, SignedOut,
   type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type LogRow,
@@ -15,7 +15,7 @@ import type { Expeditions } from "./expeditions.ts";
 
 const native = window.flyNative;
 const SITE = "https://www.flyaiworld.com";
-const WATCH_MAX = 5, REFRESH_MS = 60_000, DESK_MS = 20_000, DAY_MS = 86_400_000;
+const REFRESH_MS = 60_000, DESK_MS = 20_000, DAY_MS = 86_400_000;
 const TRADES_SHOWN = 12, CALLS_SHOWN = 6;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
@@ -37,9 +37,13 @@ const open = (url: string) => (native ? native.openUrl(url) : (window.open(url),
 export interface Talk { open(what?: string): void; close(): void; isOpen(): boolean; refresh(): void }
 
 export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSignedOut: () => void; coach?: (question?: string) => void;
-  coachMode?: () => void; coachOn?: () => boolean; exp?: Expeditions }): Talk {
+  coachMode?: () => void; coachOn?: () => boolean; coachVoice?: () => void;
+  coachCanRate?: () => boolean; coachRate?: (good: boolean, why?: string) => Promise<void>; exp?: Expeditions }): Talk {
   let feed: FlyFeed | null = null, calls: AlphaCall[] = [], msgs: ChatMsg[] = [], me: ChatMe | null = null;
   let wait = 0, busy = false, localId = -1, isOpen = false, timer = 0, deskTimer = 0, expOpen = false;
+  // whose chat this is (a switch drops the last fly's header, chat and cards, #532); the card being answered (one at a
+  // time, like the site, so a second press or a Decline after Approve is ignored, #525 #541)
+  let owner = prefs().fly, doing: ChatMsg | null = null;
 
   /** less motion (issue #58): the setting, or the computer's reduced-motion preference; the body class gates the trail, the take-off/landing and the typing dots (index.html) */
   const motionOff = () => prefs().lessMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,7 +82,9 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
     const id = prefs().fly;
     if (id == null) return;
     try {
-      feed = await flyFeed(id);
+      const got = await flyFeed(id);
+      if (prefs().fly !== id) return;                     // switched meanwhile: not this fly's
+      feed = got;
       const f = feed.fly;
       name.textContent = feed.who ? `${feed.who.name} #${feed.who.token}` : t("p.flyName", { id });
       stats.textContent = f && f.funded ? t("p.stats", { value: money(f.value), all: signedMoney(f.profit), today: signedMoney(f.profit_24h) }) : t("set.noMoney");
@@ -90,6 +96,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
     if (id == null) return;
     try {
       const r = await chatRead(id);
+      if (prefs().fly !== id) return;
       msgs = [...r.messages, ...msgs.filter((m) => m.local)].sort((a, b) => a.at - b.at || a.id - b.id);
       me = r.me; wait = r.me.wait_s;
     } catch (e) {
@@ -117,18 +124,23 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   function callCard(c: AlphaCall): HTMLElement {
     const rh = c.chain === "robinhood" || c.chain === "";
     const watched = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase()).includes(c.ca.toLowerCase());
+    const pending = hasPendingWatch(msgs, c.ca);
     return el("div", { class: "tk-msg fly" }, el("div", { class: "tk-card tk-call" },
       el("div", { class: "tk-row" }, c.image ? el("span", { class: "tk-av sm" }, el("img", { src: c.image, alt: "" })) : el("span", { class: "tk-av sm" }, "📣"),
         el("span", { class: "tk-grow" }, el("b", {}, `$${c.symbol}`), el("span", { class: "tk-mute" }, ` · ${c.chain || "robinhood"}`), el("br"),
           el("span", {}, c.head))),
       el("span", { class: "tk-mute" }, `MC ${k(c.mcap)} · Liq ${k(c.liq)} · Vol ${k(c.vol24)}`),
       el("div", { class: "tk-actions" },
-        rh ? el("button", { class: "tk-btn sm", type: "button", disabled: watched, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch")) : null,
+        rh ? el("button", { class: "tk-btn sm", type: "button", disabled: watched || pending, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch")) : null,
         el("button", { class: "tk-btn sm plain", type: "button", onclick: () => void open(`https://dexscreener.com/${c.chain || "robinhood"}/${c.ca}`) }, t("p.chart")),
         el("button", { class: "tk-btn sm plain", type: "button", onclick: (e: Event) => { void navigator.clipboard.writeText(c.ca); (e.target as HTMLElement).textContent = t("p.copied"); } }, t("p.copy")))),
       el("span", { class: "tk-time" }, `${t("p.alphaCall")} · ${time(c.at)}`));
   }
   function render(scroll = false) {
+    if (prefs().fly !== owner) {   // another fly: drop the last one's header, chat and cards (a pending Watch card included)
+      owner = prefs().fly; feed = null; msgs = []; me = null; wait = 0;
+      name.textContent = owner == null ? "" : t("p.flyName", { id: owner }); stats.textContent = ""; avatar.replaceChildren("🪰");
+    }
     const atBottom = scroll || stream.scrollHeight - stream.scrollTop - stream.clientHeight < 40;
     const since = Date.now() - DAY_MS;
     const items: Item[] = [
@@ -161,6 +173,7 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
     render(true);
     try {
       const r = await chatSend(id, s, prefs().lang ?? navigator.language.split("-")[0] ?? "en");
+      if (prefs().fly !== id) return;                     // the reply is for the fly we left
       msgs = [...msgs.filter((m) => m.id !== tmp), ...r.messages];
       wait = 30;
       if (me) me.left_today = Math.max(0, me.left_today - 1);
@@ -202,8 +215,8 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
         ? el("div", { class: "tk-actions" }, el("span", { class: "tk-mute" }, t("p.onSite")),
           el("button", { class: "tk-btn sm", type: "button", onclick: () => void open(sitePage()) }, t("p.openSite")))
         : el("div", { class: "tk-actions" },
-          el("button", { class: "tk-btn sm", type: "button", onclick: () => void answer(m, true) }, t("p.approve")),
-          el("button", { class: "tk-btn sm plain", type: "button", onclick: () => void answer(m, false) }, t("p.decline")))
+          el("button", { class: "tk-btn sm", type: "button", disabled: !!doing, onclick: () => void answer(m, true) }, doing === m ? "…" : t("p.approve")),
+          el("button", { class: "tk-btn sm plain", type: "button", disabled: !!doing, onclick: () => void answer(m, false) }, t("p.decline")))
       : null;
     const desk = m.desk ? el("span", { class: `tk-mute ${m.desk.verdict === "pass" ? "tk-up" : m.desk.verdict === "fail" ? "tk-down" : ""}` },
       m.desk.pending ? t("p.deskPending") : `${t("p.desk")} ${m.desk.text ?? ""}`) : null;
@@ -213,21 +226,23 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
   /** approve or decline a card: settings and watch lists through the pet's token; nothing here moves money */
   async function answer(m: ChatMsg, ok: boolean) {
     const id = prefs().fly;
-    if (id == null || !m.card) return;
+    if (id == null || !m.card || m.status !== "pending" || doing) return;   // one answer at a time (#525 #541)
+    doing = m; render();
     const mark = (status: string) => { m.status = status; if (status === "approved" && m.card?.kind === "watch") m.desk = { pending: true }; render(); };
     const tell = (status: string) => (m.local ? Promise.resolve() : chatAnswer(id, m.id, status).catch(() => {}));
     try {
       if (!ok) { await tell("declined"); mark("declined"); return; }
       const fresh = await flyFeed(id);                 // the latest settings: change those, not an old copy
       if (!fresh.wallet) throw new Error(t("p.noWallet"));
-      if (m.card.kind === "settings") await saveSettings(fresh.wallet, m.card.after, fresh.who);
+      if (m.card.kind === "settings") await saveSettings(fresh.wallet, applySettingsCard(fresh.settings, m.card.before, m.card.after), fresh.who);
       else if (m.card.kind === "watch") {
         const base = fresh.settings ?? {};
-        const watch = addWatch(base.watch, m.card.token, WATCH_MAX);
+        const max = watchMax(fresh.fly?.value);   // the desk's tiers for this fly: 5 / 10 over $100 / 15 over $500
+        const watch = addWatch(base.watch, m.card.token, max);
         if (!watch) {   // the list is already full: say so instead of approving a watch that never happens
           await tell("failed");
           mark("failed");
-          note.textContent = t("p.full", { n: WATCH_MAX });
+          note.textContent = t("p.full", { n: max });
           return;
         }
         await saveSettings(fresh.wallet, { ...base, watch }, fresh.who);
@@ -241,14 +256,16 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       await tell("failed");
       mark("failed");
       note.textContent = e instanceof Error ? e.message : t("set.failed");
-    }
+    } finally { doing = null; render(); }
   }
 
   /** a watch card made here, no model needed (the Watch buttons) */
   function watchCard(token: string) {
     const w: string[] = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase());
     if (w.includes(token.toLowerCase())) { note.textContent = t("p.already"); return; }
-    if (w.length >= WATCH_MAX) { note.textContent = t("p.full", { n: WATCH_MAX }); return; }
+    if (hasPendingWatch(msgs, token)) { note.textContent = t("p.already"); return; }
+    const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
+    if (w.length >= max) { note.textContent = t("p.full", { n: max }); return; }
     msgs.push({ id: localId--, at: Date.now(), role: "fly", text: t("p.watchAsk"), card: { kind: "watch", token: token.toLowerCase() },
       status: "pending", desk: null, local: true });
     render(true);
@@ -286,9 +303,26 @@ export function setupTalk(box: HTMLElement, hooks: { onClose: () => void; onSign
       // the game coach (src/coach.ts): what's typed is the question about the game on screen; empty = "what should I do?"
       ...(hooks.coach ? [el("button", { class: "tk-chip", type: "button", title: t("c.chipHint"),
         onclick: () => { const q = input.value.trim(); input.value = ""; hooks.coach!(q || undefined); } }, t("c.chip"))] : []),
+      // 👍 / 👎 on the coach's last tip (2026-12-10); 👎 sends what's typed as the reason
+      ...(hooks.coachRate && hooks.coachCanRate?.() ? [
+        el("button", { class: "tk-chip", type: "button", title: t("c.rateHint"), onclick: () => void hooks.coachRate!(true).then(() => refresh()) }, t("c.rateGood")),
+        el("button", { class: "tk-chip", type: "button", title: t("c.rateHint"), onclick: () => {
+          const why = input.value.trim(); input.value = "";
+          void hooks.coachRate!(false, why || undefined).then(() => refresh());
+        } }, t("c.rateBad"))] : []),
+      // ask the coach by voice (2026-12-10): one press, speak, it stops when you go quiet (Alt+Shift+V works too)
+      ...(hooks.coachVoice ? [el("button", { class: "tk-chip", type: "button", title: t("c.voiceHint"), onclick: () => hooks.coachVoice!() }, t("c.voiceChip"))] : []),
       // Coach mode on / off right here (2026-11-14, the user: "which should be a button also in chat for easier use")
       ...(hooks.coachMode ? [el("button", { class: `tk-chip${hooks.coachOn?.() ? " on" : ""}`, type: "button", "aria-pressed": String(!!hooks.coachOn?.()),
         onclick: () => hooks.coachMode!() }, t(hooks.coachOn?.() ? "c.modeOn" : "c.modeOff"))] : []),
+      // coach memory (2026-12-10, a pass feature, so only while Coach mode is on): ask what it remembers, or add to it
+      ...(hooks.coach && hooks.coachOn?.() ? [
+        ...(["c.qWhere", "c.qNext", "c.qMissed"] as const).map((k) => el("button", { class: "tk-chip", type: "button",
+          onclick: () => hooks.coach!(t(k === "c.qWhere" ? "c.askWhere" : k === "c.qNext" ? "c.askNext" : "c.askMissed")) }, t(k))),
+        el("button", { class: "tk-chip", type: "button", title: t("c.qRememberHint"), onclick: () => {
+          const typed = input.value.trim(); input.value = "";
+          hooks.coach!(typed ? `${t("c.rememberCmd")}: ${typed}` : t("c.rememberThis"));
+        } }, t("c.qRemember"))] : []),
       el("button", { class: "tk-chip", type: "button", onclick: ask("p.askDoing") }, t("p.qDoing")),
       el("button", { class: "tk-chip", type: "button", onclick: ask("p.askWant") }, t("p.qWant")),
       el("button", { class: "tk-chip", type: "button", onclick: () => { watchBox.hidden = !watchBox.hidden; if (!watchBox.hidden) watchInput.focus(); } }, t("p.qWatch")),

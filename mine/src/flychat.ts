@@ -29,7 +29,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pg } from "./pg.ts";
-import { burnedBy } from "./burns.ts";
+import { burnedBy, claimBurn } from "./burns.ts";
 
 export const MAX_LEN = 300;
 export const GAP_MS = 30_000;
@@ -67,13 +67,31 @@ export const PICKS_PRESETS: Record<string, Record<string, number | string>> = {
   grid: { mode: "grid", grid_levels: 10, grid_step_pct: 3, stop_pct: 15 },
   tight_grid: { mode: "grid", grid_levels: 20, grid_step_pct: 2, stop_pct: 10 } };
 const MAKER_CHAINS = ["robinhood", "bsc", "solana"];
+/** the most one NFT buy or bid may spend (vaults.ts NFT_BUY_MAX_USD, flytrade/vaults/vmint.py BUY_MAX_USD) */
+const NFT_BUY_MAX_USD = 250;
 const MAKERS_MAX = 3;
 
 export type Card =
   | { kind: "settings"; summary: string; before: any; after: any }
   | { kind: "withdraw"; pct: number; chain: string }
   | { kind: "move"; usd: number; chain: string; to_chain: string }
-  | { kind: "watch"; token: string };
+  | { kind: "watch"; token: string }
+  | { kind: "nft_sell"; slug: string; token_id: string; name: string }
+  | { kind: "nft_buy"; slug: string; token_id: string; max_usd: number }
+  | { kind: "nft_bid"; slug: string; usd: number; hours: number }
+  | ProofCard;
+
+/**
+ * A fly's signed day and its proofs (2026-12-08, the user: "add functionality in the fly chat to ask for these and it
+ * can return them"): read-only, so no approval. A snapshot of the day view (validators.ts dayView) when asked; the
+ * links on it read the live state.
+ */
+export type ProofCard = { kind: "proof"; fly: number; day: string; trades: number; root: string;
+  validation: string; verdicts: number; said_valid: number;
+  anchor: { tx: string } | null;
+  validated: { in_day: boolean; root: string | null; tx: string | null };
+  bitcoin: { logs: number | null; validated: number | null };
+  links: { day: string; report: string; ots: string | null } };
 
 /** One model call: the reply text, at most one tool call, what it cost. */
 export type Llm = (messages: { role: string; content: string }[], tools: any[]) =>
@@ -86,7 +104,7 @@ export const TOOLS = [
     parameters: { type: "object", properties: {
       summary: { type: "string", description: "one short line saying what changes, in the owner's language" },
       starter: { type: "string", description: "optional ready-made setup id to start from" },
-      changes: { type: "object", description: "the keys that change, same shape as the settings" },
+      changes: { type: "object", description: "the keys that change, same shape as the settings. NFT mints (off unless the owner turns them on): mint = { on, team (mint fly.ai's picks), max_usd (per drop), per_drop (pieces, 1-5), take_x (sell at this multiple of the cost), hold_h (after this many hours sell at no loss), watch: [OpenSea collection slugs or links, at most 10] }; free mints are included" },
     }, required: ["summary"] } } },
   { type: "function", function: {
     name: "withdraw",
@@ -105,6 +123,26 @@ export const TOOLS = [
     description: "Propose adding a token (0x address) to the tokens this fly always watches and trades (its picks): on Robinhood Chain, Base, BNB Chain or Arbitrum. Up to 5 (10 once the wallet is over $100, 15 over $500). It is also sent to the Fly Desk for its rug checks. Watched tokens skip the fly's rug filters, so say so.",
     parameters: { type: "object", properties: { address: { type: "string" },
       chain: { type: "string", enum: CHAINS, description: "the token's chain, robinhood unless said" } }, required: ["address"] } } },
+  { type: "function", function: {
+    name: "sell_nft",
+    description: "Propose selling one of the NFTs the fly minted (its NFT mints, settings key mint) into the best offer OpenSea has for it now, whatever that pays. The owner approves it. slug is the OpenSea collection, token_id the item (from the wallet's NFT list).",
+    parameters: { type: "object", properties: { slug: { type: "string" }, token_id: { type: "string" } }, required: ["slug"] } } },
+  { type: "function", function: {
+    name: "buy_nft",
+    description: "Propose buying an NFT that is listed for sale on OpenSea (any collection on Robinhood Chain, Base, Arbitrum, Ethereum or BNB Chain), paid from the wallet's cash. It buys the cheapest listing of the collection (or the given token_id) if it costs at most max_usd. The owner approves it. It then holds it like its minted NFTs and sells it into a good offer (its mint settings take_x / hold_h).",
+    parameters: { type: "object", properties: { slug: { type: "string", description: "the OpenSea collection slug (from its opensea.io/collection/... link)" },
+      token_id: { type: "string", description: "optional: one item" }, max_usd: { type: "number", description: "the most to pay, in dollars" } },
+      required: ["slug", "max_usd"] } } },
+  { type: "function", function: {
+    name: "bid_nft",
+    description: "Propose placing a collection offer (a bid) on OpenSea for any one NFT of a collection, in dollars, live for some hours (1-72, 24 unless said). The wallet's cash is turned into the chain's WETH for it; if no seller takes it by then, it comes back as cash. The owner approves it.",
+    parameters: { type: "object", properties: { slug: { type: "string" }, usd: { type: "number" }, hours: { type: "number" } },
+      required: ["slug", "usd"] } } },
+  { type: "function", function: {
+    name: "show_proof",
+    description: "Show the fly's post-quantum signed trade log for one finished UTC day, with its proofs: the ML-DSA-65 signed day, the validators' verdict, the Merkle proof, the anchor on Robinhood Chain, the Bitcoin timestamp and the ERC-8547 report, plus a link to check it in the browser. Read-only, nothing to approve. Use it when the owner asks for its log, signature, proof, receipts or evidence.",
+    parameters: { type: "object", properties: {
+      day: { type: "string", description: "YYYY-MM-DD (UTC); leave out for the last finished day" } } } } },
 ];
 
 const FLY_WHO = "You are a Trader Fly: a fly whose real brain (a fruit-fly connectome) trades the owner's wallet on Robinhood Chain (also Base, BNB, Arbitrum and sports bets).";
@@ -120,6 +158,7 @@ fly body - wings, compound eyes, six sticky legs, proboscis, halteres, ~140,000 
 reply with it). At most 60 words. One or two jokes a reply, never more;
 the numbers, the risks and what a proposal does stay exact and clear. When you call a tool, still write one short in-character line about it, spoken to the owner: never narrate your own thinking ("The owner wants...", "I should...") or name the tools. Answer in the owner's language ({lang}).
 You can explain what you did and why from the data below, and you can PROPOSE one action with a tool: settings change, withdrawal, move between chains, or a token to watch.
+You can also SHOW your signed trade log for a finished UTC day with its proofs (show_proof): read-only, nothing to approve. Each day you sign your trades with a post-quantum key (ML-DSA-65); validators check the log, and its root goes on Robinhood Chain and into Bitcoin.
 You never act yourself: the owner approves or declines every proposal on the page. Never promise profits. If unsure, ask a short question instead of proposing.
 Settings shape: trading (bool, false = no trading), chains [robinhood, base, bsc, arbitrum], markets {memes, majors, stocks, polymarket} (bools), risk 1..5 (size of trades), max_positions 1..20,
 filters {min_liquidity, max_tax_pct, min_mcap, max_mcap, min_age_hours, max_age_hours, goplus_clean}, exits {stop_pct, take_profit_pct, trail_pct, max_hold_hours} (null = off),
@@ -219,9 +258,28 @@ export function mergeSettings(base: any, changes: any): any {
   if (ch.elysium && typeof ch.elysium === "object" && typeof ch.elysium.on === "boolean") out.elysium = ch.elysium.on ? { on: true } : { on: false, off: true };
   // Zero (2026-11-10, flytrade/ZERO-PLAN.md): the same set-up before its 11-30 launch; opt-in only, no style default
   if (ch.zero && typeof ch.zero === "object" && typeof ch.zero.on === "boolean") out.zero = { on: ch.zero.on };
+  // NFT mints (flytrade/vaults/vmint.py, MINT-PLAN.md, 2026-12-14): on, team (fly.ai's picks), the limits and the
+  // owner's own OpenSea collections (slugs or links, at most 10)
+  if (ch.mint && typeof ch.mint === "object" && !Array.isArray(ch.mint)) {
+    const mt = { on: false, team: true, max_usd: 10, per_drop: 1, take_x: 2, hold_h: 48, watch: [] as string[], ...(out.mint ?? {}) };
+    if (typeof ch.mint.on === "boolean") mt.on = ch.mint.on;
+    if (typeof ch.mint.team === "boolean") mt.team = ch.mint.team;
+    for (const [k, lo, hi] of [["max_usd", 1, 200], ["per_drop", 1, 5], ["take_x", 1.05, 20], ["hold_h", 1, 720]] as const) {
+      const v = num(ch.mint[k], lo, hi);
+      if (v !== undefined) (mt as any)[k] = k === "per_drop" ? Math.round(v) : v;
+    }
+    if (Array.isArray(ch.mint.watch)) {
+      const slugs = ch.mint.watch.map((x: any) => {
+        const t = String(x ?? "").trim(), m = /opensea\.io\/(?:[a-z-]+\/)?collection\/([A-Za-z0-9_-]+)/i.exec(t);
+        return (m ? m[1]! : t).toLowerCase();
+      }).filter((x: string) => /^[a-z0-9_-]{1,120}$/.test(x));
+      mt.watch = [...new Set(slugs)].slice(0, 10) as string[];
+    }
+    out.mint = mt;
+  }
   // an edited style stays shown as the style it came from ("from", 2026-11-16: the site lost the owner's highlight);
   // pausing / resuming is not a style edit
-  if (Object.keys(ch).some((k) => !["elysium", "zero", "trading", "picks", "makers"].includes(k))) {   // (not a style)
+  if (Object.keys(ch).some((k) => !["elysium", "zero", "trading", "picks", "makers", "mint"].includes(k))) {   // (not a style)
     if (out.starter && out.starter !== "custom") out.from = out.starter;
     out.starter = "custom";
   }
@@ -240,6 +298,41 @@ export function shortcut(text: string, settings: any): { text: string; card: Car
              card: { kind: "settings", summary: "Resume trading", before: settings, after: { ...settings, trading: true } } };
   }
   return null;
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * "proof", "show proof", "my proof", "proof 2026-12-06", "proof yesterday": the proof card with no model call. Returns
+ * the day asked for ("" = the last finished one), or null when the text isn't such a request.
+ */
+export function proofAsk(text: string): string | null {
+  const m = /^(?:show\s+(?:me\s+)?)?(?:my\s+|your\s+)?(?:proof|proofs|signed log|evidence)(?:\s+(?:for|of|on))?(?:\s+(\d{4}-\d{2}-\d{2}|yesterday))?$/
+    .exec(text.trim().toLowerCase().replace(/[.!?]+$/, ""));
+  return m ? (m[1] && m[1] !== "yesterday" ? m[1] : "") : null;
+}
+
+/** The days to try for a proof: the one asked for, or the last two finished UTC days (yesterday may not be signed yet). */
+export function proofDays(asked: string, nowMs: number): string[] | string {
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  if (!asked) return [day(nowMs - 86_400_000), day(nowMs - 2 * 86_400_000)];
+  if (!DATE.test(asked) || day(Date.parse(`${asked}T00:00:00Z`)) !== asked) return "that isn't a date (YYYY-MM-DD)";
+  if (asked >= day(nowMs)) return "a day's log is signed once the UTC day is over";
+  if (asked < "2026-11-01") return "signed logs start in November 2026";
+  return [asked];
+}
+
+/** A day view (validators.ts dayView) as a proof card. */
+export function proofCard(fly: number, v: any): ProofCard {
+  const btc = (b: any) => (b?.status === "bitcoin" && Number.isSafeInteger(b.height) ? b.height : null);
+  return {
+    kind: "proof", fly, day: String(v.day), trades: Array.isArray(v.trades) ? v.trades.length : 0, root: String(v.root ?? ""),
+    validation: String(v.validation?.status ?? "open"), verdicts: Number(v.validation?.verdicts ?? 0), said_valid: Number(v.validation?.said_valid ?? 0),
+    anchor: v.anchor?.tx ? { tx: String(v.anchor.tx) } : null,
+    validated: { in_day: !!v.validated?.in_day, root: v.validated?.root ?? null, tx: v.validated?.anchor?.tx ?? null },
+    bitcoin: { logs: btc(v.bitcoin), validated: btc(v.validated?.bitcoin) },
+    links: { day: `/api/validate/fly/${fly}/days/${v.day}`, report: String(v.report ?? `/api/validate/fly/${fly}/days/${v.day}/report`),
+      ots: v.bitcoin?.ots ?? null },
+  };
 }
 
 /** A tool call as a card for this wallet, or a reason it can't be one. */
@@ -282,7 +375,36 @@ export function cardOf(tool: { name: string; args: any }, settings: any, starter
     if (w.length >= WATCH_MAX) return `it watches ${WATCH_MAX} tokens already: remove one first`;
     return { kind: "watch", token: t };
   }
+  if (tool.name === "sell_nft") {
+    const slug = String(a.slug ?? "").trim().toLowerCase(), tid = String(a.token_id ?? "").trim();
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) return "name the NFT's OpenSea collection";
+    if (tid && !/^\d{1,80}$/.test(tid)) return "token_id is a number";
+    return { kind: "nft_sell", slug, token_id: tid, name: String(a.name ?? slug).slice(0, 80) };
+  }
+  if (tool.name === "buy_nft" || tool.name === "bid_nft") {
+    if (partner) return "NFT buys and bids are for Trader Fly wallets";
+    const slug = nftSlug(a.slug);
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) return "name the NFT's OpenSea collection";
+    if (tool.name === "buy_nft") {
+      const tid = String(a.token_id ?? "").trim(), max = Math.round(Number(a.max_usd) * 100) / 100;
+      if (tid && !/^\d{1,80}$/.test(tid)) return "token_id is a number";
+      if (!(max > 0 && max <= NFT_BUY_MAX_USD)) return `say the most to pay, up to $${NFT_BUY_MAX_USD}`;
+      return { kind: "nft_buy", slug, token_id: tid, max_usd: max };
+    }
+    const usd = Math.round(Number(a.usd) * 100) / 100, hours = Math.round(Number(a.hours ?? 24));
+    if (!(usd > 0 && usd <= NFT_BUY_MAX_USD)) return `a bid is up to $${NFT_BUY_MAX_USD}`;
+    if (!(hours >= 1 && hours <= 72)) return "a bid lasts 1 to 72 hours";
+    return { kind: "nft_bid", slug, usd, hours };
+  }
   return `unknown tool ${tool.name}`;
+}
+
+/** An OpenSea collection slug from a slug or a link (opensea.io/collection/<slug>...). */
+export function nftSlug(x: unknown): string {
+  const t = String(x ?? "").trim().toLowerCase();
+  const i = t.indexOf("/collection/");
+  const rest = i >= 0 ? t.slice(i + "/collection/".length) : t;
+  return rest.split(/[/?#]/)[0];
 }
 
 /** What the model is told about the wallet: compact, numbers rounded. */
@@ -297,6 +419,9 @@ export function context(view: any, log: any): string {
       .map((w: any) => `${w.symbol} $${r2(w.value)}${typeof w.pnl_pct === "number" ? ` (${r2(w.pnl_pct)}%)` : ""}`);
     if (held.length) lines.push(`Holds: ${held.join(", ")}`);
     if (s.earn) lines.push(`Earn: ${s.earn.mode}, lent $${r2(s.earn.value)}, earned $${r2(s.earn.earned)}`);
+    // its NFTs from mints (vmint.py): what each cost and the best offer now; a sale is the sell_nft tool
+    const nfts = (s.nfts ?? []).slice(0, 12).map((n: any) => `${n.name ?? n.slug} (${n.slug}${n.token_id ? ` #${n.token_id}` : ""}, ${n.chain}): cost $${r2(n.cost_usd)}${n.pending ? ", minting" : `, best offer $${r2(n.offer_usd ?? 0)}`}`);
+    if (nfts.length) lines.push(`NFTs: ${nfts.join("; ")}`);
     if (s.fitted?.length) lines.push(`Parts off for now (wallet too small for them): ${s.fitted.join(", ")}`);
   } else {
     lines.push("Wallet: no money in it yet.");
@@ -362,6 +487,8 @@ export function createFlyChat(d: {
     mine: (wallet: string) => Promise<{ chat: number; funded: boolean }[]>;
   };
   llm: Llm | null;
+  /** a fly's signed day with its proofs (validators.ts dayView), or null when it has none */
+  proof?: (fly: number, day: string) => Promise<any | null>;
   holdFlyai?: number;
   dailyUsd?: number;
   now?: () => number;
@@ -412,7 +539,7 @@ export function createFlyChat(d: {
     const since = new Date(now() - 86_400_000).toISOString();
     const [last, today, spent, credits, wei] = await Promise.all([
       db.one<{ at: Date }>("select at from mine.fly_chat where wallet = ? and role = 'user' order by id desc limit 1", me),
-      db.one<{ n: number }>("select count(*)::int as n from mine.fly_chat where wallet = ? and role = 'user' and at > ?", me, since),
+      db.one<{ n: number }>("select count(*)::int as n from mine.fly_chat where wallet = ? and role = 'user' and not paid and at > ?", me, since),
       db.one<{ usd: number }>("select coalesce(sum(cost_usd), 0)::float8 as usd from mine.fly_chat where at > ?", since),
       db.one<{ n: number }>("select left_n as n from mine.chat_credits where wallet = ?", me).catch(() => undefined),
       holdingOf(me),
@@ -447,6 +574,7 @@ export function createFlyChat(d: {
       const n = await q.run("insert into mine.chat_packs (tx, wallet, flyai, messages) values (?, ?, ?, ?) on conflict (tx) do nothing",
         tx, me, (wei / E18).toString(), messages);
       if (!n) return 0;
+      if (!(await claimBurn(q, tx, "pack"))) throw new HttpError(409, "that burn was used already");   // one burn pays once, anywhere (#306)
       await q.run(`insert into mine.chat_credits (wallet, left_n) values (?, ?) on conflict (wallet) do update
         set left_n = mine.chat_credits.left_n + excluded.left_n, updated_at = now()`, me, messages);
       return messages;
@@ -455,12 +583,16 @@ export function createFlyChat(d: {
     return { credited, credits: left?.n ?? 0 };
   }
 
-  const out = (r: Row, checks: Map<string, any>) => ({
+  // Fly Pet 0.8 and older draw every card as a money card: it gets a proof as a line pointing at the site instead
+  const isPet = (req: IncomingMessage) => !!req.headers["x-flyai-pet"] && !req.headers["x-flyai-session"];
+  const out = (r: Row, checks: Map<string, any>, pet = false) => (pet && r.card?.kind === "proof" ? {
+    id: Number(r.id), at: new Date(r.at).getTime(), role: r.role, card: null, status: r.status, desk: null,
+    text: `${r.text} (see it on the site: https://www.flyaiworld.com/quantum?fly=${r.card.fly}&day=${r.card.day}#check)` } : {
     id: Number(r.id), at: new Date(r.at).getTime(), role: r.role, text: r.text, card: r.card ?? null, status: r.status,
     desk: r.desk_msg ? checks.get(String(r.desk_msg)) ?? { pending: true } : null,
   });
 
-  async function history(fly: number, me: string) {
+  async function history(fly: number, me: string, pet = false) {
     const rows = (await pg.all<Row>(`select * from mine.fly_chat where fly_id = ? and wallet = ? order by id desc limit ${PAGE}`, fly, me)).reverse();
     const ids = rows.map((r) => r.desk_msg).filter((x): x is string => x !== null);
     const checks = new Map<string, any>();
@@ -470,7 +602,7 @@ export function createFlyChat(d: {
         checks.set(String(c.reply_to), { verdict: c.verdict, text: c.text, symbol: c.meta?.symbol ?? null });
       }
     }
-    return rows.map((r) => out(r, checks));
+    return rows.map((r) => out(r, checks, pet));
   }
 
   /**
@@ -526,7 +658,20 @@ export function createFlyChat(d: {
   async function read(req: IncomingMessage, fly: number) {
     const me = (await d.sessionWallet(req)).toLowerCase();
     const { view, why } = await access(fly, me);
-    return { messages: await history(fly, me), who: view.who ?? null, me: { can_chat: !why, why, ...(await usage(fly, me)), max_len: MAX_LEN, gap_s: GAP_MS / 1000, per_day: PER_DAY } };
+    return { messages: await history(fly, me, isPet(req)), who: view.who ?? null, me: { can_chat: !why, why, ...(await usage(fly, me)), max_len: MAX_LEN, gap_s: GAP_MS / 1000, per_day: PER_DAY } };
+  }
+
+  /** The proof card for a day ("" = the last finished one), or why there is none. */
+  async function proofFor(fly: number, view: any, asked: string): Promise<ProofCard | string> {
+    if (view?.who) return "partner NFTs don't sign trade logs: only Trader Flies do";
+    if (!d.proof) return "proofs aren't switched on here";
+    const days = proofDays(asked, now());
+    if (typeof days === "string") return days;
+    for (const day of days) {
+      const v = await d.proof(fly, day).catch(() => null);
+      if (v && v.day === day) return proofCard(fly, v);
+    }
+    return asked ? `I have no signed log for ${asked} (no trades that day, or it isn't signed yet)` : "I have no signed log for the last two days";
   }
 
   async function talk(req: IncomingMessage, fly: number, body: any) {
@@ -542,18 +687,24 @@ export function createFlyChat(d: {
       const u = await usage(fly, me, q);
       if (u.wait_s > 0) throw new HttpError(429, `wait ${u.wait_s}s`);
       if (u.left_today <= 0) throw new HttpError(429, `today's ${u.free_per_day} free messages are used: buy a pack to keep chatting`);
+      let paid = false;
       if (u.free_left <= 0) {                          // past the free ones: one message off the packs
         const n = await q.run("update mine.chat_credits set left_n = left_n - 1, updated_at = now() where wallet = ? and left_n > 0", me);
         if (!n) throw new HttpError(429, "buy a pack to keep chatting");
+        paid = true;
       }
-      return q.one<Row>("insert into mine.fly_chat (at, fly_id, wallet, role, text) values (?, ?, ?, 'user', ?) returning *",
-        new Date(now()).toISOString(), fly, me, text);
+      return q.one<Row>("insert into mine.fly_chat (at, fly_id, wallet, role, text, paid) values (?, ?, ?, 'user', ?, ?) returning *",
+        new Date(now()).toISOString(), fly, me, text, paid);
     }, `flychat:${me}`);
     const settings = view.settings ?? (await d.starters()).find((s) => s?.id === "let_it_fly")?.settings ?? null;
     let reply: string, card: Card | null = null, cost = 0;
-    const quick = shortcut(text, settings);
+    const quick = shortcut(text, settings), proofDay = quick ? null : proofAsk(text);
     if (quick) {
       reply = quick.text; card = quick.card;
+    } else if (proofDay !== null) {                    // "proof", "proof 2026-12-06": no model needed
+      const p = await proofFor(fly, view, proofDay);
+      if (typeof p === "string") reply = `Bzz - ${p}.`;
+      else { card = p; reply = `My signed day ${p.day}, with every proof - check it yourself, no need to trust my wings.`; }
     } else if ((await usage(fly, me)).resting) {
       reply = "I'm resting for today - the chat's daily budget is used up. The quick buttons still work, and I'm back tomorrow.";
     } else {
@@ -571,12 +722,17 @@ export function createFlyChat(d: {
         ], TOOLS);
         cost = r.cost;
         reply = r.text;
-        if (r.tool) {
+        if (r.tool?.name === "show_proof") {
+          const p = await proofFor(fly, view, String(r.tool.args?.day ?? "").trim());
+          if (typeof p === "string") reply = `${reply ? `${reply} ` : ""}(${p}.)`;
+          else card = p;
+        } else if (r.tool) {
           const c = cardOf(r.tool, settings, starters, !!view.who);
           if (typeof c === "string") reply = reply || `I can't do that: ${c}.`;
           else card = c;
         }
-        if (!reply) reply = card?.kind === "settings" ? card.summary : card ? "Here's what I'd do - approve it below."
+        if (!reply) reply = card?.kind === "settings" ? card.summary : card?.kind === "proof" ? `My signed day ${card.day}, with its proofs.`
+          : card ? "Here's what I'd do - approve it below."
           : "Bzz, I lost my words there - ask me again?";   // no text and no card: never point at a card that isn't there
       } catch (e) {
         console.error("fly chat: model", e instanceof Error ? e.message : e);
@@ -585,8 +741,8 @@ export function createFlyChat(d: {
     }
     const row = await pg.one<Row>(`insert into mine.fly_chat (at, fly_id, wallet, role, text, card, status, cost_usd)
       values (?, ?, ?, 'fly', ?, ?::text::jsonb, ?, ?) returning *`, new Date(now()).toISOString(), fly, me, reply.slice(0, 2000),
-      card ? JSON.stringify(card) : null, card ? "pending" : null, cost);
-    return { messages: [out(mine!, new Map()), out(row!, new Map())] };
+      card ? JSON.stringify(card) : null, card && card.kind !== "proof" ? "pending" : null, cost);   // a proof needs no answer
+    return { messages: [out(mine!, new Map()), out(row!, new Map(), isPet(req))] };
   }
 
   /** The owner's answer to a card; the page has already called the endpoint that does it (or failed to). */

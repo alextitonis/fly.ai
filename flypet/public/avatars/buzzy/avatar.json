@@ -1,0 +1,40 @@
+{
+  "name": "Buzzy",
+  "moods": {
+    "idle": "idle.gif",
+    "walk": "walk.gif",
+    "held": "held.gif",
+    "fall": "fall.gif",
+    "happy": "happy.gif",
+    "moon": "moon.gif",
+    "sad": "sad.gif",
+    "rugged": "rugged.gif",
+    "buy": "buy.gif",
+    "sell": "sell.gif",
+    "sleep": "sleep.gif",
+    "eat": "eat.gif",
+    "wave": "wave.gif"
+  },
+  "anchors": {
+    "head": [
+      80,
+      20
+    ],
+    "wingL": [
+      16,
+      70
+    ],
+    "wingR": [
+      144,
+      70
+    ],
+    "hand": [
+      42,
+      122
+    ],
+    "feet": [
+      80,
+      154
+    ]
+  }
+}

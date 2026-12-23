@@ -27,7 +27,7 @@
   function flyaiUsd() {
     if (price && Date.now() - price.at < 120_000) return price.value;
     const value = fetch("https://api.dexscreener.com/latest/dex/tokens/" + FLYAI).then((r) => r.json()).then((j) => {
-      const best = (j.pairs || []).sort((a, b) => ((b.liquidity || {}).usd || 0) - ((a.liquidity || {}).usd || 0))[0];
+      const best = (j.pairs || []).filter((p) => p.chainId === "robinhood" && p.baseToken && String(p.baseToken.address || "").toLowerCase() === FLYAI.toLowerCase()).sort((a, b) => ((b.liquidity || {}).usd || 0) - ((a.liquidity || {}).usd || 0))[0];
       const p = best ? Number(best.priceUsd) : NaN;
       return isFinite(p) && p > 0 ? p : null;
     }).catch(() => null);

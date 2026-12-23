@@ -116,7 +116,8 @@
     "activating": "Aktif ediliyor",
     "deactivating": "Durduruluyor",
     "step1": "Adım 1/2: ödemeyi cüzdanında onayla.",
-    "walletBug": "Cüzdan uygulaman kendi içinde bir hata verdi. Önce işlem geçmişine bak: hiçbir şey gitmediyse başka bir cüzdan uygulamasıyla tekrar dene."
+    "walletBug": "Cüzdan uygulaman kendi içinde bir hata verdi. Önce işlem geçmişine bak: hiçbir şey gitmediyse başka bir cüzdan uygulamasıyla tekrar dene.",
+    "readOnlyRpc": "Cüzdanının bu zincir için kullandığı ağ düğümü yalnızca okuyabiliyor, işlem gönderemiyor. Hiçbir şey gitmedi. Cüzdan ayarlarında Robinhood Chain RPC adresini https://rpc.mainnet.chain.robinhood.com olarak değiştirip tekrar dene."
   },
   "mint": {
     "head": "1.000 trader sinekten oluşan, tükenmiş bir genesis koleksiyonu. Her biri gerçek bir sinek konnektomuyla çalışır, kendi cüzdanından işlem yapar, savaşır ve çiftleşir. Pazardan bir tane al.",
@@ -1327,6 +1328,7 @@
     "trades": "İşlemler",
     "winRate": "Kapanan işlemlerin %{pct}'i kazandı",
     "noClosed": "henüz kapanan işlem yok",
+    "poolTrades": "{n} tanesi Fly Pool'dan",
     "waitingLine": "{name}: sinyalini bekliyor, {days} gündür yok. {usd} hazır.",
     "movedLine": "{name} {days} gündür işlem bulamadı, bu yüzden parası cüzdanın geri kalanına geçti. Geri almak için stili yeniden seç.",
     "pace": {
@@ -1846,11 +1848,21 @@
         "down": "{symbol} haberleri: düşüş"
       },
       "close": "Kapat",
-      "closeAsk": "{{symbol}} {{side}} pozisyonu şimdi piyasa fiyatından kapatılsın mı?",
+      "closeAsk": "{symbol} {side} pozisyonu şimdi piyasa fiyatından kapatılsın mı?",
       "closed": "Kapatıldı. Para, sineğin bir sonraki işlemi için Perps'te kalır."
     },
     "agent": "AI ajanı #{id}",
     "agentHint": "Bu sineğin zincir üstü AI ajan kimliği: Robinhood Chain'deki ERC-8004 ajan kaydına kendi cüzdanından kaydoldu.",
+    "nftAgent": "Ajan NFT #{id}",
+    "nftHint": "Bu NFT bir ajan NFT olarak bağlı (ERC-8217): zincir üstü ajanı onu kim tutuyorsa onundur ve agentnfts.io'da listelenir.",
+    "nftWake": "Ajan NFT olarak uyandır",
+    "nftWakeHint": "Bu NFT'yi kendi zincirindeki ERC-8217 adaptörüyle ajan NFT olarak bağlar, böylece agentnfts.io'da listelenir. Cüzdanından tek işlem; NFT'yi satarsan ajan da onunla gider.",
+    "nftDone": "Uyandırıldı. Yaklaşık 15 dakika içinde agentnfts.io'da görünür.",
+    "starHint": "Bu ajan NFT'ye cüzdanından yıldız ver (küçük bir işlem). agentnfts.io yıldızları koleksiyon başına sayar. Geri almak için tekrar tıkla.",
+    "starOwnHint": "Kendi NFT'ndeki yıldızlar başka cüzdanlardan gelir: kimin verdiğini görmek için Adapterscan'de aç.",
+    "starDone": "Yıldız verildi ★ Birkaç dakika içinde Adapterscan ve agentnfts.io'da görünür.",
+    "unstarDone": "Yıldız geri alındı.",
+    "nftNotHolder": "Bu NFT'yi yalnızca şu anda onu tutan cüzdan uyandırabilir. Listelenmiş, stake edilmiş ya da başka bir cüzdandaysa oradan uyandır.",
     "withdrawAck": "Anladım: {date} tarihinden önce yapacağım her çekim, 1 $ kâr bile olsa, kilitli {usd} bonusumu geri gönderir.",
     "elysium": {
       "titleSoon": "Elysium (9 Kasım'da açılıyor)",
@@ -1931,10 +1943,49 @@
       "auto": "Otomatik (25$ altı)",
       "on": "Havuzda",
       "off": "Havuz dışında",
-      "line": "Fly Pool'da: %{{pct}} payın, değeri {{usd}}. Aşağıdaki varlıklar ve işlemler senin payın.",
-      "home": "{{usd}} geri dönüyor"
+      "line": "Fly Pool'da: %{pct} payın, değeri {usd}. Aşağıdaki varlıklar ve işlemler senin payın.",
+      "home": "{usd} geri dönüyor"
     },
-    "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}"
+    "split": "Alım satım {trading} · $FLYAI fiyatı {flyai}",
+    "quantum": {
+      "badge": "Kuantum imzalı",
+      "hint": "Bu sinek işlem kaydını her gün kuantum sonrası bir anahtarla imzalar (ML-DSA, NIST FIPS 204). Kendin kontrol etmek için tıkla.",
+      "lede": "{day} kaydı ({trades} işlem) tarayıcında kontrol ediliyor:",
+      "sig": "Sineğin kendi ML-DSA-65 anahtarıyla imzalandı",
+      "lines": "Her işlem satırı imzalananla eşleşiyor",
+      "tree": "O günün tüm sineklerinin ağacında yer alıyor",
+      "chain": "O günün kökü zincirde (FlyLogRoots)",
+      "tx": "Sabitleme işlemini gör",
+      "scope": "Bu, kaydın gerçek olduğunu ve o günden beri değişmediğini kanıtlar. Sineğin cüzdanı normal bir ECDSA cüzdanıdır."
+    },
+    "fromVault": "Quantum Vault'unda token mı var?",
+    "fromVaultCta": "Kasadan bu sineğe gönder",
+    "withdrawGasSmall": "Bu sineğin bakiyesi {usd} altında, bu yüzden çekim için gas ücretini ev ödemez. Önce sineğin cüzdanına {amount} {sym} gönderin, yoksa çekim gas gelene kadar bekler.",
+    "mint": {
+      "title": "NFT mintleri",
+      "text": "Sinek, OpenSea'deki yeni NFT droplarını (Robinhood Chain, Ethereum, Base, Arbitrum) herkese açık mint başladığında mintler, ücretsiz mintler dahil; kendi USDG'siyle öder ve kârla en iyi teklife satar.",
+      "on": "NFT mintle ve sat",
+      "team": "fly.ai'nin seçimlerini mintle (mint radarının ve araştırmamızın iyi bulduğu droplar)",
+      "max_usd": "Drop başına en fazla ($)",
+      "per_drop": "Drop başına adet",
+      "take_x": "Satış (mint maliyetinin x katı)",
+      "hold_h": "Bu kadar saat sonra zararsız sat",
+      "watchText": "Takip edilecek kendi koleksiyonların (OpenSea bağlantıları veya adları, en fazla 10): herkese açık mint açılınca sinek mintler.",
+      "add": "Ekle",
+      "risk": "Yeni koleksiyonların çoğu ilk saatlerden sonra değer kaybeder ve teklifi olmayan bir NFT satılamaz. Yalnızca herkese açık aşamaları mintler (allowlist yok); en popüler dropları önce en hızlı botlar alır.",
+      "inventory": "NFT'ler",
+      "collection": "koleksiyon",
+      "minting": "mintleniyor…",
+      "row": "maliyet {cost} · en iyi teklif {offer}",
+      "sell": "Sat",
+      "sellAsked": "{name} en iyi teklife satılıyor: sineğin bir sonraki turunda gerçekleşir.",
+      "picks": "fly.ai seçimleri",
+      "free": "ücretsiz",
+      "opensIn": "{t} sonra açılıyor",
+      "liveFor": "şimdi mintleniyor · {t} kaldı",
+      "live": "şimdi mintleniyor",
+      "bidRow": "Teklif {usd} · {h} saat sonra biter"
+    }
   },
   "profile": {
     "title": "Profilin",
@@ -2093,7 +2144,7 @@
     "hint": "İşlemlerini 🔔 ve bildirim olarak al",
     "unfollowHint": "Takibi bırak",
     "copy": "Bu sineği kopyala",
-    "copyHint": "Kendi sineğin bu sineğin işlemlerini kopyalar (Track)"
+    "copyHint": "Sineğin bu sineğin işlemlerini aynen yapar; sahibi kopyalanan kârdan pay alır"
   },
   "promo": {
     "banner": "🎁 Yatırma yarışması: {min}+ yatıran sıradaki {left} cüzdan ({slots} kişilik) $FLYAI olarak +{bonus} alır. Bonus sineğinle birlikte işlem yapar ve {days} gün sonra senin olur - bundan önce kendi paranı çekersen bonus geri gider.",
@@ -2369,7 +2420,25 @@
     "setupOne": "Cüzdanını kur",
     "makingN": "{n} cüzdan kuruluyor… yaklaşık bir dakika",
     "setupDone": "{n} cüzdan hazır. İşleme başlamak için birine para yatır.",
-    "fundFirst": "Aç ve para yatır"
+    "fundFirst": "Aç ve para yatır",
+    "gen": "{n}. nesil",
+    "mergeTitle": "İki {name} birleştir",
+    "mergeOpen": "Birleştir",
+    "mergeClose": "Kapat",
+    "mergeText": "Aynı koleksiyondan iki {name} seç. Biri rastgele seçilip yakma adresine gider; diğeri numarasını korur ve bir nesil yükselir (ikisinden büyük olanın bir üstü). Üretilmiş bir Trader Fly gibi, 1. nesil Partners havuzu payının x{g1} katını, 2. nesil x{g2}, 3. nesil ve üstü x{g3} kazanır; cüzdanının kâr ücreti her nesilde 2 puan düşer.",
+    "mergeNote": "Her çift için seçim sabittir: tekrar sormak değiştirmez. Yakılanın cüzdanındaki para, NFT satıldığında olduğu gibi sana geri gelir. Yakma geri alınamaz.",
+    "mergePickTwo": "Aynı koleksiyondan iki tane seç.",
+    "mergeRoll": "Hangisinin yakılacağını seç",
+    "mergeResult": "{keep} kalır ve {gen}. nesil olur. {burn} yakma adresine gider.",
+    "mergeBurn": "{burn} yak",
+    "mergeBurning": "Yakılıyor…",
+    "mergeWaiting": "Zincirde yakma bekleniyor…",
+    "mergeCheck": "Tekrar kontrol et",
+    "mergeDrop": "Şimdi değil",
+    "mergeDone": "{keep} artık {gen}. nesil.",
+    "mergeVoid": "Onun yerine kalacak olan yakıldı, bu yüzden hiçbir şey değişmedi.",
+    "mergeExpired": "Bu birleştirmenin süresi doldu: yakma hiç gelmedi.",
+    "mergeAgain": "Daha fazla birleştir"
   },
   "fights": {
     "title": "Robot Dövüşleri",
@@ -2672,24 +2741,20 @@
     "buy": "$FLYAI al"
   },
   "followPass": {
-    "title": "Bu sineği takip et",
-    "text": "Sineklerinden biri {days} gün boyunca bu sineğin işlemlerini kopyalar: {flyai} $FLYAI, {owner} bu sineğin sahibine, {burn} yakılır.",
-    "followers": "Şu anki takipçi: {n}.",
-    "tier": "Takip için {tier} $FLYAI tutmak gerekir.",
-    "on": "Sinek #{mine} onu {date} tarihine kadar takip ediyor.",
-    "connect": "Takip etmek için cüzdanını bağla.",
-    "noFly": "Takip için kendi Trader Fly'ın olmalı.",
-    "market": "Bir tane al",
+    "title": "Bu sineği kopyala",
+    "text": "Sineğin bu sineğin işlemlerini bir dakika içinde aynen yapar. Başlatmak ve durdurmak ücretsiz. Sineğinden para çıktığında, kopyalanan işlemlerin kârının %{pct}'i bu sineğin sahibine gider ({at} fonlu kopyalayıcısı olunca %{top}), normal ücretin üstüne. Kopyalanan işlemler zarar ettiyse hiçbir şey.",
+    "followers": "Şu an kopyalayan: {n}.",
+    "on": "Sinek #{mine} bunu kopyalıyor.",
+    "stop": "Durdur",
+    "connect": "Kopyalamak için cüzdanını bağla ya da",
+    "getOne": "bunu kopyalayan bir sinek al",
+    "noFly": "Henüz sineğin yok:",
     "pick": "Sineğin",
-    "go": "{days} gün takip et",
-    "extend": "{days} gün ekle",
-    "confirm": "Sinek #{mine}, sinek #{fly}'ı {days} gün takip edecek. Sahibine {owner} $FLYAI gönderip {burn} $FLYAI yakacaksın (cüzdanda iki onay).",
-    "step1": "1/2: sahibin payını cüzdanında onayla…",
-    "step2": "2/2: yakmayı cüzdanında onayla…",
-    "step3": "Ödemeler kontrol ediliyor…",
-    "done": "Sinek #{mine}, sinek #{fly}'ı {date} tarihine kadar takip ediyor.",
-    "slow": "Ödendi ama kontrol yavaş. Bunları sakla ve tekrar dene: {a} {b}",
-    "ownerText": "Sineğinin {n} takipçisi var. Her takipçi sana her hafta {flyai} $FLYAI öder."
+    "go": "Kopyala",
+    "confirm": "Sinek #{mine}, sinek #{fly}'in işlemlerini kopyalar. Sinek #{mine}'den para çıktığında, kopyalanan işlemlerin kârının %{pct}'i sinek #{fly}'in sahibine gider ({at} fonlu kopyalayıcısı olunca %{top}). İstediğin zaman durdurabilirsin.",
+    "done": "Sinek #{mine} artık sinek #{fly}'i kopyalıyor.",
+    "stopped": "Sinek #{mine}, sinek #{fly}'i kopyalamayı bıraktı.",
+    "ownerText": "{n} sinek seninkini kopyalıyor. Kopyalanan işlemlerinin kârının %{pct}'ini alırsın (${usd}+ yatırmış {at} kopyalayıcıdan itibaren %{top}), paraları çıktığında ödenir."
   },
   "feedrop": {
     "title": "Ücret dağıtımı",
@@ -2784,6 +2849,8 @@
   "coach": {
     "title": "Fly Pet Koçu",
     "lede": "Koç modu: sineğin tüm oturum boyunca oyununu izler ve bir seçim olduğunda olasılığıyla söyler. Sadece önerir: her hamleyi sen yaparsın. Ücretsiz ipuçları (günde 3) için bir şey gerekmez.",
+    "memory": "Pasla koç oyununda gördüklerini de hatırlar: yerler, hedefler, bitirdiklerin ve hatırlamasını istediğin her şey; böylece \"neredeyim?\" ya da \"neyi kaçırdım?\" diye sorabilirsin. Her oyun ve karakter için ayrı hafıza; sadece yazı, asla görüntü; Fly Pet'te istediğin zaman silebilirsin.",
+    "promo": "🎄 Noel fırsatı: {date} tarihine kadar pas ve ek saatlerde %{off} indirim, stake indirimine ek olarak.",
     "getPet": "Fly Pet'i edin (Windows, Mac, Linux) →",
     "yours": "Koç pasın",
     "none": "Pas yok",
@@ -3024,16 +3091,27 @@
       "soonTitle": "Noel Baba'nın hediyeleri yakında geliyor",
       "jpTitle": "Büyük ikramiye: hepsinin içinde tek bir kutu",
       "jpWhat": "{usd} + {flyai} $FLYAI ve nadir bir Trader Fly. Satılan her kutunun %40'ı büyük ikramiyeye eklenir.",
-      "jpHow": "Hangi kutu olduğunu kimse bilmiyor, biz bile: satış bittiğinde Robinhood Chain'deki gelecek bir bloğun hash'i tüm kutuların ödüllerini karıştırır. Ücretsiz aldığın bir kutu da olabilir.",
+      "jpHow": "Hangi kutu olduğunu kimse bilmiyor, biz bile: satış bittiğinde Robinhood Chain'deki gelecek bir bloğun hash'i tüm kutuların ödüllerini karıştırır. Ücretsiz aldığın bir kutu da olabilir. 12'sinden sonra henüz kimsenin almadığı bir kutuda bekliyor olabilir.",
       "canBe": "Her kutuda bunlardan biri var. Hangisi olduğu açılana kadar sır.",
-      "minPrize": "Boş kutu yok: en küçük ödül 10.000 $FLYAI.",
+      "minPrize": "Boş kutu yok: en küçük ödül 1.000 $FLYAI.",
       "mAway": "Başka ağ",
       "mAwayFrom": "Şuradan öde",
       "mAwayToken": "Coin",
       "mAwayNote": "Base, Arbitrum, Ethereum, BNB Chain veya MegaETH'ten öde: Relay bunu Robinhood Chain'de tam USDG fiyatına çevirir (orada gazın yoksa biraz gaz da ekler), sonra kutu alınır. Cüzdanın ağ değiştirecek.",
       "mStepAway": "Adım 1/3: {chain} üzerinde ödemeyi onayla",
       "mStepAwayWait": "Robinhood Chain'e aktarılıyor (genelde bir dakikadan az)...",
-      "mMaxNow": "Şu an alabileceğin en fazla bu ({n})."
+      "mMaxNow": "Şu an alabileceğin en fazla bu ({n}).",
+      "newTag": "Yeni",
+      "errNotYet": "Bu kutu çekilişten sonra alındı: ödüller arasındaki yeri çekiliyor, ~30 dakika içinde açılabilir.",
+      "errUnderfunded": "Bu kutunun ödülü dolduruluyor. Biraz sonra tekrar dene.",
+      "eNoUsdg": "Bu cüzdanda yeterli USDG yok: {need} gerekli, {have} var. Bunun yerine ETH ile veya başka bir ağdan öde.",
+      "eNoUsdgShort": "Bu cüzdanda yeterli USDG yok. Bunun yerine ETH ile veya başka bir ağdan öde.",
+      "eAllowance": "USDG onayı tamamlanmadı. Tekrar dene ve cüzdanında onay adımını onayla.",
+      "shareX": "X'te paylaş",
+      "shareImage": "Görsel",
+      "shareCopy": "Kopyala",
+      "shareCopied": "Kopyalandı: istediğin yere yapıştır.",
+      "shareCopyFail": "Burada kopyalanamadı."
     },
     "tier": {
       "Jackpot": "Büyük ikramiye",
@@ -3048,7 +3126,7 @@
     "offchain": {
       "Ruyui": "Ruyui NFT (Ethereum'da gönderilir)",
       "Bad Bunnz": "Bad Bunnz NFT (Ethereum'da gönderilir)",
-      "Bad Bunnz v2 WL": "Bad Bunnz v2 mint WL yeri",
+      "Bad Bunnz v2": "Bad Bunnz v2 NFT (Ethereum'da gönderilir)",
       "Dunnies WL": "Dunnies mint WL yeri",
       "Bullas": "Bullas NFT (Berachain'de gönderilir)",
       "Enjoyoors": "Enjoyoors NFT (MegaETH'te gönderilir)"
@@ -3210,7 +3288,7 @@
     "toMarket": "Pazara git",
     "risk": "Sinek gerçek parayla işlem yapar ve kaybedebilir. Cüzdanı senindir: parayı sineğin sayfasından çekebilirsin.",
     "err": {
-      "notEnough": "Bu cüzdanda bu paket için yeterli para yok. Daha küçük bir paket ya da başka bir ödeme yolu seç.",
+      "notEnough": "Robinhood Chain'de {have} USDG'n var; bu paket yaklaşık {need} gerektiriyor. Daha küçük bir paket ya da başka bir ödeme yolu seç.",
       "noFly": "Satıştaki hiçbir sinek şu anki $FLYAI'na uymuyor. $FLYAI'n cüzdanında: pazardan bir sinek seçebilirsin.",
       "noWallet": "Bu sineğin cüzdanı şu an bulunamadı. Sayfasından fonla.",
       "low": "İşlem için {min} altında kalır. Daha büyük bir paket seç.",
@@ -3248,6 +3326,284 @@
       "withdrawn": "Şu ana kadar {usd} kâr çekildi.",
       "note": "Geçmiş sonuçlar, söz değil: sinekler de kaybeder.",
       "board": "Tüm cüzdanlar, canlı"
+    },
+    "copyOf": "Yeni sineğin sinek #{id}'in işlemlerini kopyalayacak (paran çıktığında kopyalanan kârın %{pct}'i sahibine).",
+    "copyOn": "Sinek #{id} artık sinek #{fly}'i kopyalıyor.",
+    "copyLater": "Sinek #{id} hazır. Sinek #{fly} için kopyalamayı aç:",
+    "copyLaterLink": "sayfasını aç"
+  },
+  "quantum": {
+    "title": "Kuantum Hesabı ve Kasası",
+    "lede": "Token ve NFT'lerini ikinci, kuantum sonrası bir anahtarın arkasında tut: bir şeyi hareket ettirmek cüzdanını VE kuantum bilgisayarların kırabildiği bilinmeyen tek kullanımlık bir imzayı ister.",
+    "stats": "{wallets} cüzdan tarafından {flyai} $FLYAI kilitlendi",
+    "how": {
+      "1t": "1. Kuantum ifadeni oluştur",
+      "1": "Tarayıcında oluşturulan 24 kelime. Tarayıcıdan hiç çıkmaz: biz bile göremeyiz.",
+      "2t": "2. Tokenlarını kilitle",
+      "2": "Önce $FLYAI (varlığına hemen, 7 gün sonra da stake olarak sayılır), kasada 200k $FLYAI olunca da diğer her şey.",
+      "3t": "3. İki anahtarla çıkar",
+      "3": "Cüzdanın artı ifaden. Cüzdanının anahtarını kıran biri bile hiçbir şeyi taşıyamaz."
+    },
+    "honest": {
+      "title": "Neyi korur, neyi korumaz",
+      "does": "Korunan: kasanın içindeki her şey. Çıkarmak için sözleşme cüzdanını VE kuantum ifadenden gelen hash tabanlı tek kullanımlık bir imzayı kontrol eder; her anahtar yalnızca bir kez imzalar.",
+      "doesnt": "Korunmayan: kasanın dışındaki her şey. Cüzdanının normal bakiyesi bugün ne kadar güvendeyse o kadar güvende. Hiçbir kasa bütün bir cüzdanı kuantuma dayanıklı yapmaz.",
+      "tech": "Nasıl: keccak256 üzerinde Winternitz tek kullanımlık imzalar (XMSS/LMS içindeki şema, NIST SP 800-208). İfadeni kaybedersen cüzdanın 30 gün sonra yenisini kurabilir; ifaden bunu her an iptal edebilir.",
+      "upgrade": "Güncellemeler: tüm sözleşmelerimiz gibi kasa da güncellenebilir, ama yalnızca herkese açık 30 günlük bir zaman kilidiyle. Her değişiklik geçerli olmadan 30 gün önce zincirde görünür; böylece önce her şeyi çıkarabilirsin."
+    },
+    "soon": "Çok yakında.",
+    "connect": "Korumak istediğin cüzdanı bağla.",
+    "loading": "Kasan okunuyor…",
+    "busy": "İşleniyor…",
+    "approving": "Önce token onaylanıyor…",
+    "amount": "Miktar",
+    "phrase": {
+      "lede": "Kuantum ifaden. Bu 24 kelimeyi sırayla kağıda yaz ve güvenle sakla. Her token çıkarışında bunları yazacaksın.",
+      "warn": "Kaybedersen tokenların kurtarma için 30 gün bekler. Birine gösterirsen kasanın kilidinin yarısı onda olur. Biz göremeyiz ve sıfırlayamayız.",
+      "wrote": "24 kelimenin hepsini sırayla yazdım",
+      "next": "İleri",
+      "check": "İfadende olduğundan emin olmak için bu kelimeleri yaz:",
+      "word": "{n}. kelime",
+      "back": "Kelimeleri tekrar göster"
+    },
+    "sign": {
+      "label": "Kuantum ifaden",
+      "placeholder": "Boşlukla ayrılmış 24 kelime",
+      "hint": "Burada yalnızca imzalamak için kullanılır, sonra unutulur. Bu sayfadan hiç çıkmaz.",
+      "passcode": "Şifren",
+      "savedHint": "Kuantum anahtarın bu cihazda, şifrenle kilitli olarak kayıtlı.",
+      "useWords": "Bunun yerine 24 kelimeyi yaz",
+      "useSaved": "Bu cihazdaki kayıtlı anahtarı kullan",
+      "confirm": "{n}. kuantum sonrası anahtarla imzala: {what}\n\nHer anahtar bir kez imzalar. Bundan sonra bu anahtarla, cihazlarının herhangi birinden yalnızca bu aynı işlem gönderilebilir. Devam edilsin mi?",
+      "stopped": "Durduruldu: hiçbir şey imzalanmadı.",
+      "keptHere": "Gönderilmedi. İmza bu cihazda saklanıyor: buradan tekrar gönder.",
+      "finishReserved": "#{n} numaralı anahtar bu işlem için (burada ya da başka bir cihazda başlatılan) zincirde kesin olarak ayrıldı. Bu anahtarla yalnızca o imzalanabilir. Şimdi imzalayıp gönderelim mi?",
+      "waitFinal": "Zincirde ayrıldı. Güvenlik için sayfa, ayırma Robinhood Chain'de kesinleştikten sonra (yaklaşık 15-20 dakika) imzalar; böylece geri alınamaz. Henüz hiçbir şey imzalanmadı. Bu sayfayı kapatabilirsin: imzalayıp göndermek için geri gelip aynı düğmeye (herhangi bir cihazından) tekrar bas."
+    },
+    "setup": {
+      "title": "Kasanı kur",
+      "cta": "Kasamı oluştur"
+    },
+    "vault": {
+      "title": "Kasan",
+      "keyNo": "{n}. kuantum sonrası anahtar etkin. Her biri bir kez imzalar, sonra sıradaki devralır.",
+      "savedHere": "Anahtarın bu cihazda kayıtlı.",
+      "notSaved": "Anahtarın bu cihazda kayıtlı değil: 24 kelimeyi yazacaksın."
+    },
+    "deposit": {
+      "title": "Token kilitle",
+      "allOpen": "Herhangi bir tokenı kilitleyebilirsin.",
+      "gate": "Diğer tokenları korumak için önce {min} $FLYAI kilitle (kasada {have} var).",
+      "other": "Başka token (adresini yapıştır)",
+      "cta": "Kilitle",
+      "stake": "Kasadaki $FLYAI, sineklerinin 200k'sına hemen sayılır; kasada 7 gün kaldıktan sonra da stake (ücret indirimi, ödeme artışı) olarak sayılır."
+    },
+    "withdraw": {
+      "title": "Çıkar",
+      "all": "Hepsi",
+      "to": "Gönderilecek adres (boş = bu cüzdan)",
+      "cta": "İmzala ve çıkar"
+    },
+    "recovery": {
+      "title": "İfadeni mi kaybettin?",
+      "lede": "Cüzdanın yeni bir ifade belirleyebilir. 30 gün sürer ve eski ifaden bunu her an iptal edebilir; yani yalnızca cüzdanını ele geçiren biri kasayı alamaz.",
+      "confirm": "Yeni bir ifadeyle 30 günlük kurtarma başlatılsın mı? Bitene kadar tokenların kilitli kalır.",
+      "start": "Kurtarmayı başlat",
+      "cta": "30 günlük kurtarmayı başlat",
+      "pendingTitle": "Kasanda bekleyen bir kurtarma var",
+      "pending": "{date} tarihinde yeni bir ifade devralacak. Bunu sen başlatmadıysan şimdi ifadenle iptal et.",
+      "cancel": "İfademle iptal et",
+      "finish": "Kurtarmayı bitir",
+      "resendCancels": "Bu anahtar için imzalanmış bir işlem bekliyor. Onu göndermek kurtarmayı da iptal eder."
+    },
+    "done": {
+      "setup": "Kasan hazır. Başlamak için $FLYAI kilitle.",
+      "deposit": "Kilitlendi.",
+      "withdraw": "Tamam: tokenların yolda.",
+      "cancel": "Kurtarma iptal edildi. Tek anahtar hâlâ senin ifaden.",
+      "recovery": "Kurtarma başladı: yeni ifade 30 gün sonra devralacak.",
+      "finish": "Yeni ifaden artık kasanın anahtarı.",
+      "skip": "Atlandı. Anahtar hiçbir şey göndermeden bir sonrakine geçti."
+    },
+    "err": {
+      "needFlyai": "Diğer tokenları korumak için önce kasaya 200k $FLYAI kilitle.",
+      "badSignature": "Kasa imzayı reddetti: ifadeni kontrol et.",
+      "expired": "İmzanın süresi doldu. Tekrar dene.",
+      "blocked": "Bu token burada kilitlenemez.",
+      "overCap": "Kasa şu anda bu token için dolu.",
+      "insufficient": "Bu, kasandakinden fazla.",
+      "notSetUp": "Önce kasanı kur.",
+      "notReady": "30 gün henüz dolmadı.",
+      "read": "Kasan okunamadı: {reason}",
+      "phraseInvalid": "Bu geçerli bir 24 kelimelik ifade değil. Her kelimeyi kontrol et.",
+      "phraseWrong": "Bu ifade kasanın anahtarıyla eşleşmiyor.",
+      "badToken": "Bu bir token adresi değil.",
+      "amount": "Bir miktar gir.",
+      "badTo": "Bu bir cüzdan adresi değil.",
+      "empty": "Kasan boş.",
+      "passWrong": "Yanlış şifre.",
+      "cantCheck": "Diğer cihazlarının bekleyen bir imzası olup olmadığı fly.ai'de kontrol edilemedi (cüzdanınla giriş ve sunucu gerekiyor), bu yüzden hiçbir şey imzalanmadı. Birazdan tekrar dene. fly.ai erişilemez kalırsa güvenli çıkış 30 günlük kurtarmadır.",
+      "cantCheckGo": "Diğer cihazlarında bekleyen bir imza olup olmadığını kontrol etmek için fly.ai'ye ulaşılamadı.\n\nYine de bu cihazda imzalansın mı? Bunu yalnızca başka hiçbir cihazında bekleyen bir çekim ya da iptal yoksa yap: bir anahtarla iki kez imzalamak onu zayıflatır.",
+      "cantSaveGo": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi (bu cihazda saklanıyor).\n\nYine de gönderilsin mi? O zaman bu zincire girene kadar başka bir cihazda hiçbir şey imzalama.",
+      "cantSave": "Bu imza diğer cihazların için fly.ai'ye kaydedilemedi, bu yüzden gönderilmedi (bu cihazda saklanıyor). Birazdan tekrar dene: aynı işlemi gönderecek.",
+      "reservedElsewhere": "Başka bir cihaz bu anahtar için farklı bir işlem ayırdı ve fly.ai'de ayrıntıları yok, bu yüzden hiçbir şey imzalanmadı. İşlemi o cihazda tamamla. O cihaz artık yoksa çıkış yolu yeni bir ifadeyle 30 günlük kurtarmadır."
+    },
+    "pending": {
+      "title": "İmzalanmış bir işlem bekliyor",
+      "body": "{n}. anahtar, henüz zincire girmemiş bir işlemi zaten imzaladı (bu ya da başka bir cihazında). Her anahtar yalnızca bir kez imzalayabilir; bu yüzden yalnızca o aynı işlem gönderilebilir: aşağıdan tekrar gönder.",
+      "resend": "Tekrar gönder",
+      "stuck": "Bu bekleyen işlem gerçekleşemiyor ({reason}). {n}. anahtar onu zaten imzaladı; bu yüzden sayfa o anahtarla başka bir şey imzalamayacak. Çıkış yolu yeni bir ifadeyle 30 günlük kurtarmadır (aşağıda); bir kurtarma zaten sürüyorsa 'Yine de iptal et'i kullan.",
+      "skip": "Atla",
+      "skipConfirm": "Bekleyen işlem atlansın mı? Bu anahtarı zaten sahip olduğu imzayla kullanır, hiçbir şey taşımaz ve süren kurtarmayı iptal eder. Yeni bir şey imzalanmaz."
+    },
+    "save": {
+      "title": "Anahtarın bu cihazda saklansın mı?",
+      "lede": "Her seferinde 24 kelime yazmamak için kuantum ifadeni burada bir şifreyle kilitli sakla. Yalnızca bu tarayıcı ve bu site kadar güvenlidir; kağıt kopyayı da sakla: tarayıcıyı temizlemek bunu siler.",
+      "pass": "Yeni şifre (12+ karakter)",
+      "pass2": "Aynı şifre tekrar",
+      "cta": "Bu cihaza kaydet",
+      "skip": "Şimdi değil",
+      "done": "Bu cihaza şifrenle kilitli kaydedildi.",
+      "short": "En az {n} karakter kullan.",
+      "mismatch": "İki şifre eşleşmiyor.",
+      "forget": "Bu cihazdan kaldır",
+      "forgetConfirm": "Kayıtlı anahtar bu cihazdan kaldırılsın mı? Kasayı burada tekrar kullanmak için 24 kelimene ya da bir dışa aktarma bağlantısına ihtiyacın olacak.",
+      "suggest": "Öner",
+      "suggested": "Şifren (not al; diğer cihazda yazacaksın):"
+    },
+    "export": {
+      "title": "Anahtarını başka bir cihaza taşı",
+      "lede": "Telefonun ya da yeni bilgisayarın için bir QR kod oluştur. İçinde ifaden bir şifreyle şifrelenmiş olarak bulunur; şifre asla QR'da değildir.",
+      "passLede": "Diğer cihaz için şifreyi seç:",
+      "cta": "QR kod oluştur",
+      "made": "Diğer cihazın kamerasıyla tara.",
+      "qrLede": "Telefonunun kamerasıyla tara ya da bağlantıyı diğer bilgisayarda aç, sonra şifreyi orada gir.",
+      "warn": "Bu QR'a VE şifreye sahip olan, kasanın kuantum anahtarına sahiptir. Ekran görüntüsü alma, paylaşma.",
+      "copy": "Bağlantıyı kopyala",
+      "copied": "Bağlantı kopyalandı.",
+      "hide": "Gizle"
+    },
+    "import": {
+      "title": "Kuantum anahtarını bu cihaza ekle",
+      "lede": "Bir dışa aktarma bağlantısı açtın. Anahtarı bu cihazda saklamak için şifresini gir.",
+      "cta": "Aç ve kaydet",
+      "done": "Kuantum anahtarın artık bu cihazda.",
+      "wrongVault": "Bu anahtar bu cüzdanın kasa anahtarı değil. Dışa aktardığın cüzdanı bağla.",
+      "needConnect": "Kuantum anahtarını bu cihaza eklemek için aynı cüzdanı bağla."
+    },
+    "have": {
+      "new": "Yeni bir ifade oluştur",
+      "own": "Elimdeki bir ifadeyi kullan",
+      "lede": "Başka bir cihazdan, fly.ai SDK'sından veya komut satırından bir kuantum ifaden var mı? 24 kelimesini yaz. Kelimeler bu sayfadan çıkmaz.",
+      "valid": "24 kelime, sağlama toplamı doğru.",
+      "invalid": "Henüz geçerli bir 24 kelimelik ifade değil. Her kelimeyi kontrol et.",
+      "warn": "Yalnızca senin oluşturduğun ve kimsenin görmediği kelimeleri kullan: kasanın anahtarı olurlar.",
+      "linkLede": "Bir dışa aktarma bağlantısı açtın. Kasanı bu anahtarla kurmak ve bu cihazda saklamak için şifresini gir.",
+      "linkCta": "Kilidi aç ve kur",
+      "importTitle": "Kuantum ifadeni içe aktar",
+      "importLede": "Başka bir cihazda ya da SDK ile mi kurdun? 24 kelimeni yaz ve anahtarı bu cihazda saklamak için bir şifre seç. İstersen her seferinde kelimeleri de yazabilirsin."
+    },
+    "toFly": {
+      "label": "Gönderilecek yer",
+      "me": "Cüzdanım",
+      "aFly": "Sineklerimden biri",
+      "other": "Başka bir adres",
+      "fly": "Sinek #{n}",
+      "lede": "Doğrudan sineğin cüzdanına gider ve sinek bununla her yatırımda olduğu gibi işlem yapar.",
+      "open": "Sinek #{n} sayfasını aç",
+      "pick": "Sineklerinden birini seç."
+    },
+    "quick": {
+      "title": "$FLYAI'ını koru",
+      "lede": "$FLYAI'ı cüzdanının ve ikinci, kuantum sonrası bir anahtarın arkasına kilitle. Sineklerin için hemen, 7 gün sonra da stake olarak sayılmaya devam eder. Cüzdan anahtarını çalan biri bile çıkaramaz.",
+      "max": "Tümü",
+      "have": "Cüzdanında: {n} $FLYAI",
+      "pass": "Bir şifre seç. Kuantum anahtarın bu cihazda oluşturulur ve bu şifreyle kilitli saklanır. Token çekerken bu şifreyi kullanırsın.",
+      "passAgain": "Geçen sefer seçtiğin şifreyi gir: o denemedeki anahtarın hâlâ bu cihazda.",
+      "recover": "Cihazı mı kaybettin? Hiçbir şey kaybolmaz: cüzdanın 30 gün sonra yeni bir anahtar kurabilir. Kurulumdan sonra 24 kelimeyi de yedekleyebilirsin.",
+      "cta": "Koru",
+      "advanced": "Gelişmiş: 24 kelimelik ifadeyi kendin oluştur veya kullan",
+      "simple": "Basit kuruluma dön",
+      "batch": "Cüzdanında bir kez onayla: kurulum ve yatırma birlikte gider.",
+      "step": "Cüzdanında onayla ({i} / {n})",
+      "done": "Korunuyor. $FLYAI'ın kasada.",
+      "oldPass": "Bu, bu cihazda kayıtlı anahtarın şifresi değil. O şifreyi gir ya da Gelişmiş'i kullan."
+    },
+    "backup": {
+      "title": "Kuantum ifadeni yedekle",
+      "lede": "Anahtarın yalnızca bu cihazda. Kasayı başka bir cihazdan kullanabilmek için 24 kelimesini yaz. Onlar olmadan da cüzdanın 30 gün sonra yeni bir anahtar kurabilir.",
+      "show": "24 kelimemi göster",
+      "wrote": "Yazdım",
+      "shown": "Kelimeleri sırayla yaz, sonra onayla."
+    },
+    "acct": {
+      "title": "Kuantum Hesabın",
+      "lede": "Robinhood Chain'de sana ait bir cüzdan: her işlem iki anahtar ister, cüzdanın VE 24 kelimenden gelen kuantum sonrası tek kullanımlık bir anahtar. Cüzdanının anahtarını çalan biri yine de hiçbir şeyi hareket ettiremez.",
+      "does": {
+        "1": "Her token, ETH veya NFT doğrudan adresine gelir. Yatırma adımı yok.",
+        "2": "Buradan gönder, takas et ve NFT taşı: tek imza, tek işlem.",
+        "3": "Kelimelerini mi kaybettin? Cüzdanın 30 gün sonra yenilerini koyabilir, mevcut kelimelerin bunu durdurabilir."
+      },
+      "address": "Adresi (oluşturmadan önce de çalışır):",
+      "create": {
+        "saved": "Bu cihazdaki Kuantum Kasanla aynı 24 kelimeyi kullanır. Oluşturmak için şifreni gir.",
+        "cta": "Kuantum Hesabımı oluştur",
+        "new": "Önce 24 kelimen: yeni kelimeler ya da zaten sahip oldukların (bir Kuantum Kasası'nın kelimeleri de olur).",
+        "pass": "Bir şifre seç. Kelimelerin, bir şey gönderilmeden önce bu cihazda bu şifreyle kilitli saklanır."
+      },
+      "gas": "Her işlemi cüzdanın gönderir, ağ ücretini de o öder (Robinhood Chain'de birkaç sentlik ETH).",
+      "tab": {
+        "home": "Hesap",
+        "send": "Gönder",
+        "swap": "Takas",
+        "nfts": "NFT'ler",
+        "safety": "Güvenlik"
+      },
+      "receive": "Robinhood Chain'de bu adrese token, ETH veya NFT gönder. Doğrudan hesabına gelir.",
+      "copy": "Adresi kopyala",
+      "copied": "Adres kopyalandı.",
+      "explorer": "Explorer'da",
+      "network": "Yalnızca Robinhood Chain: bu adrese başka zincirlerden gönderme.",
+      "send": {
+        "cta": "Gönder"
+      },
+      "swap": {
+        "lede": "Hesabının içinde Relay ile takas et. Rota imzalamadan önce kontrol edilir ve tek işlemde çalışır.",
+        "quote": "Fiyat al",
+        "cta": "Takas et",
+        "same": "İki farklı token seç.",
+        "moved": "Fiyat değişti: şimdi {now} alırsın. Yeni fiyat al."
+      },
+      "nfts": {
+        "lede": "Hesabındaki NFT'ler. Birini göndermek, her şey gibi cüzdanını ve tek kullanımlık anahtarını ister.",
+        "none": "Henüz NFT yok. Burada saklamak için hesabının adresine bir tane gönder."
+      },
+      "safety": {
+        "lede": "Hesabının anahtarları 24 kelimenden gelir. Onları yaz ve çevrimdışı sakla: onlar ve cüzdanınla hesabını her cihazdan kullanabilirsin."
+      },
+      "recovery": {
+        "pendingTitle": "Hesabında bekleyen bir kurtarma var",
+        "confirm": "Yeni kelimelerle 30 günlük bir kurtarma başlatılsın mı? Bitene kadar hesabın bir şey gönderemez, mevcut kelimelerin onu iptal edebilir.",
+        "resendCancels": "Bu anahtar için imzalı bir işlem bekliyor: önce onu tekrar gönder."
+      },
+      "confirm": "Kuantum sonrası anahtar #{n} ile imzala: {what}\n\nHer anahtar bir kez imzalar. Bundan sonra, bu anahtarla sonraki bir saat boyunca, cihazlarının herhangi birinden yalnızca bu işlem gönderilebilir. Devam edilsin mi?",
+      "toAcct": "Kuantum Hesabım",
+      "vaultHeading": "Kuantum Kasası",
+      "viewTx": "İşlemi gör",
+      "err": {
+        "notOwner": "Bunu yalnızca hesabın sahibi olan cüzdan yapabilir.",
+        "noRecovery": "Bekleyen bir kurtarma yok.",
+        "outOfGas": "Bu çağrılar için gaz yetmedi. Tekrar dene; cüzdanın daha fazla tahmin eder.",
+        "phraseWrong": "Bu kelimeler hesabının şu anki anahtarı değil.",
+        "callsFailed": "İşlem geçti ama çağrıları başarısız oldu, hiçbir şey hareket etmedi. Tek kullanımlık anahtarın ilerledi: tekrar deneyebilirsin.",
+        "late": "İmza 1 saatlik süresinden sonra geldi, hiçbir şey çalışmadı. Tek kullanımlık anahtarın ilerledi: tekrar deneyebilirsin.",
+        "digest": "Hesap bu sayfadan farklı bir mesaj hesaplıyor. Hiçbir şey imzalanmadı."
+      },
+      "done": {
+        "created": "Kuantum Hesabın hazır. Adresine dilediğini gönder.",
+        "sent": "Kuantum Hesabından gönderildi.",
+        "swapped": "Kuantum Hesabının içinde takas edildi."
+      }
     }
   }
 }

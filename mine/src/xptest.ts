@@ -76,14 +76,19 @@ const POOL = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
   check("the search asks for the cashtag and the name too", SHARE_QUERY.includes("$FLYAI") && SHARE_QUERY.includes('"fly.ai"') && SHARE_QUERY.includes("@flydotai"));
   const g = dailyGains([{ day: "2026-11-01", sources: { hold: 100, market: 20 } }, { day: "2026-11-02", sources: { hold: 130, market: 40, x: 50 } }, { day: "2026-11-03", sources: { hold: 130 } }]);
   check("daily gains: day minus the day before, events left out, quiet days dropped",
-    g.length === 2 && g[0].first && g[0].sources.hold === 100 && !("market" in g[0].sources) && g[1].sources.hold === 30 && g[1].sources.x === 50, JSON.stringify(g));
+    g.length === 3 && g[0].first && g[0].sources.hold === 100 && !("market" in g[0].sources) && g[1].sources.hold === 30 && g[1].sources.x === 50, JSON.stringify(g));
+  check("daily gains: a source that leaves the totals books its whole loss that day, so the gains still sum to the totals",
+    g[2].day === "2026-11-03" && g[2].sources.x === -50 && !("hold" in g[2].sources)
+    && dailyGains([{ day: "2026-11-01", sources: { deposits: 40, boost: 50 } }, { day: "2026-11-02", sources: {} }, { day: "2026-11-03", sources: { deposits: 10 } }])
+      .reduce((s, d) => s + (d.sources.deposits ?? 0), 0) === 10, JSON.stringify(g));
 }
 
 // the chain: one block an hour from T0
 const T0 = Date.parse("2026-10-01T00:00:00Z");
 const timeAt = (n: number) => T0 + n * HOUR;
 const blockAt = (day: number, hour = 0) => day * 24 + hour;
-const cfg = { ...xpConfig({}), fromBlock: 0, end: T0 + 60 * DAY };
+const QV = "0x00000000000000000000000000000000000000f7";   // the Quantum Vault (2026-12-05)
+const cfg = { ...xpConfig({ QVAULT_CONTRACT: QV }), fromBlock: 0, end: T0 + 60 * DAY };
 const A = addr(0xa1), B = addr(0xb1), C = addr(0xc1), D = addr(0xd1), E = addr(0xe1), TEAM = cfg.exclude[0];
 const logs: Log[] = [];
 let ix = 0;
@@ -95,6 +100,11 @@ const fly = (n: number, from: string, to: string, id: number) => log(cfg.fly, n,
 const K200 = 200_000n * E18;
 send(0, addr(7), A, K200);                  fly(0, addr(0), A, 1);          // A: 200k + a fly, never sells
 send(0, addr(7), B, K200);                  send(1, B, cfg.staking, K200);   // B: stakes it all
+// QH locks 200k in the Quantum Vault on day 0, then on day 10 sends it all out to QO
+const QH = addr(0xf1), QO = addr(0xf2);
+const QV_WITHDRAWN = "0xa4195c37c2947bbe89165f03e320b6903116f0b10d8cfdb522330f7ce6f9fa24";
+send(0, addr(7), QH, K200); send(1, QH, QV, K200);
+log(QV, blockAt(10), [QV_WITHDRAWN, topic(QH), topic(FLYAI), topic(QO)], num(K200)); send(blockAt(10), QV, QO, K200);
 send(0, addr(7), TEAM, 10n * K200);                                         // team: tracked, off the board
 // C buys through the box at day 1: the pool pays C, C's buy pays our fee leg
 const BOX = `0x${"b0".repeat(32)}`;
@@ -125,6 +135,9 @@ send(blockAt(7, 3), addr(7), B, 50_000n * E18); send(blockAt(7, 3), B, cfg.staki
 log(cfg.breeder, blockAt(8), [MERGE, `0x${num(2)}`, `0x${num(9)}`, topic(D)], num(0) + num(0) + num(0));
 log(cfg.pass, blockAt(8), [TRANSFER, topic(E), topic("0x000000000000000000000000000000000000dEaD".toLowerCase()), `0x${num(4)}`], "");
 
+// S empties its wallet by a plain transfer on day 2 and buys back on day 19: a new streak from day 19 (#730)
+const S = addr(0x51), SINK = addr(0x52);
+send(0, addr(7), S, K200); send(blockAt(2), S, SINK, K200); send(blockAt(19), addr(7), S, K200);
 let head = blockAt(20) + 100;
 const chain: Chain = {
   head: async () => head,
@@ -163,17 +176,22 @@ try {
   check("F: a Relay-route box buy (no fee leg, the box logged it) = 30", pf.sources.buy === 30, JSON.stringify(pf.sources));
   check("G: the same buy without the box's log isn't a box buy", !pgx.sources.buy, JSON.stringify(pgx.sources));
   check("C: the sell restarted the streak", c.streak_weeks === 1, String(c.streak_weeks));
+  const s = await prof(S);
+  check("S: emptying the wallet ended the streak, the buy-back starts a new one", s.streak_weeks === 0, String(s.streak_weeks));
   check("C and D: the market sale earns both sides 20", c.sources.market === 20 && dd.sources.market === 20);
   check("D: breeding = 500", dd.sources.breed === 500);
   check("E: the lock counts for the beneficiary at 1.25x", near(e.sources.hold, 400_000 / 200_000 * 10 * 1.25 * 18 * 1.1, 60) && e.sources.hold > 0, String(e.sources.hold));
   check("E: a pass burn = 100", e.sources.passburn === 100);
   check("D: what went into the lock earns nothing for D (an hour before it, ~1)", !dd.sources.hold || dd.sources.hold <= 1, String(dd.sources.hold));
   check("A: one active fly", a.flies === 1 && a.active === true);
+  const qh = await prof(QH), qo = await prof(QO);
+  check("Quantum Vault: earns as held (1x, no stake rate) until it leaves (~10 days)", qh.sources.hold > 10 * 9 && qh.sources.hold < 10 * 10 * 1.2, String(qh.sources.hold));
+  check("Quantum Vault: sent out to someone else, it holds for them from then", qo.sources.hold > 0 && qo.sources.hold < qh.sources.hold * 1.5, String(qo.sources.hold));
 
   // the rest comes from tables
-  await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, usd) values ('0xw', 'robinhood', 'deposit', ?, 50), ('0xw', 'robinhood', 'deposit', ?, 5)", B, B);
+  await pg.run("insert into mine.vault_moves (wallet, chain, kind, holder, usd, at) values ('0xw', 'robinhood', 'deposit', ?, 50, ?), ('0xw', 'robinhood', 'deposit', ?, 5, ?)", B, new Date(timeAt(blockAt(19))).toISOString(), B, new Date(timeAt(blockAt(19))).toISOString());
   await pg.run("insert into mine.vault_ledger (wallet, chain, holder, principal_usd) values ('0xw', 'robinhood', ?, 30)", B);
-  await pg.run("insert into mine.referrals (wallet, referrer, via, qualified_at) values (?, ?, 'link', now())", B, A);
+  await pg.run("insert into mine.referrals (wallet, referrer, via, qualified_at) values (?, ?, 'link', ?)", B, A, new Date(timeAt(blockAt(19))).toISOString());
   await pg.run("insert into mine.x_links (wallet, x_id, username, linked_at_ms) values (?, '1', 'alice', ?)", A, timeAt(blockAt(19)));
   await pg.run("insert into mine.badge_claims (wallet, badge, at) values (?, 1, now()), (?, 1, now()), (?, 2, now())", A, C, A);
   clock += 1;

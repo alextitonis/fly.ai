@@ -52,15 +52,21 @@ export async function tokenInfo(chain: string, ca: string): Promise<TokenInfo | 
     holders: num(a.holders?.count), launchpad: !!a.launchpad_details, graduated: !!a.launchpad_details?.completed, coin: a.coingecko_coin_id ?? null, website: a.websites?.[0] ?? null, twitter: a.twitter_handle ?? null };
 }
 
-export type Pool = { address: string; name: string; ageDays: number | null; liq: number; vol24: number; buys: number; sells: number; buyers: number; sellers: number; h24: number | null };
+export type Pool = { address: string; name: string; ageDays: number | null; liq: number; vol24: number; buys: number; sells: number; buyers: number; sellers: number; h24: number | null; quoted: boolean };
 
 export async function poolsOf(chain: string, ca: string, now = Date.now()): Promise<Pool[]> {
   if (!NET[chain]) return [];
   const rows: any[] = (await gt(`/${NET[chain]}/tokens/${ca}/pools?page=1`)).data ?? [];
   return rows.map((p) => {
     const a = p.attributes ?? {}, t = a.transactions?.h24 ?? {}, born = Date.parse(a.pool_created_at ?? "");
+    // GeckoTerminal counts a pool's buys, sells and price change from its base token's side, and a token's pools
+    // include pools where it is the quote token (SOL/USDC read as USDC, a pool quoted in another memecoin): there
+    // the token's buys are the pool's sells, and its price move is the reciprocal of the pool's.
+    const quoted = String(p.relationships?.quote_token?.data?.id ?? "").toLowerCase().endsWith(ca.toLowerCase());
+    const h24 = num(a.price_change_percentage?.h24);
     return { address: String(a.address ?? ""), name: String(a.name ?? "?"), ageDays: Number.isFinite(born) ? (now - born) / DAY : null, liq: num(a.reserve_in_usd) ?? 0, vol24: num(a.volume_usd?.h24) ?? 0,
-      buys: num(t.buys) ?? 0, sells: num(t.sells) ?? 0, buyers: num(t.buyers) ?? 0, sellers: num(t.sellers) ?? 0, h24: num(a.price_change_percentage?.h24) };
+      buys: num(quoted ? t.sells : t.buys) ?? 0, sells: num(quoted ? t.buys : t.sells) ?? 0, buyers: num(quoted ? t.sellers : t.buyers) ?? 0, sellers: num(quoted ? t.buyers : t.sellers) ?? 0,
+      h24: quoted ? (h24 != null && h24 > -100 ? (1 / (1 + h24 / 100) - 1) * 100 : null) : h24, quoted };
   }).filter((p) => p.address);
 }
 
@@ -71,25 +77,31 @@ export function historyOf(rows: number[][], now = Date.now()): PriceHistory | nu
   const days = [...rows].filter((r) => Number.isFinite(r[4]) && r[4]! > 0).sort((a, b) => a[0]! - b[0]!);
   if (days.length < 2) return null;
   const last = days[days.length - 1]!, top = days.reduce((m, r) => (r[4]! > m[4]! ? r : m));
-  const ago30 = days[days.length - 31];
-  const avg = (xs: number[][]) => xs.reduce((s, r) => s + (r[5] ?? 0), 0) / (xs.length || 1);
-  const before = days.slice(-37, -7);
-  return { days: days.length, peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY), fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
-    vol7: avg(days.slice(-7)), volBefore: before.length >= 7 ? avg(before) : null };
+  // GeckoTerminal leaves out days a pool didn't trade: windows go by the calendar from now, not by counting rows, so a
+  // token that stopped trading shows as dried up (from #399)
+  const at = (d: number) => (now - d * DAY) / 1000;
+  const ago30 = [...days].reverse().find((r) => r[0]! <= at(30));
+  const sum = (from: number, to: number) => days.filter((r) => r[0]! > at(from) && r[0]! <= at(to)).reduce((s, r) => s + (r[5] ?? 0), 0);
+  return { days: Math.max(1, Math.round((now / 1000 - days[0]![0]!) * 1000 / DAY)), peak: top[4]!, peakDaysAgo: Math.round((now - top[0]! * 1000) / DAY),
+    fromPeak: last[4]! / top[4]! - 1, change30d: ago30 ? last[4]! / ago30[4]! - 1 : null,
+    vol7: sum(7, 0) / 7, volBefore: days[0]![0]! <= at(37) ? sum(37, 7) / 30 : null };
 }
 
-export const priceHistory = async (chain: string, pool: string) => historyOf((await gt(`/${NET[chain]}/pools/${pool}/ohlcv/day?limit=180`)).data?.attributes?.ohlcv_list ?? []);
+// The closes are the base token's price in the quote token, so a quoted token's closes are their reciprocals.
+export const priceHistory = async (chain: string, pool: string, quoted = false) => historyOf(((await gt(`/${NET[chain]}/pools/${pool}/ohlcv/day?limit=180`)).data?.attributes?.ohlcv_list ?? [])
+  .map((r: number[]) => (quoted && r[4]! > 0 ? [...r.slice(0, 4), 1 / r[4]!, ...r.slice(5)] : r)));
 
 export type Flow = { trades: number; wallets: number; top3: number; buyUsd: number; sellUsd: number };
 
 /** Who's trading it: a few wallets making nearly all the volume is what wash trading looks like. */
-export function flowOf(rows: { kind?: string; volume_in_usd?: string; tx_from_address?: string }[]): Flow | null {
+export function flowOf(rows: { kind?: string; volume_in_usd?: string; tx_from_address?: string }[], quoted = false): Flow | null {
   if (!rows.length) return null;
   const by = new Map<string, number>();
   let buyUsd = 0, sellUsd = 0;
   for (const t of rows) {
     const usd = num(t.volume_in_usd) ?? 0;
-    if (t.kind === "buy") buyUsd += usd; else sellUsd += usd;
+    // A trade's kind is from the pool's base token's side too: in a quoted pool a "buy" bought the base token with this one.
+    if ((t.kind === "buy") !== quoted) buyUsd += usd; else sellUsd += usd;
     const who = String(t.tx_from_address ?? "?").toLowerCase();
     by.set(who, (by.get(who) ?? 0) + usd);
   }
@@ -98,7 +110,7 @@ export function flowOf(rows: { kind?: string; volume_in_usd?: string; tx_from_ad
   return { trades: rows.length, wallets: by.size, top3: total ? top / total : 0, buyUsd, sellUsd };
 }
 
-export const flow = async (chain: string, pool: string) => flowOf(((await gt(`/${NET[chain]}/pools/${pool}/trades`)).data ?? []).map((t: any) => t.attributes ?? {}));
+export const flow = async (chain: string, pool: string, quoted = false) => flowOf(((await gt(`/${NET[chain]}/pools/${pool}/trades`)).data ?? []).map((t: any) => t.attributes ?? {}), quoted);
 
 // ---------------------------------------------------------------- who made it, and what else they launched
 
@@ -122,7 +134,7 @@ export async function launchesBy(creator: string, skip: string, now = Date.now()
   }
   const others = seen.filter((s) => s.token !== skip.toLowerCase()).sort((a, b) => b.block - a.block);
   const week = head - (7 * DAY / 1000) / 0.105;     // Robinhood's block time (memegate.py)
-  const pairs: any[] = others.length ? await json(`https://api.dexscreener.com/tokens/v1/robinhood/${others.slice(0, 30).map((s) => s.token).join(",")}`).catch(() => []) : [];
+  const pairs: any[] = others.length ? await json(`https://api.dexscreener.com/tokens/v1/robinhood/${others.slice(0, 30).map((s) => s.token).join(",")}`) : [];   // a failed read throws to the caller, which leaves the creator check out instead of calling every launch dead (#316)
   const now_ = new Map<string, PastLaunch>();
   for (const p of pairs) {
     const ca = String(p.baseToken?.address ?? "").toLowerCase();
@@ -144,23 +156,46 @@ export async function promoOf(chain: string, ca: string): Promise<Promo> {
     boosts: (d.boosts ?? []).reduce((s: number, b: { amount?: number }) => s + Number(b.amount ?? 0), 0) };
 }
 
-const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io)$/i;
+// a profile, link-in-bio, app-store or shortener page is on someone else's platform: its domain age isn't the project's (from #743)
+const SOCIAL = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.(me|org)|discord\.(gg|com)|github\.com|medium\.com|youtube\.com|youtu\.be|instagram\.com|tiktok\.com|linktr\.ee|opensea\.io|dexscreener\.com|coingecko\.com|gitbook\.io|facebook\.com|reddit\.com|twitch\.tv|threads\.(net|com)|bsky\.app|warpcast\.com|farcaster\.xyz|hey\.xyz|discordapp\.com|beacons\.ai|bio\.link|taplink\.cc|allmylinks\.com|campsite\.bio|hoo\.be|solo\.to|linkin\.bio|substack\.com|notion\.(so|site)|apps\.apple\.com|play\.google\.com|sites\.google\.com|bit\.ly|tinyurl\.com|cutt\.ly|rebrand\.ly)$/i;
+
+// Data pages, launchpads, swap pages and explorers a token lists beside its own links: the page is about
+// the token, it is not the project's site, so its domain's age (CoinMarketCap's, an explorer's) must not
+// read as the project's track record, and Fly Scan must not scan it as the project's site.
+const THIRD_PARTY = /(^|\.)(coinmarketcap\.com|geckoterminal\.com|dextools\.io|birdeye\.so|pump\.fun|raydium\.io|jup\.ag|uniswap\.org|pancakeswap\.finance|solscan\.io|etherscan\.io|bscscan\.com|basescan\.org|arbiscan\.io|polygonscan\.com|forms\.gle|dex\.guru|gmgn\.ai|four\.meme|(letsbonk|bonk)\.fun|solana\.fm|tronscan\.(org|io)|magiceden\.io)$/i;
+const SHARED_DOCS = /^(docs|drive)\.google\.com$/i;
 
 /** The project's own site out of what it lists, if any: socials and data pages aren't one. */
 export function websiteOf(urls: (string | null | undefined)[]): string | null {
   for (const u of urls) {
     const host = hostOf(u);
-    if (host && !SOCIAL.test(host)) return u!;
+    if (host && !SOCIAL.test(host) && !THIRD_PARTY.test(host) && !SHARED_DOCS.test(host)) return u!;
   }
   return null;
 }
 
 export const hostOf = (u: string | null | undefined) => { try { return new URL(u ?? "").hostname.toLowerCase(); } catch { return null; } };
 
+// hosts that hand out subdomains to anyone: x.vercel.app is as old as its owner's deploy, not as vercel.app (from #429)
+const SHARED_HOST = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com",
+  "herokuapp.com", "onrender.com", "railway.app", "fly.dev", "glitch.me", "surge.sh", "replit.app", "notion.site", "carrd.co", "webflow.io", "framer.website",
+  "blogspot.com", "wordpress.com", "tumblr.com", "wixsite.com", "weebly.com", "squarespace.com", "ghost.io", "substack.com", "neocities.org", "readthedocs.io",
+  // more site builders and app hosts (from #781, #820)
+  "framer.app", "deno.dev", "codeberg.page", "typedream.app", "softr.app", "w3spaces.com", "mystrikingly.com", "jimdosite.com", "webnode.page",
+  "myshopify.com", "appspot.com", "azurewebsites.net", "godaddysites.com", "amplifyapp.com", "hashnode.dev", "streamlit.app", "hf.space", "mintlify.app", "on-fleek.app", "koyeb.app", "pythonanywhere.com", "srht.site", "cargo.site", "zeabur.app", // (from #853)
+  // IPFS / Arweave / ENS gateways: the gateway's age, not the project's (from #758)
+  "ipfs.io", "dweb.link", "cf-ipfs.com", "cloudflare-ipfs.com", "nftstorage.link", "w3s.link", "mypinata.cloud", "pinata.cloud", "arweave.net", "eth.link", "eth.limo", "infura.io", "filebase.io"]);
+
+const TWO_PART_SUFFIX = /^(co|com|org|net|gov|edu|ac|ne|or)\.(uk|jp|au|nz|br|in|za|kr|tr|il|id|th|sg|my|mx|ar|cn|hk|tw)$/;
+
 /** When a domain was registered, in days ago. Only ever asks rdap.org about the name: the site itself isn't touched. */
 export async function domainAgeDays(host: string, now = Date.now()): Promise<number | null> {
-  const name = host.split(".").slice(-2).join(".");
-  if (!/^[a-z0-9-]+\.[a-z0-9-]+$/.test(name)) return null;
+  const parts = host.split(".");
+  // a two-part public suffix (brandnew.co.uk): the registered name is three labels, not the suffix itself (#317)
+  const name = parts.slice(TWO_PART_SUFFIX.test(parts.slice(-2).join(".")) ? -3 : -2).join(".");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+){1,2}$/.test(name) || TWO_PART_SUFFIX.test(name)) return null;
+  // Blogger's country domains (x.blogspot.co.uk, .in, .com.au) reduce to blogspot.<cc> (from #467)
+  if (SHARED_HOST.has(name) || name.startsWith("blogspot.")) return null;
   const d = await json(`https://rdap.org/domain/${name}`);
   const at = Date.parse((d.events ?? []).find((e: { eventAction?: string }) => e.eventAction === "registration")?.eventDate ?? "");
   return Number.isFinite(at) ? Math.max(0, (now - at) / DAY) : null;

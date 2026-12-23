@@ -1,0 +1,103 @@
+{
+  "meta": {
+    "title": "Bounties — xây, làm và phá để nhận $FLYAI",
+    "description": "Bounty của fly.ai: meme, video, bot, nghiên cứu và báo lỗi, trả bằng $FLYAI. Tham gia cuộc thi hoặc ứng tuyển để xây, đăng nhập bằng ví, mọi khoản thanh toán đều hiển thị kèm giao dịch.",
+    "og_title": "Bounty của fly.ai: nhận thưởng bằng $FLYAI",
+    "og_description": "Meme, video, bot, nghiên cứu và báo lỗi, trả bằng $FLYAI. Mọi khoản thanh toán đều hiển thị trên chuỗi."
+  },
+  "head": {
+    "eyebrow": "Bounties",
+    "title": "Xây nó, làm nó, phá nó. Nhận thưởng bằng $FLYAI.",
+    "lede": "Meme, video, bot, nghiên cứu và báo lỗi cho fly.ai. Đăng nhập bằng ví, tham gia hoặc ứng tuyển, và chúng tôi trả cho người thắng từ ví của đội ngũ. Mọi khoản thanh toán đều được liệt kê ở đây kèm giao dịch."
+  },
+  "steps": {
+    "contest_tag": "Cuộc thi",
+    "contest_title": "Ai cũng có thể tham gia",
+    "contest_text": "Gửi bài của bạn trước hạn chót. Khi kết thúc, chúng tôi chọn những bài tốt nhất và trả thưởng.",
+    "apply_tag": "Ứng tuyển",
+    "apply_title": "Ứng tuyển, rồi xây",
+    "apply_text": "Trình bày kế hoạch và cho xem sản phẩm trước đây. Chúng tôi chọn một người xây, họ nộp sản phẩm cuối, và chúng tôi trả khi được duyệt.",
+    "paid_tag": "Đã trả",
+    "paid_title": "Trên chuỗi, công khai",
+    "paid_text": "Người thắng được trả bằng $FLYAI vào ví họ đã dùng để đăng nhập. Giao dịch thanh toán được liệt kê trên bounty."
+  },
+  "filter": {
+    "open": "Đang mở",
+    "all": "Tất cả"
+  },
+  "cat": {
+    "content": "Nội dung",
+    "dev": "Dev",
+    "research": "Nghiên cứu",
+    "art": "Nghệ thuật",
+    "security": "Bảo mật",
+    "community": "Cộng đồng"
+  },
+  "list": {
+    "loading": "Đang tải bounty…",
+    "load_error": "Không tải được bounty: {error}",
+    "none_open": "Hiện không có bounty nào đang mở. Hãy theo dõi @flydotai để biết các bounty tiếp theo.",
+    "none": "Chưa có gì ở đây."
+  },
+  "card": {
+    "kind_contest": "Cuộc thi",
+    "kind_apply": "Ứng tuyển",
+    "closed": "đã đóng",
+    "done": "hoàn tất",
+    "winners": { "one": "{count} người thắng", "other": "{count} người thắng" },
+    "no_deadline": "Không có hạn chót",
+    "closed_on": "Đã đóng {date}",
+    "days_left": { "one": "còn {count} ngày", "other": "còn {count} ngày" },
+    "hours_left": "còn {count} giờ",
+    "minutes_left": "còn {count} phút",
+    "entered": "{count} bài dự thi",
+    "applied": "{count} người ứng tuyển",
+    "building": "Đang được @{handle} xây dựng.",
+    "winners_title": "Người thắng",
+    "work": "sản phẩm",
+    "payout_coming": "sắp trả thưởng",
+    "tx": "tx {hash}"
+  },
+  "form": {
+    "done": "Bounty này đã hoàn tất.",
+    "closed": "Đã ngừng nhận bài.",
+    "sign_in": "Đăng nhập để tham gia",
+    "picked": "Bạn đã được chọn cho bounty này. Hãy nộp sản phẩm cuối bên dưới.",
+    "handle": "Tên X của bạn",
+    "link_entry": "Link bài dự thi của bạn (bài đăng X, video, repo...)",
+    "link_apply": "Link sản phẩm trước đây của bạn (GitHub, portfolio, X)",
+    "link_final": "Link sản phẩm cuối",
+    "note": "Ghi chú (không bắt buộc)",
+    "note_apply": "Kế hoạch của bạn: bạn sẽ xây gì và khi nào xong",
+    "enter": "Tham gia",
+    "apply": "Ứng tuyển",
+    "final": "Nộp bài",
+    "update": "Cập nhật",
+    "sent": "Đã gửi. Bạn có thể sửa cho đến khi chúng tôi xem xét."
+  },
+  "mine": {
+    "title": "Bài của bạn",
+    "entry": "bài dự thi",
+    "application": "đơn ứng tuyển",
+    "final": "sản phẩm cuối",
+    "team": "Đội:"
+  },
+  "status": {
+    "pending": "Đang chờ xem xét",
+    "picked": "Đã được chọn: hãy nộp sản phẩm cuối",
+    "approved": "Đã thắng: sắp trả thưởng",
+    "rejected": "Không được chọn",
+    "paid": "Đã trả"
+  },
+  "rules": {
+    "title": "Quy tắc",
+    "r1": "Mỗi ví một tài khoản X, trên mọi bounty. Bạn được trả vào ví bạn đã dùng để đăng nhập.",
+    "r2": "Chỉ sản phẩm do chính bạn làm. Không bot, không spam do AI viết, không farm bằng nhiều ví. Chúng tôi kiểm tra ví của người thắng trên chuỗi trước khi trả, và người farm sẽ bị chặn.",
+    "r3": "Bạn có thể sửa bài cho đến khi chúng tôi xem xét. Bài dự thi được giữ riêng tư cho đến khi thắng.",
+    "r4": "Đội ngũ chọn người thắng. Một bounty có thể kết thúc với ít người thắng hơn dự kiến nếu các bài chưa đủ tốt.",
+    "r5": "Tìm thấy lỗi bảo mật? Đừng đăng công khai. Hãy nhắn tin riêng cho <a href=\"https://x.com/flydotai\" target=\"_blank\" rel=\"noopener\">@flydotai</a> trước, rồi tham gia bounty bảo mật với một link riêng tư."
+  },
+  "footer": {
+    "note": "Bounty là chương trình khuyến mãi của đội ngũ, trả theo quyết định của đội ngũ, không phải quyền lợi gắn với $FLYAI."
+  }
+}

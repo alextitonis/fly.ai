@@ -6,7 +6,7 @@
  */
 (function () {
   const SEEN_KEY = "flyai.welcome.seen";
-  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es"];   // i18n.js LANGUAGES
+  const LANGS = ["en", "zh-Hans", "zh-Hant", "ko", "tr", "es", "vi"];   // i18n.js LANGUAGES
   // 2026-11-18 (PostHog: 75% of new visitors left after one screen, most without scrolling): three lines, not a page,
   // and it no longer covers the first screen - it waits for a scroll past it or a second page (see the bottom)
   const EN = {

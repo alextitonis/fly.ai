@@ -27,7 +27,7 @@
  *   of FLYAI from the granter into the fly's wallet and asks the desk to lock it for PROMO_HOLD_DAYS (kind promo_grant).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pg, Q } from "./pg.ts";
+import { lockWallet, type Pg, type Q } from "./pg.ts";
 import { rpc } from "./orders.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -59,6 +59,8 @@ const word = (v: bigint | number | string) =>
   typeof v === "string" ? v.replace(/^0x/, "").toLowerCase().padStart(64, "0") : BigInt(v).toString(16).padStart(64, "0");
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const MAX_DOC = 16_000;
+/** the most a holder's NFT buy or bid may spend (flytrade/vaults/vmint.py BUY_MAX_USD) */
+export const NFT_BUY_MAX_USD = 250;
 const DEAD = "0x000000000000000000000000000000000000dEaD";
 
 /** The chains a fly's wallet trades on besides Robinhood Chain (switched on with VAULT_CHAINS=base,arbitrum,...). */
@@ -338,6 +340,32 @@ export function createVaults(d: VaultsDeps) {
     return { wallet, chain, version, settings: doc };
   }
 
+  /**
+   * Money already on its way out of this wallet on this chain: a withdrawal, a move to another chain, a transfer to
+   * another fly, or cash into Solana / Elysium / Zero. Every one of them draws on the same balance the desk sizes each
+   * request against, so two live ones can overdraw it — the same hole as a withdrawal queued on top of a move. Each
+   * book used to refuse only another of its own kind, so a move-in to one book sailed past an open withdrawal or a
+   * move-in to another. "Out" of the other books pays from that book's money, not this wallet's, so it keeps its own guard.
+   */
+  async function openMoneyOut(q: Q, wallet: string, chain: string): Promise<{ id: number } | null> {
+    return (await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in
+      ('withdraw', 'move', 'transfer', 'sol_in', 'ely_in', 'zero_in') and status in ('new', 'doing')`, wallet, chain)) ?? null;
+  }
+
+  /**
+   * One money-out request for this wallet, atomically: the check and the insert run in one transaction under the
+   * wallet's lock (pg.ts: anything that checks a balance and then books against it runs in tx() under lockWallet),
+   * so two requests at once cannot both pass the check before either insert lands (review on #309).
+   */
+  async function bookMoneyOut(wallet: string, chain: string, kind: string, requester: string,
+    params: Record<string, unknown>): Promise<{ id: number }> {
+    return pg.tx(async (q) => {
+      if (await openMoneyOut(q, wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, ?, ?, ?, ?::text::jsonb) returning id`, wallet, chain, kind, requester, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
+  }
+
   // ---- withdrawals: the holder asks, the desk pays ----------------------------------------------------------
   async function withdraw(req: IncomingMessage, wallet: string, body: any) {
     isOn();
@@ -350,12 +378,8 @@ export function createVaults(d: VaultsDeps) {
     // a sold fly is paid out to its old holder by itself (the desk's release); a withdrawal meanwhile could take the new
     // owner's deposits (review 2026-10-03)
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'transfer')
-      and status in ('new', 'doing')`, wallet, chain);
-    if (open) throw new HttpError(409, "a withdrawal or a move to another fly is already on its way");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'withdraw', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ bps }));
-    return { id: row!.id, status: "new" };
+    const row = await bookMoneyOut(wallet, chain, "withdraw", me, { bps });
+    return { id: row.id, status: "new" };
   }
 
   /**
@@ -394,12 +418,9 @@ export function createVaults(d: VaultsDeps) {
     if (!Number.isFinite(usd) || usd < 5 || usd > 1_000_000) throw new HttpError(400, "usd is at least 5");
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can move its money");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'move', 'transfer')
-      and status in ('new', 'doing')`, wallet, chain);
-    if (open) throw new HttpError(409, "a withdrawal or move is already on its way");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'move', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ to_chain: to, usd }));
-    return { id: row!.id, status: "new" };
+    if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
+    const row = await bookMoneyOut(wallet, chain, "move", me, { to_chain: to, usd });
+    return { id: row.id, status: "new" };
   }
 
   /**
@@ -420,9 +441,10 @@ export function createVaults(d: VaultsDeps) {
     const led = await ledgerOf(wallet, chain);
     if (!led?.holder || led.holder.toLowerCase() !== me) throw new HttpError(403, "only the wallet's holder can move its money");
     if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = ? and kind in ('withdraw', 'move', 'transfer')
-      and status in ('new', 'doing')`, wallet, chain);
-    if (open) throw new HttpError(409, "a withdrawal or move from this fly is already on its way");
+    // fast path, before the destination checks below: a transfer to a fly that isn't yours is 403, but one while
+    // another money-out request is open is 409 (the order the callers see). The authoritative check is the one in
+    // bookMoneyOut, in the same transaction as the insert.
+    if (await openMoneyOut(pg, wallet, chain)) throw new HttpError(409, "money from this wallet is already on its way out");
     const from = await flyOfWallet(wallet);
     const to: { fly: number; wallet: string; usd: number }[] = [];
     for (const x of list) {
@@ -438,9 +460,10 @@ export function createVaults(d: VaultsDeps) {
       if (!mine) throw new HttpError(403, `fly #${fly} isn't yours`);
       to.push({ fly, wallet: dest, usd });
     }
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, ?, 'transfer', ?, ?::text::jsonb) returning id`, wallet, chain, me, JSON.stringify({ to }));
-    return { id: row!.id, status: "new" };
+    // the shared guard is checked here, in the same transaction as the insert (bookMoneyOut): a withdrawal or
+    // move-in that landed while the destinations above were being validated still refuses this one
+    const row = await bookMoneyOut(wallet, chain, "transfer", me, { to });
+    return { id: row.id, status: "new" };
   }
 
   // ---- Solana: the fly's owner (its money's holder, once there is some) asks, the desk does it ----------------------
@@ -461,6 +484,7 @@ export function createVaults(d: VaultsDeps) {
       if (!Number.isFinite(usd) || usd < 5 || usd > 1_000_000) throw new HttpError(400, "usd is at least 5");
       const led = await ledgerOf(wallet, "robinhood");
       if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can move its money");
+      if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
       kind = "sol_in";
       params = { usd };
     } else if (action === "out") {
@@ -473,12 +497,19 @@ export function createVaults(d: VaultsDeps) {
     } else {
       throw new HttpError(400, "action is on, off, in or out");
     }
-    const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
-      and kind like 'sol\\_%' and status in ('new', 'doing')`, wallet);
-    if (open) throw new HttpError(409, "a Solana request is already on its way");
-    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
-      values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params));
-    return { id: row!.id, status: "new" };
+    // a move-in draws on the Robinhood wallet, like a withdrawal or a move: it waits behind any of those, or a
+    // move-in to another book (its own guard only ever saw another Solana request). Both guards and the insert run
+    // in one transaction under the wallet's lock, so two requests at once cannot both pass a guard before either
+    // insert lands (review on #309).
+    const row = await pg.tx(async (q) => {
+      if (kind === "sol_in" && await openMoneyOut(q, wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
+      const open = await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
+        and kind like 'sol\\_%' and status in ('new', 'doing')`, wallet);
+      if (open) throw new HttpError(409, "a Solana request is already on its way");
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
+    return { id: row.id, status: "new" };
   }
 
   // ---- Elysium: the fly's owner asks, the desk does it (velysium.py, 2026-11-09) ------------------------------------
@@ -503,6 +534,7 @@ export function createVaults(d: VaultsDeps) {
       if (!Number.isFinite(usd) || usd < 5 || usd > 1_000_000) throw new HttpError(400, "usd is at least 5");
       const led = await ledgerOf(wallet, "robinhood");
       if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can move its money");
+      if (led.closing) throw new HttpError(409, "this fly was sold: its money is on its way to you");
       kind = `${pre}_in`;
       params = { usd };
     } else if (action === "out") {
@@ -514,12 +546,52 @@ export function createVaults(d: VaultsDeps) {
     } else {
       throw new HttpError(400, "action is in or out");
     }
+    // a move-in draws on the Robinhood wallet, like a withdrawal or a move: it waits behind any of those, or a
+    // move-in to another book (its own guard only ever saw another request to this book). Both guards and the insert
+    // run in one transaction under the wallet's lock, so two requests at once cannot both pass a guard before either
+    // insert lands (review on #309).
+    const r = await pg.tx(async (q) => {
+      if (kind === `${pre}_in` && await openMoneyOut(q, wallet, "robinhood")) throw new HttpError(409, "money from this wallet is already on its way out");
+      const open = await q.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
+        and kind like ? and status in ('new', 'doing')`, wallet, `${pre}\\_%`);
+      if (open) throw new HttpError(409, `${title === "Elysium" ? "an" : "a"} ${title} request is already on its way`);
+      return (await q.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+        values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params)))!;
+    }, lockWallet(wallet));
+    return { id: r.id, status: "new" };
+  }
+
+  // ---- NFT mints: the holder sells one of the fly's NFTs into its best offer (vmint.py, MINT-PLAN.md, 2026-12-14) --
+  async function nftSell(req: IncomingMessage, wallet: string, body: any) {
+    isOn();
+    const me = await d.sessionWallet(req);
+    const led = await ledgerOf(wallet, "robinhood");
+    if (!led?.holder || led.holder.toLowerCase() !== me.toLowerCase()) throw new HttpError(403, "only the wallet's holder can sell its NFTs");
+    const slug = String(body?.slug ?? ""), tokenId = String(body?.token_id ?? "");
+    if (!/^[a-z0-9_-]{1,120}$/.test(slug)) throw new HttpError(400, "slug is the OpenSea collection");
+    if (tokenId && !/^\d{1,80}$/.test(tokenId)) throw new HttpError(400, "token_id is a number");
+    // buy or bid on NFTs that exist already (2026-12-18, the user: "add option to Buy/Bid NFTs that exist already ... if
+    // user says in chat"): vmint.ask does them, with the wallet's cash checked there (vmint.BUY_MAX_USD the most)
+    const action = String(body?.action ?? "sell");
+    if (!["sell", "buy", "bid"].includes(action)) throw new HttpError(400, "action is sell, buy or bid");
+    const kind = `nft_${action}`;
+    let params: Record<string, unknown> = { slug, token_id: tokenId };
+    if (action === "buy") {
+      const max = Number(body?.max_usd);
+      if (!(max > 0 && max <= NFT_BUY_MAX_USD)) throw new HttpError(400, `max_usd is the most to pay, up to $${NFT_BUY_MAX_USD}`);
+      params = { slug, token_id: tokenId, max_usd: max };
+    } else if (action === "bid") {
+      const usd = Number(body?.usd), hours = Number(body?.hours ?? 24);
+      if (!(usd > 0 && usd <= NFT_BUY_MAX_USD)) throw new HttpError(400, `usd is the bid, up to $${NFT_BUY_MAX_USD}`);
+      if (!(hours >= 1 && hours <= 72)) throw new HttpError(400, "hours is 1 to 72");
+      params = { slug, usd, hours };
+    }
     const open = await pg.one<{ id: number }>(`select id from mine.vault_requests where wallet = ? and chain = 'robinhood'
-      and kind like ? and status in ('new', 'doing')`, wallet, `${pre}\\_%`);
-    if (open) throw new HttpError(409, `${title === "Elysium" ? "an" : "a"} ${title} request is already on its way`);
-    const r = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
+      and kind = ? and status in ('new', 'doing')`, wallet, kind);
+    if (open) throw new HttpError(409, `an NFT ${action} is already on its way`);
+    const row = await pg.one<{ id: number }>(`insert into mine.vault_requests (wallet, chain, kind, requester, params)
       values (?, 'robinhood', ?, ?, ?::text::jsonb) returning id`, wallet, kind, me, JSON.stringify(params));
-    return { id: r!.id, status: "new" };
+    return { id: row!.id, status: "new" };
   }
 
   // ---- Perps: the wallet's holder asks, the desk does it (vperps.py) --------------------------------------------
@@ -630,7 +702,7 @@ export function createVaults(d: VaultsDeps) {
     if (Number(r.locked) > 0 || r.closing === true || Number(r.maker) > 0) return true;
     let own = 0;
     for (const w of r.wallet) {
-      if (w?.kind === "gas" || /gas/i.test(String(w?.label ?? ""))) continue;   // (ETH for gas, "Polygon gas (POL)")
+      if (w?.kind === "gas" || (w?.kind !== "token" && /gas/i.test(String(w?.label ?? "")))) continue;   // (ETH for gas, "Polygon gas (POL)")
       if (w?.value == null) { if (Number(w?.qty) > 0) return true; continue; }
       own += Number(w.value) || 0;
     }
@@ -713,19 +785,19 @@ export function createVaults(d: VaultsDeps) {
     for (const g of await pg.all<{ pass_id: number; fly_id: number; vault: string; pass_wei: string; grant_wei: string }>(
       "select pass_id, fly_id, vault, pass_wei, grant_wei from mine.vault_grants where status = 'claimed' order by pass_id")) {
       const amount = BigInt(g.pass_wei) + BigInt(g.grant_wei);
+      const usd = Number(amount * 10_000n / (await perDollar())) / 10_000;
       if (await pg.run("update mine.vault_grants set status = 'sending' where pass_id = ? and status = 'claimed'", g.pass_id) !== 1) continue;
       try {
         const tx = await d.granter.send(d.token, `${selector("transfer(address,uint256)")}${word(g.vault)}${word(amount)}`);
         await pg.run("update mine.vault_grants set status = 'paid', grant_tx = ?, done_at_ms = ? where pass_id = ?", tx.toLowerCase(), Date.now(), g.pass_id);
         // the desk locks it (all of it: the pass's balance and the grant, user 2026-10-02)
-        const usd = Number(amount * 10_000n / (await perDollar())) / 10_000;
         await pg.run(`insert into mine.vault_requests (wallet, chain, kind, requester, params) values (?, 'robinhood', 'pass_burn', 'mine', ?::text::jsonb)`,
           g.vault, JSON.stringify({ pass: g.pass_id, fly: g.fly_id, grant_usd: usd, wei: amount.toString(), tx }));
         console.log(`vault grant: pass #${g.pass_id} -> fly #${g.fly_id}: ${fromWei(amount)} FLYAI (${tx})`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         const unsent = (err as { unsent?: boolean }).unsent;
-        await pg.run("update mine.vault_grants set status = ?, error = ? where pass_id = ?", unsent ? "claimed" : "error", msg, g.pass_id);
+        await pg.run("update mine.vault_grants set status = ?, error = ? where pass_id = ? and status = 'sending'", unsent ? "claimed" : "error", msg, g.pass_id);
         console.error(`vault grant for pass #${g.pass_id} ${unsent ? "not sent, retried later" : "may have been sent; the operator settles it"}: ${msg}`);
         return;
       }
@@ -1060,12 +1132,12 @@ export function createVaults(d: VaultsDeps) {
     }
     if (req.method === "POST") {
       if (p === "/api/vaults/labels") return d.send(res, 200, await saveLabel(req, await d.readJson(req))), true;
-      if ((m = /^\/api\/vaults\/(0x[0-9a-fA-F]{40})\/(settings|withdraw|move|transfer|solana|perps|elysium|zero|sell)$/.exec(p))) {
+      if ((m = /^\/api\/vaults\/(0x[0-9a-fA-F]{40})\/(settings|withdraw|move|transfer|solana|perps|elysium|zero|sell|nft)$/.exec(p))) {
         if (!ADDRESS.test(m[1])) throw new HttpError(400, "bad wallet address");
         const wallet = checksumAddress(m[1]);
         const body = await d.readJson(req);
         const go = m[2] === "settings" ? saveSettings : m[2] === "withdraw" ? withdraw : m[2] === "sell" ? sell : m[2] === "transfer" ? transfer : m[2] === "solana" ? solana
-          : m[2] === "perps" ? perps : m[2] === "elysium" ? elysium : m[2] === "zero" ? zero : move;
+          : m[2] === "perps" ? perps : m[2] === "elysium" ? elysium : m[2] === "zero" ? zero : m[2] === "nft" ? nftSell : move;
         return d.send(res, 200, await go(req, wallet, body)), true;
       }
       if (p === "/api/admin/promo/manual") return d.send(res, 200, await manualPromo(req, await d.readJson(req))), true;
@@ -1080,5 +1152,8 @@ export function createVaults(d: VaultsDeps) {
   }
 
   // the fly chat's reads (src/flychat.ts, 2026-10-27)
-  return { route, start, on, CFG, flyView, flyLog, walletLog, config };
+  // for the MCP server (mcp.ts, 2026-12-10): the same public board and feed the routes above serve
+  const board = () => boardOf("leaderboard");
+  const feedRows = () => cached("feed:robinhood", FEED_TTL_MS, () => feed("robinhood"));
+  return { route, start, on, CFG, flyView, flyLog, walletLog, config, board, feedRows };
 }

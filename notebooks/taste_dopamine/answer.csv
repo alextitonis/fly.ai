@@ -1,0 +1,5 @@
+mode,group,drivable,verdict,rate_excited,rate_inhibited,types_at_ceiling,types,input_excited,input_inhibited,input_excited_specific,input_excited_wiring_dependent
+default,sugar,True,no,,,15,15,,PAM15,,
+default,bitter,False,can't test,,,5,8,,,,
+sensory_off,sugar,True,in input only,,,15,15,"PAM01, PAM02",,,
+sensory_off,bitter,True,in input only,,,5,8,"PPL101, PPL102, PPL103, PPL105, PPL106, PPL108",,"PPL101, PPL102, PPL103, PPL105, PPL106, PPL108",

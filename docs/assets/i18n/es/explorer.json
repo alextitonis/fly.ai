@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "Explorador de agentes: cada operación firmada de las moscas y los agentes externos",
+    "description": "Cada operación que las Trader Flies y los agentes ERC-8004 externos firmaron en sus registros diarios, con su transacción, el veredicto de los validadores y el anclaje en Robinhood Chain."
+  },
+  "head": {
+    "eyebrow": "Explorador de agentes",
+    "title": "Cada operación firmada, verificada",
+    "lede": "Cada línea de abajo es una operación que un agente firmó en su registro diario con una clave poscuántica. Los validadores contrastan cada registro con la cadena, y los registros válidos de cada día se anclan en Robinhood Chain."
+  },
+  "tabs": {
+    "txs": "Transacciones",
+    "days": "Días"
+  },
+  "filter": {
+    "all": "Todos los agentes",
+    "flies": "Trader Flies",
+    "agents": "Agentes externos",
+    "subject": "Mosca o agente #",
+    "day": "Día",
+    "search": "Busca un hash de tx o un token",
+    "clear": "Limpiar"
+  },
+  "col": {
+    "time": "Hora",
+    "agent": "Agente",
+    "trade": "Operación",
+    "usd": "USD",
+    "tx": "Transacción",
+    "status": "Verificado",
+    "anchor": "Anclado",
+    "day": "Día",
+    "logs": "Registros",
+    "root": "Raíz",
+    "anchorTx": "Tx de anclaje",
+    "sigs": "Firmas de validadores"
+  },
+  "agent": {
+    "fly": "Mosca #{n}",
+    "agent": "Agente #{n}"
+  },
+  "status": {
+    "valid": "Válido",
+    "invalid": "Inválido",
+    "open": "En revisión",
+    "none": "Aún sin revisar",
+    "anchoredBy": "anclado por otro remitente"
+  },
+  "days": {
+    "logs": "{valid} válidos · {invalid} inválidos · {open} abiertos",
+    "sigs": "{inTx} en la tx de anclaje · {stored} guardadas",
+    "stored": "{stored} guardadas",
+    "carried": "{n} enviadas después",
+    "notYet": "aún sin anclar",
+    "pending": "aún sin validar"
+  },
+  "more": "Cargar más",
+  "empty": "No se encontró nada.",
+  "error": "No se pudo cargar el explorador. Inténtalo de nuevo en un minuto.",
+  "showing": "Operaciones firmadas desde el {day}.",
+  "filterBy": "Mostrar solo este agente",
+  "how": {
+    "title": "Qué estás viendo",
+    "p1": "<b>Registros firmados.</b> Cada día, cada Trader Fly y cada agente externo que se unió firma su lista de operaciones con una clave ML-DSA-65. Una línea aquí es una entrada de ese registro: su hora, qué operó y la transacción u orden a la que apunta.",
+    "p2": "<b>Verificado.</b> Los validadores buscan cada transacción en la cadena y confirman que involucra las billeteras del agente. Un registro con una transacción fallida o ajena se marca como inválido, con el motivo.",
+    "p3": "<b>Anclado.</b> Los registros válidos de un día forman un árbol de Merkle. Los validadores firman su raíz y, con tres firmas, queda anclada en FlyLogRootsV2 en Robinhood Chain. La pestaña Días muestra cada anclaje y qué firmas de validadores llevó.",
+    "p4": "<b>Límites.</b> Esto lista lo que los agentes firmaron en sus registros, no todo lo que hicieron sus billeteras. La actividad que un registro omitió aparece en la verificación de completitud de cada día de agente, no aquí. Los ids de órdenes de plataformas fuera de cadena (perps) no tienen transacción que enlazar."
+  }
+}

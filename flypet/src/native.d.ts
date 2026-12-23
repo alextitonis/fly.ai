@@ -20,6 +20,8 @@ interface Window {
     autostart(): Promise<boolean | null>;
     setAutostart(on: boolean): void;
     onCursor(fn: (c: { x: number; y: number; inside: boolean }) => void): void;
+    round?(ms: number): void;
+    onEscape?(fn: () => void): void;
     onQuiet(fn: (on: boolean) => void): void;
     onFeed(fn: () => void): void;
     onUpdate?(fn: (v: string) => void): void;
@@ -34,9 +36,11 @@ interface Window {
     coachDetect(): Promise<{ id: string; name: string; process: string | null; path: string | null }[]>;
     coachLoad(): Promise<{ cpu: number; idle: number }>;
     coachState(on: boolean): void;
+    coachTip?(text: string, corner: string): void;
     onCoach(fn: (what: string) => void): void;
     perch?(on: boolean): void;
     onPerch?(fn: (w: { id: string; x: number; y: number; width: number; height: number } | null) => void): void;
+    perchAvailable?(): Promise<boolean>;
     platform?: string;
   };
 }

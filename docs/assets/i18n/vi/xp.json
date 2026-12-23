@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "title": "XP Mùa 1: kiếm XP trên fly.ai",
+    "description": "Nắm giữ $FLYAI, chạy Trader Flies của bạn, giao dịch, lai tạo và chia sẻ để kiếm XP. XP được tính cho airdrop."
+  },
+  "head": {
+    "eyebrow": "XP Mùa 1",
+    "title": "Dùng fly.ai, kiếm XP",
+    "lede": "Nắm giữ $FLYAI, chạy Trader Flies của bạn, giao dịch, lai tạo và chia sẻ. XP được tính cho airdrop."
+  },
+  "status": {
+    "loading": "Đang tải…",
+    "signIn": "Đăng nhập",
+    "profile": "Hồ sơ của tôi",
+    "how": "Cách kiếm XP",
+    "soon": "XP sắp mở.",
+    "over": "Mùa 1 đã kết thúc. XP đã được tính cho airdrop.",
+    "ends": "XP được tính cho airdrop. Cập nhật khoảng mỗi 10 phút.",
+    "signedOut": "Đăng nhập để xem XP và cấp độ của bạn.",
+    "me": "Bạn có {xp} XP · cấp {level} · #{rank} trên {of}",
+    "none": "Chưa có XP. Hãy nắm giữ $FLYAI hoặc chạy một chú ruồi để bắt đầu."
+  },
+  "board": {
+    "title": "Bảng xếp hạng",
+    "total": "{n} ví",
+    "empty": "Chưa có XP. Lần đọc đầu tiên mất vài phút.",
+    "level": "Cấp {n}"
+  },
+  "tabs": {
+    "season": "Mùa",
+    "round": "Tặng thưởng",
+    "quests": "Nhiệm vụ hằng ngày",
+    "pet": "Fly Pet"
+  },
+  "round": {
+    "title0": "Vòng tặng thưởng",
+    "title": "Vòng tặng thưởng {n}",
+    "board": "XP kiếm được trong vòng này",
+    "empty": "Chưa có XP nào được kiếm trong vòng này.",
+    "ends": "Vòng này kết thúc vào {date}.",
+    "note": "Cứ 2 tuần, các ví kiếm được nhiều XP nhất trong vòng sẽ thắng giải. Đội ngũ đặt phần thưởng cho mỗi vòng và chúng hiển thị bên dưới."
+  },
+  "history": {
+    "title": "Người thắng trước đây",
+    "none": "Chưa có vòng nào kết thúc. Vòng đầu tiên kết thúc vào Chủ nhật này.",
+    "pending": "Phần thưởng sắp có. Top của vòng:"
+  },
+  "boost": {
+    "live": "{mult} XP đang bật",
+    "next": "{mult} XP bắt đầu {when}",
+    "left": "kết thúc sau {left}",
+    "rules": "Mua qua swap box, nạp tiền vào ví fly, cho ăn, giao dịch trên marketplace, lai tạo và đốt pass được tính {mult}. Bán và rút tiền cũng bị tính {mult}, và nếu bán trong vòng {days} ngày sau đó thì sẽ bị thu hồi phần thưởng thêm."
+  },
+  "quests": {
+    "title": "Điểm danh và nhiệm vụ hằng ngày",
+    "r1": "<b>Điểm danh</b> mỗi ngày một lần: +2 XP. Điểm danh liên tiếp để tạo chuỗi: <b>+10</b> ở 7 ngày, <b>+20</b> ở 14 ngày, <b>+50</b> ở 30 ngày và cứ mỗi 30 ngày sau đó.",
+    "r2": "<b>Bảo vệ chuỗi</b>: một lượt cho mỗi 7 ngày liên tiếp, tối đa 2. Bỏ lỡ một ngày sẽ dùng một lượt thay vì làm đứt chuỗi của bạn.",
+    "r3": "<b>3 nhiệm vụ mỗi ngày</b>: một để ghé thăm, một mang tính xã hội, một để hành động. +2 XP mỗi nhiệm vụ, <b>+4</b> khi hoàn thành cả 3. Một lượt swap miễn phí mỗi ngày.",
+    "r4": "Dành cho ví có <b>10,000 $FLYAI</b> (trong ví, đang stake hoặc bị khóa) hoặc có một Trader Fly. Ngày mới bắt đầu lúc 00:00 UTC. Được tính cho airdrop.",
+    "open": "Mở nhiệm vụ hôm nay",
+    "board": "Chuỗi điểm danh dài nhất",
+    "empty": "Chưa có chuỗi nào. Hãy điểm danh để bắt đầu một chuỗi.",
+    "days": "{n} ngày"
+  },
+  "pet": {
+    "title": "Chuyến thám hiểm của Fly Pet",
+    "note": "Cho chú ruồi của bạn đi thám hiểm từ thú cưng trên màn hình: nó mang về mũ, cánh, vệt đuôi và bong bóng để bạn trang bị. Mỗi chuyến đi hoàn thành cho 2 XP (tối đa 6 mỗi ngày).",
+    "get": "Tải Fly Pet",
+    "streaks": "Chuỗi chuyến đi dài nhất",
+    "rares": "Món hiếm tìm được tuần này",
+    "levels": "Cấp thú cưng cao nhất",
+    "empty": "Tuần này chưa có chuyến đi nào. Hãy là người đầu tiên!",
+    "days": "{n} ngày",
+    "points": "{n} điểm",
+    "level": "cấp {n}",
+    "week": "{n} chuyến đi hoàn thành tuần này"
+  }
+}

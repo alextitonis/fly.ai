@@ -28,7 +28,8 @@ const STAKE = "0x5279dafa0858d4a5b2dceb05e5b41f954cd692cc";
 const LOCK = "0x87ded9d9788a1f6653a0261ef84c56658d0bf5e9";
 const CONTRACT = addr(0xb4d6e);
 const KEY = "11".repeat(32);
-const cfg = { ...badgeConfig({ BADGES_CONTRACT: CONTRACT, BADGE_SIGNER_KEY: KEY, BADGES_FROM_BLOCK: "0", BADGES_EXCLUDE: addr(0xde5) }) };
+const QV = "0x00000000000000000000000000000000000000f7";   // the Quantum Vault (2026-12-05)
+const cfg = { ...badgeConfig({ BADGES_CONTRACT: CONTRACT, BADGE_SIGNER_KEY: KEY, BADGES_FROM_BLOCK: "0", BADGES_EXCLUDE: addr(0xde5), QVAULT_CONTRACT: QV }) };
 
 // --- pure parts ---
 {
@@ -79,6 +80,15 @@ send_(7, POOL, addr(0xde0), 100n);                   // the lock's funder
 lockFor(8, L, 150_000n);                             // L: locked for it counts as held
 send_(8, addr(0xde0), LOCK, 150_000n);
 send_(days(7) + 8, LOCK, L, 150_000n);               // ...and the claim changes nothing
+// the Quantum Vault: Q locks 150k and later sends it out to Q2 (Q2 gains, Q loses); V locks and takes it back itself
+const QV_WITHDRAWN = "0xa4195c37c2947bbe89165f03e320b6903116f0b10d8cfdb522330f7ce6f9fa24";
+const Q = addr(0xb5), Q2 = addr(0xb6), V = addr(0xb7);
+const qvOut = (n: number, owner: string, to: string, whole: bigint) => {
+  locks.push(log(n, [QV_WITHDRAWN, topic(owner), topic(FLYAI), topic(to)], `0x${(whole * E18).toString(16).padStart(64, "0")}`));
+  send_(n, QV, to, whole);
+};
+send_(15, POOL, Q, 150_000n); send_(16, Q, QV, 150_000n); qvOut(days(20), Q, Q2, 150_000n);
+send_(17, POOL, V, 150_000n); send_(18, V, QV, 150_000n); qvOut(days(20), V, V, 150_000n);
 send_(9, POOL, DEV, 200_000n);                       // team
 send_(10, POOL, OG, 15_000n);                        // OG: 15k at the close, 15k now
 send_(11, POOL, OG2, 15_000n);                       // OG2: sold part after the close
@@ -118,7 +128,7 @@ const chain: Chain = {
   logs: async (q) => {
     logCalls++;
     const src = q.address === FLYAI ? money : q.address === TRADER_FLY ? flies : q.address === DIST ? desk : q.address === CONTRACT ? minted : locks;
-    return src.filter((l) => { const b = parseInt(l.blockNumber, 16); return b >= q.from && b <= q.to; });
+    return src.filter((l) => { const b = parseInt(l.blockNumber, 16); return b >= q.from && b <= q.to && (!q.topics?.[0] || l.topics[0] === q.topics[0]); });
   },
   batch: async (calls) => calls.map((c) => {
     const sel = c.data.slice(0, 10);
@@ -162,6 +172,11 @@ try {
   check("moved away after 3 days: nothing", s.larva === "working", JSON.stringify(s));
   s = await states(L);
   check("locked for a wallet counts, its withdrawal changes nothing", s.larva === "claimable" && (await balance(L)) === 150_000n, JSON.stringify(s));
+  s = await states(Q);
+  check("Quantum Vault: locked counts as held; sent out to someone else, it's theirs", s.larva === "claimable" && (await balance(Q)) === 0n
+    && (await balance(Q2)) === 150_000n, JSON.stringify(s));
+  s = await states(V);
+  check("Quantum Vault: in and back out to yourself changes nothing", s.larva === "claimable" && (await balance(V)) === 150_000n, JSON.stringify(s));
   s = await states(OG);
   check("OG: had 10k+ at the close and still does", s.og === "claimable", JSON.stringify(s));
   s = await states(OG2);

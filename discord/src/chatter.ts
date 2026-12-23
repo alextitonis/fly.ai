@@ -55,6 +55,7 @@ export type Chatter = {
 
 const used = { day: "", n: 0 };
 const cache = new Map<string, { at: number; c: Chatter | null }>();
+const inflight = new Map<string, Promise<Chatter | null>>();   // two asks of one name at once share one paid read (#301)
 const STATE = "reads.json";
 let restored: Promise<void> | null = null;
 /** The day's count and the saved reads from before a restart; once. */
@@ -107,8 +108,11 @@ async function webRead(name: string, also: string[]): Promise<{ text: string; so
   return { text: String(m?.content ?? "").replace(/https?:\/\/\S+/g, "").slice(0, 3000), sources: [...new Set<string>(hosts)].slice(0, 6) };
 }
 
+/** Median of sorted-or-not numbers; an even count is the mean of the two middle values, as in track.ts (#319). */
+const medianOf = (values: number[]) => { const s = [...values].sort((a, b) => a - b); const mid = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2) : null; };
+
 /** Median likes. */
-const medianLikes = (posts: Post[]) => { const l = posts.map((p) => p.likes).sort((a, b) => a - b); return l.length ? l[Math.floor(l.length / 2)]! : null; };
+const medianLikes = (posts: Post[]) => medianOf(posts.map((p) => p.likes));
 
 /** A short or common name finds everything ("AI"): with a ticker, handle or contract to search for, the name alone isn't enough. */
 const weakName = (name: string) => name.trim().length <= 5 || /^(the |token|coin|ai\b|fly\b)/i.test(name.trim());
@@ -197,7 +201,7 @@ export function clean(raw: any, own: Post[], others: Post[], headlineCount: numb
     story: ["strong", "some", "weak", "none"].includes(raw?.story) ? raw.story : "none", engagement: clip(raw?.engagement, 300), read: clip(raw?.read, 400),
     bull: items(raw?.bull), bear: items(raw?.bear), green: items(raw?.green, 4), yellow: items(raw?.yellow, 4), red: items(raw?.red, 4), watch: items(raw?.watch, 4),
     warnings: items(raw?.warnings), fud: items(raw?.fud), shills: items(raw?.shills), quotes,
-    ownLikes: likes.length ? { median: likes[Math.floor(likes.length / 2)]!, top: likes[likes.length - 1]! } : null, ...signals([...others, ...replies], now) };
+    ownLikes: likes.length ? { median: medianOf(likes)!, top: likes[likes.length - 1]! } : null, ...signals([...others, ...replies], now) };
 }
 
 const line = (p: Post) => `@${p.author} (${p.followers ?? "?"} followers, ${p.likes} likes, ${p.replies} replies, ${p.views} views, ${p.at ?? "?"}): ${p.text}`;
@@ -228,43 +232,50 @@ export async function chatter(name: string, also: string[] = [], profile: Profil
   if (!canRead()) return null;
   await restore();
   const own_handle = profile?.handle ?? listed;       // listed: an account its profile couldn't be read for just now
-  const key = `${name}|${own_handle ?? ""}`.toLowerCase();
+  const key = `${name}|${own_handle ?? ""}|${also.join(",")}`.toLowerCase();   // ticker + contract: a same-name clone isn't handed the original's read (from #474)
   const hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return hit.c;
+  const running = inflight.get(key);
+  if (running) return running;
   const day = new Date(now).toISOString().slice(0, 10);
   if (used.day !== day) { used.day = day; used.n = 0; }
   if (used.n >= PER_DAY) return null;
   used.n++;
   void persist();
-  const handle = own_handle ? `@${own_handle}` : null;
-  const strong = [...(handle ? [handle] : []), ...also];
-  const named = weakName(name) && strong.length ? [] : [`"${name}"`];
-  const terms = [...new Set([...named, ...strong])].slice(0, 4).join(" OR ");
-  const notThem = handle ? ` -from:${own_handle}` : "";
-  const extra = handle ? 0 : NO_HANDLE_EXTRA;
-  const until = new Date(now - PAST_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const none = Promise.resolve<Post[]>([]);
-  try {
-    const [own, past, replies, top, latest, trouble, news, web, page] = await Promise.all([
-      handle ? search(`from:${own_handle}`, "Latest", OWN_POSTS) : none,
-      handle ? search(`from:${own_handle} until:${until}`, "Latest", PAST_POSTS) : none,
-      handle ? search(`to:${own_handle}`, "Latest", REPLY_POSTS) : none,
-      search(terms + notThem, "Top", TOP_POSTS + extra), search(terms + notThem, "Latest", LATEST_POSTS + extra / 2),
-      search(`(${terms}) ${TROUBLE}${notThem}`, "Latest", TROUBLE_POSTS + extra / 2),
-      headlines(name).catch(() => []), webRead(name, also).catch(() => ({ text: "", sources: [] as string[] })), site.catch(() => null)]);
-    const seen = new Set<string>();
-    const fresh = (posts: Post[]) => posts.filter((p) => { const k = `${p.author}|${p.text}`; if (seen.has(k) || !relevant(p, name, strong)) return false; seen.add(k); return true; });
-    const others = fresh([...top, ...latest]), hits = fresh(trouble);
-    const any = own.length || others.length || hits.length || replies.length || news.length || web.text;
-    const silent = own.length ? "" : " Their own posts could not be read this time: say that if it matters, and never conclude from it that the team is silent or inactive.";
-    const c = any ? clean(await ask(name, profile, numbers + silent, { own, past, replies, others, trouble: hits, news, web: web.text, site: page }, model), own, [...others, ...hits], news.length,
-      { past, replies, sources: web.sources, siteRead: !!page }, now) : null;
-    cache.set(key, { at: now, c });
-    if (cache.size > 200) cache.delete(cache.keys().next().value as string);
-    await persist();
-    return c;
-  } catch (err) {
-    console.error("chatter failed", (err as Error).message);
-    return null;
-  }
+  const p = (async (): Promise<Chatter | null> => {
+    const handle = own_handle ? `@${own_handle}` : null;
+    const strong = [...(handle ? [handle] : []), ...also];
+    const named = weakName(name) && strong.length ? [] : [`"${name}"`];
+    const terms = [...new Set([...named, ...strong])].slice(0, 4).join(" OR ");
+    const notThem = handle ? ` -from:${own_handle}` : "";
+    const extra = handle ? 0 : NO_HANDLE_EXTRA;
+    const until = new Date(now - PAST_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const none = Promise.resolve<Post[]>([]);
+    try {
+      const [own, past, replies, top, latest, trouble, news, web, page] = await Promise.all([
+        handle ? search(`from:${own_handle}`, "Latest", OWN_POSTS) : none,
+        handle ? search(`from:${own_handle} until:${until}`, "Latest", PAST_POSTS) : none,
+        handle ? search(`to:${own_handle}`, "Latest", REPLY_POSTS) : none,
+        search(terms + notThem, "Top", TOP_POSTS + extra), search(terms + notThem, "Latest", LATEST_POSTS + extra / 2),
+        search(`(${terms}) ${TROUBLE}${notThem}`, "Latest", TROUBLE_POSTS + extra / 2),
+        headlines(name).catch(() => []), webRead(name, also).catch(() => ({ text: "", sources: [] as string[] })), site.catch(() => null)]);
+      const seen = new Set<string>();
+      const fresh = (posts: Post[]) => posts.filter((p) => { const k = `${p.author}|${p.text}`; if (seen.has(k) || !relevant(p, name, strong)) return false; seen.add(k); return true; });
+      const others = fresh([...top, ...latest]), hits = fresh(trouble);
+      const any = own.length || others.length || hits.length || replies.length || news.length || web.text;
+      const silent = own.length ? "" : " Their own posts could not be read this time: say that if it matters, and never conclude from it that the team is silent or inactive.";
+      const c = any ? clean(await ask(name, profile, numbers + silent, { own, past, replies, others, trouble: hits, news, web: web.text, site: page }, model), own, [...others, ...hits], news.length,
+        { past, replies, sources: web.sources, siteRead: !!page }, now) : null;
+      cache.set(key, { at: now, c });
+      if (cache.size > 200) cache.delete(cache.keys().next().value as string);
+      await persist();
+      return c;
+    } catch (err) {
+      console.error("chatter failed", (err as Error).message);
+      return null;
+    }
+  })();
+  inflight.set(key, p);
+  void p.finally(() => inflight.delete(key));
+  return p;
 }

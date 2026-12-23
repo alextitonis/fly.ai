@@ -17,6 +17,15 @@ export const deskFeedOn = () => !!process.env.DESK_RESEARCH_TOKEN;
 /** Send a token verdict; the desk's view back, or null (not set up, not a token, the desk didn't answer in `waitMs`). */
 export async function toDesk(source: "ask" | "scout", f: Facts, g: Grade, waitMs = 6_000): Promise<DeskView | null> {
   const token = process.env.DESK_RESEARCH_TOKEN, t = f.token;
+  // an NFT collection's grade too (2026-12-14, the user: "we have our nft research system too so it's useful for finding
+  // new"): the desk's mint radar takes a green collection as a pick and never mints a red one (flytrade/desk/mintradar.py)
+  if (token && !t && f.nft) {
+    const n = f.nft;
+    await fetch(`${DESK}/research`, { method: "POST", signal: AbortSignal.timeout(waitMs),
+      body: JSON.stringify({ kind: "nft", source, level: g.level, chain: n.chain, slug: n.slug, ca: n.contract, name: n.name }),
+      headers: { "content-type": "application/json", "x-research-token": token } }).catch(() => null);
+    return null;
+  }
   if (!token || !t) return null;
   const body = { source, level: g.level, chain: t.chain, ca: t.ca, symbol: t.symbol, price: t.price ? Number(t.price) : null,
     liq: f.verdict?.liq ?? null, bad: g.bad, careful: g.careful, notes: g.notes };

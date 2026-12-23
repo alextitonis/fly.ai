@@ -52,6 +52,7 @@ const W4 = checksumAddress("0x" + "04".repeat(20));
 const FLIGHTPASS = checksumAddress("0x" + "9a".repeat(20));
 const DEAD = "0x000000000000000000000000000000000000dEaD";
 let pass9Owner = "";
+let priceDown = false;
 const sent: { to: string; data: string }[] = [];
 let nonce = 0;
 let head = 100;
@@ -97,7 +98,7 @@ const chain = createServer((req, res) => {
     const arg = BigInt(`0x${data.slice(10, 74) || "0"}`);
     if (to === TRADERFLY.toLowerCase()) {
       if (data.startsWith(selector("ownerOf(uint256)"))) return arg === 3n || arg === 4n ? answer(`0x${word(alice.address)}`) : revert();
-      if (data.startsWith(selector("flyaiPerDollar()"))) return answer(`0x${word(PER_DOLLAR)}`);
+      if (data.startsWith(selector("flyaiPerDollar()"))) return priceDown ? revert() : answer(`0x${word(PER_DOLLAR)}`);
       return revert();
     }
     if (to === FLIGHTPASS.toLowerCase() && data.startsWith(selector("ownerOf(uint256)")) && arg === 9n) return answer(`0x${word(pass9Owner)}`);
@@ -124,7 +125,7 @@ async function startServer(extra: Record<string, string> = {}): Promise<void> {
       ...process.env, PORT: String(PORT), MINE_DB: DB, MINE_PG_URL: PG.url, VERIFIERS: "1", CANARY_POOL: "0", CANARY_RATE: "0",
       AUDITS: "0", OPEN_TARGET: "50", ADMIN_TOKEN: ADMIN, CLAIM_CHAIN_ID: "31337", CLAIM_CHAIN_NAME: "none",
       CLAIM_RPC: "http://127.0.0.1:9", CLAIM_EXPLORER: "http://localhost", SEED_PAID: "0", ARENA_ON: "0",
-      TOKEN_ADDRESS: TOKEN, VAULT_ON: "1", VAULT_PERPS: "1", VAULT_RPC: `http://127.0.0.1:${CHAIN_PORT}`, VAULT_CHAINS: "base,polygon",
+      TOKEN_ADDRESS: TOKEN, VAULT_ON: "1", VAULT_PERPS: "1", VAULT_SOLANA: "1", VAULT_RPC: `http://127.0.0.1:${CHAIN_PORT}`, VAULT_CHAINS: "base,polygon",
       VAULT_TICK_SEC: "1", VAULT_GRANTER_KEY: GRANTER_KEY, ARENA_TRADERFLY: TRADERFLY, VAULT_FLIGHTPASS: FLIGHTPASS,
       PROMO_ON: "1", PROMO_START_MS: String(PROMO_START), PROMO_SLOTS: "2", PROMO_RUYUI_SLOTS: "1", BOUNTY_ADMINS: alice.address, PROMO_AUTO: "0",
       ...extra,
@@ -217,6 +218,8 @@ try {
   await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ?", W3);
   const sold = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
   check("no withdrawal while a sold fly is paid out (it could take the new owner's money)", sold.status === 409, JSON.stringify(sold.json));
+  const soldMove = await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 });
+  check("no move while a sold fly is paid out (it could take the new owner's money)", soldMove.status === 409, JSON.stringify(soldMove.json));
   await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
   const w = await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 });
   check("a withdrawal request for the desk", w.status === 200 && w.json.status === "new", JSON.stringify(w.json));
@@ -253,6 +256,21 @@ try {
   await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", tr.json.id);
   await PG.pg.run("delete from mine.vault_ledger where wallet = ?", W4);
 
+  // NFTs (2026-12-18): the holder sells, buys a listed one (at most max_usd) or bids, each a request for vmint.py
+  check("NFT: only the holder", (await api(`/api/vaults/${W3}/nft`, a, { action: "buy", slug: "hooja", max_usd: 10 })).status === 403);
+  check("NFT: a buy needs its most-to-pay, a bid its price and 1-72 h",
+    (await api(`/api/vaults/${W3}/nft`, b, { action: "buy", slug: "hooja" })).status === 400
+    && (await api(`/api/vaults/${W3}/nft`, b, { action: "bid", slug: "hooja", usd: 5, hours: 100 })).status === 400
+    && (await api(`/api/vaults/${W3}/nft`, b, { action: "steal", slug: "hooja" })).status === 400);
+  const nb = await api(`/api/vaults/${W3}/nft`, b, { action: "buy", slug: "hooja", max_usd: 12.5 });
+  const nbq = (await PG.pg.one<{ kind: string; params: any }>("select kind, params from mine.vault_requests where id = ?", nb.json.id))!;
+  check("NFT: a buy request with its cap", nb.status === 200 && nbq.kind === "nft_buy" && nbq.params.max_usd === 12.5, JSON.stringify(nbq));
+  check("NFT: one buy at a time", (await api(`/api/vaults/${W3}/nft`, b, { action: "buy", slug: "hooja", max_usd: 5 })).status === 409);
+  const nd = await api(`/api/vaults/${W3}/nft`, b, { action: "bid", slug: "hooja", usd: 20 });
+  const ndq = (await PG.pg.one<{ kind: string; params: any }>("select kind, params from mine.vault_requests where id = ?", nd.json.id))!;
+  check("NFT: a bid request, 24 h unless said", nd.status === 200 && ndq.kind === "nft_bid" && ndq.params.usd === 20 && ndq.params.hours === 24, JSON.stringify(ndq));
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id in (?, ?)", nb.json.id, nd.json.id);
+
   // Perps (2026-11-03, flytrade/vaults/vperps.py): the wallet's holder asks, markets crypto | stocks | both
   check("Perps: only the wallet's holder", (await api(`/api/vaults/${W3}/perps`, a, { action: "on", markets: "crypto" })).status === 403);
   check("Perps: markets are crypto, stocks or both", (await api(`/api/vaults/${W3}/perps`, b, { action: "on", markets: "memes" })).status === 400);
@@ -265,6 +283,49 @@ try {
   await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", pon.json.id);
   check("Perps: then the markets", (await api(`/api/vaults/${W3}/perps`, b, { action: "set", markets: "both" })).status === 200);
   check("Perps: shown on the config", (await api("/api/vaults/config", null)).json.perps === true);
+
+  // a move-in to another chain while a sold fly is paid out (the same hole as a move: the desk bridges the
+  // Robinhood wallet's money out, which could take the new owner's deposits)
+  await PG.pg.run("insert into mine.vault_public (key, value) values (?, ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
+    `vault:solana:${W3}`, JSON.stringify({ holder: bob.address }),
+    `vault:elysium:${W3}`, JSON.stringify({ live: true }),
+    `vault:zero:${W3}`, JSON.stringify({ live: true }));
+  await PG.pg.run("update mine.vault_ledger set closing = true where wallet = ?", W3);
+  const solIn = await api(`/api/vaults/${W3}/solana`, b, { action: "in", usd: 50 });
+  check("no Solana move-in while a sold fly is paid out", solIn.status === 409, JSON.stringify(solIn.json));
+  const elyIn = await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 });
+  check("no Elysium move-in while a sold fly is paid out", elyIn.status === 409, JSON.stringify(elyIn.json));
+  const zeroIn = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
+  check("no Zero move-in while a sold fly is paid out", zeroIn.status === 409, JSON.stringify(zeroIn.json));
+  await PG.pg.run("update mine.vault_ledger set closing = false where wallet = ?", W3);
+  const solOk = await api(`/api/vaults/${W3}/solana`, b, { action: "in", usd: 50 });
+  check("a Solana move-in request for the desk", solOk.status === 200 && (await api(`/api/vaults/requests/${solOk.json.id}`, null)).json.kind === "sol_in", JSON.stringify(solOk.json));
+  // a move-in to another book while one is open draws on the same Robinhood money (the same hole as a withdrawal
+  // queued on top of a move: each "in" only refused another of its own kind)
+  check("no Elysium move-in while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 })).status === 409);
+  check("no Zero move-in while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 })).status === 409);
+  check("no withdrawal while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 })).status === 409);
+  check("no move while a Solana move-in is on its way", (await api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 })).status === 409);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", solOk.json.id);
+  const elyOk = await api(`/api/vaults/${W3}/elysium`, b, { action: "in", usd: 50 });
+  check("an Elysium move-in request for the desk", elyOk.status === 200 && (await api(`/api/vaults/requests/${elyOk.json.id}`, null)).json.kind === "ely_in", JSON.stringify(elyOk.json));
+  check("no transfer while an Elysium move-in is on its way", (await api(`/api/vaults/${W3}/transfer`, b, { to: [{ fly: 4, usd: 20 }] })).status === 409);
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", elyOk.json.id);
+  const zeroOk = await api(`/api/vaults/${W3}/zero`, b, { action: "in", usd: 50 });
+  check("a Zero move-in request for the desk", zeroOk.status === 200 && (await api(`/api/vaults/requests/${zeroOk.json.id}`, null)).json.kind === "zero_in", JSON.stringify(zeroOk.json));
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", zeroOk.json.id);
+
+  // two money-out requests at once (a withdrawal and a move, the same wallet): the check and the insert are one
+  // transaction under the wallet's lock, so the second waits and then sees the first, instead of both sailing past
+  // the check before either insert lands (review on #309)
+  const [race1, race2] = await Promise.all([
+    api(`/api/vaults/${W3}/withdraw`, b, { bps: 5000 }),
+    api(`/api/vaults/${W3}/move`, b, { to_chain: "polygon", usd: 20 }),
+  ]);
+  check("two money-out requests at once: one lands, one is refused",
+    [race1.status, race2.status].sort().join(",") === "200,409", JSON.stringify([race1.status, race2.status]));
+  const landed = race1.status === 200 ? race1 : race2;
+  await PG.pg.run("update mine.vault_requests set status = 'done' where id = ?", landed.json.id);
 
   // the desk's snapshots
   await PG.pg.run("insert into mine.vault_public (key, value) values ('leaderboard', ?::text::jsonb), (?, ?::text::jsonb), (?, ?::text::jsonb)",
@@ -319,7 +380,7 @@ try {
   check("never paid twice", sent.filter((x) => x.data.startsWith(transferSel)).length === 1);
   const adm = await api("/api/admin/vaults", null, undefined, true);
   check("admin sees wallets, funded, requests, grants", adm.status === 200 && adm.json.wallets === 2 && adm.json.funded.length === 1
-    && adm.json.requests.length === 6 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (6: + the two Perps, the transfer)
+    && adm.json.requests.length === 12 && adm.json.grants.length === 1, JSON.stringify(adm.json).slice(0, 200));   // (12: + the two Perps, the transfer, the three chain move-ins, the race winner, the NFT buy and bid)
   check("admin only", (await api("/api/admin/vaults", a)).status === 403);
 
   // the deposit competition (2026-10-04): 2 slots, $20 minimum, $20 bonus locked 14 days; alice is a BOUNTY_ADMINS wallet
@@ -471,12 +532,29 @@ try {
     && sh[1].wallet === WB && sh[1].chain === "p_bullas", JSON.stringify(sh.map((p) => [p.wallet, p.chain])));
   check("shared cap: every book shows none left", pubS.shared?.slots === 2 && pubS.shared.left === 0 && pubS.left === 0
     && pubS.taken === 1 && pubS.partners?.bullas?.left === 0, JSON.stringify(pubS));
+
+  for (let i = 0; i < 30 && (await PG.pg.one<any>("select count(*)::int as n from mine.vault_promos where status = 'approved'"))?.n; i++) await sleep(500);
+  priceDown = true;
+  const sentG = sent.filter((x) => x.data.startsWith(transferSel)).length;
+  await PG.pg.run(`insert into mine.vault_grants (pass_id, fly_id, holder, vault, burn_tx, status, created_at_ms, pass_wei, grant_wei)
+    values (77, 3, ?, ?, 'dead', 'claimed', ?, '0', ?)`, alice.address, W3, Date.now(), (10n * PER_DOLLAR).toString());
+  await sleep(2500);
+  const g77a = await PG.pg.one<any>("select status from mine.vault_grants where pass_id = 77");
+  check("grant: an unreadable price sends nothing and leaves the grant claimed for the next tick",
+    g77a?.status === "claimed" && sent.filter((x) => x.data.startsWith(transferSel)).length === sentG, JSON.stringify(g77a));
+  priceDown = false;
+  let g77: any = null;
+  for (let i = 0; i < 30 && g77?.status !== "paid"; i++) { await sleep(500); g77 = await PG.pg.one<any>("select * from mine.vault_grants where pass_id = 77"); }
+  const lock77 = await PG.pg.one<any>("select * from mine.vault_requests where kind = 'pass_burn' and params->>'pass' = '77'");
+  check("grant: once the price reads again it pays once and asks the desk to lock it",
+    g77?.status === "paid" && sent.filter((x) => x.data.startsWith(transferSel)).length - sentG === 1
+    && lock77?.wallet === W3 && Math.abs(lock77.params.grant_usd - 10) < 0.01, JSON.stringify({ g77, lock77 }));
 } catch (err) {
   console.error(err);
   failed++;
 } finally {
   const s = server as ReturnType<typeof spawn> | null;
-  if (s) { const gone = new Promise((r) => s.once("exit", r)); s.kill("SIGKILL"); await gone; }
+  if (s) { const gone = (s.exitCode !== null || s.signalCode !== null ? Promise.resolve() : new Promise((r) => s.once("exit", r))); s.kill("SIGKILL"); await gone; }
   await PG.stop();
   chain.close();
   for (const suffix of ["", "-wal", "-shm"]) rmSync(DB + suffix, { force: true });

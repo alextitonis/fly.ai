@@ -28,13 +28,15 @@ if (s && s.expires_at > Date.now() && s.wallet) {
     const KEY_LAST = "flyai.home.last";
     let last = null;
     try { last = JSON.parse(localStorage.getItem(KEY_LAST) || "null"); } catch {}
+    // a mark from another wallet in this browser (or an older one with no wallet) is no mark: its profit isn't this wallet's
+    if (last && String(last.wallet || "").toLowerCase() !== s.wallet.toLowerCase()) last = null;
     if (last && Date.now() - last.at > 30 * 60_000) {
       const d = profit - Number(last.profit || 0);
       const delta = `${d >= 0 ? "+" : "−"}${usd(Math.abs(d))}`;
       $("hh-back-text").textContent = window.flyI18n?.t?.("index.home.sinceLast", { delta }) || `Your flies since your last visit: ${delta}`;
       $("hh-back").hidden = false;
     } else if (last) $("hh-back").hidden = true;
-    if (!last || Date.now() - last.at > 30 * 60_000) try { localStorage.setItem(KEY_LAST, JSON.stringify({ profit, at: Date.now() })); } catch {}
+    if (!last || Date.now() - last.at > 30 * 60_000) try { localStorage.setItem(KEY_LAST, JSON.stringify({ wallet: s.wallet, profit, at: Date.now() })); } catch {}
   };
   if (window.flySummary) fill(window.flySummary); else window.addEventListener("fly:summary", (e) => fill(e.detail), { once: true });
   const w = $("welcome");
@@ -100,6 +102,8 @@ async function liveTrade() {
   const sym = esc(shortSym(t.symbol)), usd = `$${Number(t.usd || 0).toFixed(2)}`;
   const pct = t.pnl_pct == null ? null : Number(t.pnl_pct);
   const pctHtml = pct == null ? usd : `<b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%</b>`;
+  // the feed can answer before page.js has loaded the strings: wait for them, or the line stays English
+  if (!window.flyI18n) await new Promise((r) => { addEventListener("i18n:ready", r, { once: true }); setTimeout(r, 3000); });
   const text = t.perp ? tr(`index.home.${PERP[t.side][0]}`, { n: t.fly, sym, usd, pct: pctHtml }, PERP[t.side][1])
     : t.side === "buy" || pct == null
     ? tr(t.side === "buy" ? "index.home.liveBought" : "index.home.liveSoldPlain", { n: t.fly, sym, usd },

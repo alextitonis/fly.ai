@@ -13,6 +13,7 @@
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const NATIVE_MINT = "11111111111111111111111111111111";            // how Relay names SOL
+const WSOL_MINT = "So11111111111111111111111111111111111111112";   // wrapped SOL: also paying in SOL
 const COMPUTE_BUDGET = "ComputeBudget111111111111111111111111111111";
 const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const FEE_ROOM = 10_000_000n;                                      // 0.01 SOL: network fee + account rent, at the most
@@ -204,6 +205,10 @@ export async function checkOrder(q, want) {
   if (String((out.currency || {}).address || "").toLowerCase() !== want.tokenOut.toLowerCase() || Number((out.currency || {}).chainId) !== want.chainOut) {
     throw new Error("the order delivers another token");
   }
+  // the order pays in the token the buyer chose: the amount cap below compares base units, which differ per token (from #621)
+  const paysIn = String((inn.currency || {}).address || "");
+  const okIn = want.tokenIn === NATIVE_MINT ? (paysIn === NATIVE_MINT || paysIn === WSOL_MINT) : paysIn === want.tokenIn;
+  if (!okIn || Number((inn.currency || {}).chainId) !== 792703809) throw new Error("the order pays in another token");
   if (BigInt(inn.amount || 0) > want.amount) throw new Error("the order takes more than you pay");
   const items = (q.steps || []).flatMap((s) => {
     if (s.kind !== "transaction") throw new Error("unexpected step: " + s.kind);

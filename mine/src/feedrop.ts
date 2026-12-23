@@ -232,12 +232,17 @@ export function createFeedrop(d: {
       if ((await dropRow(drop.n)).closed_at) throw new HttpError(409, "already closed");
       const s = split((await averages(drop.n)).rows);
       if (!s.rows.length) throw new HttpError(409, "nobody reached the minimum");
-      for (const r of s.rows) {
-        await pg.run("insert into mine.feedrop_payouts (drop, address, avg_flyai, share, flyai) values (?, ?, ?, ?, ?)",
-          drop.n, r.address, r.avg, r.share, r.share * flyai);
-      }
-      await pg.run("update mine.feedrop_drops set closed_at = ?, flyai_total = ?, fees_usd = ? where drop = ?",
-        new Date(now()).toISOString(), flyai, await feesUsd(drop), drop.n);
+      const fees = await feesUsd(drop);
+      await pg.tx(async (q) => {
+        const cur = await q.one<{ closed_at: Date | null }>("select closed_at from mine.feedrop_drops where drop = ?", drop.n);
+        if (cur?.closed_at) throw new HttpError(409, "already closed");
+        for (const r of s.rows) {
+          await q.run("insert into mine.feedrop_payouts (drop, address, avg_flyai, share, flyai) values (?, ?, ?, ?, ?)",
+            drop.n, r.address, r.avg, r.share, r.share * flyai);
+        }
+        await q.run("update mine.feedrop_drops set closed_at = ?, flyai_total = ?, fees_usd = ? where drop = ?",
+          new Date(now()).toISOString(), flyai, fees, drop.n);
+      }, `feedrop:${drop.n}`);
       cache = null;
       d.send(res, 200, { drop: drop.n, holders: s.rows.length, flyai });
       return true;

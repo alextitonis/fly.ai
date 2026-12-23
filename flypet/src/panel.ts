@@ -5,16 +5,17 @@
 //   2. pick: one of the wallet's flies or partner NFTs (the fly chat's inbox), the one that lives on the desktop
 //   3. the fly: its log, a chat (cards approved here: settings and watch lists only; money moves open the site), the alpha calls
 import { t, type Key } from "./i18n.ts";
-import { addWatch } from "./logic.ts";
+import { addWatch, applySettingsCard, claimRetry, hasPendingWatch, watchMax } from "./logic.ts";
 import {
-  alphaCalls, applyLang, chatAnswer, coachForget, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
+  alphaCalls, applyLang, chatAnswer, coachForget, coachMemForget, coachMemory, chatRead, chatSend, chatWatch, claimLink, flyFeed, inbox, newLink, prefs, saveSettings,
   setPrefs, signedIn, SignedOut, type AlphaCall, type ChatMe, type ChatMsg, type FlyFeed, type InboxRow, type Who,
 } from "./store.ts";
 
 const native = window.flyNative;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SITE = "https://www.flyaiworld.com";
-const LINK_POLL_MS = 3000, FLY_MS = 60_000, CHAT_MS = 20_000, ALPHA_MS = 120_000, WATCH_MAX = 5;
+const LINK_TTL_MS = 10 * 60_000;     // mine src/pet.ts LINK_TTL_MS
+const LINK_POLL_MS = 3000, FLY_MS = 60_000, CHAT_MS = 20_000, ALPHA_MS = 120_000;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string | null | false | undefined)[]) => {
@@ -71,16 +72,21 @@ $("connect").addEventListener("click", async () => {
   btn.disabled = true;
   note.classList.remove("error");
   try {
+    const asked = Date.now();
     const link = await newLink();
+    // the server's times are on the server's clock: a PC clock that is off (12-10: a holder's clock ran ahead, so the pet
+    // gave up before the site approved, every time) shifts them by this much. The server makes a link LINK_TTL_MS long.
+    const skew = link.expires_at - LINK_TTL_MS - asked;
     await open(link.url);
     note.textContent = t("set.waiting");
-    while (Date.now() < link.expires_at) {
+    while (Date.now() < link.expires_at - skew) {
       await new Promise((r) => setTimeout(r, LINK_POLL_MS));
-      const got = await claimLink(link.code, link.secret);
+      let got;
+      try { got = await claimLink(link.code, link.secret); } catch (err) { if (claimRetry(err)) continue; throw err; }
       if (got.status === "linked" && got.wallet) {
         if (!got.token) throw new Error(t("set.failed"));
         const changed = prefs().wallet?.toLowerCase() !== got.wallet.toLowerCase();
-        setPrefs({ wallet: got.wallet, petToken: got.token, petTokenUntil: got.token_expires_at ?? 0, ...(changed ? { fly: null, flies: null } : {}) });
+        setPrefs({ wallet: got.wallet, petToken: got.token, petTokenUntil: got.token_expires_at ? got.token_expires_at - skew : 0, ...(changed ? { fly: null, flies: null } : {}) });
         note.textContent = "";
         route();
         return;
@@ -134,6 +140,7 @@ async function fillCoach() {
   const list = $("coachList"), msg = $("coachMsg"), note = $<HTMLInputElement>("coachNote");
   note.value = prefs().coachNote ?? "";
   $<HTMLInputElement>("coachShare").checked = prefs().coachShare === true;
+  void fillMemory();
   if (!native) { msg.textContent = t("c.appOnly"); return; }
   list.replaceChildren(el("p", { class: "mute" }, t("p.loading")));
   const wins = await native.coachSources().catch(() => []);
@@ -157,6 +164,59 @@ $("coachForget").addEventListener("click", async () => {
   try { await coachForget(); msg.textContent = t("c.forgot"); }
   catch (e) { msg.textContent = e instanceof SignedOut ? t("c.forgetSignIn") : (e as Error).message; }
 });
+// ---- coach memory (2026-12-10, flytrade/COACH-PLAN.md): what it remembers for the last game it coached -----------------
+const KIND_ICON: Record<string, string> = { place: "📍", goal: "🎯", done: "✅", person: "🧑", item: "🎒", danger: "⚠️", note: "📝" };
+const slotNow = () => prefs().coachSlot || "main";
+async function fillMemory() {
+  const box = $("coachMem"), msg = $("coachMemMsg"), game = prefs().coachMemGame;
+  $<HTMLInputElement>("coachSlot").value = slotNow() === "main" ? "" : slotNow();
+  $<HTMLInputElement>("coachSlot").placeholder = t("c.slotMain");
+  $<HTMLSelectElement>("coachSpoil").value = prefs().coachSpoil ?? "hints";
+  $<HTMLInputElement>("coachVoice").checked = prefs().coachVoice === true;
+  $<HTMLInputElement>("coachVoiceWatch").checked = prefs().coachVoiceWatch === true;
+  $<HTMLInputElement>("coachVoiceVol").value = String(prefs().coachVoiceVol ?? 0.8);
+  $<HTMLInputElement>("coachTipBox").checked = prefs().coachTipBox === true;
+  $<HTMLSelectElement>("coachTipCorner").value = prefs().coachTipCorner ?? "tr";
+  $("coachMemGame").textContent = game ? t("c.memGame", { game: game.replace(/^web:(title:)?/, "") }) : "";
+  box.replaceChildren();
+  $("coachNewRun").hidden = $("coachMemForget").hidden = !game;
+  if (!game) { msg.textContent = t("c.memEmpty"); return; }
+  msg.textContent = "…";
+  try {
+    const { facts } = await coachMemory(game, slotNow());
+    msg.textContent = facts.length ? "" : t("c.memEmpty");
+    box.replaceChildren(...facts.map((f) => el("div", { class: "memrow" },
+      el("span", { title: f.value }, `${KIND_ICON[f.kind] ?? "•"} ${f.value}${f.area ? ` · ${f.area}` : ""}`),
+      el("button", { class: "plain small", type: "button", title: t("c.memDel"), onclick: async () => {
+        try { await coachMemForget({ id: f.id }); void fillMemory(); } catch (e) { msg.textContent = (e as Error).message; }
+      } }, "×"))));
+  } catch (e) { msg.textContent = e instanceof SignedOut ? t("c.forgetSignIn") : (e as Error).message; }
+}
+$<HTMLInputElement>("coachSlot").addEventListener("change", (e) => {
+  setPrefs({ coachSlot: (e.target as HTMLInputElement).value.replace(/\s+/g, " ").trim().slice(0, 40) || "main" });
+  void fillMemory();
+});
+$<HTMLSelectElement>("coachSpoil").addEventListener("change", (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  setPrefs({ coachSpoil: v === "none" || v === "full" ? v : "hints" });
+});
+$<HTMLInputElement>("coachVoice").addEventListener("change", (e) => setPrefs({ coachVoice: (e.target as HTMLInputElement).checked }));
+$<HTMLInputElement>("coachVoiceWatch").addEventListener("change", (e) => setPrefs({ coachVoiceWatch: (e.target as HTMLInputElement).checked }));
+$<HTMLInputElement>("coachVoiceVol").addEventListener("change", (e) => setPrefs({ coachVoiceVol: Math.max(0, Math.min(1, Number((e.target as HTMLInputElement).value) || 0)) }));
+$<HTMLInputElement>("coachTipBox").addEventListener("change", (e) => setPrefs({ coachTipBox: (e.target as HTMLInputElement).checked }));
+$<HTMLSelectElement>("coachTipCorner").addEventListener("change", (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  setPrefs({ coachTipCorner: v === "tl" || v === "bl" || v === "br" ? v : "tr" });
+});
+async function forgetMemory(keepNotes: boolean) {
+  const game = prefs().coachMemGame, msg = $("coachMemMsg");
+  if (!game) return;
+  msg.textContent = "…";
+  try { await coachMemForget({ game, slot: slotNow(), keepNotes }); await fillMemory(); msg.textContent = t(keepNotes ? "c.newRunDone" : "c.memForgot"); }
+  catch (e) { msg.textContent = e instanceof SignedOut ? t("c.forgetSignIn") : (e as Error).message; }
+}
+$("coachNewRun").addEventListener("click", () => void forgetMemory(true));
+$("coachMemForget").addEventListener("click", () => void forgetMemory(false));
 $<HTMLInputElement>("coachNote").addEventListener("change", (e) => setPrefs({ coachNote: (e.target as HTMLInputElement).value.trim().slice(0, 300) }));
 
 // ---- 3. the fly ---------------------------------------------------------------------------------------------------
@@ -306,14 +366,15 @@ async function answer(m: ChatMsg, ok: boolean) {
     if (!ok) { await tell("declined"); mark("declined"); return; }
     const fresh = await flyFeed(id);                   // the latest settings: change those, not an old copy
     if (!fresh.wallet) throw new Error(t("p.noWallet"));
-    if (m.card.kind === "settings") await saveSettings(fresh.wallet, m.card.after, fresh.who);
+    if (m.card.kind === "settings") await saveSettings(fresh.wallet, applySettingsCard(fresh.settings, m.card.before, m.card.after), fresh.who);
     else if (m.card.kind === "watch") {
       const base = fresh.settings ?? {};
-      const watch = addWatch(base.watch, m.card.token, WATCH_MAX);
+      const max = watchMax(fresh.fly?.value);   // the desk's tiers for this fly: 5 / 10 over $100 / 15 over $500
+      const watch = addWatch(base.watch, m.card.token, max);
       if (!watch) {   // the list is already full: say so instead of approving a watch that never happens
         await tell("failed");
         mark("failed");
-        $("chatNote").textContent = t("p.full", { n: WATCH_MAX });
+        $("chatNote").textContent = t("p.full", { n: max });
         return;
       }
       await saveSettings(fresh.wallet, { ...base, watch }, fresh.who);
@@ -334,7 +395,9 @@ async function answer(m: ChatMsg, ok: boolean) {
 function watchCard(token: string) {
   const w: string[] = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase());
   if (w.includes(token.toLowerCase())) { $("chatNote").textContent = t("p.already"); return; }
-  if (w.length >= WATCH_MAX) { $("chatNote").textContent = t("p.full", { n: WATCH_MAX }); return; }
+  if (hasPendingWatch(msgs, token)) { $("chatNote").textContent = t("p.already"); return; }
+  const max = watchMax(feed?.fly?.value);   // the desk's tiers for this fly
+  if (w.length >= max) { $("chatNote").textContent = t("p.full", { n: max }); return; }
   msgs.push({ id: localId--, at: Date.now(), role: "fly", text: t("p.watchAsk"), card: { kind: "watch", token: token.toLowerCase() },
     status: "pending", desk: null, local: true });
   setTab("chat");
@@ -371,6 +434,7 @@ async function loadAlpha() {
 function callView(c: AlphaCall) {
   const rh = c.chain === "robinhood" || c.chain === "";
   const watched = (feed?.settings?.watch ?? []).map((x: string) => x.toLowerCase()).includes(c.ca.toLowerCase());
+  const pending = hasPendingWatch(msgs, c.ca);
   const chart = `https://dexscreener.com/${c.chain || "robinhood"}/${c.ca}`;
   return el("div", { class: "call" },
     el("div", { class: "top" }, c.image ? el("span", { class: "av" }, el("img", { src: c.image, alt: "" })) : el("span", { class: "av" }, "📣"),
@@ -379,7 +443,7 @@ function callView(c: AlphaCall) {
     el("div", { class: "stats" }, el("span", {}, `MC ${k(c.mcap)}`), el("span", {}, `Liq ${k(c.liq)}`), el("span", {}, `Vol ${k(c.vol24)}`)),
     el("span", { class: "ca" }, c.ca),
     el("div", { class: "actions" },
-      rh ? el("button", { class: "small", type: "button", disabled: watched, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch"))
+      rh ? el("button", { class: "small", type: "button", disabled: watched || pending, onclick: () => watchCard(c.ca) }, t(watched ? "p.watching" : "p.watch"))
         : el("span", { class: "mute" }, t("p.rhOnly")),
       el("button", { class: "small plain", type: "button", onclick: () => void open(chart) }, t("p.chart")),
       el("button", { class: "small plain", type: "button", onclick: (e: Event) => { void navigator.clipboard.writeText(c.ca); (e.target as HTMLElement).textContent = t("p.copied"); } }, t("p.copy"))));

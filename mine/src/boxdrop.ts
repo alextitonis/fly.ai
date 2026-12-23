@@ -142,7 +142,13 @@ export function createBoxDrop(d: {
 
     const done = await rowsOf(wallet);
     const seen = new Set(done.map((r) => r.tx));
-    let left = cfg.perWallet - done.length;
+    // Only rows where a draw actually happened count against the wallet's roll
+    // allowance and its held requirement: a "not held" look is recorded so the
+    // same buy is never rolled later, but it is not a roll — counting it would
+    // burn a roll slot and raise the held bar for the wallet's next real roll.
+    const drawn = done.filter((r) => r.note !== "not held").length;
+    let left = cfg.perWallet - drawn;
+    let rollsSoFar = drawn;
     const fresh: Row[] = [];
     if (left > 0) {
       const sources = [...POOLS, ...(await relaySources())];
@@ -158,19 +164,25 @@ export function createBoxDrop(d: {
         if (amount < cfg.min) continue;
         if (!siteAt.some((s) => Math.abs(s - at) <= WEBSITE_MS)) continue;              // not bought on the website
         // still holds what its rolls need (this one included): no farming by buy - sell - buy
-        if (held < cfg.min * BigInt(done.length + fresh.length + 1)) {
+        if (held < cfg.min * BigInt(rollsSoFar + 1)) {
           fresh.push({ tx, wallet, flyai: amount.toString(), boxes: 0, at: new Date(at).toISOString(), sent_tx: null, note: "not held" });
           continue;
         }
-        const given = Number((await pg.one<{ n: string }>("select coalesce(sum(boxes), 0)::text as n from mine.boxdrop_rolls"))?.n ?? 0);
-        let boxes = boxesFor(roll(), cfg);
-        let note: string | null = null;
-        if (given + boxes > cfg.max) { boxes = Math.max(0, cfg.max - given); note = "budget"; }
-        const row = { tx, wallet, flyai: amount.toString(), boxes, at: new Date(at).toISOString(), sent_tx: null, note };
-        const ins = await pg.run(`insert into mine.boxdrop_rolls (tx, wallet, flyai, boxes, at, note) values (?, ?, ?, ?, ?, ?) on conflict do nothing`,
-          tx, wallet, row.flyai, boxes, row.at, note);
-        if (ins === 0) continue;                                       // another request rolled it first
+        // the budget is one global number: read it and book against it in one transaction under the
+        // boxdrop lock, or two rolls at once read the same total and both book past the cap
+        const row = await pg.tx(async (q) => {
+          const given = Number((await q.one<{ n: string }>("select coalesce(sum(boxes), 0)::text as n from mine.boxdrop_rolls"))?.n ?? 0);
+          let boxes = boxesFor(roll(), cfg);
+          let note: string | null = null;
+          if (given + boxes > cfg.max) { boxes = Math.max(0, cfg.max - given); note = "budget"; }
+          const r = { tx, wallet, flyai: amount.toString(), boxes, at: new Date(at).toISOString(), sent_tx: null, note };
+          const ins = await q.run(`insert into mine.boxdrop_rolls (tx, wallet, flyai, boxes, at, note) values (?, ?, ?, ?, ?, ?) on conflict do nothing`,
+            tx, wallet, r.flyai, boxes, r.at, note);
+          return ins === 0 ? null : r;
+        }, "boxdrop");
+        if (!row) continue;                                             // another request rolled it first
         fresh.push(row);
+        rollsSoFar++;
         left--;
       }
       // a "not held" buy is recorded too (one look), so it isn't rolled later after a re-buy

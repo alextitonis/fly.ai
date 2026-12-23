@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "title": "Đại sứ fly.ai: đại diện fly.ai bằng ngôn ngữ của bạn",
+    "description": "Một vài đại sứ fly.ai, mỗi ngôn ngữ một người. Một huy hiệu soulbound, bậc giới thiệu cao nhất ngay từ ngày đầu, 50 XP mỗi ngày và quyền truy cập sớm. Chỉ trả theo kết quả thật."
+  },
+  "head": {
+    "eyebrow": "Đại sứ",
+    "title": "Đại diện fly.ai bằng ngôn ngữ của bạn",
+    "lede": "Chúng tôi đang chọn một vài đại sứ, mỗi ngôn ngữ một người: tiếng Trung, Hàn, Thổ Nhĩ Kỳ, Tây Ban Nha và hơn thế nữa. Bạn giúp mọi người trong cộng đồng của mình bắt đầu với Trader Flies, và bạn kiếm tiền từ những người dùng thật mà bạn mang đến."
+  },
+  "get": {
+    "title": "Đại sứ nhận được gì",
+    "check": "<b>Huy hiệu Ambassador soulbound</b> trên chuỗi, hiển thị trên hồ sơ fly.ai của bạn.",
+    "tier": "<b>Bậc giới thiệu cao nhất ngay từ ngày đầu</b>: 1,25% lợi nhuận Fly Wallet và khoản chi trả Fly Desk của người bạn giới thiệu, và giảm một nửa phí của chính bạn, không cần đủ 50 người giới thiệu.",
+    "xp": "<b>50 XP mỗi ngày</b> khi bạn giữ huy hiệu, cộng thêm mọi thứ khác. XP được tính cho đợt New Year drop.",
+    "discord": "<b>Role Ambassador</b> và một kênh riêng với đội ngũ trên Discord.",
+    "early": "<b>Truy cập sớm</b> các tính năng, preset và chuỗi mới trước mọi người, và các suất creator đầu tiên khi launchpad mở."
+  },
+  "rules": {
+    "title": "Cách hoạt động",
+    "few": "<b>Ít người và chọn thủ công.</b> 3 đến 5 người, lý tưởng là mỗi ngôn ngữ một người. Ứng tuyển không đảm bảo có suất.",
+    "results": "<b>Chỉ trả theo kết quả.</b> Không lương và không token mới: bạn kiếm qua giới thiệu, từ phí của fly.ai trên những người dùng thật nạp tiền và ở lại. Không mang ai đến thì không tốn gì.",
+    "new": "<b>Chỉ người mới.</b> Liên kết của bạn chỉ hoạt động với tài khoản mới, như mọi liên kết giới thiệu.",
+    "fair": "<b>Chơi đẹp.</b> Không hứa hẹn về giá, không nhắn tin gạ gẫm, không nuôi tài khoản ảo. Không hoạt động trong 60 ngày thì huy hiệu và role sẽ được thu lại.",
+    "review": "<b>Trao đổi hằng tháng</b> với đội ngũ: bạn đã mang ai đến, điều gì hiệu quả, bạn cần gì.",
+    "req": "<b>Bạn cần có.</b> Một tài khoản X đã xác minh (tích xanh), một cộng đồng bạn tiếp cận được bằng ngôn ngữ của mình, và một ví đang giữ $FLYAI hoặc một Trader Fly."
+  },
+  "list": {
+    "title": "Các đại sứ hiện tại",
+    "none": "Chưa có đại sứ nào. Hãy là một trong những người đầu tiên.",
+    "since": "từ {date}"
+  },
+  "apply": {
+    "title": "Ứng tuyển",
+    "signedOut": "Đăng nhập bằng ví của bạn để ứng tuyển.",
+    "signIn": "Đăng nhập",
+    "name": "Tên hoặc biệt danh của bạn",
+    "x": "Tên X (cần tích xanh)",
+    "telegram": "Tên Telegram",
+    "lang": "Ngôn ngữ của bạn",
+    "community": "Bạn sẽ mang mọi người đến từ đâu? (nhóm, kênh, bao nhiêu người)",
+    "why": "Tại sao là bạn? Bạn sẽ làm gì với tư cách đại sứ?",
+    "send": "Gửi đơn ứng tuyển",
+    "sent": "Đã nhận đơn ứng tuyển. Chúng tôi sẽ liên hệ qua X hoặc Telegram.",
+    "update": "Bạn đã ứng tuyển vào {date}. Gửi lại sẽ thay thế đơn cũ.",
+    "already": "Bạn là đại sứ. Cảm ơn bạn!",
+    "failed": "Không gửi được: {error}",
+    "langs": {
+      "en": "Tiếng Anh",
+      "zh": "Tiếng Trung",
+      "ko": "Tiếng Hàn",
+      "tr": "Tiếng Thổ Nhĩ Kỳ",
+      "es": "Tiếng Tây Ban Nha",
+      "other": "Khác"
+    }
+  }
+}

@@ -31,6 +31,9 @@
       #gift { position: absolute; left: 50%; bottom: 150px; margin-left: 34px; font-size: 22px; cursor: pointer; animation: xp-bob 1.2s ease-in-out infinite; }
       @keyframes xp-bob { 50% { transform: translateY(-5px); } }
       .trail { position: absolute; bottom: 8px; font-size: 16px; pointer-events: none; animation: xp-trail 1.2s ease-out forwards; }
+      /* the crumb game (issue #59): crumbs fall inside the pet window, a click catches one */
+      .crumb { position: absolute; z-index: 2; background: none; border: 0; padding: 0; font-size: 26px; line-height: 1; cursor: pointer;
+        font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
       @keyframes xp-trail { from { opacity: .9; transform: translate(0, 0) scale(1); } to { opacity: 0; transform: translate(var(--dx), -18px) scale(.6); } }
       /* less motion (issue #58): the switch in settings, or the computer's reduced-motion preference; the switch itself lives in talk.ts, which toggles body.less-motion */
       body.less-motion .trail { display: none; }
@@ -94,7 +97,8 @@
       .tk-btn.sm { padding: 5px 10px; font-size: 11px; }
       .tk-btn.plain { background: #1c1c1c; color: #fff; border: 1px solid #2a2a2a; }
       .tk-btn:disabled { opacity: .5; cursor: default; }
-      .tk-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px 0; scrollbar-width: none; }
+      /* the buttons wrap onto more lines (12-10: in one sideways-scrolling row the last ones were out of view) */
+      .tk-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; max-height: 96px; overflow-y: auto; scrollbar-width: thin; }
       .tk-chip { flex: none; padding: 5px 10px; border-radius: 999px; border: 1px solid #2a2a2a; background: none; color: #ddd; font: 500 11px inherit; cursor: pointer; }
       .tk-chip:hover { border-color: #7cf5c4; }
       .tk-chip.on { border-color: #7cf5c4; background: #7cf5c4; color: #06140e; }

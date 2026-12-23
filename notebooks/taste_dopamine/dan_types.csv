@@ -1,0 +1,24 @@
+type,family,cells,L,R,instance,compartments_from_name,top_MBON_compartment,top_MBON_share,synapses_onto_MBONs,KC_input_synapses,KC_input_fraction,wiring_guess,compartments,compartment_source,name_agrees_with_MBONs
+PAM01,PAM,44,23,21,PAM01(y5),γ5,γ5,0.506,4517,31542,0.7137,,γ5,MaleCNS instance name,True
+PAM02,PAM,17,9,8,PAM02(B'2a),β'2,β'2,0.568,1515,9535,0.6514,,β'2,MaleCNS instance name,True
+PAM03,PAM,12,7,5,PAM03(B2B'2a),"β'2, β2",β'2,0.605,271,2455,0.6138,,"β'2, β2",MaleCNS instance name,True
+PAM04,PAM,32,16,16,PAM04(B2),β2,β2,0.478,3549,23094,0.7278,,β2,MaleCNS instance name,True
+PAM05,PAM,20,9,11,PAM05(B'2p),β'2,β'2,0.924,1847,12638,0.6675,,β'2,MaleCNS instance name,True
+PAM06,PAM,28,14,14,PAM06(B'2m),β'2,β'2,0.964,4126,14041,0.672,,β'2,MaleCNS instance name,True
+PAM07,PAM,14,7,7,PAM07(y4<y1y2),γ4,γ4,0.336,3369,11261,0.7261,,γ4,MaleCNS instance name,True
+PAM08,PAM,50,25,25,PAM08(y4),γ4,γ4,0.328,9561,34608,0.6852,,γ4,MaleCNS instance name,True
+PAM09,PAM,9,4,5,PAM09(B1ped),"pedc, β1",β1,0.85,448,6467,0.6967,,"pedc, β1",MaleCNS instance name,True
+PAM10,PAM,15,7,8,PAM10(B1),β1,β1,0.902,3628,24191,0.755,,β1,MaleCNS instance name,True
+PAM11,PAM,15,8,7,PAM11(a1),α1,α1,0.852,2250,10723,0.6761,,α1,MaleCNS instance name,True
+PAM12,PAM,22,11,11,PAM12(y3),γ3,γ3,0.421,4671,11034,0.6077,,γ3,MaleCNS instance name,True
+PAM13,PAM,16,8,8,PAM13(B'1ap),β'1,β'1,0.49,2257,5540,0.6007,,β'1,MaleCNS instance name,True
+PAM14,PAM,18,9,9,PAM14(B'1m),β'1,β'1,0.494,1934,4807,0.5991,,β'1,MaleCNS instance name,True
+PAM15,PAM,4,1,3,PAM15(y5B'2a),"β'2, γ5",β'2,0.369,301,2346,0.715,,"β'2, γ5",MaleCNS instance name,True
+PPL101,PPL1,2,1,1,PPL101(y1ped),"pedc, γ1",γ1,0.477,5499,24068,0.6152,,"pedc, γ1",MaleCNS instance name,True
+PPL102,PPL1,2,1,1,PPL102(y1),γ1,γ2,0.439,963,2755,0.1462,,γ1,MaleCNS instance name,False
+PPL103,PPL1,2,1,1,PPL103(y2a'1),"α'1, γ2",γ2,0.53,5667,23300,0.7398,,"α'1, γ2",MaleCNS instance name,True
+PPL104,PPL1,2,1,1,PPL104(a'3),α'3,α'3,0.825,771,3135,0.4388,,α'3,MaleCNS instance name,True
+PPL105,PPL1,2,1,1,PPL105(a'2a2),"α'2, α2",α'2,0.454,1639,12689,0.7363,,"α'2, α2",MaleCNS instance name,True
+PPL106,PPL1,2,1,1,PPL106,,α3,0.942,913,11055,0.6469,α3,α3,wiring: top MBON compartment (>= 50% of its MBON synapses) and KC input >= 10%,
+PPL107,PPL1,2,1,1,PPL107,,β'2,0.563,485,76,0.0059,β'2,,"none: no MB compartment (no bracket, KC input < 10%); wiring_guess = its top MBON compartment, a wiring guess, not lobe innervation",
+PPL108,PPL1,2,1,1,PPL108,,γ2,0.731,201,9,0.0009,γ2,,"none: no MB compartment (no bracket, KC input < 10%); wiring_guess = its top MBON compartment, a wiring guess, not lobe innervation",

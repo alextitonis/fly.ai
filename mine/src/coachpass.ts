@@ -31,6 +31,9 @@ type Receipt = { status: string; logs: { address: string; topics: string[]; data
 export interface CoachCfg {
   passUsd: number; passHours: number; passDays: number; topupUsd: number; topupHours: number;
   payTo: string; discounts: { min: number; off: number }[]; priceSlack: number;
+  /** a time-limited offer on top of the staker discount (2026-12-11, the user: "a 20% reduction for christmas till the
+   *  26th"): off percent until `until` (ms), then it ends by itself */
+  promo: { name: string; off: number; until: number };
 }
 
 export function coachConfig(env: Record<string, string | undefined>): CoachCfg {
@@ -42,7 +45,20 @@ export function coachConfig(env: Record<string, string | undefined>): CoachCfg {
     passUsd: Number(env.COACH_PASS_USD ?? "5"), passHours: Number(env.COACH_PASS_HOURS ?? "30"), passDays: Number(env.COACH_PASS_DAYS ?? "30"),
     topupUsd: Number(env.COACH_TOPUP_USD ?? "2"), topupHours: Number(env.COACH_TOPUP_HOURS ?? "15"), payTo,
     discounts: [...discounts].sort((a, b) => a.min - b.min), priceSlack: Number(env.COACH_PRICE_SLACK ?? "0.05"),
+    // Christmas 2026: 20% off to the end of Dec 26 in Turkey (TRT). COACH_PROMO_OFF=0 turns it off early
+    promo: { name: env.COACH_PROMO_NAME ?? "christmas", off: Number(env.COACH_PROMO_OFF ?? "20"),
+             until: Date.parse(env.COACH_PROMO_UNTIL ?? "2026-12-27T00:00:00+03:00") },
   };
+}
+
+/** The offer's percent at time t (0 once it ended). */
+export function promoOff(cfg: CoachCfg, t: number): number {
+  return cfg.promo.off > 0 && cfg.promo.off < 100 && t < cfg.promo.until ? cfg.promo.off : 0;
+}
+
+/** Staker discount and offer together (they stack: 25% staker + 20% offer = 40% off), whole percent. */
+export function totalOff(staker: number, promo: number): number {
+  return Math.round(100 - (100 - staker) * (100 - promo) / 100);
 }
 
 /** The discount (percent) for this much staked + locked $FLYAI (whole tokens). */
@@ -106,7 +122,7 @@ export function createCoachPass(d: {
     const w = wallet.toLowerCase();
     if (!ADDRESS.test(w)) throw new HttpError(400, "a wallet address, please");
     const [px, staked, st] = await Promise.all([d.flyaiUsd().catch(() => 0), d.stakeOf(w).catch(() => 0), status(w)]);
-    const off = discountFor(cfg, staked);
+    const stakeOff = discountFor(cfg, staked), promo = promoOff(cfg, now()), off = totalOff(stakeOff, promo);
     const price = (usd: number) => {
       const u = Math.round(usd * (100 - off)) / 100;
       return { usd: u, usdg: u.toFixed(2), flyai: px > 0 ? Math.ceil(u / px) : null };
@@ -115,7 +131,8 @@ export function createCoachPass(d: {
       pass: { ...price(cfg.passUsd), hours: cfg.passHours, days: cfg.passDays },
       topup: { ...price(cfg.topupUsd), hours: cfg.topupHours },
       list: { pass: cfg.passUsd, topup: cfg.topupUsd },
-      discount: { off, staked: Math.floor(staked), tiers: cfg.discounts },
+      discount: { off: stakeOff, staked: Math.floor(staked), tiers: cfg.discounts, total: off },
+      promo: promo ? { name: cfg.promo.name, off: promo, until: new Date(cfg.promo.until).toISOString() } : null,
       flyai_usd: px, pay_to: cfg.payTo, tokens: TOKENS, status: st,
     };
   }
@@ -137,7 +154,7 @@ export function createCoachPass(d: {
     if (!found) throw new HttpError(400, `no USDG or $FLYAI sent to ${cfg.payTo} in that transaction`);
     const payer = found.from;
     const [px, staked] = await Promise.all([d.flyaiUsd().catch(() => 0), d.stakeOf(payer).catch(() => 0)]);
-    const off = discountFor(cfg, staked);
+    const stakeOff = discountFor(cfg, staked), promo = promoOff(cfg, now()), off = totalOff(stakeOff, promo);
     const need = Math.round((kind === "pass" ? cfg.passUsd : cfg.topupUsd) * (100 - off)) / 100;
     const amount = Number(found.units) / 10 ** TOKENS[found.token].decimals;
     let usd: number;
@@ -149,7 +166,7 @@ export function createCoachPass(d: {
     const slack = found.token === "USDG" ? 0.01 : cfg.priceSlack;
     if (usd < need * (1 - slack)) {
       throw new HttpError(400, `that paid $${usd.toFixed(2)}; the ${kind === "pass" ? "pass" : "top-up"} is $${need.toFixed(2)}`
-        + (off ? ` after your ${off}% staker discount` : ""));
+        + (stakeOff || promo ? ` after ${[stakeOff ? `your ${stakeOff}% staker discount` : "", promo ? `the ${promo}% ${cfg.promo.name} offer` : ""].filter(Boolean).join(" and ")}` : ""));
     }
     const hours = kind === "pass" ? cfg.passHours : cfg.topupHours;
     await pg.tx(async (q) => {

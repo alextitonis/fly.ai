@@ -4,7 +4,8 @@
  *   npm run test:agents
  */
 import type { ServerResponse } from "node:http";
-import { NEW_FEEDBACK, REGISTRY, REVOKED, commentOf, createAgents, decodeFeedback, imageOf, registration } from "./agents.ts";
+import { parsePartner } from "./partners.ts";
+import { AGENT_BOUND, NEW_FEEDBACK, REGISTRY, REVOKED, commentOf, createAgents, decodeBound, decodeFeedback, imageOf, registration } from "./agents.ts";
 import { startPg } from "./pgtest.ts";
 
 let failed = 0;
@@ -26,7 +27,7 @@ const uri = "data:application/json;base64," + Buffer.from(JSON.stringify({ name:
   check("no return promises", !/profit|earn|return|%/i.test(r.description));
 }
 
-const PG = await startPg(5556);
+const PG = await startPg(Number(process.env.PG_PORT ?? 5556));
 try {
   const { pg } = PG;
   let calls = 0;
@@ -127,6 +128,63 @@ try {
   check("other team wallets still out", (await c.rater(122, TEAM))?.who === null);
   const list = await (async () => { await b.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents")); return out.body; })();
   check("stars in the list", list.agents[0].rating?.stars === 5 && list.agents[0].rating.count === 1, JSON.stringify(list.agents[0]));
+
+  // ERC-8217: the holder binds fly #122 through the adapter; another collection's and a non-ERC721 binding are ignored
+  const TF = "0x18d4d831ca89672126172b73ba05f5a318ad5a72", HOLDER = `0x${"ab".repeat(20)}`;
+  const pad = (x: string | bigint) => `0x${(typeof x === "bigint" ? x.toString(16) : x.slice(2)).padStart(64, "0")}`;
+  const boundLog = (agent: bigint, std: bigint, at: string, token: bigint, block: number, tx: string) => ({
+    topics: [AGENT_BOUND, pad(agent), pad(std), pad(at)], data: `0x${token.toString(16).padStart(64, "0")}${HOLDER.slice(2).padStart(64, "0")}`,
+    blockNumber: `0x${block.toString(16)}`, transactionHash: tx });
+  const bl = [boundLog(900n, 0n, TF, 122n, 138_600_000, "0xb1"), boundLog(901n, 0n, `0x${"cd".repeat(20)}`, 122n, 138_600_001, "0xb2"),
+    boundLog(902n, 1n, TF, 122n, 138_600_002, "0xb3")];
+  const one = decodeBound(bl[0]);
+  check("bound log decoded", one?.fly === 122 && one.agent === 900 && one.by === HOLDER, JSON.stringify(one));
+  check("other collection / standard ignored", decodeBound(bl[1]) === null && decodeBound(bl[2]) === null);
+  let nHead = 138_600_100;
+  const n = createAgents({ pg, send, rpc: "", tokenUri: async () => uri, chain: { head: async () => nHead, logs: async () => [], blockTime: async () => 0,
+    boundLogs: async (from, to) => bl.filter((l) => Number(l.blockNumber) >= from && Number(l.blockNumber) <= to) } });
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/122/nft"));
+  check("not bound before the scan", out.body.agent_id === null && /\/api\/agents\/fly\/122\.json$/.test(out.body.uri), JSON.stringify(out.body));
+  await n.scanBound();
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/122/nft"));
+  check("bound after the scan", out.body.agent_id === 900 && out.body.tx === "0xb1", JSON.stringify(out.body));
+  bl.push(boundLog(950n, 0n, TF, 122n, 138_600_150, "0xb4"));
+  nHead = 138_600_200;
+  await n.scanBound();
+  check("bound again follows the newest", (await n.nftOf(122)).agent_id === 950);
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents/fly/122.json"));
+  check("file lists both agents", out.body.registrations.map((r: any) => r.agentId).join() === "42,950", JSON.stringify(out.body.registrations));
+  await n.route({ method: "GET" } as any, {} as any, new URL("https://x/api/agents"));
+  check("list has the nft agent", out.body.agents[0].nft_agent_id === 950, JSON.stringify(out.body.agents[0]));
+
+  // partner NFTs: a Robinhood Chain collection found by the scan, an Ethereum one reported by the page
+  const RHP = `0x${"b1".repeat(20)}`, ETHP = `0x${"e1".repeat(20)}`, PH = `0x${"c4".repeat(20)}`;
+  const parts = new Map([
+    ["bullas", parsePartner({ id: "bullas", name: "Bullas", on: true, config: { collection: { chain: "robinhood", chain_id: 4663, rpc: "https://x", contract: RHP, first_id: 1, last_id: 500 } } })],
+    ["t00ns", parsePartner({ id: "t00ns", name: "just t00ns", on: true, config: { collection: { chain: "ethereum", chain_id: 1, rpc: "https://y", contract: ETHP, first_id: 0, last_id: 999 } } })],
+  ]);
+  await pg.run(`insert into mine.vault_wallets (id, address, enc_key, nonce) values ('p_bullas:7', ?, 'x', 'x')`, `0x${"d1".repeat(20)}`);
+  const pl = [...bl, { ...boundLog(960n, 0n, RHP, 7n, 138_600_250, "0xc1"), data: `0x${(7n).toString(16).padStart(64, "0")}${PH.slice(2).padStart(64, "0")}` }];
+  let tx: any[] = [];
+  const pa = createAgents({ pg, send, rpc: "", tokenUri: async () => uri, partners: async () => parts,
+    receipt: async (chainId) => (chainId === 1 ? tx : null),
+    chain: { head: async () => 138_600_300, logs: async () => [], blockTime: async () => 0,
+      boundLogs: async (from, to, cs) => pl.filter((l) => Number(l.blockNumber) >= from && Number(l.blockNumber) <= to
+        && cs.map((c) => c.toLowerCase()).includes(`0x${l.topics[3].slice(-40)}`)) } });
+  await pa.scanBound();
+  const pn = await pa.partnerNft("bullas", 7);
+  check("RH partner NFT found by the scan", pn?.agent_id === 960 && pn.contract.toLowerCase() === RHP && pn.token === 7 && pn.adapter === "0x000000009d62675362a58911e3f32FEcf46F5E18", JSON.stringify(pn));
+  const pr = await pa.partnerRegistration("bullas", 7);
+  check("partner file names it and its wallet", pr?.name === "Bullas #7" && pr.registrations[0]?.agentId === 960
+    && pr.services.some((x: any) => x.name === "agentWallet"), JSON.stringify(pr));
+  check("fly still bound after the partner scan", (await pa.nftOf(122)).agent_id === 950);
+  tx = [{ ...boundLog(77n, 0n, ETHP, 5n, 20_000_000, "0x" + "e".repeat(64)) }];
+  const sn = await pa.seen(1, "0x" + "e".repeat(64));
+  const en = await pa.partnerNft("t00ns", 5);
+  check("Ethereum partner wake reported by the page", sn.found === 1 && en?.agent_id === 77 && en.chain_id === 1
+    && en.adapter === "0xde152AfB7db5373F34876E1499fbD893A82dD336", JSON.stringify([sn, en]));
+  check("a tx on an unknown chain is refused", !(await pa.seen(56, "0x" + "e".repeat(64))).ok);
+  check("an unknown partner NFT 404s", (await pa.partnerNft("bullas", 9999)) === null);
 } finally {
   await PG.stop();
 }

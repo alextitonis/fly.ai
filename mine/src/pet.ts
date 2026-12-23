@@ -181,12 +181,14 @@ export function createPet(d: PetDeps) {
     return { ok: true, n: calls.length };
   }
 
-  /** the filled trades of these fly wallets, newest first; lending, gas top-ups and cash swaps are upkeep, not trades */
+  /** the filled trades of these fly wallets, newest first, up to MAX_TRADES each; lending, gas top-ups and cash swaps are upkeep, not trades */
   async function tradesOf(vaults: string[]) {
     if (!vaults.length) return new Map<string, unknown[]>();
-    const rows = await d.pg.all<any>(`select vault, (extract(epoch from at) * 1000)::float8 as at, symbol, side, usd, tx_hash, reason
-      from mine.vault_trades where vault in (${vaults.map(() => "?").join(", ")}) and status = 'filled' and tag not in ('earn', 'gas', 'cash')
-      and at > now() - interval '1 day' order by at desc limit ${MAX_TRADES}`, ...vaults);
+    const rows = await d.pg.all<any>(`select vault, at, symbol, side, usd, tx_hash, reason from (
+        select vault, (extract(epoch from at) * 1000)::float8 as at, symbol, side, usd, tx_hash, reason,
+          row_number() over (partition by vault order by vault_trades.at desc) as rn
+        from mine.vault_trades where vault in (${vaults.map(() => "?").join(", ")}) and status = 'filled' and tag not in ('earn', 'gas', 'cash')
+        and at > now() - interval '1 day') t where rn <= ${MAX_TRADES} order by at desc`, ...vaults);
     const out = new Map<string, unknown[]>();
     for (const r of rows) {
       const list = out.get(r.vault) ?? [];

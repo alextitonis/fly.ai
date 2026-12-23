@@ -53,7 +53,8 @@ export async function siteRead(url: string, waitMs = 60_000): Promise<SiteRead |
 
 /** "!scan 0xabc base" / "!scan https://x.io" -> the scan request, or why not. */
 export function parse(args: string[]): { kind: "contract" | "site"; target: string; chain?: string } | string {
-  const [what = "", where = ""] = args;
+  // Discord users wrap links and addresses in <> to stop embeds: strip them first, or "<0x…>" is scanned as a site (from #986)
+  const what = (args[0] ?? "").replace(/^<|>$/g, ""), where = args[1] ?? "";
   if (!what) return "Usage: `!scan 0x… [robinhood|base|bsc|arbitrum]` or `!scan claim-site.xyz`";
   if (/^0x[0-9a-fA-F]{40}$/.test(what)) {
     const chain = (where || "robinhood").toLowerCase();
@@ -61,7 +62,7 @@ export function parse(args: string[]): { kind: "contract" | "site"; target: stri
     return { kind: "contract", target: what, chain };
   }
   if (/^0x/i.test(what)) return "That isn't a full contract address (0x and 40 characters).";
-  return { kind: "site", target: what.replace(/^<|>$/g, "") };
+  return { kind: "site", target: what };
 }
 
 export const scan: Command = {

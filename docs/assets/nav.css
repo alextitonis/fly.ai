@@ -27,7 +27,7 @@ nav ul a:hover { color: var(--text, #f4f7f6); }
   nav .wrap { height: auto; min-height: 58px; padding-block: 8px; flex-wrap: wrap; }
   nav ul { gap: 14px; font-size: 13px; flex-wrap: wrap; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   nav .wrap { height: auto; padding-block: 10px; flex-wrap: wrap; gap: 8px 14px; }
   nav ul { gap: 14px; font-size: 13px; flex-wrap: wrap; }
 }
@@ -71,7 +71,7 @@ nav li.dd:hover .ddmenu.wide, nav li.dd:focus-within .ddmenu.wide, nav li.dd.ope
   display: grid; grid-template-columns: repeat(2, minmax(240px, 280px)); column-gap: 4px; }
 /* a phone: a menu opens full width under the whole bar, not hung off its label (2026-10-02: the menus by either
    edge - Apps, Market, $FLYAI - ran off the screen) */
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   nav li.dd { position: static; }
   nav .ddmenu, nav .ddmenu.right { top: calc(100% - 4px); left: 12px; right: 12px; width: auto; min-width: 0; }
   nav .ddmenu a { white-space: normal; }
@@ -94,7 +94,7 @@ nav ul a.on::after, nav .ddlabel.on::after { margin: 3px auto 0; width: 16px; }
 nav .ddmenu { background: rgba(10,11,11,.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
               border-color: var(--edge, rgba(255,255,255,.07)); border-radius: var(--r-md, 16px); }
 nav .ddmenu a { border-radius: 10px; }
-@media (max-width: 760px) { nav ul { gap: 2px; } nav ul > li > a:not(.btn), nav .ddlabel { padding: 5px 7px !important; } }
+@media (max-width: 1024px) { nav ul { gap: 2px; } nav ul > li > a:not(.btn), nav .ddlabel { padding: 5px 7px !important; } }
 
 /* the current page: a mint pill, not an underline (the underline lifted the label above its neighbours) */
 nav ul a.on:not(.btn), nav .ddlabel.on { background: rgba(94,242,204,.1); color: var(--mint-hi, #a4fbe6) !important; }
@@ -117,7 +117,7 @@ nav .ddmenu.groups ul { display: flex; flex-direction: column; align-items: stre
 nav .ddmenu.groups a { padding: 7px 10px; font-size: 14px; }
 nav .ddh { margin: 4px 10px 6px; font: 600 11px var(--mono, "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace);
   letter-spacing: .1em; text-transform: uppercase; color: var(--mint, #5ef2cc); opacity: .8; }
-@media (max-width: 760px) { nav li.buycta a { padding: 7px 12px !important; font-size: 13px; } }
+@media (max-width: 1024px) { nav li.buycta a { padding: 7px 12px !important; font-size: 13px; } }
 
 /* the account menu on every page (nav.js account): Sign in, or the nickname with my flies, the leaderboard, a nickname box */
 nav li.acct .acct-in { white-space: nowrap; }
@@ -167,9 +167,9 @@ nav li.social a:hover, nav li.social a:focus-visible { color: var(--mint, #5ef2c
 /* one menu at a time (nav.js only()): a shut menu stays closed even under hover or focus */
 nav li.dd.shut:not(.open) .ddmenu { display: none !important; }
 
-/* the phone bar (2026-10-03): one row - logo, search, bell, account, ☰ - and the menus in a panel under it */
+/* the phone bar (2026-10-03; up to 1024 px since 2026-12-15, a tablet's bar put the logo alone on a row above the links): one row - logo, search, bell, account, ☰ - and the menus in a panel under it */
 nav li.burger, .mnav { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   nav .wrap { flex-wrap: nowrap !important; height: 56px !important; min-height: 0 !important; padding-block: 0 !important; gap: 10px !important; }
   nav .wrap > ul { flex: 1; min-width: 0; flex-wrap: nowrap !important; justify-content: flex-end !important; gap: 6px !important; width: auto !important; }
   nav li.main { display: none !important; }
@@ -202,7 +202,7 @@ nav li.burger, .mnav { display: none; }
 /* a narrow phone (2026-11-05, the user: "Buy $FLYAI is on top of the logo"): Buy, search, chat, bell, account and ☰
    were wider than the room right of the logo, and flex-end pushed the overflow left over it. Tighter pills here, and
    the account name is the one item that gives way: it shrinks to an ellipsis before the row can reach the logo */
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   nav .wrap > ul > li { flex: none; }
   nav .wrap > ul > li.acct { flex: 0 1 auto; min-width: 0; }
   nav li.acct .acct-btn { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-width: 0; }
@@ -216,7 +216,7 @@ nav li.burger, .mnav { display: none; }
   nav li.acct .acct-btn { padding: 6px 9px !important; font-size: 12px; }
   .burger-btn { width: 36px; height: 36px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   nav li.langli { display: none !important; }
   .mnav-lang { margin: 16px 8px 0; }
 }
@@ -347,3 +347,43 @@ a.td-q:hover { color: var(--mint, #5ef2cc); }
 h3 .fly-verified { width: 18px; height: 18px; font-size: 12px; }
 .td-sub { margin: 12px 0 6px; font: 600 13px var(--sans, system-ui); color: var(--muted, #9ba5a1); }
 .td-refq li .td-tick { width: 18px; text-align: center; }
+
+/* --- the bar, tidied (2026-12-15, the user: the header "looks kinda ugly") ---------------------------------------
+   search, chats and the bell are line icons now (nav.js navIcon), in the same round 34 px buttons as X, Discord and
+   Telegram; a thin rule splits the community links from the tools; the language menu is a code (EN) in a pill as tall
+   as the account pill, so the bar is one row on a laptop and nothing hangs under the account menu */
+nav .nav-ico { display: block; }
+nav li.srch .srch-btn, nav li.bell .bell-btn, nav li.chat .chat-btn, nav li.social a {
+  display: grid !important; place-items: center; width: 34px; height: 34px; padding: 0 !important; border-radius: 999px;
+  color: var(--muted, #9ba5a1); font-size: 0; line-height: 0; }
+nav li.srch .srch-btn:hover, nav li.bell .bell-btn:hover, nav li.chat .chat-btn:hover,
+nav li.dd.open > .srch-btn, nav li.dd.open > .bell-btn { color: var(--mint, #5ef2cc); background: rgba(255,255,255,.06); }
+nav li.social { gap: 0; }
+nav li.bell .bell-n, nav li.chat .chat-n { top: 1px; right: -1px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; line-height: 15px;
+  box-shadow: 0 0 0 2px #000; }
+nav li.langli { display: flex; align-items: center; }
+nav .langpick { -webkit-appearance: none; appearance: none; height: 34px; padding: 0 26px 0 12px; border-radius: 999px; cursor: pointer;
+  font: 600 12px/1 var(--mono, "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace); letter-spacing: .04em;
+  border: 1px solid var(--line, #1a1d1c); background: rgba(255,255,255,.02) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239ba5a1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center; }
+nav li.acct .acct-btn { height: 34px; display: inline-flex; align-items: center; }
+@media (min-width: 1025px) {
+  nav .wrap > ul { gap: 4px; }
+  nav li.social { margin-left: 6px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.08); }
+  nav li.buycta { margin-left: 6px; }
+  nav li.acct { margin-left: 4px; }
+}
+/* a narrow laptop: the community links leave the bar before it wraps (they are in every footer and the ☰ panel) */
+@media (min-width: 1025px) and (max-width: 1180px) { nav li.social { display: none !important; } }
+/* a tablet (761-1024 px) has the phone bar, but search and the bell open as a panel under their button, not the
+   whole width of the screen */
+@media (min-width: 761px) and (max-width: 1024px) {
+  nav li.srch .ddmenu.right, nav li.bell .ddmenu.right { left: auto; right: 16px; width: 380px; }
+}
+/* a phone: the icon buttons narrower, so Buy never reaches the logo (the 2026-11-05 rule above, kept with 34 px icons) */
+@media (max-width: 480px) {
+  nav li.srch .srch-btn, nav li.bell .bell-btn, nav li.chat .chat-btn { width: 30px; height: 32px; }
+}
+@media (max-width: 360px) {
+  nav li.srch .srch-btn, nav li.bell .bell-btn, nav li.chat .chat-btn { width: 26px; }
+  nav .nav-ico { width: 16px; height: 16px; }
+}

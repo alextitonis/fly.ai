@@ -32,6 +32,7 @@
     "test:referrals": "node --disable-warning=ExperimentalWarning src/referralstest.ts",
     "test:xlink": "node --disable-warning=ExperimentalWarning src/xlinktest.ts",
     "test:boxprizes": "node --disable-warning=ExperimentalWarning src/boxprizestest.ts",
+    "test:boxprizesrpc": "node --disable-warning=ExperimentalWarning --test src/boxprizesrpctest.ts",
     "test:activations": "node --disable-warning=ExperimentalWarning src/activationstest.ts",
     "test:gta": "node --disable-warning=ExperimentalWarning src/gtatest.ts",
     "test:badges": "node --disable-warning=ExperimentalWarning src/badgestest.ts",
@@ -40,17 +41,23 @@
     "test:league": "node --disable-warning=ExperimentalWarning src/leaguetest.ts",
     "test:flylevels": "node --disable-warning=ExperimentalWarning src/flylevelstest.ts",
     "test:tg": "node --disable-warning=ExperimentalWarning src/tgtest.ts",
+    "test:dclink": "node --disable-warning=ExperimentalWarning src/dclinktest.ts",
     "test:agents": "node --disable-warning=ExperimentalWarning src/agentstest.ts",
+    "test:quantum": "node --disable-warning=ExperimentalWarning src/quantumtest.ts",
+    "test:validators": "node --disable-warning=ExperimentalWarning src/validatorstest.ts",
+    "test:txwatch": "node --disable-warning=ExperimentalWarning src/txwatchtest.ts",
     "test:follow": "node --disable-warning=ExperimentalWarning src/followtest.ts",
     "test:coach": "node --disable-warning=ExperimentalWarning src/coachpasstest.ts",
     "test:feedrop": "node --disable-warning=ExperimentalWarning src/feedroptest.ts",
     "test:scan": "node --disable-warning=ExperimentalWarning src/scantest.ts",
+    "test:research": "node --disable-warning=ExperimentalWarning src/researchtest.ts",
     "test:deskchat": "node --disable-warning=ExperimentalWarning src/deskchattest.ts",
     "test:pet": "node --disable-warning=ExperimentalWarning src/pettest.ts",
     "test:expeditions": "node --disable-warning=ExperimentalWarning src/expeditionstest.ts",
     "test:push": "node --disable-warning=ExperimentalWarning src/pushtest.ts",
     "test:flychat": "node --disable-warning=ExperimentalWarning src/flychattest.ts",
     "test:buyweek": "node --disable-warning=ExperimentalWarning src/buyweektest.ts",
+    "test:boxdrop": "node --disable-warning=ExperimentalWarning src/boxdroptest.ts",
     "test:hunt": "node --disable-warning=ExperimentalWarning src/hunttest.ts",
     "test:launchpad": "node --disable-warning=ExperimentalWarning src/launchpadtest.ts",
     "test:launchlogo": "node --disable-warning=ExperimentalWarning src/launchlogotest.ts",
@@ -65,6 +72,7 @@
     "test:drypool": "node --disable-warning=ExperimentalWarning src/drypooltest.ts",
     "test:supervisor": "node --disable-warning=ExperimentalWarning src/supervisortest.ts",
     "test:screenbudget": "node --disable-warning=ExperimentalWarning src/screenbudgettest.ts",
+    "test:screensum": "node --disable-warning=ExperimentalWarning src/screensumtest.ts",
     "test:prune": "node --disable-warning=ExperimentalWarning src/prunetest.ts",
     "test:pg": "node --disable-warning=ExperimentalWarning src/pgtimeouttest.ts",
     "test:legacy": "node --disable-warning=ExperimentalWarning src/legacytest.ts",
@@ -77,7 +85,12 @@
     "export:dataset": "node --disable-warning=ExperimentalWarning scripts/export-dataset.ts",
     "pay:withdrawals": "node --disable-warning=ExperimentalWarning scripts/pay-withdrawals.ts",
     "pay:feedrop": "node --disable-warning=ExperimentalWarning scripts/pay-feedrop.ts",
-    "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts"
+    "fund:month": "node --disable-warning=ExperimentalWarning scripts/fund-month.ts",
+    "test:passfights": "node --disable-warning=ExperimentalWarning src/passfightstest.ts",
+    "test:rpcpool": "node --disable-warning=ExperimentalWarning src/rpcpooltest.ts",
+    "test:btcstamps": "node --disable-warning=ExperimentalWarning src/btcstampstest.ts",
+    "test:vaultrecord": "node --disable-warning=ExperimentalWarning src/vaultrecordtest.ts",
+    "test:mcp": "node --disable-warning=ExperimentalWarning src/mcptest.ts"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "^5.6.1",
@@ -92,6 +105,7 @@
   "dependencies": {
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
     "postgres": "^3.4.9"
   }
 }

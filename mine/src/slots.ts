@@ -58,15 +58,15 @@ export function createSlots(d: SlotsDeps) {
 
   // ---- the house ---------------------------------------------------------------------------------------
   /** What the house won (positive) or lost on spins since `since`. */
-  async function houseNet(since = 0): Promise<bigint> {
+  async function houseNet(since = 0, q: Q = pg): Promise<bigint> {
     let net = 0n;
-    for (const r of await pg.all<{ stake_wei: string; payout_wei: string }>("select stake_wei, payout_wei from mine.slots_spins where created_at >= ?", since)) {
+    for (const r of await q.all<{ stake_wei: string; payout_wei: string }>("select stake_wei, payout_wei from mine.slots_spins where created_at >= ?", since)) {
       net += BigInt(r.stake_wei) - BigInt(r.payout_wei);
     }
     return net;
   }
   /** Spinning stops by itself once the house is down SLOTS_HOUSE_STOP over the last day (as roulette's stop). */
-  const paused = async () => CFG.houseStop > 0n && -(await houseNet(Date.now() - 86_400_000)) >= CFG.houseStop;
+  const paused = async (q: Q = pg) => CFG.houseStop > 0n && -(await houseNet(Date.now() - 86_400_000, q)) >= CFG.houseStop;
 
   // ---- views -----------------------------------------------------------------------------------------
   async function config() {
@@ -182,6 +182,8 @@ export function createSlots(d: SlotsDeps) {
     // under the wallet's lock: the balance and the day's limit can't change between the checks and the booking
     // (Postgres runs requests side by side, where SQLite ran one writer at a time)
     await pg.tx(async (q) => {
+      // the house stop again, under one lock for every spin: spins arriving together can't all slip past it (from #721)
+      if (await paused(q)) throw new HttpError(503, "slots are paused for now; try again later");
       const spent = await daySpent(wallet, q);
       if (spent + stake > maxDay) throw new HttpError(400, `you can spin at most ${fromWei(maxDay)} FLYAI a day (UTC); ${fromWei(spent)} so far`);
       const balance = await balanceOf(q, wallet);
@@ -192,7 +194,7 @@ export function createSlots(d: SlotsDeps) {
       await q.run(`insert into mine.slots_spins (id, wallet, stake_wei, mult, payout_wei, stops, symbols, commit_hash, server_seed, client_seed, created_at)
         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, wallet, stake.toString(), r.mult, payout.toString(), JSON.stringify(r.stops), JSON.stringify(r.symbols), c.hash, c.server_seed, clientSeed, Date.now());
-    }, lockWallet(wallet));
+    }, lockWallet(wallet), "slots:house");
     return spinView(id);
   }
 

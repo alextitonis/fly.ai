@@ -64,6 +64,18 @@ async function upload(bytes) {
   return json.hash;
 }
 
+/** A binary download (a settled output, a run's theta): an HTTP error is an error, never the file's bytes. */
+async function download(url) {
+  const res = await fetch(SERVER + url);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    let message;
+    try { message = JSON.parse(body).error; } catch { /* not JSON: fall through to the status */ }
+    throw new Error(`download ${url}: ${message ?? `HTTP ${res.status}`}`);
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
 async function inputsFrom(dir) {
   const files = readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
   const hashes = [];
@@ -102,7 +114,8 @@ function shard(rows, classes) {
 
 /** An MLP train run from a CSV of numbers (last column the class): a tenth held out, the rest in shards of ~2,000 rows. */
 async function trainCsvSpec(path) {
-  const rows = readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[,;\t]/).map(Number)).filter((r) => r.every(Number.isFinite));
+  // an empty cell is a missing value, not 0 (Number("") is 0): NaN drops the row like any other non-numeric cell
+  const rows = readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[,;\t]/).map((c) => (c.trim() === "" ? NaN : Number(c)))).filter((r) => r.every(Number.isFinite));
   if (rows.length < 20) throw new Error("the CSV needs at least 20 rows of numbers");
   const cols = rows[0].length;
   if (cols < 2 || rows.some((r) => r.length !== cols)) throw new Error("every row needs the same number of columns, at least two");
@@ -220,7 +233,7 @@ if (command === "config") {
     wallet, spec, bid: flag("bid") ?? quote.bid, budget: flag("budget") ?? quote.full_cost,
     hours: flag("hours") ? Number(flag("hours")) : undefined, webhook: flag("webhook"),
   });
-  writeFileSync(keyFile(order.id), JSON.stringify({ id: order.id, order_key: order.order_key, webhook_secret: order.webhook_secret, server: SERVER }, null, 2));
+  writeFileSync(keyFile(order.id), JSON.stringify({ id: order.id, order_key: order.order_key, webhook_secret: order.webhook_secret, server: SERVER }, null, 2), { mode: 0o600 });   // owner-only: the key adds jobs to and stops a paid order (no effect on Windows)
   const payLink = `${SITE}/compute/jobs?pay=${order.id}`;
   say(`order ${order.id} created, unpaid (its key is in ${keyFile(order.id)}; it isn't shown again)`);
   say(`pay ${order.budget} $FLYAI from ${order.wallet}: ${payLink}`);
@@ -255,7 +268,7 @@ if (command === "config") {
     page = await call(`/api/orders/${id}/results?after=${after}&limit=1000`);
     for (const row of page.rows) {
       const name = String(row.index ?? row.seq).padStart(6, "0"); // program jobs have an index, sweep rows a seq
-      if (row.output?.url) writeFileSync(join(dir, `${name}.out`), Buffer.from(await (await fetch(SERVER + row.output.url)).arrayBuffer()));
+      if (row.output?.url) writeFileSync(join(dir, `${name}.out`), await download(row.output.url));
       writeFileSync(join(dir, `${name}.json`), JSON.stringify(row));
     }
     after = page.next;
@@ -302,7 +315,7 @@ if (command === "config") {
 } else if (command === "theta") {
   const r = await call(`/api/runs/${flag("run")}?points=0`);
   const url = has("best") && r.best?.url ? r.best.url : r.theta.url;
-  const bytes = Buffer.from(await (await fetch(SERVER + url)).arrayBuffer());
+  const bytes = await download(url);
   const file = flag("out") ?? `theta-${r.id.slice(0, 8)}${has("best") ? "-best" : ""}.${r.kind === "evolve" ? "f64" : "f32"}`;
   writeFileSync(file, bytes);
   say(`${r.params} parameters (${r.format}) written to ${file}; in Python: numpy.fromfile("${file}", "${r.kind === "evolve" ? "<f8" : "<f4"}")`);
@@ -310,3 +323,4 @@ if (command === "config") {
 } else {
   console.log(readFileSync(new URL(import.meta.url), "utf8").split("*/")[0].replace(/^#!.*\n\/\*\*\n/, ""));
 }
+
