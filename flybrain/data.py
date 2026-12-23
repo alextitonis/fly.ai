@@ -51,13 +51,21 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
+    # Preflight every target before fetching or replacing anything: if only
+    # weights.npz is blocked, the run must not first download (or, under
+    # force, replace) brain.npz and then abort. Same refusal
+    # build.download_all makes for a directory named like a source: never
+    # delete it, and never hash/replace it -- _sha256 on a directory dies
+    # with a bare IsADirectoryError. lexists, not exists, so a dangling
+    # symlink is refused too instead of being silently replaced.
+    for name in FILES:
+        target = data / name
+        if target.is_symlink() and not target.exists():
+            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run")
+        if target.exists() and not target.is_file():
+            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run")
     for name, expected in FILES.items():
         target = data / name
-        if target.exists() and not target.is_file():
-            # Same refusal build.download_all makes for a directory named
-            # like a source: never delete it, and never hash/replace it --
-            # _sha256 on a directory dies with a bare IsADirectoryError.
-            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run")
         if target.exists() and not force:
             if _sha256(target) != expected:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
@@ -100,6 +108,8 @@ def ensure_data(data: Path | str | None = None) -> Path:
     try:
         download(data)
     except RuntimeError as e:
+        if "exists but is not a file" in str(e):
+            raise
         raise FileNotFoundError(
             f"no brain files in {data} and the download failed ({e}). Build them from the MaleCNS "
             f"release instead: pip install \"flybrain[build]\" && flybrain build --data \"{data}\"") from e

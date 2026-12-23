@@ -121,6 +121,20 @@ def test_a_directory_named_like_a_brain_file_is_not_data(tmp_path, monkeypatch):
     assert data_mod.has_data(target) is False
     with pytest.raises(RuntimeError, match="not a file"):
         data_mod.download(target, url=(tmp_path / "missing").as_uri())
-    with pytest.raises(FileNotFoundError, match="not a file"):
+    with pytest.raises(RuntimeError, match="not a file"):
         data_mod.ensure_data(target)
     assert (target / "brain.npz").is_dir()          # left exactly as found
+
+
+def test_download_preflights_both_targets_before_fetching(tmp_path, monkeypatch):
+    # Only the second file is blocked: the refusal must come before the
+    # first file is fetched or (under force) replaced, not after it.
+    monkeypatch.setattr(data_mod, "FILES", {"brain.npz": "0" * 64, "weights.npz": "0" * 64})
+    target = tmp_path / "data"
+    target.mkdir()
+    (target / "brain.npz").write_bytes(b"a local build")
+    (target / "weights.npz").mkdir()
+    with pytest.raises(RuntimeError, match="not a file"):
+        data_mod.download(target, url=(tmp_path / "missing").as_uri(), force=True)
+    assert (target / "brain.npz").read_bytes() == b"a local build"
+    assert (target / "weights.npz").is_dir()
