@@ -182,8 +182,13 @@ def sign_day(agent_id: int, day, lines: list[str], secret_key: str) -> dict:
     day_start = datetime.fromisoformat(d + "T00:00:00+00:00")
     for l in lines:
         text = l.split("|")[0]
+        # fromisoformat also accepts ISO forms Date.parse refuses (basic
+        # "20261203T120000Z", week dates, offsets with seconds or hours
+        # alone), so gate on the extended format Date.parse reads first.
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}([Tt ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?([Zz]|[+-]\d{2}:?\d{2})?)?", text):
+            raise ValueError(f"a trade line's time is outside the log's day (the validators refuse it): {l!r}")
         try:
-            when = datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
+            when = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text)
         except ValueError:
             raise ValueError(f"a trade line's time is outside the log's day (the validators refuse it): {l!r}") from None
         if when.tzinfo is None:

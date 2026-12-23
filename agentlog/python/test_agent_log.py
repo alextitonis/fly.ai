@@ -134,7 +134,10 @@ def test_sign_day_refuses_a_line_time_outside_the_day():
     # bundlecheck refuses an entry whose time is unparseable or outside the log's UTC
     # day; sign_day must refuse it before signing, in both packages.
     k = generate_key()
-    for bad in ["t", "not-a-time", "2026-12-03T01:00:00+07:00", "2026-12-04T00:00:00.000Z"]:
+    # the last four are ISO forms fromisoformat accepts but Date.parse refuses,
+    # so the validators would reject a day Python had already signed
+    for bad in ["t", "not-a-time", "2026-12-03T01:00:00+07:00", "2026-12-04T00:00:00.000Z",
+                "20261203T120000Z", "2026-W49-4T12:00:00Z", "2026-12-03T12:00:00+00:00:30", "2026-12-03T12:00:00+00"]:
         try:
             sign_day(7, "2026-12-03", [f"{bad}|X|buy|||||"], k["secretKey"])
             assert False, bad
