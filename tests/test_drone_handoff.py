@@ -437,6 +437,19 @@ def test_detour_bend_keeps_both_legs_clear_of_the_pad():
     assert _dist_to_seg(bent, goal, pad) >= PAD_KEEP - 0.02
 
 
+def test_detour_bend_antipodal_on_the_rim_still_clears():
+    # Endpoints exactly opposite on the rim: the tangent lines are parallel,
+    # so the tangent-intersection fallback has no candidate and used to
+    # return the unchecked perpendicular point, whose legs cut the keep-out.
+    pad = np.zeros(2)
+    here = np.array([PAD_KEEP, 0.0])
+    goal = np.array([-PAD_KEEP, 0.0])
+    bent = _around(here, goal, pad, PAD_KEEP)
+    assert bent is not None
+    assert _dist_to_seg(here, bent, pad) >= PAD_KEEP - 0.02
+    assert _dist_to_seg(bent, goal, pad) >= PAD_KEEP - 0.02
+
+
 def test_avoid_appearing_after_pick_does_not_stall_the_row():
     """avoid shows up after the row was picked (the link went quiet). The point already in the list is still the goal,
     so a drone sitting on it steps past instead of being sent to the rim and hovering there."""

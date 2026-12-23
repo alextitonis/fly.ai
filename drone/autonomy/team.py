@@ -125,18 +125,27 @@ def _around(here: np.ndarray, goal: np.ndarray, pad: np.ndarray, radius: float) 
         perp = np.array([-unit[1], unit[0]])
         return [a * unit + b * perp, a * unit - b * perp]
 
-    best = None
+    candidates = []
     for u in tangent_normals(here):
         for v in tangent_normals(goal):
             try:
                 w = pad + np.linalg.solve(np.stack([u, v]), np.array([radius, radius]))
             except np.linalg.LinAlgError:
                 continue
-            if _seg_dist(here, w, pad) >= radius - 1e-2 and _seg_dist(w, goal, pad) >= radius - 1e-2:
-                path = float(np.hypot(*(w - here)) + np.hypot(*(goal - w)))
-                if best is None or path < best[0]:
-                    best = (path, w)
-    return best[1] if best is not None else pad + n * radius * 2.0
+            candidates.append(w)
+    # Antipodal endpoints on the rim have parallel tangent lines, so no
+    # tangent intersection exists; near-parallel normals can also intersect
+    # arbitrarily far away. Farther points on the perpendicular through the
+    # pad are the bounded alternative: both legs approach the radius from
+    # below as the point recedes, so a large enough scale clears the same
+    # radius - 1e-2 bar, and the shortest clear candidate wins either way.
+    for scale in (3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0):
+        candidates += [pad + n * radius * scale, pad - n * radius * scale]
+    clear = [w for w in candidates
+             if _seg_dist(here, w, pad) >= radius - 1e-2 and _seg_dist(w, goal, pad) >= radius - 1e-2]
+    if clear:
+        return min(clear, key=lambda w: float(np.hypot(*(w - here)) + np.hypot(*(goal - w))))
+    return pad + n * radius * 2.0
 
 
 def pad_offsets(n: int) -> list[np.ndarray]:
