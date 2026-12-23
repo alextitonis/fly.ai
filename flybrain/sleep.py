@@ -306,6 +306,15 @@ class Sleeper:
                 for idx in groups:
                     if len(idx) >= 2:
                         val[idx[len(idx) - min(len(idx) - 1, max(1, int(len(idx) * self.val_share))):]] = True
+                    else:
+                        # A singleton context's only row is held out too, when
+                        # other contexts provide training rows: exempting it
+                        # trained on it and never gated it, and a night of
+                        # nothing but singletons skipped tonight's gate
+                        # entirely even with a current model to check against.
+                        val[idx] = True
+                if val.all():
+                    val[groups[0][0]] = False   # all singletons: keep one train row, gate the rest
         n_val = int(val.sum())
         Xt, yt, Xv, yv = X[~val], y[~val], X[val], y[val]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or

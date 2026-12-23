@@ -306,3 +306,22 @@ def test_shared_gate_holds_out_each_context_not_only_the_last_woken():
     rep = s.sleep()
     assert rep["chains"]["all"]["accepted"] is False
     assert s.predict(np.array([[0.0]]))[0] == 0.0
+
+
+def test_shared_gate_holds_out_singleton_contexts():
+    # A context with a single row tonight used to contribute no held-out
+    # row (the len(idx) >= 2 condition): its only row was trained on and
+    # never gated, and a night where every context was a singleton yielded
+    # no held-out rows and skipped tonight's gate entirely.
+    s = Sleeper(RidgeHeads(1e-2), prune_every=100, hold_out=0.0)
+    s.wake(np.ones((400, 1)), np.zeros(400), "B")
+    s.sleep()
+    s.wake(np.array([[0.0]]), np.array([0.0]), "A")          # singleton context
+    s.wake(np.ones((400, 1)), np.full(400, 5.0), "B")
+    rep = s.sleep()
+    assert "recent" in rep["chains"]["all"]                  # tonight's gate ran
+    # All singletons: one row trains, the rest are gated, gate still runs.
+    s.wake(np.array([[0.0]]), np.array([0.0]), "A")
+    s.wake(np.array([[1.0]]), np.array([5.0]), "B")
+    rep = s.sleep()
+    assert "recent" in rep["chains"]["all"]
