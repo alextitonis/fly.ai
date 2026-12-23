@@ -8,8 +8,9 @@ Main wiring findings checked here, from the published MaleCNS v1.0 weight matrix
   more than JO-A or JO-B, so the sound subgroup is not the dominant driver of that relay in this connectome;
 * JO-F, the mixed group, sends most of its output to other JONs rather than out of the antenna.
 
-Needs the brain data ($FLY_DATA or flybrain's default folder); skipped when it isn't downloaded.
+Only the wiring tests need brain data ($FLY_DATA or the default folder). The CSV check runs offline.
 """
+import csv
 import os
 from pathlib import Path
 
@@ -23,11 +24,35 @@ GROUPS = {
     "JO-A": ["JO-A", "JO-A1", "JO-A2", "JO-A3", "JO-A4"],
     "JO-B": ["JO-B", "JO-B1_a", "JO-B1_b", "JO-B1_c", "JO-B2", "JO-B3", "JO-B4_a", "JO-B4_b"],
     "JO-C": ["JO-CA1", "JO-CA2", "JO-CL", "JO-CM"],
+    "JO-D": ["JO-DA", "JO-DP"],
     "JO-E": ["JO-ED1", "JO-ED2_a", "JO-ED2_b", "JO-ED2_c", "JO-EV1", "JO-EV2", "JO-EV3", "JO-EV4", "JO-EV5", "JO-EV6"],
     "JO-F": ["JO-FD1", "JO-FD2", "JO-FV"],
     "JO-mz": ["JO-mz"],
 }
 JO_TYPES = set(sum(GROUPS.values(), [])) | {"JO-unclear"}
+
+
+def test_control_baselines_match_called_counts():
+    """The real count must use the same (type, side) pairs in both tables."""
+    folder = Path(__file__).parent / "johnstons_organ"
+    with (folder / "sim_called_counts.csv").open(newline="") as fh:
+        counts = {(r["subgroup"], r["side"], r["strength"]): int(r["n_called"])
+                  for r in csv.DictReader(fh)}
+    pairs = {key: set() for key in counts}
+    with (folder / "sim_called.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            pairs[r["subgroup"], r["side"], r["strength"]].add((r["cell_type"], r["cell_side"]))
+    assert counts == {key: len(hits) for key, hits in pairs.items()}
+    with (folder / "sim_controls.csv").open(newline="") as fh:
+        controls = list(csv.DictReader(fh))
+    assert {r["control"] for r in controls if r["control"].startswith("shuffled")} == {
+        "shuffled JO-A L", "shuffled JO-C L"
+    }
+    assert any(r["control"].startswith("random sensory") for r in controls)
+    for row in controls:
+        name = row["control"]
+        group, side = ("JO-C", "L") if name.startswith("random sensory") else name.split()[1:]
+        assert int(row["real_n_called"]) == counts[group, side, row["strength"]]
 
 
 @pytest.fixture(scope="module")
@@ -51,6 +76,7 @@ def test_subgroup_sizes(cns):
     brain = cns[0]
     n = {g: len(brain.cells(t)) for g, t in GROUPS.items()}
     assert n["JO-A"] == 50 and n["JO-C"] == 68 and n["JO-E"] == 267
+    assert n["JO-D"] == len(_cells(brain, GROUPS["JO-D"], "L")) == 8
     assert len(brain.cells(["JO-unclear"])) == 102
 
 
@@ -65,7 +91,7 @@ def test_subgroups_target_near_disjoint_types(cns):
             if ct[j] not in JO_TYPES:
                 agg[(ct[j], sd[j])] = agg.get((ct[j], sd[j]), 0.0) + out[j]
         top = sorted(agg.items(), key=lambda kv: -abs(kv[1]))[:20]
-        return {t for (t, _), _ in top}
+        return {pair for pair, _ in top}
 
     pairs = [("JO-A", "JO-B"), ("JO-A", "JO-C"), ("JO-A", "JO-E"), ("JO-B", "JO-C"), ("JO-B", "JO-E"), ("JO-C", "JO-E")]
     for a, b in pairs:
