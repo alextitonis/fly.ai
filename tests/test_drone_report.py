@@ -46,3 +46,14 @@ def test_dict_merge_still_only_overrides_the_kinds_it_names():
     _sight(rep, "fire", 0.0, 0.0)
     _sight(rep, "fire", 9.0, 1.0)
     assert len(rep.finds) == 1
+
+
+def test_no_merge_argument_keeps_the_default_radius_for_unnamed_kinds():
+    rep = Reporter(None)
+    _sight(rep, "vehicle", 0.0, 0.0)
+    _sight(rep, "vehicle", 3.0, 1.0)
+    assert len(rep.finds) == 1
+    rep = Reporter(None)
+    _sight(rep, "vehicle", 0.0, 0.0)
+    _sight(rep, "vehicle", 9.0, 1.0)
+    assert len(rep.finds) == 2
