@@ -29,6 +29,19 @@ def test_scramble_preserves_postsynaptic_abs_weight_totals_without_bad_pairs():
     assert len(np.unique(pairs, axis=0)) == len(pairs)
     assert np.array_equal(np.sign(repaired_weights), np.sign(weights))
 
+def test_scramble_count_is_the_edges_whose_target_changed():
+    # Same fixture as above: the shuffle leaves some targets in place and one
+    # self-loop to repair, so a counter that adds every shuffled edge plus two
+    # per repair reports more rewired edges than the wiring has.
+    indptr = np.array([0, 2, 4, 6, 8, 10])
+    indices = np.array([1, 2, 2, 3, 3, 4, 4, 0, 0, 1])
+    weights = np.array([1., -2., 4., -5., 7., -8., 10., -11., 13., -14.])
+
+    _, repaired_targets, _, rewired = scramble_csc(indptr, indices, weights, seed=7)
+
+    assert rewired == int(np.count_nonzero(repaired_targets != indices))
+    assert rewired <= len(indices)
+
 
 def test_apply_scramble_reaches_a_deterministic_brain(make_brain):
     """apply_scramble replaces the CSC wiring; the deterministic path sums from
