@@ -7,15 +7,17 @@ Question (issue #52): is the real wiring a better reservoir than random networks
 size?  For each task the same brain runs four wirings:
 
   connectome       the MaleCNS wiring as loaded (it has self-loops);
-  weight-shuffle   the same neuron pairs, the weight values permuted among them (keeps the
-                   connection count, the weight distribution, and the connectome's self-loops);
+  weight-shuffle   the same neuron pairs, the weight magnitudes permuted among them (keeps the
+                   connection count, the weight-magnitude distribution, and the connectome's
+                   self-loops; each presynaptic neuron keeps its sign, as in flybrain.controls);
   rewired          degree-preserving rewiring: every presynaptic neuron keeps its weights and
                    every neuron keeps its in-degree (postsynaptic targets are permuted across
                    all edges, as in notebooks/reservoir.ipynb). Duplicate pairs and self-loops
                    are removed by swapping targets, which preserves in-degree, so this graph
                    has no self-loops;
   Erdos-Renyi      the same number of connections between uniformly random pairs, carrying the
-                   connectome's weight values in random order. No self-loops, no duplicate pairs.
+                   connectome's weight magnitudes in random order, each presynaptic neuron
+                   keeping its sign. No self-loops, no duplicate pairs.
 
 All three controls are edge-matched: each has exactly the connectome's number of connections
 and no duplicate pairs. Only the rewired graph and Erdos-Renyi are loop-free. Weight-shuffle
@@ -161,6 +163,30 @@ def random_pairs(rng, m, n, receivers):
             return keys // n, keys % n
 
 
+def presynaptic_signs(original, rng):
+    """+1/-1 per presynaptic neuron: its column's sign (the sign of the column sum for a
+    mixed-sign column). A neuron with no outgoing synapses in the connectome samples a
+    sign at the empirical positive fraction, as in flybrain.controls. Permuting signed
+    weights instead would give almost every neuron both excitatory and inhibitory
+    outputs -- a Dale's-law violation the connectome and the rewired control do not
+    have, so the comparison would confound wiring with neurotransmitter identity."""
+    csc = original.tocsc()
+    col_sum = np.asarray(csc.sum(axis=0)).ravel()
+    has_out = np.diff(csc.indptr) > 0
+    pos_frac = float((col_sum[has_out] > 0).mean()) if has_out.any() else 0.5
+    signs = np.where(rng.random(original.shape[0]) < pos_frac, np.float32(1.0), np.float32(-1.0))
+    signs[has_out] = np.where(col_sum[has_out] < 0, np.float32(-1.0), np.float32(1.0))
+    return signs
+
+
+def mixed_sign_columns(W):
+    """Presynaptic neurons with both excitatory and inhibitory outputs in W."""
+    csc = W.tocsc()
+    pos = np.asarray((csc > 0).sum(axis=0)).ravel()
+    neg = np.asarray((csc < 0).sum(axis=0)).ravel()
+    return int(np.sum((pos > 0) & (neg > 0)))
+
+
 def control_wirings(original, seed):
     """The three controls, plus the connectome itself, as CSR matrices for one seed.
 
@@ -174,7 +200,8 @@ def control_wirings(original, seed):
     receivers = np.flatnonzero(row_strength > 0)   # rows the connectome delivers input to
     coo = original.tocoo()
 
-    data = np.random.default_rng(seed).permutation(coo.data)
+    rng_shuffle = np.random.default_rng(seed)
+    data = rng_shuffle.permutation(np.abs(coo.data)) * presynaptic_signs(original, rng_shuffle)[coo.col]
     weight_shuffle = match_input_strength(
         row_strength, sparse.coo_matrix((data, (coo.row, coo.col)), shape=original.shape))
 
@@ -187,9 +214,9 @@ def control_wirings(original, seed):
     rng_er = np.random.default_rng(seed + 10_000)
     redraw_collisions(rng_er.permutation(coo.row), coo.col, n, rng_er, reject_self_loops=False)
     post, pre = random_pairs(rng_er, m, n, receivers)
+    data = rng_er.permutation(np.abs(original.data)) * presynaptic_signs(original, rng_er)[pre]
     erdos = match_input_strength(
-        row_strength, sparse.coo_matrix((rng_er.permutation(original.data), (post, pre)),
-                                        shape=original.shape))
+        row_strength, sparse.coo_matrix((data, (post, pre)), shape=original.shape))
     return {"connectome": original, "weight-shuffle": weight_shuffle,
             "rewired": rewired, "erdos-renyi": erdos}
 
@@ -203,12 +230,15 @@ def use_weights(brain, W):
 
 
 def check_wiring(wirings):
-    """nnz matches, the two loop-free controls have no diagonal, weight-shuffle keeps it."""
+    """nnz matches, the two loop-free controls have no diagonal, weight-shuffle keeps it,
+    and no control gives a neuron both excitatory and inhibitory outputs."""
     nnz = wirings["connectome"].nnz
     loops = {net: self_loop_count(wirings[net]) for net in NETWORKS}
     for net in NETWORKS:
         if wirings[net].nnz != nnz:
             raise RuntimeError(f"{net} nnz {wirings[net].nnz} != connectome {nnz}")
+        if net != "connectome" and mixed_sign_columns(wirings[net]):
+            raise RuntimeError(f"{net} has {mixed_sign_columns(wirings[net])} mixed-sign presynaptic neurons")
     if loops["weight-shuffle"] != loops["connectome"]:
         raise RuntimeError("weight-shuffle self-loops differ from the connectome")
     for net in LOOP_FREE:
