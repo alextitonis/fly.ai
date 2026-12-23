@@ -148,7 +148,7 @@ def bases_for(X: np.ndarray, ks) -> dict:
                 # rank a "component" is a null direction whose training scale is
                 # ~0, so standardising by sd + 1e-6 would blow new data up by ~1e6
                 # along it. Keep only the components that exist.
-                rank = int((s > s[0] * max(X.shape) * np.finfo(float).eps).sum()) if s.size and s[0] > 0 else 0
+                rank = int((s > s[0] * max(X.shape) * np.finfo(s.dtype).eps).sum()) if s.size and s[0] > 0 else 0
             P = vt[:min(k, rank)].T.astype(np.float32)
         sd = ((X - mu) @ P).std(0) + 1e-6
         out[k] = (mu, P, sd)
