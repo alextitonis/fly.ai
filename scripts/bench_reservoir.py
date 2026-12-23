@@ -174,7 +174,7 @@ def presynaptic_signs(original, rng):
     col_sum = np.asarray(csc.sum(axis=0)).ravel()
     has_out = np.diff(csc.indptr) > 0
     pos_frac = float((col_sum[has_out] > 0).mean()) if has_out.any() else 0.5
-    signs = np.where(rng.random(original.shape[0]) < pos_frac, np.float32(1.0), np.float32(-1.0))
+    signs = np.where(rng.random(original.shape[1]) < pos_frac, np.float32(1.0), np.float32(-1.0))
     signs[has_out] = np.where(col_sum[has_out] < 0, np.float32(-1.0), np.float32(1.0))
     return signs
 
@@ -231,13 +231,16 @@ def use_weights(brain, W):
 
 def check_wiring(wirings):
     """nnz matches, the two loop-free controls have no diagonal, weight-shuffle keeps it,
-    and no control gives a neuron both excitatory and inhibitory outputs."""
+    and neither sign-permuting control gives a neuron both excitatory and inhibitory
+    outputs. Rewired is exempt from that last check: it keeps every presynaptic
+    neuron's own weights, so a mixed-sign column in the connectome stays mixed
+    there by construction -- exactly as in the connectome itself."""
     nnz = wirings["connectome"].nnz
     loops = {net: self_loop_count(wirings[net]) for net in NETWORKS}
     for net in NETWORKS:
         if wirings[net].nnz != nnz:
             raise RuntimeError(f"{net} nnz {wirings[net].nnz} != connectome {nnz}")
-        if net != "connectome" and mixed_sign_columns(wirings[net]):
+        if net in ("weight-shuffle", "erdos-renyi") and mixed_sign_columns(wirings[net]):
             raise RuntimeError(f"{net} has {mixed_sign_columns(wirings[net])} mixed-sign presynaptic neurons")
     if loops["weight-shuffle"] != loops["connectome"]:
         raise RuntimeError("weight-shuffle self-loops differ from the connectome")

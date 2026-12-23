@@ -48,3 +48,23 @@ def test_controls_keep_presynaptic_signs():
             # Every neuron that sends in both keeps the connectome's sign for it.
             both = (want != 0) & (got != 0)
             assert np.array_equal(got[both], want[both])
+
+
+def test_mixed_sign_connectome_column_does_not_break_check_wiring():
+    # Rewired keeps each presynaptic neuron's own weights, so a mixed-sign
+    # column in the connectome stays mixed there; check_wiring must not
+    # reject the benchmark for the input presynaptic_signs anticipates.
+    original = _connectome()
+    coo = original.tocoo()
+    data = coo.data.copy()
+    col = int(coo.col[0])
+    same_col = coo.col == col
+    assert same_col.sum() > 1
+    data[np.flatnonzero(same_col)[0]] *= -1
+    mixed = sparse.csr_matrix((data, (coo.row, coo.col)), shape=original.shape, dtype=np.float32)
+    assert bench.mixed_sign_columns(mixed) == 1
+    wirings = bench.control_wirings(mixed, 0)
+    bench.check_wiring(wirings)  # must not raise on rewired
+    assert bench.mixed_sign_columns(wirings["rewired"]) >= 1
+    assert bench.mixed_sign_columns(wirings["weight-shuffle"]) == 0
+    assert bench.mixed_sign_columns(wirings["erdos-renyi"]) == 0
