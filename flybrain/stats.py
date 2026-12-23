@@ -286,13 +286,13 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
             raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {raw.tolist()}")
         try:
             numeric = raw.astype(float)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {raw.tolist()}") from None
         if not np.all(np.isfinite(numeric)) or not np.all(numeric == np.floor(numeric)):
             raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {raw.tolist()}")
+        if numeric.size and (numeric.min() < 0 or numeric.max() >= brain.n):
+            raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {raw.tolist()}")
         cells = numeric.astype(np.int64)
-        if cells.size and (cells.min() < 0 or cells.max() >= brain.n):
-            raise ValueError(f"cells must be neuron indices in [0, {brain.n}), got {cells.tolist()}")
     if cells.size == 0:
         raise ValueError("cells is empty")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
