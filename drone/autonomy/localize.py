@@ -73,12 +73,18 @@ class FusedLocalizer(Localizer):
             self.run = 0.0
 
     def correct(self, fix: GpsFix) -> None:
-        self.correct_xy(np.array([fix.x, fix.y]), np.eye(2) * fix.accuracy ** 2, gps=True)
+        R = np.zeros((2, 2))
+        np.fill_diagonal(R, fix.accuracy ** 2)     # eye * inf would warn on the off-diagonal zeros
+        self.correct_xy(np.array([fix.x, fix.y]), R, gps=True)
 
     def correct_xy(self, xy: np.ndarray, R: np.ndarray, gps: bool = False) -> bool:
         """A position fix with its own covariance (GPS, or the dock light, beacon.py). One gate for both."""
+        xy, R = np.asarray(xy, float), np.asarray(R, float)
+        if xy.shape != (2,) or R.shape != (2, 2) or not (np.all(np.isfinite(xy)) and np.all(np.isfinite(R))):
+            self.rejected += 1     # a non-finite fix is no fix: the gate below cannot refuse NaN, and one NaN pose never recovers
+            return False
         P = self.P + np.eye(2) * self.run ** 2 if self.run else self.P
-        r = np.asarray(xy, float) - self.p
+        r = xy - self.p
         S = P + R
         if float(r @ np.linalg.solve(S, r)) > self.gate ** 2 and np.trace(P) < np.trace(R) * 4:
             self.rejected += 1

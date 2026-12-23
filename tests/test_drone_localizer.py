@@ -50,3 +50,19 @@ def test_accepted_fix_still_folds_scale_drift_identically() -> None:
     assert loc.run == 0.0
     assert loc.pose().sigma < sigma_before
     assert 10.0 < loc.pose().x <= 10.5
+
+
+def test_nonfinite_fix_is_rejected_not_counted_and_does_not_poison_the_pose() -> None:
+    """A NaN/inf GPS fix (or accuracy) slips past the sigma gate -- every NaN comparison is false -- and one
+    accepted NaN makes the pose NaN for good, at a confidently small sigma. It must count as rejected."""
+    for fix in (GpsFix(x=float("nan"), y=0.0, z=6.0, accuracy=1.0, t=1.0),
+                GpsFix(x=0.0, y=float("inf"), z=6.0, accuracy=1.0, t=1.0),
+                GpsFix(x=1.0, y=0.0, z=6.0, accuracy=float("nan"), t=1.0),
+                GpsFix(x=1.0, y=0.0, z=6.0, accuracy=float("inf"), t=1.0)):
+        loc = FusedLocalizer(0.0, 0.0, 0.0)
+        loc.correct(fix)
+        assert loc.fixes == 0 and loc.rejected == 1
+        pose = loc.pose()
+        assert (pose.x, pose.y) == (0.0, 0.0) and np.isfinite(pose.sigma)
+        loc.correct(GpsFix(x=1.0, y=0.0, z=6.0, accuracy=1.0, t=2.0))   # and the next good fix still lands
+        assert loc.fixes == 1 and 0.0 < loc.pose().x <= 1.0
