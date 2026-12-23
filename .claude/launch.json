@@ -197,6 +197,42 @@
         "3010"
       ],
       "port": 3010
+    },
+    {
+      "name": "keep-app-trading",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "C:/Users/artif/OneDrive/Desktop/fly/keep/app",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3011"
+      ],
+      "env": {
+        "NEXT_PUBLIC_TRADING_OPEN": "1"
+      },
+      "port": 3011
+    },
+    {
+      "name": "keep-app-testnets",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "C:/Users/artif/OneDrive/Desktop/fly/keep/app",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3012"
+      ],
+      "env": {
+        "NEXT_PUBLIC_LOCAL": "0",
+        "NEXT_PUBLIC_KEEP_CHAINS": "84532,11155111,421614,97,46630,763373,80069",
+        "NEXT_PUBLIC_TRADING_OPEN": "1"
+      },
+      "port": 3012
     }
   ]
 }

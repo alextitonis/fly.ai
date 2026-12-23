@@ -14,7 +14,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, anchorDaySignatures, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
-import { inDay, lineChain, uncitedEntries, anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { inDay, lineChain, uncitedEntries, anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, sortLooks, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -913,6 +913,13 @@ try {
     check("pq-leaf-v2 reproduces the ERC vector", attestationLeaf(ercV.message, ercV.signature) === ercV.attestationLeafV2);
     check("leaf format switches on 2026-12-06", leafFormatOf(20792) === "pq-leaf-v1" && leafFormatOf(20793) === "pq-leaf-v2"
       && validatedLeaf(20792, ercV.message, ercV.signature) === ercV.messageLeaf && validatedLeaf(20793, ercV.message, ercV.signature) === ercV.attestationLeafV2);
+    // ERC-8547's one leaf order (12-23): two looks of one agent at the same instant go by leaf value, whatever order they came in
+    const tieLook = (wallets: string[]) => ({ agentId: 9, at: "2026-12-08T06:00:00.000Z", owner: "0x" + "a".repeat(40), agentWallet: null, fileHash: null, wallets });
+    const ties = [["b"], ["b", "d"], ["c"]].map((w) => tieLook(w.map((x) => "0x" + x.repeat(40))));
+    const tieLeaves = (ls: typeof ties) => sortLooks(ls).map(lookLeaf).join();
+    check("looks at the same instant are ordered by leaf value, so the day root doesn't depend on row order",
+      tieLeaves(ties) === ties.map(lookLeaf).sort().join() && tieLeaves([...ties].reverse()) === tieLeaves(ties)
+      && validatedRoot(20795, [{ message: "m", signature: "0x01" }], ties) === validatedRoot(20795, [{ message: "m", signature: "0x01" }], [...ties].reverse()));
     check("a v2 root changes when a signature changes", validatedRoot(20793, [{ message: ercV.message, signature: ercV.signature }])
       !== validatedRoot(20793, [{ message: ercV.message, signature: ercV.signature.slice(0, -2) + (ercV.signature.endsWith("00") ? "01" : "00") }]));
     check("the report names its day's leaf format", rj.leafFormat === leafFormatOf(day) && dv6b.validated?.leaf_format === leafFormatOf(day) && dv6b.leaf_format === leafFormatOf(day),

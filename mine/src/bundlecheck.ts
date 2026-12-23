@@ -111,8 +111,14 @@ export function lookLeaf(l: WalletLook): string {
   b[0] = 4; b.set(keccak_256(utf8(lookMessage(l))), 1);
   return hex(keccak_256(b));
 }
-/** Looks in tree order: by agent, then time. */
-export const sortLooks = (ls: WalletLook[]) => [...ls].sort((a, b) => a.agentId - b.agentId || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+/** Looks in tree order (ERC-8547, Anchor contract): by agent, then time, then leaf value for two looks at the same instant.
+ *  One registry here, and `at` always has the form toISOString gives, so its text order is its time order. */
+export const sortLooks = (ls: WalletLook[]) => [...ls].sort((a, b) => {
+  if (a.agentId !== b.agentId) return a.agentId - b.agentId;
+  if (a.at !== b.at) return a.at < b.at ? -1 : 1;
+  const x = lookLeaf(a), y = lookLeaf(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+});
 /** The validated day root (FlyLogRootsV2) over attestations in tree order, then the day's looks (none: as before). */
 export const validatedRoot = (day: number, atts: { message: string; signature: string }[], looks: WalletLook[] = []) =>
   merkleRoot([...atts.map((a) => bytes(validatedLeaf(day, a.message, a.signature))), ...sortLooks(looks).map((l) => bytes(lookLeaf(l)))]);
