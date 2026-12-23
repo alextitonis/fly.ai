@@ -109,7 +109,34 @@ def _around(here: np.ndarray, goal: np.ndarray, pad: np.ndarray, radius: float) 
         if clear:
             clear.sort(key=lambda s: float(np.hypot(*(s - here)) + np.hypot(*(goal - s))))
             return clear[0]
-    return pad + n * radius * 2.0
+    # No point on the perpendicular through the pad keeps both legs clear (the
+    # old fallback returned pad + n * 2 * radius unchecked, and a leg to it
+    # could still cut the circle). Intersect a tangent line from `here` with
+    # one from `goal` instead: each leg then lies on a line tangent to the
+    # circle, so neither leg comes closer than `radius`. A tangent line is
+    # {x: u . (x - pad) = radius} for a unit u with u . (endpoint - pad) =
+    # radius; each endpoint outside the circle gives two such u.
+    def tangent_normals(endpoint: np.ndarray) -> list[np.ndarray]:
+        v = endpoint - pad
+        d = float(np.hypot(*v))
+        a = radius / d
+        b = np.sqrt(max(0.0, 1.0 - a * a))
+        unit = v / d
+        perp = np.array([-unit[1], unit[0]])
+        return [a * unit + b * perp, a * unit - b * perp]
+
+    best = None
+    for u in tangent_normals(here):
+        for v in tangent_normals(goal):
+            try:
+                w = pad + np.linalg.solve(np.stack([u, v]), np.array([radius, radius]))
+            except np.linalg.LinAlgError:
+                continue
+            if _seg_dist(here, w, pad) >= radius - 1e-2 and _seg_dist(w, goal, pad) >= radius - 1e-2:
+                path = float(np.hypot(*(w - here)) + np.hypot(*(goal - w)))
+                if best is None or path < best[0]:
+                    best = (path, w)
+    return best[1] if best is not None else pad + n * radius * 2.0
 
 
 def pad_offsets(n: int) -> list[np.ndarray]:
