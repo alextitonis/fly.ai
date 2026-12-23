@@ -233,3 +233,13 @@ def test_read_returns_one_sighting_then_none():
     assert seen.t > PERIOD
     # BIT_S is the public rate the lamp and the reader share.
     assert abs(BIT_S - 0.2) < 1e-12
+
+def test_fix_from_refuses_non_finite_and_past_vertical_sightings():
+    from autonomy.beacon import Sighting
+    home = np.zeros(2)
+    for sighting in (Sighting(0.0, float("nan"), 0.0), Sighting(float("nan"), 0.5, 0.0),
+                     Sighting(0.0, float("inf"), 0.0), Sighting(0.0, np.radians(100.0), 0.0),
+                     Sighting(0.0, np.pi / 2, 0.0)):
+        assert fix_from(sighting, 0.0, 6.5, home, 1.0, 0.01, 0.01, 0.01) is None
+    assert fix_from(Sighting(0.0, np.radians(30.0), 0.0), 0.0, float("nan"), home, 1.0, 0.01, 0.01, 0.01) is None
+    assert fix_from(Sighting(0.0, np.radians(30.0), 0.0), 0.0, 6.5, home, 1.0, 0.01, 0.01, 0.01) is not None
