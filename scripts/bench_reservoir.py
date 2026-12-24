@@ -173,7 +173,13 @@ def presynaptic_signs(original, rng):
     csc = original.tocsc()
     col_sum = np.asarray(csc.sum(axis=0)).ravel()
     has_out = np.diff(csc.indptr) > 0
-    pos_frac = float((col_sum[has_out] > 0).mean()) if has_out.any() else 0.5
+    # The empirical fraction of the signs actually assigned above: a mixed
+    # column whose weights sum to exactly zero is assigned +1 (the `else`
+    # branch below), so it counts as positive here too -- counting only
+    # col_sum > 0 would sample empty columns from a smaller positive
+    # fraction than the wiring's own assigned signs (all-negative when
+    # every positive column is a zero-sum mixed one).
+    pos_frac = float((col_sum[has_out] >= 0).mean()) if has_out.any() else 0.5
     signs = np.where(rng.random(original.shape[1]) < pos_frac, np.float32(1.0), np.float32(-1.0))
     signs[has_out] = np.where(col_sum[has_out] < 0, np.float32(-1.0), np.float32(1.0))
     return signs

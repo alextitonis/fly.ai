@@ -224,6 +224,33 @@ def test_degree_preserving_enforces_dales_law_on_mixed_sign_columns():
         assert np.all(vals * sign > 0)
 
 
+def test_erdos_renyi_empty_columns_sample_the_assigned_sign_fraction():
+    # Column 0 is mixed-sign with weights summing to exactly zero, so the
+    # controls assign it +1; column 1 is negative. The assigned signs are
+    # therefore half positive, and neurons with no outgoing synapses (columns
+    # 2+) must sample their sign at that fraction. Counting only col_sum > 0
+    # made the fraction 0, so every empty column came out inhibitory.
+    n = 30
+    rows, cols, vals = [], [], []
+    for r in range(1, 15):
+        rows += [r, r + 14]
+        cols += [0, 0]
+        vals += [1.0, -1.0]          # column 0: mixed, sum exactly 0 -> assigned +
+    for r in range(2, n):
+        rows.append(r)
+        cols.append(1)
+        vals.append(-1.0)            # column 1: negative
+    W = sparse.csr_matrix((np.array(vals, np.float32), (rows, cols)), shape=(n, n))
+    W_ctrl, rep = erdos_renyi(W, seed=0, match_input=False)
+    assert rep.mixed_sign_outputs == 0
+    csc = W_ctrl.tocsc()
+    def col_signs(c):
+        return np.sign(csc.data[csc.indptr[c]:csc.indptr[c + 1]])
+    assert np.all(col_signs(0) > 0) and np.all(col_signs(1) < 0)
+    empty = np.concatenate([col_signs(c) for c in range(2, n) if csc.indptr[c + 1] > csc.indptr[c]])
+    assert (empty > 0).any() and (empty < 0).any()
+
+
 def test_degree_preserving_warns_when_bounded_swaps_give_up():
     # A complete graph including self-loops: every row has degree n, so any
     # degree-preserving rewiring puts an edge on the diagonal -- no swap or
