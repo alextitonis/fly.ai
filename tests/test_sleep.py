@@ -246,6 +246,29 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
 
 
+def test_refused_new_expert_gets_the_shared_update_accepted_the_same_night():
+    # As above, but A gains so much tonight that the shared chain is accepted
+    # while B's own expert is refused: B must start from tonight's shared
+    # model, not last night's (which predicts about 0 for B).
+    def rows(n, feat, coef):
+        X = np.zeros((n, 2))
+        X[:, feat] = np.tile([1.0, -1.0], n // 2)
+        return X, coef * X[:, feat]
+
+    s = Sleeper(RidgeHeads(1e-3), experts=True, prune_every=100, hold_out=0.0)
+    s.wake(*rows(400, 0, 2.0), "A")
+    s.sleep()
+    early, late = rows(300, 1, 4.0), rows(100, 1, 0.0)
+    s.wake(np.vstack([early[0], late[0]]), np.concatenate([early[1], late[1]]), "B")
+    s.wake(*rows(1600, 0, 9.0), "A")
+    rep = s.sleep()
+    assert rep["chains"]["all"]["accepted"] is True
+    assert rep["chains"]["B"]["accepted"] is False
+    pt = np.array([[0.0, 1.0]])
+    assert s.predict(pt, "B") == s.predict(pt)
+    assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
+
+
 def test_experts_context_named_all_does_not_overwrite_shared_chain_report():
     # wake()'s default context is "all". With experts=True, storing the expert
     # report under report["chains"][c] overwrote the shared "all" chain's report

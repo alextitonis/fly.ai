@@ -166,6 +166,11 @@ most on the selection seeds. An exact tie takes the earlier step. This run's sep
 0.1926, 0.4370 and 0.1185, so step 10 was frozen, and seeds 0–4 were scored only there. Each
 of those readouts is also scored with its training labels permuted.
 
+**The weight-shuffle and Erdős–Rényi columns below are out of date.** They were measured with controls
+that shuffled signed weights, which gave almost every neuron both excitatory and inhibitory outputs (the
+connectome has no such neuron). Since #1446 those two controls keep each neuron's sign, and they have not
+been rerun yet, so the comparisons with them below may change. The connectome and rewired columns stand.
+
 | task | connectome | weight-shuffle | rewired | Erdős–Rényi | winner |
 |---|---|---|---|---|---|
 | digits (600) | 0.497 ± 0.038 | 0.348 ± 0.034 | 0.329 ± 0.023 | 0.548 ± 0.025 | none robust (ER ahead 4/5, p ≈ 0.13) |

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _signflip_p():
-    nb = json.loads((ROOT / "notebooks" / "thermosensation.ipynb").read_text())
+    nb = json.loads((ROOT / "notebooks" / "thermosensation.ipynb").read_text(encoding="utf-8"))
     src = next(
         "".join(c.get("source", []))
         for c in nb["cells"]
