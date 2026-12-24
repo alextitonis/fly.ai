@@ -19,6 +19,7 @@ ones, not that box.
 """
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
 
@@ -67,7 +68,13 @@ EDGE = K_OUT // 2 + 1
 
 
 def blink_on(t: float, t0: float = 0.0, rate: float = 1.0) -> bool:
-    """True when the dock lamp is lit at time t. rate is the lamp clock against ours."""
+    """True when the dock lamp is lit at time t. rate is the lamp clock against ours.
+
+    An unknown time (or clock) is not lit: a NaN/inf stamp must not crash the
+    reader or be read as a bit.
+    """
+    if not (math.isfinite(t) and math.isfinite(t0) and math.isfinite(rate)) or rate <= 0:
+        return False
     bit = int(np.floor((t - t0) * rate / BIT_S)) % len(CODE)
     return bool(CODE[bit])
 
@@ -306,6 +313,12 @@ class BlinkReader:
         cam = self.camera
         if frame.shape[0] != cam.height or frame.shape[1] != cam.width:
             raise ValueError(f"frame is {frame.shape[1]}x{frame.shape[0]}, camera is {cam.width}x{cam.height}")
+        if not math.isfinite(t):
+            # An unknown stamp says nothing about when this frame was taken.
+            # Keeping it would poison the track it lands on: an inf sample is
+            # never trimmed (t - inf is never past the keep window) and makes
+            # the sample span negative, so that spot could never lock again.
+            return []
         grey = _grey(frame)
         contrast, peak = _contrast(grey)
         blobs = _blobs(grey, contrast, peak)
