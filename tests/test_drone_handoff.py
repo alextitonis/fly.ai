@@ -620,7 +620,9 @@ def test_a_non_finite_or_malformed_sighting_is_dropped_not_claimed():
            ["person", 5.0, float("inf"), 0.9, "0:2"],
            ["person", 5.0, 0.0, float("nan"), "0:3"],
            ["person", "east", 0.0, 0.9, "0:4"],
-           [7, 5.0, 0.0, 0.9, "0:5"]]
+           [7, 5.0, 0.0, 0.9, "0:5"],
+           ["person", 10**400, 0.0, 0.9, "0:7"],
+           ["person", 5.0, 0.0, 10**400, "0:8"]]
     hf.hear({"id": 0, "t": 10.0, "sights": bad}, t=10.0)
     assert hf.open == {}
     me = {"state": "PATROL", "xy": np.array([5.0, 0.0]), "z": 6.5, "battery": 0.95,

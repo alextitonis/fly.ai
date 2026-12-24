@@ -448,7 +448,7 @@ class SightingHandoff:
                 continue
             try:
                 x, y, sure = (float(v) for v in item[1:4])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):  # a huge JSON integer overflows float()
                 continue
             if not all(math.isfinite(v) for v in (x, y, sure)):
                 continue
