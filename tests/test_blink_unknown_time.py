@@ -43,6 +43,8 @@ def test_unknown_time_is_not_lit():
         assert blink_on(t) is False
     assert blink_on(0.0, t0=math.nan) is False
     assert blink_on(0.0, rate=math.inf) is False
+    assert blink_on(1e308, t0=-1e308) is False   # finite stamps, overflowing difference
+    assert blink_on(1e308, rate=2.0) is False    # finite stamps, overflowing product
     assert blink_on(0.0) is True           # ordinary control: first bit is 1
 
 

@@ -75,7 +75,10 @@ def blink_on(t: float, t0: float = 0.0, rate: float = 1.0) -> bool:
     """
     if not (math.isfinite(t) and math.isfinite(t0) and math.isfinite(rate)) or rate <= 0:
         return False
-    bit = int(np.floor((t - t0) * rate / BIT_S)) % len(CODE)
+    phase = (t - t0) * rate / BIT_S
+    if not math.isfinite(phase):   # finite stamps can still overflow the arithmetic
+        return False
+    bit = int(np.floor(phase)) % len(CODE)
     return bool(CODE[bit])
 
 
