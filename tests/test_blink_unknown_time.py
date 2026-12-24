@@ -45,10 +45,14 @@ def test_unknown_time_is_not_lit():
     assert blink_on(0.0, rate=math.inf) is False
     assert blink_on(1e308, t0=-1e308) is False   # finite stamps, overflowing difference
     assert blink_on(1e308, rate=2.0) is False    # finite stamps, overflowing product
+    for t in (None, "soon", 10**400):      # malformed stamps are unknown, not a crash
+        assert blink_on(t) is False
+    assert blink_on(0.0, t0=None) is False
+    assert blink_on(0.0, rate="fast") is False
     assert blink_on(0.0) is True           # ordinary control: first bit is 1
 
 
 def test_unknown_stamp_does_not_poison_the_track():
     assert _locked_frames() > 0            # ordinary control locks
-    for poison_t in (math.inf, -math.inf, math.nan):
+    for poison_t in (math.inf, -math.inf, math.nan, None, "soon", 10**400):
         assert _locked_frames(poison_t) > 0

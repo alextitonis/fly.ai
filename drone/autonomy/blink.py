@@ -67,13 +67,23 @@ COAST_S = 1.2                       # longest run of 0s in the code is 4 bits = 
 EDGE = K_OUT // 2 + 1
 
 
+def _finite(value) -> float | None:
+    """A stamp/clock as a finite number, or None when it is unknown or malformed."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return v if math.isfinite(v) else None
+
+
 def blink_on(t: float, t0: float = 0.0, rate: float = 1.0) -> bool:
     """True when the dock lamp is lit at time t. rate is the lamp clock against ours.
 
-    An unknown time (or clock) is not lit: a NaN/inf stamp must not crash the
-    reader or be read as a bit.
+    An unknown time (or clock) is not lit: a NaN/inf/malformed stamp must not
+    crash the reader or be read as a bit.
     """
-    if not (math.isfinite(t) and math.isfinite(t0) and math.isfinite(rate)) or rate <= 0:
+    t, t0, rate = _finite(t), _finite(t0), _finite(rate)
+    if t is None or t0 is None or rate is None or rate <= 0:
         return False
     phase = (t - t0) * rate / BIT_S
     if not math.isfinite(phase):   # finite stamps can still overflow the arithmetic
@@ -316,7 +326,8 @@ class BlinkReader:
         cam = self.camera
         if frame.shape[0] != cam.height or frame.shape[1] != cam.width:
             raise ValueError(f"frame is {frame.shape[1]}x{frame.shape[0]}, camera is {cam.width}x{cam.height}")
-        if not math.isfinite(t):
+        t = _finite(t)
+        if t is None:
             # An unknown stamp says nothing about when this frame was taken.
             # Keeping it would poison the track it lands on: an inf sample is
             # never trimmed (t - inf is never past the keep window) and makes
