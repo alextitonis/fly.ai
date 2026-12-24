@@ -14,6 +14,15 @@ MAX_CLIMB = 1.0      # m/s
 MAX_YAW = 3.0        # rad/s
 
 
+def _command(value, limit: float) -> float:
+    """A velocity command as a number inside its limit; an unknown one is no command, not NaN motors."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return float(np.clip(v, -limit, limit)) if np.isfinite(v) else 0.0
+
+
 def euler(q) -> tuple[float, float, float]:
     """(roll, pitch, yaw) of a (w, x, y, z) quaternion, ZYX order; pitch + = nose down."""
     w, x, y, z = q
@@ -36,14 +45,27 @@ class Controller:
     z_max = 2.4                         # m: the target height's cap; the above-forest patrol raises it
 
     def reset(self, height: float) -> None:
-        self.z_target = height
+        try:
+            h = float(height)
+        except (TypeError, ValueError, OverflowError):
+            h = float("nan")
+        if np.isfinite(h):
+            self.z_target = h
+        elif not np.isfinite(getattr(self, "z_target", float("nan"))):
+            self.z_target = 1.0
 
     def __call__(self, data, body: int, forward: float, climb: float, yaw_rate: float, dt: float, left: float = 0.0) -> np.ndarray:
         """left: m/s sideways (+ = left), 0 by default, as every flight before 12-10 flew."""
-        forward = float(np.clip(forward, -MAX_SPEED, MAX_SPEED))
-        left = float(np.clip(left, -MAX_SPEED, MAX_SPEED))
-        climb = float(np.clip(climb, -MAX_CLIMB, MAX_CLIMB))
-        yaw_rate = float(np.clip(yaw_rate, -MAX_YAW, MAX_YAW))
+        forward = _command(forward, MAX_SPEED)
+        left = _command(left, MAX_SPEED)
+        climb = _command(climb, MAX_CLIMB)
+        yaw_rate = _command(yaw_rate, MAX_YAW)
+        try:
+            dt = float(dt)
+        except (TypeError, ValueError, OverflowError):
+            dt = 0.0
+        if not np.isfinite(dt) or dt < 0:
+            dt = 0.0
         pos, vel = data.xpos[body], data.cvel[body]   # cvel = (angular, linear) in world axes at the body's CoM
         q = data.xquat[body]
         roll, pitch, yaw = euler(q)
@@ -52,7 +74,9 @@ class Controller:
         c, s = np.cos(yaw), np.sin(yaw)
         v_head = np.array([c * v_world[0] + s * v_world[1], -s * v_world[0] + c * v_world[1]])  # in the heading frame
         a_head = self.kv * (np.array([forward, left]) - v_head)
-        self.z_target = float(np.clip(self.z_target + climb * dt, 0.15, self.z_max))
+        step = climb * dt
+        if np.isfinite(step):
+            self.z_target = float(np.clip(self.z_target + step, 0.15, self.z_max))
         az = self.kz * (self.z_target - pos[2]) + self.kzv * (climb - v_world[2])
         pitch_want = float(np.clip(np.arctan2(a_head[0], G), -MAX_TILT, MAX_TILT))
         roll_want = float(np.clip(-np.arctan2(a_head[1], G), -MAX_TILT, MAX_TILT))
