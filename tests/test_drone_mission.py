@@ -275,3 +275,15 @@ def test_return_to_land_transition_captures_frame_for_frame_requiring_pad_finder
     assert m.log.returns.get("gave_up", 0) == 0
     assert m.log.charges == 1
     assert dock.docked()
+
+
+def test_an_unknown_or_negative_uncertainty_never_widens_the_fence() -> None:
+    m, _, _, _ = make_mission(cfg=MissionConfig(fence=(-10.0, -10.0, 10.0, 10.0)))
+    goal = np.array([50.0, 50.0])
+    assert np.allclose(m._inside(goal.copy(), 0.0), [9.0, 9.0])
+    assert np.allclose(m._inside(goal.copy(), 1.0), [6.0, 6.0])
+    assert np.allclose(m._inside(goal.copy(), -100.0), [9.0, 9.0])
+    for sigma in (float("nan"), float("inf"), float("-inf")):
+        inside = m._inside(goal.copy(), sigma)
+        assert np.all(np.isfinite(inside))
+        assert np.allclose(inside, [0.0, 0.0])

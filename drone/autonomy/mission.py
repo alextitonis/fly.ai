@@ -100,7 +100,13 @@ class Mission:
         if self.cfg.fence is None:
             return goal
         x0, y0, x1, y1 = self.cfg.fence
-        m = self.cfg.fence_k * sigma + self.cfg.fence_pad
+        try:
+            s = float(sigma)
+        except (TypeError, ValueError, OverflowError):
+            s = np.inf
+        if not np.isfinite(s):
+            s = np.inf
+        m = self.cfg.fence_k * max(s, 0.0) + self.cfg.fence_pad
         lo, hi = np.array([x0 + m, y0 + m]), np.array([x1 - m, y1 - m])
         mid = (np.array([x0, y0]) + np.array([x1, y1])) / 2
         lo, hi = np.minimum(lo, mid), np.maximum(hi, mid)
