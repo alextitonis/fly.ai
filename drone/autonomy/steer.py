@@ -11,9 +11,18 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+import math
+
 import numpy as np
 
 from .core import Command, Pose, wrap
+
+
+def _finite(*values) -> bool:
+    try:
+        return all(math.isfinite(float(v)) for v in values)
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 class Steerer(ABC):
@@ -21,7 +30,20 @@ class Steerer(ABC):
         self.speed, self.height_gain = speed, height_gain
 
     def climb(self, pose: Pose, height: float) -> float:
+        if not _finite(self.height_gain, height, pose.z):
+            return 0.0
         return float(np.clip(self.height_gain * (height - pose.z), -1.0, 1.0))
+
+    def known(self, pose: Pose, goal: np.ndarray, height: float) -> bool:
+        """Whether steering has a real pose, goal and height to steer by. Unknown geometry hovers:
+        a NaN bearing or climb handed to the vehicle is a command nobody chose, and an infinite
+        goal reads as full speed ahead forever."""
+        try:
+            goal = np.asarray(goal, float)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        return (goal.shape == (2,) and _finite(self.speed, pose.x, pose.y, pose.z, pose.heading, height)
+                and bool(np.all(np.isfinite(goal))))
 
     def bearing(self, pose: Pose, goal: np.ndarray) -> tuple[float, float]:
         d = goal - pose.xy
@@ -37,6 +59,8 @@ class PlainSteer(Steerer):
         self.turn_gain = turn_gain
 
     def command(self, pose, goal, height):
+        if not self.known(pose, goal, height) or not _finite(self.turn_gain):
+            return Command()
         b, dist = self.bearing(pose, goal)
         forward = self.speed * max(0.0, np.cos(b)) * min(1.0, dist / 2.0 + 0.3)
         return Command(forward, self.climb(pose, height), float(np.clip(self.turn_gain * b, -2.0, 2.0)))
@@ -69,6 +93,8 @@ class BrainSteer(Steerer):
         self.dt = self.brain.dt
 
     def command(self, pose, goal, height):
+        if not self.known(pose, goal, height):
+            return Command()
         b, dist = self.bearing(pose, goal)
         target = self.Thing("leader", b, dist, self.target_size)
         self.pilot.observe(self.brain.step(None, self.senses.inject([target])))
