@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+import math
+
 import numpy as np
 
 from .core import Camera, Command, Pose, wrap
@@ -110,6 +112,16 @@ class Lander:
         """offset: the pad from the camera, or None; fallback: (ahead, left) to home from the position estimate.
         Returns the command and whether it's low and centred enough to touch down."""
         o = offset if offset is not None else fallback
+        # A non-finite offset or height is unknown, not a direction: NaN used
+        # to flow into a NaN forward/yaw command, an infinite offset read as
+        # full speed ahead, and a NaN height still descended. Hover instead;
+        # the mission's land timeout climbs and retries.
+        try:
+            known = math.isfinite(pose.z) and all(math.isfinite(float(v)) for v in o)
+        except (TypeError, ValueError, OverflowError):
+            known = False
+        if not known:
+            return Command(), False
         dist = float(np.hypot(*o))
         bearing = float(np.arctan2(o[1], o[0]))
         yaw = 0.0 if dist < self.touch_dist else float(np.clip(2.0 * wrap(bearing), -1.5, 1.5))
