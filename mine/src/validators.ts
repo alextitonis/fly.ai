@@ -53,7 +53,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Arg, Pg } from "./pg.ts";
-import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, uncitedEntries, checkBundle, CHECKER_READS_V3, CHECKER_READS_V4, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, uncitedEntries, checkBundle, CHECKER_READS_ANY_ENTRY, CHECKER_READS_V3, CHECKER_READS_V4, entryTx, ownLine, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -490,7 +490,9 @@ export function createValidate(d: {
       // ... and a version 3 day (resolutions) a page older than checker 4 can't read
       const excused = !correct && (chain(v.reason) || chain(x.reason) || (!!v.fraud && (x.client ?? 1) < 3)
         || (!!b?.resolutions?.length && !x.ok && (x.client ?? 1) < CHECKER_READS_V3)
-        || (b?.fly_agent != null && !x.ok && (x.client ?? 1) < CHECKER_READS_V4));
+        || (b?.fly_agent != null && !x.ok && (x.client ?? 1) < CHECKER_READS_V4)
+        // ... and a log with entries that aren't our own 8- or 10-field lines, which a page older than checker 7 misreads
+        || ((x.client ?? 1) < CHECKER_READS_ANY_ENTRY && t.kind === "agent" && !!b?.trades.some((l) => !ownLine(l))));
       await d.pg.run("update mine.validation_verdicts set correct = ? where task_id = ? and wallet = ?", excused ? null : correct, task, x.wallet);
       if (!excused) d.credit(x.miner, new Date(x.at).toISOString().slice(0, 10), correct ? units.bundle : 0, correct);
       if (correct && !v.ok) caught.push(x.wallet);
@@ -590,7 +592,7 @@ export function createValidate(d: {
     // source can't attribute yet: its evidence is "partial", so nothing missing reads "unknown", never "true" (ERC-8547)
     const sent = own && other ? [...own.sent, ...other.sent] : null;
     const contracts = own && other ? [...new Set([...own.contracts, ...other.contracts].map((w) => w.toLowerCase()))].sort() : [];
-    const logged = new Set(b.trades.map((l) => (l.split("|")[6] ?? "").toLowerCase()));
+    const logged = new Set(b.trades.map(entryTx));
     const missing = own ? [...new Set(own.sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h)) : [];
     const disputed = other && unsigned ? [...new Set(other.sent.map((h) => h.toLowerCase()))].filter((h) => !logged.has(h) && !missing.includes(h)) : [];
     const disputedBy: Record<string, string[]> = {};
@@ -1038,6 +1040,7 @@ export function createValidate(d: {
     if (day < todayNum() - 1) throw new d.HttpError(400, "too late: a day can be sent until the end of the next UTC day");
     const trades = body?.trades;
     if (!Array.isArray(trades) || trades.length > 5000) throw new d.HttpError(400, "trades: up to 5000 lines");
+    if (trades.some((l) => String(l).length > 400)) throw new d.HttpError(400, "a trade line is up to 400 characters");   // this server's limit, not the ERC's
     const b: Bundle = { agent: id, day: dayText(day), public_key: a.public_key, trades: trades.map(String), root: String(body?.root ?? "").toLowerCase(),
       message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase(),
       // a version 2 message signs the agent's wallet set: the day carries it (checkBundle checks it against the message)
@@ -1201,7 +1204,7 @@ export function createValidate(d: {
     if (!b) throw new d.HttpError(404, "no signed log for that day");
     const t = await d.pg.one<{ status: string; reason: string | null; incomplete: any }>(
       "select status, reason, incomplete from mine.validation_tasks where kind = ? and subject = ? and day = ?", kind, id, day);
-    const integrity = (await checkBundle(b, null)).ok;
+    const own = await checkBundle(b, null), integrity = own.ok || !!own.intact;   // steps 1 to 3 only
     const keyNow = kind === "agent"
       ? (await d.pg.one<{ public_key: string }>("select public_key from mine.outside_agents where agent_id = ?", id))?.public_key ?? null
       : b.public_key;
@@ -1293,9 +1296,14 @@ export function createValidate(d: {
     explorerCache.set(key, { at: now(), body });
     return body;
   };
-  /** time | symbol | side | qty | usd | price | tx | tag [| chain | token] (bundlecheck lineOk) */
+  /** time | symbol | side | qty | usd | price | tx | tag [| chain | token] (bundlecheck ownLine); any other entry shows its kind, chain and hash */
   const lineFields = (line: string) => {
     const f = line.split("|");
+    if (!ownLine(line)) {
+      const at = f.findIndex((x, i) => i >= 2 && /^eip155:\d+$/.test(x));
+      return { time: f[0] ?? "", symbol: f[1] ?? "", side: "", qty: "", usd: "", price: "", tx: entryTx(line), tag: "",
+        chain: at > 0 ? f[at] : null, token: at > 0 && /^0x[0-9a-f]{40}$/i.test(f[at + 1] ?? "") ? f[at + 1] : null };
+    }
     return { time: f[0] ?? "", symbol: f[1] ?? "", side: f[2] ?? "", qty: f[3] ?? "", usd: f[4] ?? "", price: f[5] ?? "", tx: f[6] ?? "",
       tag: f[7] ?? "", chain: f.length >= 10 ? f[8] : null, token: f.length >= 10 ? f[9] : null };
   };

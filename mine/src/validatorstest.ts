@@ -14,7 +14,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, anchorDaySignatures, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
-import { inDay, lineChain, uncitedEntries, anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, sortLooks, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { entryTx, inDay, lineChain, uncitedEntries, anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, sortLooks, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -79,12 +79,14 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   for (const c of rv.cases) {
     const ch = lineChain(c.entry), t = Date.parse(c.entry.split("|")[0]) / 1000;
     const want = c.expect.reason;
-    const ok = want === "entry-time-outside-day" ? !inDay(t, rv.day)
+    const wellFormed = lineOk(c.entry) === (want !== "malformed") && (want !== "malformed" || uncitedEntries([c.entry]) === 1);
+    const hash = !c.receipt || !c.receipt.transactionHash || entryTx(c.entry) === c.receipt.transactionHash;
+    const ok = wellFormed && hash && (want === "malformed" ? true : want === "entry-time-outside-day" ? !inDay(t, rv.day)
       : want === "no-transaction-hash" ? inDay(t, rv.day) && uncitedEntries([c.entry]) === 1 && !ch.outside
       : want === "non-eip155-chain" ? inDay(t, rv.day) && ch.outside && uncitedEntries([c.entry]) === 1
       : want === "block-outside-day" ? inDay(t, rv.day) && !inDay(c.receipt.blockTimestamp, rv.day)
       : want === "receipt-from-wrong-chain" ? (ch.chainId ?? rv.agentRegistryChain) !== c.receipt.chainId
-      : inDay(t, rv.day) && !ch.outside && (ch.chainId ?? rv.agentRegistryChain) === c.receipt.chainId;
+      : inDay(t, rv.day) && !ch.outside && (ch.chainId ?? rv.agentRegistryChain) === c.receipt.chainId);
     check(`receipt vector ${c.id} (${want}): entry time, chain and step-4 scope read as the ERC says`, ok, JSON.stringify({ ch, t }));
   }
 }
@@ -269,7 +271,8 @@ try {
   check("two days back is too late", (await call("/api/validate/agents/501/days", "", { ...agentDay(501, dayText(day - 1), lines1, A1.secretKey) })).status === 400);
   check("another agent's key doesn't pass", (await call("/api/validate/agents/501/days", "", agentDay(501, D, lines1, A2.secretKey))).status === 400);
   check("a log signed for another agent id doesn't pass", (await call("/api/validate/agents/501/days", "", agentDay(502, D, lines1, A1.secretKey))).status === 400);
-  check("a line with a | too many doesn't pass", (await call("/api/validate/agents/501/days", "", agentDay(501, D, [`${lines1[0]}|x`], A1.secretKey))).status === 400);
+  for (const [what, l] of [["a line break", `${lines1[0]}\n`], ["an empty kind", `${at(day, 4)}||buy|2`], ["two fields", `${at(day, 4)}|NVDA`], ["over 400 characters", `${at(day, 4)}|NVDA|${"x".repeat(400)}`]])
+    check(`a line with ${what} doesn't pass`, (await call("/api/validate/agents/501/days", "", agentDay(501, D, [l], A1.secretKey))).status === 400);
   const changed = { ...send1, trades: [lines1[0].replace("|20|", "|2000|"), lines1[1]] };
   check("a changed line doesn't pass", (await call("/api/validate/agents/501/days", "", changed)).status === 400);
   const ok1 = await call("/api/validate/agents/501/days", "", send1);
@@ -948,7 +951,30 @@ try {
       const line10 = (token: string) => `2026-12-08T01:00:00.000Z|NVDA|buy|1|10|10|0x${"1".repeat(64)}|brain|eip155:4663|${token}`;
       const line8 = `2026-12-08T01:00:00.000Z|NVDA|buy|1|10|10|0x${"1".repeat(64)}|brain`;
       const ws = new Set([W]);
-      check("lines may have 8 or 10 fields", lineOk(line8) && lineOk(line10(TOK)) && !lineOk(line8 + "|x"));
+      check("a line may have any number of fields from three up, whatever its kind", lineOk(line8) && lineOk(line10(TOK)) && lineOk(line8 + "|x") && lineOk("2026-12-08T01:00:00Z|refusal|"));
+      check("a time that doesn't exist is malformed, not another day's", ["2026-12-08T24:00:00Z", "2026-02-30T01:00:00Z", "2026-12-08", "t"].every((t) => !lineOk(`${t}|a|b`)));
+      {
+        const h = "0x" + "12".repeat(32), h2 = "0x" + "34".repeat(32), gen = `2026-12-08T01:00:00Z|swap|eip155:4663|${TOK}|buy|1|2|3|${h}`;
+        const relayed = `2026-12-08T01:00:00Z|relayed|eip155:4663|${TOK}|x|1|${h2}|`;   // 8 fields, a hash that isn't last
+        check("the hash is the last field, or field 7 of our own line", entryTx(gen) === h && entryTx(line8) === "0x" + "1".repeat(64) && entryTx(relayed) === "" && uncitedEntries([gen, relayed]) === 1);
+        check("an entry in the general form names its token after its chain", involves(rc(X, X, [tlog(TOK, X, W, 5)]), ws, gen) && !involves(rc(X, X, [tlog(FAKE, X, W, 5)]), ws, gen));
+        // whole logs through the checker
+        const k = ml_dsa65.keygen(new Uint8Array(32).fill(9)), hx = (b: Uint8Array) => "0x" + Buffer.from(b).toString("hex"), day = "2026-12-08";
+        const log = (trades: string[]): any => {
+          const root = merkleRoot(trades.map((l) => keccak_256(Uint8Array.of(0, ...new TextEncoder().encode(l)))));
+          const message = canonicalMessage({ fly: null, agent: 7, flyAgent: null, day, trades: trades.length, root, wallets: null, resolutions: null } as any);
+          return { agent: 7, day, public_key: hx(k.publicKey), trades, root, message, signature: hx(ml_dsa65.sign(new TextEncoder().encode(message), k.secretKey)), wallets: [W] };
+        };
+        const look = (r: any) => async () => ({ ...r, time: Date.parse("2026-12-08T01:00:00Z") / 1000 });
+        const good = await checkBundle(log([gen]), look(rc(W, X, [])));
+        check("a log of 9-field entries is valid and its transaction is checked", good.ok && good.checked === 1, JSON.stringify(good));
+        const other = await checkBundle(log([gen]), look(rc(X, X, []))), ours = await checkBundle(log([line10(TOK)]), look(rc(X, X, [])));
+        check("someone else's transaction: invalid in any form, a bond only on our own line", !other.ok && !other.fraud && !!other.intact && !ours.ok && !!ours.fraud, JSON.stringify({ other, ours }));
+        const mal = await checkBundle(log([gen, "2026-12-08T01:00:00+00:00|swap|x"]), null), late = await checkBundle(log(["2026-12-09T00:00:00Z|swap|x"]), null);
+        check("a malformed or misdated entry fails the log and leaves integrity true", !mal.ok && !!mal.intact && /malformed/.test(mal.reason) && !late.ok && !!late.intact, JSON.stringify({ mal, late }));
+        const forged = await checkBundle({ ...log([gen]), trades: [gen + "x"] }, null);
+        check("changed lines are not intact", !forged.ok && !forged.intact, JSON.stringify(forged));
+      }
       check("a spoofed Transfer from another token doesn't involve the wallet",
         !involves(rc(X, X, [tlog(FAKE, W, X, 5)]), ws, line10(TOK)));
       check("but the 8-field line's older check still takes it (that's why the token is named now)",

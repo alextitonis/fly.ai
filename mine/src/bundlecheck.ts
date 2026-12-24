@@ -37,7 +37,9 @@ export type Bundle = { fly?: number; agent?: number;
  * agent's that day: its unlogged actions count as missing) or "disown" (it never was: it leaves that day's comparison).
  */
 export type Resolution = { day: string; wallet: string; as: "adopt" | "disown" };
-export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number; fraud?: boolean };
+export type Verdict = { ok: boolean; reason: string; checked: number; unverified: number; fraud?: boolean;
+  /** ok is false, but steps 1 to 3 passed (signature, canonical message, root): integrity is still true (ERC-8547) */
+  intact?: boolean };
 /**
  * A receipt: its status and every address it involves (from, to, log addresses and address-shaped indexed topics), plus
  * (receiptOf, checker 3) its sender and recipient, the addresses that emitted its logs, and its token Transfers.
@@ -52,11 +54,13 @@ export type Receipt = { status: "success" | "reverted"; parties: string[]; from?
 export type ReceiptLookup = (hash: string, chainId?: number) => Promise<Receipt | "success" | "reverted" | null>;
 /** The checker's version, sent with each verdict (2: checks who a transaction involves; 3: no bare address topics;
  *  4: reads version 3 messages, with resolutions; 5: reads a fly's version 4/5 messages, with its ERC-8004 identity). */
-export const CHECKER_VERSION = 6;   // 6 (12-17): entry and block times in the day, the receipt read on the entry's chain
+export const CHECKER_VERSION = 7;   // 6 (12-17): entry and block times in the day, the receipt read on the entry's chain; 7 (12-24): entries with any number of fields
 /** The first checker that reads version 3 messages: an older page rejecting one is excused, not counted wrong. */
 export const CHECKER_READS_V3 = 4;
 /** The first checker that reads a fly's version 4/5 messages (its ERC-8004 identity signed): older pages are excused. */
 export const CHECKER_READS_V4 = 5;
+/** The first checker that reads entries other than our own 8- or 10-field lines: older pages are excused on such a log. */
+export const CHECKER_READS_ANY_ENTRY = 7;
 
 const bytes = (h: string) => { const s = h.replace(/^0x/, ""); const out = new Uint8Array(s.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16); return out; };
 const hex = (b: Uint8Array) => "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -124,6 +128,8 @@ export const validatedRoot = (day: number, atts: { message: string; signature: s
   merkleRoot([...atts.map((a) => bytes(validatedLeaf(day, a.message, a.signature))), ...sortLooks(looks).map((l) => bytes(lookLeaf(l)))]);
 
 const EVM_HASH = /^0x[0-9a-f]{64}$/i;
+/** A CAIP-2 chain id: eip155:4663, solana:... */
+const CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
 
 /** ERC-8004 Identity Registry on Robinhood Chain: outside agents' ids live here. */
 export const AGENT_CHAIN = 4663;
@@ -173,11 +179,37 @@ export function canonicalMessage(b: { fly?: number; agent?: number; flyAgent?: n
   return JSON.stringify({ v, kind: "fly.ai trade log", fly: b.fly, day: b.day, ...w, trades: b.trades, root: b.root });
 }
 
+/** An ERC-8547 entry's time, seconds: YYYY-MM-DDThh:mm:ss[.fraction]Z naming a real instant, else null. */
+export function entryTime(s: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(s)) return null;
+  const t = Date.parse(s);
+  // Date.parse rolls 24:00:00 and February 30 over to another day: such a time doesn't exist
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 19) === s.slice(0, 19) ? t / 1000 : null;
+}
 /**
- * time | symbol | side | qty | usd | price | tx | tag (8 fields), or with | chain | token after them (10 fields, from
- * 2026-12-07: the line names the token contract it moved). None with a | or a line break (the SDK's format).
+ * Is this entry well-formed (ERC-8547, 12-24)? No line break, three fields or more, a real UTC time first, a kind that
+ * isn't empty. Nothing else: how many fields a kind has is for whoever defines the kind, and never changes the verdict.
  */
-export const lineOk = (l: string) => typeof l === "string" && l.length <= 400 && !/[\r\n]/.test(l) && [8, 10].includes(l.split("|").length);
+export const lineOk = (l: string) => {
+  if (typeof l !== "string" || /[\r\n]/.test(l)) return false;
+  const f = l.split("|");
+  return f.length >= 3 && f[1] !== "" && entryTime(f[0]) !== null;
+};
+/**
+ * Our own line (the SDK's and the flies'): time | symbol | side | qty | usd | price | tx | tag (8 fields), or with
+ * | chain | token after them (10 fields, from 2026-12-07: the line names the token contract it moved). Any other entry
+ * is in the ERC's general form, its transaction hash last. An 8- or 10-field entry whose chain comes earlier than ours
+ * does is in the general form too.
+ */
+export const ownLine = (l: string) => {
+  const f = l.split("|");
+  return (f.length === 8 || f.length === 10) && !f.slice(2, 6).some((x) => CAIP2.test(x));
+};
+/** The transaction an entry cites: field 7 of our own line, the last field of any other entry; "" when it isn't a hash. */
+export const entryTx = (l: string) => {
+  const f = l.split("|"), id = (ownLine(l) ? f[6] : f[f.length - 1]) ?? "";
+  return EVM_HASH.test(id) ? id.toLowerCase() : "";
+};
 
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 /**
@@ -186,16 +218,16 @@ const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
  * non-zero Transfer of the token the line names, from or to the wallet. An address-typed topic alone never counts: any
  * contract can emit an event naming any address. An 8-field line (no token named) keeps the older, weaker check.
  */
-/** ERC-8547 report uncitedEntries: entries that cite no transaction hash (field 7 isn't one), so step 4 never checks
+/** ERC-8547 report uncitedEntries: entries that cite no transaction hash, and malformed ones, so step 4 never checks
  *  them; they rest on the agent's word alone (a refusal, an off-chain action). */
-export const uncitedEntries = (trades: string[]) => trades.filter((l) => !EVM_HASH.test(l.split("|")[6] ?? "") || lineChain(l).outside).length;
+export const uncitedEntries = (trades: string[]) => trades.filter((l) => !lineOk(l) || !entryTx(l) || lineChain(l).outside).length;
 /** ERC-8547 entry chain: the first field after the kind of the form eip155:<id> (else the registry chain, null here); a
  *  CAIP-2 id of another namespace (solana:…) puts the entry outside step 4. */
 export function lineChain(line: string): { chainId: number | null; outside: boolean } {
   for (const f of line.split("|").slice(2)) {
     const m = /^eip155:(\d{1,12})$/.exec(f);
     if (m) return { chainId: Number(m[1]), outside: false };
-    if (/^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/.test(f) && !f.startsWith("eip155:")) return { chainId: null, outside: true };
+    if (CAIP2.test(f) && !f.startsWith("eip155:")) return { chainId: null, outside: true };
   }
   return { chainId: null, outside: false };
 }
@@ -204,10 +236,11 @@ export const inDay = (sec: number, day: string) => { const s = Date.parse(`${day
 
 export function involves(r: Receipt, wallets: Set<string>, line: string): boolean {
   const f = line.split("|");
-  if (f.length < 10 || r.from === undefined) return r.parties.some((p) => wallets.has(p));
+  if ((f.length === 8 && ownLine(line)) || r.from === undefined) return r.parties.some((p) => wallets.has(p));
   if ((r.from && wallets.has(r.from)) || (r.to && wallets.has(r.to))) return true;
   if ((r.emitters ?? []).some((a) => wallets.has(a))) return true;
-  const token = /^eip155:\d+$/.test(f[8]) && /^0x[0-9a-f]{40}$/i.test(f[9]) ? f[9].toLowerCase() : null;
+  const at = f.findIndex((x, i) => i >= 2 && /^eip155:\d{1,12}$/.test(x));   // the token is the field after the chain
+  const token = at > 0 && /^0x[0-9a-f]{40}$/i.test(f[at + 1] ?? "") ? f[at + 1].toLowerCase() : null;
   return !!token && (r.transfers ?? []).some((t) => t.token === token && t.nonzero && (wallets.has(t.from) || wallets.has(t.to)));
 }
 
@@ -219,7 +252,7 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
   let m: any;
   try { m = JSON.parse(b.message); } catch { return bad("message isn't JSON"); }
   if ((b.fly == null) === (b.agent == null)) return bad("a bundle is a fly's or an agent's");
-  if (!Array.isArray(b.trades) || (b.agent != null && !b.trades.every(lineOk))) return bad("trade lines malformed");
+  if (!Array.isArray(b.trades) || !b.trades.every((l) => typeof l === "string")) return bad("trade lines malformed");
   // version 2 signs the wallet set: the bundle must carry exactly that set (lowercase, unique, sorted), version 1 none.
   // Versions 4 and 5 are a fly's 2 and 3 with its ERC-8004 identity signed: the bundle names it as fly_agent.
   const ident = m?.v === 4 || m?.v === 5;
@@ -234,25 +267,30 @@ export async function checkBundle(b: Bundle, lookup: ReceiptLookup | null): Prom
     resolutions: v3 ? b.resolutions : null });
   if (b.message !== canonical || m.root !== b.root) return bad("message isn't the canonical one for this agent, day and log");
   if (merkleRoot(b.trades.map((l) => leaf(utf8(l)))) !== b.root) return bad("trade lines don't hash to the signed root");
+  // integrity holds from here on: a malformed or misdated entry fails the log, not its signature (ERC-8547, 12-24)
+  const badEntry = (reason: string): Verdict => ({ ...bad(reason), intact: true });
+  if (b.agent != null && !b.trades.every(lineOk)) return badEntry("an entry is malformed");
   let checked = 0, unverified = 0;
   // the agent's wallets: the server's record plus, on a version 2 day, the set the agent signed (ERC-8547 Wallet set)
   const wallets = new Set([...(b.wallets ?? []), ...(b.signed_wallets ?? [])].map((w) => String(w).toLowerCase()).filter((w) => ADDR.test(w)));
   for (const line of b.trades) {
     const t = Date.parse(line.split("|")[0] ?? "") / 1000;
-    if (!Number.isFinite(t) || !inDay(t, b.day)) return bad("an entry's time is outside the log's day");
+    if (!Number.isFinite(t) || !inDay(t, b.day)) return badEntry("an entry's time is outside the log's day");
   }
   for (const line of b.trades) {
-    const id = line.split("|")[6] ?? "", ch = lineChain(line);
-    if (!lookup || !EVM_HASH.test(id) || ch.outside) { unverified++; continue; }
+    const id = entryTx(line), ch = lineChain(line);
+    if (!lookup || !id || ch.outside) { unverified++; continue; }
     // an agent's entry with no eip155 field is on the registry chain (ERC-8547); a fly's log (fly.ai's own format) names
     // a BNB or Arbitrum trade only in its symbol (bsc:…, arbitrum:…), so a fly's blank chain is looked up on every chain
-    const got = await lookup(id.toLowerCase(), ch.chainId ?? (b.fly != null ? undefined : AGENT_CHAIN)).catch(() => null);
+    const got = await lookup(id, ch.chainId ?? (b.fly != null ? undefined : AGENT_CHAIN)).catch(() => null);
     const r: Receipt | null = typeof got === "string" ? { status: got, parties: [] } : got;
-    if (r?.status === "reverted") return { ok: false, reason: `transaction ${id} failed on chain`, checked, unverified };
+    if (r?.status === "reverted") return { ok: false, reason: `transaction ${id} failed on chain`, checked, unverified, intact: true };
     if (r?.status !== "success") { unverified++; continue; }
-    if (r.time != null && !inDay(r.time, b.day)) return { ok: false, reason: `transaction ${id} is in a block outside the log's day`, checked, unverified };
+    if (r.time != null && !inDay(r.time, b.day)) return { ok: false, reason: `transaction ${id} is in a block outside the log's day`, checked, unverified, intact: true };
     if (wallets.size && r.parties.length && !involves(r, wallets, line))
-      return { ok: false, reason: `transaction ${id} doesn't involve this agent's wallets`, checked, unverified, fraud: true };
+      return { ok: false, reason: `transaction ${id} doesn't involve this agent's wallets`, checked, unverified, intact: true,
+        // only our own line's documented rules cost a bond; an entry in another form makes the log invalid, no more
+        ...(ownLine(line) ? { fraud: true } : {}) };
     checked++;
   }
   return { ok: true, reason: "ok", checked, unverified };
