@@ -86,6 +86,8 @@ def wrap(a: float) -> float:
 
 
 def _known(value) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -111,6 +113,8 @@ class Tracker:
         self.side = 1.0
 
     def move(self, cmd: dict, dt: float) -> None:
+        if not isinstance(cmd, dict):
+            return
         yaw, forward, step = _known(cmd.get("yaw_rate")), _known(cmd.get("forward")), _known(dt)
         if yaw is None or forward is None or step is None or step < 0:
             return
@@ -119,7 +123,7 @@ class Tracker:
 
     def see(self, t: Thing, dt: float) -> None:
         bearing, distance, size, step = _known(t.bearing), _known(t.distance), _known(t.size), _known(dt)
-        if bearing is None or distance is None or distance < 0 or size is None:
+        if bearing is None or distance is None or distance < 0 or size is None or size < 0:
             return
         p = self.pose + distance * np.array([np.cos(self.h + bearing), np.sin(self.h + bearing)])
         if self.target is None or self.lost > 0.5:

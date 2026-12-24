@@ -115,3 +115,20 @@ def test_unknown_unseen_step_neither_holds_nor_gives_up_early():
     tr, _ = _tracked()
     tr.unseen(predict.HOLD_S + 1.0)
     assert tr.guess() is None
+
+
+def test_non_dict_command_bool_and_negative_size_change_nothing():
+    for cmd in (None, "forward", 1.0, [("forward", 1.0)]):
+        tr, before = _tracked()
+        tr.move(cmd, 0.1)
+        assert tr.guess().bearing == before.bearing and tr.pose.tolist() == [0.0, 0.0], cmd
+    for cmd in ({"yaw_rate": True, "forward": 1.0}, {"yaw_rate": 0.0, "forward": False}):
+        tr, _ = _tracked()
+        tr.move(cmd, 0.1)
+        assert tr.pose.tolist() == [0.0, 0.0] and tr.h == 0.0, cmd
+    tr, _ = _tracked()
+    tr.unseen(1.0)
+    tr.see(Thing("leader", 0.0, 2.0, -0.5), 0.1)
+    assert tr.lost == 1.0 and tr.size == 0.1 and tr.guess().size == 0.1
+    tr.move({"yaw_rate": 0.0, "forward": 1.0}, 0.1)
+    assert tr.pose[0] > 0.0
