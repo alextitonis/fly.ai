@@ -85,6 +85,14 @@ def wrap(a: float) -> float:
     return float((a + np.pi) % (2 * np.pi) - np.pi)
 
 
+def _known(value) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if np.isfinite(number) else None
+
+
 class Tracker:
     """Where am I, and where is the target? Own pose from commands only; target from sightings, kept going when lost."""
 
@@ -103,28 +111,38 @@ class Tracker:
         self.side = 1.0
 
     def move(self, cmd: dict, dt: float) -> None:
-        self.h += float(np.clip(cmd["yaw_rate"], -MAX_YAW, MAX_YAW)) * dt
-        self.pose = self.pose + cmd["forward"] * dt * np.array([np.cos(self.h), np.sin(self.h)])
+        yaw, forward, step = _known(cmd.get("yaw_rate")), _known(cmd.get("forward")), _known(dt)
+        if yaw is None or forward is None or step is None or step < 0:
+            return
+        self.h += float(np.clip(yaw, -MAX_YAW, MAX_YAW)) * step
+        self.pose = self.pose + forward * step * np.array([np.cos(self.h), np.sin(self.h)])
 
     def see(self, t: Thing, dt: float) -> None:
-        p = self.pose + t.distance * np.array([np.cos(self.h + t.bearing), np.sin(self.h + t.bearing)])
+        bearing, distance, size, step = _known(t.bearing), _known(t.distance), _known(t.size), _known(dt)
+        if bearing is None or distance is None or distance < 0 or size is None:
+            return
+        p = self.pose + distance * np.array([np.cos(self.h + bearing), np.sin(self.h + bearing)])
         if self.target is None or self.lost > 0.5:
             self.target = p
         else:
             was = self.target
             self.target = was + SEEN_SMOOTH * (p - was)
-            self.vel = self.vel + VEL_SMOOTH * ((self.target - was) / dt - self.vel)
-            speed = float(np.hypot(*self.vel))
-            if speed > VEL_CAP:
-                self.vel = self.vel * VEL_CAP / speed
+            if step is not None and step > 0:
+                self.vel = self.vel + VEL_SMOOTH * ((self.target - was) / step - self.vel)
+                speed = float(np.hypot(*self.vel))
+                if speed > VEL_CAP:
+                    self.vel = self.vel * VEL_CAP / speed
         self.frozen = self.target.copy()
-        self.lost, self.size, self.held = 0.0, t.size, t.bearing
+        self.lost, self.size, self.held = 0.0, size, bearing
 
     def unseen(self, dt: float) -> None:
-        self.lost += dt
+        step = _known(dt)
+        if step is None or step < 0:
+            return
+        self.lost += step
         if self.target is not None:
-            self.target = self.target + self.vel * dt
-            self.vel = self.vel * np.exp(-dt / TARGET_MEMORY)
+            self.target = self.target + self.vel * step
+            self.vel = self.vel * np.exp(-step / TARGET_MEMORY)
 
     def _rel(self, p: np.ndarray) -> tuple[float, float]:
         d = p - self.pose
