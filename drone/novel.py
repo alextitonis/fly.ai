@@ -57,11 +57,24 @@ class Memory:
 
     @staticmethod
     def unit(counts: np.ndarray) -> np.ndarray:
-        return counts / np.maximum(np.linalg.norm(counts, axis=1, keepdims=True), 1e-9)
+        # An unknown count is no count: a NaN/inf/malformed cell must not turn the
+        # whole look (and, through teach(), the memory itself) into NaN for good.
+        try:
+            known = np.asarray(counts, dtype=float)
+        except (TypeError, ValueError, OverflowError):
+            known = np.zeros(np.shape(counts), dtype=float)
+        known = np.where(np.isfinite(known), known, 0.0)
+        return known / np.maximum(np.linalg.norm(known, axis=1, keepdims=True), 1e-9)
 
     def teach(self, counts: np.ndarray, dopamine: float) -> None:
+        try:
+            reward = float(dopamine)
+        except (TypeError, ValueError, OverflowError):
+            return                      # an unknown outcome teaches nothing, not NaN weights
+        if not np.isfinite(reward):
+            return
         u = self.unit(counts)
-        self.good += VALUE_LR * dopamine * u
+        self.good += VALUE_LR * reward * u
         for f in range(len(u)):
             if u[f].any():
                 self.stored[f].append(u[f])
@@ -70,12 +83,17 @@ class Memory:
         """(familiar 0..1, value) per fly. Familiar is the highest overlap with any stored look."""
         u = self.unit(counts)
         familiar = np.array([max((float(u[f] @ s) for s in self.stored[f]), default=0.0) for f in range(len(u))])
-        return familiar, np.tanh((self.good * u).sum(1))
+        value = np.tanh((self.good * u).sum(1))
+        return np.where(np.isfinite(familiar), familiar, 0.0), np.where(np.isfinite(value), value, 0.0)
 
 
 def word(familiar: float, value: float) -> str:
-    if familiar < NEW_BELOW:
+    try:
+        familiar, value = float(familiar), float(value)
+    except (TypeError, ValueError, OverflowError):
         return "new_colour"
+    if not (np.isfinite(familiar) and np.isfinite(value)) or familiar < NEW_BELOW:
+        return "new_colour"             # an unknown reading is a new colour, never a trained one
     return "trained_colour" if value > SURE else "avoid_colour" if value < -SURE else "new_colour"
 
 
