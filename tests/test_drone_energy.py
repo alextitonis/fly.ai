@@ -23,3 +23,13 @@ def test_unknown_charge_or_pose_heads_home_not_stays_out():
         assert e.must_return(*args), args
     assert e.needed(math.nan) == math.inf
     assert e.needed(10.0) < 0.2
+
+def test_a_negative_reserve_or_margin_heads_home_not_stays_out():
+    # A negative reserve/margin read as a cheap (even negative) trip home,
+    # so a drone on 1% charge stayed out 1000 m from home.
+    for policy in [EnergyPolicy(flight_time=300.0, cruise=2.0, reserve=-1.0),
+                   EnergyPolicy(flight_time=300.0, cruise=2.0, margin=-10.0),
+                   EnergyPolicy(flight_time=300.0, cruise=2.0, reserve=-1.0, margin=-10.0)]:
+        assert policy.needed(1000.0) == math.inf
+        assert policy.must_return(0.99, 10.0)
+    assert not EnergyPolicy(flight_time=300.0, cruise=2.0, reserve=0.0, margin=0.0).must_return(0.99, 10.0)
