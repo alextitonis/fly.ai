@@ -109,6 +109,42 @@ def _around(here: np.ndarray, goal: np.ndarray, pad: np.ndarray, radius: float) 
         if clear:
             clear.sort(key=lambda s: float(np.hypot(*(s - here)) + np.hypot(*(goal - s))))
             return clear[0]
+    # No point on the perpendicular through the pad keeps both legs clear (the
+    # old fallback returned pad + n * 2 * radius unchecked, and a leg to it
+    # could still cut the circle). Intersect a tangent line from `here` with
+    # one from `goal` instead: each leg then lies on a line tangent to the
+    # circle, so neither leg comes closer than `radius`. A tangent line is
+    # {x: u . (x - pad) = radius} for a unit u with u . (endpoint - pad) =
+    # radius; each endpoint outside the circle gives two such u.
+    def tangent_normals(endpoint: np.ndarray) -> list[np.ndarray]:
+        v = endpoint - pad
+        d = float(np.hypot(*v))
+        a = radius / d
+        b = np.sqrt(max(0.0, 1.0 - a * a))
+        unit = v / d
+        perp = np.array([-unit[1], unit[0]])
+        return [a * unit + b * perp, a * unit - b * perp]
+
+    candidates = []
+    for u in tangent_normals(here):
+        for v in tangent_normals(goal):
+            try:
+                w = pad + np.linalg.solve(np.stack([u, v]), np.array([radius, radius]))
+            except np.linalg.LinAlgError:
+                continue
+            candidates.append(w)
+    # Antipodal endpoints on the rim have parallel tangent lines, so no
+    # tangent intersection exists; near-parallel normals can also intersect
+    # arbitrarily far away. Farther points on the perpendicular through the
+    # pad are the bounded alternative: both legs approach the radius from
+    # below as the point recedes, so a large enough scale clears the same
+    # radius - 1e-2 bar, and the shortest clear candidate wins either way.
+    for scale in (3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0):
+        candidates += [pad + n * radius * scale, pad - n * radius * scale]
+    clear = [w for w in candidates
+             if _seg_dist(here, w, pad) >= radius - 1e-2 and _seg_dist(w, goal, pad) >= radius - 1e-2]
+    if clear:
+        return min(clear, key=lambda w: float(np.hypot(*(w - here)) + np.hypot(*(goal - w))))
     return pad + n * radius * 2.0
 
 

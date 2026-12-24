@@ -19,7 +19,7 @@ from autonomy.mission import Mission, MissionConfig  # noqa: E402
 from autonomy.report import Reporter  # noqa: E402
 from autonomy.steer import PlainSteer  # noqa: E402
 from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
-                           affords_detour)
+                           _around, affords_detour)
 from autonomy.udp_link import DEFAULT_MAX_BYTES, UdpLink, pick_free_udp_port  # noqa: E402
 
 
@@ -418,6 +418,36 @@ def test_row_and_detour_stay_clear_of_another_pad():
     assert _dist_to_seg(route.here, bent, pad) >= PAD_KEEP - 0.02
     route.avoid = []
     assert np.allclose(route.goal(), [20.0, 2.0])
+
+
+def test_detour_bend_keeps_both_legs_clear_of_the_pad():
+    """A bend point on the perpendicular through the pad does not always keep both legs out of the
+    keep-out: for this geometry the old unchecked fallback's second leg passed 1.88 m from the pad
+    centre, inside PAD_KEEP. The bent goal must keep the leg to it and the leg on to the detour
+    point both clear."""
+    pad = np.array([4.81657777, 2.56509195])
+    here = np.array([-9.31692845, -7.33477299])
+    goal = np.array([6.6552207, 3.73772854])
+    route = TeamRoute(1, -28.0, -28.0, 28.0, 28.0, 4.0, np.zeros(2), cruise=1.2)
+    route.avoid = [pad]
+    route.here = here
+    route.set_detour(goal)
+    bent = np.asarray(route.goal(), float)
+    assert _dist_to_seg(here, bent, pad) >= PAD_KEEP - 0.02
+    assert _dist_to_seg(bent, goal, pad) >= PAD_KEEP - 0.02
+
+
+def test_detour_bend_antipodal_on_the_rim_still_clears():
+    # Endpoints exactly opposite on the rim: the tangent lines are parallel,
+    # so the tangent-intersection fallback has no candidate and used to
+    # return the unchecked perpendicular point, whose legs cut the keep-out.
+    pad = np.zeros(2)
+    here = np.array([PAD_KEEP, 0.0])
+    goal = np.array([-PAD_KEEP, 0.0])
+    bent = _around(here, goal, pad, PAD_KEEP)
+    assert bent is not None
+    assert _dist_to_seg(here, bent, pad) >= PAD_KEEP - 0.02
+    assert _dist_to_seg(bent, goal, pad) >= PAD_KEEP - 0.02
 
 
 def test_avoid_appearing_after_pick_does_not_stall_the_row():
