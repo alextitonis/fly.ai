@@ -13,7 +13,8 @@ it for the small models this repo trains (connectome readouts, LightGBM predicto
       3. dream        a block bootstrap of the candidate's paired score vs the current model: reshuffled blocks test
                       the candidate, they are never trained on
       4. gate         the candidate replaces the model only if it is not worse on tonight's held-out rows (the newest
-                      `val_share`, never trained on) AND not worse on ANY context's old held-out slice (no forgetting)
+                      `val_share` of each context, never trained on) AND not worse on ANY context's old held-out slice
+                      (no forgetting)
       5. remember     tonight's rows go to long-term memory: a per-context reservoir sample, part of it held out for
                       step 4 forever
     EXPERTS  Sleeper(..., experts=True): one model chain per context, each slept only on its own rows; predict(X,
@@ -269,21 +270,21 @@ class Sleeper:
         # the new expert's train rows twice and could put its held-out rows in
         # the shared training slice, leaving the gate nothing held out to check.
         shared = self.chains.get("all")
-        report["chains"]["all"] = self._sleep_chain("all", X, y, None)
+        report["chains"]["all"] = self._sleep_chain("all", X, y, None, ctx=ctx)
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
                 # Keep report["chains"]["all"] for the shared chain when a batch
                 # uses wake()'s default context="all".
                 rep_key = ("expert", c) if c == "all" else c
-                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared)
+                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared, ctx=ctx[m])
         self.memory.add(X, y, ctx)
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
         return report
 
-    def _sleep_chain(self, key, X, y, only, shared=None) -> dict:
+    def _sleep_chain(self, key, X, y, only, shared=None, ctx=None) -> dict:
         rng = np.random.default_rng(self.seed + self.nights)
         cur = self.chains.get(key)
         if cur is None and key != "all":
@@ -292,8 +293,30 @@ class Sleeper:
         # 0.25) no held-out rows at all: the candidate then trains on every
         # row and the tonight gate below never runs. Hold out at least one
         # row whenever a train row remains.
-        n_val = min(len(X) - 1, max(1, int(len(X) * self.val_share))) if cur is not None and len(X) >= 2 else 0
-        Xt, yt, Xv, yv = X[:len(X) - n_val], y[:len(y) - n_val], X[len(X) - n_val:], y[len(y) - n_val:]
+        # Hold out the newest rows of EACH context, not just the newest rows overall:
+        # wake() is usually called once per context, so the newest rows overall are
+        # only the last context woken, and the gate would never see tonight's other
+        # contexts -- a candidate could regress on them and still be accepted.
+        val = np.zeros(len(X), bool)
+        if cur is not None and len(X) >= 2:
+            groups = [np.arange(len(X))] if ctx is None else [np.flatnonzero(ctx == c) for c in dict.fromkeys(ctx.tolist())]
+            if len(groups) == 1:
+                val[len(X) - min(len(X) - 1, max(1, int(len(X) * self.val_share))):] = True
+            else:
+                for idx in groups:
+                    if len(idx) >= 2:
+                        val[idx[len(idx) - min(len(idx) - 1, max(1, int(len(idx) * self.val_share))):]] = True
+                    else:
+                        # A singleton context's only row is held out too, when
+                        # other contexts provide training rows: exempting it
+                        # trained on it and never gated it, and a night of
+                        # nothing but singletons skipped tonight's gate
+                        # entirely even with a current model to check against.
+                        val[idx] = True
+                if val.all():
+                    val[groups[0][0]] = False   # all singletons: keep one train row, gate the rest
+        n_val = int(val.sum())
+        Xt, yt, Xv, yv = X[~val], y[~val], X[val], y[val]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))

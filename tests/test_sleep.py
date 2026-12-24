@@ -233,17 +233,17 @@ def test_refused_new_expert_starts_as_the_current_shared_model():
     s.sleep()
     # B first appears and drifts within the day (4 -> 0), so its expert
     # candidate, fitted on the first 300 rows, is refused on the held-out 100.
-    # The shared chain trains on all of tonight's rows and is accepted.
+    # The shared chain's gate holds out each context's newest rows, so it sees
+    # B's drifted held-out rows too and is refused as well.
     Xb = np.vstack([rows(300, 1, 4.0)[0], rows(100, 1, 0.0)[0]])
     yb = np.concatenate([rows(300, 1, 4.0)[1], rows(100, 1, 0.0)[1]])
     s.wake(Xb, yb, "B")
     s.wake(*rows(400, 0, 2.0), "A")
     rep = s.sleep()
-    assert rep["chains"]["all"]["accepted"] is True
+    assert rep["chains"]["all"]["accepted"] is False
     assert rep["chains"]["B"]["accepted"] is False
     pt = np.array([[0.0, 1.0]])
     assert s.predict(pt, "B") == s.predict(pt, "never-seen") == s.predict(pt)
-    assert s.predict(pt, "B")[0] > 2.0        # the shared update was not thrown away
 
 
 def test_experts_context_named_all_does_not_overwrite_shared_chain_report():
@@ -288,4 +288,40 @@ def test_a_small_night_still_holds_out_a_row_for_the_gate():
     s.wake(Xt, yt, "A")
     rep = s.sleep()
     assert rep["chains"]["all"]["accepted"] is False
+    assert "recent" in rep["chains"]["all"]
+
+
+def test_shared_gate_holds_out_each_context_not_only_the_last_woken():
+    # wake() is called once per context, so tonight's newest rows overall are
+    # only the last context woken. The shared gate used to hold out just those,
+    # so a candidate could regress on an earlier context's newest rows and
+    # still be accepted. Here A's newest 100 rows are back at y=0 after 300
+    # rows at y=20, and B (woken last) improves: holding out only B accepted
+    # a candidate predicting ~14 for A's newest regime.
+    s = Sleeper(RidgeHeads(1e-2), prune_every=100, hold_out=0.0)
+    s.wake(np.ones((400, 1)), np.zeros(400), "B")
+    s.sleep()
+    s.wake(np.zeros((400, 1)), np.r_[np.full(300, 20.0), np.zeros(100)], "A")
+    s.wake(np.ones((400, 1)), np.full(400, 5.0), "B")
+    rep = s.sleep()
+    assert rep["chains"]["all"]["accepted"] is False
+    assert s.predict(np.array([[0.0]]))[0] == 0.0
+
+
+def test_shared_gate_holds_out_singleton_contexts():
+    # A context with a single row tonight used to contribute no held-out
+    # row (the len(idx) >= 2 condition): its only row was trained on and
+    # never gated, and a night where every context was a singleton yielded
+    # no held-out rows and skipped tonight's gate entirely.
+    s = Sleeper(RidgeHeads(1e-2), prune_every=100, hold_out=0.0)
+    s.wake(np.ones((400, 1)), np.zeros(400), "B")
+    s.sleep()
+    s.wake(np.array([[0.0]]), np.array([0.0]), "A")          # singleton context
+    s.wake(np.ones((400, 1)), np.full(400, 5.0), "B")
+    rep = s.sleep()
+    assert "recent" in rep["chains"]["all"]                  # tonight's gate ran
+    # All singletons: one row trains, the rest are gated, gate still runs.
+    s.wake(np.array([[0.0]]), np.array([0.0]), "A")
+    s.wake(np.array([[1.0]]), np.array([5.0]), "B")
+    rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
