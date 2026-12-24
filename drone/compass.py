@@ -83,11 +83,25 @@ def fields(brain) -> tuple[np.ndarray, np.ndarray]:
 
 
 def landmark(deg: np.ndarray, heading: float) -> np.ndarray:
-    """Drive on each MeTu cell when the fly faces `heading` and the landmark sits at world angle 0."""
+    """Drive on each MeTu cell when the fly faces `heading` and the landmark sits at world angle 0.
+
+    An unknown heading drives nothing: NaN is not outside the field, so it
+    used to put NaN drive on every cell, and run() adds that into brain.v.
+    A cell whose field direction is unknown likewise gets no drive.
+    """
+    deg = np.asarray(deg, dtype=float)
+    try:
+        heading = float(heading)
+    except (TypeError, ValueError, OverflowError):
+        return np.zeros_like(deg)
+    if not np.isfinite(heading):
+        return np.zeros_like(deg)
     rel = wrap(0.0 - heading)
     if abs(rel) > FIELD:
         return np.zeros_like(deg)
-    return DRIVE * np.exp(-0.5 * (wrap(deg - rel) / WIDTH) ** 2)
+    with np.errstate(invalid="ignore"):
+        drive = DRIVE * np.exp(-0.5 * (wrap(deg - rel) / WIDTH) ** 2)
+    return np.where(np.isfinite(drive), drive, 0.0)
 
 
 def run(brain, met, deg, seed: int, reps: int, idx: dict) -> dict:
