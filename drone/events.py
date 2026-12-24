@@ -19,6 +19,7 @@ A hook that raises is reported once and switched off, so it can't bring the dron
 """
 from __future__ import annotations
 
+import math
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -51,9 +52,15 @@ class Events:
     def emit(self, name: str, t: float = 0.0, key=None, **data) -> bool:
         """Send an event. With a key, repeats inside the cooldown are dropped (a colour is seen on every look). True if sent."""
         if key is not None:
-            if t - self.last.get((name, key), -1e9) < self.cooldown:
+            try:
+                when = float(t)
+            except (TypeError, ValueError, OverflowError):
+                return False            # an unknown time cannot prove the cooldown has elapsed
+            if not math.isfinite(when):
+                return False            # nor may it poison last: inf would mute the key for good
+            if when - self.last.get((name, key), -1e9) < self.cooldown:
                 return False
-            self.last[(name, key)] = t
+            self.last[(name, key)] = when
         self.counts[name] += 1
         event = Event(name, t, data)
         for wanted in (name, "*"):
