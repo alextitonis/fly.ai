@@ -102,9 +102,14 @@ def test_udp_age_drop_and_version_check() -> None:
             # NaN / Infinity parse as floats but are not valid wall-clock stamps (they defeat max_age).
             raw_sock.sendto(b'{"v": 1, "origin": "x", "t": NaN, "msg": {"id": 10}}', (b.group, port))
             raw_sock.sendto(b'{"v": 1, "origin": "x", "t": Infinity, "msg": {"id": 11}}', (b.group, port))
+            # A several-hundred-digit integer stamp/coordinate parses as a JSON
+            # int but overflows float(); it must drop, not raise OverflowError.
+            huge = "1" + "0" * 400
+            raw_sock.sendto(f'{{"v": 1, "origin": "x", "t": {huge}, "msg": {{"id": 12}}}}'.encode(), (b.group, port))
+            raw_sock.sendto(f'{{"v": 1, "origin": "x", "t": 100.0, "xy": [{huge}, 0], "msg": {{"id": 13}}}}'.encode(), (b.group, port))
         time.sleep(0.03)
         assert b.receive() == []
-        assert b.malformed_dropped >= 4
+        assert b.malformed_dropped >= 6
 
 
 def test_udp_non_blocking_delay_loss_and_down_knobs() -> None:

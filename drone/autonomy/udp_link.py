@@ -40,6 +40,18 @@ _WSAECONNRESET = getattr(errno, "WSAECONNRESET", 10054)
 _EMSGSIZE = getattr(errno, "EMSGSIZE", -1)
 
 
+def _finite_number(value: object) -> bool:
+    """A JSON number that fits in a float: a several-hundred-digit integer
+    parses fine but float()/math.isfinite() raise OverflowError on it, and
+    a malformed packet must be dropped, not crash the mission loop."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def pick_free_udp_port(host: str = "127.0.0.1") -> int:
     """Ask the OS for an unused UDP port (best-effort for local multi-process runs and tests)."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -183,7 +195,7 @@ class UdpLink(Link):
             self.echo_dropped += 1
             return None
         sent_at = env.get("t")
-        if not isinstance(sent_at, (int, float)) or isinstance(sent_at, bool) or not math.isfinite(sent_at):
+        if not _finite_number(sent_at):
             self.malformed_dropped += 1
             return None
         if self.max_age is not None and (now - float(sent_at)) > self.max_age:
@@ -195,7 +207,7 @@ class UdpLink(Link):
             if (
                 not isinstance(xy, (list, tuple))
                 or len(xy) != 2
-                or any(not isinstance(c, (int, float)) or isinstance(c, bool) or not math.isfinite(c) for c in xy)
+                or any(not _finite_number(c) for c in xy)
             ):
                 self.malformed_dropped += 1
                 return None
