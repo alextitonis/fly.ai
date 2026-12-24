@@ -15,7 +15,7 @@ _TESTS_DIR = Path(__file__).resolve().parent
 if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
 
-from drone_fakes import FakeVehicle, make_mission, run_until, state_sequence  # noqa: E402
+from drone_fakes import FakeBattery, FakeDock, FakeVehicle, make_mission, run_until, state_sequence  # noqa: E402
 
 from autonomy.energy import EnergyPolicy
 from autonomy.mission import MissionConfig
@@ -173,6 +173,25 @@ def test_missed_pad_retakeoff_and_land_again() -> None:
     assert any(frm == "LAND" and to == "LAND" and why == "missed pad" for _, frm, to, why in m.log.events)
     # Initial takeoff (1.0 m) + missed-pad re-takeoff (1.5 m)
     assert [h for _, h in v.takeoff_calls[:2]] == [1.0, 1.5]
+
+
+def test_scripted_miss_holds_for_the_whole_landing() -> None:
+    # A scripted miss is a property of that landing, not of the first poll:
+    # docked()/charging() must keep answering False until the next landing,
+    # however often (and in whatever order) they are polled.
+    v = FakeVehicle()
+    dock = FakeDock(v, miss_first_n=1)
+    battery = FakeBattery(v, dock)
+    assert dock.docked()  # initial on-ground state is docked, not a landing
+    v.take_off(1.0)
+    v.land_on_dock()
+    assert not battery.charging()
+    assert not dock.docked()
+    assert not dock.docked()
+    v.take_off(1.5)
+    v.land_on_dock()
+    assert dock.docked()
+    assert battery.charging()
 
 
 def test_emergency_landing_away_from_dock() -> None:

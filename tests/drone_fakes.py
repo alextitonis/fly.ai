@@ -169,6 +169,7 @@ class FakeDock(Dock):
         self.miss_first_n = int(miss_first_n)
         self._misses_used = 0
         self._last_land_count = 0
+        self._miss_land_count = -1
 
     def docked(self) -> bool:
         if not self.v.on_ground:
@@ -176,14 +177,16 @@ class FakeDock(Dock):
         dist = float(np.hypot(self.v.x - self.home[0], self.v.y - self.home[1]))
         if dist > self.radius:
             return False
-        # Only count a scripted miss on a fresh landing after takeoff.
+        # A scripted miss belongs to that landing, not to the first poll of
+        # it: remember which landing missed, so docked()/charging() keep
+        # answering False for it however often they are polled.
         land_count = len(self.v.land_calls)
         if land_count > self._last_land_count:
             self._last_land_count = land_count
             if self._misses_used < self.miss_first_n:
                 self._misses_used += 1
-                return False
-        return True
+                self._miss_land_count = land_count
+        return land_count != self._miss_land_count
 
 
 class FakeCamera(Camera):
