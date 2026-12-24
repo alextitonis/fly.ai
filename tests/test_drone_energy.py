@@ -33,3 +33,16 @@ def test_a_negative_reserve_or_margin_heads_home_not_stays_out():
         assert policy.needed(1000.0) == math.inf
         assert policy.must_return(0.99, 10.0)
     assert not EnergyPolicy(flight_time=300.0, cruise=2.0, reserve=0.0, margin=0.0).must_return(0.99, 10.0)
+
+def test_a_huge_int_or_non_number_heads_home_not_raises():
+    # math.isfinite(10**400) raises OverflowError and math.isfinite(None)
+    # raises TypeError, so the unknown-input guard itself used to crash
+    # instead of heading home.
+    e = EnergyPolicy(flight_time=300.0, cruise=2.0)
+    assert e.must_return(10**400, 10.0)
+    assert e.must_return(0.9, 10**400)
+    assert e.must_return(None, 10.0)
+    assert e.needed("10") == math.inf
+    assert EnergyPolicy(flight_time=10**400, cruise=2.0).needed(10.0) == math.inf
+    assert EnergyPolicy(flight_time=300.0, cruise=2.0, reserve=None).must_return(0.99, 10.0)
+    assert not e.must_return(0.9, 10.0)

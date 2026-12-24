@@ -5,6 +5,18 @@ import math
 from dataclasses import dataclass
 
 
+def _finite(v: object) -> bool:
+    """A usable number: int/float, not bool, and finite. math.isfinite itself
+    raises OverflowError on a huge int and TypeError on a non-number, so an
+    unguarded check crashes instead of reading the value as unknown."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
+
 @dataclass
 class EnergyPolicy:
     flight_time: float          # s of flight on a full battery (Crazyflie ~420, a 5-inch quad ~900-1500)
@@ -20,7 +32,7 @@ class EnergyPolicy:
         home: it is an unknown one, so it needs everything (inf). NaN used to
         flow through the arithmetic and every comparison against it read
         False, so must_return said stay out on a NaN pose."""
-        if not all(math.isfinite(v) for v in (distance_home, height, sigma, self.flight_time, self.cruise, self.reserve, self.margin)) \
+        if not all(_finite(v) for v in (distance_home, height, sigma, self.flight_time, self.cruise, self.reserve, self.margin)) \
                 or min(distance_home, height, sigma) < 0 or self.flight_time <= 0 or self.cruise <= 0 \
                 or self.reserve < 0 or self.margin < 0:
             return math.inf
@@ -29,4 +41,4 @@ class EnergyPolicy:
 
     def must_return(self, level: float, distance_home: float, height: float = 0.0, sigma: float = 0.0) -> bool:
         # An unknown charge is not a full one: NaN <= needed is False.
-        return not math.isfinite(level) or level <= self.needed(distance_home, height, sigma)
+        return not _finite(level) or level <= self.needed(distance_home, height, sigma)
