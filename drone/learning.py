@@ -32,8 +32,12 @@ def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
     """The dopamine that arrived now goes to the cells each fly's last look left active."""
     for key, d in zip(keys, dopamine):
         s = of(key, n_kc)
-        if s["elig"] is None or not d:
+        try:
+            d = float(d)
+        except (TypeError, ValueError, OverflowError):
             continue
+        if s["elig"] is None or not d or not np.isfinite(d):
+            continue   # an unknown reward teaches nothing; NaN would poison the weights for good
         s["w"] *= DECAY
         s["w"] += np.float32(LR * d) * s["elig"]
         np.clip(s["w"], -CLIP, CLIP, out=s["w"])
@@ -45,7 +49,7 @@ def value(keys: list[int], kc_counts: np.ndarray, n_kc: int) -> np.ndarray:
     for i, key in enumerate(keys):
         s = of(key, n_kc)
         norm = np.linalg.norm(kc_counts[i])
-        if norm > 1e-9:
+        if np.isfinite(norm) and norm > 1e-9:   # an unknown look leaves no trace and reads as no value
             s["elig"] = (kc_counts[i] / norm).astype(np.float32)
             out[i] = float(np.tanh(s["w"] @ s["elig"]))
     return out * np.float32(VALUE_AMOUNT)
