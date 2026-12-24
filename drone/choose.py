@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -97,11 +98,23 @@ class Chooser:
             self.blink = BLINK_STEPS
 
     def pick(self, shapes: list[dict]) -> dict | None:
-        if not shapes:
+        # A shape whose hue, size or learned value is unknown (non-finite) is not
+        # evidence for following anyone: it neither crashes key() nor wins by
+        # default, and if every shape is unknown the fly follows nobody.
+        known = []
+        for s in shapes:
+            try:
+                hue, size = float(s["hue"]), float(s["size"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            value = self.value.get(self.key(hue), 0.0) if math.isfinite(hue) else float("nan")
+            if math.isfinite(hue) and math.isfinite(size) and math.isfinite(value):
+                known.append((round(value, 2), size, s, value))
+        if not known:
             return None
-        best = max(shapes, key=lambda s: (round(self.value.get(self.key(s["hue"]), 0.0), 2), s["size"]))
+        _, _, best, value = max(known, key=lambda row: (row[0], row[1]))
         # learned to dislike everything in view: follows nobody, rather than the least bad (real footage, 2026-10-30)
-        return None if self.value.get(self.key(best["hue"]), 0.0) < AVOID else best
+        return None if value < AVOID else best
 
 
 def teach(c: Colours, hues: dict[str, float], train: str, seed: int) -> None:
