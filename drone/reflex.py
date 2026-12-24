@@ -42,7 +42,13 @@ class Reflex:
 
 
 def says(sig: np.ndarray) -> list[str]:
-    return ["right" if s > DEAD else "left" if s < -DEAD else "straight" for s in sig]
+    # An unknown signal (NaN/inf) is no reading: it goes straight, never a turn.
+    return ["right" if np.isfinite(s) and s > DEAD else "left" if np.isfinite(s) and s < -DEAD else "straight" for s in sig]
+
+
+def _rate(mask: np.ndarray) -> float:
+    """Mean of a boolean slice, 0.0 when the slice is empty (a missing class is no evidence, not NaN)."""
+    return float(mask.mean()) if mask.size else 0.0
 
 
 def score(sig: np.ndarray, y: np.ndarray) -> dict:
@@ -50,11 +56,12 @@ def score(sig: np.ndarray, y: np.ndarray) -> dict:
     out = {}
     for name in g.GESTURES:
         i = g.GESTURES.index(name)
-        out[name] = {"right": round(float((words[y == i] == "right").mean()), 2), "left": round(float((words[y == i] == "left").mean()), 2),
-                     "signal": round(float(sig[y == i].mean()), 1)}
+        known = sig[(y == i) & np.isfinite(sig)]
+        out[name] = {"right": round(_rate(words[y == i] == "right"), 2), "left": round(_rate(words[y == i] == "left"), 2),
+                     "signal": round(float(known.mean()), 1) if known.size else 0.0}
     swipes = np.r_[words[y == g.GESTURES.index("swipe left")] == "left", words[y == g.GESTURES.index("swipe right")] == "right"]
     still = y == g.GESTURES.index("still")
-    return {"turns_right_way": round(float(swipes.mean()), 3), "still_turns": round(float((words[still] != "straight").mean()), 3), "by_gesture": out}
+    return {"turns_right_way": round(_rate(swipes), 3), "still_turns": round(_rate(words[still] != "straight"), 3), "by_gesture": out}
 
 
 def measure(args) -> None:
