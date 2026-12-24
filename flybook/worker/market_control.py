@@ -29,6 +29,8 @@ def env() -> tuple[str, str]:
 
 def main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if command not in ("status", "pause", "resume"):
+        raise SystemExit(__doc__)
     url, key = env()
     headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     if command in ("pause", "resume"):
@@ -37,8 +39,6 @@ def main() -> None:
         r = requests.post(f"{url}/rest/v1/market_control?on_conflict=id", json=body, timeout=20,
                           headers={**headers, "Prefer": "resolution=merge-duplicates"})
         r.raise_for_status()
-    elif command != "status":
-        raise SystemExit(__doc__)
     rows = requests.get(f"{url}/rest/v1/market_control?select=*&id=eq.1", headers=headers, timeout=20).json()
     row = rows[0] if rows else {"paused": False}
     print(f"market training is {'PAUSED' if row.get('paused') else 'running'}"
