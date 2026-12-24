@@ -78,6 +78,8 @@ SETS = {"JO-A": ["JO-A"], "JO-B": ["JO-B"], "JO-C": ["JO-C"], "JO-E": ["JO-E"], 
 
 def mics(bearing: float, distance: float) -> tuple[float, float]:
     """Volts on the left and right ear neurons from a speaker at this bearing (+ = left): loudness falls with distance."""
+    if not (np.isfinite(bearing) and np.isfinite(distance)) or distance < 0:
+        return 0.0, 0.0                     # no known speaker there: silence, not NaN volts on both ears
     level = LOUD / max(distance, 0.1)
     return level * (1 + np.sin(bearing)) / 2, level * (1 - np.sin(bearing)) / 2
 
