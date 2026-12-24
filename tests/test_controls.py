@@ -132,6 +132,32 @@ def test_degree_preserving_resolves_self_loops_and_duplicates_on_dense_block():
         assert rep.out_degree_preserved is True
 
 
+def test_degree_preserving_dense_block_seeds_random_swaps_used_to_miss():
+    # Same dense block as above, seeds the bounded random partner draws used to
+    # give up on: the last duplicate has few or no valid swap partners, so the
+    # draws missed them for every round and the leftover duplicate merged
+    # (nnz 44 -> 43, in/out degree no longer preserved, RuntimeWarning) even
+    # though a valid degree-preserving rewiring exists.
+    rng = np.random.default_rng(0)
+    n = 10
+    rows, cols, vals = [], [], []
+    signs = np.array([1, 1, 1, 1, 1, -1, -1, -1, -1, -1], dtype=np.float32)
+    for i in range(n):
+        for j in range(n):
+            if i != j and rng.random() < 0.5:
+                rows.append(i)
+                cols.append(j)
+                vals.append(float(signs[j]) * float(rng.uniform(0.1, 0.5)))
+    W = sparse.csr_matrix((np.array(vals, np.float32), (rows, cols)), shape=(n, n))
+    for seed in (48, 60, 86, 173):
+        W_ctrl, rep = degree_preserving(W, seed=seed)
+        assert rep.self_loops == 0
+        assert rep.mixed_sign_outputs == 0
+        assert rep.nnz_after == rep.nnz_before
+        assert rep.in_degree_preserved is True
+        assert rep.out_degree_preserved is True
+
+
 def test_weight_shuffle_preserves_presynaptic_sign_and_permutes_magnitudes(make_brain):
     brain = make_brain(noise=False)
     orig = _brain_csr(brain)
@@ -199,20 +225,21 @@ def test_degree_preserving_enforces_dales_law_on_mixed_sign_columns():
 
 
 def test_degree_preserving_warns_when_bounded_swaps_give_up():
-    # A complete off-diagonal 12-neuron graph (132/132 off-diagonal edges) leaves no
-    # empty off-diagonal slots to swap conflicts into, forcing the fallback to drop/merge
-    # edges and emit a RuntimeWarning.
+    # A complete graph including self-loops: every row has degree n, so any
+    # degree-preserving rewiring puts an edge on the diagonal -- no swap or
+    # rotation can resolve every conflict, forcing the fallback to drop/merge
+    # edges and emit a RuntimeWarning. (The complete off-diagonal graph this
+    # test used before is now resolved by the deterministic fallback.)
     n = 12
     rows, cols, vals = [], [], []
     rng = np.random.default_rng(0)
     for i in range(n):
         for j in range(n):
-            if i != j:
-                rows.append(i)
-                cols.append(j)
-                vals.append(float(rng.uniform(0.1, 0.5)) * (1.0 if j < n // 2 else -1.0))
+            rows.append(i)
+            cols.append(j)
+            vals.append(float(rng.uniform(0.1, 0.5)) * (1.0 if j < n // 2 else -1.0))
     W = sparse.csr_matrix((np.array(vals, np.float32), (rows, cols)), shape=(n, n))
-    assert W.nnz == n * (n - 1)
+    assert W.nnz == n * n
 
     with pytest.warns(RuntimeWarning, match="could not resolve all conflicts"):
         _, rep = degree_preserving(W, seed=0)

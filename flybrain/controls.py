@@ -258,6 +258,75 @@ def _resolve_degree_preserving_conflicts(
                 used.add(idx_j)
             bad = np.array(still_bad, dtype=np.int64)
 
+    # Deterministic fallback: random partner draws can repeatedly miss the few
+    # partners that resolve a leftover conflict -- or, on a dense 10-neuron
+    # block, stall on a duplicate no single partner can resolve at all --
+    # leaving a duplicate pair that then merges and breaks degree preservation
+    # even though a valid rewiring exists. Scan every partner for each remaining conflict instead of drawing
+    # more random ones. A partner j resolves conflict i iff the swapped edges
+    # (post[j], pre[i]) and (post[i], pre[j]) are not self-loops and do not
+    # already exist, i.e. post[j] is absent from column pre[i] and pre[j] is
+    # absent from row post[i]. Bounded to 64 leftover conflicts; each accepted
+    # swap makes both edges clean, so the conflict count strictly drops. Seeds
+    # the random loop already resolves return above and are unchanged.
+    for _ in range(64):
+        keys = post.astype(np.int64) * n64 + pre.astype(np.int64)
+        order = np.argsort(keys, kind="mergesort")
+        sorted_keys = keys[order]
+        dup_mask = np.zeros(m, dtype=bool)
+        if m > 1:
+            dup_pos = np.flatnonzero(sorted_keys[1:] == sorted_keys[:-1]) + 1
+            dup_mask[order[dup_pos]] = True
+        bad = np.flatnonzero((post == pre) | dup_mask)
+        if bad.size == 0 or bad.size > 64:
+            break
+        i = int(bad[0])
+        pi, ci = int(post[i]), int(pre[i])
+        ok = (
+            ~np.isin(post, post[pre == ci])
+            & ~np.isin(pre, pre[post == pi])
+            & (post != ci)
+            & (pre != pi)
+        )
+        ok[i] = False
+        partners = np.flatnonzero(ok)
+        if partners.size:
+            j = int(partners[0])
+            post[i], post[j] = post[j], post[i]
+            continue
+        # No two-edge swap resolves this conflict: every partner either recreates
+        # an existing edge or a self-loop. Rotate `post` among three edges
+        # instead -- (post[j], pre[i]), (post[k], pre[j]), (post[i], pre[k]) --
+        # which preserves degrees the same way. With distinct pre and post
+        # values across the three edges, the rotated edges are pairwise distinct
+        # and cannot collide with the edges they replace; the column checks keep
+        # them from colliding with any other edge.
+        rotated = False
+        j_candidates = np.flatnonzero(
+            ~np.isin(post, post[pre == ci]) & (post != ci) & (pre != ci) & (post != pi)
+        )
+        for j in j_candidates[:32].tolist():
+            pj, cj = int(post[j]), int(pre[j])
+            k_ok = (
+                ~np.isin(post, post[pre == cj])
+                & ~np.isin(pre, pre[post == pi])
+                & (post != cj)
+                & (pre != pi)
+                & (pre != ci)
+                & (pre != cj)
+                & (post != pi)
+                & (post != pj)
+            )
+            k_ok[[i, j]] = False
+            ks = np.flatnonzero(k_ok)
+            if ks.size:
+                k = int(ks[0])
+                post[i], post[j], post[k] = post[j], post[k], post[i]
+                rotated = True
+                break
+        if not rotated:
+            break
+
     return post, pre
 
 
