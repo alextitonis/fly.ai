@@ -120,6 +120,18 @@ def test_eye_drive_reaches_photoreceptors(make_brain):
     assert not seen & set(PHOTO[6:])
 
 
+def test_eye_drive_with_the_wrong_shape_is_refused_before_the_step(make_brain):
+    brain = make_brain(noise=False)
+    for drive in (np.array([0.5], np.float32),
+                  np.zeros((len(PHOTO), 2), np.float32),
+                  np.float32(0.5)):
+        with pytest.raises(ValueError, match="eye_drive must have shape"):
+            brain.step(eye_drive=drive)
+    assert brain.steps == 0 and not brain.v.any()   # refused before mutating
+    brain.step(eye_drive=np.zeros(len(PHOTO), np.float32))
+    assert brain.steps == 1
+
+
 def test_refractory_period_caps_firing(make_brain):
     held = make_brain(noise=False, refractory=0.1)            # 5 steps at 20 ms
     free = make_brain(noise=False)
