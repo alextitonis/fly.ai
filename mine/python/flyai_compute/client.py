@@ -40,6 +40,11 @@ class Fleet:
     """
 
     def __init__(self, server: str = SERVER, site: str = SITE, admin_token: Optional[str] = None, timeout: float = 60):
+        for name, url in (("server", server), ("site", site)):
+            if not isinstance(url, str) or not url.startswith(("http://", "https://")) or len(url) <= len("https://"):
+                raise ValueError(f"{name} must be an http(s) URL")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout < float("inf"):
+            raise ValueError("timeout must be a positive finite number of seconds")
         self.server = server.rstrip("/")
         self.site = site.rstrip("/")
         self.admin_token = admin_token or os.environ.get("FLYAI_ADMIN_TOKEN") or None
