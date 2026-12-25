@@ -184,11 +184,11 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     # the weights and bias by the same constant. Do that for huge targets:
     # y2.mean() itself overflows for a constant 1e308 target, and the fit
     # came back NaN instead of w=0, b=1e308.
-    scale = float(np.max(np.abs(y2))) if y2.size else 0.0
-    if scale > 1e150:
-        y2 = y2 / scale
-    else:
-        scale = 1.0
+    # Per output column: one global scale would underflow a tiny column
+    # sitting next to a huge one (1e-300 / 1e308 = 0) and fit it as zero.
+    scale = np.max(np.abs(y2), axis=0) if y2.size else np.ones(y2.shape[1])
+    scale = np.where(scale > 1e150, scale, 1.0)
+    y2 = y2 / scale
     zm, ym = Z.mean(0), y2.mean(0)
     Zc = Z - zm
     W = np.linalg.solve(Zc.T @ Zc + lam * len(y2) * np.eye(Z.shape[1]), Zc.T @ (y2 - ym)) * scale
