@@ -48,4 +48,9 @@ def value(keys: list[int], kc_counts: np.ndarray, n_kc: int) -> np.ndarray:
         if norm > 1e-9:
             s["elig"] = (kc_counts[i] / norm).astype(np.float32)
             out[i] = float(np.tanh(s["w"] @ s["elig"]))
+        else:
+            # No cell fired on this look, so there is nothing for the next
+            # dopamine to credit: clear the trace instead of leaving the
+            # previous look's cells eligible to be rewarded/punished again.
+            s["elig"] = None
     return out * np.float32(VALUE_AMOUNT)
