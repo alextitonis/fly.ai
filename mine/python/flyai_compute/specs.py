@@ -18,7 +18,7 @@ def _target(target: Optional[Sequence[float]]) -> Dict[str, Any]:
         values = list(target)
     except TypeError:
         raise ValueError(f"target must be a sequence of finite numbers, got {target!r}") from None
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or (not math.isfinite(v) if isinstance(v, float) else abs(v) > 10**308) for v in values):
         raise ValueError(f"target must be a sequence of finite numbers, got {target!r}")
     return {"target": values}
 
