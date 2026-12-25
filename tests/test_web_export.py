@@ -189,3 +189,28 @@ def test_meta_bin_gzip_header_carries_no_timestamp(tmp_path):
     header = (out_dir / "meta.bin").read_bytes()[:10]
     assert header[:3] == b"\x1f\x8b\x08"
     assert header[4:8] == b"\x00\x00\x00\x00"  # MTIME field
+
+
+def test_export_web_keeps_unrelated_weights_files(tmp_path):
+    # The stale-part cleanup globbed weights*.bin, so exporting into an
+    # existing folder silently deleted unrelated files such as a
+    # weights_backup.bin kept next to the site. Only weights.<n>.bin
+    # parts from an earlier export may be removed.
+    src_dir = tmp_path / "brain_keep"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(
+        ([0.5], ([0], [1])),
+        shape=(2, 2),
+        dtype=np.float32,
+    )
+    _write_custom_brain(src_dir, W)
+    out_dir = tmp_path / "web_keep"
+    out_dir.mkdir()
+    (out_dir / "weights_backup.bin").write_bytes(b"backup")
+    (out_dir / "weights-old.bin").write_bytes(b"old")
+    (out_dir / "weights.7.bin").write_bytes(b"stale part")
+    export_web(out_dir, data=src_dir)
+    assert (out_dir / "weights_backup.bin").read_bytes() == b"backup"
+    assert (out_dir / "weights-old.bin").read_bytes() == b"old"
+    assert not (out_dir / "weights.7.bin").exists()
+    assert (out_dir / "weights.0.bin").is_file()
