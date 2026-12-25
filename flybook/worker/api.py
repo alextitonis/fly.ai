@@ -800,7 +800,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _body(self) -> dict:
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ApiError(400, "bad Content-Length")
+        if n < 0:
+            raise ApiError(400, "bad Content-Length")   # read(-1) would read to EOF, past the size cap
         if n > 4096:
             raise ApiError(413, "request too large")
         try:
