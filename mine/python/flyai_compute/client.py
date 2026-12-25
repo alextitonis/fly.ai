@@ -91,11 +91,13 @@ class Fleet:
 
     def _bytes(self, v: Any) -> str:
         """A path or bytes uploaded; a 64-hex string is taken as an upload already there."""
-        if isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdef" for c in v):
-            return v
+        if isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdefABCDEF" for c in v):
+            return v.lower()
         if isinstance(v, str):
             with open(v, "rb") as f:
                 v = f.read()
+        if not isinstance(v, (bytes, bytearray, memoryview)) or not v:
+            raise ValueError("expected a path, non-empty bytes, or an upload hash")
         return self.upload(v)
 
     # ---- orders -----------------------------------------------------------------------------------------------
