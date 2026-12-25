@@ -50,3 +50,15 @@ def test_accepted_fix_still_folds_scale_drift_identically() -> None:
     assert loc.run == 0.0
     assert loc.pose().sigma < sigma_before
     assert 10.0 < loc.pose().x <= 10.5
+
+
+def test_non_finite_fix_is_rejected_not_a_nan_pose_for_good() -> None:
+    loc = FusedLocalizer(0.0, 0.0, 0.0)
+    assert not loc.correct_xy(np.array([np.nan, 0.0]), np.eye(2))
+    assert not loc.correct_xy(np.array([1.0, 0.0]), np.eye(2) * np.nan)
+    loc.correct(GpsFix(x=float("nan"), y=0.0, z=6.0, accuracy=1.0, t=1.0))
+    assert loc.rejected == 3 and loc.fixes == 0
+    assert np.isfinite(loc.pose().x) and np.isfinite(loc.pose().sigma)
+    # and a real fix afterwards still lands
+    loc.correct(GpsFix(x=1.0, y=0.0, z=6.0, accuracy=1.0, t=2.0))
+    assert loc.fixes == 1 and 0.0 < loc.pose().x <= 1.0
