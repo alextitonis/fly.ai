@@ -154,10 +154,35 @@ class Memory:
         ctxs = [c for c in self.train if (only is None or c == only) and len(self.train[c][0])]
         if not ctxs or n <= 0:
             return None, None
-        Xs, ys, left, per = [], [], n, {}
-        for i, c in enumerate(sorted(ctxs, key=lambda c: len(self.train[c][0]))):
-            k = min(len(self.train[c][0]), left // (len(ctxs) - i))
-            per[c], left = k, left - k
+        # Water-fill an even share, capped by what each context has. The old
+        # smallest-first division gave a scarce sample's slots to the largest
+        # contexts every time (n=2 over 3 contexts: the smallest -- the rare
+        # or long-unseen one rehearsal exists to keep -- always got 0, and a
+        # remainder always landed on the last context), so the leftover
+        # slots go to contexts in a random order instead. The draw is only
+        # made when a remainder exists, so an exactly-even split keeps its
+        # old seeded rows.
+        per = {c: 0 for c in ctxs}
+        left = n
+        while left > 0:
+            active = [c for c in ctxs if per[c] < len(self.train[c][0])]
+            if not active:
+                break
+            share = left // len(active)
+            if share == 0:
+                for c in [active[i] for i in self.rng.permutation(len(active))[:left]]:
+                    per[c] += 1
+                break
+            capped = False
+            for c in active:
+                k = min(share, len(self.train[c][0]) - per[c])
+                per[c], left = per[c] + k, left - k
+                capped |= k < share
+            if not capped and left:
+                for c in [active[i] for i in self.rng.permutation(len(active))[:left]]:
+                    per[c] += 1
+                break
+        Xs, ys = [], []
         for c, k in per.items():
             mX, my, _ = self.train[c]
             idx = self.rng.choice(len(mX), k, replace=False)
