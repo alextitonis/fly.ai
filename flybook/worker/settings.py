@@ -100,7 +100,7 @@ def clean(raw, strict: bool = False) -> dict:
             raise ValueError(message)
 
     for group, spec in (("senses", SENSES), ("temperament", TEMPERAMENT)):
-        given = raw.get(group) or {}
+        given = raw[group] if group in raw else {}
         if not isinstance(given, dict):
             fail(f"{group} must be an object")
             continue
@@ -118,7 +118,7 @@ def clean(raw, strict: bool = False) -> dict:
             if abs(value - 1.0) > 1e-6:
                 out[group][item["key"]] = round(value, 3)
 
-    given = raw.get("dials") or {}
+    given = raw["dials"] if "dials" in raw else {}
     if not isinstance(given, dict):
         fail("dials must be an object")
         given = {}
