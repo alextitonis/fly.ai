@@ -40,6 +40,8 @@ def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
 
 
 def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
+    if not 0.0 <= score <= 1.0:   # also refuses NaN, whose comparisons are all False
+        raise ValueError(f"score must be between 0 and 1, got {score!r}")
     expected = 1 / (1 + 10 ** ((b_elo - a_elo) / 400))
     return round(K * (score - expected))
 
