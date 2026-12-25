@@ -371,7 +371,10 @@ TEXT_MAX = 280
 
 
 def text_body(body: dict) -> str:
-    text = " ".join(str(body.get("body", "")).split())
+    raw = body.get("body", "")
+    if not isinstance(raw, str):
+        raise ApiError(400, f"write 1 to {TEXT_MAX} characters")   # str() would post the value's Python repr
+    text = " ".join(raw.split())
     if not 1 <= len(text) <= TEXT_MAX:
         raise ApiError(400, f"write 1 to {TEXT_MAX} characters")
     return text
