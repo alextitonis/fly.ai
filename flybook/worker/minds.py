@@ -182,7 +182,8 @@ def open_trade(mind: dict, symbol: str, price: float, action: str, drive: dict, 
 
 def trade_reward(trade: dict, price_now: float) -> float:
     """A buy is good if its coin went up since; a sell (of any kind) is good if its coin went down. Minus the fee."""
-    move = math.log(max(price_now, 1e-18) / max(trade["price"], 1e-18))
+    now, then = finite(price_now), finite(trade.get("price"))
+    move = math.log(max(now, 1e-18) / max(then, 1e-18)) if now > 0 and then > 0 else 0.0   # a non-finite price is no move, not NaN
     return (move if trade["action"] == "buy" else -move) - FEE_LOG_BY.get(trade.get("symbol"), FEE_LOG)
 
 
