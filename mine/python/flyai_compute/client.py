@@ -128,6 +128,18 @@ class Fleet:
                pairs_per_job: int = 8, episodes: int = 1, theta0: Optional[Sequence[float]] = None, weight_decay: float = 0,
                timeout_s: int = 120, redundancy: int = 2, wallet: Optional[str] = None, **order) -> "Run":
         """Evolution strategies over `dim` parameters. Returns the Run (its .order has the pay link)."""
+        for name, v in (("dim", dim), ("generations", generations), ("pairs", pairs),
+                        ("pairs_per_job", pairs_per_job), ("episodes", episodes),
+                        ("timeout_s", timeout_s), ("redundancy", redundancy)):
+            if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+                raise ValueError(f"{name} must be a positive int")
+        for name, v in (("sigma", sigma), ("lr", lr)):
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v < float("inf"):
+                raise ValueError(f"{name} must be a positive finite number")
+        if isinstance(weight_decay, bool) or not isinstance(weight_decay, (int, float)) or not 0 <= weight_decay < float("inf"):
+            raise ValueError("weight_decay must be a non-negative finite number")
+        if theta0 is not None and len(list(theta0)) != dim:
+            raise ValueError("theta0 must have one value per parameter (dim)")
         f = dict(fitness)
         if "wasm" in f:
             f["wasm"] = self._bytes(f["wasm"])
