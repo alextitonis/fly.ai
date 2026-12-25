@@ -124,7 +124,7 @@ def clean(raw, strict: bool = False) -> dict:
         given = {}
     for dial in DIALS:
         level = given.get(dial["key"], "normal")
-        if level not in DIAL_LEVELS:
+        if not isinstance(level, str) or level not in DIAL_LEVELS:
             fail(f"{dial['label']} must be one of {', '.join(DIAL_LEVELS)}")
             continue
         if level != "normal":
