@@ -92,9 +92,13 @@ def label_classes(*ys):
 
 def decode_shard(b: bytes) -> dict:
     """A shard back as {rows, x_dim, y_kind, y_dim, x: [[...]], y: [...]}."""
-    if b[:8] != MAGIC:
+    if not isinstance(b, (bytes, bytearray, memoryview)) or bytes(b[:8]) != MAGIC or len(b) < 24:
         raise ValueError("not a FLYDATA1 shard")
+    b = bytes(b)
     rows, xd, kind, yd = struct.unpack_from("<4I", b, 8)
+    want = 24 + rows * xd * 4 + (rows * 4 if kind == 0 else rows * yd * 4)
+    if len(b) != want:
+        raise ValueError(f"shard is {len(b)} bytes, its header says {want}")
     xs = struct.unpack_from(f"<{rows * xd}f", b, 24)
     at = 24 + rows * xd * 4
     ys = struct.unpack_from(f"<{rows}I", b, at) if kind == 0 else struct.unpack_from(f"<{rows * yd}f", b, at)
