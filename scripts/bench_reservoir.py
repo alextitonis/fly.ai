@@ -149,6 +149,17 @@ def redraw_collisions(post, col, n, rng, reject_self_loops=False):
 def random_pairs(rng, m, n, receivers):
     """m unique (postsynaptic, presynaptic) pairs, postsynaptic among `receivers`, no
     self-loops. Draws in batches, rejecting the rare collisions, so the count is exact."""
+    receivers = np.asarray(receivers)
+    # Each receiver can take at most n - 1 presynaptic partners (no self-loops):
+    # asking for more unique pairs than exist used to draw batches forever,
+    # since keys.size could never reach m. Refuse up front, as
+    # flybrain.controls.erdos_renyi does for the same sampling problem.
+    max_pairs = int(receivers.size) * max(n - 1, 0)
+    if m > max_pairs:
+        raise ValueError(f"cannot sample {m} unique off-diagonal pairs into "
+                         f"{receivers.size} receiver rows of size {n}")
+    if m == 0:
+        return np.empty(0, np.int64), np.empty(0, np.int64)
     keys = np.empty(0, np.int64)
     while True:
         need = m - keys.size

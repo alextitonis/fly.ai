@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy import sparse
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_reservoir.py"
@@ -68,3 +69,15 @@ def test_mixed_sign_connectome_column_does_not_break_check_wiring():
     assert bench.mixed_sign_columns(wirings["rewired"]) >= 1
     assert bench.mixed_sign_columns(wirings["weight-shuffle"]) == 0
     assert bench.mixed_sign_columns(wirings["erdos-renyi"]) == 0
+
+
+def test_random_pairs_refuses_more_pairs_than_exist():
+    # 1 receiver in a 3-neuron network has only 2 off-diagonal partners:
+    # asking for 3 unique pairs used to loop forever drawing batches.
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValueError, match="cannot sample 3 unique"):
+        bench.random_pairs(rng, 3, 3, np.array([0]))
+    post, pre = bench.random_pairs(rng, 0, 3, np.array([0]))
+    assert post.size == pre.size == 0
+    post, pre = bench.random_pairs(rng, 2, 3, np.array([0]))
+    assert sorted(pre.tolist()) == [1, 2] and (post == 0).all()
