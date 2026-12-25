@@ -3,6 +3,7 @@
 Uploads (WebAssembly modules, replay data) are given as paths or bytes here; ``Fleet`` uploads them for you.
 """
 
+import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 PathOrBytes = Union[str, bytes]
@@ -31,6 +32,13 @@ def brain(inputs: List[Dict[str, Any]], targets: List[Dict[str, Any]], steps: in
 
         brain(inputs=[{"types": ["LC4"]}, {"types": ["LPLC2"]}], targets=[{"types": ["DNp01"], "weight": 1}])
     """
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"brain steps must be a positive integer, got {steps!r}")
+    for name, value in (("gain", gain), ("tonic", tonic), ("cost", cost)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"brain {name} must be a finite number, got {value!r}")
+    if cost < 0:
+        raise ValueError(f"brain cost must not be negative, got {cost!r}")
     return {"builtin": "brain", "inputs": inputs, "targets": targets, "steps": steps, "gain": gain, "tonic": tonic, "cost": cost}
 
 
