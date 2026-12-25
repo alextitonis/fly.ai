@@ -81,9 +81,15 @@ def label_classes(*ys):
             if y.ndim != 1 or not np.issubdtype(y.dtype, np.integer):
                 return None
             if len(y):
+                if int(y.min()) < 0:
+                    raise ValueError("labels must be non-negative")
                 top = max(top, int(y.max()))
+        elif any(isinstance(v, bool) for v in y):
+            raise ValueError("labels must be non-negative ints, not booleans")
         elif all(isinstance(v, int) for v in y):
             if len(y):
+                if min(y) < 0:
+                    raise ValueError("labels must be non-negative")
                 top = max(top, max(int(v) for v in y))
         else:
             return None
