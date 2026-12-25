@@ -106,6 +106,10 @@ class Fleet:
     def create(self, spec: Dict[str, Any], wallet: Optional[str] = None, bid: Optional[str] = None, budget: Optional[str] = None,
                hours: Optional[float] = None, max_parallel: Optional[int] = None, label: Optional[str] = None) -> "Order":
         """An unpaid order (or, with admin_token, a house order that starts at once). Budget defaults to the full cost."""
+        if hours is not None and (isinstance(hours, bool) or not isinstance(hours, (int, float)) or not 0 < hours < float("inf")):
+            raise ValueError("hours must be a positive finite number")
+        if max_parallel is not None and (isinstance(max_parallel, bool) or not isinstance(max_parallel, int) or max_parallel < 1):
+            raise ValueError("max_parallel must be a positive int")
         if self.admin_token:
             body = {"label": label or f"{spec['kind']}/python", "spec": spec, **({"max_parallel": max_parallel} if max_parallel else {}),
                     **({"hours": hours} if hours else {})}
