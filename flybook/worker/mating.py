@@ -32,7 +32,11 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$")   # same rule as the AP
 def _time(value) -> dt.datetime | None:
     if not value:
         return None
-    return dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    try:
+        parsed = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return dt.datetime.max.replace(tzinfo=dt.timezone.utc)   # unreadable: treat as just mated/born, not rested
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
 
 
 def eligible(flies: list[dict], now: dt.datetime) -> list[dict]:
