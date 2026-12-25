@@ -83,6 +83,8 @@ class Fleet:
 
     def upload(self, b: bytes) -> str:
         """Store bytes on the server (content-addressed); returns the sha256 jobs refer to."""
+        if not isinstance(b, (bytes, bytearray, memoryview)):
+            raise ValueError("upload takes bytes")
         return self._req("POST", "/api/blobs", raw=bytes(b))["hash"]
 
     def blob(self, hash_or_url: str) -> bytes:
