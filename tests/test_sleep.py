@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from flybrain.reservoir import fit_ridge
-from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
+from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, neg_mse, r2
 
 D = 20
 
@@ -348,3 +348,15 @@ def test_shared_gate_holds_out_singleton_contexts():
     s.wake(np.array([[1.0]]), np.array([5.0]), "B")
     rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
+
+
+def test_metrics_pair_a_column_of_predictions_with_a_flat_y():
+    # (n, 1) predictions against (n,) targets used to broadcast to (n, n):
+    # every prediction was scored against every target, so a perfect model
+    # still reported a large error and the sleep gate judged the wrong pairs.
+    y = np.array([0.0, 1.0, 2.0])
+    assert neg_mse(y, y[:, None]) == 0.0
+    assert neg_mse(y[:, None], y) == 0.0
+    assert r2(y, y[:, None]) == 1.0
+    with pytest.raises(ValueError, match="same shape"):
+        neg_mse(np.zeros((2, 3)), np.zeros((3, 2)))

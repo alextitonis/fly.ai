@@ -45,12 +45,27 @@ __all__ = ["Sleeper", "RidgeHeads", "LightGBMLearner", "Memory", "dream", "r2", 
 
 # ---- metrics: higher is better ----------------------------------------------------------------
 
+def _paired(y: np.ndarray, p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """y and p as same-shape arrays. A column of predictions against a flat
+    y (or the reverse) is the same pairing, not an (n, n) broadcast of every
+    prediction against every target; anything else that does not line up
+    element for element is refused instead of averaged over the wrong pairs."""
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    if y.shape != p.shape:
+        if y.size == p.size and (y.ndim <= 1 or p.ndim <= 1 or 1 in y.shape or 1 in p.shape):
+            y, p = y.ravel(), p.ravel()
+        else:
+            raise ValueError(f"y and p must have the same shape, got {y.shape} and {p.shape}")
+    return y, p
+
+
 def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
-    return -float(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2))
+    y, p = _paired(y, p)
+    return -float(np.mean((y - p) ** 2))
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
-    y, p = np.asarray(y, float), np.asarray(p, float)
+    y, p = _paired(y, p)
     v = float(np.var(y))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 
