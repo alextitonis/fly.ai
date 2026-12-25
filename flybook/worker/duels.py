@@ -40,7 +40,7 @@ def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
 
 
 def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
-    expected = 1 / (1 + 10 ** ((b_elo - a_elo) / 400))
+    expected = 1 / (1 + 10 ** max(-30.0, min(30.0, (b_elo - a_elo) / 400)))   # clamp: 10**2500 overflows on a huge rating gap
     return round(K * (score - expected))
 
 
