@@ -95,6 +95,8 @@ def decode_shard(b: bytes) -> dict:
     if b[:8] != MAGIC:
         raise ValueError("not a FLYDATA1 shard")
     rows, xd, kind, yd = struct.unpack_from("<4I", b, 8)
+    if kind not in (0, 1) or rows < 1 or xd < 1 or yd < 1:
+        raise ValueError(f"bad shard header: rows={rows} x_dim={xd} y_kind={kind} y_dim={yd}")
     xs = struct.unpack_from(f"<{rows * xd}f", b, 24)
     at = 24 + rows * xd * 4
     ys = struct.unpack_from(f"<{rows}I", b, at) if kind == 0 else struct.unpack_from(f"<{rows * yd}f", b, at)
