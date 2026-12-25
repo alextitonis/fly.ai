@@ -38,6 +38,14 @@ def replay(data: PathOrBytes, rule: Dict[str, Any], keys: List[Dict[str, Any]], 
            usd: float = 2500, every: int = 64) -> Dict[str, Any]:
     """A trading rule replayed on recorded prices (fly.ai's desk format): the parameters are rule numbers squashed
     into [lo, hi]; the score is the log growth of the book on reshuffled paths (block = bars per shuffled block)."""
+    if not isinstance(data, (str, bytes, bytearray)) or not data:
+        raise ValueError("replay data must be a non-empty path or bytes")
+    if not isinstance(rule, dict) or not rule or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and v not in (float("inf"), float("-inf"))
+            for v in rule.values()):
+        raise ValueError("replay rule must be a non-empty dict of finite numbers")
+    if not isinstance(keys, (list, tuple)) or not keys or not all(isinstance(k, dict) and k for k in keys):
+        raise ValueError("replay keys must be a non-empty list of key dicts")
     return {"builtin": "replay", "data": data, "setting": {"rule": rule, "fee": fee, "usd": usd, "every": every}, "keys": keys, "block": block}
 
 
