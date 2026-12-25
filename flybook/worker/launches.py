@@ -134,6 +134,8 @@ def live(coin: dict) -> bool:
 
 def buy(coin: dict, eth_in: float) -> float:
     """Spend eth_in on the pool; returns tokens out and moves the price."""
+    if not math.isfinite(eth_in) or eth_in < 0:
+        raise ValueError(f"buy amount must be a non-negative number, got {eth_in!r}")
     k = coin["pool_eth"] * coin["pool_tokens"]
     coin["pool_eth"] += eth_in * (1 - FEE)
     out = coin["pool_tokens"] - k / coin["pool_eth"]
@@ -144,6 +146,8 @@ def buy(coin: dict, eth_in: float) -> float:
 
 def sell(coin: dict, tokens_in: float) -> float:
     """Sell tokens into the pool; returns ETH out (after the fee) and moves the price."""
+    if not math.isfinite(tokens_in) or tokens_in < 0:
+        raise ValueError(f"sell amount must be a non-negative number, got {tokens_in!r}")
     k = coin["pool_eth"] * coin["pool_tokens"]
     coin["pool_tokens"] += tokens_in
     new_eth = k / coin["pool_tokens"]
