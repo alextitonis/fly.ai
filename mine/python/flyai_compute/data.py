@@ -110,8 +110,14 @@ def split(n: int, parts: int) -> Sequence[tuple]:
 
 
 def f64_bytes(xs: Sequence[float]) -> bytes:
-    return struct.pack(f"<{len(xs)}d", *xs)
+    try:
+        return struct.pack(f"<{len(xs)}d", *xs)
+    except (struct.error, OverflowError, TypeError) as e:
+        raise ValueError(f"not packable as float64: {e}") from None
 
 
 def f32_bytes(xs: Sequence[float]) -> bytes:
-    return struct.pack(f"<{len(xs)}f", *xs)
+    try:
+        return struct.pack(f"<{len(xs)}f", *xs)
+    except (struct.error, OverflowError, TypeError) as e:
+        raise ValueError(f"not packable as float32: {e}") from None
