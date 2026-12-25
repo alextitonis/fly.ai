@@ -180,10 +180,19 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     is (features,) or (outputs, features) to match y; bias matches in the same way."""
     single = y.ndim == 1
     y2 = y[:, None] if single else y
+    # The normal equations are linear in y, so scaling y by a constant scales
+    # the weights and bias by the same constant. Do that for huge targets:
+    # y2.mean() itself overflows for a constant 1e308 target, and the fit
+    # came back NaN instead of w=0, b=1e308.
+    scale = float(np.max(np.abs(y2))) if y2.size else 0.0
+    if scale > 1e150:
+        y2 = y2 / scale
+    else:
+        scale = 1.0
     zm, ym = Z.mean(0), y2.mean(0)
     Zc = Z - zm
-    W = np.linalg.solve(Zc.T @ Zc + lam * len(y2) * np.eye(Z.shape[1]), Zc.T @ (y2 - ym))
-    b = ym - zm @ W
+    W = np.linalg.solve(Zc.T @ Zc + lam * len(y2) * np.eye(Z.shape[1]), Zc.T @ (y2 - ym)) * scale
+    b = (ym - zm @ (W / scale)) * scale
     return (W[:, 0], float(b[0])) if single else (W.T, b)
 
 
