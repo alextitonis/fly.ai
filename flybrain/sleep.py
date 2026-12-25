@@ -51,6 +51,13 @@ def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
     y, p = np.asarray(y, float), np.asarray(p, float)
+    # r2 is a ratio of two squared scales, so it is unchanged by scaling y and p
+    # together -- but squaring first overflows for |y| above ~1e154, turning a
+    # zero prediction on huge targets into inf/inf = NaN (which a Sleeper gate
+    # then cannot compare, so forgetting goes unflagged). Scale down first.
+    scale = float(np.max(np.abs(y))) if y.size else 0.0
+    if scale > 1e150:
+        y, p = y / scale, p / scale
     v = float(np.var(y))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 
