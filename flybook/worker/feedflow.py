@@ -83,7 +83,7 @@ def crowd(coins: list[dict], likes: dict[str, int], comments: dict[str, int]) ->
     for c in coins:
         if not launches.live(c) or not c.get("creator"):
             continue
-        n_likes, n_comments = likes.get(c["creator"], 0), comments.get(c["creator"], 0)
+        n_likes, n_comments = max(0, likes.get(c["creator"], 0)), max(0, comments.get(c["creator"], 0))   # a negative count is no count, not anti-flow
         flow = min(CROWD_CAP, LIKE_ETH * n_likes + COMMENT_ETH * n_comments)
         if flow <= 0:
             continue
