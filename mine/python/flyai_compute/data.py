@@ -51,6 +51,8 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
             labels = [int(v) for v in y]
         else:
             yb, yr, yc = _floats(y.reshape(len(y), -1).astype("float64"))
+    elif any(isinstance(v, bool) for v in y):
+        raise ValueError("labels must be integers, not booleans")
     elif all(isinstance(v, int) for v in y):
         labels = [int(v) for v in y]
     else:
