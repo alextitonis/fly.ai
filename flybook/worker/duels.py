@@ -24,6 +24,11 @@ KINDS = ("quickdraw", "stare")
 
 def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
     """1 = a wins, 0 = b wins, 0.5 = draw. Steps are the first escape burst (None = never jumped)."""
+    if kind not in KINDS:
+        raise ValueError(f"unknown duel kind: {kind!r}")
+    for step in (a_step, b_step):
+        if step is not None and (isinstance(step, bool) or not isinstance(step, int) or step < 0):
+            raise ValueError("duel steps must be non-negative ints or None")
     if a_step == b_step:
         return 0.5
     if kind == "quickdraw":
