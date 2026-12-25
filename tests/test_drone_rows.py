@@ -58,3 +58,13 @@ def test_sliver_strip_spreads_rows_instead_of_adding_one():
     for rows in _both(30.0, SWATH):
         assert len(rows) == 5 and abs(rows[0] - SWATH / 2) < 1e-9 and abs(rows[-1] - (30.0 - SWATH / 2)) < 1e-9
         assert max(np.diff(rows)) <= 1.125 * SWATH + 1e-9
+
+
+@pytest.mark.parametrize("size", [0.0, 2.0, SWATH / 2])
+def test_area_no_taller_than_half_a_swath_gets_one_middle_row(size):
+    # run_sim --size 2 at the default height: swath 5.85, so arange(swath/2, size, swath) was empty --
+    # no waypoints at all, and Lawnmower.progress divided by len(points) == 0
+    for rows in _both(size, SWATH):
+        assert rows == [size / 2]
+    route = Lawnmower(0.0, 0.0, 10.0, size, SWATH)
+    assert route.goal() is not None and route.progress == 0.0
