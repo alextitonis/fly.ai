@@ -3,6 +3,7 @@
 Uploads (WebAssembly modules, replay data) are given as paths or bytes here; ``Fleet`` uploads them for you.
 """
 
+import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 PathOrBytes = Union[str, bytes]
@@ -38,6 +39,13 @@ def replay(data: PathOrBytes, rule: Dict[str, Any], keys: List[Dict[str, Any]], 
            usd: float = 2500, every: int = 64) -> Dict[str, Any]:
     """A trading rule replayed on recorded prices (fly.ai's desk format): the parameters are rule numbers squashed
     into [lo, hi]; the score is the log growth of the book on reshuffled paths (block = bars per shuffled block)."""
+    for name, value in (("block", block), ("every", every)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"replay {name} must be a positive integer, got {value!r}")
+    if isinstance(fee, bool) or not isinstance(fee, (int, float)) or not math.isfinite(fee) or not 0 <= fee < 1:
+        raise ValueError(f"replay fee must be between 0 and 1, got {fee!r}")
+    if isinstance(usd, bool) or not isinstance(usd, (int, float)) or not math.isfinite(usd) or usd <= 0:
+        raise ValueError(f"replay usd must be a positive number, got {usd!r}")
     return {"builtin": "replay", "data": data, "setting": {"rule": rule, "fee": fee, "usd": usd, "every": every}, "keys": keys, "block": block}
 
 
