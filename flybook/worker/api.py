@@ -542,9 +542,12 @@ def meme_quota(user: dict, wallet: str | None) -> dict:
 
 def create_meme(user: dict, wallet: str | None, body: dict, ip: str) -> dict:
     limit(f"meme-burst:{user['id']}", 3, 60)
+    raw_id = body.get("post_id")
+    if isinstance(raw_id, bool) or (isinstance(raw_id, float) and not raw_id.is_integer()):
+        raise ApiError(400, "pick one of your fly's posts")   # int() would silently truncate 1.9 / True to post 1
     try:
-        post_id = int(body.get("post_id"))
-    except (TypeError, ValueError):
+        post_id = int(raw_id)
+    except (TypeError, ValueError, OverflowError):
         raise ApiError(400, "pick one of your fly's posts")
     style = str(body.get("style", ""))
     if style not in memes.STYLES:
