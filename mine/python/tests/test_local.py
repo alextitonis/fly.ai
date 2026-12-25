@@ -42,6 +42,16 @@ def test_shards_round_trip():
     assert reg["y_kind"] == 1 and reg["y"][3] == [1.5]
 
 
+def test_encode_shard_refuses_an_empty_numpy_array():
+    # the list path refuses empty x; an empty array used to encode a 0-row shard
+    import numpy as np
+    import pytest
+    with pytest.raises(ValueError, match="non-empty"):
+        encode_shard(np.empty((0, 2)), np.empty((0,), dtype=int), classes=2)
+    with pytest.raises(ValueError, match="non-empty"):
+        encode_shard(np.empty((3, 0)), [0, 1, 0], classes=2)
+
+
 def test_train_infers_one_class_count_for_every_shard():
     # classes omitted and the data sorted by class: the first shard and the eval
     # shard hold only class 0, but every shard must still claim all 3 classes
