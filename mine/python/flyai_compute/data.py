@@ -27,6 +27,11 @@ def _floats(x: Any) -> tuple:
     if np is not None and isinstance(x, np.ndarray):
         if x.ndim != 2:
             raise ValueError("x must be 2-D: rows x features")
+        if x.shape[0] == 0 or x.shape[1] == 0:
+            # The list path below refuses empty rows; an empty NumPy array
+            # used to encode a 0-row/0-feature shard the server cannot train
+            # on (or die on max() of no labels when classes was omitted).
+            raise ValueError("x must be a non-empty list of equal-length rows")
         return x.astype("<f4").tobytes(), x.shape[0], x.shape[1]
     rows = [list(r) for r in x]
     if not rows or any(len(r) != len(rows[0]) for r in rows):
