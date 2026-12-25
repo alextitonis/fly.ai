@@ -354,7 +354,7 @@ def poke(user: dict, wallet: str | None, body: dict) -> dict:
     if body.get("x") is not None or body.get("y") is not None:
         try:
             x, y = float(body.get("x")), float(body.get("y"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):   # OverflowError: a huge integer literal for x/y
             raise ApiError(400, "x and y must be numbers between 0 and 1")
         if not (0 <= x <= 1 and 0 <= y <= 1):
             raise ApiError(400, "x and y must be numbers between 0 and 1")
