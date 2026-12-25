@@ -230,6 +230,8 @@ def child(child_id: str, a: dict | None, b: dict | None, rng: random.Random) -> 
     style = rng.choice([m.get("inherit", "partial") for m in parents])
     if rng.random() < STYLE_SWITCH:
         style = rng.choice(STYLES)
+    if style not in STYLES:
+        style = "partial"   # a typo'd/legacy stored style is not "all": that would hand over every memory
     out = born(child_id, rng, style)
     for t in TRAITS:
         value = rng.choice(parents)["traits"].get(t, out["traits"][t])
