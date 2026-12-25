@@ -84,7 +84,7 @@ def clean_style(raw) -> dict:
     out = {}
     if raw.get("learning") is not None:
         choice = raw["learning"]
-        if not isinstance(choice, dict) or any(not isinstance(choice.get(k), bool) for k in LEARNERS):
+        if not isinstance(choice, dict) or set(choice) - set(LEARNERS) or any(not isinstance(choice.get(k), bool) for k in LEARNERS):
             raise ValueError("learning must say true or false for dopamine, memory and tubes")
         out["learning"] = {k: choice[k] for k in LEARNERS}
     if raw.get("risk") is not None:
