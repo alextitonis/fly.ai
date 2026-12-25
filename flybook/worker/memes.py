@@ -119,7 +119,7 @@ def pick(items: list, post_id: int, salt: int = 0):
 
 def color_name(hex_color: str) -> str:
     try:
-        rgb = tuple(int(hex_color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+        rgb = tuple(int(str(hex_color or "").lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
     except (ValueError, TypeError):
         return "red"
     return min(PALETTE, key=lambda n: sum((a - b) ** 2 for a, b in zip(PALETTE[n], rgb)))
