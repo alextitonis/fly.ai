@@ -211,6 +211,10 @@ class Order:
         return self.refresh()["status"]
 
     def wait(self, every: float = 5, until=("done", "ended", "expired")) -> Dict[str, Any]:
+        if isinstance(every, bool) or not isinstance(every, (int, float)) or not 0 < every < float("inf"):
+            raise ValueError("every must be a positive finite number of seconds")
+        if not until:
+            raise ValueError("until must name at least one status")
         while self.status not in until:
             time.sleep(every)
         return self.data
