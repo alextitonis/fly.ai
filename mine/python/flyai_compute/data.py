@@ -25,8 +25,8 @@ def _floats(x: Any) -> tuple:
     """(flat little-endian f32 bytes, rows, cols) from a 2-D numpy array or a list of rows."""
     np = _np()
     if np is not None and isinstance(x, np.ndarray):
-        if x.ndim != 2:
-            raise ValueError("x must be 2-D: rows x features")
+        if x.ndim != 2 or x.shape[0] == 0 or x.shape[1] == 0:
+            raise ValueError("x must be a non-empty 2-D array: rows x features")
         return x.astype("<f4").tobytes(), x.shape[0], x.shape[1]
     rows = [list(r) for r in x]
     if not rows or not rows[0] or any(len(r) != len(rows[0]) for r in rows):
