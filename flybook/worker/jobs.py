@@ -78,6 +78,12 @@ def guarded(name: str, fn) -> None:
 
 
 def start(names) -> list[threading.Thread]:
+    names = list(names)
+    unknown = [n for n in names if n not in LOOPS]
+    if unknown:
+        raise ValueError(f"unknown job loop(s): {', '.join(map(str, unknown))} (have {', '.join(LOOPS)})")
+    if len(set(names)) != len(names):
+        raise ValueError("each job loop may start only once")
     out = []
     for name in names:
         t = threading.Thread(target=guarded, args=(name, LOOPS[name]), name=name, daemon=True)
