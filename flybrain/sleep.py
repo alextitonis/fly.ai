@@ -317,7 +317,12 @@ class Sleeper:
                     val[groups[0][0]] = False   # all singletons: keep one train row, gate the rest
         n_val = int(val.sum())
         Xt, yt, Xv, yv = X[~val], y[~val], X[val], y[val]
-        prune = cur is not None and ((self.nights % self.prune_every == 0) or
+        # Pruning shrinks a chain that exists. A context first seen tonight has
+        # no chain yet: `cur` is only the shared model it starts from, so a
+        # prune night (or the shared model reaching max_size) must not make
+        # its first expert a fresh fit on tonight's rows alone, discarding
+        # everything the shared model knows that tonight does not show.
+        prune = key in self.chains and cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
         rX, ry = self.memory.sample(n_reh, only)
