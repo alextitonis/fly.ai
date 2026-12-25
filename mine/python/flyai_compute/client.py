@@ -145,6 +145,21 @@ class Fleet:
               timeout_s: int = 120, redundancy: int = 2, wallet: Optional[str] = None, **order) -> "Run":
         """Train `model` (mlp(...) or wasm_model(...)) on x, y split into `shards` uploads; eval=(x, y) is scored by the
         server after every round. Returns the Run."""
+        for name, v in (("shards", shards), ("rounds", rounds), ("local_steps", local_steps),
+                        ("batch", batch), ("timeout_s", timeout_s), ("redundancy", redundancy)):
+            if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+                raise ValueError(f"{name} must be a positive int")
+        if shards_per_round is not None and (isinstance(shards_per_round, bool) or not isinstance(shards_per_round, int) or shards_per_round < 1):
+            raise ValueError("shards_per_round must be a positive int")
+        for name, v in (("lr", lr), ("outer_lr", outer_lr)):
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v < float("inf"):
+                raise ValueError(f"{name} must be a positive finite number")
+        if isinstance(weight_decay, bool) or not isinstance(weight_decay, (int, float)) or not 0 <= weight_decay < float("inf"):
+            raise ValueError("weight_decay must be a non-negative finite number")
+        if isinstance(outer_momentum, bool) or not isinstance(outer_momentum, (int, float)) or not 0 <= outer_momentum < 1:
+            raise ValueError("outer_momentum must be in [0, 1)")
+        if eval is not None and (not isinstance(eval, (list, tuple)) or len(eval) != 2):
+            raise ValueError("eval must be an (x, y) pair")
         m = dict(model)
         if "wasm" in m:
             m["wasm"] = self._bytes(m["wasm"])
