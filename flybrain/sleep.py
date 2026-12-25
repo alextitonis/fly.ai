@@ -179,9 +179,19 @@ class Memory:
                 per[c], left = per[c] + k, left - k
                 capped |= k < share
             if not capped and left:
-                for c in [active[i] for i in self.rng.permutation(len(active))[:left]]:
+                # Remainder slots only go to contexts that still have rows
+                # left: a context the even share just filled exactly (e.g.
+                # 1 row at share 1) would otherwise be drawn past its size
+                # and rng.choice(..., replace=False) would raise. If fewer
+                # contexts than leftover slots remain, loop to water-fill
+                # the rest over whoever is still active.
+                pool = [c for c in active if per[c] < len(self.train[c][0])]
+                take = min(left, len(pool))
+                for c in [pool[i] for i in self.rng.permutation(len(pool))[:take]]:
                     per[c] += 1
-                break
+                left -= take
+                if not left:
+                    break
         Xs, ys = [], []
         for c, k in per.items():
             mX, my, _ = self.train[c]

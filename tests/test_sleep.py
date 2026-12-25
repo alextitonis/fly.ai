@@ -86,6 +86,19 @@ def test_memory_sample_scarce_slots_do_not_always_starve_the_smallest_context():
     assert len(seen_extra) > 1           # the remainder rotates
 
 
+def test_memory_sample_remainder_never_overdraws_a_full_context():
+    # a has exactly the even share (1 row, n=4 over 3 contexts): the
+    # remainder slot must go to b or c, never draw a second row from a
+    # (rng.choice(1, 2, replace=False) raises ValueError).
+    for seed in range(30):
+        m = Memory(cap=500, hold_out=0.0, seed=seed)
+        m.add(np.zeros((1, 1)), np.zeros(1), ["a"])
+        m.add(np.ones((100, 1)), np.ones(100), ["b"])
+        m.add(np.full((100, 1), 2.0), np.full(100, 2.0), ["c"])
+        _, y = m.sample(4)
+        assert len(y) == 4 and int((y == 0).sum()) == 1
+
+
 def test_memory_add_accepts_one_context_label_for_all_rows():
     # Sleeper.wake/predict take one label for the whole batch; Memory.add used
     # to read a bare label as an iterable of labels, match no row against any
