@@ -348,3 +348,13 @@ def test_shared_gate_holds_out_singleton_contexts():
     s.wake(np.array([[1.0]]), np.array([5.0]), "B")
     rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
+
+
+def test_r2_is_scale_free_at_huge_targets():
+    # Squaring first overflowed: a zero prediction on +-1e308 targets was
+    # inf/inf = NaN instead of r2 = 0, and a Sleeper gate comparing that NaN
+    # would never flag forgetting.
+    y = np.array([1e308, -1e308])
+    assert r2(y, np.zeros(2)) == 0.0
+    assert r2(y, y) == 1.0
+    assert r2(y, -y) == -3.0
