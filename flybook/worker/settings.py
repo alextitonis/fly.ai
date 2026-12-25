@@ -104,6 +104,9 @@ def clean(raw, strict: bool = False) -> dict:
         if not isinstance(given, dict):
             fail(f"{group} must be an object")
             continue
+        for key in given:
+            if key not in {item["key"] for item in spec}:
+                fail(f"unknown {group} setting: {key}")   # strict (the API): a typo must not silently tune nothing
         for item in spec:
             if item["key"] not in given:
                 continue
@@ -122,6 +125,9 @@ def clean(raw, strict: bool = False) -> dict:
     if not isinstance(given, dict):
         fail("dials must be an object")
         given = {}
+    for key in given:
+        if key not in {dial["key"] for dial in DIALS}:
+            fail(f"unknown dials setting: {key}")
     for dial in DIALS:
         level = given.get(dial["key"], "normal")
         if level not in DIAL_LEVELS:
