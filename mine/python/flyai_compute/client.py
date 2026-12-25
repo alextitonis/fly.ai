@@ -296,6 +296,9 @@ class Run:
         src = v["best"]["url"] if best and v.get("best") and v["best"].get("url") else v["theta"]["url"]
         b = self.fleet.blob(src)
         f = "d" if v["kind"] == "evolve" else "f"
+        width = 8 if f == "d" else 4
+        if len(b) % width:
+            raise ValueError(f"theta blob is {len(b)} bytes, not a whole number of float{width * 8}s")
         np = _np()
         if np is not None:
             return np.frombuffer(b, dtype="<f8" if f == "d" else "<f4").copy()
