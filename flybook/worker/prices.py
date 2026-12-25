@@ -120,7 +120,7 @@ def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]
                 print(f"prices: GeckoTerminal 429, quiet for {GECKO_BACKOFF:.0f} s (cached prices fill the gaps)", flush=True)
                 return out
             r.raise_for_status()
-            rows = r.json().get("data", [])
+            rows = r.json().get("data") or []   # {"data": null} must not discard earlier batches
         except Exception as e:
             print(f"prices: GeckoTerminal batch failed ({type(e).__name__}: {e}); keeping the batches that answered", flush=True)
             continue

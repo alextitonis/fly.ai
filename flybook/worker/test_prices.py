@@ -25,6 +25,11 @@ class BatchFailure(unittest.TestCase):
         ok = Resp({"data": [{"attributes": {"address": addr, "price_usd": "99"}}]})
         with mock.patch.object(prices.requests, "get", side_effect=[ok, RuntimeError("down")]):
             self.assertEqual(prices._gecko(5, [t[0] for t in prices.TOKENS]), {"ETH": 99.0})
+    def test_gecko_keeps_first_batch_when_second_returns_null_data(self):
+        addr = prices.TOKENS[0][2]
+        ok = Resp({"data": [{"attributes": {"address": addr, "price_usd": "99"}}]})
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp({"data": None})]):
+            self.assertEqual(prices._gecko(5, [t[0] for t in prices.TOKENS]), {"ETH": 99.0})
     def test_dexscreener_all_batches_fail_is_empty_not_raise(self):
         with mock.patch.object(prices.requests, "get", side_effect=RuntimeError("down")):
             self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {})
