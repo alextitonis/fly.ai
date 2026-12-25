@@ -259,6 +259,8 @@ class Run:
         return f"{self.fleet.site}/compute/runs?id={self.id}"
 
     def view(self, points: int = 500) -> Dict[str, Any]:
+        if isinstance(points, bool) or not isinstance(points, int) or points < 0:
+            raise ValueError("points must be a non-negative int")
         return self.fleet.get(f"/api/runs/{self.id}?points={points}")
 
     @property
