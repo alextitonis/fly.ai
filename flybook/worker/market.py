@@ -113,6 +113,8 @@ _N = NormalDist()
 def calibrate_max(z: float, k: int, base: int) -> float:
     """The z the best of `base` draws needs to be as rare as the best of `k` reaching z: P(max of k < z) = Phi(z)^k,
     the same event as Phi(z')^base. Monotone, so it never changes which token is the target, only how hard it hits."""
+    if k < 1 or base < 1:
+        raise ValueError(f"calibrate_max needs k and base of at least 1, got k={k}, base={base}")
     if k <= base:
         return z
     p = min(max(_N.cdf(z), 1e-12), 1 - 1e-12) ** (k / base)
