@@ -21,6 +21,8 @@ def rastrigin(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
 def wasm(path_or_bytes: PathOrBytes) -> Dict[str, Any]:
     """Your own fitness as WebAssembly (see mine/examples/es-cartpole): input u32 episode, u32 dim, f64 params[dim];
     output one f64 score. It must be deterministic: the same input, the same 8 bytes."""
+    if not isinstance(path_or_bytes, (str, bytes, bytearray)) or not path_or_bytes:
+        raise ValueError("wasm module must be a non-empty path or bytes")
     return {"wasm": path_or_bytes}
 
 
