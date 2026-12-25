@@ -116,10 +116,10 @@ def fetch_passes(http: requests.Session) -> list[dict] | None:
 
 def mix(a: str, b: str) -> str:
     """The child's colour: halfway between its parents'."""
-    try:
-        ca, cb = int(a[1:], 16), int(b[1:], 16)
-    except (TypeError, ValueError):
-        return "#e0342c"
+    if not all(isinstance(c, str) and len(c) == 7 and c[0] == "#" and all(ch in "0123456789abcdefABCDEF" for ch in c[1:])
+               for c in (a, b)):
+        return "#e0342c"   # not a #rrggbb colour: int(..., 16) would silently parse 'red' / '#fff' into a wrong colour
+    ca, cb = int(a[1:], 16), int(b[1:], 16)
     return "#" + "".join(f"{(((ca >> s) & 255) + ((cb >> s) & 255)) // 2:02x}" for s in (16, 8, 0))
 
 
