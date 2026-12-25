@@ -120,8 +120,15 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
     Returns activity stacked over time: `(steps, n_features)`, or
     `(steps, n_features, batch)` if `trace.aggregate == "batch"`.
     """
+    if steps < 0:
+        raise ValueError(f"steps must be non-negative, not {steps}")
     if trace is None:
         trace = Trace(brain, idx=np.arange(brain.n))
+    if steps == 0:
+        # An empty run is an empty activity array with the documented shape,
+        # not a crash in np.stack on an empty list: callers that slice a
+        # recording into windows can ask for a zero-length window.
+        return np.empty((0,) + trace.features().shape, np.float32)
     out = []
     for t in range(steps):
         inject = encode(t) if encode is not None else ()
