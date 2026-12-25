@@ -46,6 +46,8 @@ def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
 
 def matchmake(flies: list[dict], count: int, rng: np.random.Generator) -> list[tuple[dict, dict]]:
     """Up to `count` pairs of flies with neighbouring ratings, no fly twice."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError(f"count must be a non-negative integer, got {count!r}")
     pool = sorted(flies, key=lambda f: (f.get("elo") or 1000, f["id"]))
     used: set[str] = set()
     pairs = []
