@@ -3,19 +3,34 @@
 Uploads (WebAssembly modules, replay data) are given as paths or bytes here; ``Fleet`` uploads them for you.
 """
 
+import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 PathOrBytes = Union[str, bytes]
 
 
+def _target(target: Optional[Sequence[float]]) -> Dict[str, Any]:
+    if target is None:
+        return {}
+    if isinstance(target, (str, bytes)):
+        raise ValueError(f"target must be a sequence of finite numbers, got {target!r}")
+    try:
+        values = list(target)
+    except TypeError:
+        raise ValueError(f"target must be a sequence of finite numbers, got {target!r}") from None
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+        raise ValueError(f"target must be a sequence of finite numbers, got {target!r}")
+    return {"target": values}
+
+
 def sphere(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """-(sum of squared distances to target): a smoke test, best is 0."""
-    return {"builtin": "sphere", **({"target": list(target)} if target is not None else {})}
+    return {"builtin": "sphere", **_target(target)}
 
 
 def rastrigin(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """The Rastrigin function (many local optima), negated: best is 0 at the target."""
-    return {"builtin": "rastrigin", **({"target": list(target)} if target is not None else {})}
+    return {"builtin": "rastrigin", **_target(target)}
 
 
 def wasm(path_or_bytes: PathOrBytes) -> Dict[str, Any]:
