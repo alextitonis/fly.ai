@@ -78,7 +78,7 @@ def balance_of(wallet: str, timeout: float = 15) -> int:
     """No chain read any more (2026-10-14, the user: "remove the chain reading completely from flybook" - every owner's
     FLYAI balance, read every 5 min by the tick and on API calls, was a large share of the QuickNode plan): every wallet
     counts as a holder (MIN_WEI), so no fly goes dormant and every holder-only action is open to signed-in wallets."""
-    if not ADDRESS.match(wallet):
+    if not isinstance(wallet, str) or not ADDRESS.match(wallet):
         raise ValueError(f"not an address: {wallet!r}")
     return MIN_WEI
 
