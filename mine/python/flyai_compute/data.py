@@ -47,6 +47,8 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     np = _np()
     labels = None
     if np is not None and isinstance(y, np.ndarray):
+        if y.dtype == bool:
+            raise ValueError("labels must be integers, not booleans")
         if y.ndim == 1 and np.issubdtype(y.dtype, np.integer):
             labels = [int(v) for v in y]
         else:
