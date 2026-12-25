@@ -86,7 +86,12 @@ class Fleet:
         return self._req("POST", "/api/blobs", raw=bytes(b))["hash"]
 
     def blob(self, hash_or_url: str) -> bytes:
-        path = hash_or_url if hash_or_url.startswith("/") else f"/api/blobs/{hash_or_url}"
+        if not isinstance(hash_or_url, str) or not hash_or_url:
+            raise ValueError("blob id must be a non-empty string")
+        name = hash_or_url[len("/api/blobs/"):] if hash_or_url.startswith("/api/blobs/") else hash_or_url
+        if not name or any(c not in "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_" for c in name):
+            raise ValueError(f"not a blob id: {hash_or_url!r}")
+        path = f"/api/blobs/{name}"
         return self._req("GET", path)
 
     def _bytes(self, v: Any) -> str:
