@@ -43,7 +43,6 @@ def test_heads_grow_and_old_heads_stay():
     assert L.size(m2) == 2 and m2[0] is m[0]
 
 
-
 def test_gate_refuses_a_model_that_forgets():
     day = _world()
     s = Sleeper(RidgeHeads(1e-2), old_tol=0.0)
@@ -383,3 +382,32 @@ def test_gate_still_accepts_a_finite_improvement():
         s.wake(X, y, "summer")
         rep = s.sleep()["chains"]["all"]
     assert rep["accepted"] is True
+
+
+def test_gate_r2_constant_held_out_is_not_a_nonfinite_candidate():
+    # r2 is NaN on constant y for BOTH models; that is the metric being
+    # undefined on those rows, not a broken candidate, so it must not refuse.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 2))
+    s = Sleeper(RidgeHeads(1e-2), metric=r2, hold_out=0.0, seed=0)
+    s.wake(X, 2 * X[:, 0] - X[:, 1], "summer")
+    s.sleep()
+    X2 = rng.normal(size=(200, 2))
+    s.wake(X2, np.full(200, 5.0), "summer")   # tonight's held-out y is constant
+    rep = s.sleep()["chains"]["all"]
+    assert rep["accepted"] is True
+    assert np.all(np.isfinite(s.predict(X2[:3])))
+
+
+def test_gate_a_finite_candidate_repairs_a_nonfinite_current_model():
+    # The non-finite scores are the current model's, not the candidate's:
+    # a prune-night candidate that predicts finitely must not be refused
+    # for the broken model it replaces.
+    broken = [(np.array([np.inf, 0.0]), 0.0)]
+    s = Sleeper(RidgeHeads(1e-2), model=broken, prune_every=1, seed=0)
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 2))
+    s.wake(X, 2 * X[:, 0] - X[:, 1], "summer")
+    rep = s.sleep()["chains"]["all"]
+    assert rep["accepted"] is True
+    assert np.all(np.isfinite(s.predict(X[:3])))

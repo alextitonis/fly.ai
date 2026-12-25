@@ -190,9 +190,13 @@ def dream(diff, n: int = 2000, seed: int = 0) -> dict:
             "lo": float(np.percentile(means, 5)), "hi": float(np.percentile(means, 95))}
 
 
-def _blocks(metric, y, a, b, k: int) -> np.ndarray:
+def _block_scores(metric, y, p, k: int) -> np.ndarray:
     cuts = np.array_split(np.arange(len(y)), max(1, min(k, len(y) // 5)))
-    return np.array([metric(y[c], a[c]) - metric(y[c], b[c]) for c in cuts if len(c)])
+    return np.array([metric(y[c], p[c]) for c in cuts if len(c)])
+
+
+def _blocks(metric, y, a, b, k: int) -> np.ndarray:
+    return _block_scores(metric, y, a, k) - _block_scores(metric, y, b, k)
 
 
 # ---- the sleeper ------------------------------------------------------------------------------
@@ -334,15 +338,20 @@ class Sleeper:
         if n_val:
             candidate_pred = self.learner.predict(cand, Xv)
             current_pred = self.learner.predict(cur, Xv)
-            blocks = _blocks(self.metric, yv, candidate_pred, current_pred, self.blocks)
-            d = dream(blocks, seed=self.seed + self.nights)
+            cand_blocks = _block_scores(self.metric, yv, candidate_pred, self.blocks)
+            cur_blocks = _block_scores(self.metric, yv, current_pred, self.blocks)
+            d = dream(cand_blocks - cur_blocks, seed=self.seed + self.nights)
             out["recent"] = d
-            if not np.all(np.isfinite(blocks)):
-                # A NaN/inf block score (one glitched training row can make
-                # every candidate prediction NaN) is not evidence the
-                # candidate is no worse: dream() drops non-finite blocks and
-                # NaN comparisons are all False, so without this the gate
-                # accepted the broken candidate over a working model.
+            if not np.all(np.isfinite(candidate_pred)) or np.any(~np.isfinite(cand_blocks) & np.isfinite(cur_blocks)):
+                # A candidate that predicts NaN/inf (one glitched training row
+                # can do that) is not evidence it is no worse: dream() drops
+                # non-finite blocks and NaN comparisons are all False, so
+                # without this the gate accepted the broken candidate over a
+                # working model. Blame only the candidate's own scores: a
+                # non-finite block difference can equally be the current
+                # model being broken (which a finite candidate repairs), or
+                # the metric being undefined on these rows for both models
+                # (r2 on constant y), neither of which is a refusal reason.
                 why.append("candidate score on tonight's held-out rows is not finite")
             elif d["p_worse"] is None:
                 if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
@@ -355,9 +364,10 @@ class Sleeper:
             oX, oy = self.memory.old(c)
             if oX is None:
                 continue
-            sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))
+            cand_old = self.learner.predict(cand, oX)
+            sc, so = self.metric(oy, cand_old), self.metric(oy, self.learner.predict(cur, oX))
             out["old"][str(c)] = {"candidate": sc, "current": so}
-            if not np.isfinite(sc):
+            if not np.all(np.isfinite(cand_old)) or (not np.isfinite(sc) and np.isfinite(so)):
                 why.append(f"forgets {c}: candidate old-slice score is not finite")
             elif sc < so - self.old_tol:
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
