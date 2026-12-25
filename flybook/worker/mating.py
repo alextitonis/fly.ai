@@ -56,11 +56,11 @@ def brain_pairs(readers: list[str], pool: dict[str, dict]) -> list[tuple[dict, d
     pairs = []
     for rid in readers:
         a = pool.get(rid)
-        if not a or rid in used or a.get("x") is None:
+        if not a or rid in used or a.get("x") is None or a.get("y") is None:
             continue
         best, best_d = None, REACH
         for b in pool.values():
-            if b["id"] in used or b["id"] == rid or b["owner"] == a["owner"] or b["patch_id"] != a["patch_id"] or b.get("x") is None:
+            if b["id"] in used or b["id"] == rid or b["owner"] == a["owner"] or b["patch_id"] != a["patch_id"] or b.get("x") is None or b.get("y") is None:
                 continue
             d = float(np.hypot(b["x"] - a["x"], b["y"] - a["y"]))
             if d <= best_d:
