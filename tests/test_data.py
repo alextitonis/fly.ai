@@ -106,3 +106,28 @@ def test_download_all_refuses_a_directory_named_like_a_source(tmp_path, monkeypa
     (raw / "table.feather").mkdir(parents=True)
     with pytest.raises(RuntimeError, match="not a file"):
         build_mod.download_all(raw)
+
+
+def test_failed_download_leaves_the_existing_pair_untouched(tmp_path, monkeypatch):
+    # brain.npz verifies, weights.npz does not: publishing the first file
+    # before fetching the second would leave a mixed pair from two releases.
+    good_brain = b"the new brain bytes"
+    monkeypatch.setattr(data_mod, "FILES", {
+        "brain.npz": hashlib.sha256(good_brain).hexdigest(),
+        "weights.npz": hashlib.sha256(b"the new weights bytes").hexdigest(),
+    })
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "brain.npz").write_bytes(good_brain)
+    (source / "weights.npz").write_bytes(b"corrupt weights")
+    target = tmp_path / "data"
+    target.mkdir()
+    (target / "brain.npz").write_bytes(b"the old brain")
+    (target / "weights.npz").write_bytes(b"the old weights")
+
+    with pytest.raises(RuntimeError, match="wrong checksum"):
+        data_mod.download(target, url=source.as_uri(), force=True)
+
+    assert (target / "brain.npz").read_bytes() == b"the old brain"
+    assert (target / "weights.npz").read_bytes() == b"the old weights"
+    assert sorted(p.name for p in target.iterdir()) == ["brain.npz", "weights.npz"]
