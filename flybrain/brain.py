@@ -215,6 +215,12 @@ class FlyBrain:
     def cells(self, types: list[str], side: str | None = None) -> np.ndarray:
         """Neurons whose cell type is in `types`. A superclass name
         ("descending_neuron", "visual_projection", ...) selects the whole class."""
+        if side is not None and not (isinstance(side, str) and side in ("L", "R")):
+            # A side that is neither "L" nor "R" (a typo like "left" or "l")
+            # matches no neuron's side, so it used to return an empty
+            # population silently -- and stimulating or tracing that empty
+            # set then did nothing, with no hint the side was the mistake.
+            raise ValueError(f'side must be "L", "R" or None, not {side!r}')
         mask = np.isin(self.cell_type, types)
         if self.superclass is not None:
             mask |= np.isin(self.superclass, types)
