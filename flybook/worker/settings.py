@@ -85,7 +85,10 @@ PRESETS = [
 def _number(x) -> float | None:
     if isinstance(x, bool) or not isinstance(x, (int, float)):
         return None
-    x = float(x)
+    try:
+        x = float(x)
+    except OverflowError:   # a huge integer literal (JSON allows 400 digits): not a usable number
+        return None
     return x if math.isfinite(x) else None
 
 
