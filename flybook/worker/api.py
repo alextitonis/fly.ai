@@ -98,10 +98,12 @@ def wallet_of(user: dict) -> str | None:
     """The Ethereum address a Supabase Web3 sign-in attached to this user. Supabase stores it as
     identity_data.custom_claims.address and in sub ("web3:ethereum:0x..."), checked 2026-09-13."""
     for ident in user.get("identities") or []:
-        if ident.get("provider") != "web3":
+        if not isinstance(ident, dict) or ident.get("provider") != "web3":
             continue
-        data = ident.get("identity_data") or {}
-        claims = data.get("custom_claims") or {}
+        data = ident.get("identity_data")
+        data = data if isinstance(data, dict) else {}
+        claims = data.get("custom_claims")
+        claims = claims if isinstance(claims, dict) else {}
         if claims.get("chain", "ethereum") != "ethereum":
             continue
         for value in (claims.get("address"), data.get("sub")):
