@@ -312,3 +312,9 @@ def test_fit_ridge_is_scale_free_at_huge_targets():
     assert w.tolist() == [0.0] and b == 1e308
     w, b = fit_ridge(Z, np.array([-1e308, 0.0, 1e308]), 1e-9)
     assert np.allclose(w, [1e308], rtol=1e-6) and np.allclose(b, -1e308, rtol=1e-6)
+
+    # Mixed scales: the tiny column must survive next to the huge one.
+    y = np.array([[1e308, 0.0], [1e308, 1e-300], [1e308, 2e-300]])
+    W, b = fit_ridge(Z, y, 1e-9)
+    assert W[0].tolist() == [0.0] and b[0] == 1e308
+    assert np.allclose(W[1], [1e-300], rtol=1e-6, atol=0.0) and abs(b[1]) < 1e-308
