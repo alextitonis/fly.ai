@@ -109,9 +109,26 @@ def split(n: int, parts: int) -> Sequence[tuple]:
     return [(i * n // parts, (i + 1) * n // parts) for i in range(parts)]
 
 
+def _checked(xs: Sequence[float]) -> list:
+    out = []
+    for v in xs:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError("values must be finite numbers")
+        try:
+            fv = float(v)
+        except OverflowError:
+            raise ValueError("values must be finite numbers") from None
+        if fv != fv or fv in (float("inf"), float("-inf")):
+            raise ValueError("values must be finite numbers")
+        out.append(fv)
+    return out
+
+
 def f64_bytes(xs: Sequence[float]) -> bytes:
-    return struct.pack(f"<{len(xs)}d", *xs)
+    vals = _checked(xs)
+    return struct.pack(f"<{len(vals)}d", *vals)
 
 
 def f32_bytes(xs: Sequence[float]) -> bytes:
-    return struct.pack(f"<{len(xs)}f", *xs)
+    vals = _checked(xs)
+    return struct.pack(f"<{len(vals)}f", *vals)
