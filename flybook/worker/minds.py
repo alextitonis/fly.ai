@@ -106,10 +106,20 @@ def apply_style(mind: dict, style: dict) -> dict:
 
 def ensure(mind: dict, fly_id: str, rng: random.Random) -> dict:
     """Fill anything missing (minds written before a field existed)."""
+    for key in ("traits", "learned", "tubes", "stats", "learning", "launch"):
+        if not isinstance(mind.get(key), dict):
+            mind[key] = {}   # a malformed stored section is rebuilt below, not crashed on
+    if not isinstance(mind.get("memory"), list):
+        mind["memory"] = []
     base = born(fly_id, rng, mind.get("inherit"))
     for t, v in base["traits"].items():
         mind.setdefault("traits", {}).setdefault(t, v)
     learned = mind.setdefault("learned", {})
+    for key in ("gains", "bias"):
+        if not isinstance(learned.get(key), dict):
+            learned[key] = {}
+    if not isinstance(learned.get("open"), list):
+        learned["open"] = []
     learned.setdefault("gains", {}).update({c: learned["gains"].get(c, 1.0) for c in CHANNELS})
     learned.setdefault("bias", {}).update({a: learned["bias"].get(a, 1.0) for a in ACTIONS})
     learned.pop("pending", None)
