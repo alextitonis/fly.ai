@@ -131,6 +131,15 @@ def test_refractory_period_caps_firing(make_brain):
     assert counts[0] <= 30 // 5 + 1
 
 
+def test_refractory_period_is_exactly_the_configured_length(make_brain):
+    # refractory=0.1 at dt=0.02 is 5 steps: a neuron driven hard every step
+    # spikes, is held for that period, and can spike again 5 steps later --
+    # not 6, which would cap it at 1/0.12 s instead of 1/0.1 s.
+    brain = make_brain(noise=False, refractory=0.1)
+    fired = run_steps(brain, 30, inject=[([A], 1.5)])
+    assert [t for t, f in enumerate(fired) if A in f] == [0, 5, 10, 15, 20, 25]
+
+
 def test_dt_rescales_tonic_to_the_same_resting_voltage(make_brain):
     rest = []
     for dt in (0.020, 0.005):
