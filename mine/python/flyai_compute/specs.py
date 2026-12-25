@@ -3,7 +3,6 @@
 Uploads (WebAssembly modules, replay data) are given as paths or bytes here; ``Fleet`` uploads them for you.
 """
 
-import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 PathOrBytes = Union[str, bytes]
