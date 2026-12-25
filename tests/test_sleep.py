@@ -64,6 +64,28 @@ def test_memory_samples_contexts_evenly_and_dream():
     assert dream(np.full(10, -1.0))["p_worse"] == 1.0
 
 
+def test_memory_sample_scarce_slots_do_not_always_starve_the_smallest_context():
+    # n=2 over three contexts cannot cover all of them, but the two slots
+    # must not go to the two largest contexts every night: the smallest
+    # (rare / long-unseen) context is the one rehearsal exists to keep.
+    # Likewise a remainder (n=4) must not always land on the last context.
+    seen_small, seen_extra = set(), set()
+    for seed in range(20):
+        m = Memory(cap=500, hold_out=0.0, seed=seed)
+        m.add(np.zeros((5, 1)), np.zeros(5), ["a"] * 5)
+        m.add(np.ones((100, 1)), np.ones(100), ["b"] * 100)
+        m.add(np.full((100, 1), 2.0), np.full(100, 2.0), ["c"] * 100)
+        _, y = m.sample(2)
+        assert len(y) == 2
+        seen_small.add(int((y == 0).sum()))
+        _, y = m.sample(4)
+        counts = [int((y == v).sum()) for v in (0.0, 1.0, 2.0)]
+        assert sorted(counts) == [1, 1, 2]
+        seen_extra.add(counts.index(2))
+    assert seen_small == {0, 1}          # "a" sometimes gets a scarce slot
+    assert len(seen_extra) > 1           # the remainder rotates
+
+
 def test_memory_add_accepts_one_context_label_for_all_rows():
     # Sleeper.wake/predict take one label for the whole batch; Memory.add used
     # to read a bare label as an iterable of labels, match no row against any
