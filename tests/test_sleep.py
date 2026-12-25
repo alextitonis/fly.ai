@@ -348,3 +348,23 @@ def test_shared_gate_holds_out_singleton_contexts():
     s.wake(np.array([[1.0]]), np.array([5.0]), "B")
     rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
+
+
+def test_new_expert_on_a_prune_night_still_starts_from_the_shared_model():
+    # Pruning shrinks a chain that exists. A context first seen on a prune
+    # night has no expert chain yet -- it starts from the shared model -- so
+    # it must not become a fresh fit on tonight's rows alone, discarding
+    # shared knowledge tonight's rows do not show (here x0 is constant
+    # tonight, so a fresh fit learns it as an intercept and gets x0 = -1
+    # exactly backwards).
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=2, hold_out=0.0)
+    X = np.zeros((400, 2))
+    X[:, 0] = np.tile([1.0, -1.0], 200)
+    s.wake(X, 2.0 * X[:, 0], "A")
+    s.sleep()
+    Xb = np.ones((400, 2))
+    Xb[:, 1] = np.tile([1.0, -1.0], 200)
+    s.wake(Xb, 2.0 + 3.0 * Xb[:, 1], "B")       # B first appears, on the prune night
+    rep = s.sleep()["chains"]["B"]
+    assert rep["mode"] == "consolidate" and rep["accepted"] is True
+    assert s.predict(np.array([[-1.0, 0.0]]), "B")[0] == pytest.approx(-2.0, abs=0.1)
