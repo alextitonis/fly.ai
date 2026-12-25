@@ -65,6 +65,17 @@ def test_sign_flip_tiny_scale():
     assert r.n == 4 and r.n_nonzero == 2 and r.p_min == 0.5
 
 
+def test_sign_flip_huge_scale():
+    # finite differences near the float ceiling: unscaled sums overflow to inf, which
+    # used to return p = 0 (below p_min) and an infinite mean/sd for all-equal values
+    r = sign_flip([1e308, 1e308, 1e308])
+    assert r.p == 0.25 and r.mean == 1e308 and r.sd == 0.0
+    assert sign_flip(np.full(16, 1e308)).p == 2 / 2 ** 16
+    assert sign_flip([2e307, 1e307, 1e307, -1e307]).p == 0.5
+    r = sign_flip(np.full(20, 1e308))          # Monte Carlo path, same overflow
+    assert not r.exact and r.p == r.p_min == 1 / 100_000
+
+
 def test_sign_flip_ties_count_as_extreme():
     # 0.1 + 0.2 - 0.3 is not exactly 0 in floating point; the pattern that ties the observed sum must count
     assert sign_flip([0.1, 0.2, 0.3]).p == 0.25

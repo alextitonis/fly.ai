@@ -82,11 +82,18 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
         raise ValueError("deltas contain inf")
     d = d[~np.isnan(d)]
     n = int(d.size)
-    mean = float(d.mean()) if n else float("nan")
-    sd = float(d.std(ddof=1)) if n > 1 else float("nan")
     if n == 0:
-        return SignFlip(mean, sd, float("nan"), float("nan"), 0, True, 0)
-    nz = d[d != 0]
+        return SignFlip(float("nan"), float("nan"), float("nan"), float("nan"), 0, True, 0)
+    # Scale by the largest magnitude first: the test is scale-free, and unscaled sums of
+    # finite differences near 1e308 overflow to inf, which used to give p = 0 (below p_min)
+    # and an infinite mean/sd. Mean and sd are scaled back afterwards.
+    scale = float(np.abs(d).max())
+    if scale == 0:
+        return SignFlip(0.0, 0.0 if n > 1 else float("nan"), 1.0, 1.0, n, True, 0)
+    ds = d / scale
+    mean = float(ds.mean()) * scale
+    sd = float(ds.std(ddof=1)) * scale if n > 1 else float("nan")
+    nz = ds[ds != 0]
     m = int(nz.size)
     if m == 0:
         return SignFlip(mean, sd, 1.0, 1.0, n, True, 0)
