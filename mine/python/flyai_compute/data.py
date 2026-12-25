@@ -31,7 +31,19 @@ def _floats(x: Any) -> tuple:
     rows = [list(r) for r in x]
     if not rows or any(len(r) != len(rows[0]) for r in rows):
         raise ValueError("x must be a non-empty list of equal-length rows")
-    a = array("f", (float(v) for r in rows for v in r))
+    vals = []
+    for r in rows:
+        for v in r:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise ValueError("features and targets must be finite numbers")
+            try:
+                fv = float(v)
+            except OverflowError:
+                raise ValueError("features and targets must be finite numbers") from None
+            if fv != fv or fv in (float("inf"), float("-inf")):
+                raise ValueError("features and targets must be finite numbers")
+            vals.append(fv)
+    a = array("f", vals)
     if struct.pack("=I", 1) != struct.pack("<I", 1):
         a.byteswap()
     return a.tobytes(), len(rows), len(rows[0])
