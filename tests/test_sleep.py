@@ -369,19 +369,24 @@ def test_memory_fill_appends_in_one_batch_and_keeps_the_exact_reservoir(monkeypa
     monkeypatch.setattr(sleep_mod.np, "concatenate", counting_concatenate)
     m.add(X[:250], y[:250], "summer")
     m.add(X[250:], y[250:], "summer")
-    assert calls == 2                       # one append for X, one for y, not one per row
+    assert calls == 2                       # first add: one append for X, one for y; second add is already full, so none
 
     want_X, want_y, seen = X[:0].copy(), y[:0].copy(), 0
     ref_rng = np.random.default_rng(11)
-    for i in range(len(X)):                 # naive per-row Algorithm R
-        seen += 1
-        if len(want_X) < 37:
-            want_X = real_concatenate([want_X, X[i:i + 1]])
-            want_y = real_concatenate([want_y, y[i:i + 1]])
-        else:
-            j = int(ref_rng.integers(0, seen))
-            if j < 37:
-                want_X[j], want_y[j] = X[i], y[i]
+    for start in (0, 250):                  # naive per-row Algorithm R, per add() batch
+        # Memory.add draws the held-out split (rng.random(len(X))) before
+        # _add runs, even at hold_out=0.0; replay it or the reference
+        # replacement draws are offset from the real stream.
+        ref_rng.random(250)
+        for i in range(start, start + 250):
+            seen += 1
+            if len(want_X) < 37:
+                want_X = real_concatenate([want_X, X[i:i + 1]])
+                want_y = real_concatenate([want_y, y[i:i + 1]])
+            else:
+                j = int(ref_rng.integers(0, seen))
+                if j < 37:
+                    want_X[j], want_y[j] = X[i], y[i]
     got_X, got_y, got_seen = m.train["summer"]
     assert got_seen == seen == 500
     assert np.array_equal(got_X, want_X) and np.array_equal(got_y, want_y)
