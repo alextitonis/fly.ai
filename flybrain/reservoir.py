@@ -70,6 +70,12 @@ class Trace:
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
         self.idx = idx.astype(np.int64).ravel()
+        if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
+            # slot[-1] would silently alias the last neuron, so a stray -1
+            # (a not-found sentinel) tracked that neuron instead of failing;
+            # an index past the end died as a bare IndexError from slot.
+            raise ValueError(f"idx entries must be neuron indices in [0, {brain.n}), "
+                             f"got min {self.idx.min()}, max {self.idx.max()}")
         if self.idx.size == 0:
             asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
             raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
