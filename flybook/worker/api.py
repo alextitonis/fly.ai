@@ -694,7 +694,7 @@ def pay_design(user: dict, wallet: str | None, design_id: int, body: dict) -> di
     if design["status"] != "draft":
         raise ApiError(409, "that design is already paid for")
     known = [p["kind"] for p in merch.PRODUCTS]
-    kinds = body.get("kinds") or known
+    kinds = known if body.get("kinds") is None else body["kinds"]
     if not isinstance(kinds, list) or not kinds or any(k not in known for k in kinds):
         raise ApiError(400, f"pick at least one of {', '.join(known)}")
     kinds = [k for k in known if k in kinds]
