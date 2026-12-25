@@ -81,9 +81,14 @@ def clean_style(raw) -> dict:
         return {}
     if not isinstance(raw, dict):
         raise ValueError("style must be an object")
+    unknown = set(raw) - {"learning", "risk"}
+    if unknown:
+        raise ValueError(f"unknown style key(s): {', '.join(sorted(map(str, unknown)))}")
     out = {}
     if raw.get("learning") is not None:
         choice = raw["learning"]
+        if isinstance(choice, dict) and set(choice) - set(LEARNERS):
+            raise ValueError("learning must say true or false for dopamine, memory and tubes")
         if not isinstance(choice, dict) or any(not isinstance(choice.get(k), bool) for k in LEARNERS):
             raise ValueError("learning must say true or false for dopamine, memory and tubes")
         out["learning"] = {k: choice[k] for k in LEARNERS}
