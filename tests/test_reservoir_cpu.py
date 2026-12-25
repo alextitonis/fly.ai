@@ -6,6 +6,7 @@ import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
 from flybrain import Readout, Trace, auc, folds, run
+from flybrain.reservoir import fit_ridge
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -301,3 +302,13 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_fit_ridge_is_scale_free_at_huge_targets():
+    # y.mean() overflowed for a constant 1e308 target, so the fit came back
+    # NaN instead of w=0, b=1e308. The normal equations are linear in y.
+    Z = np.array([[0.0], [1.0], [2.0]])
+    w, b = fit_ridge(Z, np.full(3, 1e308), 0.1)
+    assert w.tolist() == [0.0] and b == 1e308
+    w, b = fit_ridge(Z, np.array([-1e308, 0.0, 1e308]), 1e-9)
+    assert np.allclose(w, [1e308], rtol=1e-6) and np.allclose(b, -1e308, rtol=1e-6)
