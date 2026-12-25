@@ -101,7 +101,14 @@ class Fleet:
     # ---- orders -----------------------------------------------------------------------------------------------
     def quote(self, spec: Dict[str, Any], bid: Optional[str] = None) -> Dict[str, Any]:
         """What a spec costs: jobs, the lowest bid and the full cost at your bid."""
-        return self.post("/api/orders/quote", {"spec": spec, **({"bid": str(bid)} if bid else {})})
+        if bid is not None:
+            try:
+                amount = float(bid)
+            except (TypeError, ValueError):
+                raise ValueError("bid must be a positive number") from None
+            if isinstance(bid, bool) or not 0 < amount < float("inf"):
+                raise ValueError("bid must be a positive number")
+        return self.post("/api/orders/quote", {"spec": spec, **({"bid": str(bid)} if bid is not None else {})})
 
     def create(self, spec: Dict[str, Any], wallet: Optional[str] = None, bid: Optional[str] = None, budget: Optional[str] = None,
                hours: Optional[float] = None, max_parallel: Optional[int] = None, label: Optional[str] = None) -> "Order":
