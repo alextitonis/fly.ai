@@ -306,6 +306,9 @@ class Run:
         v = self.view(0)
         sizes = v["spec"]["model"]["mlp"]["layers"]
         theta = self.theta()
+        want = sum(sizes[i - 1] * sizes[i] + sizes[i] for i in range(1, len(sizes)))
+        if len(theta) != want:
+            raise ValueError(f"theta has {len(theta)} parameters, the MLP layers need {want}")
         out, at = [], 0
         for i in range(1, len(sizes)):
             n_in, n_out = sizes[i - 1], sizes[i]
