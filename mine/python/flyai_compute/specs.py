@@ -3,6 +3,7 @@
 Uploads (WebAssembly modules, replay data) are given as paths or bytes here; ``Fleet`` uploads them for you.
 """
 
+import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 PathOrBytes = Union[str, bytes]
@@ -48,4 +49,6 @@ def mlp(layers: Sequence[int], activation: str = "relu", loss: str = "xent") -> 
 
 def wasm_model(path_or_bytes: PathOrBytes, params: int) -> Dict[str, Any]:
     """Your own model as a WebAssembly train step (see mine/examples/train-logreg). Needs theta0 in Fleet.train."""
+    if isinstance(params, bool) or not isinstance(params, int) or params < 1:
+        raise ValueError(f"wasm_model params must be a positive integer, got {params!r}")
     return {"wasm": path_or_bytes, "params": params}
