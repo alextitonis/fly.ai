@@ -105,7 +105,7 @@ def rpc(method: str, params: list, timeout: float = 15):
 def paid(tx_hash: str, sender: str, to: str) -> tuple[int, int] | None:
     """$FLYAI that `sender` sent to `to` in this transaction, in wei, and the block's unix time.
     None while the transaction isn't mined yet. Raises ValueError for a failed or unrelated transaction."""
-    if not TX_HASH.match(tx_hash):
+    if not isinstance(tx_hash, str) or not TX_HASH.match(tx_hash):
         raise ValueError("that isn't a transaction hash")
     receipt = rpc("eth_getTransactionReceipt", [tx_hash])
     if receipt is None:
