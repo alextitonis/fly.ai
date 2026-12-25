@@ -277,6 +277,10 @@ def digit_task(brain, W, seed, images, labels, pixels, inject_cells, readout_idx
     rng = np.random.default_rng(seed + 5_000)
     train = np.concatenate([rng.permutation(np.flatnonzero(labels == c))[: int(frac * (labels == c).sum())]
                             for c in range(10)])
+    # Shuffle the train order (same members): concatenated per class it is ten
+    # class blocks, and Readout.fit's plain k-fold CV would hold out whole
+    # classes at a time, picking components/lambda on unseen-class folds.
+    train = rng.permutation(train)
     test = np.setdiff1d(np.arange(n), train)
     r = Readout.fit(X[train], np.eye(10)[labels[train]], kind="ridge",
                     components=(20, 60, 200), lambdas=(1e-3, 1e-2, 1e-1, 1.0))
@@ -321,6 +325,7 @@ def eye_accuracy(X, y, seed, shuffle_labels=False, frac=0.75):
     rng = np.random.default_rng(seed + 7_000)
     train = np.concatenate([rng.permutation(np.flatnonzero(y == c))[: int(frac * (y == c).sum())]
                             for c in range(3)])
+    train = rng.permutation(train)   # not class blocks: Readout.fit CV folds must mix classes (see digit_task)
     test = np.setdiff1d(np.arange(len(y)), train)
     y_train = y[train]
     if shuffle_labels:
