@@ -55,6 +55,17 @@ def test_trace_refuses_an_empty_population(make_brain):
         Trace(brain, group="empty")
 
 
+def test_trace_refuses_an_index_outside_the_brain(make_brain):
+    brain = make_brain()
+    # -1 is the usual not-found sentinel: slot[-1] used to alias the last
+    # neuron, so the trace silently tracked that neuron instead of failing.
+    with pytest.raises(ValueError, match="neuron indices"):
+        Trace(brain, idx=np.array([-1]))
+    with pytest.raises(ValueError, match="neuron indices"):
+        Trace(brain, idx=np.array([brain.n]))
+    assert Trace(brain, idx=np.array([0, brain.n - 1])).idx.tolist() == [0, brain.n - 1]
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]
