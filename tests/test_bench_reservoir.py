@@ -77,6 +77,9 @@ def test_random_pairs_refuses_more_pairs_than_exist():
     rng = np.random.default_rng(0)
     with pytest.raises(ValueError, match="cannot sample 3 unique"):
         bench.random_pairs(rng, 3, 3, np.array([0]))
+    # A repeated receiver is still one row: [0, 0] has the same 2 pairs.
+    with pytest.raises(ValueError, match="cannot sample 3 unique"):
+        bench.random_pairs(rng, 3, 3, np.array([0, 0]))
     post, pre = bench.random_pairs(rng, 0, 3, np.array([0]))
     assert post.size == pre.size == 0
     post, pre = bench.random_pairs(rng, 2, 3, np.array([0]))

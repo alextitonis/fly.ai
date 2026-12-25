@@ -154,10 +154,13 @@ def random_pairs(rng, m, n, receivers):
     # asking for more unique pairs than exist used to draw batches forever,
     # since keys.size could never reach m. Refuse up front, as
     # flybrain.controls.erdos_renyi does for the same sampling problem.
-    max_pairs = int(receivers.size) * max(n - 1, 0)
+    # Duplicate receivers are one row, not several: [0, 0] in a 3-neuron
+    # network still has only 2 unique off-diagonal pairs, so count distinct.
+    n_receivers = int(np.unique(receivers).size)
+    max_pairs = n_receivers * max(n - 1, 0)
     if m > max_pairs:
         raise ValueError(f"cannot sample {m} unique off-diagonal pairs into "
-                         f"{receivers.size} receiver rows of size {n}")
+                         f"{n_receivers} receiver rows of size {n}")
     if m == 0:
         return np.empty(0, np.int64), np.empty(0, np.int64)
     keys = np.empty(0, np.int64)
