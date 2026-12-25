@@ -10,11 +10,15 @@ PathOrBytes = Union[str, bytes]
 
 def sphere(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """-(sum of squared distances to target): a smoke test, best is 0."""
+    if target is not None and len(list(target)) == 0:
+        raise ValueError("target must not be empty")
     return {"builtin": "sphere", **({"target": list(target)} if target is not None else {})}
 
 
 def rastrigin(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """The Rastrigin function (many local optima), negated: best is 0 at the target."""
+    if target is not None and len(list(target)) == 0:
+        raise ValueError("target must not be empty")
     return {"builtin": "rastrigin", **({"target": list(target)} if target is not None else {})}
 
 
