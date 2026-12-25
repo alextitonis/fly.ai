@@ -77,8 +77,17 @@ class FusedLocalizer(Localizer):
 
     def correct_xy(self, xy: np.ndarray, R: np.ndarray, gps: bool = False) -> bool:
         """A position fix with its own covariance (GPS, or the dock light, beacon.py). One gate for both."""
+        xy = np.asarray(xy, float)
+        R = np.asarray(R, float)
+        if xy.shape != (2,) or R.shape != (2, 2) or not (np.isfinite(xy).all() and np.isfinite(R).all()):
+            # A fix with no finite position/covariance (a GPS receiver reporting
+            # NaN while it has no lock) is no fix at all: the gate comparison
+            # below is False for NaN, so it used to pass and poison p/P with
+            # NaN for good, and every later fix stayed NaN too.
+            self.rejected += 1
+            return False
         P = self.P + np.eye(2) * self.run ** 2 if self.run else self.P
-        r = np.asarray(xy, float) - self.p
+        r = xy - self.p
         S = P + R
         if float(r @ np.linalg.solve(S, r)) > self.gate ** 2 and np.trace(P) < np.trace(R) * 4:
             self.rejected += 1
