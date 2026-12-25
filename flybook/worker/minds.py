@@ -162,9 +162,13 @@ def recall(mind: dict, state: list[float], action: str, median: bool = False) ->
     -caution for every situation like it, so the live desk's fly vetoed nearly every buy, never traded, and so never
     remembered anything newer - the median weighs that rug as one bad memory of nine)."""
     same = [m for m in mind["memory"] if m["action"] == action]
-    if not same or int(mind["traits"]["k"]) < 1:
+    try:
+        k = int(mind["traits"]["k"])
+    except (TypeError, ValueError, OverflowError):
+        return None, 0   # a corrupt stored k remembers nothing, not a crash
+    if not same or k < 1:
         return None, 0   # a stored k of 0 or less remembers nothing; it must not divide by zero
-    near = sorted(same, key=lambda m: sum((a - b) ** 2 for a, b in zip(m["state"], state)))[: int(mind["traits"]["k"])]
+    near = sorted(same, key=lambda m: sum((a - b) ** 2 for a, b in zip(m["state"], state)))[:k]
     if median:
         r = sorted(m["reward"] for m in near)
         mid = len(r) // 2
