@@ -74,6 +74,18 @@ def test_run_records_the_stimulus_and_its_downstream_effect(make_brain):
     assert act[3, 0] < act[1, 0] < act[0, 0]      # and the trace decays
 
 
+def test_run_zero_steps_is_an_empty_activity_array(make_brain):
+    brain = make_brain(noise=False)
+    act = run(brain, 0, trace=Trace(brain, idx=np.array([A, B])))
+    assert act.shape == (0, 2)
+    assert brain.steps == 0                       # nothing was stepped
+    batched = make_brain(batch=2)
+    act = run(batched, 0, trace=Trace(batched, idx=np.array([A]), aggregate="batch"))
+    assert act.shape == (0, 1, 2)
+    with pytest.raises(ValueError, match="steps must be non-negative"):
+        run(brain, -1, trace=Trace(brain, idx=np.array([A])))
+
+
 def test_brain_as_reservoir_recovers_which_side_was_stimulated(make_brain):
     """End to end: stimulate left or right LC4 for a few steps, read the DNp01 trace,
     and a logistic readout learns the side on held-out trials."""
