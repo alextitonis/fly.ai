@@ -146,7 +146,7 @@ def finite(x) -> float:
     state unsavable (2026-11-23, Bullas: its saves failed for hours and a bought ETH was booked as a deposit 4 times)."""
     try:
         x = float(x)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):   # OverflowError: a huge integer in stored state
         return 0.0
     return x if math.isfinite(x) else 0.0
 
