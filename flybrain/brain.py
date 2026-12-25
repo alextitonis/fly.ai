@@ -253,12 +253,23 @@ class FlyBrain:
         added this step. Returns the indices of the neurons that fired (NumPy):
         one array with batch 1, else a list with one array per fly."""
         xp, B = self.xp, self.batch
+        drive = None
+        if eye_drive is not None:
+            drive = xp.asarray(eye_drive, dtype=xp.float32)
+            # Validate before anything mutates: a drive that is neither
+            # (len(visual),) nor (len(visual), batch) used to broadcast
+            # silently when a dimension was 1 (one value drove every
+            # photoreceptor), or raise a broadcast error only after the
+            # voltages, noise draw and step state had already advanced.
+            if drive.shape not in ((len(self.visual),), (len(self.visual), B)):
+                raise ValueError(
+                    f"eye_drive must have shape ({len(self.visual)},) or "
+                    f"({len(self.visual)}, {B}), got {drive.shape}")
         current = self.synaptic_input(self.fired) * self.gain
         self.v *= self.decay
         self.v += current + self.tonic
         self.v += (self.rng.random((self.n, B)) < self.noise_hz * self.dt) * np.float32(self.noise_amp)
-        if eye_drive is not None:
-            drive = xp.asarray(eye_drive, dtype=xp.float32)
+        if drive is not None:
             self.v[self._visual] += (drive[:, None] if drive.ndim == 1 else drive) * self.eye_gain
         for idx, amount in inject:
             xp.add.at(self.v, xp.atleast_1d(xp.asarray(idx)), self._amount(amount))
