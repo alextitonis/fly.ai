@@ -334,9 +334,17 @@ class Sleeper:
         if n_val:
             candidate_pred = self.learner.predict(cand, Xv)
             current_pred = self.learner.predict(cur, Xv)
-            d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
+            blocks = _blocks(self.metric, yv, candidate_pred, current_pred, self.blocks)
+            d = dream(blocks, seed=self.seed + self.nights)
             out["recent"] = d
-            if d["p_worse"] is None:
+            if not np.all(np.isfinite(blocks)):
+                # A NaN/inf block score (one glitched training row can make
+                # every candidate prediction NaN) is not evidence the
+                # candidate is no worse: dream() drops non-finite blocks and
+                # NaN comparisons are all False, so without this the gate
+                # accepted the broken candidate over a working model.
+                why.append("candidate score on tonight's held-out rows is not finite")
+            elif d["p_worse"] is None:
                 if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
                     why.append("worse on tonight's held-out rows")
             elif d["p_worse"] >= self.p_worse:
@@ -349,7 +357,9 @@ class Sleeper:
                 continue
             sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))
             out["old"][str(c)] = {"candidate": sc, "current": so}
-            if sc < so - self.old_tol:
+            if not np.isfinite(sc):
+                why.append(f"forgets {c}: candidate old-slice score is not finite")
+            elif sc < so - self.old_tol:
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
         out["accepted"], out["why"] = not why, why
         if not why:
