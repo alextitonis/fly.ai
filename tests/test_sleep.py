@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from flybrain import sleep as sleep_mod
 from flybrain.reservoir import fit_ridge
 from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
 
@@ -348,3 +349,39 @@ def test_shared_gate_holds_out_singleton_contexts():
     s.wake(np.array([[1.0]]), np.array([5.0]), "B")
     rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
+
+
+def test_memory_fill_appends_in_one_batch_and_keeps_the_exact_reservoir(monkeypatch):
+    # Filling the reservoir row by row recopied it on every row (O(cap^2) row
+    # copies at the default cap). The batch append must keep exactly the
+    # reservoir Algorithm R kept for this seed, replacement draws included.
+    calls = 0
+    real_concatenate = np.concatenate
+
+    def counting_concatenate(arrays, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return real_concatenate(arrays, *args, **kwargs)
+
+    rng = np.random.default_rng(7)
+    X, y = rng.normal(size=(500, 3)), np.arange(500.0)
+    m = Memory(cap=37, hold_out=0.0, seed=11)
+    monkeypatch.setattr(sleep_mod.np, "concatenate", counting_concatenate)
+    m.add(X[:250], y[:250], "summer")
+    m.add(X[250:], y[250:], "summer")
+    assert calls == 2                       # one append for X, one for y, not one per row
+
+    want_X, want_y, seen = X[:0].copy(), y[:0].copy(), 0
+    ref_rng = np.random.default_rng(11)
+    for i in range(len(X)):                 # naive per-row Algorithm R
+        seen += 1
+        if len(want_X) < 37:
+            want_X = real_concatenate([want_X, X[i:i + 1]])
+            want_y = real_concatenate([want_y, y[i:i + 1]])
+        else:
+            j = int(ref_rng.integers(0, seen))
+            if j < 37:
+                want_X[j], want_y[j] = X[i], y[i]
+    got_X, got_y, got_seen = m.train["summer"]
+    assert got_seen == seen == 500
+    assert np.array_equal(got_X, want_X) and np.array_equal(got_y, want_y)
