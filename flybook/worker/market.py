@@ -75,7 +75,7 @@ def learning_of(spec: str) -> dict[str, bool]:
     parts = {s.strip() for s in spec.split(",") if s.strip()}
     if parts == {"all"}:
         return dict(ALL_LEARNING)
-    if parts - set(ALL_LEARNING) - {"none"}:
+    if ("none" in parts and len(parts) > 1) or parts - set(ALL_LEARNING) - {"none"}:
         raise ValueError(f"unknown learning {spec!r}: use all, none or a comma list of {', '.join(ALL_LEARNING)}")
     return {k: k in parts for k in ALL_LEARNING}
 
