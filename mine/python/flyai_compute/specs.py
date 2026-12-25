@@ -43,7 +43,14 @@ def replay(data: PathOrBytes, rule: Dict[str, Any], keys: List[Dict[str, Any]], 
 
 def mlp(layers: Sequence[int], activation: str = "relu", loss: str = "xent") -> Dict[str, Any]:
     """The built-in MLP: layers [inputs, hidden..., outputs], ReLU (or tanh), cross-entropy (labels) or mse (floats)."""
-    return {"mlp": {"layers": list(layers), "activation": activation, "loss": loss}}
+    layers = list(layers)
+    if len(layers) < 2 or any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in layers):
+        raise ValueError("mlp layers must be [inputs, hidden..., outputs], each a positive integer")
+    if activation not in ("relu", "tanh"):
+        raise ValueError(f"mlp activation must be relu or tanh, got {activation!r}")
+    if loss not in ("xent", "mse"):
+        raise ValueError(f"mlp loss must be xent or mse, got {loss!r}")
+    return {"mlp": {"layers": layers, "activation": activation, "loss": loss}}
 
 
 def wasm_model(path_or_bytes: PathOrBytes, params: int) -> Dict[str, Any]:
