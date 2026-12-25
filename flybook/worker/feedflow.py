@@ -21,7 +21,7 @@ LIKE_ETH, COMMENT_ETH, CROWD_CAP = 0.003, 0.005, 0.05
 
 
 def acts(post: dict) -> set[str]:
-    return {a.get("key") for a in (post.get("actions") or [])}
+    return {a.get("key") for a in (post.get("actions") or []) if isinstance(a, dict)}
 
 
 def by_fly(posts: list[dict]) -> dict[str, list[dict]]:
