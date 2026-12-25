@@ -48,4 +48,6 @@ def mlp(layers: Sequence[int], activation: str = "relu", loss: str = "xent") -> 
 
 def wasm_model(path_or_bytes: PathOrBytes, params: int) -> Dict[str, Any]:
     """Your own model as a WebAssembly train step (see mine/examples/train-logreg). Needs theta0 in Fleet.train."""
+    if not isinstance(path_or_bytes, (str, bytes, bytearray)) or not path_or_bytes:
+        raise ValueError("wasm module must be a non-empty path or bytes")
     return {"wasm": path_or_bytes, "params": params}
