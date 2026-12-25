@@ -59,6 +59,9 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     if labels is not None:
         if len(labels) != rows:
             raise ValueError("one label per row")
+        if classes is not None and (isinstance(classes, bool) or not isinstance(classes, int)
+                                    or not 1 <= classes <= 2**32 - 1):
+            raise ValueError("classes must be a positive integer")
         k = classes if classes is not None else max(labels) + 1
         if min(labels) < 0 or max(labels) >= k:
             raise ValueError(f"labels must be 0..{k - 1}")
