@@ -29,7 +29,7 @@ def _floats(x: Any) -> tuple:
             raise ValueError("x must be 2-D: rows x features")
         return x.astype("<f4").tobytes(), x.shape[0], x.shape[1]
     rows = [list(r) for r in x]
-    if not rows or any(len(r) != len(rows[0]) for r in rows):
+    if not rows or not rows[0] or any(len(r) != len(rows[0]) for r in rows):
         raise ValueError("x must be a non-empty list of equal-length rows")
     a = array("f", (float(v) for r in rows for v in r))
     if struct.pack("=I", 1) != struct.pack("<I", 1):
