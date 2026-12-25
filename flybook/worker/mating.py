@@ -73,6 +73,8 @@ def brain_pairs(readers: list[str], pool: dict[str, dict]) -> list[tuple[dict, d
 
 def matched_pairs(pool: list[dict], count: int, rng: np.random.Generator) -> list[tuple[dict, dict]]:
     """Up to `count` random pairs with different owners, no fly twice."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError("count must be a non-negative int")
     order = [pool[i] for i in rng.permutation(len(pool))]
     used: set[str] = set()
     pairs = []
