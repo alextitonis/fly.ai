@@ -42,9 +42,9 @@ def replay(data: PathOrBytes, rule: Dict[str, Any], keys: List[Dict[str, Any]], 
     for name, value in (("block", block), ("every", every)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError(f"replay {name} must be a positive integer, got {value!r}")
-    if isinstance(fee, bool) or not isinstance(fee, (int, float)) or not math.isfinite(fee) or not 0 <= fee < 1:
+    if isinstance(fee, bool) or not isinstance(fee, (int, float)) or (not math.isfinite(fee) if isinstance(fee, float) else abs(fee) > 10**308) or not 0 <= fee < 1:
         raise ValueError(f"replay fee must be between 0 and 1, got {fee!r}")
-    if isinstance(usd, bool) or not isinstance(usd, (int, float)) or not math.isfinite(usd) or usd <= 0:
+    if isinstance(usd, bool) or not isinstance(usd, (int, float)) or (not math.isfinite(usd) if isinstance(usd, float) else abs(usd) > 10**308) or usd <= 0:
         raise ValueError(f"replay usd must be a positive number, got {usd!r}")
     return {"builtin": "replay", "data": data, "setting": {"rule": rule, "fee": fee, "usd": usd, "every": every}, "keys": keys, "block": block}
 
