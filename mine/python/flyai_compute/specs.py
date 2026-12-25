@@ -31,6 +31,18 @@ def brain(inputs: List[Dict[str, Any]], targets: List[Dict[str, Any]], steps: in
 
         brain(inputs=[{"types": ["LC4"]}, {"types": ["LPLC2"]}], targets=[{"types": ["DNp01"], "weight": 1}])
     """
+    for name, groups in (("inputs", inputs), ("targets", targets)):
+        if not isinstance(groups, (list, tuple)) or not groups:
+            raise ValueError(f"brain {name} must be a non-empty list of groups")
+        for g in groups:
+            if not isinstance(g, dict) or set(g) - {"types", "weight"}:
+                raise ValueError(f"brain {name} groups are {{'types': [...], 'weight': w}}")
+            types = g.get("types")
+            if not isinstance(types, (list, tuple)) or not types or not all(isinstance(t, str) and t for t in types):
+                raise ValueError(f"brain {name} group needs non-empty cell types")
+            w = g.get("weight", 1)
+            if isinstance(w, bool) or not isinstance(w, (int, float)) or w != w or w in (float("inf"), float("-inf")):
+                raise ValueError(f"brain {name} weight must be a finite number")
     return {"builtin": "brain", "inputs": inputs, "targets": targets, "steps": steps, "gain": gain, "tonic": tonic, "cost": cost}
 
 
