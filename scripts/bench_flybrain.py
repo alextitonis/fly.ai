@@ -205,7 +205,7 @@ def main() -> None:
         if r["device"] == "cuda":
             mem = f"{r['gpu_pool_mb']:,.0f} MB GPU pool"
         threads = info["threads"] if r["device"] == "cpu" else "-"
-        print(f"| {hw}, {info['os']} | {r['device']} | {threads} | {r['load_s']:.1f} | {r['first_step_s']:.2f} | "
+        print(f"| {hw}, {info['os']} | {r['label']} | {threads} | {r['load_s']:.1f} | {r['first_step_s']:.2f} | "
               f"{r['low_ms']:.2f} ({r['low_spikes']:,.0f} spk) | {r['high_ms']:.2f} ({r['high_spikes']:,.0f} spk) | "
               + " | ".join(f"{r['batch_ms'][b]:.2f}" for b in batches) + f" | {mem} | {vers} |")
 
