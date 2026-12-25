@@ -64,4 +64,8 @@ class Encoder:
 
     def stimulate(self, seat: int, strength: float):
         """(neuron indices, amount) pair for `FlyBrain.step(inject=...)`."""
+        if not 0 <= seat < len(self.idx):
+            # idx[-1] would silently stimulate the last candidate's population:
+            # a stray -1 (a not-found sentinel) credited the wrong seat.
+            raise ValueError(f"seat must be in [0, {len(self.idx)}), got {seat}")
         return self.idx[seat], strength
