@@ -43,6 +43,7 @@ def test_heads_grow_and_old_heads_stay():
     assert L.size(m2) == 2 and m2[0] is m[0]
 
 
+
 def test_gate_refuses_a_model_that_forgets():
     day = _world()
     s = Sleeper(RidgeHeads(1e-2), old_tol=0.0)
@@ -348,3 +349,37 @@ def test_shared_gate_holds_out_singleton_contexts():
     s.wake(np.array([[1.0]]), np.array([5.0]), "B")
     rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
+
+
+def test_gate_refuses_a_candidate_whose_score_is_not_finite():
+    # One glitched (inf) training row makes the candidate head predict NaN
+    # everywhere. dream() drops the non-finite blocks and every NaN
+    # comparison in the gate is False, so the broken candidate used to be
+    # accepted over the working model and predict() returned NaN from then on.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 2))
+    y = 2 * X[:, 0] - X[:, 1]
+    s = Sleeper(RidgeHeads(1e-2), seed=0)
+    s.wake(X, y, "summer")
+    s.sleep()
+    probe = np.array([[1.0, 0.0], [0.0, 1.0]])
+    before = s.predict(probe)
+    X2 = rng.normal(size=(200, 2))
+    y2 = 2 * X2[:, 0] - X2[:, 1]
+    X2[0, 0] = np.inf            # in tonight's train slice; the gate rows are the newest 25%
+    s.wake(X2, y2, "summer")
+    rep = s.sleep()["chains"]["all"]
+    assert rep["accepted"] is False
+    assert any("not finite" in w for w in rep["why"])
+    assert np.array_equal(s.predict(probe), before)
+
+
+def test_gate_still_accepts_a_finite_improvement():
+    rng = np.random.default_rng(0)
+    s = Sleeper(RidgeHeads(1e-2), seed=0)
+    for _ in range(2):
+        X = rng.normal(size=(200, 2))
+        y = 2 * X[:, 0] - X[:, 1]
+        s.wake(X, y, "summer")
+        rep = s.sleep()["chains"]["all"]
+    assert rep["accepted"] is True
