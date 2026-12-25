@@ -122,14 +122,20 @@ class Memory:
         if ctx not in store:
             store[ctx] = [X[:0].copy(), y[:0].copy(), 0]
         mX, my, seen = store[ctx]
-        for i in range(len(X)):                      # reservoir sampling (Algorithm R)
+        # Reservoir sampling (Algorithm R). Rows that still fit are appended in
+        # one concatenate: appending row by row recopies the whole reservoir
+        # every row, so filling a cap-sized memory costs O(cap^2) row copies.
+        # The replacement draws below stay one per remaining row, in order, so
+        # a given seed keeps exactly the reservoir the per-row loop kept.
+        take = max(0, min(self.cap - len(mX), len(X)))
+        if take:
+            mX, my = np.concatenate([mX, X[:take]]), np.concatenate([my, y[:take]])
+            seen += take
+        for i in range(take, len(X)):
             seen += 1
-            if len(mX) < self.cap:
-                mX, my = np.concatenate([mX, X[i:i + 1]]), np.concatenate([my, y[i:i + 1]])
-            else:
-                j = int(self.rng.integers(0, seen))
-                if j < self.cap:
-                    mX[j], my[j] = X[i], y[i]
+            j = int(self.rng.integers(0, seen))
+            if j < self.cap:
+                mX[j], my[j] = X[i], y[i]
         store[ctx] = [mX, my, seen]
 
     def add(self, X, y, contexts) -> None:
