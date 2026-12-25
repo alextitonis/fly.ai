@@ -19,6 +19,15 @@ def test_loads_fixture_and_finds_cells(make_brain):
     assert set(brain.groups) == {"escape_L", "escape_R"}
 
 
+def test_cells_refuses_a_side_that_is_neither_left_nor_right(make_brain):
+    brain = make_brain()
+    for side in ("left", "l", ""):
+        with pytest.raises(ValueError, match="side must be"):
+            brain.cells(["LC4"], side=side)
+    assert set(brain.cells(["LC4"], side="L")) == set(LC4["L"])
+    assert set(brain.cells(["LC4"])) == {*LC4["L"], *LC4["R"]}
+
+
 def test_silent_network_stays_silent(make_brain):
     """Tonic drive alone settles below threshold (0.14 / (1 - e^-0.2) = 0.77)."""
     brain = make_brain(noise=False)
