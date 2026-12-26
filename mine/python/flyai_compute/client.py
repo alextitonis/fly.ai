@@ -230,8 +230,13 @@ class Order:
         out: Dict[int, List[str]] = {}
         for row in self.results():
             o = row.get("output")
-            if o and o.get("url"):
-                out[row["index"]] = json.loads(self.fleet.blob(o["url"]))["texts"]
+            if isinstance(o, dict) and o.get("url"):
+                try:
+                    texts = json.loads(self.fleet.blob(o["url"])).get("texts")
+                except (ValueError, AttributeError):
+                    texts = None
+                if isinstance(texts, list):
+                    out[row["index"]] = texts
         n = max(out) + 1 if out else 0
         if self.prompts is not None and self.batch:
             n = max(n, -(-self.prompts // self.batch))
