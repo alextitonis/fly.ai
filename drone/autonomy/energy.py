@@ -1,6 +1,7 @@
 """When to head home: enough charge to fly back from here, plus a reserve to find the pad and land."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -14,8 +15,12 @@ class EnergyPolicy:
 
     def needed(self, distance_home: float, height: float = 0.0, sigma: float = 0.0) -> float:
         """Battery fraction needed to get home from here and land. Uncertainty adds a search for the pad."""
+        if not all(math.isfinite(v) for v in (distance_home, height, sigma)):
+            return math.inf        # an unknown way home costs more than any pack holds, never less
         seconds = self.margin * (distance_home + 2 * sigma) / self.cruise + height / 0.5
         return self.reserve + seconds / self.flight_time
 
     def must_return(self, level: float, distance_home: float, height: float = 0.0, sigma: float = 0.0) -> bool:
-        return level <= self.needed(distance_home, height, sigma)
+        # A non-finite level is an unknown pack, not a full one: NaN compares False against
+        # everything, so without this it would patrol (and claim detours) forever.
+        return not math.isfinite(level) or level <= self.needed(distance_home, height, sigma)
