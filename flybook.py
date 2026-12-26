@@ -42,12 +42,18 @@ FLY_NAMES = ["Canton-S", "Oregon-R", "Berlin-K", "Dahomey", "Hikone", "Lausanne"
 
 
 def load_meta(real) -> dict:
+    _meta = {"dt": float(real["dt"]) if "dt" in real.files else 0.020,
+             "refractory": float(real["refractory"]) if "refractory" in real.files else 0.0}
+    if not np.isfinite(_meta["dt"]) or _meta["dt"] <= 0 or not np.isfinite(_meta["refractory"]) or _meta["refractory"] < 0:
+        raise ValueError(f"recording dt must be finite and positive and refractory finite and non-negative, not {_meta!r}")
     return {"dt": float(real["dt"]) if "dt" in real.files else 0.020,
             "fix_sensory": bool(real["fix_sensory"]) if "fix_sensory" in real.files else False,
             "refractory": float(real["refractory"]) if "refractory" in real.files else 0.0}
 
 
 def train_translator(real, dt_: float) -> tuple[Readout, list[float], list[float], float]:
+    if isinstance(dt_,bool) or np.ndim(dt_) != 0 or not np.isfinite(dt_) or dt_ <= 0:
+        raise ValueError(f"dt must be finite and positive, not {dt_!r}")
     X = song_features(real["songs"], dt_)
     y = real["labels"]
     conf = decode(X, y, len(NAMES))
