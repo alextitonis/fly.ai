@@ -41,11 +41,28 @@ class Reflex:
         return hz[:, self.r].sum(1) - hz[:, self.l].sum(1) - OFFSET
 
 
+def _sig(sig):
+    if isinstance(sig, (str, bytes)) or sig is None:
+        raise ValueError(f"reflex needs a finite 1-D signal, not {sig!r}")
+    _s = np.asarray(sig)
+    if _s.ndim != 1 or _s.size < 1 or _s.dtype == bool or _s.dtype.kind not in "fiu" \
+            or not np.all(np.isfinite(_s.astype(float))):
+        raise ValueError(f"reflex needs a finite 1-D signal, not {sig!r}")
+    return _s.astype(float)
+
+
 def says(sig: np.ndarray) -> list[str]:
-    return ["right" if s > DEAD else "left" if s < -DEAD else "straight" for s in sig]
+    return ["right" if s > DEAD else "left" if s < -DEAD else "straight" for s in _sig(sig)]
 
 
 def score(sig: np.ndarray, y: np.ndarray) -> dict:
+    sig = _sig(sig)
+    if isinstance(y, (str, bytes)) or y is None:
+        raise ValueError(f"score needs one gesture label per signal, not {y!r}")
+    y = np.asarray(y)
+    if (y.ndim != 1 or len(y) != len(sig) or y.dtype == bool or y.dtype.kind not in "iu"
+            or set(y.tolist()) != set(range(len(g.GESTURES)))):
+        raise ValueError(f"score needs one label per signal covering every gesture, not {y!r}")
     words = np.array(says(sig))
     out = {}
     for name in g.GESTURES:
