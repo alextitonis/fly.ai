@@ -217,6 +217,10 @@ def rows(traces: dict, ts, fly: int, width: int) -> np.ndarray:
 
 
 def trace_width(matches) -> int:
+    _matches = list(matches) if isinstance(matches,(list,tuple)) else None
+    if not _matches or any(not isinstance(tr,dict) or not tr or any(not hasattr(x,"shape") or len(x.shape) < 1 or x.shape[-1] < 1 for x in tr.values()) for *_, tr in _matches):
+        raise ValueError("trace_width needs matches whose traces are non-empty arrays with a positive width")
+    matches = _matches
     return next(x.shape[-1] for *_, traces in matches for x in traces.values())
 
 
@@ -319,6 +323,8 @@ def main():
 
 
 def pick_value(results) -> float:
+    if not isinstance(results,dict) or not results or any(not isinstance(v,(tuple,list)) or not v or isinstance(v[0],bool) or not np.isfinite(v[0]) for v in results.values()):
+        raise ValueError(f"pick_value needs non-empty results with finite scores, not {results!r}")
     return results[pick(results)][0] if results else float("nan")
 
 
