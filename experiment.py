@@ -17,12 +17,23 @@ SECONDS = 3.0
 
 
 def run(brain: FlyBrain, scene, label: str) -> dict[str, float]:
+    dt, n, groups = getattr(brain, "dt", None), getattr(brain, "n", None), getattr(brain, "groups", None)
+    if not callable(scene) or not isinstance(label, str) or not label \
+            or not isinstance(dt, (int, float)) or isinstance(dt, bool) or dt != dt or abs(dt) == float("inf") or dt <= 0 \
+            or isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n <= 0 \
+            or not isinstance(groups, dict) or not groups or any(
+                not isinstance(k, str) or not k or len(np.asarray(idx)) == 0
+                or not np.issubdtype(np.asarray(idx).dtype, np.integer)
+                or np.any(np.asarray(idx) < 0) or np.any(np.asarray(idx) >= n) for k, idx in groups.items()):
+        raise ValueError(f"malformed experiment input: scene={scene!r}, label={label!r}, dt={dt!r}, groups={groups!r}")
     brain.reset(64)  # same noise every condition
     eyes = Eyes(brain.azimuth)
     steps = int(SECONDS / brain.dt)
     counts = {g: 0 for g in brain.groups}
     for s in range(steps):
         blobs = scene(s * brain.dt)
+        if blobs is not None and not isinstance(blobs, (list, tuple)):
+            raise ValueError(f"scene must return None or a list of blobs, not {blobs!r}")
         fired = brain.step(None if blobs is None else eyes.drive(blobs))
         if s * brain.dt >= 1.0:
             hit = np.zeros(brain.n, bool)
