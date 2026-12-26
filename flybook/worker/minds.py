@@ -174,6 +174,8 @@ def recall(mind: dict, state: list[float], action: str, median: bool = False) ->
 
 def open_trade(mind: dict, symbol: str, price: float, action: str, drive: dict, state: list[float]) -> None:
     """Remember a trade until HORIZON rounds have passed, when its own coin decides how it went."""
+    if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
+        return
     drive = {k: finite(v) if isinstance(v, (int, float)) else v for k, v in drive.items()}
     mind["learned"]["open"].append({"symbol": symbol, "price": price, "action": action, "drive": drive,
                                     "state": [finite(x) for x in state],
