@@ -43,6 +43,8 @@ class FruitFall(Game):
         self.flash = 0.0
 
     def tick(self, dt: float) -> State:
+        if not isinstance(dt, (int, float)) or isinstance(dt, bool) or not 0 <= dt < float("inf"):
+            raise ValueError(f"dt must be finite and >= 0, not {dt!r}")
         if not self.alive:
             return State(False, self.score)
         self.dt = dt
