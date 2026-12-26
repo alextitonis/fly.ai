@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import io
+import math
 import os
 import random
 import sys
@@ -266,7 +267,11 @@ def fw(method: str, path: str, **kw):
     for attempt in range(6):
         r = requests.request(method, f"{FW}/{path}", auth=auth, timeout=180, **kw)
         if r.status_code == 429 and attempt < 5:      # product creation is 5 a minute per shop
-            time.sleep(float(r.headers.get("Retry-After") or 15))
+            try:
+                wait = float(r.headers.get("Retry-After") or 15)
+            except (TypeError, ValueError):
+                wait = 15.0
+            time.sleep(max(0.0, min(wait, 300.0)) if math.isfinite(wait) else 15.0)
             continue
         if not r.ok:
             raise RuntimeError(f"fourthwall {method} {path}: {r.status_code} {r.text[:300]}")
