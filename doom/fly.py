@@ -60,6 +60,14 @@ class Fly:
     mode: str = "brain"      # brain | swapped (left/right outputs crossed) | blind (no monster input)
 
     def __post_init__(self):
+        if self.mode not in ("brain", "swapped", "blind") or not isinstance(self.p, dict) \
+                or set(self.p) != set(DEFAULT) or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) or v != v or abs(v) == float("inf")
+                for v in self.p.values()) or self.p["spread"] <= 0 or self.p["rate_tau"] <= 0 or self.p["threat"] <= 0 \
+                or not isinstance(self.eye, dict) or not {"x", "y"} <= set(self.eye) \
+                or np.asarray(self.eye["x"]).ndim != 1 or np.asarray(self.eye["x"]).shape != np.asarray(self.eye["y"]).shape \
+                or len(np.asarray(self.eye["x"])) == 0:
+            raise ValueError(f"malformed Fly params/mode/eye: {self.p!r}, {self.mode!r}")
         b = self.brain
         self.see = {ch: {s: b.cells(t, s) for s in "LR"} for ch, t in SEE.items()}
         self.steer = {s: b.cells(STEER, s) for s in "LR"}
@@ -81,6 +89,9 @@ class Fly:
         """0..1 drive per photoreceptor from the frame (Doom HUD excluded). Each photoreceptor sees the
         brightness of the small patch its column looks at (about 4x4 Doom pixels), contrast-equalised per frame,
         as a real eye adapts to the scene."""
+        if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[0] < 8 or frame.shape[1] < 4 \
+                or frame.shape[2] != 3 or not np.issubdtype(frame.dtype, np.number) or not np.all(np.isfinite(frame)):
+            raise ValueError(f"frame must be a finite (H, W, 3) image, not {getattr(frame, 'shape', frame)!r}")
         H = int(frame.shape[0] * 200 / 240)              # the status bar is the bottom 40 of 240 rows
         g = frame[:H].astype(np.float32).mean(2)
         g = g[: H // 4 * 4].reshape(H // 4, 4, -1, 4).mean((1, 3))     # 4x4 patches
@@ -99,6 +110,12 @@ class Fly:
         p = self.p
         d = {k: 0.0 for k in self.drive_in}
         seen = {}
+        if not isinstance(things, (list, tuple)) or any(
+                any(not isinstance(getattr(t, a, None), (int, float)) or isinstance(getattr(t, a), bool)
+                    or getattr(t, a) != getattr(t, a) or abs(getattr(t, a)) == float("inf")
+                    for a in ("bearing", "size")) or t.size < 0 or not isinstance(getattr(t, "shot", None), bool)
+                or not hasattr(t, "key") for t in things):
+            raise ValueError(f"things must carry finite bearing/size>=0, a key and a bool shot, not {things!r}")
         for t in things:
             left = min(1.0, max(0.0, 0.5 - t.bearing / p["spread"]))   # share going to the left eye
             growth = max(0.0, t.size - self.prev_size.get(t.key, t.size))
