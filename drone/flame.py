@@ -85,6 +85,9 @@ def patches(frames: list[np.ndarray]) -> list[dict]:
 
 def read_windows(path: Path) -> list[list[np.ndarray]]:
     """WINDOWS evenly spaced looks at the clip, each LOOK_FRAMES long, at FPS frames a second and the drone's picture size."""
+    if not isinstance(path, (str, Path)) or not str(path).strip() or not Path(path).is_file():
+        raise ValueError(f"read_windows needs an existing clip file, not {path!r}")
+    path = Path(path)
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS) or FPS
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
