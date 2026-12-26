@@ -78,6 +78,8 @@ SETS = {"JO-A": ["JO-A"], "JO-B": ["JO-B"], "JO-C": ["JO-C"], "JO-E": ["JO-E"], 
 
 def mics(bearing: float, distance: float) -> tuple[float, float]:
     """Volts on the left and right ear neurons from a speaker at this bearing (+ = left): loudness falls with distance."""
+    if isinstance(bearing,bool) or isinstance(distance,bool) or not np.isfinite(bearing) or not np.isfinite(distance) or distance < 0:
+        raise ValueError(f"bearing and distance must be finite with distance >= 0, not {bearing!r}, {distance!r}")
     level = LOUD / max(distance, 0.1)
     return level * (1 + np.sin(bearing)) / 2, level * (1 - np.sin(bearing)) / 2
 
@@ -144,6 +146,9 @@ def fly(a) -> dict:
 
 
 def boot(a: np.ndarray, b: np.ndarray, reps: int = 20000) -> tuple[float, float, float]:
+    a = np.asarray(a, float); b = np.asarray(b, float)
+    if a.ndim != 1 or b.ndim != 1 or not len(a) or not len(b) or not np.isfinite(a).all() or not np.isfinite(b).all() or isinstance(reps,bool) or not isinstance(reps,(int,np.integer)) or reps < 1:
+        raise ValueError(f"boot needs non-empty finite 1-D samples and reps >= 1, not shapes {a.shape}, {b.shape}, reps {reps!r}")
     rng = np.random.default_rng(0)
     x = a[rng.integers(0, len(a), (reps, len(a)))].mean(1) - b[rng.integers(0, len(b), (reps, len(b)))].mean(1)
     return float(a.mean() - b.mean()), float(np.percentile(x, 2.5)), float(np.percentile(x, 97.5))
