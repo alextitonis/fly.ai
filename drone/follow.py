@@ -105,6 +105,9 @@ class FollowPilot(Pilot):
 
 def seen_decoy(sim: DroneSim, decoy: Leader) -> Thing | None:
     """The decoy, as sim.things() would give the real leader."""
+    _p = np.asarray(sim.pos,float); _q = np.asarray(decoy.pos,float)
+    if _p.shape != (3,) or _q.shape != (3,) or not np.isfinite(_p).all() or not np.isfinite(_q).all() or isinstance(sim.heading,bool) or not np.isfinite(sim.heading) or any(np.asarray(x,float).shape != (2,) or not np.isfinite(np.asarray(x,float)).all() for x in sim.pillars):
+        raise ValueError("seen_decoy needs finite (3,) positions, finite heading and finite (2,) pillars")
     p, q = sim.pos[:2], decoy.pos[:2]
     d = q - p
     dist = float(np.hypot(*d))
