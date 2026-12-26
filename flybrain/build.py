@@ -36,6 +36,10 @@ SOURCES = {
 
 def download_all(raw: Path) -> None:
     """Fetch the MaleCNS v1.0 tables (~1.1 GB) into `raw` unless already present."""
+    if isinstance(raw, str) and raw.strip():
+        raw = Path(raw)
+    if not isinstance(raw, Path) or not str(raw).strip() or (raw.exists() and not raw.is_dir()):
+        raise ValueError(f"download_all needs a directory path for raw, not {raw!r}")
     raw.mkdir(parents=True, exist_ok=True)
     for name, url in SOURCES.items():
         target = raw / name
@@ -110,7 +114,11 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
 
 def build(data: Path | str = DATA) -> None:
     """Download MaleCNS v1.0 into <data>/raw and write weights.npz, brain.npz and brain.json to `data`."""
+    if isinstance(data, bool) or not isinstance(data, (str, Path)) or not str(data).strip():
+        raise ValueError(f"build needs a non-empty data directory path, not {data!r}")
     data = Path(data)
+    if data.exists() and not data.is_dir():
+        raise ValueError(f"build needs a data directory path, not the file {data!r}")
     raw = data / "raw"
     download_all(raw)
     ann = feather.read_table(raw / "body-annotations-male-cns-v1.0-minconf-0.5.feather").to_pandas()
