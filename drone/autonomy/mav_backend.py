@@ -34,6 +34,8 @@ VEL_YAWRATE = 0b0000_0101_1100_0111  # SET_POSITION_TARGET type mask: use vx vy 
 
 
 def px4_mode(custom_mode: int) -> tuple[int, int]:
+    if isinstance(custom_mode,bool) or not isinstance(custom_mode,(int,np.integer)) or not 0 <= custom_mode <= 0xFFFFFFFF:
+        raise ValueError(f"custom_mode must be a uint32, not {custom_mode!r}")
     return (custom_mode >> 16) & 0xFF, (custom_mode >> 24) & 0xFF
 
 
@@ -66,6 +68,8 @@ class MavLinkIO:
         self.pump(0.5)
 
     def command(self, cmd: int, *p: float) -> None:
+        if isinstance(cmd,bool) or not isinstance(cmd,(int,np.integer)) or not 0 <= cmd <= 0xFFFF or len(p) > 7 or any(isinstance(v,bool) or not isinstance(v,(int,float,np.integer,np.floating)) or not np.isfinite(v) for v in p):
+            raise ValueError(f"command needs a uint16 id and at most seven finite params, not {cmd!r}, {p!r}")
         p = list(p) + [0.0] * (7 - len(p))
         self.c.mav.command_long_send(self.c.target_system, self.c.target_component, cmd, 0, *p)
 
