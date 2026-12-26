@@ -69,6 +69,7 @@ def _extract_matrix(
     sensory_mask: np.ndarray | None = None,
 ) -> tuple[sparse.csr_matrix, np.ndarray | None]:
     """Return `(W_csr, empty_row_mask)` from a `FlyBrain` or sparse weight matrix."""
+    disabled = None
     if isinstance(brain_or_W, FlyBrain):
         n = brain_or_W.n
         W_csc = sparse.csc_matrix(
@@ -77,10 +78,10 @@ def _extract_matrix(
             dtype=np.float32,
         )
         W = _canonical_csr(W_csc)
-        if sensory_mask is None and not brain_or_W.sensory_input:
+        if not brain_or_W.sensory_input:
             if brain_or_W.superclass is None:
                 raise RuntimeError("brain has no superclass metadata for sensory_input=False")
-            sensory_mask = np.char.find(brain_or_W.superclass.astype(str), "sensory") >= 0
+            disabled = np.char.find(brain_or_W.superclass.astype(str), "sensory") >= 0
     elif sparse.issparse(brain_or_W):
         if brain_or_W.ndim != 2 or brain_or_W.shape[0] != brain_or_W.shape[1]:
             raise ValueError(f"weight matrix must be square, got {brain_or_W.shape}")
@@ -92,8 +93,11 @@ def _extract_matrix(
         sensory_mask = np.asarray(sensory_mask, dtype=bool)
         if sensory_mask.shape != (W.shape[0],):
             raise ValueError(f"sensory_mask must have shape ({W.shape[0]},), got {sensory_mask.shape}")
-        if sensory_mask.any():
-            W = _canonical_csr(sparse.diags((~sensory_mask).astype(np.float32)) @ W)
+    if disabled is not None:
+        # An extra exclusion must not let random rewiring reconnect sensory rows.
+        sensory_mask = disabled if sensory_mask is None else disabled | sensory_mask
+    if sensory_mask is not None and sensory_mask.any():
+        W = _canonical_csr(sparse.diags((~sensory_mask).astype(np.float32)) @ W)
     return W, sensory_mask
 
 
