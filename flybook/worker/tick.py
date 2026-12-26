@@ -526,7 +526,13 @@ def settings_of(fly: dict) -> dict:
 def start_position(fly: dict) -> list[float]:
     """Where a fly is: saved by the last tick, or a fixed spot from its id the first time."""
     if fly.get("x") is not None and fly.get("y") is not None:
-        return [float(fly["x"]), float(fly["y"]), float(fly.get("heading") or 0.0)]
+        try:
+            pos = [float(fly["x"]), float(fly["y"]), float(fly.get("heading") or 0.0)]
+        except (TypeError, ValueError, OverflowError):
+            pos = None
+        if pos is not None and all(v == v and abs(v) != float("inf") for v in pos) \
+                and not any(isinstance(fly.get(k), bool) for k in ("x", "y", "heading")):
+            return pos
     r = np.random.default_rng(uuid.UUID(fly["id"]).int % 2**32)
     return [float(r.uniform(0.3, 0.7)), float(r.uniform(0.3, 0.7)), float(r.uniform(0, 2 * np.pi))]
 
