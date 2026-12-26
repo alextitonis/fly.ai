@@ -16,7 +16,16 @@ MAX_YAW = 3.0        # rad/s
 
 def euler(q) -> tuple[float, float, float]:
     """(roll, pitch, yaw) of a (w, x, y, z) quaternion, ZYX order; pitch + = nose down."""
-    w, x, y, z = q
+    if isinstance(q, (str, bytes)) or q is None:
+        raise ValueError(f"euler needs a finite non-zero (w, x, y, z) quaternion, not {q!r}")
+    _q = np.asarray(q)
+    if _q.shape != (4,) or _q.dtype == bool or _q.dtype.kind not in "fiu" \
+            or not np.all(np.isfinite(_q.astype(float))):
+        raise ValueError(f"euler needs a finite non-zero (w, x, y, z) quaternion, not {q!r}")
+    _norm = float(np.linalg.norm(_q.astype(float)))
+    if not _norm > 0:
+        raise ValueError(f"euler needs a finite non-zero (w, x, y, z) quaternion, not {q!r}")
+    w, x, y, z = (_q.astype(float) / _norm)
     roll = np.arctan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
     pitch = np.arcsin(np.clip(2 * (w * y - z * x), -1, 1))
     yaw = np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
