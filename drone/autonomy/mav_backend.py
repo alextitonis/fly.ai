@@ -344,6 +344,8 @@ class MavBattery(Battery):
 
 class MavDock(Dock):
     def __init__(self, v: MavVehicle, contacts: float = 0.5):
+        if isinstance(contacts,bool) or np.ndim(contacts) != 0 or not np.isfinite(contacts) or contacts <= 0:
+            raise ValueError(f"contacts must be positive and finite, not {contacts!r}")
         self.v, self.contacts = v, contacts
 
     def docked(self) -> bool:
@@ -356,6 +358,8 @@ class MavPadFinder(PadFinder):
     needs_frame = False
 
     def __init__(self, v: MavVehicle, hfov: float = np.radians(70), marker: float = 0.6, pixels: int = 640, min_px: float = 20.0):
+        if any(isinstance(x,bool) or np.ndim(x) != 0 or not np.isfinite(x) for x in (hfov,marker,min_px)) or not 0 < hfov < np.pi or marker <= 0 or min_px <= 0 or isinstance(pixels,bool) or not isinstance(pixels,(int,np.integer)) or pixels < 1:
+            raise ValueError(f"MavPadFinder needs 0<hfov<pi, positive marker/min_px and positive integer pixels, not {hfov!r}, {marker!r}, {pixels!r}, {min_px!r}")
         self.v, self.hfov, self.marker, self.pixels, self.min_px = v, hfov, marker, pixels, min_px
 
     def find(self, frame, pose, camera):
