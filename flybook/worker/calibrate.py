@@ -30,7 +30,11 @@ def git_sha() -> str:
 
 
 def collect(eps: Episodes, trials: int, seed0: int, tag: str) -> tuple[np.ndarray, np.ndarray]:
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials <= 0:
+        raise ValueError("trials must be a positive int")
     W, per = eps.words, eps.brain.batch // len(eps.words)
+    if per < 1:
+        raise ValueError(f"batch {eps.brain.batch} is smaller than the {len(W)} words")
     X, y, t0 = [], [], time.perf_counter()
     rounds = -(-trials // per)
     for r in range(rounds):
