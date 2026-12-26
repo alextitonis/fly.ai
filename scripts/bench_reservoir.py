@@ -96,6 +96,10 @@ EYE_SELECT_SEEDS = (5, 6, 7)
 
 def match_input_strength(reference_row_strength, W):
     """Rescale every neuron's incoming weights so their |sum| matches the connectome's."""
+    _ref = np.asarray(reference_row_strength, float)
+    if _ref.ndim != 1 or len(_ref) != W.shape[0] or not np.isfinite(_ref).all() or (_ref < 0).any() or not np.isfinite(W.data).all():
+        raise ValueError(f"match_input_strength needs finite non-negative reference strengths per row, not shape {_ref.shape} for W {W.shape}")
+    reference_row_strength = _ref
     W = W.tocsr()
     W.sum_duplicates()
     s = np.asarray(abs(W).sum(1)).ravel()
@@ -118,6 +122,10 @@ def redraw_collisions(post, col, n, rng, reject_self_loops=False):
     applied swap exchanges the targets of two distinct entries, so the multiset of
     targets -- and with it every neuron's in-degree -- is preserved exactly.
     """
+    _post = np.asarray(post); _col = np.asarray(col)
+    if _post.ndim != 1 or _col.ndim != 1 or _post.shape != _col.shape or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 1 or not isinstance(reject_self_loops,bool) or (_post.size and ((_post < 0).any() or (_post >= n).any() or (_col < 0).any() or (_col >= n).any())):
+        raise ValueError(f"redraw_collisions needs equal-length indices in [0,n) and bool reject_self_loops, not shapes {_post.shape}, {_col.shape}, n {n!r}")
+    post, col = _post, _col
     post = np.asarray(post).copy()
     col = np.asarray(col)
     for _attempt in range(10_000):
@@ -149,6 +157,10 @@ def redraw_collisions(post, col, n, rng, reject_self_loops=False):
 def random_pairs(rng, m, n, receivers):
     """m unique (postsynaptic, presynaptic) pairs, postsynaptic among `receivers`, no
     self-loops. Draws in batches, rejecting the rare collisions, so the count is exact."""
+    _receivers = np.asarray(receivers)
+    if isinstance(m,bool) or not isinstance(m,(int,np.integer)) or m < 0 or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 2 or _receivers.ndim != 1 or not len(_receivers) or len(np.unique(_receivers)) != len(_receivers) or (_receivers < 0).any() or (_receivers >= n).any() or m > len(_receivers) * (n - 1):
+        raise ValueError(f"random_pairs needs 0 <= m <= |receivers|*(n-1), n >= 2 and distinct in-range receivers, not m {m!r}, n {n!r}")
+    receivers = _receivers
     keys = np.empty(0, np.int64)
     while True:
         need = m - keys.size
