@@ -246,7 +246,10 @@ class Mission:
                         self.searching_from = v.t
                     k = int((v.t - self.searching_from) // 8.0)
                     legs = np.array([[0, 0], [1, 0], [1, 1], [-1, 1], [-1, -1], [2, -1], [2, 2], [-2, 2], [-2, -2], [3, -2], [3, 3], [-3, 3], [-3, -3]], float)
-                    goal = self._inside(self.home + cfg.search_step * legs[min(k, len(legs) - 1)], p.sigma)
+                    # past the last leg, start the square over from home instead of parking at its
+                    # far corner: from there the pad is outside the down camera's reach for good,
+                    # while a fresh pass re-covers the centre with whatever fix arrived meanwhile
+                    goal = self._inside(self.home + cfg.search_step * legs[k % len(legs)], p.sigma)
                     cmd = self.steer.command(p, goal, cfg.search_height)
                     self.log.search_s += dt
                 touch = False

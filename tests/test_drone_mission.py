@@ -157,6 +157,27 @@ def test_pad_out_of_view_climb_expanding_square_and_give_up() -> None:
     assert any(frm == "LAND" and to == "EMERGENCY" and why == "pad not found" for _, frm, to, why in m.log.events)
 
 
+def test_pad_search_restarts_the_square_instead_of_parking_at_the_last_leg() -> None:
+    # The expanding square has 13 legs at 8 s each. With charge to spare and the pad still
+    # not in view after the last leg, the search must start over from home: parking at the
+    # final corner (3, -3) x search_step puts the pad ~17 m away, outside the down camera's
+    # ~6.7 m reach from search height, so it can never be seen again before give-up.
+    m, v, _, _ = make_mission(
+        battery_fn=lambda t, v: 0.98,
+        pad_in_view=False,
+        route=_SingleWaypointRoute(5.0, 0.0),
+        cfg=MissionConfig(height=6.5, search_height=12.0),
+    )
+    track = []
+    for _ in range(4000):
+        m.tick()
+        if m.searching_from is not None:
+            track.append((v.t - m.searching_from, float(np.hypot(v.x, v.y))))
+    assert m.state == "LAND"
+    late = [d for dt, d in track if 150.0 <= dt <= 220.0]
+    assert late and min(late) < 8.0, f"search never came back near home; closest late pass {min(late):.1f} m"
+
+
 def test_missed_pad_retakeoff_and_land_again() -> None:
     # First touchdown misses the dock contacts; mission re-takes off to 1.5 m and lands again.
     m, v, _, _ = make_mission(
