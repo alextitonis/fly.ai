@@ -31,6 +31,9 @@ def _floats(x: Any) -> tuple:
     rows = [list(r) for r in x]
     if not rows or any(len(r) != len(rows[0]) for r in rows):
         raise ValueError("x must be a non-empty list of equal-length rows")
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) == float("inf")
+           for r in rows for v in r):
+        raise ValueError("x values must be finite numbers")
     a = array("f", (float(v) for r in rows for v in r))
     if struct.pack("=I", 1) != struct.pack("<I", 1):
         a.byteswap()
@@ -51,7 +54,7 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
             labels = [int(v) for v in y]
         else:
             yb, yr, yc = _floats(y.reshape(len(y), -1).astype("float64"))
-    elif all(isinstance(v, int) for v in y):
+    elif all(isinstance(v, int) and not isinstance(v, bool) for v in y):
         labels = [int(v) for v in y]
     else:
         yy = [v if isinstance(v, (list, tuple)) else [v] for v in y]
@@ -59,6 +62,8 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     if labels is not None:
         if len(labels) != rows:
             raise ValueError("one label per row")
+        if classes is not None and (isinstance(classes, bool) or not isinstance(classes, int) or classes < 1):
+            raise ValueError("classes must be a positive int")
         k = classes if classes is not None else max(labels) + 1
         if min(labels) < 0 or max(labels) >= k:
             raise ValueError(f"labels must be 0..{k - 1}")
