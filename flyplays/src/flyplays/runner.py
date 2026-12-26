@@ -37,6 +37,13 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
     The game's settings and any override apply to this play only: a reused fly gets its previous settings back
     afterwards, so one game's tuning (or a one-off override) doesn't leak into the next game it plays (from #487).
     """
+    if isinstance(seed, bool) or not isinstance(seed, int) \
+            or not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not 0 <= seconds < float("inf") \
+            or (until is not None and (not isinstance(until, (int, float)) or isinstance(until, bool)
+                                       or until != until or abs(until) == float("inf"))) \
+            or (settings is not None and not isinstance(settings, dict)) \
+            or (clip is not None and not isinstance(clip, (str, Path))) or not isinstance(quiet, bool):
+        raise ValueError(f"malformed play arguments: seed={seed!r} seconds={seconds!r} until={until!r}")
     saved = dict(fly.p) if getattr(fly, "p", None) is not None else None
     try:
         return _play(game, fly, seed, seconds, clip, until, settings, quiet)
