@@ -45,12 +45,20 @@ __all__ = ["Sleeper", "RidgeHeads", "LightGBMLearner", "Memory", "dream", "r2", 
 
 # ---- metrics: higher is better ----------------------------------------------------------------
 
+def _paired(y: np.ndarray, p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    if y.shape != p.shape or y.size == 0 or not np.all(np.isfinite(y)) or not np.all(np.isfinite(p)):
+        raise ValueError("y and p must be finite, non-empty and the same shape")
+    return y, p
+
+
 def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
-    return -float(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2))
+    y, p = _paired(y, p)
+    return -float(np.mean((y - p) ** 2))
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
-    y, p = np.asarray(y, float), np.asarray(p, float)
+    y, p = _paired(y, p)
     v = float(np.var(y))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 
@@ -113,6 +121,9 @@ class Memory:
     context), plus a held-out share per context that is only ever used to check for forgetting."""
 
     def __init__(self, cap: int = 20_000, hold_out: float = 0.1, seed: int = 0):
+        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1 \
+                or not isinstance(hold_out, (int, float)) or isinstance(hold_out, bool) or not 0 <= hold_out <= 1:
+            raise ValueError(f"cap must be a positive int and hold_out in 0..1, not {cap!r}/{hold_out!r}")
         self.cap, self.hold_out = cap, hold_out
         self.rng = np.random.default_rng(seed)
         self.train: dict = {}      # context -> [X, y, seen]
