@@ -42,6 +42,13 @@ class TeamDirector(Director):
     FAST, SLOW = 8.0, 2.0
 
     def __init__(self, out: Path, width: int, height: int, msaa: int, n: int, down: tuple | None, footer: str):
+        for _name,_v in (("width",width),("height",height),("msaa",msaa),("n",n)):
+            if isinstance(_v,bool) or not isinstance(_v,(int,np.integer)) or _v < 1:
+                raise ValueError(f"{_name} must be a positive integer, not {_v!r}")
+        if down is not None and (not isinstance(down,(tuple,list)) or len(down) != 2 or any(isinstance(v,bool) or np.ndim(v) != 0 or not np.isfinite(v) for v in down) or down[0] >= down[1]):
+            raise ValueError(f"down must be None or a finite (start,end) pair with start < end, not {down!r}")
+        if not isinstance(footer,str):
+            raise ValueError(f"footer must be a string, not {footer!r}")
         super().__init__(out, width, height, msaa, after=0.0, footer=footer)
         self.n, self.down = n, down
         self.states = [None] * n
