@@ -172,6 +172,8 @@ def conditions() -> list[tuple[str, str]]:
 
 
 def on_at(pattern: str, step: int) -> bool:
+    if pattern not in PATTERNS or isinstance(step, bool) or not isinstance(step, (int, np.integer)) or step < 0:
+        raise ValueError(f"on_at needs a pattern in {sorted(PATTERNS)} and a non-negative step, not {pattern!r}, {step!r}")
     shape = PATTERNS[pattern]
     return shape is None or step % sum(shape) < shape[0]
 
@@ -223,6 +225,13 @@ def predict(X: np.ndarray, y: np.ndarray, folds: int = 4, lam: float = 100.0) ->
 
 def bits(y: np.ndarray, pred: np.ndarray) -> float:
     """Information between message and decoded message, from the held-out confusion table. Small samples bias it up, for real and scrambled alike."""
+    if isinstance(y, (str, bytes)) or y is None or isinstance(pred, (str, bytes)) or pred is None:
+        raise ValueError(f"bits needs matching message labels, not {y!r}, {pred!r}")
+    y, pred = np.asarray(y), np.asarray(pred)
+    if (y.ndim != 1 or pred.shape != y.shape or y.size < 1 or y.dtype == bool or pred.dtype == bool
+            or y.dtype.kind not in "iu" or pred.dtype.kind not in "iu" or np.any(y < 0)
+            or np.any(pred < 0) or np.any(pred > y.max())):
+        raise ValueError(f"bits needs matching non-negative labels with predictions in range, not {y!r}, {pred!r}")
     n = y.max() + 1
     c = np.zeros((n, n))
     np.add.at(c, (y, pred), 1)
@@ -303,6 +312,13 @@ def alert_play(brain, cells: np.ndarray, dn: np.ndarray, pattern: str | None, lo
 
 
 def rhythm(x: np.ndarray) -> np.ndarray:
+    if isinstance(x, (str, bytes)) or x is None:
+        raise ValueError(f"rhythm needs a finite (flies, steps) trace, not {x!r}")
+    x = np.asarray(x)
+    if (x.ndim != 2 or x.shape[0] < 1 or x.shape[1] < 2 or x.dtype == bool or x.dtype.kind not in "fiu"
+            or not np.all(np.isfinite(x.astype(float)))):
+        raise ValueError(f"rhythm needs a finite (flies, steps) trace, not shape {getattr(x, 'shape', None)}")
+    x = x.astype(float)
     return np.abs(np.fft.rfft(x - x.mean(1, keepdims=True), axis=1))[:, 1:]
 
 
@@ -319,6 +335,15 @@ def fold_score(A: np.ndarray, B: np.ndarray, y: np.ndarray, lam: float = 100.0) 
 
 
 def alert_score(pred: np.ndarray, y: np.ndarray, want: int) -> dict:
+    if isinstance(pred, (str, bytes)) or pred is None or isinstance(y, (str, bytes)) or y is None:
+        raise ValueError(f"alert_score needs doubled predictions and labels, not {pred!r}, {y!r}")
+    pred, y = np.asarray(pred), np.asarray(y)
+    if (pred.ndim != 1 or y.ndim != 1 or len(y) < 1 or len(pred) != 2 * len(y)
+            or pred.dtype == bool or y.dtype == bool or pred.dtype.kind not in "iu" or y.dtype.kind not in "iu"
+            or isinstance(want, bool) or not isinstance(want, (int, np.integer))
+            or want not in set(y.tolist()) or len(set(y.tolist())) < 2):
+        raise ValueError(f"alert_score needs doubled predictions, both label classes and want among them, "
+                         f"not {pred!r}, {y!r}, {want!r}")
     yy = np.r_[y, y]
     hit, wrong = float((pred[yy == want] == want).mean()), float((pred[yy != want] == want).mean())
     return {"hit": round(hit, 3), "false": round(wrong, 3), "balanced": round((hit + 1 - wrong) / 2, 3)}
