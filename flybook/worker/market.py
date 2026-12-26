@@ -184,8 +184,19 @@ def seed_coins() -> list[dict]:
     return [{"symbol": s, "name": n, "kind": k, "price": p, "regime": "calm"} for s, n, k, p, _, _ in COINS]
 
 
+def _finite_pos(v) -> bool:
+    return not isinstance(v, bool) and isinstance(v, (int, float)) and 0 < v < float("inf")
+
+
 def move_prices(coins: list[dict], rng: np.random.Generator) -> tuple[list[dict], list[dict]]:
     """One round of simulated price moves. Returns updated coins and notable events."""
+    if not isinstance(coins, (list, tuple)) or not all(callable(getattr(rng, a, None)) for a in ("random", "standard_normal", "uniform")):
+        raise ValueError(f"coins must be a list and rng a generator, not {coins!r}, {rng!r}")
+    for c in coins:
+        if not isinstance(c, dict) or not isinstance(c.get("symbol"), str) or not c["symbol"]:
+            raise ValueError(f"each coin needs a symbol, not {c!r}")
+        if c["symbol"] in KIND and (not _finite_pos(c.get("price")) or c.get("regime", "calm") not in REGIME_DRIFT):
+            raise ValueError(f"coin price/regime malformed: {c!r}")
     events, out = [], []
     for c in coins:
         spec = KIND.get(c["symbol"])
@@ -199,6 +210,8 @@ def move_prices(coins: list[dict], rng: np.random.Generator) -> tuple[list[dict]
         elif regime != "calm" and rng.random() < 0.35:
             regime = "calm"
         step = drift + REGIME_DRIFT[regime] + vol * rng.standard_normal()
+        if not -float("inf") < step < float("inf"):
+            raise ValueError(f"rng drew a non-finite price step: {step!r}")
         if kind == "meme" and rng.random() < 0.03:
             jump = float(rng.uniform(0.3, 1.0))
             step += math.log1p(jump)
@@ -212,6 +225,8 @@ def move_prices(coins: list[dict], rng: np.random.Generator) -> tuple[list[dict]
 
 
 def fee_of(symbol: str) -> float:
+    if not isinstance(symbol, str) or not symbol:
+        raise ValueError(f"symbol must be a non-empty string, not {symbol!r}")
     token = live_prices.BY_SYMBOL.get(symbol)
     return STABLE_FEE if token and token[3] == "stable" else FEE
 
@@ -254,6 +269,8 @@ def set_eth_usd(price: float | None) -> None:
 
 def new_portfolio(fly_id: str) -> dict:
     """A new wallet: 1 ETH's worth of paper USDG (at the latest real ETH price) in the (historically named) eth column."""
+    if not isinstance(fly_id, str) or not fly_id or not _finite_pos(_eth_usd[0]):
+        raise ValueError(f"fly_id and the cash start must be valid, not {fly_id!r}, {_eth_usd[0]!r}")
     cash = _eth_usd[0]
     return {"fly_id": fly_id, "eth": cash, "holdings": {}, "start_eth": cash, "value_eth": cash, "trades": 0}
 
@@ -352,6 +369,17 @@ def field_of_view(portfolio: dict, mind: dict, symbols: list[str], k: int, rng: 
     """k tokens drawn without replacement, weighted by the fly's tube to each (1 when tubes are off), plus its holdings
     and any `always` tokens that are priced (the desk's majors, 2026-09-26: one in 300, a 6-token draw almost never
     showed a fly ETH, SOL or BNB). Only what it SEES changes; whether it buys is still the brain's."""
+    if (not isinstance(portfolio, dict) or not isinstance(portfolio.get("holdings"), dict)
+            or not isinstance(mind, dict) or not isinstance(symbols, (list, tuple))
+            or any(not isinstance(s, str) or not s for s in symbols) or len(set(symbols)) != len(symbols)
+            or isinstance(k, bool) or not isinstance(k, int) or k < 0 or not isinstance(tubes_on, bool)
+            or not callable(getattr(rng, "choices", None))
+            or (always is not None and (not isinstance(always, (set, list, tuple))
+                                        or any(not isinstance(s, str) for s in always)))
+            or any(not isinstance(h, dict) or isinstance(h.get("qty"), bool)
+                   or not isinstance(h.get("qty"), (int, float)) or not 0 <= h["qty"] < float("inf")
+                   for h in portfolio["holdings"].values())):
+        raise ValueError("portfolio, mind, symbols, k, rng, tubes_on or always malformed")
     always = set(always or ()) & set(symbols)
     held = {s for s, h in portfolio["holdings"].items() if h["qty"] > 0}
     pool = [s for s in symbols if s not in held and s not in always]
