@@ -30,6 +30,14 @@ def git_sha() -> str:
 
 
 def collect(eps: Episodes, trials: int, seed0: int, tag: str) -> tuple[np.ndarray, np.ndarray]:
+    words = getattr(eps, "words", None)
+    batch = getattr(getattr(eps, "brain", None), "batch", None)
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials <= 0 \
+            or isinstance(seed0, bool) or not isinstance(seed0, int) or seed0 < 0 \
+            or not isinstance(tag, str) or not tag or not isinstance(words, (list, tuple)) or not words \
+            or any(not isinstance(w, str) or not w for w in words) or len(set(words)) != len(words) \
+            or isinstance(batch, bool) or not isinstance(batch, int) or batch < len(words) or batch % len(words):
+        raise ValueError(f"malformed collect input: trials={trials!r}, seed0={seed0!r}, tag={tag!r}, words={words!r}, batch={batch!r}")
     W, per = eps.words, eps.brain.batch // len(eps.words)
     X, y, t0 = [], [], time.perf_counter()
     rounds = -(-trials // per)
