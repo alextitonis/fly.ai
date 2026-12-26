@@ -122,6 +122,9 @@ class Fly:
 
     def reset(self, seed: int | None = None, settle: float = 0.5) -> None:
         """Fresh voltages, then `settle` seconds with nothing to see so the network is calm at the start."""
+        if (seed is not None and (isinstance(seed,bool) or not isinstance(seed,int) or seed < 0)
+                or isinstance(settle,bool) or not isinstance(settle,(int,float)) or not 0 <= settle < float("inf")):
+            raise ValueError(f"reset needs a non-negative int seed (or None) and a finite non-negative settle, not {seed!r}, {settle!r}")
         self.brain.reset(seed)
         for _ in range(int(round(settle / self.dt))):
             self.brain.step()
@@ -132,6 +135,9 @@ class Fly:
         self.last = Decision()
 
     def configure(self, **settings) -> None:
+        if any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf")) or v < 0
+               or (k in ("spread","rate_tau") and v == 0) for k,v in settings.items() if k in DEFAULT):
+            raise ValueError(f"configure values must be finite and non-negative (spread/rate_tau positive), not {settings!r}")
         unknown = set(settings) - set(DEFAULT)
         if unknown:
             raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
