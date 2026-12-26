@@ -37,6 +37,11 @@ TRUST = {"stranger": launches.STRANGER, "friend": launches.TRUST["friends"], "tw
 
 
 def amount(sense: str, strength: float) -> float:
+    if sense not in market.RANGE_V2:
+        raise ValueError(f"unknown sense {sense!r}")
+    if isinstance(strength, bool) or not isinstance(strength, (int, float)) \
+            or strength != strength or abs(strength) == float("inf") or not 0 <= strength <= 1:
+        raise ValueError("strength must be a finite number in 0..1")
     lo, hi = market.RANGE_V2[sense]
     return lo + (hi - lo) * strength
 
