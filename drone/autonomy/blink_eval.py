@@ -217,10 +217,14 @@ def frames(path: Path, w: int, h: int, fps: float, seconds: float | None):
 
 
 def layout(shift: int) -> list[tuple[float, float, int]]:
+    if isinstance(shift,bool) or not isinstance(shift,(int,np.integer)):
+        raise ValueError(f"layout shift must be an integer, not {shift!r}")
     return [(POSITIONS[(i + shift) % len(POSITIONS)], int(SIZES[i]),) for i in range(len(SIZES))]
 
 
 def hit(locks, u: float, v: float) -> bool:
+    if isinstance(u,bool) or isinstance(v,bool) or np.ndim(u) != 0 or np.ndim(v) != 0 or not np.isfinite(u) or not np.isfinite(v) or any(not np.isfinite(getattr(lk,"u",np.nan)) or not np.isfinite(getattr(lk,"v",np.nan)) for lk in locks):
+        raise ValueError(f"hit needs finite coordinates and locks with finite u/v, not {u!r}, {v!r}")
     return any((lk.u - u) ** 2 + (lk.v - v) ** 2 <= MATCH_PX ** 2 for lk in locks)
 
 
