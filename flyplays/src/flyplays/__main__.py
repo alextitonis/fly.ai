@@ -18,28 +18,56 @@ import sys
 
 
 def seeds(text: str) -> list[int]:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"seeds needs a seed or range like '1-10', not {text!r}")
     out = []
-    for part in str(text).split(","):
-        a, _, b = part.partition("-")
-        out += list(range(int(a), int(b or a) + 1))
+    for part in text.split(","):
+        a, dash, b = part.strip().partition("-")
+        try:
+            lo = int(a)
+            hi = int(b) if dash else lo
+        except ValueError:
+            raise ValueError(f"seeds needs a seed or range like '1-10', not {text!r}") from None
+        if lo < 0 or hi < lo:
+            raise ValueError(f"seeds needs non-negative ranges in order, not {text!r}")
+        out += list(range(lo, hi + 1))
+    if not out or len(set(out)) != len(out):
+        raise ValueError(f"seeds needs distinct seeds, not {text!r}")
     return out
 
 
 def pairs(items, cast=float) -> dict:
+    if items is not None and (isinstance(items, (str, bytes)) or not isinstance(items, (list, tuple))
+            or not all(isinstance(kv, str) for kv in items)):
+        raise ValueError(f"pairs needs a list of key=value strings, not {items!r}")
     out = {}
     for kv in items or []:
         for one in kv.split(","):
-            k, _, v = one.partition("=")
-            out[k.strip()] = cast(v) if cast else v
+            k, eq, v = one.partition("=")
+            k, v = k.strip(), v.strip()
+            if not eq or not k or not v or k in out:
+                raise ValueError(f"pairs needs distinct key=value pairs, not {one!r}")
+            try:
+                val = cast(v) if cast else v
+            except (ValueError, TypeError):
+                raise ValueError(f"pairs cannot read {one!r}") from None
+            if isinstance(val, float) and val != val or isinstance(val, float) and abs(val) == float("inf"):
+                raise ValueError(f"pairs needs finite values, not {one!r}")
+            out[k] = val
     return out
 
 
 def value(v: str):
+    if not isinstance(v, str) or not v.strip():
+        raise ValueError(f"value needs a non-empty string, not {v!r}")
     for f in (int, float):
         try:
-            return f(v)
+            out = f(v)
         except ValueError:
-            pass
+            continue
+        if isinstance(out, float) and (out != out or abs(out) == float("inf")):
+            raise ValueError(f"value needs a finite number, not {v!r}")
+        return out
     return {"true": True, "false": False}.get(v.lower(), v)
 
 
