@@ -66,7 +66,9 @@ def _unhex(h: str) -> bytes:
 # ---- ABI words ----
 
 def _uint(v, bits: int = 256) -> bytes:
-    n = int(v)
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ValueError(f"not an integer for uint{bits}: {v!r}")
+    n = v
     if n < 0 or n >= 1 << bits:
         raise ValueError(f"out of range for uint{bits}: {v}")
     return n.to_bytes(32, "big")
