@@ -48,6 +48,9 @@ def run(brain, target, strength, readout, seed):
 
 
 def main():
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and (not sys.argv[1].isdigit()
+            or not 1 <= int(sys.argv[1]) <= 4)):
+        raise ValueError(f"usage: inject.py [1..4], not {sys.argv[1:]!r}")
     brain = FlyBrain()
     side = side_array(brain)
     ct = brain.cell_type
