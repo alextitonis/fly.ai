@@ -41,15 +41,26 @@ class Events:
 
     def on(self, name: str, hook: Callable) -> Callable:
         """Call hook(event) on this event; "*" means all of them. Returns the hook, so off() can take it back."""
+        if not isinstance(name,str) or not name or not callable(hook):
+            raise ValueError(f"on needs a non-empty str name and a callable hook, not {name!r}, {hook!r}")
         self.hooks[name].append(hook)
         return hook
 
     def off(self, name: str, hook: Callable) -> None:
+        if not isinstance(name,str) or not name or not callable(hook) or hook not in self.hooks.get(name,[]):
+            raise ValueError(f"off needs a registered hook for a non-empty str name, not {name!r}, {hook!r}")
         if hook in self.hooks[name]:
             self.hooks[name].remove(hook)
 
     def emit(self, name: str, t: float = 0.0, key=None, **data) -> bool:
         """Send an event. With a key, repeats inside the cooldown are dropped (a colour is seen on every look). True if sent."""
+        if (not isinstance(name,str) or not name or isinstance(t,bool) or not isinstance(t,(int,float))
+                or not 0 <= t < float("inf")):
+            raise ValueError(f"emit needs a non-empty str name and a finite non-negative t, not {name!r}, {t!r}")
+        try:
+            hash(key)
+        except TypeError:
+            raise ValueError(f"emit key must be hashable, not {key!r}") from None
         if key is not None:
             if t - self.last.get((name, key), -1e9) < self.cooldown:
                 return False
