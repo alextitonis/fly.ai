@@ -43,6 +43,14 @@ def _closest_to_median(sized: list[tuple[str, int]], n_seats: int) -> list[str]:
 
 
 def pick_seat_types(brain, n_seats: int) -> list[str]:
+    if isinstance(n_seats, bool) or not isinstance(n_seats, (int, np.integer)) or n_seats < 1:
+        raise ValueError(f"pick_seat_types needs a positive integer n_seats, not {n_seats!r}")
+    _ct = getattr(brain, "cell_type", None)
+    if not isinstance(_ct, np.ndarray) or _ct.ndim != 1 or _ct.size < 1:
+        raise ValueError(f"pick_seat_types needs a brain with a 1-D cell_type array, not {brain!r}")
+    _sup = getattr(brain, "superclass", None)
+    if _sup is not None and (not isinstance(_sup, np.ndarray) or _sup.shape != _ct.shape):
+        raise ValueError(f"pick_seat_types needs superclass shaped like cell_type, not {_sup!r}")
     sized = _sized_types(brain, lambda t: t.startswith("ORN_"))
     if len(sized) < n_seats and brain.superclass is not None:
         sup = brain.superclass.astype(str)
