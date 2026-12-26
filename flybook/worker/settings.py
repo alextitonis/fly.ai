@@ -92,7 +92,20 @@ def _number(x) -> float | None:
 def clean(raw, strict: bool = False) -> dict:
     """Normalise settings to {senses, temperament, dials}, keeping only non-default values.
     strict: raise ValueError on anything invalid (API); otherwise clamp or drop it (tick)."""
+    if not isinstance(strict, bool):
+        raise ValueError(f"strict must be a bool, not {strict!r}")
+    if strict and not isinstance(raw, dict):
+        raise ValueError(f"settings must be an object, not {raw!r}")
     raw = raw if isinstance(raw, dict) else {}
+    if strict:
+        known = {"senses": {s["key"] for s in SENSES}, "temperament": {t["key"] for t in TEMPERAMENT},
+                 "dials": {d["key"] for d in DIALS}}
+        unknown = set(raw) - set(known)
+        for group, keys in known.items():
+            if isinstance(raw.get(group), dict):
+                unknown |= {f"{group}.{k}" for k in raw[group] if k not in keys}
+        if unknown:
+            raise ValueError(f"unknown settings: {sorted(map(str, unknown))}")
     out: dict = {"senses": {}, "temperament": {}, "dials": {}}
 
     def fail(message: str) -> None:
@@ -124,7 +137,7 @@ def clean(raw, strict: bool = False) -> dict:
         given = {}
     for dial in DIALS:
         level = given.get(dial["key"], "normal")
-        if level not in DIAL_LEVELS:
+        if not isinstance(level, str) or level not in DIAL_LEVELS:
             fail(f"{dial['label']} must be one of {', '.join(DIAL_LEVELS)}")
             continue
         if level != "normal":
