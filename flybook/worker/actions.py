@@ -52,6 +52,24 @@ def profile_key(settings: dict | None) -> str:
     return json.dumps(clean(settings or {}), sort_keys=True)
 
 
+def _check_rows(X, width: int) -> np.ndarray:
+    try:
+        A = np.asarray(X)
+    except Exception:
+        raise ValueError(f"rows malformed: {X!r}") from None
+    if A.dtype == bool or A.dtype.kind not in "fiu" or A.ndim != 2 or A.shape[0] == 0 or A.shape[1] != width \
+            or not np.isfinite(A).all() or bool((A < 0).any()):
+        raise ValueError(f"rows must be finite non-negative numbers, shape (n, {width}), not {X!r}")
+    return A.astype(float)
+
+
+def _profile_obj(k):
+    try:
+        return json.loads(k)
+    except Exception:
+        return None
+
+
 class ActionReader:
     def __init__(self, eps: Episodes):
         self.eps = eps
@@ -86,6 +104,7 @@ class ActionReader:
         return self.fit_values(np.vstack(rows))
 
     def fit_values(self, X: np.ndarray) -> dict:
+        X = _check_rows(X, len(ACTIONS))
         """Resting statistics from rows of values() (readout.py passes flies in a patch that had nothing happen)."""
         self.mean, self.sd = X.mean(0), np.maximum(X.std(0), SD_FLOOR)
         self.rest = {a["key"]: {"mean": round(float(m), 2), "sd": round(float(s), 2)} for a, m, s in zip(ACTIONS, self.mean, self.sd)}
@@ -103,6 +122,11 @@ class ActionReader:
         return [k for k in dict.fromkeys(profile_key(s) for s in settings) if k not in self.own]
 
     def fit_profiles(self, keys: list[str], seed: int, samples: int = PROFILE_SAMPLES) -> None:
+        if (not isinstance(keys, (list, tuple)) or len(set(keys)) != len(keys)
+                or any(not isinstance(k, str) or not isinstance(_profile_obj(k), dict) for k in keys)
+                or isinstance(seed, bool) or not isinstance(seed, int) or seed < 0
+                or isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0):
+            raise ValueError(f"keys, seed or samples malformed: {keys!r}, {seed!r}, {samples!r}")
         """Measure `samples` resting flies (alone, nothing happening) for each profile key. Profiles share
         batch columns, so the cost is about samples * len(keys) / batch episodes."""
         B = self.eps.max_batch
@@ -120,6 +144,15 @@ class ActionReader:
 
     def export_profiles(self) -> dict:
         """Every measured profile as JSON, so a restarted worker can reuse it (tick.py saves it in the tick row)."""
+        if not isinstance(self.own, dict):
+            raise ValueError(f"profiles must be a dict, not {self.own!r}")
+        for k, pair in self.own.items():
+            if not isinstance(k, str) or not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise ValueError(f"profile {k!r} malformed: {pair!r}")
+            _check_rows(np.asarray(pair[0], dtype=float).reshape(1, -1) if np.asarray(pair[0]).ndim == 1 else pair[0], len(ACTIONS) + 2)
+            sd = _check_rows(np.asarray(pair[1], dtype=float).reshape(1, -1) if np.asarray(pair[1]).ndim == 1 else pair[1], len(ACTIONS) + 2)
+            if bool((sd <= 0).any()):
+                raise ValueError(f"profile {k!r} sd must be positive")
         return {k: {"mean": np.round(m, 3).tolist(), "sd": np.round(s, 3).tolist()} for k, (m, s) in self.own.items()}
 
     def import_profiles(self, saved: dict) -> int:
