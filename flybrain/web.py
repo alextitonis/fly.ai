@@ -58,6 +58,9 @@ def _varints(values: np.ndarray) -> bytes:
 
 
 def export_web(out: Path | str, data: Path | str | None = None, sensory_input: bool = False) -> dict:
+    if (isinstance(VERSION, bool) or not isinstance(VERSION, int) or VERSION <= 0
+            or isinstance(PART_BYTES, bool) or not isinstance(PART_BYTES, int) or PART_BYTES <= 0):
+        raise ValueError(f"export_web needs positive int VERSION and PART_BYTES, not {VERSION!r}, {PART_BYTES!r}")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
