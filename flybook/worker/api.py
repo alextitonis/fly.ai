@@ -113,7 +113,10 @@ def wallet_of(user: dict) -> str | None:
 
 def email_of(user: dict) -> str | None:
     """A confirmed email (a magic-link sign-in confirms it)."""
-    return user.get("email") if user.get("email") and user.get("email_confirmed_at") else None
+    if not isinstance(user, dict):
+        return None
+    email = user.get("email")
+    return email if isinstance(email, str) and email and user.get("email_confirmed_at") else None
 
 
 def authed(handler: BaseHTTPRequestHandler) -> tuple[dict, str | None]:
