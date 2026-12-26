@@ -41,6 +41,10 @@ class Beacon(ABC):
 def fix_from(s: Sighting, x_heading: float, z: float, home: np.ndarray, mast: float, bearing_sd: float, depression_sd: float,
              heading_sd: float) -> tuple[np.ndarray, np.ndarray] | None:
     """Position (home frame) and its 2 x 2 covariance from one sighting, or None if the geometry is useless."""
+    home = np.asarray(home, float)
+    if home.shape != (2,) or not np.all(np.isfinite([s.bearing, s.depression, x_heading, z, mast,
+            bearing_sd, depression_sd, heading_sd, *home])) or min(bearing_sd, depression_sd, heading_sd) < 0:
+        return None
     dz = z - mast
     if dz < 1.0 or s.depression < np.radians(2):
         return None
