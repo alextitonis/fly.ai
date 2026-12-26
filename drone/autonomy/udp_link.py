@@ -42,6 +42,17 @@ _EMSGSIZE = getattr(errno, "EMSGSIZE", -1)
 
 def pick_free_udp_port(host: str = "127.0.0.1") -> int:
     """Ask the OS for an unused UDP port (best-effort for local multi-process runs and tests)."""
+    if not isinstance(host, str) or not host.strip() or host.strip() != host:
+        raise ValueError(f"pick_free_udp_port needs an IPv4 host or 'localhost', not {host!r}")
+    if host == "localhost":
+        host = "127.0.0.1"
+    elif True:
+        try:
+            addr = ipaddress.ip_address(host)
+        except ValueError:
+            raise ValueError(f"pick_free_udp_port needs an IPv4 host or 'localhost', not {host!r}") from None
+        if addr.version != 4:
+            raise ValueError(f"pick_free_udp_port needs an IPv4 host or 'localhost', not {host!r}")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.bind((host, 0))
         return int(s.getsockname()[1])
