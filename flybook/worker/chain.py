@@ -88,6 +88,8 @@ def is_holder(balance_wei: int) -> bool:
 
 
 def tokens(balance_wei: int) -> float:
+    if isinstance(balance_wei, bool) or not isinstance(balance_wei, int) or balance_wei < 0:
+        return 0.0
     return balance_wei / 10**DECIMALS
 
 
