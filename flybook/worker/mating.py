@@ -52,15 +52,21 @@ def eligible(flies: list[dict], now: dt.datetime) -> list[dict]:
 
 def brain_pairs(readers: list[str], pool: dict[str, dict]) -> list[tuple[dict, dict]]:
     """Each fly that read 'mate' pairs with the nearest eligible fly of another owner within REACH in its patch."""
+    def coord(f, k):
+        v = f.get(k)
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
     used: set[str] = set()
     pairs = []
     for rid in readers:
         a = pool.get(rid)
-        if not a or rid in used or a.get("x") is None:
+        if not isinstance(a, dict) or rid in used or not a.get("owner") \
+                or a.get("patch_id") is None or not coord(a, "x") or not coord(a, "y"):
             continue
         best, best_d = None, REACH
         for b in pool.values():
-            if b["id"] in used or b["id"] == rid or b["owner"] == a["owner"] or b["patch_id"] != a["patch_id"] or b.get("x") is None:
+            if not isinstance(b, dict) or b.get("id") in used or b.get("id") == rid \
+                    or not b.get("owner") or b["owner"] == a["owner"] or b.get("patch_id") != a["patch_id"] \
+                    or not coord(b, "x") or not coord(b, "y"):
                 continue
             d = float(np.hypot(b["x"] - a["x"], b["y"] - a["y"]))
             if d <= best_d:
