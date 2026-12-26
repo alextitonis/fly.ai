@@ -70,6 +70,17 @@ def said_words(translator, words: list[str], thresholds: dict, X: np.ndarray) ->
 
 
 def checks(m: dict, truth: np.ndarray, hit: np.ndarray, said: np.ndarray) -> dict:
+    truth, hit, said = np.asarray(truth), np.asarray(hit), np.asarray(said)
+    if not isinstance(m, dict) or truth.ndim != 1 or hit.shape != truth.shape or said.shape != truth.shape \
+            or not isinstance(m.get("precision"), dict) or not isinstance(m.get("postable"), (list, tuple)) \
+            or not isinstance(m.get("direct_right"), (int, float)) or isinstance(m.get("direct_right"), bool) \
+            or not 0 <= m["direct_right"] <= 1:
+        raise ValueError("malformed wordfit metrics or truth/hit/said shapes")
+    for w, pair in m["precision"].items():
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2 \
+                or not isinstance(pair[0], (int, float)) or isinstance(pair[0], bool) or not 0 <= pair[0] <= 1 \
+                or isinstance(pair[1], bool) or not isinstance(pair[1], int) or pair[1] < 0:
+            raise ValueError(f"malformed precision for {w!r}: {pair!r}")
     precision = m["precision"]
     wind_p, wind_n = precision.get("wind", [0.0, 0])
     quiet, threat = truth == "nothing", hit == "threat"
