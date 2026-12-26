@@ -173,9 +173,17 @@ def texts(post: dict, neighbour: str | None) -> tuple[str, str]:
 
 
 def prompt(post: dict, fly: dict, style: str, idea: str | None) -> str:
-    word, kind, truth = post["word"], post["kind"], post["truth"]
-    actions = sorted(post.get("actions") or [], key=lambda a: -a.get("z", 0))
-    reaction = REACTION.get(actions[0]["key"], "staring with a puzzled look") if actions else "staring with a puzzled look"
+    post = post if isinstance(post, dict) else {}
+    fly = fly if isinstance(fly, dict) else {}
+    style = style if isinstance(style, str) and style in STYLES else "classic"
+    idea = idea.strip() if isinstance(idea, str) and idea.strip() else None
+    word, kind, truth = post.get("word"), post.get("kind"), post.get("truth")
+    raw = post.get("actions") if isinstance(post.get("actions"), list) else []
+    def z_of(a):
+        z = a.get("z") if isinstance(a, dict) else None
+        return z if isinstance(z, (int, float)) and not isinstance(z, bool) and z == z else 0
+    actions = sorted((a for a in raw if isinstance(a, dict)), key=lambda a: -z_of(a))
+    reaction = REACTION.get(actions[0].get("key"), "staring with a puzzled look") if actions else "staring with a puzzled look"
     if word in SCENE and kind == "hallucination":
         scene = f"it is convinced it sees {SCENE[word]}, but nothing is really there, so show that as a faint dreamy thought bubble"
     elif word in SCENE and kind == "misread":
