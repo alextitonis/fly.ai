@@ -128,12 +128,20 @@ def pool_price(coin: dict) -> float:
     return max(1e-18, coin["pool_eth"] / max(coin["pool_tokens"], 1e-9))
 
 
+def _check_pool(coin: dict) -> None:
+    for key in ("pool_eth", "pool_tokens"):
+        v = coin.get(key) if isinstance(coin, dict) else None
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            raise ValueError(f"pool {key} must be a finite positive number")
+
+
 def live(coin: dict) -> bool:
     return coin.get("kind") == "fly" and coin.get("status", "live") == "live"
 
 
 def buy(coin: dict, eth_in: float) -> float:
     """Spend eth_in on the pool; returns tokens out and moves the price."""
+    _check_pool(coin)
     k = coin["pool_eth"] * coin["pool_tokens"]
     coin["pool_eth"] += eth_in * (1 - FEE)
     out = coin["pool_tokens"] - k / coin["pool_eth"]
@@ -144,6 +152,7 @@ def buy(coin: dict, eth_in: float) -> float:
 
 def sell(coin: dict, tokens_in: float) -> float:
     """Sell tokens into the pool; returns ETH out (after the fee) and moves the price."""
+    _check_pool(coin)
     k = coin["pool_eth"] * coin["pool_tokens"]
     coin["pool_tokens"] += tokens_in
     new_eth = k / coin["pool_tokens"]
