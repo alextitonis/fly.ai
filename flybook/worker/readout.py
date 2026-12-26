@@ -90,7 +90,23 @@ def clean_set(eps: Episodes, runs: int, seed0: int):
 
 
 def evaluate(translator, words, postable, thresholds, reader, X, wing, truth, hit) -> dict:
-    probs = translator.predict(features(X))
+    if (isinstance(words, (str, bytes)) or not isinstance(words, (list, tuple)) or not words
+            or not all(isinstance(w, str) and w for w in words) or len(set(words)) != len(words)):
+        raise ValueError(f"words must be distinct non-empty strings, not {words!r}")
+    if (isinstance(postable, (str, bytes)) or not isinstance(postable, (list, tuple, set))
+            or not all(isinstance(w, str) and w in words for w in postable)):
+        raise ValueError(f"postable must name known words, not {postable!r}")
+    if not isinstance(thresholds, dict) or not set(postable) <= set(thresholds) or any(
+            isinstance(t, bool) or not isinstance(t, (int, float, np.floating)) or not 0.0 <= float(t) <= 1.0
+            for t in thresholds.values()):
+        raise ValueError(f"every postable word needs a probability threshold, not {thresholds!r}")
+    _x, _wing, _truth, _hit = np.asarray(X), np.asarray(wing), np.asarray(truth), np.asarray(hit)
+    if (_x.ndim != 2 or _x.shape[0] == 0 or _wing.ndim != 1 or _truth.ndim != 1 or _hit.ndim != 1
+            or not len(_wing) == len(_truth) == len(_hit) == _x.shape[0]):
+        raise ValueError(f"X/wing/truth/hit lengths disagree: {_x.shape}, {_wing.shape}, {_truth.shape}, {_hit.shape}")
+    probs = np.asarray(translator.predict(features(X)), dtype=float)
+    if probs.shape != (_x.shape[0], len(words)) or not np.all(np.isfinite(probs)) or np.any((probs < 0) | (probs > 1)):
+        raise ValueError(f"translator scores must be finite probabilities shaped {(_x.shape[0], len(words))}, not {probs.shape}")
     top, score = probs.argmax(1), probs.max(1)
     said = np.array([words[k] if words[k] in postable and score[i] >= thresholds.get(words[k], -np.inf) else ""
                      for i, k in enumerate(top)])
