@@ -95,7 +95,8 @@ _gecko_quiet_until = 0.0
 
 
 def _ttl(symbol: str) -> float:
-    return STABLE_TTL if BY_SYMBOL[symbol][3] == "stable" else GECKO_TTL
+    spec = BY_SYMBOL.get(symbol) if isinstance(symbol, str) else None
+    return STABLE_TTL if spec and spec[3] == "stable" else GECKO_TTL
 
 
 def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]:
