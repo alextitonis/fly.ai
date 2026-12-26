@@ -65,7 +65,7 @@ def fresh_learned() -> dict:
 
 def born(fly_id: str, rng: random.Random, style: str | None = None) -> dict:
     return {"fly_id": fly_id, "traits": {t: _draw(rng, t) for t in TRAITS}, "learned": fresh_learned(), "memory": [],
-            "tubes": {}, "inherit": style or rng.choice(STYLES),
+            "tubes": {}, "inherit": style if style in STYLES else rng.choice(STYLES),
             "stats": {"rounds": 0, "rewards": 0.0, "good_trades": 0, "bad_trades": 0, "vetoes": 0, "dopamine": 0.0},
             "parents": [], "learning": {"dopamine": True, "memory": True, "tubes": True},
             "launch": {"urge": 0.0, "coins": [], "rounds": 0, "last_round": None}}   # launches.py; a child starts its own
