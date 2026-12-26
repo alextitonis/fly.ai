@@ -76,10 +76,14 @@ class Decoder:
 
     def count(self, *groups: str, window: int = STEER_WINDOW) -> np.ndarray:
         """Spikes of these groups over the last `window` steps, one number per fly."""
+        if not groups or any(g not in self.col for g in groups) or isinstance(window,bool) or not isinstance(window,(int,np.integer)) or window < 1:
+            raise ValueError(f"count needs known groups and a positive integer window, not {groups!r}, {window!r}")
         recent = np.sum(list(self.history)[-window:], axis=0)
         return recent[:, [self.col[g] for g in groups]].sum(axis=1)
 
     def command(self, facing: int, now: float) -> dict:
+        if isinstance(facing,bool) or facing not in (-1,1) or isinstance(now,bool) or np.ndim(now) != 0 or not np.isfinite(now) or now < 0:
+            raise ValueError(f"command needs facing -1/1 and a finite non-negative time, not {facing!r}, {now!r}")
         c = self.count
         cmd = {"t": "input", "moveX": 0, "motion": "N"}
         turn = c("steer_R") - c("steer_L")
