@@ -47,6 +47,10 @@ def stimulate_and_read(brain, trace, encoder, seat, compat_value, steps=STEPS_PE
     """Stimulate `seat`'s population at a strength scaled by its true
     compatibility, run the brain forward, and return the settled mean
     descending-neuron trace -- the live reading, nothing predicted."""
+    if isinstance(compat_value, bool) or not isinstance(compat_value, (int, float)) \
+            or not env.COMPAT_MIN <= compat_value <= env.COMPAT_MAX \
+            or isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"compat must be {env.COMPAT_MIN}..{env.COMPAT_MAX} and steps a positive int, not {compat_value!r}/{steps!r}")
     strength = STRENGTH_MIN + (STRENGTH_MAX - STRENGTH_MIN) * compat_value / env.COMPAT_MAX
     inject = (encoder.stimulate(seat, strength),)
 
