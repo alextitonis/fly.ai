@@ -48,6 +48,14 @@ def ci(diffs: np.ndarray, rng: np.random.Generator, n: int = 10_000) -> tuple[fl
 
 
 def graded(log: list[dict], signal: str, action: str, flip: bool = False) -> dict:
+    if not isinstance(log, (list, tuple)) or not isinstance(signal, str) or not signal \
+            or not isinstance(action, str) or not action or not isinstance(flip, bool) or any(
+            not isinstance(r, dict) or signal not in r or "did" not in r
+            or not isinstance(r["did"], (list, tuple)) or any(not isinstance(x, str) for x in r["did"])
+            or (r[signal] is not None and (not isinstance(r[signal], (int, float))
+                or isinstance(r[signal], bool) or r[signal] != r[signal] or abs(r[signal]) == float("inf")))
+            for r in log):
+        raise ValueError(f"malformed graded log/signal/action/flip: {signal!r}, {action!r}, {flip!r}")
     rows = [(-(r[signal]) if flip else r[signal], action in r["did"]) for r in log if r[signal] is not None]
     if len(rows) < 30:
         return {"n": len(rows), "rates": None, "ok": False}
