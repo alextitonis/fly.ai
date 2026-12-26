@@ -99,6 +99,9 @@ def windows(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def auc(score: np.ndarray, y: np.ndarray) -> float:
+    score, y = np.asarray(score, float), np.asarray(y, bool)
+    if score.ndim != 1 or score.shape != y.shape or not np.all(np.isfinite(score)) or y.all() or not y.any():
+        raise ValueError("auc needs finite 1-D scores aligned with labels of both classes")
     pos, neg = score[y], score[~y]
     return float(((pos[:, None] > neg[None]).sum() + 0.5 * (pos[:, None] == neg[None]).sum()) / (len(pos) * len(neg)))
 
@@ -132,6 +135,8 @@ def fit_score(train: np.ndarray, y: np.ndarray, test: np.ndarray) -> np.ndarray:
 
 def boot(scores: list[np.ndarray], y: np.ndarray, shoots: np.ndarray, reps: int = 5000) -> tuple[float, float]:
     """95% interval over shoots of the area under the curve, or of the first minus the second when given two scores."""
+    if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
+        raise ValueError(f"reps must be a positive int, not {reps!r}")
     rng = np.random.default_rng(0)
     names = np.unique(shoots)
     members = {s: np.flatnonzero(shoots == s) for s in names}
