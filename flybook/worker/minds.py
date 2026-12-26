@@ -224,7 +224,7 @@ def learn(mind: dict, prices: dict[str, float], coin_flux: dict[str, float], lea
 
 def child(child_id: str, a: dict | None, b: dict | None, rng: random.Random) -> dict:
     """A child's mind from its parents' (either may be None: it never traded)."""
-    parents = [m for m in (a, b) if m]
+    parents = [m for m in (a, b) if isinstance(m, dict) and m]
     if not parents:
         return born(child_id, rng)
     style = rng.choice([m.get("inherit", "partial") for m in parents])
@@ -232,28 +232,35 @@ def child(child_id: str, a: dict | None, b: dict | None, rng: random.Random) -> 
         style = rng.choice(STYLES)
     out = born(child_id, rng, style)
     for t in TRAITS:
-        value = rng.choice(parents)["traits"].get(t, out["traits"][t])
+        _traits = rng.choice(parents).get("traits")
+        value = _traits.get(t, out["traits"][t]) if isinstance(_traits, dict) else out["traits"][t]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            value = out["traits"][t]
         if rng.random() < MUTATION:
             lo, hi, whole = TRAITS[t]
             value = value + rng.gauss(0, (hi - lo) * 0.15)
             value = int(round(clip(value, lo, hi))) if whole else round(clip(value, lo, hi), 4)
         out["traits"][t] = value
-    out["parents"] = [m["fly_id"] for m in parents]
+    out["parents"] = [m.get("fly_id") for m in parents]
     if style == "traits":
         return out
 
     def avg(get, keys, pull):
-        return {k: round(sum(get(m).get(k, 1.0) for m in parents) / len(parents) * (1 - pull) + 1.0 * pull, 4) for k in keys}
+        def one(m, k):
+            section = get(m)
+            v = section.get(k, 1.0) if isinstance(section, dict) else 1.0
+            return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else 1.0
+        return {k: round(sum(one(m, k) for m in parents) / len(parents) * (1 - pull) + 1.0 * pull, 4) for k in keys}
 
     pull = 0.5 if style == "partial" else 0.0
-    out["learned"]["gains"] = avg(lambda m: m["learned"].get("gains", {}), CHANNELS, pull)
-    out["learned"]["bias"] = avg(lambda m: m["learned"].get("bias", {}), ACTIONS, pull)
-    symbols = sorted({s for m in parents for s in m.get("tubes", {})})
-    out["tubes"] = avg(lambda m: m.get("tubes", {}), symbols, pull)
+    out["learned"]["gains"] = avg(lambda m: (m.get("learned") or {}).get("gains", {}) if isinstance(m.get("learned"), dict) else {}, CHANNELS, pull)
+    out["learned"]["bias"] = avg(lambda m: (m.get("learned") or {}).get("bias", {}) if isinstance(m.get("learned"), dict) else {}, ACTIONS, pull)
+    symbols = sorted({s for m in parents for s in (m.get("tubes") if isinstance(m.get("tubes"), dict) else {})})
+    out["tubes"] = avg(lambda m: m.get("tubes") if isinstance(m.get("tubes"), dict) else {}, symbols, pull)
     share = 0.25 if style == "partial" else 1.0
     memories = []
     for m in parents:
-        mem = m.get("memory", [])
+        mem = m.get("memory") if isinstance(m.get("memory"), list) else []
         memories += rng.sample(mem, int(len(mem) * share)) if share < 1 else list(mem)
     out["memory"] = memories[-int(out["traits"]["memory_size"]):]
     return out
