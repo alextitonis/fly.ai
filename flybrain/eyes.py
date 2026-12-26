@@ -27,7 +27,9 @@ class Blob:
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
     for b in blobs:
-        inside = np.abs(azimuth - b.center) <= b.half_width
+        # Form the bounds before comparing with float32 receptor positions.
+        # Subtracting the rounded centre can put an endpoint outside the blob.
+        inside = (azimuth >= b.center - b.half_width) & (azimuth <= b.center + b.half_width)
         lum[inside] = np.minimum(lum[inside], BACKGROUND * (1 - b.darkness))
     return lum
 

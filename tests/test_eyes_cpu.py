@@ -14,7 +14,7 @@ def test_static_scene_only_drives_by_luminance():
     first = eyes.drive([Blob(center=-0.5, half_width=0.1, darkness=1.0)])
     again = eyes.drive([Blob(center=-0.5, half_width=0.1, darkness=1.0)])
     assert np.array_equal(first, again)                     # nothing changed: no motion term
-    inside = np.abs(AZ + 0.5) <= 0.1
+    inside = (AZ >= -0.6) & (AZ <= -0.4)
     assert np.allclose(again[inside], 0.0)                  # black blob: no light
     assert np.allclose(again[~inside], 0.45 * BACKGROUND)
 
@@ -23,12 +23,25 @@ def test_motion_drives_only_where_the_scene_changed():
     eyes = Eyes(AZ)
     eyes.drive([Blob(center=-0.5, half_width=0.1, darkness=1.0)])
     moved = eyes.drive([Blob(center=0.5, half_width=0.1, darkness=1.0)])
-    old, new = np.abs(AZ + 0.5) <= 0.1, np.abs(AZ - 0.5) <= 0.1
+    old = (AZ >= -0.6) & (AZ <= -0.4)
+    new = (AZ >= 0.4) & (AZ <= 0.6)
     rest = ~(old | new)
     assert (moved[old] > 0.9).all()                         # it got brighter there: strong transient
     assert (moved[new] > 0.9).all()                         # and darker here
     assert np.allclose(moved[rest], 0.45 * BACKGROUND)
     assert moved.min() >= 0.0 and moved.max() <= 1.0
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_moving_blob_keeps_its_edge_dark_without_a_false_flash(side):
+    edge = np.float32(0.5)
+    outside = np.nextafter(edge, np.float32(0))
+    eyes = Eyes(side * np.array([outside, edge], dtype=np.float32))
+    eyes.drive([Blob(side * 0.5, 0.1, 1.0)])
+    # The trailing edge now lies at ±0.5. Only its immediate neighbour
+    # towards the centre of the eye has returned to the background.
+    moved = eyes.drive([Blob(side * 0.6, 0.1, 1.0)])
+    np.testing.assert_array_equal(moved, [1.0, 0.0])
 
 
 def test_faint_blob_is_weaker_than_dark_blob():
