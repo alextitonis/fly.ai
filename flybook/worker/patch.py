@@ -164,6 +164,17 @@ class PatchRunner:
         """The strongest thing neighbours did to fly i, if it reached the label rule: {channel, from, strength}.
         rule: {"kind": "peak" | "total", "threshold"} from the model's vocab.json (labels.py); default is a peak of
         SOCIAL_MIN on one step. "total" is the input summed over the window as a share of a full direct stimulus."""
+        _peak = np.asarray(result.get("peak") if isinstance(result,dict) else None, float) if isinstance(result,dict) and "peak" in result else None
+        if _peak is None or _peak.ndim != 2 or _peak.shape[1] != len(CHANNELS) or not np.isfinite(_peak).all():
+            raise ValueError("result needs a finite (flies, channels) peak array")
+        if isinstance(i,bool) or not isinstance(i,(int,np.integer)) or not 0 <= i < _peak.shape[0]:
+            raise ValueError(f"i must be a fly index in [0,{_peak.shape[0]}), not {i!r}")
+        if rule is not None:
+            if not isinstance(rule,dict) or rule.get("kind") not in ("peak","total"):
+                raise ValueError(f"rule kind must be 'peak' or 'total', not {rule!r}")
+            _th = rule.get("threshold")
+            if isinstance(_th,bool) or np.ndim(_th) != 0 or not np.isfinite(_th) or _th < 0:
+                raise ValueError(f"rule threshold must be finite and non-negative, not {_th!r}")
         kind, threshold = (rule["kind"], float(rule["threshold"])) if rule else ("peak", SOCIAL_MIN)
         value = result["peak"] if kind == "peak" else result["social"] / (AMOUNT * self.eps.stim)
         reached = [c for c in range(len(CHANNELS)) if value[i, c] >= threshold]
