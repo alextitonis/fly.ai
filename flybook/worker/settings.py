@@ -92,7 +92,13 @@ def _number(x) -> float | None:
 def clean(raw, strict: bool = False) -> dict:
     """Normalise settings to {senses, temperament, dials}, keeping only non-default values.
     strict: raise ValueError on anything invalid (API); otherwise clamp or drop it (tick)."""
+    if strict and not isinstance(raw, dict):
+        raise ValueError("settings must be an object")
     raw = raw if isinstance(raw, dict) else {}
+    if strict:
+        unknown = [k for k in raw if k not in ("senses", "temperament", "dials")]
+        if unknown:
+            raise ValueError(f"unknown settings group {unknown[0]!r}")
     out: dict = {"senses": {}, "temperament": {}, "dials": {}}
 
     def fail(message: str) -> None:
