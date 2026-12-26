@@ -98,12 +98,22 @@ def _ttl(symbol: str) -> float:
     return STABLE_TTL if BY_SYMBOL[symbol][3] == "stable" else GECKO_TTL
 
 
+def _check_timeout(timeout: float) -> None:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout < float("inf"):
+        raise ValueError(f"timeout must be positive and finite, not {timeout!r}")
+
+
 def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]:
     """Prices for `symbols` (all when None): fresh cache entries first, the rest asked in batches; after a 429 the
     cache answers alone (up to GECKO_KEEP old) until GECKO_BACKOFF has passed."""
     global _gecko_quiet_until
+    _check_timeout(timeout)
+    if symbols is not None and (isinstance(symbols, (str, bytes)) or not isinstance(symbols, (list, tuple))
+                                or not all(isinstance(s, str) and s in BY_SYMBOL for s in symbols)
+                                or len(set(symbols)) != len(symbols)):
+        raise ValueError(f"symbols must be distinct allowlisted symbols, not {symbols!r}")
     now = time.time()
-    want = list(BY_SYMBOL) if symbols is None else [s for s in symbols if s in BY_SYMBOL]
+    want = list(BY_SYMBOL) if symbols is None else list(symbols)
     out = {s: p for s in want if (c := _gecko_cache.get(s)) and now - c[1] < _ttl(s) for p in (c[0],)}
     ask = [BY_SYMBOL[s][2] for s in want if s not in out]
     if ask and now < _gecko_quiet_until:
@@ -147,6 +157,7 @@ def fetch(timeout: float = 12) -> dict[str, float]:
     """USD price of every allowlisted token that either source answers for. Never raises; {} if both fail.
     DexScreener first (its most liquid pair, live); GeckoTerminal fills gaps. GeckoTerminal was the first source
     until 2026-09-18, when its prices for thinly traded tokens (FLYAI, BLORB) turned out to be frozen for hours."""
+    _check_timeout(timeout)
     prices: dict[str, float] = {}
     try:
         prices.update(_dexscreener([t[2] for t in TOKENS], timeout))
