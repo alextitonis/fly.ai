@@ -48,7 +48,21 @@ class Lawnmower(Route):
     def goal(self) -> np.ndarray | None:
         return None if self.i >= len(self.points) else self.points[self.i]
 
+    @staticmethod
+    def _here(here):
+        if isinstance(here, (str, bytes)) or here is None:
+            raise ValueError(f"Lawnmower needs a finite (x, y) position, not {here!r}")
+        _h = np.asarray(here)
+        if (_h.shape != (2,) or _h.dtype == bool or _h.dtype.kind not in "fiu"
+                or not np.all(np.isfinite(_h.astype(float)))):
+            raise ValueError(f"Lawnmower needs a finite (x, y) position, not {here!r}")
+        return _h.astype(float)
+
     def advance(self, here: np.ndarray, reach: float) -> None:
+        here = self._here(here)
+        if (isinstance(reach, bool) or not isinstance(reach, (int, float, np.integer, np.floating))
+                or not 0 < reach < float("inf")):
+            raise ValueError(f"Lawnmower.advance needs a positive finite reach, not {reach!r}")
         g = self.goal()
         if g is not None and np.hypot(*(g - here)) < reach:
             self.i += 1
@@ -57,9 +71,12 @@ class Lawnmower(Route):
 
     @property
     def progress(self) -> float:
+        if not self.points:
+            raise ValueError("Lawnmower.progress needs a route with points")
         return self.laps + self.i / len(self.points)
 
     def remaining_length(self, here: np.ndarray) -> float:
+        here = self._here(here)
         g = self.goal()
         if g is None:
             return 0.0
