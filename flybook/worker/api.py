@@ -153,6 +153,11 @@ HOLDER_TTL = 300.0
 
 
 def limit(key: str, n: int, window: float, message: str = "slow down and try again in a minute") -> None:
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+        raise ValueError("rate limit count must be a positive int")
+    if isinstance(window, bool) or not isinstance(window, (int, float)) \
+            or window != window or abs(window) == float("inf") or window <= 0:
+        raise ValueError("rate limit window must be a finite positive number")
     now = time.monotonic()
     with _lock:
         hits = [t for t in _hits.get(key, []) if now - t < window]
