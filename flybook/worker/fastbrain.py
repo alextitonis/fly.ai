@@ -44,7 +44,10 @@ class FastBrain(FlyBrain):
             return super().synaptic_input(fired)
         if self._current is None or self._current.shape != (self.n, self.batch):
             self._current = np.empty((self.n, self.batch), np.float32)
-        _propagate_all(self.indptr, self.indices, self.weights, np.asarray(fired, np.int64), self.batch, self._current)
+        fired = np.asarray(fired)
+        if fired.dtype.kind not in "iu" or (fired.size and (fired.min() < 0 or fired.max() >= self.n * self.batch)):
+            raise ValueError("fired indices must be ints in [0, n * batch)")
+        _propagate_all(self.indptr, self.indices, self.weights, fired.astype(np.int64), self.batch, self._current)
         return self._current
 
     def _noise(self) -> None:
