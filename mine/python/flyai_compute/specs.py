@@ -15,6 +15,9 @@ def sphere(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
 
 def rastrigin(target: Optional[Sequence[float]] = None) -> Dict[str, Any]:
     """The Rastrigin function (many local optima), negated: best is 0 at the target."""
+    if target is not None and (isinstance(target,(str,bytes)) or not list(target)
+            or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf")) for v in target)):
+        raise ValueError(f"rastrigin target must be a non-empty sequence of finite numbers, not {target!r}")
     return {"builtin": "rastrigin", **({"target": list(target)} if target is not None else {})}
 
 
