@@ -248,6 +248,8 @@ def main() -> None:
 
 
 def score(test: int) -> None:
+    if isinstance(test,bool) or not isinstance(test,(int,np.integer)) or test not in (1,2,3,4,5,6):
+        raise ValueError(f"test must be an integer in 1..6, not {test!r}")
     d = OUT / f"test{test}"
     load = lambda tag, seed: json.loads((d / f"{tag}{seed}.json").read_text())   # noqa: E731
     def pooled(rs):
