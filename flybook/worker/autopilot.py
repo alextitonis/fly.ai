@@ -82,9 +82,9 @@ def owners(passes: list[dict]) -> dict[str, Flags]:
         s = p.get("settings") or {}
         s = s.get("flybook") or {} if "flybook" in s else s
         f = out.setdefault(wallet, Flags())
-        f.missions |= bool(s.get("missions"))
-        f.duels |= bool(s.get("duels"))
-        f.breed |= bool(s.get("breed"))
+        f.missions |= s.get("missions") is True
+        f.duels |= s.get("duels") is True
+        f.breed |= s.get("breed") is True
     return {w: f for w, f in out.items() if f.missions or f.duels or f.breed}
 
 
