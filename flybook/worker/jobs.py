@@ -67,6 +67,8 @@ LOOPS = {"keeper": keeper_loop, "merch": merch_loop, "autopilot": autopilot_loop
 
 def guarded(name: str, fn) -> None:
     """Run a loop forever: a crash is printed and the loop starts again after RESTART_S."""
+    if not isinstance(name, str) or not name or not callable(fn):
+        raise ValueError("guarded needs a non-empty name and a callable loop")
     while True:
         try:
             fn()
@@ -78,6 +80,9 @@ def guarded(name: str, fn) -> None:
 
 
 def start(names) -> list[threading.Thread]:
+    if isinstance(names, (str, bytes)) or not isinstance(names, (list, tuple)) \
+            or any(not isinstance(n, str) or n not in LOOPS for n in names) or len(set(names)) != len(names):
+        raise ValueError(f"job names must be distinct known loops {sorted(LOOPS)}, not {names!r}")
     out = []
     for name in names:
         t = threading.Thread(target=guarded, args=(name, LOOPS[name]), name=name, daemon=True)
