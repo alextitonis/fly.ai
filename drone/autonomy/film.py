@@ -42,10 +42,14 @@ BOX, CYL, CAP, SPH, ELL = (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_CYLI
 
 
 def _yaw(a: float) -> list[float]:
+    if isinstance(a,bool) or np.ndim(a) != 0 or not np.isfinite(a):
+        raise ValueError(f"_yaw needs a finite scalar angle, not {a!r}")
     return [float(np.cos(a / 2)), 0.0, 0.0, float(np.sin(a / 2))]
 
 
 def _tilt(axis: int, a: float) -> list[float]:
+    if isinstance(axis,bool) or not isinstance(axis,(int,np.integer)) or axis not in (0,1,2) or isinstance(a,bool) or np.ndim(a) != 0 or not np.isfinite(a):
+        raise ValueError(f"_tilt needs axis in (0,1,2) and a finite scalar angle, not {axis!r}, {a!r}")
     q = [float(np.cos(a / 2)), 0.0, 0.0, 0.0]
     q[1 + axis] = float(np.sin(a / 2))
     return q
@@ -147,6 +151,8 @@ def film_team_props(spec: mujoco.MjSpec, n_people: int, n_animals: int, home: np
 
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
+    if not isinstance(name,str) or not name or isinstance(size,bool) or not isinstance(size,(int,np.integer)) or size < 1:
+        raise ValueError(f"_font needs a font name and positive integer size, not {name!r}, {size!r}")
     for f in (name, "segoeui.ttf", "arial.ttf"):
         try:
             return ImageFont.truetype(str(FONTS / f), size)
