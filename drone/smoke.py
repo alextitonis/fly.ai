@@ -85,6 +85,10 @@ class SmokeEye:
 
 
 def frames_of(path: Path, size: tuple[int, int] | None = None) -> list[np.ndarray]:
+    if (not isinstance(path, (str, Path)) or not str(path).strip() or not Path(path).is_file()
+            or (size is not None and (not isinstance(size, (list, tuple)) or len(size) != 2
+                or any(isinstance(v, bool) or not isinstance(v, (int, np.integer)) or v < 1 for v in size)))):
+        raise ValueError(f"frames_of needs an existing video file and a positive (w, h) size, not {path!r}, {size!r}")
     cap = cv2.VideoCapture(str(path))
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     out = []
@@ -101,6 +105,9 @@ def frames_of(path: Path, size: tuple[int, int] | None = None) -> list[np.ndarra
 
 def pale_share(rgb: np.ndarray) -> float:
     """The measure this replaced: how much of the view below the horizon is pale and soft."""
+    if (not isinstance(rgb, np.ndarray) or rgb.ndim != 3 or rgb.shape[2] != 3
+            or rgb.shape[0] < 3 or rgb.shape[1] < 1 or rgb.dtype != np.uint8):
+        raise ValueError(f"pale_share needs an RGB uint8 picture, not {getattr(rgb, 'shape', rgb)!r}")
     f = below_horizon(cv2.resize(rgb, (128, 96), interpolation=cv2.INTER_AREA)).astype(np.float32) / 255
     top, low = f.max(2), f.min(2)
     grey = f.mean(2)
@@ -109,6 +116,13 @@ def pale_share(rgb: np.ndarray) -> float:
 
 
 def auc(score: np.ndarray, y: np.ndarray) -> float:
+    if isinstance(score, (str, bytes)) or score is None or isinstance(y, (str, bytes)) or y is None:
+        raise ValueError(f"auc needs finite scores and 0/1 labels, not {score!r}, {y!r}")
+    score, y = np.asarray(score), np.asarray(y)
+    if (score.ndim != 1 or y.shape != score.shape or score.size < 2 or score.dtype == bool or y.dtype == bool
+            or score.dtype.kind not in "fiu" or not np.all(np.isfinite(score.astype(float)))
+            or y.dtype.kind not in "iu" or set(y.tolist()) != {0, 1}):
+        raise ValueError(f"auc needs finite scores and both 0/1 label classes, not {score!r}, {y!r}")
     p, n = score[y == 1], score[y == 0]
     return float(((p[:, None] > n[None]).sum() + 0.5 * (p[:, None] == n[None]).sum()) / (len(p) * len(n)))
 
@@ -162,6 +176,9 @@ def clips(folder: str) -> None:
 
 def shoots(names: list[str]) -> list[str]:
     """Which clips must stay together: runs of id prefixes within 1 are one shoot. A clip with no Pexels id is its own."""
+    if (isinstance(names, (str, bytes)) or not isinstance(names, (list, tuple))
+            or not all(isinstance(n, str) and n.strip() for n in names)):
+        raise ValueError(f"shoots needs a list of clip names, not {names!r}")
     prefix = [int(m.group(1)[:5]) if (m := re.search(r"pexels(\d+)$", n)) else None for n in names]
     groups: dict[int, int] = {}
     for g, p in enumerate(sorted({p for p in prefix if p is not None})):
