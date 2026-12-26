@@ -26,6 +26,8 @@ class Lawnmower(Route):
     loop=True starts over when done, for a standing patrol."""
 
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
+        if not np.all(np.isfinite([x0, y0, x1, y1, swath, step])) or swath <= 0 or step <= 0 or x0 == x1 or y0 == y1:
+            raise ValueError("patrol rectangle must be finite and non-degenerate, swath and step finite and > 0")
         pts = []
         lo, hi = min(y0, y1), max(y0, y1)
         ys = np.arange(lo + swath / 2, hi, swath)
@@ -49,6 +51,8 @@ class Lawnmower(Route):
         return None if self.i >= len(self.points) else self.points[self.i]
 
     def advance(self, here: np.ndarray, reach: float) -> None:
+        if not np.all(np.isfinite(np.asarray(here, float))) or not np.isfinite(reach) or reach < 0:
+            raise ValueError("here must be finite and reach finite and >= 0")
         g = self.goal()
         if g is not None and np.hypot(*(g - here)) < reach:
             self.i += 1
