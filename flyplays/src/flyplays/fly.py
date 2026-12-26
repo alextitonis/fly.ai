@@ -139,6 +139,18 @@ class Fly:
 
     def inputs(self, things) -> list:
         """The volts each eye-neuron group gets from what's in view (and remembers sizes for looming)."""
+        _things = list(things)
+        for _t in _things:
+            if (isinstance(getattr(_t,"bearing",None),bool) or not isinstance(getattr(_t,"bearing",None),(int,float))
+                    or _t.bearing != _t.bearing or _t.bearing in (float("inf"),float("-inf"))
+                    or isinstance(getattr(_t,"size",None),bool) or not isinstance(getattr(_t,"size",None),(int,float))
+                    or not 0 <= _t.size < float("inf") or getattr(_t,"kind",None) not in ("target","creature","shot")):
+                raise ValueError(f"inputs needs Things with finite bearing, finite non-negative size and kind target/creature/shot, not {_t!r}")
+            try:
+                hash(_t.key)
+            except TypeError:
+                raise ValueError(f"Thing key must be hashable, not {_t.key!r}") from None
+        things = _things
         p = self.p
         d = {k: 0.0 for k in self.drive}
         seen = {}
