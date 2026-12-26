@@ -97,10 +97,15 @@ def clean_style(raw) -> dict:
 
 def apply_style(mind: dict, style: dict) -> dict:
     """Put a cleaned style on a mind (born, bred or existing). Mutates and returns it."""
-    if "learning" in style:
+    if not isinstance(mind, dict) or not isinstance(style, dict):
+        return mind
+    if isinstance(style.get("learning"), dict):
         mind["learning"] = dict(style["learning"])
-    if "risk" in style:
-        mind.setdefault("traits", {})["risk"] = style["risk"]
+    risk = style.get("risk")
+    if isinstance(risk, (int, float)) and not isinstance(risk, bool) and math.isfinite(risk):
+        if not isinstance(mind.get("traits"), dict):
+            mind["traits"] = {}
+        mind["traits"]["risk"] = risk
     return mind
 
 
