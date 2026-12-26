@@ -69,6 +69,8 @@ EAR_CAP = 0.8
 
 def windows(dt: float) -> tuple[int, int]:
     """(warmup steps, song steps) for a step length."""
+    if isinstance(dt,bool) or np.ndim(dt) != 0 or not np.isfinite(dt) or dt <= 0:
+        raise ValueError(f"dt must be a positive finite step length, not {dt!r}")
     return int(round(WARMUP_S / dt)), int(round(SONG_S / dt))
 
 
@@ -257,6 +259,9 @@ def decode(X: np.ndarray, y: np.ndarray, k: int, seed: int = 0) -> np.ndarray:
 
 
 def info_bits(conf: np.ndarray) -> float:
+    conf = np.asarray(conf, float)
+    if conf.ndim != 2 or conf.shape[0] != conf.shape[1] or not conf.size or not np.isfinite(conf).all() or (conf < 0).any() or conf.sum() <= 0:
+        raise ValueError(f"info_bits needs a non-empty square finite non-negative confusion table, not shape {conf.shape}")
     p = conf / conf.sum()
     pc, pp = p.sum(1, keepdims=True), p.sum(0, keepdims=True)
     nz = p > 0
@@ -436,6 +441,9 @@ def describe(z: dict[str, float]) -> str:
 
 def perm_greater(a: np.ndarray, b: np.ndarray, n: int = 5000, seed: int = 0) -> float:
     """One-sided permutation p that mean(a) > mean(b)."""
+    a = np.asarray(a, float); b = np.asarray(b, float)
+    if a.ndim != 1 or b.ndim != 1 or not len(a) or not len(b) or not np.isfinite(a).all() or not np.isfinite(b).all() or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 1 or isinstance(seed,bool) or not isinstance(seed,(int,np.integer)) or seed < 0:
+        raise ValueError(f"perm_greater needs non-empty finite 1-D samples, n >= 1 and seed >= 0, not shapes {a.shape}, {b.shape}, n {n!r}, seed {seed!r}")
     rng = np.random.default_rng(seed)
     both, k = np.concatenate([a, b]), len(a)
     obs = a.mean() - b.mean()
