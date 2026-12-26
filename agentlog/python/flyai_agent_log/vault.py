@@ -141,6 +141,9 @@ def seed_of(phrase: str) -> bytes:
 
 def digits(digest: str) -> list[int]:
     """The 67 base-16 digits a digest is signed as (64 nibbles, high first, then the 3-digit checksum)."""
+    if (not isinstance(digest,str) or len(digest) != 66 or not digest.startswith("0x")
+            or any(c not in "0123456789abcdefABCDEF" for c in digest[2:])):
+        raise ValueError(f"digest must be a 0x-prefixed 32-byte hex string, not {digest!r}")
     b = _b32(digest)
     d, csum = [], 0
     for x in b:
@@ -151,6 +154,13 @@ def digits(digest: str) -> list[int]:
 
 def key_context(owner: str, index: int, chain_id: int = CHAIN_ID, vault: str = VAULT) -> str:
     """QuantumVault.keyContext(owner, index): the tweak that names one key."""
+    if (isinstance(index,bool) or not isinstance(index,int) or not 0 <= index < 1 << 64
+            or isinstance(chain_id,bool) or not isinstance(chain_id,int) or chain_id < 1
+            or not isinstance(owner,str) or len(owner) != 42 or not owner.startswith("0x")
+            or any(c not in "0123456789abcdefABCDEF" for c in owner[2:])
+            or not isinstance(vault,str) or len(vault) != 42 or not vault.startswith("0x")
+            or any(c not in "0123456789abcdefABCDEF" for c in vault[2:])):
+        raise ValueError(f"key_context needs 0x addresses, a uint64 index and a positive int chain_id, not {owner!r}, {index!r}, {chain_id!r}, {vault!r}")
     return _hex(_k(_uint(chain_id) + _address(vault) + _address(owner) + _uint(index, 64)))
 
 
