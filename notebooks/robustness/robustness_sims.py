@@ -60,11 +60,17 @@ class at_point:
 
 def settled(first, last, mean, tol=SETTLED_TOL):
     """heading_bump.ipynb cell 12 (`settled`), the #103 rule."""
+    if any(np.ndim(v) != 0 or not np.isfinite(v) for v in (first,last,mean)) or mean < 0 or len(tol) != 2 or any(not np.isfinite(t) or t < 0 for t in tol):
+        raise ValueError(f"settled needs finite scalar rates, mean >= 0 and non-negative tol, not {first!r}, {last!r}, {mean!r}, {tol!r}")
     return np.abs(np.asarray(last) - np.asarray(first)) <= np.maximum(tol[0], tol[1] * np.asarray(mean))
 
 
 def _thirds(tot_per_step, n, dt):
     """Whole-brain rate (Hz per neuron) over the first third, last third and all of a blank window."""
+    _t = np.asarray(tot_per_step, float)
+    if _t.ndim != 1 or len(_t) < 3 or not np.isfinite(_t).all() or (_t < 0).any() or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 1 or isinstance(dt,bool) or not np.isfinite(dt) or dt <= 0:
+        raise ValueError(f"_thirds needs >= 3 finite non-negative counts, n >= 1 and dt > 0, not shape {_t.shape}, n {n!r}, dt {dt!r}")
+    tot_per_step = _t
     t = np.asarray(tot_per_step, float)
     k = len(t) // 3
     f, l_, m = t[:k].mean() / (n * dt), t[-k:].mean() / (n * dt), t.mean() / (n * dt)
@@ -267,6 +273,9 @@ def restore(br, s):
 
 def pva(r, theta):
     """heading_bump.ipynb cell 24 (`pva`), one fly: r is (bins, 8)."""
+    r = np.asarray(r, float); theta = np.asarray(theta, float)
+    if r.ndim != 2 or not r.size or r.shape[1] != len(theta) or theta.ndim != 1 or not np.isfinite(r).all() or (r < 0).any() or not np.isfinite(theta).all():
+        raise ValueError(f"pva needs finite non-negative (bins, wedges) counts and matching finite theta, not shapes {r.shape}, {theta.shape}")
     tot = r.sum(1)
     z = (r * np.exp(1j * theta)[None, :]).sum(1)
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -276,6 +285,8 @@ def pva(r, theta):
 
 
 def wrap_deg(x):
+    if np.ndim(x) != 0 and not isinstance(x,(list,tuple,np.ndarray)) or not np.isfinite(np.asarray(x,float)).all() or isinstance(x,bool):
+        raise ValueError(f"wrap_deg needs finite degrees, not {x!r}")
     return (np.asarray(x) + 180) % 360 - 180
 
 
