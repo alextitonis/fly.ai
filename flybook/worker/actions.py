@@ -49,6 +49,8 @@ TURNED = [a["key"] for a in ACTIONS].index("turned")
 
 def profile_key(settings: dict | None) -> str:
     """Flies with the same cleaned settings share one resting baseline."""
+    if settings is not None and not isinstance(settings, dict):
+        raise ValueError(f"settings must be a dict or None, not {settings!r}")
     return json.dumps(clean(settings or {}), sort_keys=True)
 
 
@@ -70,6 +72,12 @@ class ActionReader:
 
     def values(self, counts: np.ndarray, wing: np.ndarray) -> np.ndarray:
         """(batch, actions): DN spikes per group over the stimulus window, wing spikes/s for buzzed."""
+        if not isinstance(counts, np.ndarray) or counts.ndim != 2 or not np.issubdtype(counts.dtype, np.number) \
+                or not np.all(np.isfinite(counts)) or np.any(counts < 0) \
+                or not isinstance(wing, np.ndarray) or wing.ndim != 1 or len(wing) != len(counts) \
+                or not np.issubdtype(wing.dtype, np.number) or not np.all(np.isfinite(wing)) or np.any(wing < 0) \
+                or any(len(m) != counts.shape[1] for m in self.masks.values()):
+            raise ValueError("counts must be finite non-negative (batch, neurons) and wing finite non-negative (batch,)")
         return np.column_stack([wing if a.get("wings") else counts[:, self.masks[a["key"]]].sum(1) for a in ACTIONS])
 
     def values_sided(self, counts: np.ndarray, wing: np.ndarray) -> np.ndarray:
