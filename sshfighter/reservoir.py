@@ -109,8 +109,29 @@ class Readout:
                        for a in ACTIONS if f"{a}_w" in d.files}
         self.move = ((d["move_mu"], d["move_P"], d["move_sd"]), d["move_w"], d["move_b"]) if "move_w" in d.files else None
 
+    def _check_x(self, x, basis):
+        arr = np.asarray(x)
+        if arr.dtype == bool or arr.dtype.kind not in "fiu" or arr.ndim != 1 \
+                or not np.all(np.isfinite(arr.astype(float))):
+            raise ValueError(f"features must be a finite 1-D number array, not {x!r}")
+        mu = np.asarray(basis[0])
+        if len(arr) != len(mu):
+            raise ValueError(f"features must have {len(mu)} values, not {len(arr)}")
+        return arr.astype(float)
+
     def probabilities(self, x: np.ndarray) -> dict[str, float]:
-        return {a: float(expit(project(basis, x[None])[0] @ w + b)) for a, (basis, w, b, _) in self.models.items()}
+        out = {}
+        for a, (basis, w, b, thr) in self.models.items():
+            if isinstance(thr, bool) or not isinstance(thr, (int, float, np.floating)) \
+                    or not 0 <= float(thr) <= 1:
+                raise ValueError(f"readout threshold for {a!r} must be in [0, 1], not {thr!r}")
+            out[a] = float(expit(project(basis, self._check_x(x, basis)[None])[0] @ w + b))
+        if not self.models:
+            arr = np.asarray(x)
+            if arr.dtype == bool or arr.dtype.kind not in "fiu" or arr.ndim != 1 \
+                    or not np.all(np.isfinite(arr.astype(float))):
+                raise ValueError(f"features must be a finite 1-D number array, not {x!r}")
+        return out
 
     def choose(self, x: np.ndarray) -> str | None:
         p = self.probabilities(x)
@@ -123,8 +144,10 @@ class Readout:
 
     def choose_move(self, x: np.ndarray) -> int:
         """-1 away, 0 still, +1 toward: the move with the highest predicted HP swing."""
+        if self.move is None:
+            raise ValueError("this readout has no movement model")
         basis, W, b = self.move
-        return MOVES[int(np.argmax(W @ project(basis, x[None])[0] + b))]
+        return MOVES[int(np.argmax(W @ project(basis, self._check_x(x, basis)[None])[0] + b))]
 
 
 # ---- training: attacks ------------------------------------------------------------------
