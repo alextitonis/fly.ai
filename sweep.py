@@ -50,6 +50,16 @@ def run(brain, scene, groups, seed=64):
 
 
 def main():
+    if len(sys.argv) > 2:
+        raise SystemExit("usage: python sweep.py [grid-count]")
+    _count = None
+    if len(sys.argv) == 2:
+        try:
+            _count = int(sys.argv[1])
+        except ValueError:
+            raise SystemExit(f"grid count must be an integer, not {sys.argv[1]!r}") from None
+        if str(_count) != sys.argv[1].strip() or not 1 <= _count <= 13:
+            raise SystemExit(f"grid count must be between 1 and 13, not {sys.argv[1]!r}")
     brain = FlyBrain()
     side = sides(brain)
     groups = {}
@@ -64,8 +74,8 @@ def main():
         "loomR": lambda t: [blob_for(110 - 45 * t, 30, 0.9)],
     }
     grid = [(0.18, 1.5, 0.62)] + list(itertools.product([0.10, 0.05], [1.5, 4.0, 8.0], [0.62, 2.0]))
-    if len(sys.argv) > 1:
-        grid = grid[: int(sys.argv[1])]
+    if _count is not None:
+        grid = grid[:_count]
     print(f"{'tonic gain eye':15s} {'Hz/cell':>7s} | " + " ".join(f"{st:>13s}" for st in STATIONS))
     print(f"{'':15s} {'':7s} | " + " ".join(f"{'Lloom - blank':>13s}" for _ in STATIONS))
     for tonic, gain, eye_gain in grid:
