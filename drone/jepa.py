@@ -47,6 +47,8 @@ HOLD = (0.4, 1.5)             # s a random command is held
 
 
 def _wrap(a: float) -> float:
+    if isinstance(a,bool) or np.ndim(a) != 0 or not np.isfinite(a):
+        raise ValueError(f"angle must be a finite scalar, not {a!r}")
     return float((a + np.pi) % (2 * np.pi) - np.pi)
 
 
@@ -197,6 +199,8 @@ def world_for(seed: int, policy: str) -> dict:
     """Variety across seeds, fixed by the seed so a rerun is the same. Not on seed parity: batch alternates policies by parity,
     and on batch 1 (20001-20040) that gave every brain flight green trees and every random one autumn trees.
     Brain flights stop once they hold at the fire (17-70 s on batch 1), so they get a fire on a third of seeds, random on two thirds."""
+    if isinstance(seed,bool) or not isinstance(seed,(int,np.integer)) or seed < 0 or policy not in ("brain","random"):
+        raise ValueError(f"world_for needs seed >= 0 and policy 'brain' or 'random', not {seed!r}, {policy!r}")
     r = np.random.default_rng(seed + 79000)
     return {"fire": bool(r.random() < (1 / 3 if policy == "brain" else 2 / 3)), "decoys": bool(r.random() < 0.5)}
 
