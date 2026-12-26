@@ -147,7 +147,7 @@ def check_idea(idea: str) -> None:
         raise
     except Exception:
         raise MemeError(502, "couldn't check that idea right now; try again or leave it empty")
-    if verdict.get("allow") is not True:
+    if not isinstance(verdict, dict) or verdict.get("allow") is not True:
         raise MemeError(400, "that idea isn't allowed; try something else")
 
 
