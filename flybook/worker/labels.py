@@ -55,7 +55,13 @@ PRECISION = 0.95                   # deployed variant D's threshold precision
 
 
 def draw_settings(rng: np.random.Generator, live: list[dict]) -> dict:
+    if not isinstance(live, (list, tuple)) or not all(isinstance(f, dict) for f in live):
+        raise ValueError(f"live must be a list of settings dicts, not {live!r}")
+    if not hasattr(rng, "random") or not hasattr(rng, "integers"):
+        raise ValueError(f"rng must be a numpy Generator, not {rng!r}")
     r = rng.random()
+    if isinstance(r, bool) or not isinstance(r, (int, float, np.floating)) or not 0.0 <= float(r) < 1.0:
+        raise ValueError(f"rng.random() must be in [0, 1), not {r!r}")
     if r < 0.2 or (r >= 0.8 and not live):
         return {}
     if r < 0.5:
@@ -111,7 +117,19 @@ def label(d: dict, rule: tuple[str, float]) -> np.ndarray:
 
 
 def thresholds_at(translator, words, X, truth, precision: float) -> dict[str, float]:
-    probs = translator.predict(features(X))
+    if (isinstance(precision, bool) or not isinstance(precision, (int, float, np.floating))
+            or not 0.0 < float(precision) <= 1.0):
+        raise ValueError(f"precision must be in (0, 1], not {precision!r}")
+    if (isinstance(words, (str, bytes)) or not isinstance(words, (list, tuple)) or not words
+            or not all(isinstance(w, str) and w for w in words) or len(set(words)) != len(words)):
+        raise ValueError(f"words must be distinct non-empty strings, not {words!r}")
+    _x = np.asarray(X)
+    _truth = np.asarray(truth)
+    if _x.ndim != 2 or _x.shape[0] == 0 or _truth.ndim != 1 or len(_truth) != _x.shape[0]:
+        raise ValueError(f"X/truth shapes disagree: X {_x.shape}, truth {_truth.shape}")
+    probs = np.asarray(translator.predict(features(X)), dtype=float)
+    if probs.shape != (_x.shape[0], len(words)) or not np.all(np.isfinite(probs)) or np.any((probs < 0) | (probs > 1)):
+        raise ValueError(f"translator scores must be finite probabilities shaped {(_x.shape[0], len(words))}, not {probs.shape}")
     top, score = probs.argmax(1), probs.max(1)
     out = {}
     for k, w in enumerate(words):
