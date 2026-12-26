@@ -91,6 +91,14 @@ class Episodes:
     def configure(self, tuned: list[dict], direct: list[tuple[str | None, float]]) -> tuple[list, list]:
         """Apply each fly's temperament to the brain and build its per-step injections: the stimulus
         (word, strength 0..1, scaled by the fly's sense setting) and the neuron-group dials."""
+        if (not isinstance(tuned, (list, tuple)) or not isinstance(direct, (list, tuple))
+                or len(tuned) != len(direct) or not tuned
+                or not all(isinstance(t, dict) for t in tuned)
+                or not all(isinstance(d, (list, tuple)) and len(d) == 2
+                           and (d[0] is None or d[0] in self.cells)
+                           and not isinstance(d[1], bool) and isinstance(d[1], (int, float, np.floating))
+                           and 0.0 <= float(d[1]) <= 1.0 for d in direct)):
+            raise ValueError(f"configure needs matching tuned/direct with known words and strengths in [0, 1], not {direct!r}")
         b = self.brain
         # temperament: per-fly copies of the brain's global constants, shaped to broadcast over (n, batch)
         scale = lambda key: np.array([t["temperament"].get(key, 1.0) for t in tuned])
@@ -107,10 +115,23 @@ class Episodes:
         return inject, dials
 
     def type_counts(self, counts: np.ndarray) -> np.ndarray:
-        return counts @ self.type_matrix
+        _c = np.asarray(counts)
+        if (_c.ndim not in (1, 2) or _c.shape[-1] != self.type_matrix.shape[0] or _c.dtype == bool
+                or _c.dtype.kind not in "fiu" or not np.all(np.isfinite(_c)) or np.any(_c < 0)):
+            raise ValueError(f"counts must be finite non-negative DN counts, not shape {_c.shape}")
+        return _c.astype(float) @ self.type_matrix
 
     def cite(self, counts: np.ndarray, mean: np.ndarray, sd: np.ndarray, top: int = 5, min_z: float = 2.0) -> list[dict]:
         """The DN types that moved most against the resting brain, as {type, z}."""
-        z = (self.type_counts(counts) - mean) / np.maximum(sd, 1.0)
+        if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top <= 0:
+            raise ValueError(f"top must be a positive integer, not {top!r}")
+        if isinstance(min_z, bool) or not isinstance(min_z, (int, float, np.floating)) or not 0.0 <= float(min_z) < float("inf"):
+            raise ValueError(f"min_z must be finite and non-negative, not {min_z!r}")
+        _mean, _sd = np.asarray(mean), np.asarray(sd)
+        if (_mean.shape != (len(self.types),) or _sd.shape != (len(self.types),)
+                or _mean.dtype.kind not in "fiu" or _sd.dtype.kind not in "fiu"
+                or not np.all(np.isfinite(_mean)) or not np.all(np.isfinite(_sd)) or np.any(_sd < 0)):
+            raise ValueError(f"mean/sd must be finite per-type arrays, not {_mean.shape}, {_sd.shape}")
+        z = (self.type_counts(counts) - _mean.astype(float)) / np.maximum(_sd.astype(float), 1.0)
         order = np.argsort(-np.abs(z))[:top]
         return [{"type": str(self.types[i]), "z": round(float(z[i]), 1)} for i in order if abs(z[i]) >= min_z]
