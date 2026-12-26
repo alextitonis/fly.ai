@@ -323,3 +323,25 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_logistic_cv_ranks_distinct_scores_even_when_probabilities_saturate():
+    # The first fold is far above the range of its training observations.
+    # Its logits are ordered correctly but both probabilities round to 1.
+    X = np.array([5., 6.] + [0., 0.2] * 4)[:, None]
+    y = np.tile([0, 1], 5)
+    model = Readout.fit(X, y, kind="logistic", components=(1,), lambdas=(0.1, 1.0))
+    assert model.cv_score == 1.0
+    assert model.lam == 0.1  # both rank perfectly, so the first wins
+    assert np.all((model.predict(X) >= 0) & (model.predict(X) <= 1))
+
+
+def test_pooled_logistic_cv_ranks_before_probability_rounding(monkeypatch):
+    # Leaving one episode out forces pooled scoring. A large positive
+    # intercept saturates every probability despite separated scores.
+    monkeypatch.setattr("flybrain.reservoir.fit_logistic", lambda Z, y, lam: (np.ones(1), 50.0))
+    y = np.tile([0, 1], 3)
+    model = Readout.fit(y[:, None], y, kind="logistic", groups=np.arange(len(y)),
+                        components=(None,), lambdas=(0.1,))
+    assert model.cv_score == 1.0
+    np.testing.assert_array_equal(model.predict(y[:, None]), np.ones(len(y)))
