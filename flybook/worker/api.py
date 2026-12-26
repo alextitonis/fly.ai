@@ -277,7 +277,9 @@ def claim_code(value) -> str | None:
     """A merch gift code from a request, checked to exist; None when there's none."""
     if value in (None, ""):
         return None
-    code = str(value).strip().upper().replace(" ", "").replace("-", "")
+    if not isinstance(value, str):
+        raise ApiError(404, "that code doesn't exist; check the card")
+    code = value.strip().upper().replace(" ", "").replace("-", "")
     if not CLAIM.match(code) or not rest("GET", f"merch_claims?select=code&code=eq.{code}"):
         raise ApiError(404, "that code doesn't exist; check the card")
     return code
