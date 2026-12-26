@@ -87,6 +87,10 @@ class Leader:
 
 def _segment_gap(a: np.ndarray, b: np.ndarray, q: np.ndarray) -> float:
     """Distance from point q to the segment a-b."""
+    _pts = [np.asarray(p, float) for p in (a,b,q)]
+    if any(p.shape != (2,) or not np.isfinite(p).all() for p in _pts):
+        raise ValueError(f"_segment_gap needs finite 2-D points, not shapes {[p.shape for p in _pts]}")
+    a, b, q = _pts
     d = b - a
     t = float(np.clip(np.dot(q - a, d) / max(np.dot(d, d), 1e-9), 0, 1))
     return float(np.hypot(*(a + t * d - q)))
