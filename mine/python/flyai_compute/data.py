@@ -92,12 +92,21 @@ def label_classes(*ys):
 
 def decode_shard(b: bytes) -> dict:
     """A shard back as {rows, x_dim, y_kind, y_dim, x: [[...]], y: [...]}."""
-    if b[:8] != MAGIC:
+    if not isinstance(b, (bytes, bytearray)) or len(b) < 24 or b[:8] != MAGIC:
         raise ValueError("not a FLYDATA1 shard")
     rows, xd, kind, yd = struct.unpack_from("<4I", b, 8)
+    if rows < 1 or xd < 1 or yd < 1 or kind not in (0, 1):
+        raise ValueError(f"not a FLYDATA1 shard: rows={rows} x_dim={xd} y_kind={kind} y_dim={yd}")
+    _want = 24 + rows * xd * 4 + (rows * 4 if kind == 0 else rows * yd * 4)
+    if len(b) != _want:
+        raise ValueError(f"FLYDATA1 shard is {len(b)} bytes, header needs {_want}")
     xs = struct.unpack_from(f"<{rows * xd}f", b, 24)
     at = 24 + rows * xd * 4
     ys = struct.unpack_from(f"<{rows}I", b, at) if kind == 0 else struct.unpack_from(f"<{rows * yd}f", b, at)
+    if not all(v == v and abs(v) != float("inf") for v in xs) \
+            or (kind == 0 and any(v >= yd for v in ys)) \
+            or (kind == 1 and not all(v == v and abs(v) != float("inf") for v in ys)):
+        raise ValueError("FLYDATA1 shard holds non-finite values or a label past its class count")
     return {"rows": rows, "x_dim": xd, "y_kind": kind, "y_dim": yd,
             "x": [list(xs[r * xd:(r + 1) * xd]) for r in range(rows)],
             "y": list(ys) if kind == 0 else [list(ys[r * yd:(r + 1) * yd]) for r in range(rows)]}
@@ -105,7 +114,10 @@ def decode_shard(b: bytes) -> dict:
 
 def split(n: int, parts: int) -> Sequence[tuple]:
     """(start, end) of `parts` near-equal slices of n rows."""
-    parts = max(1, min(parts, n))
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1 \
+            or isinstance(parts, bool) or not isinstance(parts, int) or parts < 1:
+        raise ValueError(f"split needs positive integer n and parts, not {n!r}, {parts!r}")
+    parts = min(parts, n)
     return [(i * n // parts, (i + 1) * n // parts) for i in range(parts)]
 
 
