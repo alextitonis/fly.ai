@@ -107,6 +107,8 @@ def paid(tx_hash: str, sender: str, to: str) -> tuple[int, int] | None:
     None while the transaction isn't mined yet. Raises ValueError for a failed or unrelated transaction."""
     if not TX_HASH.match(tx_hash):
         raise ValueError("that isn't a transaction hash")
+    if not isinstance(sender, str) or not ADDRESS.match(sender) or not isinstance(to, str) or not ADDRESS.match(to):
+        raise ValueError("that isn't an address")
     receipt = rpc("eth_getTransactionReceipt", [tx_hash])
     if receipt is None:
         return None
@@ -114,10 +116,16 @@ def paid(tx_hash: str, sender: str, to: str) -> tuple[int, int] | None:
         raise ValueError("that transaction failed on chain")
     sent = 0
     for log in receipt.get("logs") or []:
+        if not isinstance(log, dict):
+            continue
         topics = log.get("topics") or []
-        if (log.get("address", "").lower() == TOKEN.lower() and len(topics) == 3 and topics[0].lower() == TRANSFER_TOPIC
+        if (isinstance(log.get("address"), str) and log["address"].lower() == TOKEN.lower() and len(topics) == 3
+                and all(isinstance(t, str) for t in topics) and topics[0].lower() == TRANSFER_TOPIC
                 and "0x" + topics[1][-40:].lower() == sender.lower() and "0x" + topics[2][-40:].lower() == to.lower()):
-            sent += int(log.get("data") or "0x0", 16)
+            try:
+                sent += int(log.get("data") or "0x0", 16)
+            except (TypeError, ValueError):
+                continue
     if not sent:
         raise ValueError("that transaction sends no $FLYAI from your wallet to Flybook")
     block = rpc("eth_getBlockByNumber", [receipt["blockNumber"], False])
