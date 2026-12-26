@@ -172,11 +172,18 @@ def vol_of(symbol: str, vols: dict | None = None) -> float:
 def zscores(prices: dict, history: list[dict], vols: dict | None = None) -> dict:
     """Moves over the history window and last round's chop, each in units of that coin's usual move.
     vols (fly_vols): fly coins' own usual moves; None keeps the old fixed VOL_FLY."""
+    def pos(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) and v > 0 else None
+    prices = prices if isinstance(prices, dict) else {}
+    history = [h for h in history if isinstance(h, dict)] if isinstance(history, (list, tuple)) else []
     old = history[-1] if history else {}
     span = math.sqrt(max(1, len(history)))
-    moves = {s: math.log(prices[s] / old[s]) / (vol_of(s, vols) * span) for s in prices if old.get(s) and prices[s] > 0}
+    moves = {s: math.log(pos(prices[s]) / pos(old.get(s))) / (vol_of(s, vols) * span)
+             for s in prices if pos(old.get(s)) and pos(prices[s])}
     last = history[0] if history else {}
-    chop = [abs(math.log(prices[s] / last[s])) / vol_of(s, vols) for s in prices if last.get(s) and prices[s] > 0]
+    chop = [abs(math.log(pos(prices[s]) / pos(last.get(s)))) / vol_of(s, vols)
+            for s in prices if pos(last.get(s)) and pos(prices[s])]
     return {"move": moves, "chop": float(np.mean(chop)) if chop else 0.0}
 
 
