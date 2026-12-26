@@ -18,12 +18,23 @@ from flyplays import Decision, Fly, Game, State, play
 W, H = 480, 480
 
 
+def _check_state(game) -> None:
+    vals = [getattr(game, k, None) for k in ("x", "y", "heading", "time_left")]
+    sugar = getattr(game, "sugar", None)
+    if (any(isinstance(v, bool) or not isinstance(v, (int, float)) or not -float("inf") < v < float("inf") for v in vals)
+            or not isinstance(sugar, (list, tuple)) or len(sugar) != 2
+            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not -float("inf") < v < float("inf") for v in sugar)):
+        raise ValueError("SugarRush has not started, or its state is malformed")
+
+
 class SugarRush(Game):
     name = "sugar"
     title = "A REAL FLY BRAIN HUNTS FOR SUGAR"
     score_name = "sugar"
 
     def start(self, seed):
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            raise ValueError(f"seed must be a non-negative integer, not {seed!r}")
         self.rng = np.random.default_rng(seed)
         self.x, self.y, self.heading = W / 2, H / 2, 0.0      # heading: radians, 0 = up the screen
         self.score, self.time_left = 0, 30.0
@@ -33,6 +44,9 @@ class SugarRush(Game):
         return (float(self.rng.uniform(40, W - 40)), float(self.rng.uniform(40, H - 40)))
 
     def tick(self, dt):
+        _check_state(self)
+        if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not 0 <= dt < float("inf"):
+            raise ValueError(f"dt must be a non-negative finite number, not {dt!r}")
         self.time_left -= dt
         self.x = float(np.clip(self.x + math.sin(self.heading) * 60 * dt, 10, W - 10))   # it always walks forward
         self.y = float(np.clip(self.y - math.cos(self.heading) * 60 * dt, 10, H - 10))
@@ -42,6 +56,7 @@ class SugarRush(Game):
         return State(alive=self.time_left > 0, score=self.score)
 
     def sense(self):
+        _check_state(self)
         # where the sugar is, seen from the fly: rotate into the fly's own frame (its heading = "ahead")
         dx, dy = self.sugar[0] - self.x, self.y - self.sugar[1]
         right = dx * math.cos(self.heading) - dy * math.sin(self.heading)
@@ -49,6 +64,9 @@ class SugarRush(Game):
         return [self.thing_at(right, ahead, 10, kind="target", key="sugar")]
 
     def act(self, d: Decision):
+        _check_state(self)
+        if not isinstance(getattr(d, "left", None), bool) or not isinstance(getattr(d, "right", None), bool):
+            raise ValueError(f"decision left/right must be booleans, not {d!r}")
         # the steering neurons turn the fly: 2 degrees per step, the way they said
         self.heading += math.radians(2) * ((1 if d.right else 0) - (1 if d.left else 0))
 
