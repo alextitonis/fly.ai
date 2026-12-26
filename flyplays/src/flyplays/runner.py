@@ -20,6 +20,17 @@ class Result:
     wall: float = 0.0
     clip: str | None = None
 
+    def __post_init__(self):
+        nums = (self.score, self.seconds, self.wall)
+        if (not isinstance(self.game, str) or not self.game or isinstance(self.seed, bool)
+                or not isinstance(self.seed, int) or self.seed < 0 or not isinstance(self.alive, bool)
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < float("inf") for v in nums)
+                or not isinstance(self.actions, dict)
+                or any(not isinstance(k, str) or not k or isinstance(v, bool) or not isinstance(v, int) or v < 0
+                       for k, v in self.actions.items())
+                or (self.clip is not None and (not isinstance(self.clip, str) or not self.clip))):
+            raise ValueError(f"malformed Result: {self!r}")
+
     def __str__(self) -> str:
         acts = ", ".join(f"{k} {v}" for k, v in self.actions.items())
         end = "still going" if self.alive else "game over"
