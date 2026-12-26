@@ -63,6 +63,9 @@ class Game:
     def thing_at(dx: float, ahead: float, radius: float, kind: str = "creature", key=None) -> Thing:
         """A Thing from screen geometry: `dx` to the player's right, `ahead` in front of it, both in the same
         units as `radius`. For a game seen from above where the player faces up, ahead = player_y - y."""
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v)
+                   for v in (dx, ahead, radius)) or radius <= 0 or not isinstance(kind, str) or not kind:
+            raise ValueError(f"malformed thing geometry: dx={dx!r} ahead={ahead!r} radius={radius!r} kind={kind!r}")
         dist = max(1e-6, float(np.hypot(dx, ahead)))
         return Thing(bearing=float(np.arctan2(dx, ahead)), size=2 * float(np.arctan(radius / dist)),
                      kind=kind, key=key)
@@ -72,10 +75,15 @@ class Tap:
     """A key that is pressed once per decision, then rests for `refractory` seconds (a flap, a jump, a shot)."""
 
     def __init__(self, refractory: float = 0.25):
+        if not isinstance(refractory, (int, float)) or isinstance(refractory, bool) \
+                or not 0 <= refractory < float("inf"):
+            raise ValueError(f"refractory must be finite and >= 0, not {refractory!r}")
         self.refractory = refractory
         self.since = 1e9
 
     def __call__(self, want: bool, dt: float) -> bool:
+        if not isinstance(dt, (int, float)) or isinstance(dt, bool) or not 0 <= dt < float("inf"):
+            raise ValueError(f"dt must be finite and >= 0, not {dt!r}")
         self.since += dt
         if want and self.since >= self.refractory:
             self.since = 0.0
