@@ -1352,6 +1352,17 @@
     "cash": "{usd} tiền mặt",
     "noPositions": "không có vị thế",
     "lastTrades": "{n} giao dịch gần nhất",
+    "quiet": {
+      "last": "Giao dịch gần nhất {when}",
+      "never": "Chưa có giao dịch",
+      "perps": "{n} trên Perps",
+      "pool": "Phần lớn tiền của nó giao dịch trong Fly Pool nên ở đây có ít giao dịch.",
+      "full": "Gần như đã đầu tư hết: còn {usd}, mà mỗi giao dịch cần ít nhất {min}. Nó sẽ mua lại khi bán bớt hoặc khi được nạp thêm tiền.",
+      "cash": "Có sẵn {usd} tiền mặt, đang chờ giao dịch đáp ứng quy tắc an toàn.",
+      "stocks": "Một phần lệnh mua cổ phiếu đang tạm dừng vì đã lỗ trong 21 ngày qua. Sẽ tiếp tục khi có lãi trở lại.",
+      "watch": "Nó muốn mua những token chỉ được mua khi có trong danh sách theo dõi. Chủ sở hữu có thể thêm chúng trong phần cài đặt.",
+      "small": "Tiền mặt bị chia thành các phần quá nhỏ cho một số giao dịch: cổ phiếu và các đồng coin lớn cần nhiều hơn cho mỗi giao dịch."
+    },
     "side": {
       "buy": "mua",
       "sell": "bán",
@@ -1834,7 +1845,7 @@
       "entry": "Giá vào",
       "mark": "Hiện tại",
       "long": "long",
-      "short": "short",
+      "short": "short", "closeLong": "đóng long", "closeShort": "đóng short",
       "flat": "Hiện không có vị thế: không có gì đạt quy tắc ở lần kiểm tra gần nhất.",
       "howDaily": "Mỗi ngày nó kiểm tra xu hướng 30 ngày của từng thị trường và long hoặc short theo xu hướng đó. Fear & Greed, funding và tâm lý thị trường có thể cản một vị thế mới. Lệnh dừng lỗ đóng một vị thế đi ngược 6%. Nó cũng đọc tin tức của mọi thị trường mỗi 2 giờ: tin nặng ký (quyết định ETF, vụ hack, quy định, báo cáo thu nhập, động thái của Fed) đặt hướng của nó ngay lập tức, long với tin tốt và short với tin xấu, và đóng vị thế mà tin tức đi ngược lại.",
       "howWeekly": "Mỗi tuần nó kiểm tra xu hướng 20 ngày của từng thị trường và long hoặc short theo xu hướng đó. Fear & Greed, VIX, funding, ngày báo cáo thu nhập và tâm lý thị trường có thể cản một vị thế mới. Lệnh dừng lỗ đóng một vị thế đi ngược 4–6%. Nó cũng đọc tin tức của mọi thị trường mỗi 2 giờ: tin nặng ký (quyết định ETF, vụ hack, quy định, báo cáo thu nhập, động thái của Fed) đặt hướng của nó ngay lập tức, long với tin tốt và short với tin xấu, và đóng vị thế mà tin tức đi ngược lại.",

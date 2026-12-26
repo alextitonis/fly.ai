@@ -1352,6 +1352,17 @@
     "cash": "{usd} cash",
     "noPositions": "no positions",
     "lastTrades": "Last {n} trades",
+    "quiet": {
+      "last": "Last trade {when}",
+      "never": "No trades yet",
+      "perps": "{n} on Perps",
+      "pool": "Most of its money trades in the Fly Pool, so few trades show here.",
+      "full": "Almost fully invested: {usd} is free and a trade needs at least {min}. It buys again after it sells something or money is added.",
+      "cash": "{usd} in cash is ready, waiting for a trade that passes its safety rules.",
+      "stocks": "Some of its stock buys are paused because they lost money over the last 21 days. They start again once they earn.",
+      "watch": "It wanted tokens it only buys from its watch list. Its owner can add them in the settings.",
+      "small": "Its cash is split into parts that are too small for some trades: stocks and big coins need more per trade."
+    },
     "side": {
       "buy": "buy",
       "sell": "sell",
@@ -1834,7 +1845,7 @@
       "entry": "Entry",
       "mark": "Now",
       "long": "long",
-      "short": "short",
+      "short": "short", "closeLong": "close long", "closeShort": "close short",
       "flat": "No positions right now: nothing met the rule at its last check.",
       "howDaily": "Each day it checks every market's 30-day trend and goes long or short with it. Fear & Greed, funding and market mood can hold back a new position. A stop closes a position that moves 6% against it. It also reads the news on every market every 2 hours: hard news (an ETF decision, a hack, regulation, earnings, a Fed move) sets its side right away, long on good news and short on bad, and closes a position the news goes against.",
       "howWeekly": "Each week it checks every market's 20-day trend and goes long or short with it. Fear & Greed, VIX, funding, earnings dates and market mood can hold back a new position. A stop closes a position that moves 4–6% against it. It also reads the news on every market every 2 hours: hard news (an ETF decision, a hack, regulation, earnings, a Fed move) sets its side right away, long on good news and short on bad, and closes a position the news goes against.",

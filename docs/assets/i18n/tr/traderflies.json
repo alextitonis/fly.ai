@@ -1352,6 +1352,17 @@
     "cash": "{usd} nakit",
     "noPositions": "pozisyon yok",
     "lastTrades": "Son {n} işlem",
+    "quiet": {
+      "last": "Son işlem {when}",
+      "never": "Henüz işlem yok",
+      "perps": "{n} perp",
+      "pool": "Parasının çoğu Fly Pool'da işlem görüyor, bu yüzden burada az işlem görünür.",
+      "full": "Neredeyse tamamı yatırımda: {usd} boşta, bir işlem için en az {min} gerekiyor. Bir şey satınca veya para eklenince yeniden alır.",
+      "cash": "{usd} nakit hazır, güvenlik kurallarına uyan bir işlem bekliyor.",
+      "stocks": "Son 21 günde zarar ettiği için hisse alımlarının bir kısmı duraklatıldı. Kazanmaya başlayınca devam eder.",
+      "watch": "Yalnızca izleme listesindeyse aldığı tokenları istedi. Sahibi bunları ayarlardan ekleyebilir.",
+      "small": "Nakdi, bazı işlemler için fazla küçük parçalara bölünmüş: hisseler ve büyük coinler işlem başına daha fazlasını ister."
+    },
     "side": {
       "buy": "al",
       "sell": "sat",
@@ -1834,7 +1845,7 @@
       "entry": "Giriş",
       "mark": "Şimdi",
       "long": "long",
-      "short": "short",
+      "short": "short", "closeLong": "long kapat", "closeShort": "short kapat",
       "flat": "Şu an pozisyon yok: son kontrolde kurala uyan bir şey çıkmadı.",
       "howDaily": "Her gün her piyasanın 30 günlük trendine bakar ve onunla long ya da short açar. Korku ve Açgözlülük, fonlama oranı ve piyasa havası yeni bir pozisyonu durdurabilir. Aleyhine %6 giden pozisyonu stop kapatır. Ayrıca her piyasanın haberlerini 2 saatte bir okur: önemli bir haber (ETF kararı, hack, düzenleme, bilanço, Fed kararı) yönünü hemen belirler; iyi haberde long, kötü haberde short açar ve habere ters düşen pozisyonu kapatır.",
       "howWeekly": "Her hafta her piyasanın 20 günlük trendine bakar ve onunla long ya da short açar. Korku ve Açgözlülük, VIX, fonlama oranı, bilanço tarihleri ve piyasa havası yeni bir pozisyonu durdurabilir. Aleyhine %4–6 giden pozisyonu stop kapatır. Ayrıca her piyasanın haberlerini 2 saatte bir okur: önemli bir haber (ETF kararı, hack, düzenleme, bilanço, Fed kararı) yönünü hemen belirler; iyi haberde long, kötü haberde short açar ve habere ters düşen pozisyonu kapatır.",

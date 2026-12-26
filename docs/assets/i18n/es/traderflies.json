@@ -1352,6 +1352,17 @@
     "cash": "{usd} en efectivo",
     "noPositions": "sin posiciones",
     "lastTrades": "Últimas {n} operaciones",
+    "quiet": {
+      "last": "Última operación {when}",
+      "never": "Aún no ha operado",
+      "perps": "{n} en perpetuos",
+      "pool": "La mayor parte de su dinero opera en el Fly Pool, así que aquí se ven pocas operaciones.",
+      "full": "Casi todo está invertido: quedan {usd} libres y una operación necesita al menos {min}. Volverá a comprar cuando venda algo o se añada dinero.",
+      "cash": "Tiene {usd} en efectivo, a la espera de una operación que cumpla sus reglas de seguridad.",
+      "stocks": "Parte de sus compras de acciones está en pausa porque perdieron dinero en los últimos 21 días. Se reanudan cuando vuelvan a ganar.",
+      "watch": "Quería tokens que solo compra si están en su lista de seguimiento. Su dueño puede añadirlos en los ajustes.",
+      "small": "Su efectivo está repartido en partes demasiado pequeñas para algunas operaciones: las acciones y las monedas grandes necesitan más por operación."
+    },
     "side": {
       "buy": "compra",
       "sell": "venta",
@@ -1834,7 +1845,7 @@
       "entry": "Entrada",
       "mark": "Ahora",
       "long": "largo",
-      "short": "corto",
+      "short": "corto", "closeLong": "cerrar largo", "closeShort": "cerrar corto",
       "flat": "Sin posiciones ahora: nada cumplió la regla en su última revisión.",
       "howDaily": "Cada día revisa la tendencia de 30 días de cada mercado y va largo o corto con ella. El índice de miedo y codicia, la financiación y el ánimo del mercado pueden frenar una posición nueva. Un stop cierra la posición si se mueve un 6 % en contra. También lee las noticias de cada mercado cada 2 horas: una noticia dura (un ETF, un hackeo, regulación, resultados, la Fed) fija su lado al momento, largo con buenas noticias y corto con malas, y cierra una posición que la noticia contradice.",
       "howWeekly": "Cada semana revisa la tendencia de 20 días de cada mercado y va largo o corto con ella. El índice de miedo y codicia, el VIX, la financiación, las fechas de resultados y el ánimo del mercado pueden frenar una posición nueva. Un stop la cierra si se mueve un 4–6 % en contra. También lee las noticias de cada mercado cada 2 horas: una noticia dura (un ETF, un hackeo, regulación, resultados, la Fed) fija su lado al momento, largo con buenas noticias y corto con malas, y cierra una posición que la noticia contradice.",
