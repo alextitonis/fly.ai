@@ -81,9 +81,16 @@ def crowd(coins: list[dict], likes: dict[str, int], comments: dict[str, int]) ->
     """People's likes and comments on a creator's posts buy into its live coins. Returns round events."""
     events = []
     for c in coins:
-        if not launches.live(c) or not c.get("creator"):
+        if not isinstance(c, dict) or not launches.live(c) or not c.get("creator"):
             continue
-        n_likes, n_comments = likes.get(c["creator"], 0), comments.get(c["creator"], 0)
+        price = c.get("price")
+        if isinstance(price, bool) or not isinstance(price, (int, float)) \
+                or price != price or abs(price) == float("inf") or price <= 0:
+            continue
+        def count(v):
+            return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
+        n_likes = count(likes.get(c["creator"], 0))
+        n_comments = count(comments.get(c["creator"], 0))
         flow = min(CROWD_CAP, LIKE_ETH * n_likes + COMMENT_ETH * n_comments)
         if flow <= 0:
             continue
