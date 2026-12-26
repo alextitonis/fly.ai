@@ -315,9 +315,11 @@ def add_to_collection(offers: list[str]) -> None:
 
 def region(spec: dict, image_id: str) -> dict:
     """Where the design goes: a named placement (a tee's large centre print), else Fourthwall's default."""
-    if spec.get("placement"):
-        return {"region": spec["region"], "imageId": image_id, "placementStrategy": "PLACEMENT_ID", "placementId": spec["placement"]}
-    return {"region": spec["region"], "imageId": image_id, "placementStrategy": "AUTO"}
+    spec = spec if isinstance(spec, dict) else {}
+    name = spec.get("region") if isinstance(spec.get("region"), str) and spec["region"] else "default"
+    if isinstance(spec.get("placement"), str) and spec["placement"]:
+        return {"region": name, "imageId": image_id, "placementStrategy": "PLACEMENT_ID", "placementId": spec["placement"]}
+    return {"region": name, "imageId": image_id, "placementStrategy": "AUTO"}
 
 
 def make(design: dict) -> None:
