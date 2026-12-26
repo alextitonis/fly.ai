@@ -18,7 +18,8 @@ from autonomy.localize import FusedLocalizer  # noqa: E402
 from autonomy.mission import Mission, MissionConfig  # noqa: E402
 from autonomy.report import Reporter  # noqa: E402
 from autonomy.steer import PlainSteer  # noqa: E402
-from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
+from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, SIGHT_TTL, SightingHandoff,  # noqa: E402
+                           TeamAgent, TeamReporter, TeamRoute, own_sights,
                            _around, affords_detour)
 from autonomy.udp_link import DEFAULT_MAX_BYTES, UdpLink, pick_free_udp_port  # noqa: E402
 
@@ -639,3 +640,31 @@ def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():
     tick(agents)
     assert agents[1].hf.holding == "0:1"
     assert agents[1].route.avoid == []
+
+
+def test_rebroadcast_sighting_expires_at_sight_ttl_not_twice_it():
+    hf = SightingHandoff(1)
+    # last seen at t=0, rebroadcast every few seconds with its age: still offered at 29.5, gone after the TTL
+    for t in (0.0, 10.0, 20.0, 29.5):
+        hf.hear({"id": 0, "t": t, "sights": [["person", 1.0, 2.0, 0.9, "0:1", t]]}, t)
+    hf._expire(29.5)
+    assert "0:1" in hf.open
+    hf._expire(SIGHT_TTL + 0.5)
+    assert "0:1" not in hf.open            # not claimable at 45 s, and not kept to ~60 s
+    # seen again (age back to 0): a fresh offer lives its full TTL
+    hf.hear({"id": 0, "t": 40.0, "sights": [["person", 1.0, 2.0, 0.9, "0:1", 0.0]]}, 40.0)
+    hf._expire(40.0 + SIGHT_TTL - 0.5)
+    assert "0:1" in hf.open
+    # a legacy 5-item broadcast still works, ageing from when it was heard
+    hf.hear({"id": 0, "t": 50.0, "sights": [["person", 1.0, 2.0, 0.9, "0:2"]]}, 50.0)
+    hf._expire(50.0 + SIGHT_TTL - 0.5)
+    assert "0:2" in hf.open
+
+
+def test_own_sights_carries_the_sighting_age():
+    import types
+    reporter = types.SimpleNamespace(r=types.SimpleNamespace(
+        confirm=3, finds=[{"sightings": 1, "last_t": 4.0, "id": 7, "kind": "person",
+                           "x": 1.0, "y": 2.0, "confidence": 0.9}]))
+    rows = own_sights(0, reporter, np.zeros(2), 10.0, set())
+    assert rows == [["person", 1.0, 2.0, 0.9, "0:7", 6.0]]

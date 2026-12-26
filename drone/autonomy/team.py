@@ -475,8 +475,14 @@ class SightingHandoff:
                 origin = int(sid.split(":", 1)[0])
             except ValueError:
                 continue
+            try:
+                age = float(item[5]) if len(item) > 5 else 0.0   # how old the sighting already was when sent
+            except (TypeError, ValueError):
+                age = 0.0
+            # "heard" is when the sighting was last seen, not when this packet landed: a rebroadcast of an
+            # ageing sighting must not restart its SIGHT_TTL, or it stays claimable for twice the TTL.
             self.open[sid] = {"sid": sid, "kind": item[0], "xy": np.array([float(item[1]), float(item[2])]),
-                              "sure": float(item[3]), "src": origin, "heard": t}
+                              "sure": float(item[3]), "src": origin, "heard": t - max(0.0, age)}
         for item in msg.get("looked") or []:
             if not isinstance(item, (list, tuple)) or len(item) < 2:
                 continue
@@ -647,7 +653,7 @@ class SightingHandoff:
 
 
 def own_sights(me: int, reporter: TeamReporter | None, offset: np.ndarray, t: float, closed: set[str]) -> list[list]:
-    """Unconfirmed sightings this drone still has, station frame: [kind, x, y, sure, sid]."""
+    """Unconfirmed sightings this drone still has, station frame: [kind, x, y, sure, sid, age]."""
     if reporter is None:
         return []
     rows = []
@@ -658,7 +664,8 @@ def own_sights(me: int, reporter: TeamReporter | None, offset: np.ndarray, t: fl
         if sid in closed:
             continue
         rows.append((float(f["last_t"]), [f["kind"], round(float(f["x"] + offset[0]), 2), round(float(f["y"] + offset[1]), 2),
-                                          round(float(f["confidence"]), 3), sid]))
+                                          round(float(f["confidence"]), 3), sid,
+                                          round(t - float(f["last_t"]), 2)]))   # age, so the TTL runs from last seen
     rows.sort(key=lambda r: -r[0])
     return [r[1] for r in rows[:8]]
 
