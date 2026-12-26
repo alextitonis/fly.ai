@@ -132,6 +132,12 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
     # one without the other would make a 9-field line the validators refuse
     if bool(chain) != bool(token):
         raise ValueError("chain and token go together (the 10-field line), or neither (8 fields)")
+    if (not isinstance(symbol,str) or not symbol or not isinstance(side,str) or not side
+            or any(isinstance(v,bool) or (v != "" and not isinstance(v,(int,float,str))) for v in (qty,usd,price))
+            or not isinstance(tx,str) or not isinstance(tag,str)
+            or (chain and (not isinstance(chain,str) or not re.fullmatch(r"eip155:\d+",chain)
+                           or not isinstance(token,str) or not re.fullmatch(r"0x[0-9a-fA-F]{40}",token)))):
+        raise ValueError(f"trade_line needs non-empty str symbol/side, numeric-or-str amounts, str tx/tag and a valid chain/token pair, not {symbol!r}, {side!r}, {qty!r}, {usd!r}, {price!r}, {tx!r}, {tag!r}, {chain!r}, {token!r}")
     fields = [t, symbol, side, _field(qty), _field(usd), _field(price), _field(tx), _field(tag)]
     if chain:
         fields += [chain, token]
