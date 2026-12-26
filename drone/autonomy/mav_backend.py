@@ -199,6 +199,9 @@ class MavLinkIO:
 
 class MavVehicle(Vehicle):
     def __init__(self, io: MavLinkIO, period: float = 0.02, home: np.ndarray | None = None):
+        _home = None if home is None else np.asarray(home, float)
+        if isinstance(period,bool) or np.ndim(period) != 0 or not np.isfinite(period) or period <= 0 or (_home is not None and (_home.shape != (2,) or not np.all(np.isfinite(_home)))):
+            raise ValueError(f"MavVehicle needs a positive finite period and a finite (2,) home, not {period!r}, {home!r}")
         self.io, self.period = io, period
         self.t0 = io.boot_ms
         self.target_ms = io.boot_ms
@@ -274,6 +277,8 @@ class MavVehicle(Vehicle):
         self.pad_errors.append(round(self.pad_error, 3))
 
     def take_off(self, height: float) -> None:
+        if isinstance(height,bool) or np.ndim(height) != 0 or not np.isfinite(height) or height <= 0:
+            raise ValueError(f"take_off height must be positive and finite, not {height!r}")
         if not self.parked:
             return
         zero = Command()
