@@ -64,7 +64,21 @@ def draw_hand(img, x, y, size, angle, color, spread) -> None:
     cv2.line(img, at(s * 0.38, s * 0.05), at(s * (0.85 + spread), -s * 0.3), color, max(1, int(s * 0.19)), cv2.LINE_AA)
 
 
+def _clip(frames, what="motion"):
+    if isinstance(frames, (str, bytes)) or frames is None:
+        raise ValueError(f"{what} needs finite (frames, {H}, {W}) grey clips, not {frames!r}")
+    _f = np.asarray(frames)
+    if (_f.ndim != 3 or _f.shape[0] < 1 or _f.shape[1:] != (H, W) or _f.dtype == bool
+            or _f.dtype.kind not in "fiu" or not np.all(np.isfinite(_f.astype(float)))
+            or np.any(_f < 0) or np.any(_f > 1)):
+        raise ValueError(f"{what} needs finite (frames, {H}, {W}) grey clips in [0, 1], not shape {getattr(_f, 'shape', None)}")
+    return _f.astype(np.float32)
+
+
 def rendered_clip(gesture: str, rng: np.random.Generator, hard: bool = False) -> np.ndarray:
+    if gesture not in GESTURES or not isinstance(rng, np.random.Generator) or not isinstance(hard, bool):
+        raise ValueError(f"rendered_clip needs a gesture in {GESTURES}, a Generator and a bool hard, "
+                         f"not {gesture!r}, {rng!r}, {hard!r}")
     """(FRAMES, H, W) grey 0..1. A hand of random size, shade, place and speed on a random background, with camera noise
     and light flicker. hard (the test set): hands, speeds and backgrounds outside what training saw."""
     scale = W * 1.1 * rng.uniform(1.0, 1.2) if hard else W * rng.uniform(0.3, 0.42) * 2
@@ -104,6 +118,7 @@ def rendered_clip(gesture: str, rng: np.random.Generator, hard: bool = False) ->
 def motion(frames: np.ndarray) -> np.ndarray:
     """Hassenstein-Reichardt correlators on ON and OFF contrast, normalised by the clip's own contrast so light level
     doesn't matter. (FRAMES, polarity 2, direction 4 [right, left, up, down], H, W), >= 0."""
+    frames = _clip(frames)
     prev = cv2.GaussianBlur(np.stack(list(frames), -1), (0, 0), 1.0).transpose(2, 0, 1)
     d = np.diff(prev, axis=0, prepend=prev[:1])
     out = np.zeros((len(frames), 2, 4, H, W), np.float32)
@@ -236,6 +251,11 @@ def dn_features(counts: np.ndarray) -> np.ndarray:
 def no_brain_features(clips: np.ndarray) -> np.ndarray:
     """The control: the same retina output straight to the readout, no neurons in between. Each clip: motion by polarity
     and direction on a 6 x 8 grid, over the clip. Same inputs, with the connectome taken out."""
+    if isinstance(clips, (str, bytes)) or clips is None:
+        raise ValueError(f"no_brain_features needs (clips, frames, {H}, {W}) clips, not {clips!r}")
+    clips = np.asarray(clips)
+    if clips.ndim != 4 or clips.shape[0] < 1:
+        raise ValueError(f"no_brain_features needs (clips, frames, {H}, {W}) clips, not shape {clips.shape}")
     out = []
     for c in clips:
         m = motion(c)
@@ -245,6 +265,11 @@ def no_brain_features(clips: np.ndarray) -> np.ndarray:
 
 
 def dataset(n_per: int, seed: int, hard: bool) -> tuple[np.ndarray, np.ndarray]:
+    if (isinstance(n_per, bool) or not isinstance(n_per, (int, np.integer)) or n_per < 1
+            or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0
+            or not isinstance(hard, bool)):
+        raise ValueError(f"dataset needs positive n_per, a non-negative seed and a bool hard, "
+                         f"not {n_per!r}, {seed!r}, {hard!r}")
     rng = np.random.default_rng(seed)
     clips, labels = [], []
     for i, g in enumerate(GESTURES):
