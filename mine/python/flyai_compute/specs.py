@@ -43,9 +43,15 @@ def replay(data: PathOrBytes, rule: Dict[str, Any], keys: List[Dict[str, Any]], 
 
 def mlp(layers: Sequence[int], activation: str = "relu", loss: str = "xent") -> Dict[str, Any]:
     """The built-in MLP: layers [inputs, hidden..., outputs], ReLU (or tanh), cross-entropy (labels) or mse (floats)."""
-    return {"mlp": {"layers": list(layers), "activation": activation, "loss": loss}}
+    layers = list(layers)
+    if len(layers) < 2 or any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in layers) \
+            or activation not in ("relu", "tanh") or loss not in ("xent", "mse"):
+        raise ValueError(f"mlp needs >=2 positive int layers, relu/tanh and xent/mse, not {layers!r}/{activation!r}/{loss!r}")
+    return {"mlp": {"layers": layers, "activation": activation, "loss": loss}}
 
 
 def wasm_model(path_or_bytes: PathOrBytes, params: int) -> Dict[str, Any]:
     """Your own model as a WebAssembly train step (see mine/examples/train-logreg). Needs theta0 in Fleet.train."""
+    if isinstance(params, bool) or not isinstance(params, int) or params < 1:
+        raise ValueError(f"params must be a positive int, not {params!r}")
     return {"wasm": path_or_bytes, "params": params}
