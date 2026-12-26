@@ -44,6 +44,11 @@ class Voice:
         """envelope_steps: loudness (>= 0) per simulation step, covering one chunk.
         Returns int16 PCM samples for that chunk (mono)."""
         envelope_steps = np.asarray(envelope_steps, np.float32)
+        if envelope_steps.ndim != 1 or not np.all(np.isfinite(envelope_steps)) \
+                or np.any(envelope_steps < 0) or not np.isfinite([dt, noise]).all() \
+                or dt <= 0 or noise < 0 or isinstance(sample_rate, bool) \
+                or not isinstance(sample_rate, int) or sample_rate < 1:
+            raise ValueError("synthesize needs a finite >= 0 envelope, dt > 0, noise >= 0 and a positive int sample_rate")
         n_samples = int(round(len(envelope_steps) * dt * sample_rate))
         if n_samples <= 0 or len(envelope_steps) == 0:
             return np.zeros(0, np.int16)
@@ -70,6 +75,9 @@ def mix_turns(speaker_index: int, envelopes: list[np.ndarray]) -> np.ndarray:
     """For a multi-member show: only the on-mic member's envelope drives sound
     this chunk. The other member's brain keeps running (state still carries),
     it just isn't the one you hear."""
+    if isinstance(speaker_index, bool) or not isinstance(speaker_index, int) \
+            or not 0 <= speaker_index < len(envelopes):
+        raise ValueError(f"speaker_index must be 0..{len(envelopes) - 1}, not {speaker_index!r}")
     return envelopes[speaker_index]
 
 
