@@ -40,6 +40,9 @@ def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
 
 
 def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
+    if any(isinstance(e, bool) or not isinstance(e, (int, float)) or e != e
+           or e in (float("inf"), float("-inf")) for e in (a_elo, b_elo)):
+        raise ValueError("elo ratings must be finite numbers")
     expected = 1 / (1 + 10 ** ((b_elo - a_elo) / 400))
     return round(K * (score - expected))
 
