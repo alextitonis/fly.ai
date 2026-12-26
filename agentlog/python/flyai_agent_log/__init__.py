@@ -207,6 +207,9 @@ def verify_day(signed: dict, agent_id: int, public_key: str) -> bool:
 
 
 def attestation_leaf(message: str, signature: str) -> str:
+    if not isinstance(message, str) or not isinstance(signature, str) \
+            or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})+", signature):
+        raise ValueError(f"message must be text and signature 0x hex bytes, not {message!r}, {signature!r}")
     """ERC-8547 pq-leaf-v2: keccak256(0x03 || keccak256(utf8(message)) || keccak256(signature)). fly.ai's validated days
     (FlyLogRootsV2) use it from 2026-12-06, so the anchored root commits to the signature too."""
     return _hex(_k(b"" + _k(message.encode()) + _k(_unhex(signature))))
@@ -256,8 +259,20 @@ def _get_json(url: str, body=None, timeout: float = 30):
 
 def fetch_log(day, fly: int | None = None, agent: int | None = None, server: str = SERVER) -> dict:
     """A signed day as fly.ai publishes it: lines, message, signature, key, validation, proof and Bitcoin stamp."""
-    path = f"fly/{int(fly)}" if fly is not None else f"agents/{int(agent)}"
-    return _get_json(f"{server.rstrip('/')}/api/validate/{path}/days/{_day_text(day)}")
+    if (fly is None) == (agent is None):
+        raise ValueError("give exactly one of fly or agent")
+    ident = fly if fly is not None else agent
+    if isinstance(ident, bool) or not isinstance(ident, int) or ident < 0:
+        raise ValueError(f"fly/agent id must be a non-negative integer, not {ident!r}")
+    if not isinstance(server, str) or not re.fullmatch(r"https?://[^\s/]+(?:/[^\s]*)?", server.rstrip("/")):
+        raise ValueError(f"server must be an http(s) URL, not {server!r}")
+    d = _day_text(day)
+    try:
+        date.fromisoformat(d)
+    except ValueError:
+        raise ValueError(f"day is not a real calendar day: {d!r}") from None
+    path = f"fly/{fly}" if fly is not None else f"agents/{agent}"
+    return _get_json(f"{server.rstrip('/')}/api/validate/{path}/days/{d}")
 
 
 def _root_on_chain(contract: str, day: str, rpc: str) -> str:
@@ -375,6 +390,17 @@ def check_log(log: dict, rpc: str = RPC, on_chain: bool = True) -> dict:
 def tamper(log: dict, how: str = "trade") -> dict:
     """A wrong copy, to see the checks fail: "trade" changes one trade line, "signature" flips one byte of the
     signature, "root" swaps the root in the signed text."""
+    if how not in ("trade", "signature", "root") or not isinstance(log, dict) \
+            or not isinstance(log.get("trades"), list) or any(not isinstance(t, str) for t in log["trades"]):
+        raise ValueError(f"log and how malformed: {log!r}, {how!r}")
+    if how == "signature" and (not isinstance(log.get("signature"), str)
+                               or not re.fullmatch(r"0x[0-9a-fA-F]{42,}", log["signature"])):
+        raise ValueError(f"signature too short to tamper: {log.get('signature')!r}")
+    if how == "root" and (not isinstance(log.get("message"), str) or not isinstance(log.get("root"), str)
+                          or log["root"] not in log["message"]):
+        raise ValueError("root tamper needs the root inside the signed message")
+    if how == "trade" and log["trades"] and len(log["trades"][0].split("|")) < 5:
+        raise ValueError(f"trade line has too few fields to tamper: {log['trades'][0]!r}")
     c = json.loads(json.dumps(log))
     if how == "trade" and c["trades"]:
         f = c["trades"][0].split("|")
