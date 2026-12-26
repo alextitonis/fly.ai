@@ -161,7 +161,10 @@ def personality(fly: dict) -> str:
 
 
 def prompt(fly: dict, style: str, idea: str | None) -> str:
-    what = f"in this scene: {idea}" if idea else MOTIF[personality(fly)]
+    fly = fly if isinstance(fly, dict) else {}
+    style = style if isinstance(style, str) and style in STYLES else "sticker"
+    idea = idea.strip() if isinstance(idea, str) and idea.strip() else None
+    what = f"in this scene: {idea}" if idea else MOTIF.get(personality(fly), MOTIF["normie"])
     return (f"{STYLES[style][1]}. A cute cartoon fruit fly character (a fruit fly, not a bee: slim body, no stripes, "
             f"no stinger) with a {memes.color_name(fly.get('color', ''))} body, big round glossy red compound eyes, two "
             f"short antennae and clear wings, {what}. A full-bleed square illustration: the fly is large and centred and "
