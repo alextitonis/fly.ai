@@ -157,7 +157,10 @@ class Memory:
     def sample(self, n: int, only=None) -> tuple[np.ndarray, np.ndarray]:
         """n rows split EVENLY over the contexts (as far as each has rows): a context seen long ago gets the same
         share as yesterday's."""
-        ctxs = [c for c in self.train if (only is None or c == only) and len(self.train[c][0])]
+        return self._sample(n, self.train if only is None else [only])
+
+    def _sample(self, n, contexts):
+        ctxs = [c for c in contexts if c in self.train and len(self.train[c][0])]
         if not ctxs or n <= 0:
             return None, None
         Xs, ys, left, per = [], [], n, {}
@@ -172,7 +175,10 @@ class Memory:
         return np.concatenate(Xs), np.concatenate(ys)
 
     def old(self, only=None) -> tuple[np.ndarray, np.ndarray]:
-        parts = [v for c, v in self.held.items() if (only is None or c == only) and len(v[0])]
+        return self._old(self.held if only is None else [only])
+
+    def _old(self, contexts):
+        parts = [self.held[c] for c in contexts if c in self.held and len(self.held[c][0])]
         if not parts:
             return None, None
         return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
@@ -331,7 +337,9 @@ class Sleeper:
         prune = key in self.chains and cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
-        rX, ry = self.memory.sample(n_reh, only)
+        # None in a sequence of labels is a context in its own right.
+        # Only the shared chain may rehearse across contexts.
+        rX, ry = self.memory.sample(n_reh) if key == "all" else self.memory._sample(n_reh, [only])
         if rX is not None:
             Xt, yt = np.concatenate([rX, Xt]), np.concatenate([ry, yt])
         order = rng.permutation(len(Xt))
@@ -354,8 +362,8 @@ class Sleeper:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
         # forgetting is checked per context: a gain on one never pays for a loss on another
         out["old"] = {}
-        for c in ([only] if only is not None else list(self.memory.held)):
-            oX, oy = self.memory.old(c)
+        for c in (self.memory.held if key == "all" else [only]):
+            oX, oy = self.memory._old([c])
             if oX is None:
                 continue
             sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))

@@ -409,3 +409,32 @@ def test_memory_fill_appends_in_one_batch_and_keeps_the_exact_reservoir(monkeypa
     got_X, got_y, got_seen = m.train["summer"]
     assert got_seen == seen == 500
     assert np.array_equal(got_X, want_X) and np.array_equal(got_y, want_y)
+
+
+def test_unlabelled_expert_rehearses_only_its_own_context():
+    s = Sleeper(RidgeHeads(), experts=True, hold_out=0.0)
+    X = np.zeros((4, 1))
+    s.wake(X, [0, 0, 10, 10], context=[None, None, "summer", "summer"])
+    s.sleep()
+
+    s.wake(X, np.zeros(4), context=[None] * 4)
+    chains = s.sleep()["chains"]
+    assert chains["all"]["rehearsal"] == 4
+    assert chains[None]["rehearsal"] == 2
+    assert chains[None]["accepted"]
+
+
+def test_old_gate_checks_unlabelled_rows_separately():
+    # Switching from 0 to 1 improves summer exactly as much as it hurts
+    # the rows with no season. Pooling their losses hides the regression.
+    X = np.zeros((4, 1))
+    learner = RidgeHeads()
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(4)), experts=True, hold_out=1.0)
+    s.memory.add(X, [0, 0, 1, 1], [None, None, "summer", "summer"])
+    s.wake(X, np.ones(4), context=[None] * 4)
+
+    chains = s.sleep()["chains"]
+    for key in ("all", None):
+        assert not chains[key]["accepted"]
+        assert chains[key]["old"]["None"] == {"candidate": -1.0, "current": 0.0}
+    assert set(chains[None]["old"]) == {"None"}
