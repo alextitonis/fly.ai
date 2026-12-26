@@ -154,9 +154,13 @@ def check_idea(idea: str) -> None:
 def texts(post: dict, neighbour: str | None) -> tuple[str, str]:
     """Top: what the fly 'said' (its post headline). Bottom: what really happened."""
     word, kind, truth = post["word"], post["kind"], post["truth"]
-    actions = sorted(post.get("actions") or [], key=lambda a: -a.get("z", 0))
+    actions = sorted((a for a in post.get("actions") or []
+                      if isinstance(a, dict) and isinstance(a.get("key"), str)
+                      and isinstance(a.get("z", 0), (int, float)) and not isinstance(a.get("z", 0), bool)
+                      and a.get("z", 0) == a.get("z", 0) and abs(a.get("z", 0)) != float("inf")),
+                     key=lambda a: -a.get("z", 0))
     did = ACTION_LABELS.get(actions[0]["key"], actions[0]["key"]) if actions else ""
-    cause = post.get("cause")
+    cause = post.get("cause") if isinstance(post.get("cause"), dict) else None
     really = CAUSE.get(cause["channel"], "{}").format(neighbour or "a neighbour") if cause else REALLY.get(truth, truth)
     if word not in LINES:
         top = f"*{did or 'twitches'}*"
