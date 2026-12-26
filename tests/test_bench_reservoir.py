@@ -98,3 +98,21 @@ def test_eye_accuracy_train_order_mixes_classes_for_readout_cv(monkeypatch):
     assert n_test == 45
     for fold in np.array_split(labels, 5):   # Readout.fit's default k
         assert set(fold.tolist()) == {0, 1, 2}
+
+
+def test_digit_pixel_selection_never_uses_held_out_images():
+    labels = np.repeat(np.arange(10), 4)
+    images = np.zeros((len(labels), 2))
+    images[:, 0] = labels / 100  # small but nonzero training variance
+    for seed in (0, 1):
+        train, test, pixels = bench.digit_split(images, labels, 1, seed)
+        np.testing.assert_array_equal(np.bincount(labels[train]), np.full(10, 3))
+        np.testing.assert_array_equal(np.sort(np.r_[train, test]), np.arange(len(labels)))
+        np.testing.assert_array_equal(pixels, [0])
+
+        # Only the test images light up pixel 1. Including even one in
+        # feature selection would make it outrank pixel 0.
+        changed = images.copy()
+        changed[test, 1] = 1
+        for before, after in zip((train, test, pixels), bench.digit_split(changed, labels, 1, seed)):
+            np.testing.assert_array_equal(after, before)

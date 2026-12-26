@@ -32,7 +32,8 @@ Tasks (readouts from flybrain.reservoir; identical input neurons, readout popula
 settings and seeds for every network):
 
   digits           the repository's own digit encoding (notebooks/reservoir.ipynb): 53 ORN types
-                    each carry one pixel of the sklearn 8x8 digits, 5 steps on / 3 off; the same
+                    each carry one pixel of the sklearn 8x8 digits (highest variance on this seed's
+                    training images only), 5 steps on / 3 off; the same
                     2,000-neuron sample is read out; ridge one-hot accuracy on a held-out split.
   eye-position     flybrain.eyes: a dark blob at azimuth -0.7 / 0 / +0.7 for 8 of 12 steps; the
                     visual_projection population is read out (the photoreceptors are the input;
@@ -252,13 +253,29 @@ def check_wiring(wirings):
 
 # ---- tasks ------------------------------------------------------------------------------------
 
-def digit_task(brain, W, seed, images, labels, pixels, inject_cells, readout_idx,
+def digit_split(images, labels, n_pixels, seed, frac=0.75):
+    """Choose the same training rows and input pixels for every wiring of this seed."""
+    rng = np.random.default_rng(seed + 5_000)
+    train = np.concatenate([rng.permutation(np.flatnonzero(labels == c))[: int(frac * (labels == c).sum())]
+                            for c in range(10)])
+    # Shuffle the train order (same members): concatenated per class it is ten
+    # class blocks, and Readout.fit's plain k-fold CV would hold out whole
+    # classes at a time, picking components/lambda on unseen-class folds.
+    train = rng.permutation(train)
+    test = np.setdiff1d(np.arange(len(labels)), train)
+    # Fitting the encoder on a separate split leaks test images into pixel selection.
+    pixels = np.sort(np.argsort(-images[train].var(0))[:n_pixels])
+    return train, test, pixels
+
+
+def digit_task(brain, W, seed, images, labels, inject_cells, readout_idx,
                on_steps=5, off_steps=3, amount=0.5, frac=0.75):
     """The repository's digit encoding (notebooks/reservoir.ipynb), read out over the whole-brain
     sample instead of the saturated Kenyon cells. Held-out one-hot ridge accuracy."""
     use_weights(brain, W)
     slot = on_steps + off_steps
     n = len(labels)
+    train, test, pixels = digit_split(images, labels, len(inject_cells), seed, frac)
 
     def encode(t):
         i, within = divmod(t, slot)
@@ -274,14 +291,6 @@ def digit_task(brain, W, seed, images, labels, pixels, inject_cells, readout_idx
     act = run(brain, n * slot, encode=encode, trace=trace)
     X = act[np.arange(n) * slot + slot - 1]              # read at the end of each digit's slot
 
-    rng = np.random.default_rng(seed + 5_000)
-    train = np.concatenate([rng.permutation(np.flatnonzero(labels == c))[: int(frac * (labels == c).sum())]
-                            for c in range(10)])
-    # Shuffle the train order (same members): concatenated per class it is ten
-    # class blocks, and Readout.fit's plain k-fold CV would hold out whole
-    # classes at a time, picking components/lambda on unseen-class folds.
-    train = rng.permutation(train)
-    test = np.setdiff1d(np.arange(n), train)
     r = Readout.fit(X[train], np.eye(10)[labels[train]], kind="ridge",
                     components=(20, 60, 200), lambdas=(1e-3, 1e-2, 1e-1, 1.0))
     return float((np.atleast_2d(r.predict(X[test])).argmax(1) == labels[test]).mean())
@@ -434,16 +443,14 @@ def main() -> None:
     print(f"readout sample: {len(sample)} neurons (fixed, excludes photoreceptors and "
           f"{len(kept_out)} neurons of {len(orn_types[:10])} ORN types)", file=sys.stderr, flush=True)
 
-    # digits: the repository's own encoding, fixed once (not per seed)
+    # Keep the image order and ORN order fixed across seeds.
     from sklearn.datasets import load_digits
     digits = load_digits()
     order = np.random.default_rng(1234).permutation(len(digits.target))
     images, labels = digits.data[order][: args.digits] / 16.0, digits.target[order][: args.digits]
-    train0 = np.concatenate([np.random.default_rng(0).permutation(np.flatnonzero(labels == c))
-                             [: int(0.75 * (labels == c).sum())] for c in range(10)])
-    pixels = np.sort(np.argsort(-images[train0].var(0))[: len(orn_types)])
     inject_cells = [brain.cells([t]) for t in np.random.default_rng(0).permutation(orn_types)]
-    print(f"digits: {len(labels)} images, {len(pixels)} of 64 pixels -> {len(orn_types)} ORN types",
+    n_pixels = min(images.shape[1], len(inject_cells))
+    print(f"digits: {len(labels)} images, {n_pixels} of 64 pixels -> {len(orn_types)} ORN types",
           file=sys.stderr, flush=True)
 
     vp = brain.cells(["visual_projection"])                  # readout for the eyes task
@@ -455,7 +462,7 @@ def main() -> None:
 
     tasks = {}
     if wanted is None or "digits" in wanted:
-        tasks["digits"] = lambda W, seed: digit_task(brain, W, seed, images, labels, pixels,
+        tasks["digits"] = lambda W, seed: digit_task(brain, W, seed, images, labels,
                                                      inject_cells, sample)
 
     results = {task: {net: [] for net in NETWORKS} for task in tasks}
