@@ -46,7 +46,16 @@ def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
 
 def matchmake(flies: list[dict], count: int, rng: np.random.Generator) -> list[tuple[dict, dict]]:
     """Up to `count` pairs of flies with neighbouring ratings, no fly twice."""
-    pool = sorted(flies, key=lambda f: (f.get("elo") or 1000, f["id"]))
+    clean, seen = [], set()
+    for f in flies:
+        if not isinstance(f, dict) or not f.get("id") or f["id"] in seen:
+            continue
+        seen.add(f["id"])
+        elo = f.get("elo")
+        elo = float(elo) if isinstance(elo, (int, float)) and not isinstance(elo, bool) \
+            and elo == elo and abs(elo) != float("inf") else 1000.0
+        clean.append((elo, str(f["id"]), f))
+    pool = [f for _, _, f in sorted(clean, key=lambda t: (t[0], t[1]))]
     used: set[str] = set()
     pairs = []
     for _ in range(count * 4):
