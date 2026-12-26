@@ -42,6 +42,10 @@ LAM = 1e-2
 
 def smell_bank(brain) -> tuple[dict, np.ndarray]:
     """{(odor_a, odor_b, level): projection-neuron trace averaged over the trial} from the connectome."""
+    _ct = np.asarray(getattr(brain,"cell_type",[])).astype(str)
+    _pn = np.flatnonzero((np.char.find(_ct,"PN") >= 0) & ~np.char.startswith(_ct,"WEDPN")) if _ct.size else np.array([],int)
+    if _pn.size == 0 or not ODORS or any(not isinstance(o,str) or not o for o in ODORS) or len(set(ODORS)) != len(ODORS) or not LEVELS or any(isinstance(l,bool) or np.ndim(l) != 0 or not np.isfinite(l) or l <= 0 for l in LEVELS):
+        raise ValueError(f"smell_bank needs PN cells, unique odor names and positive finite levels, not {len(_pn)} PN cells")
     ct = np.asarray(brain.cell_type).astype(str)
     pn = np.flatnonzero((np.char.find(ct, "PN") >= 0) & ~np.char.startswith(ct, "WEDPN"))   # WEDPN = hearing
     trace = Trace(brain, idx=pn, tau=0.1)
