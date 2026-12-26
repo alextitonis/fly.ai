@@ -213,6 +213,13 @@ def best_threshold(y, s, beta: float = 0.5):
 
 
 def pick(results):
+    if not isinstance(results, dict) or not results:
+        raise ValueError(f"results must be a non-empty dict, not {results!r}")
+    for g, v in results.items():
+        score = v[0] if isinstance(v, (list, tuple)) and v else None
+        if isinstance(score, bool) or not isinstance(score, (int, float, np.floating)) \
+                or score == float("inf") or score == -float("inf"):
+            raise ValueError(f"result score for {g!r} must be a finite number or NaN, not {score!r}")
     return max(results, key=lambda g: np.nan_to_num(results[g][0], nan=-1e9))
 
 
@@ -280,8 +287,33 @@ def move_samples(path: Path):
             np.asarray(rewards, np.float32), np.asarray(game, np.float32).reshape(-1, 4))
 
 
+def _check_grid(grid):
+    if not isinstance(grid, (list, tuple)) or not grid:
+        raise ValueError(f"grid must be a non-empty list of (components, lambda), not {grid!r}")
+    for g in grid:
+        if not isinstance(g, (list, tuple)) or len(g) != 2:
+            raise ValueError(f"grid entries must be (components, lambda), not {g!r}")
+        k, lam = g
+        if k is not None and (isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k <= 0):
+            raise ValueError(f"grid components must be a positive integer or None, not {k!r}")
+        if isinstance(lam, bool) or not isinstance(lam, (int, float, np.floating)) \
+                or not 0 <= float(lam) < float("inf"):
+            raise ValueError(f"grid lambda must be finite and non-negative, not {lam!r}")
+
+
 def fit_moves(Z, acts, r, lam):
     """Ridge regression per move: predicted HP swing from projected features."""
+    Z, acts, r = np.asarray(Z), np.asarray(acts), np.asarray(r)
+    if Z.dtype == bool or Z.dtype.kind not in "fiu" or Z.ndim != 2 or not len(Z) \
+            or not np.all(np.isfinite(Z.astype(float))):
+        raise ValueError(f"Z must be a finite 2-D feature array, not shape {Z.shape}")
+    if acts.ndim != 1 or r.ndim != 1 or len(acts) != len(Z) or len(r) != len(Z) \
+            or acts.dtype == bool or not set(np.unique(acts)) <= set(MOVES) \
+            or r.dtype == bool or r.dtype.kind not in "fiu" \
+            or not np.all(np.isfinite(r.astype(float))):
+        raise ValueError("acts must be moves in -1/0/1 and r finite rewards, one per row of Z")
+    _check_grid([(None, lam)])
+    Z, r = Z.astype(float), r.astype(float)
     W, b = np.zeros((len(MOVES), Z.shape[1])), np.zeros(len(MOVES))
     for i, move in enumerate(MOVES):
         sel = acts == move
@@ -296,6 +328,20 @@ def cv_moves(per_match, featurize, grid):
     """{(k, lam): (value, rewards)} for the greedy policy, leave-one-match-out.
     Exploration moves were uniformly random, so the mean reward of held-out holds where
     the random move equals the policy's choice is an unbiased estimate of its value."""
+    if not callable(featurize):
+        raise ValueError(f"featurize must be callable, not {featurize!r}")
+    _check_grid(grid)
+    if not isinstance(per_match, (list, tuple)) or not per_match:
+        raise ValueError(f"per_match must be a non-empty list, not {per_match!r}")
+    for match in per_match:
+        if not isinstance(match, (list, tuple)) or len(match) < 3:
+            raise ValueError(f"each match needs (features, acts, rewards, ...), not {match!r}")
+        _acts, _r = np.asarray(match[1]), np.asarray(match[2])
+        if _acts.ndim != 1 or _r.ndim != 1 or len(_acts) != len(_r) \
+                or (_acts.size and not set(np.unique(_acts)) <= set(MOVES)) \
+                or _r.dtype == bool or _r.dtype.kind not in "fiu" \
+                or not np.all(np.isfinite(_r.astype(float))):
+            raise ValueError("each match needs acts in -1/0/1 and finite rewards of equal length")
     chosen = {g: [] for g in grid}
     for train, test in folds(per_match):
         Xtr = np.concatenate([featurize(m) for m in train])
