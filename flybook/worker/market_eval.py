@@ -53,6 +53,11 @@ COHORTS = {
 
 
 def ci(diffs: np.ndarray, rng: np.random.Generator, n: int = 10_000) -> tuple[float, float, float]:
+    arr = np.asarray(diffs)
+    if arr.ndim != 1 or len(arr) == 0 or not np.issubdtype(arr.dtype, np.number) \
+            or np.issubdtype(arr.dtype, np.bool_) or not np.all(np.isfinite(arr)) \
+            or isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 1 or not hasattr(rng, "choice"):
+        raise ValueError(f"ci needs finite non-empty 1-D diffs, a Generator and n>=1, not {diffs!r}, n={n!r}")
     boots = rng.choice(diffs, size=(n, len(diffs)), replace=True).mean(1)
     return float(diffs.mean()), float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))
 
