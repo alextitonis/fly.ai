@@ -38,10 +38,17 @@ def model():
 
 
 def x_of(counts: np.ndarray, frames: int | None = None) -> np.ndarray:
+    if not isinstance(counts, np.ndarray) or counts.ndim != 2 or not np.issubdtype(counts.dtype, np.number) \
+            or not np.all(np.isfinite(counts)) or (frames is not None and (
+                isinstance(frames, bool) or not isinstance(frames, (int, np.integer))
+                or not 1 <= frames <= counts.shape[1])):
+        raise ValueError(f"counts must be a finite 2-D array and frames in 1..width, not {getattr(counts, 'shape', counts)!r}, {frames!r}")
     return g.dn_features(counts[:, :frames])
 
 
 def same_neurons(tr, ty, te, ey, k: int = 50) -> dict:
+    if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1:
+        raise ValueError(f"k must be a positive int, not {k!r}")
     half = len(tr) // 2
     a, b = model().fit(x_of(tr[:half]), ty[:half]), model().fit(x_of(tr[half:]), ty[half:])
     probe = x_of(te)
