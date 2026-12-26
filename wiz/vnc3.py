@@ -35,6 +35,15 @@ SETTINGS = [(0.020, 0.0), (0.005, 0.004), (0.002, 0.004)]
 
 def measure(brain: FlyBrain, g: dict, vnc: np.ndarray, seed: int) -> dict:
     """vnc.measure with windows of 1 s whatever the step, and DN drive scaled to the step."""
+    if isinstance(seed,bool) or not isinstance(seed,(int,np.integer)):
+        raise ValueError(f"seed must be an integer, not {seed!r}")
+    if isinstance(brain.dt,bool) or np.ndim(brain.dt) != 0 or not np.isfinite(brain.dt) or brain.dt <= 0:
+        raise ValueError(f"brain.dt must be finite and positive, not {brain.dt!r}")
+    def _cells(v):
+        a = np.asarray(v)
+        return a.ndim == 1 and a.size > 0 and np.issubdtype(a.dtype, np.integer) and (a >= 0).all()
+    if not isinstance(g,dict) or not g or any(not _cells(v) for v in g.values()) or not _cells(vnc):
+        raise ValueError("measure needs non-empty groups and vnc of non-negative integer cell indices")
     steps = round(1.0 / brain.dt)
     watch = np.unique(np.concatenate([*g.values(), vnc]))
     pos = {k: np.searchsorted(watch, v) for k, v in g.items()}
