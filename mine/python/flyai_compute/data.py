@@ -43,18 +43,36 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     For classification pass integer labels and ``classes`` (or let it be max(label) + 1). For regression pass float
     targets, one row per x row (a 1-D list counts as one target a row).
     """
+    if classes is not None and (isinstance(classes, bool) or not isinstance(classes, int) or classes < 1):
+        raise ValueError(f"classes must be a positive integer, not {classes!r}")
+    _np0 = _np()
+    if _np0 is not None and isinstance(x, _np0.ndarray):
+        if x.dtype == bool or x.dtype.kind not in "fiu" or not _np0.all(_np0.isfinite(x.astype(float))):
+            raise ValueError(f"x must be finite numbers, not {x!r}")
+    elif isinstance(x, (str, bytes)) or x is None or any(
+            isinstance(r, (str, bytes)) or r is None or any(
+                isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) == float("inf")
+                for v in r) for r in x):
+        raise ValueError(f"x must be rows of finite numbers, not {x!r}")
     xb, rows, cols = _floats(x)
     np = _np()
     labels = None
     if np is not None and isinstance(y, np.ndarray):
-        if y.ndim == 1 and np.issubdtype(y.dtype, np.integer):
+        if y.ndim == 1 and np.issubdtype(y.dtype, np.integer) and y.dtype != bool:
             labels = [int(v) for v in y]
+        elif y.dtype == bool or y.dtype.kind not in "fiu" or not np.all(np.isfinite(y.astype(float))):
+            raise ValueError(f"y must be labels or finite float targets, not {y!r}")
         else:
             yb, yr, yc = _floats(y.reshape(len(y), -1).astype("float64"))
-    elif all(isinstance(v, int) for v in y):
+    elif isinstance(y, (str, bytes)) or y is None:
+        raise ValueError(f"y must be labels or float targets, not {y!r}")
+    elif all(isinstance(v, int) and not isinstance(v, bool) for v in y):
         labels = [int(v) for v in y]
     else:
         yy = [v if isinstance(v, (list, tuple)) else [v] for v in y]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) == float("inf")
+               for row in yy for v in row):
+            raise ValueError(f"y must be labels or finite float targets, not {y!r}")
         yb, yr, yc = _floats(yy)
     if labels is not None:
         if len(labels) != rows:
@@ -78,13 +96,23 @@ def label_classes(*ys):
             continue
         np = _np()
         if np is not None and isinstance(y, np.ndarray):
-            if y.ndim != 1 or not np.issubdtype(y.dtype, np.integer):
+            if y.ndim != 1 or not np.issubdtype(y.dtype, np.integer) or y.dtype == bool:
+                if y.dtype == bool:
+                    raise ValueError(f"labels must be non-negative integers, not {y!r}")
                 return None
             if len(y):
+                if int(y.min()) < 0:
+                    raise ValueError(f"labels must be non-negative, not {y!r}")
                 top = max(top, int(y.max()))
-        elif all(isinstance(v, int) for v in y):
+        elif isinstance(y, (str, bytes)):
+            raise ValueError(f"label_classes needs label sequences, not {y!r}")
+        elif all(isinstance(v, int) and not isinstance(v, bool) for v in y):
             if len(y):
+                if min(y) < 0:
+                    raise ValueError(f"labels must be non-negative, not {y!r}")
                 top = max(top, max(int(v) for v in y))
+        elif any(isinstance(v, bool) for v in y):
+            raise ValueError(f"labels must be non-negative integers, not {y!r}")
         else:
             return None
     return top + 1 if top >= 0 else None
