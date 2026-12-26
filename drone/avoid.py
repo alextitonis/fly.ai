@@ -272,6 +272,8 @@ def brakebench(a) -> dict:
 
 
 def scatter_pillars(seed: int, n: int = 8, gap: float = 1.0) -> list[tuple[float, float]]:
+    if isinstance(seed,bool) or not isinstance(seed,(int,np.integer)) or seed < 0 or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 0 or isinstance(gap,bool) or not np.isfinite(gap) or gap < 0:
+        raise ValueError(f"scatter_pillars needs seed >= 0, n >= 0 and finite gap >= 0, not {seed!r}, {n!r}, {gap!r}")
     rng = np.random.default_rng(seed + 90000)
     out: list[tuple[float, float]] = []
     for _ in range(20000):
