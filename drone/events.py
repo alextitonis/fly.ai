@@ -34,6 +34,8 @@ class Event:
 
 class Events:
     def __init__(self, cooldown: float = 0.0):
+        if not isinstance(cooldown, (int, float)) or isinstance(cooldown, bool) or not 0 <= cooldown < float("inf"):
+            raise ValueError(f"cooldown must be finite and >= 0, not {cooldown!r}")
         self.hooks: dict[str, list[Callable]] = defaultdict(list)
         self.cooldown = cooldown               # seconds before the same event and key can fire again
         self.last: dict[tuple, float] = {}
@@ -41,6 +43,8 @@ class Events:
 
     def on(self, name: str, hook: Callable) -> Callable:
         """Call hook(event) on this event; "*" means all of them. Returns the hook, so off() can take it back."""
+        if not isinstance(name, str) or not name or not callable(hook):
+            raise ValueError("event name must be a non-empty string and hook callable")
         self.hooks[name].append(hook)
         return hook
 
