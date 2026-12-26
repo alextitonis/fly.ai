@@ -178,11 +178,21 @@ def drift(coins: list[dict], rng) -> list[dict]:
 # ---- who the fly is ----
 
 def launch_state(mind: dict) -> dict:
-    st = mind.setdefault("launch", {})
-    st.setdefault("urge", 0.0)
-    st.setdefault("coins", [])
-    st.setdefault("rounds", 0)
-    st.setdefault("last_round", None)
+    st = mind.get("launch") if isinstance(mind, dict) else None
+    if not isinstance(st, dict):
+        st = {}
+        mind["launch"] = st
+    urge = st.get("urge")
+    if isinstance(urge, bool) or not isinstance(urge, (int, float)) or not math.isfinite(urge):
+        st["urge"] = 0.0
+    if not isinstance(st.get("coins"), list):
+        st["coins"] = []
+    rounds = st.get("rounds")
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 0:
+        st["rounds"] = 0
+    last = st.get("last_round")
+    if last is not None and (isinstance(last, bool) or not isinstance(last, int) or last < 0):
+        st["last_round"] = None
     return st
 
 
@@ -205,8 +215,15 @@ def grow_urge(fly: dict, mind: dict, did: set[str], dopamine: float) -> None:
     """Once a round: the itch to launch grows with personality and what its brain just did."""
     st = launch_state(mind)
     st["rounds"] += 1
-    risk = clip((float(mind["traits"].get("risk", 0.25)) - 0.10) / 0.30, 0, 1)
-    excitability = clip((float((fly.get("temperament") or {}).get("excitability", 1.0) or 1.0) - 0.9) / 0.3, 0, 1)
+    def num(v, default):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) else default
+    traits = mind.get("traits") if isinstance(mind.get("traits"), dict) else {}
+    temperament = fly.get("temperament") if isinstance(fly, dict) \
+        and isinstance(fly.get("temperament"), dict) else {}
+    risk = clip((num(traits.get("risk"), 0.25) - 0.10) / 0.30, 0, 1)
+    excitability = clip(((num(temperament.get("excitability"), 1.0) or 1.0) - 0.9) / 0.3, 0, 1)
+    dopamine = num(dopamine, 0.0)
     gain = 0.05 + 0.12 * risk + 0.06 * excitability + 0.08 * max(0.0, dopamine) \
         + (0.15 if "buzzed" in did else 0.0) + (0.05 if "turned" in did else 0.0)
     st["urge"] = round(min(3.0, st["urge"] + gain), 4)
