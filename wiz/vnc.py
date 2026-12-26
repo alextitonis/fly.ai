@@ -38,7 +38,12 @@ DN_VOLTS = 0.8   # ~25 Hz in the DNs, the rate looming itself evokes in DNp01 (p
 
 
 def motor_keys(g: dict) -> list[str]:
-    return [k for k in g if not k.startswith(("DNg100", "DNa02", "DNp01", "MDN"))]
+    if not isinstance(g, dict) or not g or any(not isinstance(k, str) or not k for k in g):
+        raise ValueError(f"groups must be a non-empty dict with string keys, not {g!r}")
+    keys = [k for k in g if not k.startswith(("DNg100", "DNa02", "DNp01", "MDN"))]
+    if not keys:
+        raise ValueError(f"groups hold no motor groups: {sorted(g)!r}")
+    return keys
 
 
 def measure(brain: FlyBrain, g: dict, vnc: np.ndarray, tonic: float, seed: int) -> dict:
@@ -69,6 +74,18 @@ def measure(brain: FlyBrain, g: dict, vnc: np.ndarray, tonic: float, seed: int) 
 
 
 def verdict(m: dict, keys: list[str]) -> dict:
+    def _num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+    if not isinstance(m, dict) or not isinstance(keys, (list, tuple)) or not keys or len(set(keys)) != len(keys) \
+            or any(not isinstance(k, str) or not k for k in keys) or not isinstance(m.get("rest"), dict) \
+            or not isinstance(m["rest"].get("groups"), dict) \
+            or any(not _num(m["rest"]["groups"].get(k)) or m["rest"]["groups"][k] < 0 for k in keys) \
+            or not _num(m["rest"].get("vnc_mean")) or m["rest"]["vnc_mean"] < 0 \
+            or not _num(m["rest"].get("vnc_saturated")) or not 0 <= m["rest"]["vnc_saturated"] <= 1 \
+            or any(not isinstance(m.get(c), dict) or any(
+                not isinstance(m[c].get(k), dict) or not _num(m[c][k].get("delta")) or not _num(m[c][k].get("t"))
+                for k in keys) for c in COMMANDS):
+        raise ValueError(f"malformed verdict input: keys={keys!r}, measurement={m!r}")
     rest = m["rest"]
     ok_rest = all(rest["groups"][k] <= 5 for k in keys) and rest["vnc_mean"] <= 10 and rest["vnc_saturated"] <= 0.01
     moved = {c: max((m[c][k]["delta"] for k in keys if m[c][k]["t"] >= 4), default=0.0) for c in COMMANDS}
@@ -88,6 +105,11 @@ def verdict(m: dict, keys: list[str]) -> dict:
 
 
 def configure(brain: FlyBrain, base: np.ndarray, onto_vnc: np.ndarray, gain: float) -> None:
+    base, onto_vnc = np.asarray(base), np.asarray(onto_vnc)
+    if not isinstance(gain, (int, float)) or isinstance(gain, bool) or gain != gain or abs(gain) == float("inf") \
+            or gain <= 0 or base.shape != np.shape(brain.weights) or onto_vnc.shape != base.shape \
+            or onto_vnc.dtype != bool or not np.all(np.isfinite(base)):
+        raise ValueError(f"malformed configure input: gain={gain!r}, base/onto shapes {base.shape}/{onto_vnc.shape}")
     brain.weights[:] = base
     brain.weights[onto_vnc] *= np.float32(gain)
 
