@@ -22,6 +22,8 @@ def reset() -> None:
 
 
 def of(key: int, n_kc: int) -> dict:
+    if isinstance(key,bool) or not isinstance(key,int) or key < 0 or isinstance(n_kc,bool) or not isinstance(n_kc,int) or n_kc < 1:
+        raise ValueError(f"of needs a non-negative int key and positive int n_kc, not {key!r}, {n_kc!r}")
     s = STATE.get(key)
     if s is None:
         s = STATE[key] = {"w": np.zeros(n_kc, np.float32), "elig": None}
@@ -30,6 +32,11 @@ def of(key: int, n_kc: int) -> dict:
 
 def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
     """The dopamine that arrived now goes to the cells each fly's last look left active."""
+    if (isinstance(keys,(str,bytes)) or isinstance(dopamine,(str,bytes)) or len(keys) != len(dopamine)
+            or isinstance(n_kc,bool) or not isinstance(n_kc,int) or n_kc < 1
+            or any(isinstance(k,bool) or not isinstance(k,int) or k < 0 for k in keys)
+            or any(isinstance(d,bool) or not isinstance(d,(int,float)) or d != d or d in (float("inf"),float("-inf")) for d in dopamine)):
+        raise ValueError(f"learn needs equal-length int keys and finite dopamine with a positive n_kc, not {keys!r}, {dopamine!r}, {n_kc!r}")
     for key, d in zip(keys, dopamine):
         s = of(key, n_kc)
         if s["elig"] is None or not d:
