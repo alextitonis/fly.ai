@@ -76,6 +76,9 @@ def groups(brain: FlyBrain) -> dict[str, np.ndarray]:
 
 
 def cells(brain: FlyBrain, types, side) -> np.ndarray:
+    if side not in (None, "L", "R") or not (types == "SNta*" or (
+            isinstance(types, (list, tuple)) and types and all(isinstance(t, str) and t for t in types))):
+        raise ValueError(f"types must be 'SNta*' or a non-empty list of names and side None/L/R, not {types!r}, {side!r}")
     if types == "SNta*":
         ct = brain.cell_type.astype(str)
         mask = np.char.startswith(ct, "SNta")
@@ -87,6 +90,11 @@ def cells(brain: FlyBrain, types, side) -> np.ndarray:
 
 def run(brain: FlyBrain, inject, steps: int, watch: np.ndarray) -> np.ndarray:
     """Spike counts (len(watch), batch) over `steps`."""
+    w = np.asarray(watch)
+    if isinstance(steps, bool) or not isinstance(steps, (int, np.integer)) or steps < 0 \
+            or w.ndim != 1 or not np.issubdtype(w.dtype, np.integer) or np.any(w < 0) \
+            or np.any(w >= brain.n) or len(np.unique(w)) != len(w):
+        raise ValueError(f"steps must be >=0 and watch distinct neuron indices in [0, {brain.n}), not {steps!r}, {watch!r}")
     where = np.full(brain.n, -1)
     where[watch] = np.arange(len(watch))
     counts = np.zeros((len(watch), brain.batch), np.int32)
