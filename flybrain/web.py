@@ -43,7 +43,11 @@ PART_BYTES = 40_000_000
 
 def _varints(values: np.ndarray) -> bytes:
     """LEB128 unsigned varints for a non-negative integer array, vectorised by byte length."""
-    v = values.astype(np.uint64)
+    arr = np.asarray(values)
+    if arr.ndim != 1 or not np.issubdtype(arr.dtype, np.integer) or np.issubdtype(arr.dtype, np.bool_) \
+            or np.any(arr < 0) or np.any(arr >= (1 << 35)):
+        raise ValueError(f"varints need a 1-D integer array in [0, 2^35), not {values!r}")
+    v = arr.astype(np.uint64)
     length = np.ones(len(v), np.int64)
     for k in range(1, 5):
         length += v >= (1 << (7 * k))
@@ -58,6 +62,8 @@ def _varints(values: np.ndarray) -> bytes:
 
 
 def export_web(out: Path | str, data: Path | str | None = None, sensory_input: bool = False) -> dict:
+    if not isinstance(out, (str, Path)) or not str(out).strip() or not isinstance(sensory_input, bool):
+        raise ValueError(f"out must be a non-empty path and sensory_input a bool, not {out!r}, {sensory_input!r}")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = ensure_data(data)
