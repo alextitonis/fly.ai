@@ -229,6 +229,9 @@ def run_clips(brain: FlyBrain, retina: Retina, clips: np.ndarray, seed: int) -> 
 
 def dn_features(counts: np.ndarray) -> np.ndarray:
     """The readout's input: log spikes of each descending neuron in five stretches of the clip, so timing counts."""
+    counts = np.asarray(counts, float)
+    if counts.ndim != 2 or not counts.size or counts.shape[1] < 5 or not np.isfinite(counts).all() or (counts < 0).any():
+        raise ValueError(f"dn_features needs finite non-negative (neurons, >=5 steps) counts, not shape {counts.shape}")
     n = counts.shape[1] // 5
     return np.log1p(np.stack([counts[:, i * n:(i + 1) * n].sum(1) for i in range(5)], 1).reshape(len(counts), -1).astype(np.float32))
 
