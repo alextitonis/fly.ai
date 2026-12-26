@@ -397,7 +397,7 @@ def flyai_usd() -> float | None:
         prices.append(float(best["priceUsd"]))
     except Exception:
         pass
-    prices = [p for p in prices if p > 0]
+    prices = [p for p in prices if p > 0 and p != float("inf")]
     if not prices:
         return _price[1] if _price else None
     _price = (time.monotonic(), min(prices))
