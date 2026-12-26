@@ -143,6 +143,19 @@ def wing_groups(brain) -> dict[str, np.ndarray]:
     return {"L": left, "R": right, "other": np.setdiff1d(wing, np.concatenate([left, right]))}
 
 
+def _trial_assignments(rng, trials, batch, n_labels):
+    """Balance labels within each trial and across trials, even for small batches."""
+    labels = np.arange(n_labels)
+    slots = np.arange(batch)
+    for t in range(trials):
+        offset = t * batch % n_labels
+        # Rotate the extra slots through a random order. For complete batches
+        # keep the original single permutation per trial and hence its seed stream.
+        if offset == 0 and batch % n_labels:
+            labels = rng.permutation(n_labels)
+        yield rng.permutation(labels[(offset + slots) % n_labels])
+
+
 def speak(brain, trials: int, seed: int, tag: str) -> dict:
     """Every fly in the batch is a sender, each trial in a balanced random context."""
     B, rng = brain.batch, np.random.default_rng(seed)
@@ -154,13 +167,14 @@ def speak(brain, trials: int, seed: int, tag: str) -> dict:
     labels = np.zeros(trials * B, np.int64)
     rate = np.zeros((trials * B, 2), np.float32)      # all-neuron spikes/s: warmup, context
     t0 = time.perf_counter()
-    for t in range(trials):
-        ctx = rng.permutation(np.resize(np.arange(len(NAMES)), B))
+    for t, ctx in enumerate(_trial_assignments(rng, trials, B, len(NAMES))):
         rows = slice(t * B, (t + 1) * B)
         labels[rows] = ctx
         brain.reset(seed * 10_000 + t)
         for s in range(W + S):
             fired = brain.step(inject=inject(ctx) if s >= W else ())
+            if B == 1:
+                fired = [fired]
             songs[rows, s] = count(fired)[:, :2]
             n = np.array([len(f) for f in fired])
             rate[rows, int(s >= W)] += n / ((S if s >= W else W) * brain.dt)
@@ -193,9 +207,8 @@ def listen(brain, sound: np.ndarray, labels: np.ndarray, gain: float, trials: in
     src = np.zeros(n, np.int64)
     rate = np.zeros(n, np.float32)
     t0 = time.perf_counter()
-    for t in range(trials):
+    for t, c in enumerate(_trial_assignments(rng, trials, B, 3)):
         rows = slice(t * B, (t + 1) * B)
-        c = rng.permutation(np.resize(np.arange(3), B))
         k = rng.choice(len(sound), B, replace=False)
         heard = sound[k].copy()
         for b in np.flatnonzero(c == 1):             # shuffle the song part only
@@ -207,6 +220,8 @@ def listen(brain, sound: np.ndarray, labels: np.ndarray, gain: float, trials: in
         for s in range(W + S):
             amount = np.minimum(gain * heard[:, s - 1], EAR_CAP) if s > 0 else np.zeros(B, np.float32)
             fired = brain.step(inject=[(ear, amount)])
+            if B == 1:
+                fired = [fired]
             f = trace.observe(fired)
             if s >= W:
                 X[rows] += f.T / S
