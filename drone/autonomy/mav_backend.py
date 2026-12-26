@@ -121,12 +121,18 @@ class MavLinkIO:
         return px4_mode(hb.custom_mode) if hb is not None else (0, 0)
 
     def set_mode(self, main: int, sub: int = 0) -> None:
+        if any(isinstance(x,bool) or not isinstance(x,(int,np.integer)) or not 0 <= x <= 0xFF for x in (main,sub)):
+            raise ValueError(f"PX4 main/sub modes must be bytes, not {main!r}, {sub!r}")
         self.command(mavutil.mavlink.MAV_CMD_DO_SET_MODE, mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, main, sub)
 
     def arm(self, on: bool) -> None:
+        if not isinstance(on,bool):
+            raise ValueError(f"arm needs a bool, not {on!r}")
         self.command(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 1.0 if on else 0.0)
 
     def set_param(self, name: str, value: float | int) -> None:
+        if not isinstance(name,str) or not name or len(name) > 16 or isinstance(value,bool) or np.ndim(value) != 0 or not np.isfinite(value) or (isinstance(value,(int,np.integer)) and not -2**31 <= value < 2**31):
+            raise ValueError(f"set_param needs a 1-16 char name and a finite value, not {name!r}, {value!r}")
         if isinstance(value, int):                     # PX4 takes an int32 bit-for-bit in the float field
             v, kind = struct.unpack("<f", struct.pack("<i", value))[0], mavutil.mavlink.MAV_PARAM_TYPE_INT32
         else:
