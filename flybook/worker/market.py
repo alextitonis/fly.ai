@@ -227,7 +227,11 @@ def real_prices(coins: list[dict], live: dict[str, float], vols: dict | None = N
     out, events = [], []
     for symbol, name, address, category in live_prices.TOKENS:
         prev = (old.get(symbol) or {}).get("price")
-        price = live.get(symbol) or prev
+        if isinstance(prev, bool) or not isinstance(prev, (int, float)) or not math.isfinite(prev) or prev <= 0:
+            prev = None
+        price = live.get(symbol)
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
+            price = prev
         if not price:
             continue
         regime = "calm"
