@@ -52,6 +52,8 @@ OUT = MODEL / "candidate-words"
 
 
 def draw_live(rng: np.random.Generator, live: list[dict]) -> dict:
+    if not live:
+        return {}
     r = rng.random()
     if r < 0.70:
         return live[int(rng.integers(len(live)))]
