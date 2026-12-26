@@ -220,7 +220,27 @@ def trace_width(matches) -> int:
     return next(x.shape[-1] for *_, traces in matches for x in traces.values())
 
 
+def _check_fly(fly, allow_none: bool = False) -> None:
+    if allow_none and fly is None:
+        return
+    if isinstance(fly, bool) or not isinstance(fly, int) or fly < 0:
+        raise ValueError(f"fly must be a non-negative integer, not {fly!r}")
+
+
 def punch_auc(matches, fly: int) -> float:
+    _check_fly(fly)
+    if not isinstance(matches, (list, tuple)) or not matches:
+        raise ValueError(f"matches must be a non-empty list, not {matches!r}")
+    for match in matches:
+        if not isinstance(match, (list, tuple)) or len(match) != 4 or not isinstance(match[1], (list, tuple)) \
+                or not isinstance(match[3], dict):
+            raise ValueError(f"each match needs punches and traces, not {match!r}")
+        for p in match[1]:
+            if (not isinstance(p, (list, tuple)) or len(p) != 3 or isinstance(p[0], bool)
+                    or not isinstance(p[0], int) or p[0] < 0 or isinstance(p[1], bool)
+                    or not isinstance(p[1], (int, float)) or not -float("inf") < p[1] < float("inf")
+                    or p[2] not in (0, 1) or isinstance(p[2], bool)):
+                raise ValueError(f"punch (frame, distance, hit) malformed: {p!r}")
     width, per_match = trace_width(matches), []
     for _, punches, _, traces in matches:
         X = rows(traces, [t for t, _, _ in punches], fly, width)
@@ -248,6 +268,24 @@ def dodge_sets(matches, fly: int | None):
 def cv_dodge(per_match, grid):
     """Leave-one-match-out: fit P(hit) separately for jumping and not jumping; jump when it's
     predicted to be safer. Value = held-out hit rate where the random choice equals the policy's."""
+    if not isinstance(per_match, (list, tuple)) or not isinstance(grid, (list, tuple)) or not grid:
+        raise ValueError(f"per_match and grid must be lists, grid non-empty, not {per_match!r}, {grid!r}")
+    seen = set()
+    for g in grid:
+        if (not isinstance(g, tuple) or len(g) != 2
+                or (g[0] is not None and (isinstance(g[0], bool) or not isinstance(g[0], int) or g[0] <= 0))
+                or isinstance(g[1], bool) or not isinstance(g[1], (int, float)) or not 0 < g[1] < float("inf")
+                or tuple(g) in seen):
+            raise ValueError(f"grid entry (components, lambda) malformed or duplicated: {g!r}")
+        seen.add(tuple(g))
+    for match in per_match:
+        if not isinstance(match, (list, tuple)) or len(match) != 3:
+            raise ValueError(f"each per-match entry is (X, jumped, hit), not {match!r}")
+        X, j, h = (np.asarray(a) for a in match)
+        if (X.dtype.kind not in "fiu" or X.ndim != 2 or not np.isfinite(X).all()
+                or j.ndim != 1 or h.ndim != 1 or len(j) != len(h) or X.shape[0] != len(j)
+                or any(v not in (0, 1) for v in j.tolist()) or any(v not in (0, 1) for v in h.tolist())):
+            raise ValueError(f"per-match features/labels malformed: {match!r}")
     chosen = {g: [] for g in grid}
     for k in range(len(per_match)):
         test = per_match[k]
@@ -276,6 +314,9 @@ def cv_dodge(per_match, grid):
 
 
 def dodge_report(matches, fly: int = 0) -> float:
+    _check_fly(fly, allow_none=True)
+    if not isinstance(matches, (list, tuple)) or not matches:
+        raise ValueError(f"matches must be a non-empty list, not {matches!r}")
     per_match = dodge_sets(matches, fly)
     j = np.concatenate([m[1] for m in per_match])
     h = np.concatenate([m[2] for m in per_match])
