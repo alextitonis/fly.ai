@@ -69,6 +69,8 @@ SOCIAL_K_THREAT = 0.78
 
 def social_strength(trust: float, sense: str = "target") -> float:
     """How hard a shill (target) or FUD (threat) with this much summed trust hits, as sense strength 0..SOCIAL_MAX (v2)."""
+    if isinstance(trust, bool) or not isinstance(trust, (int, float)) or not math.isfinite(trust):
+        raise ValueError("trust must be a finite number")
     k = SOCIAL_K_THREAT if sense == "threat" else SOCIAL_K
     return SOCIAL_MAX * (1 - math.exp(-max(0.0, trust) / k))
 
