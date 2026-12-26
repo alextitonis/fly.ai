@@ -23,6 +23,8 @@ GOLD = (255, 205, 70)
 
 
 def font(size, bold=True):
+    if isinstance(size,bool) or not isinstance(size,(int,np.integer)) or size < 1 or not isinstance(bold,bool):
+        raise ValueError(f"font needs a positive integer size and bool bold, not {size!r}, {bold!r}")
     for name in (["arialbd.ttf", "segoeuib.ttf"] if bold else ["arial.ttf", "segoeui.ttf"]):
         try:
             return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size)
@@ -113,6 +115,8 @@ class Recorder:
         self.proc.stdin.write(np.asarray(img).tobytes())
 
     def _bar(self, d, x, y, w, frac, col, label):
+        if isinstance(frac,bool) or np.ndim(frac) != 0 or not np.isfinite(frac) or not 0 <= frac <= 1:
+            raise ValueError(f"bar fraction must be finite and in [0,1], not {frac!r}")
         d.rounded_rectangle([x, y, x + w, y + 36], 10, fill=(32, 36, 44))
         if frac > 0.01:
             d.rounded_rectangle([x, y, x + max(20, int(w * frac)), y + 36], 10, fill=col)
