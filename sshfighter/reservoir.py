@@ -129,10 +129,28 @@ class Readout:
 
 # ---- training: attacks ------------------------------------------------------------------
 
+def _load_recording(path):
+    if not isinstance(path, (str, Path)) or not str(path) or not Path(path).is_file():
+        raise ValueError(f"recording must be an existing file, not {path!r}")
+    d = np.load(path)
+    if not {"X", "rows", "attack"} <= set(d.files):
+        raise ValueError(f"recording {path} is missing X/rows/attack, has {d.files}")
+    X, R, attack = d["X"], d["rows"], d["attack"]
+    if X.ndim != 2 or R.ndim != 2 or R.shape[1] != len(COLS) or attack.ndim != 1 \
+            or len(X) != len(R) or len(attack) != len(R):
+        raise ValueError(f"recording tables have mismatched shapes: X{X.shape} rows{R.shape} attack{attack.shape}")
+    for name, arr in (("X", X), ("rows", R)):
+        if arr.dtype == bool or arr.dtype.kind not in "fiu" \
+                or not np.all(np.isfinite(arr.astype(float))):
+            raise ValueError(f"recording {name} must hold finite numbers")
+    return X.astype(np.float32), R, attack
+
+
 def press_samples(path: Path, action: str):
     """Each actionable press of `action` -> (brain features, distance, connected?)."""
-    d = np.load(path)
-    X, R, attack = d["X"].astype(np.float32), d["rows"], d["attack"]
+    if action not in ACTIONS:
+        raise ValueError(f"action must be one of {ACTIONS}, not {action!r}")
+    X, R, attack = _load_recording(path)
     any_press = (R[:, C["punch"]] > 0) | (R[:, C["kick"]] > 0)
     ok = (R[:, C[action]] > 0) & (R[:, C["actionable"]] > 0) & (R[:, C["fight"]] > 0)
     xs, dist, ys = [], [], []
@@ -261,8 +279,7 @@ def train_attacks(files, dn_types, saved: dict) -> None:
 
 def move_samples(path: Path):
     """Each random movement hold -> (brain features, move, HP swing over 1 s, game-state features)."""
-    d = np.load(path)
-    X, R = d["X"].astype(np.float32), d["rows"]
+    X, R, _attack = _load_recording(path)
     xs, acts, rewards, game = [], [], [], []
     for t in np.flatnonzero((R[:, C["move_start"]] > 0) & (R[:, C["fight"]] > 0)):
         e = t + MOVE_HORIZON
