@@ -238,10 +238,15 @@ class Fly:
 
 class MatchLog:
     def __init__(self, name: str):
+        if not isinstance(name, str) or not name or name in (".", "..") \
+                or "/" in name or "\\" in name or "\x00" in name:
+            raise ValueError(f"match log name must be a plain file name, not {name!r}")
         LOGS.mkdir(exist_ok=True)
         self.file = (LOGS / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.jsonl").open("w")
 
     def write(self, state: dict, cmd: dict, fly: Fly) -> None:
+        if not isinstance(state, dict) or not isinstance(cmd, dict):
+            raise ValueError(f"state and cmd must be dicts, not {state!r}, {cmd!r}")
         you, opp = state.get("you") or {}, state.get("opp") or {}
         self.file.write(json.dumps({
             "frame": state.get("frame"), "phase": state.get("phase"), "round": state.get("round"),
@@ -254,10 +259,33 @@ class MatchLog:
 
 
 def print_status(state: dict, cmd: dict, fly: Fly) -> None:
+    if not isinstance(state, dict) or not isinstance(cmd, dict):
+        raise ValueError(f"state and cmd must be dicts, not {state!r}, {cmd!r}")
+    if isinstance(cmd.get("moveX", 0), bool) or cmd.get("moveX", 0) not in (-1, 0, 1):
+        raise ValueError(f"moveX must be -1, 0 or 1, not {cmd.get('moveX')!r}")
     you, opp = state.get("you") or {}, state.get("opp") or {}
+    for who in (you, opp):
+        if not isinstance(who, dict):
+            raise ValueError(f"fighters must be dicts, not {who!r}")
+        for key in ("x", "hp"):
+            v = who.get(key, 0)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not -float("inf") < v < float("inf"):
+                raise ValueError(f"fighter {key} must be a finite number, not {v!r}")
+        if isinstance(who.get("hp", 0), float) and not float(who["hp"]).is_integer():
+            raise ValueError(f"fighter hp must be a whole number, not {who['hp']!r}")
+    _snap = fly.decoder.snapshot()
+    if not isinstance(_snap, dict) or any(
+            isinstance(_snap.get(k), bool) or not isinstance(_snap.get(k), (int, float))
+            or not -float("inf") < _snap[k] < float("inf")
+            for k in ("steer_L", "steer_R", "escape_L", "escape_R")):
+        raise ValueError(f"decoder snapshot must hold finite steer/escape rates, not {_snap!r}")
+    if isinstance(getattr(fly, "step_ms", None), bool) \
+            or not isinstance(getattr(fly, "step_ms", None), (int, float)) \
+            or not 0 <= fly.step_ms < float("inf"):
+        raise ValueError(f"fly.step_ms must be a finite non-negative number, not {getattr(fly, 'step_ms', None)!r}")
     acts = "".join(k[0].upper() for k in ("jump", "punch", "kick") if cmd.get(k))
     move = {-1: "<", 0: "-", 1: ">"}[cmd.get("moveX", 0)]
-    s = fly.decoder.snapshot()
+    s = _snap
     side = "L" if opp.get("x", 0) < you.get("x", 0) else "R"
     print(f"\rR{state.get('round')} hp {you.get('hp', 0):3d} vs {opp.get('hp', 0):3d}  opp {side} {abs(opp.get('x', 0) - you.get('x', 0)):5.1f}"
           f"  move {move} {acts:3s}  DNa02 L{s['steer_L']:4.1f} R{s['steer_R']:4.1f}"
