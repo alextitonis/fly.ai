@@ -155,10 +155,12 @@ def wilson(k, n, z: float = 1.96) -> tuple:
     k and n may be numbers or arrays (broadcast together). n = 0 gives (NaN, NaN). The bounds are clipped
     to [0, 1], so k = 0 gives lo = 0 and k = n gives hi = 1 exactly.
     """
-    if not z > 0:
+    if not np.isfinite(z) or not z > 0:
         raise ValueError(f"z must be positive, not {z}")
     k = np.asarray(k, dtype=float)
     n = np.asarray(n, dtype=float)
+    if not np.all(np.isfinite(k)) or not np.all(np.isfinite(n)):
+        raise ValueError("need finite 0 <= k <= n")
     if np.any(n < 0) or np.any(k < 0) or np.any(k > n):
         raise ValueError("need 0 <= k <= n")
     with np.errstate(invalid="ignore", divide="ignore"):
