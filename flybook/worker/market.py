@@ -161,11 +161,15 @@ def vol_of(symbol: str, vols: dict | None = None) -> float:
     token = live_prices.BY_SYMBOL.get(symbol)
     if token:
         default = REAL_VOL[token[3]]
-        got = (vols or {}).get(symbol)
+        got = (vols or {}).get(symbol) if isinstance(vols, dict) else None
+        if isinstance(got, bool) or not isinstance(got, (int, float)) or not math.isfinite(got) or got <= 0:
+            got = None
         return max(default * REAL_VOL_FLOOR, got) if got else default
     if vols is None:
         return VOL_FLY
-    got = vols.get(symbol)
+    got = vols.get(symbol) if isinstance(vols, dict) else None
+    if isinstance(got, bool) or not isinstance(got, (int, float)) or not math.isfinite(got) or got <= 0:
+        got = None
     return max(VOL_FLY_MIN, got) if got else VOL_FLY_NEW
 
 
