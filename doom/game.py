@@ -35,11 +35,23 @@ class Thing:
     shot: bool
     on_screen: bool
 
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not self.name or isinstance(self.key, bool) \
+                or not isinstance(self.key, int) or not isinstance(self.shot, bool) \
+                or not isinstance(self.on_screen, bool) or any(
+                    not isinstance(v, (int, float)) or isinstance(v, bool) or v != v or abs(v) == float("inf")
+                    for v in (self.bearing, self.size)) or self.size < 0:
+            raise ValueError(f"malformed Thing: {self!r}")
+
 
 class Doom:
     FOV = np.radians(90.0)
 
     def __init__(self, level: str = "center", seed: int = 1, skill: int = 3, panorama: bool = True):
+        if level not in MAPS or isinstance(seed, bool) or not isinstance(seed, int) or seed < 0 \
+                or isinstance(skill, bool) or not isinstance(skill, int) or not 1 <= skill <= 5 \
+                or not isinstance(panorama, bool):
+            raise ValueError(f"malformed Doom input: level={level!r}, seed={seed!r}, skill={skill!r}, panorama={panorama!r}")
         self.panorama = panorama   # False: only monsters on the Doom screen (walls hide the rest)
         wad, mp, self.can_walk = MAPS[level]
         g = vzd.DoomGame()
@@ -107,6 +119,10 @@ class Doom:
 
     def step(self, turn_deg: float = 0.0, walk: float = 0.0, strafe: float = 0.0, attack: bool = False):
         """turn_deg + = right; walk + = forward (units/tic); strafe + = right."""
+        if not isinstance(attack, bool) or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) or v != v or abs(v) == float("inf")
+                for v in (turn_deg, walk, strafe)):
+            raise ValueError(f"malformed step action: turn={turn_deg!r}, walk={walk!r}, strafe={strafe!r}, attack={attack!r}")
         if not self.can_walk:
             walk = strafe = 0.0
         self.g.make_action([float(turn_deg), float(walk), float(strafe), float(attack)], 1)
