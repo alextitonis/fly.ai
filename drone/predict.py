@@ -102,11 +102,31 @@ class Tracker:
         self.held = 0.0
         self.side = 1.0
 
+    @staticmethod
+    def _dt(dt, allow_zero=False):
+        if (isinstance(dt, bool) or not isinstance(dt, (int, float, np.integer, np.floating))
+                or not np.isfinite(dt) or dt < 0 or (dt == 0 and not allow_zero)):
+            raise ValueError(f"Tracker needs a {'non-negative' if allow_zero else 'positive'} finite dt, not {dt!r}")
+
+    @staticmethod
+    def _thing(t, what="sighting"):
+        vals = [getattr(t, k, None) for k in ("bearing", "distance", "size")]
+        if (any(isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating))
+                or not np.isfinite(v) for v in vals) or vals[1] < 0 or vals[2] <= 0):
+            raise ValueError(f"Tracker needs a {what} with finite bearing, non-negative distance and positive "
+                             f"size, not {t!r}")
+
     def move(self, cmd: dict, dt: float) -> None:
+        self._dt(dt)
+        if (not isinstance(cmd, dict) or any(k not in cmd for k in ("forward", "yaw_rate"))
+                or any(isinstance(cmd[k], bool) or not isinstance(cmd[k], (int, float, np.integer, np.floating))
+                       or not np.isfinite(cmd[k]) for k in ("forward", "yaw_rate"))):
+            raise ValueError(f"Tracker.move needs finite forward/yaw_rate, not {cmd!r}")
         self.h += float(np.clip(cmd["yaw_rate"], -MAX_YAW, MAX_YAW)) * dt
         self.pose = self.pose + cmd["forward"] * dt * np.array([np.cos(self.h), np.sin(self.h)])
 
     def see(self, t: Thing, dt: float) -> None:
+        self._dt(dt); self._thing(t)
         p = self.pose + t.distance * np.array([np.cos(self.h + t.bearing), np.sin(self.h + t.bearing)])
         if self.target is None or self.lost > 0.5:
             self.target = p
@@ -121,6 +141,7 @@ class Tracker:
         self.lost, self.size, self.held = 0.0, t.size, t.bearing
 
     def unseen(self, dt: float) -> None:
+        self._dt(dt, allow_zero=True)
         self.lost += dt
         if self.target is not None:
             self.target = self.target + self.vel * dt
@@ -137,6 +158,7 @@ class Tracker:
         return Thing("leader", b, d, self.size)
 
     def aim(self, g: Thing) -> Thing:
+        self._thing(g, "guess")
         """What LC10a is told while lost: the prediction, or a steady scan to one side when the prediction can't be right."""
         if FOV_EDGE <= abs(g.bearing) < BEHIND:
             self.side = float(np.sign(g.bearing))
@@ -144,6 +166,8 @@ class Tracker:
         return Thing("leader", self.side * SCAN, g.distance, g.size)
 
     def self_only(self) -> float:
+        if self.frozen is None:
+            raise ValueError("Tracker.self_only needs a sighting first")
         return self._rel(self.frozen)[0]
 
 
