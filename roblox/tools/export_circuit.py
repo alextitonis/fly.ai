@@ -69,6 +69,27 @@ def full_brain_rates(b, senses):
 
 def simulate(c, stim_local, seed, steps=WARM + STIM):
     """The Luau runtime's update, in NumPy: v <- decay v + gain*(W spikes) + tonic + bias + noise."""
+    def _fin(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+    n = c.get("n") if isinstance(c, dict) else None
+    start = np.asarray(c.get("start")) if isinstance(c, dict) else np.array([])
+    post = np.asarray(c.get("post")) if isinstance(c, dict) else np.array([])
+    w = np.asarray(c.get("w"), dtype=float) if isinstance(c, dict) else np.array([])
+    bias = np.asarray(c.get("bias"), dtype=float) if isinstance(c, dict) else np.array([])
+    stim = None if stim_local is None else np.asarray(stim_local)
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n <= 0 \
+            or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0 \
+            or isinstance(steps, bool) or not isinstance(steps, int) or steps <= WARM \
+            or start.ndim != 1 or len(start) != n + 1 or not np.issubdtype(start.dtype, np.integer) \
+            or start[0] != 0 or np.any(np.diff(start) < 0) or post.ndim != 1 or len(post) != start[-1] \
+            or not np.issubdtype(post.dtype, np.integer) or np.any(post < 0) or np.any(post >= n) \
+            or w.ndim != 1 or len(w) != len(post) or not np.all(np.isfinite(w)) \
+            or bias.ndim != 1 or len(bias) != n or not np.all(np.isfinite(bias)) \
+            or not all(_fin(c.get(k)) for k in ("decay", "gain", "tonic", "noise_p", "noise_amp")) \
+            or not 0 <= c["decay"] <= 1 or c["gain"] < 0 or not 0 <= c["noise_p"] <= 1 or c["noise_amp"] < 0 \
+            or (stim is not None and (stim.ndim != 1 or len(stim) == 0
+                or not np.issubdtype(stim.dtype, np.integer) or np.any(stim < 0) or np.any(stim >= n))):
+        raise ValueError(f"malformed circuit/seed/steps: seed={seed!r}, steps={steps!r}, circuit keys={sorted(c) if isinstance(c, dict) else c!r}")
     rng = np.random.default_rng(seed)
     n = c["n"]
     v = np.zeros(n, np.float32)
