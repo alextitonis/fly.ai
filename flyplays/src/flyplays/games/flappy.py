@@ -48,6 +48,8 @@ class Flappy(WebGame):
     settings = {"target": 1.0, "spread": 0.35, "rate_tau": 0.05, "threshold": 6.0, "escape": 1e9}
 
     def __init__(self, easy: bool = False, gap: int = 0):
+        if not isinstance(easy, bool) or isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:
+            raise ValueError(f"easy must be a bool and gap a non-negative int, not {easy!r}, {gap!r}")
         self.easy, self.gap = easy, gap
         if easy:
             self.url += "?easy"
@@ -70,6 +72,9 @@ class Flappy(WebGame):
 
     def sense(self):
         s = self.state
+        if not isinstance(s, dict) or any(not isinstance(s.get(k), (int, float)) or isinstance(s.get(k), bool)
+                                          or not math.isfinite(s[k]) for k in ("by", "gy", "gdx")):
+            raise ValueError(f"malformed flappy state: {s!r}")
         up = math.atan2(s["by"] - s["gy"], max(s["gdx"], 60.0))   # + = the opening is above = the fly's left
         return [Thing(bearing=-up, size=0.1, kind="target", key="gap")]
 
