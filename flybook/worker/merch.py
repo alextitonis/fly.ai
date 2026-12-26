@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import io
+import math
 import os
 import random
 import sys
@@ -408,8 +409,17 @@ def flyai_usd() -> float | None:
 
 def products_map() -> dict[str, dict]:
     rows = db("GET", "merch_products?select=fourthwall_id,design_id,margin,merch_designs(user_id)")
-    return {r["fourthwall_id"]: {"design_id": r["design_id"], "margin": float(r["margin"]),
-                                 "owner": (r.get("merch_designs") or {}).get("user_id")} for r in rows}
+    out = {}
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict) or not isinstance(r.get("fourthwall_id"), str) or not r["fourthwall_id"]:
+            continue
+        margin = r.get("margin")
+        if isinstance(margin, bool) or not isinstance(margin, (int, float)) or not math.isfinite(margin):
+            continue
+        design = r.get("merch_designs") if isinstance(r.get("merch_designs"), dict) else {}
+        out[r["fourthwall_id"]] = {"design_id": r.get("design_id"), "margin": float(margin),
+                                   "owner": design.get("user_id")}
+    return out
 
 
 def sale_rows(order: dict, ours: dict[str, dict]) -> list[dict]:
