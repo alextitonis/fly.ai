@@ -99,11 +99,16 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
                     continue
                 side, h1, h2 = match.groups()
                 for col in ("B", "C", "E"):
-                    try:
-                        body = int(cells.get(col, -1))
-                    except ValueError:
+                    raw = cells.get(col)
+                    if raw is None or raw == "":
                         continue
+                    try:
+                        body = int(raw)
+                    except (TypeError, ValueError):
+                        raise ValueError(f"optic column body id must be an integer, not {raw!r}") from None
                     if body > 0:
+                        if body in result and result[body] != (side, int(h1), int(h2)):
+                            raise ValueError(f"optic column body {body} assigned twice: {result[body]!r} and {(side, int(h1), int(h2))!r}")
                         result[body] = (side, int(h1), int(h2))
     return result
 
