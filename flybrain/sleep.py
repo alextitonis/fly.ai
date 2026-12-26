@@ -45,8 +45,20 @@ __all__ = ["Sleeper", "RidgeHeads", "LightGBMLearner", "Memory", "dream", "r2", 
 
 # ---- metrics: higher is better ----------------------------------------------------------------
 
+def _finite_arr(v, what):
+    if isinstance(v, (str, bytes)) or v is None:
+        raise ValueError(f"{what} must be finite numbers, not {v!r}")
+    _a = np.asarray(v)
+    if _a.dtype == bool or _a.dtype.kind not in "fiu" or not np.all(np.isfinite(_a.astype(float))):
+        raise ValueError(f"{what} must be finite numbers, not {v!r}")
+    return _a.astype(float)
+
+
 def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
-    return -float(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2))
+    y, p = _finite_arr(y, "neg_mse y"), _finite_arr(p, "neg_mse p")
+    if y.shape != p.shape or y.size < 1:
+        raise ValueError(f"neg_mse needs y and p with the same non-empty shape, not {y.shape}, {p.shape}")
+    return -float(np.mean((y - p) ** 2))
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
@@ -64,11 +76,18 @@ class RidgeHeads:
     rest."""
 
     def __init__(self, lam: float = 1e-2, grow_lam: float | None = None):
+        if any(isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating))
+               or not 0 < v < float("inf") for v in (lam,) + (() if grow_lam is None else (grow_lam,))):
+            raise ValueError(f"RidgeHeads needs positive finite lam/grow_lam, not {lam!r}, {grow_lam!r}")
         self.lam = lam
         self.grow_lam = lam * 3 if grow_lam is None else grow_lam
 
     def fit(self, X, y, init=None):
-        X, y = np.asarray(X, float), np.asarray(y, float)
+        X, y = _finite_arr(X, "RidgeHeads X"), _finite_arr(y, "RidgeHeads y")
+        if X.ndim != 2 or X.shape[0] < 1 or X.shape[1] < 1 or y.ndim not in (1, 2) or len(y) != len(X):
+            raise ValueError(f"RidgeHeads.fit needs X (rows, features) and matching y, not {X.shape}, {y.shape}")
+        if init is not None:
+            self.predict(init, X)
         if init is None:
             return [fit_ridge(X, y, self.lam)]
         r = y - self.predict(init, X)
@@ -76,11 +95,21 @@ class RidgeHeads:
 
     @staticmethod
     def predict(model, X):
-        X = np.asarray(X, float)
+        X = _finite_arr(X, "RidgeHeads X")
+        if X.ndim != 2 or X.shape[1] < 1 or not isinstance(model, (list, tuple)) or not model:
+            raise ValueError(f"RidgeHeads.predict needs a non-empty head list and X (rows, features), not {model!r}, {X.shape}")
+        for _head in model:
+            if not isinstance(_head, (list, tuple)) or len(_head) != 2:
+                raise ValueError(f"RidgeHeads heads must be (weights, bias), not {_head!r}")
+            _w, _b = _finite_arr(_head[0], "head weights"), _finite_arr(_head[1], "head bias")
+            if _w.ndim not in (1, 2) or _w.shape[-1] != X.shape[1] or _b.size not in (1, _w.shape[0] if _w.ndim == 2 else 1):
+                raise ValueError(f"RidgeHeads head does not match X width {X.shape[1]}, not {_head!r}")
         return sum(X @ np.asarray(w).T + b for w, b in model)
 
     @staticmethod
     def size(model) -> int:
+        if not isinstance(model, (list, tuple)) or not model:
+            raise ValueError(f"RidgeHeads model must be a non-empty head list, not {model!r}")
         return len(model)
 
 
@@ -180,8 +209,12 @@ class Memory:
 def dream(diff, n: int = 2000, seed: int = 0) -> dict:
     """Bootstrap of a per-block paired difference (candidate minus current): P(the candidate is worse) and a 90%
     interval. The reshuffled blocks are the 'dreams': a test, never training data."""
-    x = np.asarray(diff, float)
-    x = x[np.isfinite(x)]
+    if (isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 1
+            or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0):
+        raise ValueError(f"dream needs a positive integer n and non-negative seed, not {n!r}, {seed!r}")
+    x = _finite_arr(diff, "dream diff")
+    if x.ndim != 1:
+        raise ValueError(f"dream needs a 1-D diff, not shape {x.shape}")
     if len(x) < 3:
         return {"blocks": int(len(x)), "mean": float(x.mean()) if len(x) else None, "p_worse": None}
     rng = np.random.default_rng(seed)
@@ -191,6 +224,10 @@ def dream(diff, n: int = 2000, seed: int = 0) -> dict:
 
 
 def _blocks(metric, y, a, b, k: int) -> np.ndarray:
+    y, a, b = (_finite_arr(v, "_blocks input") for v in (y, a, b))
+    if not callable(metric) or y.ndim != 1 or a.shape != y.shape or b.shape != y.shape or len(y) < 1 \
+            or isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1:
+        raise ValueError(f"_blocks needs a metric, matching 1-D y/a/b and positive k, not {y.shape}, {a.shape}, {b.shape}, {k!r}")
     cuts = np.array_split(np.arange(len(y)), max(1, min(k, len(y) // 5)))
     return np.array([metric(y[c], a[c]) - metric(y[c], b[c]) for c in cuts if len(c)])
 
