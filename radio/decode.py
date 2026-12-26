@@ -97,6 +97,10 @@ def calibrate_cached(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7,
 def bin_envelope(loudness: np.ndarray, dt: float, bin_s: float = BIN_S) -> np.ndarray:
     """(n, steps) step-wise loudness -> (n, bins) BIN_S-binned loudness, same
     convention as flytalk's own `envelope()`/`song_features()`."""
+    loudness = np.asarray(loudness, dtype=float)
+    if loudness.ndim != 2 or not np.all(np.isfinite(loudness)) \
+            or not np.isfinite(dt) or dt <= 0 or not np.isfinite(bin_s) or bin_s <= 0:
+        raise ValueError("bin_envelope needs finite 2-D loudness and positive dt/bin_s")
     per = max(1, int(round(bin_s / dt)))
     usable = loudness.shape[1] - loudness.shape[1] % per
     return loudness[:, :usable].reshape(loudness.shape[0], -1, per).sum(2)
