@@ -16,6 +16,11 @@ class Reporter:
         self.path = Path(path) if path else None
         # a dict names only the kinds it changes: the others keep their own radii (#239), not a flat 4 m
         self.merge = dict(self.MERGE) if merge is None else ({**self.MERGE, **merge} if isinstance(merge, dict) else {k: merge for k in self.MERGE})
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v < float("inf")
+               for v in self.merge.values()):
+            raise ValueError(f"merge radii must be finite and >= 0, not {merge!r}")
+        if isinstance(confirm, bool) or not isinstance(confirm, int) or confirm < 1:
+            raise ValueError(f"confirm must be a positive int, not {confirm!r}")
         self.confirm = confirm          # sightings before a find is reported: one frame can be a false alarm
         self.finds: list[dict] = []
         self.new: list[dict] = []       # confirmed since the last take_new(), for a radio or the dock to pass on
