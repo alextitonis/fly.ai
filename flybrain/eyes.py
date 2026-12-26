@@ -34,10 +34,18 @@ def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
 
 class Eyes:
     def __init__(self, azimuth: np.ndarray):
-        self.azimuth = azimuth
+        if isinstance(azimuth, (str, bytes)) or azimuth is None:
+            raise ValueError(f"Eyes needs a 1-D azimuth array in [-1, 1], not {azimuth!r}")
+        _az = np.asarray(azimuth)
+        if (_az.ndim != 1 or _az.size < 1 or _az.dtype == bool or _az.dtype.kind not in "fiu"
+                or not np.all(np.isfinite(_az.astype(float))) or np.any(np.abs(_az) > 1)):
+            raise ValueError(f"Eyes needs a 1-D azimuth array in [-1, 1], not {azimuth!r}")
+        self.azimuth = _az.astype(float)
         self.previous: np.ndarray | None = None
 
     def drive(self, blobs: list[Blob]) -> np.ndarray:
+        if not isinstance(blobs, (list, tuple)) or not all(isinstance(b, Blob) for b in blobs):
+            raise ValueError(f"Eyes.drive needs a list of Blob, not {blobs!r}")
         lum = render(self.azimuth, blobs)
         change = np.zeros_like(lum) if self.previous is None else np.abs(lum - self.previous)
         self.previous = lum
@@ -73,6 +81,14 @@ class FeatureDetectors:
         unknown = set(encoder) - set(ENCODER)
         if unknown:
             raise ValueError(f"unknown encoder parameters: {sorted(unknown)}")
+        if not callable(getattr(brain, "cells", None)):
+            raise ValueError(f"FeatureDetectors needs a brain with cells(), not {brain!r}")
+        for _k, _v in encoder.items():
+            _a = np.asarray(_v)
+            if (_a.dtype == bool or _a.dtype.kind not in "fiu" or _a.ndim > 1 or _a.size < 1
+                    or not np.all(np.isfinite(_a.astype(float))) or np.any(_a < 0)
+                    or (_k == "cap" and np.any(_a <= 0))):
+                raise ValueError(f"encoder parameter {_k} must be finite and non-negative, not {_v!r}")
         self.p = {k: np.asarray(encoder.get(k, v), np.float32) for k, v in ENCODER.items()}
         self.cells = {ch: {s: brain.cells(types, s) for s in "LR"} for ch, types in CHANNELS.items()}
         self.previous: dict = {}
@@ -91,6 +107,27 @@ class FeatureDetectors:
         (stable key, dx, size); threat: 0..1, how hard the opponent is attacking
         right now. dx is in screen units from the fly. Call once per game frame.
         Amounts are numbers, or one per fly when encoder parameters are arrays."""
+        def _pair(v, what):
+            if (isinstance(v, (str, bytes)) or not isinstance(v, (list, tuple)) or len(v) != 2
+                    or any(isinstance(x, bool) or not isinstance(x, (int, float, np.integer, np.floating))
+                           or not np.isfinite(x) for x in v) or v[1] < 0):
+                raise ValueError(f"inject needs {what} as finite (dx, size >= 0), not {v!r}")
+            return v
+        if opp is not None:
+            _pair(opp, "opp")
+        if isinstance(shots, (str, bytes)) or not isinstance(shots, (list, tuple)):
+            raise ValueError(f"inject needs shots as (key, dx, size) tuples, not {shots!r}")
+        for _s in shots:
+            if not isinstance(_s, (list, tuple)) or len(_s) != 3:
+                raise ValueError(f"inject needs shots as (key, dx, size) tuples, not {_s!r}")
+            _pair(_s[1:], "a shot")
+            try:
+                hash(_s[0])
+            except TypeError:
+                raise ValueError(f"inject shot keys must be hashable, not {_s[0]!r}") from None
+        if (isinstance(threat, bool) or not isinstance(threat, (int, float, np.integer, np.floating))
+                or not 0 <= threat <= 1):
+            raise ValueError(f"inject threat must be in [0, 1], not {threat!r}")
         p = self.p
         drive = {key: np.float32(0.0) for key in self.last}
         seen = {}
