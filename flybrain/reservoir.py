@@ -136,6 +136,18 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
 def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
+    if isinstance(X, (str, bytes)) or X is None:
+        raise ValueError(f"bases_for needs a finite (samples, features) array, not {X!r}")
+    X = np.asarray(X)
+    if (X.ndim != 2 or X.shape[0] < 2 or X.shape[1] < 1 or X.dtype == bool or X.dtype.kind not in "fiu"
+            or not np.all(np.isfinite(X.astype(float)))):
+        raise ValueError(f"bases_for needs a finite (samples, features) array, not shape {getattr(X, 'shape', None)}")
+    X = X.astype(float)
+    if isinstance(ks, (str, bytes)) or ks is None:
+        raise ValueError(f"bases_for needs ks of None or positive integers, not {ks!r}")
+    ks = list(ks)
+    if not ks or any(k is not None and (isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1) for k in ks):
+        raise ValueError(f"bases_for needs ks of None or positive integers, not {ks!r}")
     mu = X.mean(0)
     out, vt, rank = {}, None, 0
     for k in ks:
@@ -156,14 +168,36 @@ def bases_for(X: np.ndarray, ks) -> dict:
 
 
 def project(basis, X: np.ndarray) -> np.ndarray:
-    mu, P, sd = basis
-    return ((X - mu) @ P) / sd
+    if not isinstance(basis, (list, tuple)) or len(basis) != 3:
+        raise ValueError(f"project needs a (mean, projection, scale) basis, not {basis!r}")
+    mu, P, sd = (np.asarray(v) for v in basis)
+    if isinstance(X, (str, bytes)) or X is None:
+        raise ValueError(f"project needs finite X matching the basis, not {X!r}")
+    X = np.asarray(X)
+    if (mu.ndim != 1 or P.ndim != 2 or sd.ndim != 1 or P.shape[0] != len(mu) or P.shape[1] != len(sd)
+            or X.ndim != 2 or X.shape[1] != len(mu)
+            or any(a.dtype == bool or a.dtype.kind not in "fiu" or not np.all(np.isfinite(a.astype(float)))
+                   for a in (mu, P, sd, X)) or np.any(sd <= 0)):
+        raise ValueError(f"project needs a finite basis with positive scale and matching X, "
+                         f"not {mu.shape}, {P.shape}, {sd.shape}, {X.shape}")
+    return ((X.astype(float) - mu) @ P) / sd
 
 
 # ---- fitting: linear (ridge) and logistic readouts ----------------------------------------
 
 def fit_logistic(Z: np.ndarray, y: np.ndarray, lam: float):
     """L2-regularised logistic regression, y in {0, 1}. Returns (weights, bias)."""
+    if isinstance(Z, (str, bytes)) or Z is None or isinstance(y, (str, bytes)) or y is None:
+        raise ValueError(f"fit_logistic needs finite Z and 0/1 labels, not {Z!r}, {y!r}")
+    Z, y = np.asarray(Z), np.asarray(y)
+    if (Z.ndim != 2 or Z.shape[0] < 2 or Z.shape[1] < 1 or Z.dtype == bool or Z.dtype.kind not in "fiu"
+            or not np.all(np.isfinite(Z.astype(float))) or y.ndim != 1 or len(y) != len(Z)
+            or y.dtype == bool or y.dtype.kind not in "iu" or set(y.tolist()) != {0, 1}
+            or isinstance(lam, bool) or not isinstance(lam, (int, float, np.integer, np.floating))
+            or not 0 <= lam < float("inf")):
+        raise ValueError(f"fit_logistic needs finite Z, both 0/1 classes and a non-negative lambda, "
+                         f"not {Z.shape}, {y!r}, {lam!r}")
+    Z, y = Z.astype(float), y.astype(float)
     def objective(w):
         z = Z @ w[:-1] + w[-1]
         loss = np.mean(np.logaddexp(0, z) - y * z) + 0.5 * lam * w[:-1] @ w[:-1]
@@ -306,6 +340,13 @@ class Readout:
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
         the raw ridge output, or the logistic probability, in the same shape."""
+        if isinstance(x, (str, bytes)) or x is None:
+            raise ValueError(f"Readout.predict needs finite activity, not {x!r}")
+        x = np.asarray(x)
+        if x.ndim not in (1, 2) or x.dtype == bool or x.dtype.kind not in "fiu" \
+                or not np.all(np.isfinite(x.astype(float))):
+            raise ValueError(f"Readout.predict needs finite activity, not {x!r}")
+        x = x.astype(float)
         single = x.ndim == 1
         z = project(self.basis, x[None] if single else x)
         raw = z @ self.w.T + self.b if self.w.ndim > 1 else z @ self.w + self.b
