@@ -110,14 +110,21 @@ def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]
         out.update({s: c[0] for s in want if s not in out and (c := _gecko_cache.get(s)) and now - c[1] < GECKO_KEEP})
         return out
     for batch in _batches(ask):
-        r = requests.get(GECKO + ",".join(batch), timeout=timeout, headers={"accept": "application/json"})
-        if r.status_code == 429:
-            _gecko_quiet_until = now + GECKO_BACKOFF
-            out.update({s: c[0] for s in want if s not in out and (c := _gecko_cache.get(s)) and now - c[1] < GECKO_KEEP})
-            print(f"prices: GeckoTerminal 429, quiet for {GECKO_BACKOFF:.0f} s (cached prices fill the gaps)", flush=True)
-            return out
-        r.raise_for_status()
-        for t in r.json().get("data", []):
+        # one failed batch must not throw away the batches that already answered:
+        # fetch() would otherwise lose every GeckoTerminal price for the round
+        try:
+            r = requests.get(GECKO + ",".join(batch), timeout=timeout, headers={"accept": "application/json"})
+            if r.status_code == 429:
+                _gecko_quiet_until = now + GECKO_BACKOFF
+                out.update({s: c[0] for s in want if s not in out and (c := _gecko_cache.get(s)) and now - c[1] < GECKO_KEEP})
+                print(f"prices: GeckoTerminal 429, quiet for {GECKO_BACKOFF:.0f} s (cached prices fill the gaps)", flush=True)
+                return out
+            r.raise_for_status()
+            rows = r.json().get("data") or []   # {"data": null} must not discard earlier batches
+        except Exception as e:
+            print(f"prices: GeckoTerminal batch failed ({type(e).__name__}: {e}); keeping the batches that answered", flush=True)
+            continue
+        for t in rows:
             a = t.get("attributes") or {}
             symbol = BY_ADDRESS.get((a.get("address") or "").lower())
             if symbol and a.get("price_usd"):
@@ -129,9 +136,14 @@ def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]
 def _dexscreener(addresses: list[str], timeout: float) -> dict[str, float]:
     pairs = []
     for batch in _batches(addresses):
-        r = requests.get(DEXSCREENER + ",".join(batch), timeout=timeout, headers={"accept": "application/json"})
-        r.raise_for_status()
-        pairs += r.json() or []
+        # the allowlist spans two batches: a failure in one must not discard
+        # the live prices the other already returned for this round
+        try:
+            r = requests.get(DEXSCREENER + ",".join(batch), timeout=timeout, headers={"accept": "application/json"})
+            r.raise_for_status()
+            pairs += r.json() or []
+        except Exception as e:
+            print(f"prices: DexScreener batch failed ({type(e).__name__}: {e}); keeping the batches that answered", flush=True)
     best: dict[str, tuple[float, float]] = {}                  # symbol -> (liquidity, price)
     for p in pairs:
         symbol = BY_ADDRESS.get(((p.get("baseToken") or {}).get("address") or "").lower())
