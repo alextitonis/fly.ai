@@ -172,7 +172,15 @@ def main() -> None:
     ap.add_argument("--deterministic", action="store_true",
                     help="bench the opt-in thread-independent path instead of the default scatter")
     args = ap.parse_args()
-    batches = [int(b) for b in args.batches.split(",")]
+    if args.steps <= 0 or args.warmup < 0:
+        ap.error("--steps must be positive and --warmup non-negative")
+    try:
+        batches = [int(b) for b in args.batches.split(",")]
+    except ValueError:
+        ap.error(f"--batches must be comma-separated positive integers, not {args.batches!r}")
+    if (not batches or any(b <= 0 for b in batches) or len(set(batches)) != len(batches)
+            or ",".join(str(b) for b in batches) != args.batches.replace(" ", "")):
+        ap.error(f"--batches must be distinct positive integers, not {args.batches!r}")
 
     import numba
     from flybrain import cuda_available
