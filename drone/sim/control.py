@@ -16,7 +16,10 @@ MAX_YAW = 3.0        # rad/s
 
 def euler(q) -> tuple[float, float, float]:
     """(roll, pitch, yaw) of a (w, x, y, z) quaternion, ZYX order; pitch + = nose down."""
-    w, x, y, z = q
+    q = np.asarray(q, float)
+    if q.shape != (4,) or not np.all(np.isfinite(q)) or not np.linalg.norm(q) > 0:
+        raise ValueError(f"euler needs a finite non-zero (w, x, y, z) quaternion, not {q!r}")
+    w, x, y, z = q / np.linalg.norm(q)
     roll = np.arctan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
     pitch = np.arcsin(np.clip(2 * (w * y - z * x), -1, 1))
     yaw = np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
@@ -36,7 +39,9 @@ class Controller:
     z_max = 2.4                         # m: the target height's cap; the above-forest patrol raises it
 
     def reset(self, height: float) -> None:
-        self.z_target = height
+        if not np.isfinite(height):
+            raise ValueError(f"reset height must be finite, not {height!r}")
+        self.z_target = float(height)
 
     def __call__(self, data, body: int, forward: float, climb: float, yaw_rate: float, dt: float, left: float = 0.0) -> np.ndarray:
         """left: m/s sideways (+ = left), 0 by default, as every flight before 12-10 flew."""
