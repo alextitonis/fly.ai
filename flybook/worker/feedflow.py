@@ -66,14 +66,20 @@ def set_off(fly_id: str, posts: list[dict], coins_of: dict[str, list[str]]) -> d
 
 def merge(a: dict | None, b: dict) -> dict:
     """Add two social drives together."""
-    if not a:
-        return b
-    out = {"target": dict(a["target"]), "threat": dict(a["threat"]), "why": {k: list(v) for k, v in a["why"].items()}}
-    for bag in ("target", "threat"):
-        for sym, v in b[bag].items():
-            out[bag][sym] = out[bag].get(sym, 0.0) + v
-    for sym, v in b["why"].items():
-        out["why"].setdefault(sym, []).extend(v)
+    out: dict = {"target": {}, "threat": {}, "why": {}}
+    for src in (a, b):
+        if not isinstance(src, dict):
+            continue
+        for bag in ("target", "threat"):
+            values = src.get(bag) if isinstance(src.get(bag), dict) else {}
+            for sym, v in values.items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool) \
+                        and v == v and abs(v) != float("inf"):
+                    out[bag][sym] = out[bag].get(sym, 0.0) + float(v)
+        why = src.get("why") if isinstance(src.get("why"), dict) else {}
+        for sym, v in why.items():
+            if isinstance(v, (list, tuple)):
+                out["why"].setdefault(sym, []).extend(v)
     return out
 
 
