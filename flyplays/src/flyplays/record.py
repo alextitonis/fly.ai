@@ -54,6 +54,11 @@ class Recorder:
     COLS = 250          # steps of history in the strip
 
     def __init__(self, out, game, fly):
+        if (not isinstance(out,(str,Path)) or not str(out) or game is None or fly is None
+                or not hasattr(fly,"see") or not hasattr(fly,"steer") or not hasattr(fly,"escape_cells")
+                or not hasattr(getattr(fly,"brain",None),"n")):
+            raise ValueError(f"Recorder needs a non-empty out path and a game and fly, not {out!r}, {game!r}, {fly!r}")
+        self._closed = False
         self.out = Path(out)
         self.out.parent.mkdir(parents=True, exist_ok=True)
         self.game, self.fly = game, fly
@@ -135,5 +140,10 @@ class Recorder:
         d.text((x + 12, y + 18), label, font=self.f_small, fill=(10, 10, 10) if frac > 0.35 else INK, anchor="lm")
 
     def close(self) -> None:
+        if getattr(self,"_closed",False):
+            return
+        if getattr(self,"proc",None) is None or getattr(self.proc,"stdin",None) is None:
+            raise ValueError("Recorder.close needs a running ffmpeg process")
+        self._closed = True
         self.proc.stdin.close()
         self.proc.wait()
