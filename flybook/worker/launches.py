@@ -252,7 +252,8 @@ def symbol_for(name: str, taken: set[str]) -> str:
 
 def coin_prompt(fly: dict, key: str) -> str:
     from memes import color_name
-    theme = THEMES[key]
+    theme = THEMES.get(key, THEMES["normie"]) if isinstance(key, str) else THEMES["normie"]
+    fly = fly if isinstance(fly, dict) else {}
     return (f"A round meme coin logo: a cute cartoon fruit fly (a fruit fly, not a bee: slim body, no stripes, no stinger) "
             f"with a {color_name(fly.get('color', ''))} body, big round glossy red compound eyes, two short antennae and "
             f"clear wings, {theme['motif']}, centred inside a shiny {theme['rim']} coin badge, flat vector sticker style, "
