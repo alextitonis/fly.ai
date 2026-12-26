@@ -51,15 +51,21 @@ class Memory:
     """What each fly knows about Kenyon-cell patterns: the normalised looks it was trained on, with what followed each."""
 
     def __init__(self, flies: int, n_kc: int):
+        if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (flies, n_kc)):
+            raise ValueError(f"flies and n_kc must be positive ints, not {flies!r}, {n_kc!r}")
         self.seen = np.zeros((flies, n_kc), np.float32)
         self.good = np.zeros((flies, n_kc), np.float32)
         self.stored: list[list[np.ndarray]] = [[] for _ in range(flies)]
 
-    @staticmethod
-    def unit(counts: np.ndarray) -> np.ndarray:
+    def unit(self, counts: np.ndarray) -> np.ndarray:
+        counts = np.asarray(counts, float)
+        if counts.shape != self.seen.shape or not np.all(np.isfinite(counts)) or (counts < 0).any():
+            raise ValueError(f"counts must be finite, >= 0 and {self.seen.shape}, got {counts.shape}")
         return counts / np.maximum(np.linalg.norm(counts, axis=1, keepdims=True), 1e-9)
 
     def teach(self, counts: np.ndarray, dopamine: float) -> None:
+        if not isinstance(dopamine, (int, float)) or isinstance(dopamine, bool) or not np.isfinite(dopamine):
+            raise ValueError(f"dopamine must be finite, not {dopamine!r}")
         u = self.unit(counts)
         self.good += VALUE_LR * dopamine * u
         for f in range(len(u)):
@@ -74,12 +80,17 @@ class Memory:
 
 
 def word(familiar: float, value: float) -> str:
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v)
+               for v in (familiar, value)) or not 0 <= familiar <= 1:
+        raise ValueError(f"malformed familiar/value: {familiar!r}, {value!r}")
     if familiar < NEW_BELOW:
         return "new_colour"
     return "trained_colour" if value > SURE else "avoid_colour" if value < -SURE else "new_colour"
 
 
 def hue_gap(a: float, b: float) -> float:
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v) for v in (a, b)):
+        raise ValueError(f"hues must be finite, not {a!r}, {b!r}")
     return abs((a - b + 180) % 360 - 180)
 
 
