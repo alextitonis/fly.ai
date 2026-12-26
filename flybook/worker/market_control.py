@@ -24,11 +24,17 @@ def env() -> tuple[str, str]:
             if "=" in line and not line.lstrip().startswith("#"):
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip().strip('"'))
-    return os.environ["SUPABASE_URL"].rstrip("/"), os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    url, key = os.environ.get("SUPABASE_URL",""), os.environ.get("SUPABASE_SERVICE_ROLE_KEY","")
+    if (not isinstance(url,str) or not url.startswith(("http://","https://")) or any(c.isspace() for c in url)
+            or not isinstance(key,str) or not key or any(c.isspace() for c in key)):
+        raise ValueError("set SUPABASE_URL (http/https) and SUPABASE_SERVICE_ROLE_KEY (no whitespace)")
+    return url.rstrip("/"), key
 
 
 def main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if command not in ("status","pause","resume") or (command in ("status","resume") and len(sys.argv) > 2):
+        raise ValueError(f"usage: market_control.py status | pause [why] | resume, not {sys.argv[1:]!r}")
     url, key = env()
     headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     if command in ("pause", "resume"):
