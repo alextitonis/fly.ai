@@ -173,6 +173,29 @@ def replay(frames: list[dict], brain: FlyBrain, encoder: dict, want: set[int], s
 def replay_folder(folder: str, encoder: dict, cache_key: str, average: bool = False):
     """Replay every recorded match once -> per match: (frames, punch moments, dodge moments,
     {frame: traces}). Results are cached in <folder>/replay/<cache_key>/."""
+    if not isinstance(folder, (str, Path)) or not str(folder) or not Path(folder).is_dir():
+        raise ValueError(f"folder must be an existing directory, not {folder!r}")
+    if not isinstance(cache_key, str) or not cache_key or cache_key in (".", "..") \
+            or "/" in cache_key or "\\" in cache_key:
+        raise ValueError(f"cache_key must be a plain directory name, not {cache_key!r}")
+    if not isinstance(average, bool):
+        raise ValueError(f"average must be a boolean, not {average!r}")
+    if not isinstance(encoder, dict) or not encoder:
+        raise ValueError(f"encoder must be a non-empty dict of per-fly values, not {encoder!r}")
+    _lens = set()
+    for _k, _v in encoder.items():
+        if not isinstance(_k, str) or not _k or isinstance(_v, (str, bytes)):
+            raise ValueError(f"encoder values must be per-fly number sequences, not {_k!r}: {_v!r}")
+        try:
+            _arr = np.asarray(_v, dtype=float)
+        except (TypeError, ValueError):
+            raise ValueError(f"encoder {_k!r} must hold finite numbers, not {_v!r}")
+        if _arr.ndim != 1 or not len(_arr) or not np.all(np.isfinite(_arr)) \
+                or np.asarray(_v).dtype == bool:
+            raise ValueError(f"encoder {_k!r} must hold finite numbers, not {_v!r}")
+        _lens.add(len(_arr))
+    if len(_lens) != 1:
+        raise ValueError(f"encoder values must all have one value per fly, got lengths {_lens}")
     files = sorted(Path(folder).glob("*.states.jsonl.gz"))
     if not files:
         sys.exit(f"no *.states.jsonl.gz in {folder}; record with fly_fighter.py --record")
