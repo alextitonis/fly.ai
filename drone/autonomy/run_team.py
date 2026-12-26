@@ -116,6 +116,8 @@ def build(i: int, a, offsets, bus: SimBus | None, link_override=None):
 
 
 def fleet_name(a) -> str:
+    if getattr(a,"mode",None) not in ("team","alone") or isinstance(getattr(a,"drones",None),bool) or not isinstance(getattr(a,"drones",None),(int,np.integer)) or a.drones < 1 or isinstance(getattr(a,"seed",None),bool) or not isinstance(getattr(a,"seed",None),(int,np.integer)) or a.seed < 0:
+        raise ValueError(f"fleet_name needs mode team/alone, positive drones and a non-negative seed, not {a!r}")
     tag = a.mode
     if getattr(a, "link", "sim") == "udp":
         tag += "_udp"
@@ -571,6 +573,17 @@ def _down_window(minutes: float) -> tuple[float, float]:
 
 
 def _summarise(rows: list[dict]) -> dict:
+    if not isinstance(rows,(list,tuple)) or not rows or any(not isinstance(r,dict) for r in rows):
+        raise ValueError(f"_summarise needs a non-empty list of row dicts, not {rows!r}")
+    for r in rows:
+        for k in ("found_n","targets","t_confirm_n","false","close"):
+            v=r.get(k)
+            if isinstance(v,bool) or not isinstance(v,(int,np.integer)) or v < 0:
+                raise ValueError(f"_summarise row {k} must be a non-negative count, not {v!r}")
+        for k in ("t_confirm_s","mean_age","min_sep"):
+            v=r.get(k)
+            if v is not None and (isinstance(v,bool) or np.ndim(v) != 0 or not np.isfinite(v) or v < 0):
+                raise ValueError(f"_summarise row {k} must be finite and non-negative, not {v!r}")
     confirmed = sum(r["found_n"] for r in rows)
     targets = sum(r["targets"] for r in rows)
     tn = sum(r["t_confirm_n"] for r in rows)
