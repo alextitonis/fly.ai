@@ -106,6 +106,10 @@ def lamina_xyz(side, h1, h2) -> np.ndarray:
     distance-weighted mean of the 6 nearest of those (in hex coordinates), so no point lands outside the
     measured sheet."""
     from scipy.spatial import cKDTree
+    side, h1, h2 = np.asarray(side), np.asarray(h1, float), np.asarray(h2, float)
+    if side.ndim != 1 or h1.shape != side.shape or h2.shape != side.shape \
+            or not set(side.tolist()) <= {"L", "R"} or not (np.all(np.isfinite(h1)) and np.all(np.isfinite(h2))):
+        raise ValueError(f"malformed lamina query: side={side!r} h1={h1!r} h2={h2!r}")
     if not LAMINA.exists():
         from flybrain.build import optic_columns
         from flybrain.data import DATA
