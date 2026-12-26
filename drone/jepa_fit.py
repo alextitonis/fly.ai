@@ -85,6 +85,8 @@ class Data:
         self.windows = np.flatnonzero(ok)
 
     def train_windows(self, fraction: float) -> np.ndarray:
+        if isinstance(fraction,bool) or np.ndim(fraction) != 0 or not np.isfinite(fraction) or not 0 < fraction <= 1:
+            raise ValueError(f"fraction must be finite and in (0,1], not {fraction!r}")
         seeds = np.unique(self.lab["seed"][~self.held])
         keep = np.random.default_rng(0).permutation(seeds)[: max(1, round(len(seeds) * fraction))]   # nested: 25% is inside 50%
         w = self.windows
@@ -95,6 +97,8 @@ class Data:
 
     def to_gpu(self, torch, device, chunk: int = 4000):
         """All frames onto the GPU as uint8, a chunk at a time, so RAM never holds them all."""
+        if isinstance(chunk,bool) or not isinstance(chunk,(int,np.integer)) or chunk < 1:
+            raise ValueError(f"chunk must be a positive integer, not {chunk!r}")
         out = torch.empty(self.frames.shape, dtype=torch.uint8, device=device)
         for s in range(0, self.n, chunk):
             out[s:s + chunk] = torch.from_numpy(np.ascontiguousarray(self.frames[s:s + chunk])).to(device)
