@@ -127,10 +127,14 @@ class Pilot:
         self.hist.append(c / len(flies))
 
     def count(self, *groups: str, window: int = WINDOW) -> float:
+        if not groups or any(g not in GROUPS for g in groups) or isinstance(window,bool) or not isinstance(window,(int,np.integer)) or window < 1:
+            raise ValueError(f"count needs known groups and a positive integer window, not {groups!r}, {window!r}")
         recent = np.sum(list(self.hist)[-window:], axis=0)
         return float(sum(recent[GROUPS.index(g)] for g in groups))
 
     def command(self, t: float, z: float) -> dict:
+        if any(isinstance(v,bool) or np.ndim(v) != 0 or not np.isfinite(v) for v in (t,z)):
+            raise ValueError(f"command needs finite scalar t and z, not {t!r}, {z!r}")
         yaw = (TURN_GAIN * (self.count("steer_L") - self.count("steer_R")) +
                WIND_TURN * (self.count("wind_L") - self.count("wind_R")))
         forward = max(0.0, CRUISE_SPEED - BRAKE_GAIN * self.count("backward_L", "backward_R"))
