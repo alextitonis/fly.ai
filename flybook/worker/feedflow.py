@@ -20,13 +20,27 @@ POST_CAP = 2.0
 LIKE_ETH, COMMENT_ETH, CROWD_CAP = 0.003, 0.005, 0.05
 
 
+def _posts(posts):
+    if not isinstance(posts, (list, tuple)) or any(not isinstance(p, dict) for p in posts):
+        raise ValueError(f"posts must be a list of dicts, not {posts!r}")
+    return posts
+
+
 def acts(post: dict) -> set[str]:
-    return {a.get("key") for a in (post.get("actions") or [])}
+    if not isinstance(post, dict):
+        raise ValueError(f"post must be a dict, not {post!r}")
+    actions = post.get("actions") or []
+    if not isinstance(actions, (list, tuple)) or any(
+            not isinstance(a, dict) or not isinstance(a.get("key"), (str, type(None))) for a in actions):
+        raise ValueError(f"post actions must be dicts with a string key, not {actions!r}")
+    return {a.get("key") for a in actions}
 
 
 def by_fly(posts: list[dict]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
-    for p in posts:
+    for p in _posts(posts):
+        if not isinstance(p.get("fly_id"), str) or not p["fly_id"]:
+            raise ValueError(f"post fly_id must be a non-empty string, not {p.get('fly_id')!r}")
         out.setdefault(p["fly_id"], []).append(p)
     return out
 
@@ -34,7 +48,7 @@ def by_fly(posts: list[dict]) -> dict[str, list[dict]]:
 def mood(posts: list[dict]) -> dict[str, float]:
     """This fly's own posts since the last round as extra strength per market sense (0..cap)."""
     m = {"threat": 0.0, "target": 0.0, "wind": 0.0}
-    for p in posts:
+    for p in _posts(posts):
         a, word = acts(p), p.get("word")
         if word == "threat" or "jumped" in a:
             m["threat"] += MOOD_PER["threat"]
@@ -51,7 +65,9 @@ def set_off(fly_id: str, posts: list[dict], coins_of: dict[str, list[str]]) -> d
     target: dict[str, float] = {}
     threat: dict[str, float] = {}
     why: dict[str, list] = {}
-    for p in posts:
+    if not isinstance(fly_id, str) or not fly_id or not isinstance(coins_of, dict):
+        raise ValueError(f"fly_id/coins_of malformed: {fly_id!r}, {coins_of!r}")
+    for p in _posts(posts):
         cause = p.get("cause") or {}
         src = cause.get("from_fly_id")
         if p.get("fly_id") != fly_id or not src or src == fly_id:
@@ -66,6 +82,13 @@ def set_off(fly_id: str, posts: list[dict], coins_of: dict[str, list[str]]) -> d
 
 def merge(a: dict | None, b: dict) -> dict:
     """Add two social drives together."""
+    for d in (a, b):
+        if d is None:
+            continue
+        if not isinstance(d, dict) or any(not isinstance(d.get(k), dict) for k in ("target", "threat", "why")) or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) or v != v or abs(v) == float("inf")
+                for bag in ("target", "threat") for v in d[bag].values()):
+            raise ValueError(f"social drive must hold finite target/threat/why dicts, not {d!r}")
     if not a:
         return b
     out = {"target": dict(a["target"]), "threat": dict(a["threat"]), "why": {k: list(v) for k, v in a["why"].items()}}
@@ -79,6 +102,10 @@ def merge(a: dict | None, b: dict) -> dict:
 
 def crowd(coins: list[dict], likes: dict[str, int], comments: dict[str, int]) -> list[dict]:
     """People's likes and comments on a creator's posts buy into its live coins. Returns round events."""
+    if not isinstance(coins, (list, tuple)) or any(not isinstance(c, dict) for c in coins) or any(
+            not isinstance(d, dict) or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in d.values())
+            for d in (likes, comments)):
+        raise ValueError("coins must be dicts and likes/comments non-negative int counts")
     events = []
     for c in coins:
         if not launches.live(c) or not c.get("creator"):
