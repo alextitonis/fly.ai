@@ -17,6 +17,7 @@ Without KEEPER_KEY it only prints what it would post.
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -78,8 +79,13 @@ def dexscreener() -> float | None:
 
 def gecko() -> float | None:
     r = requests.get(f"https://api.geckoterminal.com/api/v2/networks/robinhood/tokens/{FLYAI}", timeout=12).json()
-    p = float((((r or {}).get("data") or {}).get("attributes") or {}).get("price_usd") or 0)
-    return p if p > 0 else None
+    data = r.get("data") if isinstance(r, dict) else None
+    attrs = data.get("attributes") if isinstance(data, dict) else None
+    try:
+        p = float(attrs.get("price_usd")) if isinstance(attrs, dict) else 0.0
+    except (TypeError, ValueError):
+        return None
+    return p if math.isfinite(p) and p > 0 else None
 
 
 def now() -> str:
