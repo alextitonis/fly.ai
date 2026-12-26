@@ -18,7 +18,12 @@ WRONG_PROPOSAL_BASE_COST = 5.0
 
 def random_problem(rng: random.Random) -> list[int]:
     """A fresh, hidden compatibility score per candidate."""
-    return [rng.randint(COMPAT_MIN, COMPAT_MAX) for _ in range(NUM_CANDIDATES)]
+    if not callable(getattr(rng, "randint", None)):
+        raise ValueError(f"rng must provide randint(a, b), not {rng!r}")
+    compat = [rng.randint(COMPAT_MIN, COMPAT_MAX) for _ in range(NUM_CANDIDATES)]
+    if any(isinstance(c, bool) or not isinstance(c, int) or not COMPAT_MIN <= c <= COMPAT_MAX for c in compat):
+        raise ValueError(f"rng returned compat scores outside int {COMPAT_MIN}-{COMPAT_MAX}: {compat!r}")
+    return compat
 
 
 def score_proposal(compat: list[int], proposed: int) -> tuple[float, bool]:
