@@ -213,7 +213,15 @@ MIN_SAMPLES = 30   # below this a held-out score means nothing
 
 def rows(traces: dict, ts, fly: int, width: int) -> np.ndarray:
     """One fly's traces at frames ts, as (len(ts), width); works for an empty ts."""
-    return np.asarray([traces[t][fly] for t in ts], np.float32).reshape(len(ts), width)
+    if (not isinstance(traces,dict) or isinstance(ts,(str,bytes,dict))
+            or isinstance(fly,bool) or not isinstance(fly,int) or fly < 0
+            or isinstance(width,bool) or not isinstance(width,int) or width <= 0
+            or any(isinstance(t,bool) or not isinstance(t,int) or t not in traces for t in ts)):
+        raise ValueError(f"rows needs traces, int frames present in traces, non-negative int fly and positive int width, not {ts!r}, {fly!r}, {width!r}")
+    out = np.asarray([traces[t][fly] for t in ts], np.float32) if ts else np.zeros((0,width),np.float32)
+    if out.shape != (len(ts),width) or not np.all(np.isfinite(out)):
+        raise ValueError(f"rows traces must be finite rows of width {width}, not {out.shape!r}")
+    return out.reshape(len(ts), width)
 
 
 def trace_width(matches) -> int:
@@ -234,6 +242,16 @@ def punch_auc(matches, fly: int) -> float:
 
 def dodge_sets(matches, fly: int | None):
     """Per match: (features, jumped, hit). fly=None -> the game-state baseline features."""
+    if (isinstance(matches,(str,bytes,dict)) or not isinstance(matches,(list,tuple))
+            or (fly is not None and (isinstance(fly,bool) or not isinstance(fly,int) or fly < 0))
+            or any(not isinstance(match,(list,tuple)) or len(match) != 4 or not isinstance(match[3],dict)
+                   or any(not isinstance(d,(list,tuple)) or len(d) != 4
+                          or isinstance(d[1],bool) or d[1] not in (0,0.0,1,1.0)
+                          or isinstance(d[2],bool) or d[2] not in (0,0.0,1,1.0)
+                          or isinstance(d[3],(str,bytes)) or len(d[3]) != 4
+                          or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf")) for v in d[3])
+                          for d in match[2]) for match in matches)):
+        raise ValueError(f"dodge_sets needs matches with 0/1 jumped/hit and finite 4-feature rows, and fly None or a non-negative int, not {fly!r}")
     out = []
     width = trace_width(matches) if fly is not None else 4
     for _, _, dodges, traces in matches:
