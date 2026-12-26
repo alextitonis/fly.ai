@@ -153,18 +153,41 @@ def sell(coin: dict, tokens_in: float) -> float:
     return max(0.0, out)
 
 
+def _check_pool(coin) -> None:
+    if not isinstance(coin, dict):
+        raise ValueError(f"coin must be a dict, not {coin!r}")
+    for k in ("pool_eth", "pool_tokens"):
+        v = coin.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v < float("inf"):
+            raise ValueError(f"coin {k} must be a positive finite number, not {v!r}")
+
+
 def quote_sell(coin: dict, tokens_in: float) -> float:
     """ETH a sell would get, without touching the pool."""
+    _check_pool(coin)
+    if isinstance(tokens_in, bool) or not isinstance(tokens_in, (int, float)) or not 0 <= tokens_in < float("inf"):
+        raise ValueError(f"tokens_in must be a non-negative finite number, not {tokens_in!r}")
     return sell(dict(coin), tokens_in)
 
 
 def drift(coins: list[dict], rng) -> list[dict]:
     """Outside traders nudge every live fly coin; a drained pool dies. Returns events for the round row."""
+    if not isinstance(coins, (list, tuple)) or not callable(getattr(rng, "standard_normal", None)):
+        raise ValueError(f"coins must be a list and rng must draw standard normals, not {coins!r}, {rng!r}")
+    for c in coins:
+        if not isinstance(c, dict):
+            raise ValueError(f"each coin must be a dict, not {c!r}")
+        if live(c):
+            _check_pool(c)
+            if not isinstance(c.get("symbol"), str) or not c["symbol"]:
+                raise ValueError(f"a live coin needs a symbol, not {c.get('symbol')!r}")
     events = []
     for c in coins:
         if not live(c):
             continue
         flow = CROWD * c["pool_eth"] * float(rng.standard_normal())
+        if not -float("inf") < flow < float("inf"):
+            raise ValueError(f"rng drew a non-finite flow: {flow!r}")
         if flow > 0:
             buy(c, flow)
         elif flow < 0:
