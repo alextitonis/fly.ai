@@ -166,19 +166,23 @@ def _walk(ctx: bytes, j: int, x: bytes, start: int, stop: int) -> bytes:
 
 def key_hash(seed: bytes, index: int, ctx: str) -> str:
     """Hash of one-time public key #index: what the vault stores."""
+    if not isinstance(seed,(bytes,bytearray)) or len(seed) != 32 or isinstance(index,bool) or not isinstance(index,int) or index < 0:
+        raise ValueError(f"key_hash needs a 32-byte seed and non-negative int index, not {seed!r}, {index!r}")
     c = _b32(ctx)
     return _hex(_k(b"".join(_walk(c, j, _chain_start(seed, index, j), 0, _W1) for j in range(LEN))))
 
 
 def sign(seed: bytes, index: int, ctx: str, digest: str) -> list[str]:
     """Sign `digest` with key #index. A KEY SIGNS ONCE: the vault burns it on use."""
+    if not isinstance(seed,(bytes,bytearray)) or len(seed) != 32 or isinstance(index,bool) or not isinstance(index,int) or index < 0:
+        raise ValueError(f"sign needs a 32-byte seed and non-negative int index, not {seed!r}, {index!r}")
     c = _b32(ctx)
     return [_hex(_walk(c, j, _chain_start(seed, index, j), 0, d)) for j, d in enumerate(digits(digest))]
 
 
 def verify_key_hash(ctx: str, digest: str, sig: list[str]) -> str:
     """What the contract computes: the public key hash a signature points to (equal to the stored key if genuine)."""
-    if len(sig) != LEN:
+    if isinstance(sig,(str,bytes)) or not isinstance(sig,(list,tuple)) or len(sig) != LEN or any(not isinstance(s,str) for s in sig):
         raise ValueError("a signature is 67 hashes")
     c = _b32(ctx)
     return _hex(_k(b"".join(_walk(c, j, _b32(sig[j]), d, _W1) for j, d in enumerate(digits(digest)))))
