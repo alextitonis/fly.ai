@@ -93,8 +93,15 @@ class ActionReader:
 
     def use(self, rest: dict) -> dict:
         """Resting statistics saved in model/vocab.json by readout.py, instead of fitting at startup."""
-        self.mean = np.array([rest[a["key"]]["mean"] for a in ACTIONS], float)
-        self.sd = np.maximum(np.array([rest[a["key"]]["sd"] for a in ACTIONS], float), SD_FLOOR)
+        try:
+            mean = np.array([rest[a["key"]]["mean"] for a in ACTIONS], float)
+            sd = np.array([rest[a["key"]]["sd"] for a in ACTIONS], float)
+        except (KeyError, TypeError, ValueError) as e:
+            raise ValueError("resting baseline is malformed") from e
+        if not (np.isfinite(mean).all() and np.isfinite(sd).all() and (sd >= 0).all()):
+            raise ValueError("resting baseline must be finite with sd >= 0")
+        self.mean = mean
+        self.sd = np.maximum(sd, SD_FLOOR)
         self.rest = rest
         return rest
 
