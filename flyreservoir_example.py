@@ -35,6 +35,10 @@ def main() -> None:
         side = rng.choice(["L", "R"])
         strength = float(rng.uniform(0.4, 1.0))
         idx = brain.cells(["LC10a"], side=side)
+        idx_arr = np.asarray(idx)
+        if idx_arr.ndim != 1 or idx_arr.size == 0 or idx_arr.dtype == bool \
+                or not np.issubdtype(idx_arr.dtype, np.integer) or np.any(idx_arr < 0):
+            raise ValueError(f"LC10a cells must be non-empty non-negative indices, not {idx!r}")
 
         def encode(t, idx=idx, strength=strength):
             return [(idx, strength)] if t < steps_per_trial else []
@@ -48,6 +52,11 @@ def main() -> None:
     X = np.stack(X)
     sides = np.asarray(sides)
     strengths = np.asarray(strengths)
+    if (X.ndim != 2 or X.shape[0] != n_trials or X.shape[1] == 0 or not np.all(np.isfinite(X))
+            or sides.shape != (n_trials,) or not set(sides.tolist()) <= {0.0, 1.0}
+            or strengths.shape != (n_trials,) or not np.all(np.isfinite(strengths))
+            or np.any((strengths < 0.4) | (strengths > 1.0))):
+        raise ValueError(f"trace features/labels are malformed: X{X.shape}, sides{sides.shape}, strengths{strengths.shape}")
 
     split = n_trials * 3 // 4
     side_readout = Readout.fit(X[:split], sides[:split], kind="logistic", verbose=True)
