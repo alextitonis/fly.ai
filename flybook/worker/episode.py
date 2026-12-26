@@ -39,6 +39,9 @@ CONFIG = {"dt": DT, "warm_s": WARM_S, "stim_s": STIM_S, "amount": AMOUNT, "senso
 
 def features(counts: np.ndarray) -> np.ndarray:
     """Translator input: log spike counts of every descending neuron."""
+    counts = np.asarray(counts, float)
+    if not np.isfinite(counts).all() or (counts < 0).any():
+        raise ValueError("spike counts must be finite and non-negative")
     return np.log1p(counts)
 
 
