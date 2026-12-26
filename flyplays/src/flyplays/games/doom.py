@@ -38,6 +38,8 @@ class Doom(Game):
     BACK = 6.0       # units per tic backed away while the escape neurons fire (levels you can walk)
 
     def __init__(self, level: str = "center", skill: int = 3):
+        if level not in ("center","corridor","map01","e1m1") or isinstance(skill,bool) or not isinstance(skill,(int,np.integer)) or not 1 <= skill <= 5:
+            raise ValueError(f"level must be center/corridor/map01/e1m1 and skill an integer in 1..5, not {level!r}, {skill!r}")
         try:
             import vizdoom as vzd
         except ImportError as e:
@@ -109,6 +111,8 @@ class Doom(Game):
         self.things = things
 
     def tick(self, seconds: float) -> State:
+        if isinstance(seconds,bool) or np.ndim(seconds) != 0 or not np.isfinite(seconds) or seconds < 0:
+            raise ValueError(f"seconds must be finite and non-negative, not {seconds!r}")
         self.clock += seconds
         while self.clock >= TIC and not self.dead:
             self.clock -= TIC
@@ -123,6 +127,8 @@ class Doom(Game):
         return self.things
 
     def act(self, d: Decision) -> None:
+        if isinstance(getattr(d,"turn_hz",None),bool) or np.ndim(getattr(d,"turn_hz",None)) != 0 or not np.isfinite(getattr(d,"turn_hz",None)) or not isinstance(getattr(d,"escape",None),bool) or getattr(d,"escape_side",None) not in ("L","R",None):
+            raise ValueError(f"decision needs finite turn_hz, bool escape and escape_side L/R, not {d!r}")
         back = self.BACK if (d.escape and self.can_walk) else 0.0
         away = (1.0 if d.escape_side == "L" else -1.0) * back          # scared on the left -> step right
         self.action = [self.TURN * d.turn_hz, -back, away, float(d.escape)]
