@@ -72,6 +72,8 @@ ALL_LEARNING = {"dopamine": True, "memory": True, "tubes": True}
 
 def learning_of(spec: str) -> dict[str, bool]:
     """'all', 'none', or a comma list of dopamine/memory/tubes (tick.py --market-learning)."""
+    if not isinstance(spec,str) or not spec.strip() or ("none" in {s.strip() for s in spec.split(",")} and len({s.strip() for s in spec.split(",") if s.strip()}) > 1):
+        raise ValueError(f"learning spec must be 'all', 'none' or a comma list, not {spec!r}")
     parts = {s.strip() for s in spec.split(",") if s.strip()}
     if parts == {"all"}:
         return dict(ALL_LEARNING)
@@ -113,6 +115,8 @@ _N = NormalDist()
 def calibrate_max(z: float, k: int, base: int) -> float:
     """The z the best of `base` draws needs to be as rare as the best of `k` reaching z: P(max of k < z) = Phi(z)^k,
     the same event as Phi(z')^base. Monotone, so it never changes which token is the target, only how hard it hits."""
+    if isinstance(z,bool) or not np.isfinite(z) or any(isinstance(v,bool) or not isinstance(v,(int,np.integer)) or v < 1 for v in (k,base)):
+        raise ValueError(f"calibrate_max needs finite z and positive integer k/base, not {z!r}, {k!r}, {base!r}")
     if k <= base:
         return z
     p = min(max(_N.cdf(z), 1e-12), 1 - 1e-12) ** (k / base)
@@ -243,6 +247,8 @@ def real_prices(coins: list[dict], live: dict[str, float], vols: dict | None = N
 
 
 def value(portfolio: dict, prices: dict) -> float:
+    if not isinstance(portfolio,dict) or not isinstance(prices,dict) or isinstance(portfolio.get("eth"),bool) or not np.isfinite(portfolio.get("eth",np.nan)) or not isinstance(portfolio.get("holdings"),dict) or any(s not in prices or isinstance(h.get("qty"),bool) or not np.isfinite(h.get("qty",np.nan)) or h.get("qty",-1) < 0 or isinstance(prices[s],bool) or not np.isfinite(prices[s]) or prices[s] < 0 for s,h in portfolio["holdings"].items() if isinstance(h,dict)) or any(not isinstance(h,dict) for h in portfolio["holdings"].values()):
+        raise ValueError("value needs finite cash and a finite non-negative price and qty for every holding")
     return portfolio["eth"] + sum(h["qty"] * prices.get(s, 0.0) for s, h in portfolio["holdings"].items())
 
 
