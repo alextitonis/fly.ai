@@ -42,6 +42,21 @@ def motor_keys(g: dict) -> list[str]:
 
 
 def measure(brain: FlyBrain, g: dict, vnc: np.ndarray, tonic: float, seed: int) -> dict:
+    def _idx(a):
+        a = np.asarray(a)
+        return a.ndim == 1 and a.size > 0 and a.dtype.kind in "iu" and bool((a >= 0).all())
+    dt = getattr(brain, "dt", None)
+    if (isinstance(dt, bool) or not isinstance(dt, (int, float, np.integer, np.floating))
+            or not np.isfinite(dt) or dt <= 0 or not callable(getattr(brain, "reset", None))
+            or not callable(getattr(brain, "cells", None))
+            or not isinstance(g, dict) or not g
+            or any(not isinstance(k, str) or not k or not _idx(v) for k, v in g.items())
+            or not _idx(vnc)
+            or isinstance(tonic, bool) or not isinstance(tonic, (int, float, np.integer, np.floating))
+            or not np.isfinite(tonic)
+            or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0):
+        raise ValueError(f"measure needs a brain with dt > 0, non-empty groups/vnc indices, "
+                         f"finite tonic and an integer seed >= 0, not {g!r}, {vnc!r}, {tonic!r}, {seed!r}")
     watch = np.unique(np.concatenate([*g.values(), vnc]))
     pos = {k: np.searchsorted(watch, v) for k, v in g.items()}
     vpos = np.searchsorted(watch, vnc)
