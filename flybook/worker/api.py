@@ -310,12 +310,19 @@ def is_holder(wallet: str | None) -> bool:
     return holder
 
 
+def _count_of(r) -> int:
+    if not r.ok:
+        raise ApiError(502, f"database error {r.status_code}")
+    try:
+        return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
+    except (TypeError, ValueError):
+        raise ApiError(502, "database error: no exact count") from None
+
+
 def count_likes(post_id: int) -> int:
     r = HTTP.head(f"{SUPABASE_URL}/rest/v1/likes?post_id=eq.{post_id}&select=post_id",
                   headers={**ADMIN, "Prefer": "count=exact"}, timeout=20)
-    if not r.ok:
-        raise ApiError(502, f"database error {r.status_code}")
-    return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
+    return _count_of(r)
 
 
 def set_like(user: dict, wallet: str | None, post_id: int, liked: bool, auto: bool = False) -> dict:
@@ -515,9 +522,7 @@ def set_style(user: dict, body: dict) -> dict:
 
 def count(path: str) -> int:
     r = HTTP.head(f"{SUPABASE_URL}/rest/v1/{path}", headers={**ADMIN, "Prefer": "count=exact"}, timeout=20)
-    if not r.ok:
-        raise ApiError(502, f"database error {r.status_code}")
-    return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
+    return _count_of(r)
 
 
 def utc_midnight() -> str:
