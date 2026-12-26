@@ -76,6 +76,9 @@ BATCH = 30                      # both APIs take at most 30 addresses per call
 
 
 def _batches(addresses: list[str]) -> list[list[str]]:
+    if not isinstance(addresses, (list, tuple)) or any(not isinstance(a, str) for a in addresses):
+        raise ValueError("addresses must be a list of address strings")
+    addresses = list(addresses)
     return [addresses[i:i + BATCH] for i in range(0, len(addresses), BATCH)]
 
 
