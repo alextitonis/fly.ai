@@ -377,3 +377,18 @@ def test_report_str_contains_key_fields(make_brain):
     assert "mixed_sign_outputs=0" in s
     assert "in_deg=yes" in s
     assert "out_deg=yes" in s
+
+
+def test_erdos_renyi_combines_extra_mask_with_disabled_sensory_input(make_brain):
+    brain = make_brain(sensory_input=False)
+    extra = np.zeros(N, dtype=bool)
+    extra[B] = True  # also withhold the two inputs to B
+    sensory = np.char.find(brain.superclass, "sensory") >= 0
+    expected, _ = erdos_renyi(_brain_csr(brain), seed=0, sensory_mask=sensory | extra)
+
+    control, report = erdos_renyi(brain, seed=0, sensory_mask=extra)
+    assert control[sensory].nnz == 0
+    assert control[B].nnz == 0
+    assert report.sensory_rows_empty
+    assert (control != expected).nnz == 0
+    assert extra.sum() == 1  # the caller can reuse the mask
