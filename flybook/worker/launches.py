@@ -119,6 +119,8 @@ def clip(x: float, lo: float, hi: float) -> float:
 
 
 def pair(a: str, b: str) -> tuple[str, str]:
+    if not isinstance(a, str) or not isinstance(b, str) or not a or not b or a == b:
+        raise ValueError("pair needs two different non-empty ids")
     return (a, b) if a < b else (b, a)
 
 
