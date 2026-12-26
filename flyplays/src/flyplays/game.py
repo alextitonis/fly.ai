@@ -28,6 +28,11 @@ class State:
     alive: bool = True
     score: float = 0.0
 
+    def __post_init__(self):
+        if (not isinstance(self.alive, bool) or isinstance(self.score, bool)
+                or not isinstance(self.score, (int, float)) or not 0 <= self.score < float("inf")):
+            raise ValueError(f"State needs a bool alive and a finite non-negative score, not {self.alive!r}, {self.score!r}")
+
 
 class Game:
     """Base class. Override what you need; see games/fruit.py for a complete small example."""
