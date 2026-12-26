@@ -75,6 +75,9 @@ class TrackedPad(PadFinder):
     while, its offset is worked out from the drone's own position estimate, which drifts only centimetres in a few seconds."""
 
     def __init__(self, finder: PadFinder, hold: float = 0.5, hold_low: float = 4.0, low: float = 1.2):
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < float("inf")
+                   for v in (hold, hold_low, low)):
+            raise ValueError("hold, hold_low and low must be finite and >= 0")
         self.finder, self.hold, self.hold_low, self.low = finder, hold, hold_low, low
         self.needs_frame = getattr(finder, "needs_frame", True)
         self.seen_at: np.ndarray | None = None
@@ -103,6 +106,9 @@ class Lander:
         face: forward speed goes with cos(bearing)**face, so a higher value turns to face the pad before closing in instead of
         swinging past it (PX4, 12-10). 1.0 is the original.
         lateral: slide straight onto the pad (forward and left at once, no turning), as a quad can; off by default (12-10)."""
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < float("inf")
+                   for v in (descend, centred, touch, gain, touch_dist, face)) or centred <= 0:
+            raise ValueError("lander rates must be finite and >= 0, centred > 0")
         self.descend, self.centred, self.touch, self.gain, self.touch_dist, self.face = descend, centred, touch, gain, touch_dist, face
         self.lateral = lateral
 
