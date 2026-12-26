@@ -243,7 +243,19 @@ def real_prices(coins: list[dict], live: dict[str, float], vols: dict | None = N
 
 
 def value(portfolio: dict, prices: dict) -> float:
-    return portfolio["eth"] + sum(h["qty"] * prices.get(s, 0.0) for s, h in portfolio["holdings"].items())
+    def num(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) else None
+    if not isinstance(portfolio, dict):
+        return 0.0
+    total = num(portfolio.get("eth")) or 0.0
+    holdings = portfolio.get("holdings") if isinstance(portfolio.get("holdings"), dict) else {}
+    for s, h in holdings.items():
+        qty = num(h.get("qty")) if isinstance(h, dict) else None
+        price = num(prices.get(s)) if isinstance(prices, dict) else None
+        if qty is not None and qty > 0 and price is not None and price > 0:
+            total += qty * price
+    return total
 
 
 def set_eth_usd(price: float | None) -> None:
