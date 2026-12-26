@@ -151,6 +151,9 @@ def press_samples(path: Path, action: str):
 
 
 def distance_features(dist):
+    dist = np.asarray(dist, float)
+    if dist.ndim != 1 or not len(dist) or not np.isfinite(dist).all() or (dist < 0).any():
+        raise ValueError(f"distances must be a non-empty finite 1-D array >= 0, not shape {dist.shape}")
     return np.column_stack((dist, dist ** 2 / 100, 10 / (dist + 5)))
 
 
@@ -197,6 +200,9 @@ def best_threshold(y, s, beta: float = 0.5):
     held-out predictions. A whiffed attack leaves the fly open, so pressing less often
     but more accurately beats pressing on every chance (which F1 and Youden's J favour
     when hits are rare)."""
+    y = np.asarray(y); s = np.asarray(s, float)
+    if y.ndim != 1 or s.ndim != 1 or len(y) != len(s) or not len(y) or not np.isfinite(s).all() or (s < 0).any() or (s > 1).any() or not set(np.unique(y)) <= {0,1} or isinstance(beta,bool) or not np.isfinite(beta) or beta <= 0:
+        raise ValueError(f"best_threshold needs equal-length 0/1 labels, scores in [0,1] and beta > 0, not shapes {y.shape}, {s.shape}, beta {beta!r}")
     if not (y == 1).any():
         return 0.5
     best, best_f = 0.5, -1.0
@@ -315,6 +321,9 @@ def cv_moves(per_match, featurize, grid):
 
 
 def fmt(values) -> str:
+    values = np.asarray(values, float)
+    if values.ndim != 1 or len(values) == 1 or not np.isfinite(values).all():
+        raise ValueError(f"fmt needs zero or >= 2 finite 1-D values, not shape {values.shape}")
     if not len(values):
         return "   n/a"
     return f"{values.mean():+6.2f} +/- {values.std(ddof=1) / np.sqrt(len(values)):.2f}  (n={len(values)})"
