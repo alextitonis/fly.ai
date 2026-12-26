@@ -220,10 +220,14 @@ class Order:
         after = 0
         while True:
             page = self.fleet.get(f"/api/orders/{self.id}/results?after={after}&limit=5000")
-            rows += page["rows"]
-            if not page.get("more"):
+            if not isinstance(page, dict):
                 return sorted(rows, key=lambda r: r["index"])
-            after = page["next"]
+            rows += [r for r in page.get("rows") or []
+                     if isinstance(r, dict) and isinstance(r.get("index"), int) and not isinstance(r.get("index"), bool)]
+            nxt = page.get("next")
+            if not page.get("more") or not isinstance(nxt, int) or isinstance(nxt, bool) or nxt <= after:
+                return sorted(rows, key=lambda r: r["index"])
+            after = nxt
 
     def texts(self) -> List[Optional[str]]:
         """A complete order's answers in prompt order (None for a job not settled)."""
