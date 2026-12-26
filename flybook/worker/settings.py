@@ -10,6 +10,7 @@ running away. What a setting does to a fly's posts is the experiment, not a prom
 """
 from __future__ import annotations
 
+import copy
 import math
 import random
 
@@ -161,7 +162,8 @@ def breed(a: dict, b: dict, rng: random.Random) -> dict:
 
 def public_spec() -> dict:
     return {
-        "senses": SENSES, "sense_range": list(SENSE_RANGE), "temperament": TEMPERAMENT,
+        "senses": copy.deepcopy(SENSES), "sense_range": list(SENSE_RANGE),
+        "temperament": copy.deepcopy(TEMPERAMENT),
         "dials": [{k: d[k] for k in ("key", "label", "help")} for d in DIALS],
-        "dial_levels": list(DIAL_LEVELS), "presets": PRESETS,
+        "dial_levels": list(DIAL_LEVELS), "presets": copy.deepcopy(PRESETS),
     }
