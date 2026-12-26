@@ -44,6 +44,17 @@ class Thing:
     distance: float  # m, centre to centre
     size: float      # angular size, rad
 
+    def __post_init__(self):
+        import math
+        if self.kind not in ("fruit", "pillar"):
+            raise ValueError(f"kind must be 'fruit' or 'pillar', not {self.kind!r}")
+        for name in ("bearing", "distance", "size"):
+            v = getattr(self, name)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                raise ValueError(f"{name} must be a finite number, not {v!r}")
+        if self.distance < 0 or self.size < 0:
+            raise ValueError(f"distance and size must be non-negative, not {self.distance!r}/{self.size!r}")
+
 
 class Leader:
     """A second drone to follow: a scripted flight between random waypoints, never near a pillar. It only moves on rails
@@ -51,6 +62,15 @@ class Leader:
     SPEED, TURN = 0.45, 1.2      # m/s, rad/s
 
     def __init__(self, rng, pillars: list[tuple[float, float]]):
+        import math
+        if not callable(getattr(rng, "uniform", None)):
+            raise ValueError(f"rng must provide uniform(a, b, n), not {rng!r}")
+        try:
+            pillars = [tuple(p) for p in pillars]
+        except TypeError:
+            raise ValueError(f"pillars must be (x, y) pairs, not {pillars!r}") from None
+        if any(len(p) != 2 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in p) for p in pillars):
+            raise ValueError(f"pillars must be finite (x, y) pairs, not {pillars!r}")
         self.rng, self.pillars = rng, pillars
         self.pos = np.array([0.8, 0.0, CRUISE])
         self.heading = 0.0
@@ -68,6 +88,9 @@ class Leader:
         return all(_segment_gap(a, b, np.array(q)) > 0.45 for q in self.pillars)
 
     def step(self, dt: float) -> None:
+        import math
+        if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt <= 0:
+            raise ValueError(f"dt must be a positive finite number, not {dt!r}")
         d = self.goal - self.pos[:2]
         if np.hypot(*d) < 0.25 or not self._clear(self.pos[:2], self.goal):
             self._waypoint()
