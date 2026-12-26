@@ -81,6 +81,16 @@ class ForwardCamera:
     hfov: float = np.radians(90.0)
     pitch: float = np.radians(30.0)     # depression of the optical axis, radians
 
+    def __post_init__(self):
+        if (isinstance(self.width, bool) or not isinstance(self.width, (int, np.integer)) or self.width < 2
+                or isinstance(self.height, bool) or not isinstance(self.height, (int, np.integer)) or self.height < 2
+                or isinstance(self.hfov, bool) or not isinstance(self.hfov, (int, float, np.integer, np.floating))
+                or not 0 < self.hfov < np.pi
+                or isinstance(self.pitch, bool) or not isinstance(self.pitch, (int, float, np.integer, np.floating))
+                or not -np.pi / 2 <= self.pitch <= np.pi / 2):
+            raise ValueError(f"ForwardCamera needs integer size >= 2, hfov in (0, pi) and pitch in "
+                             f"[-pi/2, pi/2], not {self.width!r}, {self.height!r}, {self.hfov!r}, {self.pitch!r}")
+
     @property
     def vfov(self) -> float:
         return float(2 * np.arctan(np.tan(self.hfov / 2) * self.height / self.width))
@@ -133,9 +143,14 @@ def angles_to_pixel(bearing: float, depression: float, cam: ForwardCamera) -> tu
 
 def paint_lamp(frame: np.ndarray, u: float, v: float, diameter: float, value: int = 255) -> None:
     """Paint a disk of this diameter (pixels) in place. The lamp, when it is lit, is 255."""
+    if (not isinstance(frame, np.ndarray) or frame.ndim not in (2, 3) or frame.size == 0
+            or frame.dtype == bool or frame.dtype.kind not in "fiu"
+            or any(isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating))
+                   or not np.isfinite(v) for v in (u, v, diameter)) or diameter <= 0
+            or isinstance(value, bool) or not isinstance(value, (int, np.integer)) or not 0 <= value <= 255):
+        raise ValueError(f"paint_lamp needs a numeric frame, finite centre, positive diameter and a value "
+                         f"in [0, 255], not {getattr(frame, 'shape', frame)!r}, {u!r}, {v!r}, {diameter!r}, {value!r}")
     r = diameter / 2.0
-    if r <= 0:
-        return
     h, w = frame.shape[:2]
     x0 = max(0, int(np.floor(u - r)))
     x1 = min(w, int(np.ceil(u + r)) + 1)
