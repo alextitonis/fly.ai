@@ -33,6 +33,17 @@ SHORT = g.FRAMES // 2
 CANARY_DROP = 0.15
 
 
+def _check_xy(counts, labels, name):
+    counts, labels = np.asarray(counts), np.asarray(labels)
+    if (counts.ndim < 2 or counts.shape[0] == 0 or counts.dtype == bool
+            or counts.dtype.kind not in "fiu" or not np.all(np.isfinite(counts.astype(float)))
+            or labels.ndim != 1 or labels.dtype == bool or labels.dtype.kind not in "iu"
+            or len(labels) != len(counts) or bool((labels < 0).any())):
+        raise ValueError(f"{name} needs finite counts and matching non-negative integer labels, "
+                         f"not {counts.shape}, {labels.shape}")
+    return counts, labels
+
+
 def model():
     return make_pipeline(StandardScaler(), LogisticRegression(C=0.001, max_iter=800))
 
@@ -65,6 +76,10 @@ def same_neurons(tr, ty, te, ey, k: int = 50) -> dict:
 
 
 def think_less(tr, ty, te, ey) -> dict:
+    tr, ty = _check_xy(tr, ty, 'think_less train')
+    te, ey = _check_xy(te, ey, 'think_less test')
+    if len(te) < 2:
+        raise ValueError(f'think_less needs at least 2 test clips, not {len(te)}')
     short, full = model().fit(x_of(tr, SHORT), ty), model().fit(x_of(tr), ty)
     half = len(te) // 2
     margin = lambda m, c: np.diff(np.sort(m.predict_proba(x_of(c, SHORT)), 1)[:, -2:], axis=1).ravel()    # noqa: E731
@@ -84,11 +99,17 @@ def think_less(tr, ty, te, ey) -> dict:
 
 
 def refuse(tr, ty, te, ey) -> dict:
+    tr, ty = _check_xy(tr, ty, 'refuse train')
+    te, ey = _check_xy(te, ey, 'refuse test')
     unseen = {g.GESTURES.index("push"), g.GESTURES.index("pull")}
     known = ~np.isin(ty, list(unseen))
     m = model().fit(x_of(tr[known]), ty[known])
     conf = m.predict_proba(x_of(te)).max(1)
     known_te = ~np.isin(ey, list(unseen))
+    if known_te.sum() < 2 or (~known_te).sum() < 1 or known.sum() < 2:
+        raise ValueError(f"refuse needs known and unseen (push/pull) clips on both sides, "
+                         f"not {int(known.sum())} known train, {int(known_te.sum())} known test, "
+                         f"{int((~known_te).sum())} unseen test")
     idx = np.flatnonzero(known_te)
     val, test = idx[::2], idx[1::2]
     th = np.quantile(conf[val], 0.10)
@@ -100,6 +121,9 @@ def refuse(tr, ty, te, ey) -> dict:
 
 
 def notice_change(tr, ty, batch: int = 24) -> dict:
+    tr, ty = _check_xy(tr, ty, 'notice_change train')
+    if isinstance(batch, bool) or not isinstance(batch, int) or batch < 1:
+        raise ValueError(f'notice_change needs an integer batch >= 1, not {batch!r}')
     from flybrain import FlyBrain
     m = model().fit(x_of(tr), ty)
     brain = FlyBrain(batch=batch, sensory_input=False)
