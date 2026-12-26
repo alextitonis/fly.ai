@@ -44,12 +44,23 @@ def fingerprint(dt_step: float, trials: int, seed: int) -> dict:
             "trials": trials, "seed": seed}
 
 
+def _check_calibration(brain, trials, seed):
+    dt = getattr(brain, "dt", None)
+    if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not 0 < dt < float("inf"):
+        raise ValueError(f"brain.dt must be a positive finite number, not {dt!r}")
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials <= 0:
+        raise ValueError(f"trials must be a positive integer, not {trials!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"seed must be a non-negative integer, not {seed!r}")
+
+
 def calibrate(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7) -> tuple[Readout, float]:
     """Runs a short calibration on `brain` (reusing flytalk.speak's own trial
     loop -- it resets and re-seeds the brain each trial) to fit a context
     readout from song-envelope features. Returns (readout, rest). Leaves the
     brain reset but NOT re-seeded for the live run; call brain.reset(seed) again
     before streaming."""
+    _check_calibration(brain, trials, seed)
     data = speak(brain, trials, seed=seed, tag="radio-calibration")
     W, S = windows(brain.dt)
     rest = float(data["songs"][:, int(round(0.1 / brain.dt)):W].sum(-1).mean())
@@ -70,6 +81,9 @@ def calibrate_cached(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7,
     cost every cold start (see radio/README.md's "On the site" section).
     `force=True` (or deleting radio/model/) always recalibrates and, if
     `cache`, overwrites the saved copy."""
+    if not isinstance(cache, bool) or not isinstance(force, bool):
+        raise ValueError(f"cache and force must be booleans, not {cache!r}, {force!r}")
+    _check_calibration(brain, trials, seed)
     # round-tripped through JSON so it's plain lists/numbers throughout, same shape a cached
     # fingerprint comes back as after json.loads -- otherwise CONTEXTS' tuples would never equal
     # the lists JSON deserializes them into, and the cache would always look stale.
@@ -77,6 +91,12 @@ def calibrate_cached(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7,
     if cache and not force and META_PATH.exists() and READOUT_PATH.exists():
         meta = json.loads(META_PATH.read_text())
         if meta.get("fingerprint") == fp:
+            _rest, _cv = meta.get("rest"), meta.get("cv_score")
+            if (isinstance(_rest, bool) or not isinstance(_rest, (int, float))
+                    or not 0 <= _rest < float("inf")
+                    or isinstance(_cv, bool) or not isinstance(_cv, (int, float))
+                    or not -float("inf") < _cv < float("inf")):
+                raise ValueError(f"cached readout meta has malformed rest/cv_score: {_rest!r}, {_cv!r}")
             print(f"radio: using cached caption readout from {meta.get('trained_at', 'unknown time')} "
                   f"(cross-validated score {meta['cv_score']:.3f})", flush=True)
             return Readout.load(READOUT_PATH), float(meta["rest"])
