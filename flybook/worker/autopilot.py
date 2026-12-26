@@ -74,13 +74,15 @@ def owners(passes: list[dict]) -> dict[str, Flags]:
     """Owner wallet -> what autopilot does for them. A wallet with several passes gets each game any of them has on;
     listed passes are skipped (the server leaves them out too)."""
     out: dict[str, Flags] = {}
-    for p in passes:
-        wallet = str(p.get("owner") or "").lower()
+    for p in passes if isinstance(passes, list) else []:
+        if not isinstance(p, dict):
+            continue
+        wallet = p.get("owner").lower() if isinstance(p.get("owner"), str) else ""
         if not wallet.startswith("0x") or len(wallet) != 42 or p.get("listed"):
             continue
         # the mine server sends the Flybook settings themselves ({missions, duels, breed}); accept them nested too
-        s = p.get("settings") or {}
-        s = s.get("flybook") or {} if "flybook" in s else s
+        s = p.get("settings") if isinstance(p.get("settings"), dict) else {}
+        s = s.get("flybook") if isinstance(s.get("flybook"), dict) else ({} if "flybook" in s else s)
         f = out.setdefault(wallet, Flags())
         f.missions |= bool(s.get("missions"))
         f.duels |= bool(s.get("duels"))
