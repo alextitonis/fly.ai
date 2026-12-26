@@ -55,7 +55,25 @@ GROUPS = {"MeTu": ("MeTu",), "TuBu": ("TuBu",), "ER": ("ER",), "EPG": ("EPG",), 
 
 
 def wrap(d):
-    return (np.asarray(d) + 180) % 360 - 180
+    if isinstance(d, (str, bytes)) or d is None:
+        raise ValueError(f"wrap needs finite degrees, not {d!r}")
+    _d = np.asarray(d)
+    if _d.dtype == bool or _d.dtype.kind not in "fiu" or not np.all(np.isfinite(_d.astype(float))):
+        raise ValueError(f"wrap needs finite degrees, not {d!r}")
+    return (_d.astype(float) + 180) % 360 - 180
+
+
+def _counts_heads(x, heads):
+    if isinstance(x, (str, bytes)) or x is None or isinstance(heads, (str, bytes)) or heads is None:
+        raise ValueError(f"decode needs a finite (samples, cells) count array and matching heads, not {x!r}, {heads!r}")
+    _x, _h = np.asarray(x), np.asarray(heads)
+    if (_x.ndim != 2 or _x.shape[0] < 5 or _x.shape[1] < 1 or _x.dtype == bool or _x.dtype.kind not in "fiu"
+            or not np.all(np.isfinite(_x.astype(float))) or np.any(_x < 0)
+            or _h.ndim != 1 or len(_h) != _x.shape[0] or _h.dtype == bool or _h.dtype.kind not in "fiu"
+            or not np.all(np.isfinite(_h.astype(float)))):
+        raise ValueError(f"decode needs finite non-negative (samples, cells) counts and matching heads, "
+                         f"not shape {getattr(_x, 'shape', None)}, {heads!r}")
+    return _x, _h
 
 
 def fields(brain) -> tuple[np.ndarray, np.ndarray]:
@@ -118,6 +136,7 @@ def run(brain, met, deg, seed: int, reps: int, idx: dict) -> dict:
 
 def decode(x: np.ndarray, heads: np.ndarray) -> float:
     """Median heading error in degrees, 5-fold, ridge onto cos and sin."""
+    x, heads = _counts_heads(x, heads)
     from sklearn.linear_model import Ridge
     from sklearn.model_selection import KFold
     x = x.astype(np.float32)
@@ -131,6 +150,13 @@ def decode(x: np.ndarray, heads: np.ndarray) -> float:
 
 
 def summary(counts: dict, heads: np.ndarray) -> dict:
+    if (not isinstance(counts, dict) or not counts or not isinstance(counts.get("lit"), dict)
+            or "EPG" not in counts["lit"]
+            or any(not isinstance(d, dict) or not d for d in counts.values())):
+        raise ValueError(f"summary needs counts by phase and group with a lit EPG, not {counts!r}")
+    for _d in counts.values():
+        for _x in _d.values():
+            _counts_heads(_x, heads)
     res = {}
     for ph, d in counts.items():
         res[ph] = {g: {"error_deg": decode(x, heads), "hz": round(float(x.mean() / ((COUNT[1] - COUNT[0]) * 0.02)), 2)}
