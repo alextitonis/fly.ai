@@ -32,7 +32,16 @@ PM_GAIN = [1.0, 4.0, 16.0]
 
 
 def masks(brain: FlyBrain) -> tuple[np.ndarray, np.ndarray]:
-    sc = brain.superclass.astype(str)
+    n = getattr(brain, "n", None)
+    indptr, indices = np.asarray(getattr(brain, "indptr", None)), np.asarray(getattr(brain, "indices", None))
+    superclass = np.asarray(getattr(brain, "superclass", None))
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n <= 0 or superclass.ndim != 1 \
+            or len(superclass) != n or indptr.ndim != 1 or len(indptr) != n + 1 \
+            or not np.issubdtype(indptr.dtype, np.integer) or indptr[0] != 0 or np.any(np.diff(indptr) < 0) \
+            or indices.ndim != 1 or not np.issubdtype(indices.dtype, np.integer) or len(indices) != indptr[-1] \
+            or np.any(indices < 0) or np.any(indices >= n):
+        raise ValueError(f"malformed brain CSC arrays for n={n!r}")
+    sc = superclass.astype(str)
     pre = np.repeat(np.arange(brain.n), np.diff(brain.indptr))   # CSC: column = presynaptic
     post = brain.indices
     is_dn = np.isin(sc, ["descending_neuron", "descending_neuron_tbc"])
@@ -41,6 +50,12 @@ def masks(brain: FlyBrain) -> tuple[np.ndarray, np.ndarray]:
 
 
 def configure(brain: FlyBrain, base: np.ndarray, dn_out: np.ndarray, pm_mn: np.ndarray, dn: float, pm: float) -> None:
+    base, dn_out, pm_mn = np.asarray(base), np.asarray(dn_out), np.asarray(pm_mn)
+    if any(not isinstance(x, (int, float)) or isinstance(x, bool) or x != x or abs(x) == float("inf") or x <= 0
+           for x in (dn, pm)) or base.shape != np.shape(brain.weights) or dn_out.shape != base.shape \
+            or pm_mn.shape != base.shape or dn_out.dtype != bool or pm_mn.dtype != bool \
+            or not np.all(np.isfinite(base)):
+        raise ValueError(f"malformed configure input: dn={dn!r}, pm={pm!r}")
     brain.weights[:] = base
     brain.weights[dn_out] *= np.float32(dn)
     brain.weights[pm_mn] *= np.float32(pm)
