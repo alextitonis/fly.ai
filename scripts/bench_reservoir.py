@@ -107,6 +107,8 @@ def match_input_strength(reference_row_strength, W):
 
 def self_loop_count(W):
     """Stored diagonal entries (postsynaptic == presynaptic), including a zero weight."""
+    if not sparse.issparse(W) or W.ndim != 2 or W.shape[0] != W.shape[1] or not np.all(np.isfinite(W.data)):
+        raise ValueError(f"self_loop_count needs a square sparse matrix with finite weights, not {getattr(W,'shape',W)!r}")
     coo = W.tocoo()
     return int(np.count_nonzero(coo.row == coo.col))
 
@@ -181,6 +183,8 @@ def presynaptic_signs(original, rng):
 
 def mixed_sign_columns(W):
     """Presynaptic neurons with both excitatory and inhibitory outputs in W."""
+    if not sparse.issparse(W) or W.ndim != 2 or W.shape[0] != W.shape[1] or not np.all(np.isfinite(W.data)):
+        raise ValueError(f"mixed_sign_columns needs a square sparse matrix with finite weights, not {getattr(W,'shape',W)!r}")
     csc = W.tocsc()
     pos = np.asarray((csc > 0).sum(axis=0)).ravel()
     neg = np.asarray((csc < 0).sum(axis=0)).ravel()
@@ -384,8 +388,17 @@ def choose_eye_read_step(brain, original, azimuth, readout_idx):
 
 def report_paired(task, left_name, right_name, left, right):
     """Paired per-seed difference left - right, with a two-sided paired t test."""
-    a = np.asarray(left, float)
-    b = np.asarray(right, float)
+    if (any(not isinstance(s,str) or not s for s in (task,left_name,right_name))
+            or isinstance(left,(str,bytes)) or isinstance(right,(str,bytes))):
+        raise ValueError(f"report_paired needs non-empty names and numeric per-seed values, not {task!r}, {left_name!r}, {right_name!r}")
+    if any(isinstance(v,bool) or not isinstance(v,(int,float)) for v in list(left)+list(right)):
+        raise ValueError(f"report_paired needs numeric per-seed values, not {left!r}, {right!r}")
+    try:
+        a = np.asarray(left, float); b = np.asarray(right, float)
+    except (TypeError,ValueError):
+        raise ValueError(f"report_paired needs numeric per-seed values, not {left!r}, {right!r}") from None
+    if a.ndim != 1 or b.ndim != 1 or a.size != b.size or a.size < 2 or not np.all(np.isfinite(a)) or not np.all(np.isfinite(b)) or any(isinstance(v,bool) for v in list(left)+list(right)):
+        raise ValueError(f"report_paired needs equal-length finite per-seed values (n>=2), not {left!r}, {right!r}")
     d = a - b
     res = ttest_rel(a, b)
     higher = int(np.sum(d > 0))
