@@ -6,6 +6,7 @@ reach the neurons we'd use as game controls, and is it left/right specific?
 """
 from __future__ import annotations
 
+import sys
 import time
 
 import numpy as np
@@ -36,6 +37,9 @@ def run(brain: FlyBrain, scene, label: str) -> dict[str, float]:
 
 
 def main():
+    if len(sys.argv) > 1 or isinstance(SECONDS, bool) or not isinstance(SECONDS, (int, float)) \
+            or not 1 < SECONDS < float("inf"):
+        raise ValueError(f"experiment.py takes no arguments and needs finite SECONDS > 1, not {sys.argv[1:]!r}, {SECONDS!r}")
     brain = FlyBrain()
     print(f"{'condition':28s} " + " ".join(f"{g:>6s}"[-6:] for g in brain.groups))
     t = time.perf_counter()
