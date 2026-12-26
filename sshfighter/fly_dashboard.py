@@ -24,6 +24,8 @@ MOTOR_LABELS = {
 
 class Dashboard:
     def __init__(self, fly, port: int = 8777):
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ValueError(f"port must be an int in 1..65535, not {port!r}")
         self.fly = fly
         self.port = port
         brain = fly.brain
@@ -61,9 +63,16 @@ class Dashboard:
         self.rng = np.random.default_rng(0)
 
     def set_match(self, mid: str | None, opp_name: str | None = None) -> None:
+        if (mid is not None and (not isinstance(mid, str) or not mid)) \
+                or (opp_name is not None and not isinstance(opp_name, str)):
+            raise ValueError(f"mid/opp_name must be strings or None, not {mid!r}, {opp_name!r}")
         self.mid, self.opp_name = mid, opp_name or ""
 
     def publish(self, state: dict, cmd: dict, fly) -> None:
+        if not isinstance(state, dict) or not isinstance(cmd, dict) or not isinstance(
+                state.get("projectiles") or [], (list, tuple)) or any(
+                not isinstance(p, dict) for p in state.get("projectiles") or []):
+            raise ValueError(f"state/cmd must be dicts with dict projectiles, not {state!r}, {cmd!r}")
         spikes = self.pos_index[fly.frame_spikes]
         spikes = spikes[spikes >= 0]
         if len(spikes) > MAX_SPIKES:
