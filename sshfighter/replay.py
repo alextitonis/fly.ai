@@ -102,12 +102,26 @@ def nearest_shot(st: dict):
 def dodge_moments(frames: list[dict]):
     """Decisions with a shot approaching within JUMP_NEAR -> [(t, jumped, got_hit, game features)].
     Jumps here were random (recording mode), so both choices are fair samples."""
+    if not isinstance(frames, (list, tuple)):
+        raise ValueError(f"frames must be a list, not {frames!r}")
+    for fr in frames:
+        if not isinstance(fr, dict) or not isinstance(fr.get("state"), dict):
+            raise ValueError(f"each frame needs a dict state, not {fr!r}")
+        if fr.get("jump_random") is not None and not isinstance(fr["jump_random"], bool):
+            raise ValueError(f"jump_random must be a boolean, not {fr['jump_random']!r}")
     out, skip = [], 0
     for t, fr in enumerate(frames):
         st = fr["state"]
         if not fighting(st):
             continue
         you = st["you"]
+        if not isinstance(you, dict):
+            raise ValueError(f"you must be a dict, not {you!r}")
+        if you.get("actionable") is not None and not isinstance(you["actionable"], bool):
+            raise ValueError(f"actionable must be a boolean, not {you['actionable']!r}")
+        if isinstance(you.get("y", 0), bool) or not isinstance(you.get("y", 0), (int, float)) \
+                or not -float("inf") < you.get("y", 0) < float("inf"):
+            raise ValueError(f"you.y must be a finite number, not {you.get('y')!r}")
         if not you.get("actionable") or you.get("y"):
             continue
         shot = nearest_shot(st)
@@ -124,6 +138,11 @@ def dodge_moments(frames: list[dict]):
         seg = [frames[k]["state"] for k in range(t, end + 1)]
         if any(not fighting(s) or s.get("round") != st.get("round") for s in seg):
             continue
+        for s in seg:
+            _hp = (s.get("you") or {}).get("hp")
+            if isinstance(_hp, bool) or not isinstance(_hp, (int, float)) \
+                    or not -float("inf") < _hp < float("inf"):
+                raise ValueError(f"dodge window needs finite hp, not {_hp!r}")
         hit = False
         for a, b in zip(seg, seg[1:]):
             if b["you"]["hp"] < a["you"]["hp"] and not a["opp"].get("hitboxActive"):
