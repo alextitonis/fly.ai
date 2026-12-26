@@ -79,6 +79,8 @@ OUT = Path(__file__).resolve().parents[1] / "runs" / "autonomy" / "px4"
 
 
 def setup(io: MavLinkIO, flight_time: float) -> None:
+    if isinstance(flight_time,bool) or not isinstance(flight_time,(int,float,np.integer,np.floating)) or not np.isfinite(flight_time) or flight_time <= 0:
+        raise ValueError(f"flight_time must be positive and finite, not {flight_time!r}")
     for name, value in [("SIM_BAT_DRAIN", float(flight_time)), ("SIM_BAT_MIN_PCT", 2.0), ("COM_LOW_BAT_ACT", 0), ("NAV_RCL_ACT", 0),
                         ("NAV_DLL_ACT", 0), ("COM_RCL_EXCEPT", 4), ("COM_RC_IN_MODE", 4), ("COM_OBL_RC_ACT", 0),
                         ("COM_DISARM_PRFLT", -1.0)]:
@@ -142,6 +144,8 @@ def run(a) -> dict:
 
 
 def score(test: int) -> None:
+    if isinstance(test,bool) or not isinstance(test,(int,np.integer)):
+        raise ValueError(f"test must be an integer, not {test!r}")
     if test not in (8, 9):
         raise SystemExit("only tests 8 and 9")
     runs = [json.loads((OUT / f"test{test}_{i}.json").read_text()) for i in range(1, 5)]
