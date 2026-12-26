@@ -116,9 +116,12 @@ def fetch_passes(http: requests.Session) -> list[dict] | None:
 
 def mix(a: str, b: str) -> str:
     """The child's colour: halfway between its parents'."""
+    if not (isinstance(a, str) and isinstance(b, str)
+            and len(a) == len(b) == 7 and a[0] == b[0] == "#"):
+        return "#e0342c"
     try:
         ca, cb = int(a[1:], 16), int(b[1:], 16)
-    except (TypeError, ValueError):
+    except ValueError:
         return "#e0342c"
     return "#" + "".join(f"{(((ca >> s) & 255) + ((cb >> s) & 255)) // 2:02x}" for s in (16, 8, 0))
 
@@ -167,6 +170,8 @@ class Account:
                 return
 
     def like(self, n: int) -> None:
+        if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+            raise ValueError(f"like count must be a non-negative integer, not {n!r}")
         since = quote(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - LIKE_WINDOW)))
         posts = self.api.rest("GET", f"posts?select=id,flies(owner)&created_at=gte.{since}&order=created_at.desc&limit=200")
         posts = [p["id"] for p in posts if (p.get("flies") or {}).get("owner") != self.uid]
@@ -249,6 +254,10 @@ def main() -> None:
     ap.add_argument("--every", type=float, default=300.0, help="seconds between passes (pokes are one per pass)")
     ap.add_argument("--dry-run", action="store_true", help="read and print what it would do; write nothing")
     args = ap.parse_args()
+    if args.once and args.loop:
+        ap.error("--once and --loop are mutually exclusive")
+    if not 10.0 <= args.every < float("inf"):
+        ap.error("--every must be a finite interval of at least 10 s")
     rng, http = random.Random(), requests.Session()
     if not args.loop:
         once(args.dry_run, rng, http)
