@@ -23,9 +23,18 @@ STIMULI = {"loom": ["LC4", "LPLC2"], "chase": ["LC10a"]}
 
 
 def side_array(brain):
+    ids = np.load(DATA / "brain.npz")["ids"]
+    if ids.ndim != 1 or ids.size == 0 or len(set(ids.tolist())) != ids.size:
+        raise ValueError(f"brain ids must be a non-empty 1-D array of unique ids, not shape {ids.shape}")
     ann = feather.read_table(DATA / "raw" / "body-annotations-male-cns-v1.0-minconf-0.5.feather",
                              columns=["bodyId", "somaSide", "rootSide"]).to_pandas()
-    ann = ann.drop_duplicates("bodyId").set_index("bodyId").reindex(np.load(DATA / "brain.npz")["ids"])
+    if not {"bodyId", "somaSide", "rootSide"} <= set(ann.columns) or ann["bodyId"].duplicated().any():
+        raise ValueError("body annotations need unique bodyId and somaSide/rootSide columns")
+    for col in ("somaSide", "rootSide"):
+        if any(v is not None and v == v and (not isinstance(v, str) or v.upper() not in ("L", "R", ""))
+               for v in ann[col].tolist()):
+            raise ValueError(f"{col} values must be L, R or empty, not {ann[col].tolist()!r}")
+    ann = ann.set_index("bodyId").reindex(ids)
     return ann["somaSide"].fillna(ann["rootSide"]).fillna("").astype(str).str.upper().to_numpy()
 
 
