@@ -149,7 +149,9 @@ def fly_vols(history: list[dict]) -> dict[str, float]:
     moves: dict[str, list[float]] = {}
     for new, old in zip(history, history[1:VOL_WINDOW + 1]):
         for s, p in new.items():
-            if s not in KIND and p and old.get(s) and p > 0 and old[s] > 0:
+            if (s not in KIND and isinstance(p, (int, float)) and not isinstance(p, bool)
+                    and isinstance(old.get(s), (int, float)) and not isinstance(old.get(s), bool)
+                    and math.isfinite(p) and math.isfinite(old[s]) and p > 0 and old[s] > 0):
                 moves.setdefault(s, []).append(math.log(p / old[s]))
     return {s: math.sqrt(sum(m * m for m in ms) / len(ms)) for s, ms in moves.items() if len(ms) >= VOL_MIN_N}
 
