@@ -55,6 +55,8 @@ MOVE, MAX_AGE, STEP, AGREE, EVERY, CAP = 0.03, 30 * 60, 0.28, 0.10, 300, 0.30
 
 
 def sel(sig: str) -> str:
+    if not isinstance(sig, str) or not sig or "(" not in sig or not sig.endswith(")") or any(c.isspace() for c in sig):
+        raise ValueError(f"sig must be a function signature like 'f(uint256)', not {sig!r}")
     return "0x" + keccak(text=sig)[:4].hex()
 
 
@@ -87,6 +89,12 @@ def now() -> str:
 
 
 def post(target: int, key: str) -> str:
+    if isinstance(target, bool) or not isinstance(target, int) or not 0 < target < 2**256:
+        raise ValueError(f"target must be a positive uint256, not {target!r}")
+    if not isinstance(key, str) or not key.strip():
+        raise ValueError("keeper key must be a non-empty string")
+    if not FLY:
+        raise ValueError("TRADERFLY_ADDRESS is not set")
     acct = Account.from_key(key)
     data = sel("setFlyaiPrice(uint256)") + target.to_bytes(32, "big").hex()
     tx = {"to": FLY, "from": acct.address, "data": data, "value": "0x0"}
@@ -140,6 +148,9 @@ def tick() -> None:
 
 
 def main() -> None:
+    if sys.argv[1:] not in ([], ["--loop"]):
+        print("usage: python flyai_keeper.py [--loop]", file=sys.stderr)
+        sys.exit(2)
     if not FLY:
         sys.exit("set TRADERFLY_ADDRESS")
     if "--loop" not in sys.argv:
