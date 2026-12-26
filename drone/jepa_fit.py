@@ -242,6 +242,9 @@ def build_model(dim: int = 128, depth: int = 4, heads: int = 4, pred_depth: int 
 
 
 def eff_rank(z: np.ndarray) -> float:
+    z = np.asarray(z, float)
+    if z.ndim != 2 or z.shape[0] < 2 or z.shape[1] < 1 or not np.all(np.isfinite(z)):
+        raise ValueError(f"eff_rank needs a finite 2-D batch of at least two rows, not shape {z.shape}")
     s = np.linalg.svd(z - z.mean(0), compute_uv=False)
     p = s / s.sum()
     return float(np.exp(-(p * np.log(p + 1e-12)).sum()))
@@ -352,6 +355,8 @@ def fit(a) -> None:
 # ---------------------------------------------------------------- probes (step 2)
 
 def _wrap(x):
+    if isinstance(x,bool) or not np.all(np.isfinite(np.asarray(x, float))):
+        raise ValueError(f"_wrap needs finite angles, not {x!r}")
     return (x + np.pi) % (2 * np.pi) - np.pi
 
 
