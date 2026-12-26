@@ -117,12 +117,21 @@ def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]
             print(f"prices: GeckoTerminal 429, quiet for {GECKO_BACKOFF:.0f} s (cached prices fill the gaps)", flush=True)
             return out
         r.raise_for_status()
-        for t in r.json().get("data", []):
-            a = t.get("attributes") or {}
-            symbol = BY_ADDRESS.get((a.get("address") or "").lower())
+        body = r.json()
+        for t in body.get("data", []) if isinstance(body, dict) else []:
+            if not isinstance(t, dict) or not isinstance(t.get("attributes"), dict):
+                continue
+            a = t["attributes"]
+            symbol = BY_ADDRESS.get(str(a.get("address") or "").lower())
             if symbol and a.get("price_usd"):
-                out[symbol] = float(a["price_usd"])
-                _gecko_cache[symbol] = (out[symbol], now)
+                try:
+                    price = float(a["price_usd"])
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not (price > 0 and price != float("inf")):
+                    continue
+                out[symbol] = price
+                _gecko_cache[symbol] = (price, now)
     return out
 
 
