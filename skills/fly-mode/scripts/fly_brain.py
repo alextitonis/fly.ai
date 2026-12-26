@@ -44,6 +44,8 @@ WARM, STIM, AMOUNT, RUNS = 25, 50, 0.8, 3
 
 
 def sense_of(text: str) -> str:
+    if not isinstance(text, str):
+        raise ValueError(f"text must be a string, not {text!r}")
     text = text.lower()
     # a keyword starts a word: "update" isn't a date, "great" isn't eat (from #516)
     scores = {s: len(re.findall(r"\b(?:" + p + ")", text)) for s, p in KEYWORDS.items()}
@@ -96,6 +98,9 @@ def load():
 
 def react(loaded, sense: str, message: str = "", seed: int = 7) -> dict:
     """Stimulate one sense in the loaded brain and read what the fly did (the document main() prints)."""
+    if sense not in SENSES or not isinstance(message, str) or isinstance(seed, bool) \
+            or not isinstance(seed, int) or seed < 0 or not isinstance(loaded, (list, tuple)) or len(loaded) != 4:
+        raise ValueError(f"malformed react input: sense={sense!r}, message={message!r}, seed={seed!r}")
     brain, groups, dn, dn_col = loaded
     n = brain.n
     stim_cells = brain.cells(SENSES[sense][0]) if SENSES[sense][0] else np.array([], int)
