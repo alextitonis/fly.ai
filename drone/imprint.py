@@ -69,6 +69,9 @@ class Colours:
         self.where[self.kc] = np.arange(len(self.kc))
 
     def drive(self, hue: float) -> np.ndarray:
+        if not isinstance(hue, (int, float)) or isinstance(hue, bool) or hue != hue or abs(hue) == float("inf") \
+                or not np.all(np.isfinite(np.asarray(self.pref, dtype=float))):
+            raise ValueError(f"hue and preferred hues must be finite, not {hue!r}")
         return DRIVE * np.maximum(0.0, np.cos(np.radians(hue - self.pref))) ** TUNING
 
     def look(self, hue: float, seed: int) -> np.ndarray:
@@ -103,6 +106,10 @@ def train(c: Colours, rewards: dict[float, float], tag: str, seed: int) -> list[
 
 def preference(c: Colours, keys: list[int], seed: int) -> tuple[float, float]:
     """Share of flies preferring A over B, on fresh looks that do not teach; and the mean valence gap."""
+    if not isinstance(keys, (list, tuple)) or not keys or len(set(keys)) != len(keys) or any(
+            isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 0 for k in keys) \
+            or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
+        raise ValueError(f"keys must be distinct non-negative ints and seed a non-negative int, not {keys!r}, {seed!r}")
     saved = [learning.of(k, len(c.kc))["elig"] for k in keys]
     gap = np.zeros(BATCH)
     for t in range(4):                                  # a few looks, as a fly gets
