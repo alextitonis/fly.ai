@@ -54,6 +54,9 @@ class Sky(fo.ForestSim):
 
 def place_led(rng, distance: float) -> tuple[float, float, np.ndarray, np.ndarray]:
     """Sample camera pose (az, el, here) and LED position staying in frame and above ground."""
+    if not isinstance(distance, (int, float)) or isinstance(distance, bool) or distance != distance \
+            or abs(distance) == float("inf") or distance <= 0 or not hasattr(rng, "uniform"):
+        raise ValueError(f"distance must be a positive finite number, not {distance!r}")
     min_sin = (MIN_LED_HEIGHT - HEIGHT) / distance
     min_e2 = -90.0 if min_sin <= -1.0 else float(np.degrees(np.arcsin(np.clip(min_sin, -1.0, 1.0))))
     el_lo = max(-25.0, min_e2 - 22.0)
@@ -94,6 +97,10 @@ def look(sim, renderer, rng, distance: float, rhythm: float | None, size: tuple[
 
 def read(frames: np.ndarray) -> tuple[int, float]:
     """(which rhythm, how far its strongest pixel stands out)."""
+    if not isinstance(frames, np.ndarray) or frames.ndim != 3 or frames.shape[0] < 2 \
+            or frames.shape[1] < 1 or frames.shape[2] < 1 or not np.issubdtype(frames.dtype, np.number) \
+            or not np.all(np.isfinite(frames)):
+        raise ValueError(f"frames must be a finite (t>=2, h, w) stack, not {getattr(frames, 'shape', frames)!r}")
     steady, x, y = [frames[0]], 0.0, 0.0
     size = (frames.shape[2], frames.shape[1])
     win = cv2.createHanningWindow(size, cv2.CV_32F)
