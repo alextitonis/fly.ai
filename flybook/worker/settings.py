@@ -139,6 +139,10 @@ DIAL_MUTATION = 0.08    # chance each neuron dial flips to a random level
 
 def breed(a: dict, b: dict, rng: random.Random) -> dict:
     """A child's settings: each value from one parent at random, then small random mutations."""
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        raise ValueError(f"breed parents must be settings dicts, not {a!r}, {b!r}")
+    if not all(callable(getattr(rng, k, None)) for k in ("random", "gauss", "choice")):
+        raise ValueError(f"breed rng must provide random/gauss/choice, not {rng!r}")
     a, b = clean(a), clean(b)
     child: dict = {"senses": {}, "temperament": {}, "dials": {}}
     for group, spec in (("senses", SENSES), ("temperament", TEMPERAMENT)):
