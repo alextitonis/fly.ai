@@ -365,6 +365,10 @@ def bh(p):
 
 def signflip_p(d):
     """heading_bump.ipynb cell 26: exact two-sided paired sign-flip test by enumerating all 2^n signs."""
+    _d = np.asarray(d, float)
+    if _d.ndim != 1 or not len(_d) or not np.isfinite(_d).all():
+        raise ValueError(f"signflip_p needs non-empty finite 1-D differences, not shape {_d.shape}")
+    d = _d
     d = np.asarray(d, float)
     d = d[np.isfinite(d)]
     n = len(d)
@@ -378,6 +382,10 @@ def signflip_p_int(d):
     """The same exact test for integer differences (spike counts), by counting sign patterns per sum
     instead of enumerating them, so 32 flies (2^32 patterns) stay cheap. Checked against
     `signflip_p` in the notebook."""
+    _d = np.asarray(d, float)
+    if _d.ndim != 1 or not len(_d) or not np.isfinite(_d).all() or not np.all(_d == np.round(_d)):
+        raise ValueError(f"signflip_p_int needs non-empty finite integer differences, not shape {_d.shape}")
+    d = _d
     d = np.asarray(d)
     assert np.all(d == np.round(d)), "signflip_p_int needs integer differences"
     a = np.abs(d.astype(np.int64))
@@ -396,5 +404,9 @@ def signflip_p_int(d):
 
 def wilcoxon_p(d):
     """sugar_feeding.ipynb cell 11 / apl_sparseness.ipynb cell 17: paired Wilcoxon, zero_method="zsplit"."""
+    _d = np.asarray(d, float)
+    if _d.ndim != 1 or not len(_d) or not np.isfinite(_d).all():
+        raise ValueError(f"wilcoxon_p needs non-empty finite 1-D differences, not shape {_d.shape}")
+    d = _d
     d = np.asarray(d, float)
     return float(stats.wilcoxon(d, zero_method="zsplit").pvalue) if (d != 0).any() else 1.0
