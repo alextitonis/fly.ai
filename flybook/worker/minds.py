@@ -215,7 +215,7 @@ def learn(mind: dict, prices: dict[str, float], coin_flux: dict[str, float], lea
     stats["dopamine"] = round(dopamine, 3)
     if learning.get("tubes", True):
         for symbol, flux in coin_flux.items():
-            grown = tube(mind, symbol) + t["tube_growth"] * max(flux, 0.0) * 20.0
+            grown = tube(mind, symbol) + t["tube_growth"] * max(finite(flux), 0.0) * 20.0
             mind["tubes"][symbol] = round(clip(grown, 0.05, 5.0), 4)
         for symbol in list(mind["tubes"]):
             mind["tubes"][symbol] = round(max(0.05, mind["tubes"][symbol] * (1 - t["tube_decay"])), 4)
