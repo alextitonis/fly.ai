@@ -58,6 +58,8 @@ def _node(l: bytes, r: bytes) -> bytes:
 def generate_key(seed: str | None = None) -> dict:
     """A new key. `seed` (32 bytes, hex) IS the secret: store it like a private key. The same seed gives the same key
     here and in the JavaScript package."""
+    if seed is not None and (not isinstance(seed,str) or not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}",seed)):
+        raise ValueError(f"seed must be 32 bytes of hex, not {seed!r}")
     s = _unhex(seed) if seed else os.urandom(32)
     if len(s) != 32:
         raise ValueError("the seed is 32 bytes")
@@ -69,6 +71,10 @@ def agent_file_entry(public_key: str, wallets: list[str] | None = None) -> dict:
     """The entry for your agent's registration file (merge it into the JSON your agentURI serves). `wallets`: other
     addresses your trades come from (a smart account, a trading wallet): every transaction your log cites must involve
     your owner, your ERC-8004 agentWallet or one of these, or validators treat the log as citing someone else's trades."""
+    if not isinstance(public_key,str) or not re.fullmatch(r"(0x)?[0-9a-fA-F]+",public_key) or len(public_key.removeprefix("0x")) % 2:
+        raise ValueError(f"public_key must be even-length hex, not {public_key!r}")
+    if wallets is not None and (isinstance(wallets,(str,bytes)) or not isinstance(wallets,(list,tuple))):
+        raise ValueError(f"wallets must be a list of addresses, not {wallets!r}")
     q = {"alg": ALG, "publicKey": public_key.lower()}
     if wallets:
         for w in wallets:
@@ -214,11 +220,18 @@ def attestation_leaf(message: str, signature: str) -> str:
 
 def leaf_of(fmt: str | None, message: str, signature: str) -> str:
     """The leaf in an ERC-8547 leaf format: "pq-leaf-v2" (message + signature), else "pq-leaf-v1" (the message)."""
+    if fmt not in (None,"pq-leaf-v1","pq-leaf-v2") or not isinstance(message,str) or not isinstance(signature,str) or not re.fullmatch(r"(0x)?[0-9a-fA-F]+",signature) or len(signature.removeprefix("0x")) % 2:
+        raise ValueError(f"leaf_of needs fmt pq-leaf-v1/v2/None, a str message and hex signature, not {fmt!r}, {message!r}, {signature!r}")
     return attestation_leaf(message, signature) if fmt == "pq-leaf-v2" else _hex(_leaf(message.encode()))
 
 
 def root_from_proof(leaf: str, proof: list[dict]) -> str:
     """Walks a proof from the day endpoint up to the anchored root."""
+    if (not isinstance(leaf,str) or not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}",leaf)
+            or isinstance(proof,(str,bytes,dict)) or not isinstance(proof,(list,tuple))
+            or any(not isinstance(p,dict) or not isinstance(p.get("hash"),str)
+                   or not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}",p["hash"]) or not isinstance(p.get("left"),bool) for p in proof)):
+        raise ValueError(f"root_from_proof needs a 32-byte hex leaf and proof steps with 32-byte hash and bool left, not {leaf!r}, {proof!r}")
     h = _unhex(leaf)
     for p in proof:
         h = _node(_unhex(p["hash"]), h) if p["left"] else _node(h, _unhex(p["hash"]))
