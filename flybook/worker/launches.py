@@ -328,9 +328,21 @@ def social_drive(fly_id: str, events: list[dict], bonds: dict, live_symbols: set
         bag[sym] = bag.get(sym, 0.0) + w
         why.setdefault(sym, []).append({"from": e.get("fly_id"), "kind": e["kind"], "label": label or "stranger"})
 
+    if not isinstance(events, (list, tuple)):
+        events = []
+    if not isinstance(bonds, dict):
+        bonds = {}
+    if not isinstance(live_symbols, (set, list, tuple)):
+        live_symbols = set()
     for e in events:
+        if not isinstance(e, dict):
+            continue
         src, sym = e.get("fly_id"), e.get("symbol")
-        if not sym or sym not in live_symbols or src == fly_id:
+        if not isinstance(sym, str) or sym not in live_symbols or src == fly_id:
+            continue
+        if src is not None and not isinstance(src, str):
+            continue
+        if e.get("kind") not in ("launch", "shill", "buyback", "fud", "dump"):
             continue
         label = bonds.get(pair(fly_id, src)) if src else None
         trust = TRUST.get(label, STRANGER) if label else STRANGER
