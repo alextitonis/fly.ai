@@ -128,6 +128,9 @@ TRIAL_S = 8.0
 
 def pick(rng, trees: np.ndarray, half: float):
     """A trunk and a direction with room: no other trunk near the line from the start to 1 m past it, start inside the forest."""
+    trees = np.asarray(trees, float)
+    if trees.ndim != 2 or not len(trees) or trees.shape[1] != 2 or not np.isfinite(trees).all() or isinstance(half,bool) or np.ndim(half) != 0 or not np.isfinite(half) or half <= 2.0:
+        raise ValueError(f"pick needs finite (n,2) trees and half > 2, not shape {trees.shape}, half {half!r}")
     for _ in range(5000):
         i = int(rng.integers(len(trees)))
         c = trees[i]
