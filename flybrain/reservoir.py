@@ -222,6 +222,28 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
             yield train, test
 
 
+def _check_readout(kind, basis, w, b, cv_score, components, lam):
+    try:
+        mu, P, sd = (np.asarray(a, dtype=float) for a in basis)
+        w = np.asarray(w, dtype=float); b = np.asarray(b, dtype=float)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"readout basis/w/b must be numeric arrays: {e}") from None
+    if (kind not in ("ridge", "logistic") or mu.ndim != 1 or mu.size == 0 or P.ndim != 2
+            or P.shape[0] != mu.size or P.shape[1] == 0 or sd.shape != (P.shape[1],)
+            or w.ndim not in (1, 2) or w.shape[-1] != P.shape[1] or w.size == 0
+            or b.shape not in ((), (w.shape[0],) if w.ndim == 2 else ())
+            or not all(np.all(np.isfinite(a)) for a in (mu, P, sd, w, b))
+            or isinstance(cv_score, bool) or not isinstance(cv_score, (int, float, np.integer, np.floating))
+            or not np.isfinite(cv_score)
+            or (components is not None and (isinstance(components, bool)
+                or not isinstance(components, (int, np.integer)) or components < 1))
+            or isinstance(lam, bool) or not isinstance(lam, (int, float, np.integer, np.floating))
+            or not np.isfinite(lam) or lam <= 0):
+        raise ValueError(f"readout needs kind ridge/logistic, finite matching basis/w/b, "
+                         f"finite cv_score, components >= 1 and lam > 0, not {kind!r}, "
+                         f"{mu.shape}, {P.shape}, {sd.shape}, {w.shape}, {cv_score!r}, {components!r}, {lam!r}")
+
+
 class Readout:
     """A PCA + linear readout: activity -> label, with the PCA rank and L2
     strength picked by cross-validation.
@@ -313,6 +335,9 @@ class Readout:
         return out[0] if single else out
 
     def save(self, path: str | Path) -> None:
+        _check_readout(self.kind, self.basis, self.w, self.b, self.cv_score, self.components, self.lam)
+        if not isinstance(path, (str, Path)) or not str(path).strip() or Path(path).is_dir():
+            raise ValueError(f"Readout.save needs a file path, not {path!r}")
         np.savez(path, kind=self.kind, mu=self.basis[0], P=self.basis[1], sd=self.basis[2],
                  w=self.w, b=np.asarray(self.b), cv_score=self.cv_score,
                  components=self.components if self.components is not None else -1, lam=self.lam)
@@ -322,6 +347,8 @@ class Readout:
         # np.load accepts open files and BytesIO, and save() can write to
         # them, so only do the .npz fallback for real paths — anything else
         # goes straight to np.load.
+        if isinstance(path, (str, os.PathLike)) and (not str(path).strip() or Path(path).is_dir()):
+            raise ValueError(f"Readout.load needs a file path, not {path!r}")
         if isinstance(path, (str, os.PathLike)):
             path = Path(path)
             if not path.exists() and not path.name.endswith(".npz"):
@@ -333,8 +360,17 @@ class Readout:
                 candidate = path.with_name(path.name + ".npz")
                 if candidate.exists():
                     path = candidate
-        d = np.load(path, allow_pickle=False)
-        basis = (d["mu"], d["P"], d["sd"])
+        try:
+            d = np.load(path, allow_pickle=False)
+            basis = (d["mu"], d["P"], d["sd"])
+            _loaded = (str(d["kind"]), basis, d["w"], d["b"], float(d["cv_score"]),
+                       int(d["components"]), float(d["lam"]))
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError(f"Readout.load needs a readout .npz, not {path!r}: {e}") from None
+        _check_readout(_loaded[0], basis, _loaded[2], _loaded[3], _loaded[4],
+                       None if _loaded[5] < 0 else _loaded[5], _loaded[6])
         b = d["b"]
         b = float(b) if b.ndim == 0 else b
         components = int(d["components"])
