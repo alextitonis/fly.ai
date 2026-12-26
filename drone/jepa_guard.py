@@ -23,8 +23,23 @@ AHEAD = 5            # imagined steps of 0.2 s: 1 s
 CONE = np.radians(45)
 
 
+def _guard_args(brain, volts, thr=None, model=None):
+    if not callable(getattr(brain, "cells", None)):
+        raise ValueError(f"guard needs a brain with cells(), not {brain!r}")
+    if (isinstance(volts, bool) or not isinstance(volts, (int, float, np.integer, np.floating))
+            or not 0 < volts < float("inf")):
+        raise ValueError(f"guard volts must be positive and finite, not {volts!r}")
+    if thr is not None and (isinstance(thr, bool) or not isinstance(thr, (int, float, np.integer, np.floating))
+                            or not 0 <= thr <= 1):
+        raise ValueError(f"guard thr must be in [0, 1], not {thr!r}")
+    if model is not None and (not isinstance(model, str) or not model.strip()
+                              or "/" in model or "\\" in model or model in (".", "..")):
+        raise ValueError(f"guard model must be a plain checkpoint name, not {model!r}")
+
+
 class JepaGuard:
     def __init__(self, brain, model: str = "cols", volts: float = 0.8, thr: float = 0.5):
+        _guard_args(brain, volts, thr, model)
         import torch
         self.torch = torch
         ck = torch.load(MODELS / f"{model}.pt", map_location="cuda")
@@ -96,6 +111,7 @@ class JepaGuard:
 
 class PlainBrake:
     def __init__(self, brain, volts: float = 0.8):
+        _guard_args(brain, volts)
         self.cells, self.volts = brain.cells(["DNpe023"]), volts
         self.steps = self.braking = 0
         self.trees: list = []
@@ -105,6 +121,13 @@ class PlainBrake:
 
     def extra(self, sim) -> list:
         self.steps += 1
+        if not isinstance(self.trees, (list, tuple)):
+            raise ValueError(f"PlainBrake trees must be sightings, not {self.trees!r}")
+        for _t in self.trees:
+            _d, _b = getattr(_t, "distance", None), getattr(_t, "bearing", None)
+            if (any(isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating))
+                    or not np.isfinite(v) for v in (_d, _b)) or _d < 0):
+                raise ValueError(f"PlainBrake needs finite trunk distance/bearing, not {_t!r}")
         near = [t.distance for t in self.trees if t.distance < CLOSE and abs(t.bearing) < CONE]
         if not near:
             return []
