@@ -112,6 +112,10 @@ def _headers() -> dict:
 
 def pick(items: list, post_id: int, salt: int = 0):
     """web/src/words.ts pick(): the same line the app shows for this post."""
+    if not items:
+        raise ValueError("pick needs at least one item")
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in (post_id, salt)):
+        raise ValueError("post_id and salt must be ints")
     h = (post_id * 2654435761 + salt * 40503) % 2**32
     h = (h ^ (h >> 15)) % 2**32
     return items[h % len(items)]
