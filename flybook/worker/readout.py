@@ -132,7 +132,7 @@ def pick_thresholds(translator, words, X, truth) -> dict[str, float]:
     for k, w in enumerate(words):
         if w == "nothing":
             continue
-        chosen = top == k
+        chosen = (top == k) & np.isfinite(score)
         s, right = score[chosen], truth[chosen] == w
         for t in np.unique(np.round(s, 4)):              # ascending
             keep = s >= t
