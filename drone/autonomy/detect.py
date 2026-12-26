@@ -27,9 +27,12 @@ class Detector(ABC):
 def ground_point(pose: Pose, camera: Camera, u: float = 0.0, v: float = 0.0) -> np.ndarray:
     """Where a pixel's ray meets flat ground. u, v: -1..1 across and down the picture from its centre.
     Height is above ground, so over trees it's rough; good enough to send someone to look."""
+    vals = (pose.x, pose.y, pose.z, pose.heading, camera.pitch, camera.hfov, u, v)
+    if not all(np.isfinite(vals)) or pose.z < 0 or not 0 < camera.hfov < np.pi:
+        raise ValueError("ground_point needs a finite pose, camera and pixel, height >= 0")
     vfov = camera.hfov * 0.75
     down = camera.pitch + v * vfov / 2                       # radians below the horizon
-    down = max(down, np.radians(5))
+    down = min(max(down, np.radians(5)), np.radians(85))
     ahead = pose.z / np.tan(down)                            # metres ahead along the camera's direction
     side = -u * np.hypot(ahead, pose.z) * np.tan(camera.hfov / 2)   # + u = right of picture = right of the drone
     c, s = np.cos(pose.heading), np.sin(pose.heading)
