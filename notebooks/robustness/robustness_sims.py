@@ -349,6 +349,9 @@ def bump(mt, mg):
 # ---------------------------------------------------------------------------------------------
 def holm(p):
     """heading_bump.ipynb cell 26."""
+    p = np.asarray(p, float)
+    if p.ndim != 1 or not len(p) or not np.isfinite(p).all() or (p < 0).any() or (p > 1).any():
+        raise ValueError(f"holm needs non-empty finite p-values in [0,1], not shape {p.shape}")
     p = np.asarray(p, float); m = len(p); o = np.argsort(p)
     adj = np.minimum(1, np.maximum.accumulate((m - np.arange(m)) * p[o]))
     out = np.empty(m); out[o] = adj
@@ -357,6 +360,9 @@ def holm(p):
 
 def bh(p):
     """heading_bump.ipynb cell 26."""
+    p = np.asarray(p, float)
+    if p.ndim != 1 or not len(p) or not np.isfinite(p).all() or (p < 0).any() or (p > 1).any():
+        raise ValueError(f"bh needs non-empty finite p-values in [0,1], not shape {p.shape}")
     p = np.asarray(p, float); m = len(p); o = np.argsort(p)
     adj = np.minimum(1, np.minimum.accumulate((p[o] * m / np.arange(1, m + 1))[::-1])[::-1])
     out = np.empty(m); out[o] = adj
