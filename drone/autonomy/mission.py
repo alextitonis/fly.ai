@@ -55,6 +55,29 @@ class MissionConfig:
     look_reach: float = 32.0     # m from home by the estimate: further than this the light may not read, so don't stop to look
     first_takeoff: float = 0.0   # s: stay on the dock until then (team.py staggers a fleet's launches)
 
+    def __post_init__(self):
+        positive = ("height", "reach", "approach", "max_sigma", "land_timeout", "search_height",
+                    "search_step", "descend", "beacon_bearing_sd", "beacon_depression_sd",
+                    "beacon_heading_sd", "look_sigma", "look_every", "look_max")
+        nonneg = ("fence_k", "fence_pad", "detect_above", "battery_unknown_grace", "give_up",
+                  "look_reach", "first_takeoff")
+        for name in positive + nonneg + ("emergency",):
+            v = getattr(self, name)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not np.isfinite(v):
+                raise ValueError(f"MissionConfig.{name} must be a finite number, not {v!r}")
+            if name in positive and v <= 0:
+                raise ValueError(f"MissionConfig.{name} must be positive, not {v!r}")
+            if name in nonneg and v < 0:
+                raise ValueError(f"MissionConfig.{name} must be non-negative, not {v!r}")
+        if not 0 <= self.emergency <= 1:
+            raise ValueError(f"MissionConfig.emergency must be in [0,1], not {self.emergency!r}")
+        if self.fence is not None:
+            f = self.fence
+            if (not isinstance(f, (tuple, list)) or len(f) != 4
+                    or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not np.isfinite(v) for v in f)
+                    or f[0] >= f[2] or f[1] >= f[3]):
+                raise ValueError(f"MissionConfig.fence must be None or finite (x0,y0,x1,y1) with x0<x1, y0<y1, not {f!r}")
+
 
 @dataclass
 class MissionLog:
