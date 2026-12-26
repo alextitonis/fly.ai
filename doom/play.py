@@ -25,20 +25,36 @@ STEPS_PER_TIC = 2          # brain dt = 1/70 s, Doom runs 35 tics/s
 
 
 def seeds(text: str) -> list[int]:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"seeds must be a non-empty string like '1-5', not {text!r}")
     out = []
     for part in text.split(","):
-        a, _, b = part.partition("-")
-        out += list(range(int(a), int(b or a) + 1))
+        a, sep, b = part.strip().partition("-")
+        try:
+            lo, hi = int(a), int(b) if sep else int(a)
+        except ValueError:
+            raise ValueError(f"malformed seed range {part!r} in {text!r}") from None
+        if lo < 0 or hi < lo or hi - lo > 10000:
+            raise ValueError(f"seed range must ascend from a non-negative seed, not {part!r}")
+        out += list(range(lo, hi + 1))
     return out
 
 
 def settings(pairs) -> dict:
+    if pairs is not None and (not isinstance(pairs, (list, tuple)) or any(not isinstance(kv, str) for kv in pairs)):
+        raise ValueError(f"settings must be a list of 'key=value' strings, not {pairs!r}")
     p = dict(DEFAULT)
     for kv in pairs or []:
-        k, v = kv.split("=")
-        if k not in p:
-            raise SystemExit(f"unknown setting {k}; known: {', '.join(p)}")
-        p[k] = float(v)
+        k, sep, v = kv.partition("=")
+        if not sep or k not in p:
+            raise ValueError(f"unknown or malformed setting {kv!r}; known: {', '.join(p)}")
+        try:
+            value = float(v)
+        except ValueError:
+            raise ValueError(f"setting {k} must be a number, not {v!r}") from None
+        if value != value or abs(value) == float("inf"):
+            raise ValueError(f"setting {k} must be finite, not {v!r}")
+        p[k] = value
     return p
 
 
