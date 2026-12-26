@@ -27,6 +27,9 @@ class Member:
     def __init__(self, role: str, name: str, context: str, pitch: float = 1.0, tone: float = 1.0):
         if context not in CONTEXTS:
             raise ValueError(f"unknown context {context!r}, must be one of {list(CONTEXTS)}")
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+                   for v in (pitch, tone)) or pitch <= 0 or tone < 0:
+            raise ValueError(f"pitch must be finite and > 0 and tone finite and >= 0, not {pitch!r}/{tone!r}")
         self.role, self.name, self.context, self.pitch, self.tone = role, name, context, pitch, tone
         self.column: int | None = None  # batch column, assigned by assign_columns()
 
@@ -39,6 +42,11 @@ class Show:
                  turn_seconds: tuple[float, float] | None = None, noise: float = 0.03):
         if turn_seconds is not None and len(cast) != 2:
             raise ValueError(f"{id}: turn_seconds needs exactly 2 cast members, got {len(cast)}")
+        if not isinstance(noise, (int, float)) or isinstance(noise, bool) or not 0 <= noise < float("inf") \
+                or (turn_seconds is not None and (len(turn_seconds) != 2 or any(
+                    not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 < v < float("inf")
+                    for v in turn_seconds))):
+            raise ValueError(f"{id}: noise must be finite and >= 0 and turn_seconds two finite positives")
         self.id, self.name, self.tagline, self.cast = id, name, tagline, cast
         self.turn_seconds, self.noise = turn_seconds, noise
 
