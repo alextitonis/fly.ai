@@ -16,6 +16,8 @@ SITE = os.environ.get("FLYAI_SITE", "https://www.flyaiworld.com")
 
 class ApiError(Exception):
     def __init__(self, status: int, message: str):
+        if isinstance(status,bool) or not isinstance(status,int) or not 100 <= status <= 599 or not isinstance(message,str):
+            raise ValueError(f"ApiError needs an int HTTP status and str message, not {status!r}, {message!r}")
         super().__init__(f"{status}: {message}")
         self.status = status
         self.message = message
@@ -72,9 +74,14 @@ class Fleet:
             raise ApiError(e.code, text) from None
 
     def get(self, path: str) -> Any:
+        if not isinstance(path,str) or not path.startswith("/") or any(c.isspace() or ord(c) < 32 for c in path):
+            raise ValueError(f"get path must be a whitespace-free absolute path, not {path!r}")
         return self._req("GET", path)
 
     def post(self, path: str, body: Any, auth: Optional[str] = None) -> Any:
+        if (not isinstance(path,str) or not path.startswith("/") or any(c.isspace() or ord(c) < 32 for c in path)
+                or (auth is not None and (not isinstance(auth,str) or not auth))):
+            raise ValueError(f"post needs a whitespace-free absolute path and non-empty str auth, not {path!r}, {auth!r}")
         return self._req("POST", path, body=body, auth=auth)
 
     def config(self) -> Dict[str, Any]:
@@ -118,9 +125,13 @@ class Fleet:
         return Order(self, self.post("/api/orders", body))
 
     def order(self, order_id: str) -> "Order":
+        if not isinstance(order_id,str) or not order_id or any(c in order_id for c in "/?#") or any(c.isspace() for c in order_id):
+            raise ValueError(f"order_id must be a non-empty id without /, ?, # or whitespace, not {order_id!r}")
         return Order(self, self.get(f"/api/orders/{order_id}"))
 
     def run(self, run_id: str) -> "Run":
+        if not isinstance(run_id,str) or not run_id or any(c in run_id for c in "/?#") or any(c.isspace() for c in run_id):
+            raise ValueError(f"run_id must be a non-empty id without /, ?, # or whitespace, not {run_id!r}")
         return Run(self, run_id)
 
     # ---- the three kinds of work -------------------------------------------------------------------------------
