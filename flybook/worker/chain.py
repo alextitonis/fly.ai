@@ -84,7 +84,7 @@ def balance_of(wallet: str, timeout: float = 15) -> int:
 
 
 def is_holder(balance_wei: int) -> bool:
-    return balance_wei >= MIN_WEI
+    return isinstance(balance_wei, int) and not isinstance(balance_wei, bool) and balance_wei >= MIN_WEI
 
 
 def tokens(balance_wei: int) -> float:
