@@ -98,6 +98,12 @@ def patch_set(runner: PatchRunner, runs: int, seed0: int, live: list[dict], tag:
 
 
 def label(d: dict, rule: tuple[str, float]) -> np.ndarray:
+    if not isinstance(rule,(tuple,list)) or len(rule) != 2 or rule[0] not in ("peak","total") or isinstance(rule[1],bool) or not np.isfinite(rule[1]) or rule[1] < 0 or not isinstance(d,dict) or any(k not in d for k in ("peak","total","hit")):
+        raise ValueError(f"label needs a ('peak'|'total', finite threshold >= 0) rule and peak/total/hit data, not {rule!r}")
+    for _k in ("peak","total"):
+        _v = np.asarray(d[_k], float)
+        if _v.ndim != 2 or _v.shape[0] != len(d["hit"]) or _v.shape[1] != len(CHANNELS) or not np.isfinite(_v).all():
+            raise ValueError(f"label {_k} must be finite (flies, channels), not shape {_v.shape}")
     kind, threshold = rule
     value = d["peak"] if kind == "peak" else d["total"]
     truth = []
