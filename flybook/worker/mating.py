@@ -37,11 +37,18 @@ def _time(value) -> dt.datetime | None:
 
 def eligible(flies: list[dict], now: dt.datetime) -> list[dict]:
     """Owned flies rested enough to mate, and babies from mating old enough (pass active flies only)."""
+    if not isinstance(now, dt.datetime) or now.tzinfo is None:
+        raise ValueError(f"now must be a timezone-aware datetime, not {now!r}")
     out = []
     for f in flies:
-        if not f.get("owner"):
+        if not isinstance(f, dict) or not f.get("owner"):
             continue
-        born, mated = _time(f.get("created_at")), _time(f.get("last_mated_at"))
+        try:
+            born, mated = _time(f.get("created_at")), _time(f.get("last_mated_at"))
+        except (TypeError, ValueError):
+            continue
+        born = born.replace(tzinfo=dt.timezone.utc) if born and born.tzinfo is None else born
+        mated = mated.replace(tzinfo=dt.timezone.utc) if mated and mated.tzinfo is None else mated
         if f.get("auto_born") and born and now - born < COOLDOWN:
             continue
         if mated and now - mated < COOLDOWN:
@@ -73,6 +80,8 @@ def brain_pairs(readers: list[str], pool: dict[str, dict]) -> list[tuple[dict, d
 
 def matched_pairs(pool: list[dict], count: int, rng: np.random.Generator) -> list[tuple[dict, dict]]:
     """Up to `count` random pairs with different owners, no fly twice."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError(f"count must be a non-negative int, not {count!r}")
     order = [pool[i] for i in rng.permutation(len(pool))]
     used: set[str] = set()
     pairs = []
