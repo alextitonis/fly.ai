@@ -24,6 +24,14 @@ class Reporter:
             self.path.write_text("")
 
     def add(self, d: Detection) -> None:
+        _vals = [getattr(d, k, None) for k in ("x", "y", "confidence", "t")]
+        if (not isinstance(getattr(d, "kind", None), str) or not d.kind.strip()
+                or not isinstance(getattr(d, "source", None), str) or not d.source.strip()
+                or any(isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating))
+                       or not np.isfinite(v) for v in _vals)
+                or not 0 <= d.confidence <= 1 or not isinstance(getattr(d, "extra", {}), dict)):
+            raise ValueError(f"Reporter.add needs a Detection with kind, source, finite position/time and "
+                             f"confidence in [0, 1], not {d!r}")
         near = [f for f in self.finds if f["kind"] == d.kind and np.hypot(f["lx"] - d.x, f["ly"] - d.y) < self.merge.get(d.kind, 4.0)]
         if near:
             f = min(near, key=lambda f: np.hypot(f["lx"] - d.x, f["ly"] - d.y))
@@ -48,6 +56,10 @@ class Reporter:
                 fh.write(json.dumps({"event": "found", **rec}) + "\n")
 
     def log(self, event: str, **kw) -> None:
+        if not isinstance(event, str) or not event.strip() or any(
+                isinstance(v, float) and not np.isfinite(v)
+                or not isinstance(v, (str, int, float, bool, type(None))) for v in kw.values()):
+            raise ValueError(f"Reporter.log needs an event name and finite JSON scalar values, not {event!r}, {kw!r}")
         if self.path:
             with self.path.open("a") as fh:
                 fh.write(json.dumps({"event": event, **{k: (round(v, 2) if isinstance(v, float) else v) for k, v in kw.items()}}) + "\n")
