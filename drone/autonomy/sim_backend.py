@@ -302,6 +302,11 @@ class SimDownCamera(Camera):
 
 
 def _footprint(pose_true: np.ndarray, camera: Camera) -> float:
+    _p = np.asarray(pose_true, float)
+    if _p.ndim != 1 or _p.size < 3 or not np.isfinite(_p[:3]).all() or _p[2] < 0:
+        raise ValueError(f"pose_true must be finite with non-negative height, not {pose_true!r}")
+    if isinstance(camera.hfov,bool) or np.ndim(camera.hfov) != 0 or not np.isfinite(camera.hfov) or not 0 < camera.hfov < np.pi:
+        raise ValueError(f"camera.hfov must be finite and in (0,pi), not {camera.hfov!r}")
     return float(pose_true[2] * np.tan(camera.hfov / 2) * 0.75)    # radius of the circle inside the picture
 
 
@@ -389,6 +394,15 @@ class SimBeacon(Beacon):
 
 def sim_hardware(seed: int, flight_time: float, charge_time: float, gps: bool = True, gps_lost_at: float | None = None,
                  camera_frames: bool = False, wind: bool = False, film: bool = False, beacon: bool = True, camera: tuple | None = None) -> tuple[Hardware, PatrolWorld, SimVehicle]:
+    if isinstance(seed,bool) or not isinstance(seed,(int,np.integer)) or seed < 0:
+        raise ValueError(f"seed must be a non-negative integer, not {seed!r}")
+    for _name,_v in (("flight_time",flight_time),("charge_time",charge_time)):
+        if isinstance(_v,bool) or np.ndim(_v) != 0 or not np.isfinite(_v) or _v <= 0:
+            raise ValueError(f"{_name} must be finite and positive, not {_v!r}")
+    if gps_lost_at is not None and (isinstance(gps_lost_at,bool) or np.ndim(gps_lost_at) != 0 or not np.isfinite(gps_lost_at) or gps_lost_at < 0):
+        raise ValueError(f"gps_lost_at must be None or finite and non-negative, not {gps_lost_at!r}")
+    if camera is not None and (not isinstance(camera,(tuple,list)) or not 1 <= len(camera) <= 3):
+        raise ValueError(f"camera must be None or a (width,height[,fps]) tuple, not {camera!r}")
     world = PatrolWorld(seed, wind=wind, film=film)
     v = SimVehicle(world)
     cam = SimDownCamera(v) if camera is None else SimDownCamera(v, *camera)
