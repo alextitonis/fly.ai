@@ -138,7 +138,7 @@ def handle_of(user: dict) -> str | None:
 
 def player(user: dict, wallet: str | None) -> str:
     """How this person is shown: a shortened wallet, else their handle. Accounts without a wallet must have one."""
-    if wallet:
+    if isinstance(wallet, str) and WALLET.fullmatch(wallet):
         return handle_of(user) or f"{wallet[:6]}…{wallet[-4:]}"
     handle = handle_of(user)
     if not handle:
