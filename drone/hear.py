@@ -116,11 +116,17 @@ def wiring(brain) -> dict:
 
 def yaw(trace: np.ndarray) -> np.ndarray:
     """Average yaw rate the pilot would command, + is left: (flies,)."""
+    trace = np.asarray(trace, float)
+    if trace.ndim != 3 or not trace.size or trace.shape[2] < 8 or not np.isfinite(trace).all():
+        raise ValueError(f"yaw needs a finite (flies, steps, >=8) trace, not shape {trace.shape}")
     per_window = trace.sum(1) * WINDOW / SOUND
     return TURN_GAIN * (per_window[:, 0] - per_window[:, 1]) + WIND_TURN * (per_window[:, 6] - per_window[:, 7])
 
 
 def rolling(trace: np.ndarray, cols: list[int], window: int) -> np.ndarray:
+    trace = np.asarray(trace, float)
+    if trace.ndim != 3 or not trace.size or not np.isfinite(trace).all() or not isinstance(cols,(list,tuple)) or not cols or len(set(cols)) != len(cols) or any(isinstance(c,bool) or not isinstance(c,(int,np.integer)) or c < 0 or c >= trace.shape[2] for c in cols) or isinstance(window,bool) or not isinstance(window,(int,np.integer)) or window < 1 or window > trace.shape[1]:
+        raise ValueError(f"rolling needs a finite 3-D trace, distinct in-range cols and 1 <= window <= steps, not shape {trace.shape}, cols {cols!r}, window {window!r}")
     x = trace[..., cols].sum(-1)
     c = np.cumsum(np.c_[np.zeros(len(x), x.dtype), x], 1)
     return (c[:, window:] - c[:, :-window]).max(1)
