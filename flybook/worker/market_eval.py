@@ -191,7 +191,7 @@ def main() -> None:
 
     final = {c: [v for path in range(n_paths) for v in ckpt["done"][f"{path}-{c}"]["final"]] for c in selected}
     rng = np.random.default_rng(1)
-    frozen = np.array(final["frozen"])
+    frozen = np.array(final["frozen"]) if "frozen" in final else None
     report = {"criteria": __doc__.split("Pass criterion")[1].split("    python")[0].strip(),
               "paths": n_paths, "rounds": n_rounds, "flies": len(flies), "path_seed": args.path_seed,
               "price_replay": bool(replay_rows),
@@ -213,7 +213,8 @@ def main() -> None:
         report["passed"] = None
     Path(args.out).write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
-    print("PASSED" if report["passed"] else "NOT PASSED", flush=True)
+    print("PASSED" if report["passed"] else "NOT PASSED" if report["passed"] is False
+          else "NO PASS RULE (frozen and all did not both run)", flush=True)
 
 
 if __name__ == "__main__":
