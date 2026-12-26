@@ -68,8 +68,20 @@ def draw_settings(rng: np.random.Generator, live: list[dict]) -> dict:
 
 def patch_set(runner: PatchRunner, runs: int, seed0: int, live: list[dict], tag: str, draw=None) -> dict:
     """draw(rng, live) -> one fly's settings (default draw_settings; wordfit.py samples mostly live flies)."""
+    if isinstance(runs, bool) or not isinstance(runs, (int, np.integer)) or runs <= 0:
+        raise ValueError(f"runs must be a positive integer, not {runs!r}")
+    if isinstance(seed0, bool) or not isinstance(seed0, (int, np.integer)) or seed0 < 0:
+        raise ValueError(f"seed0 must be a non-negative integer, not {seed0!r}")
+    if not isinstance(live, (list, tuple)) or not all(isinstance(f, dict) for f in live):
+        raise ValueError(f"live must be a list of settings dicts, not {live!r}")
+    if draw is not None and not callable(draw):
+        raise ValueError(f"draw must be callable, not {draw!r}")
+    if not isinstance(tag, str) or not tag.strip():
+        raise ValueError(f"tag must be a non-empty string, not {tag!r}")
     draw = draw or draw_settings
     eps = runner.eps
+    if isinstance(eps.brain.batch, bool) or not isinstance(eps.brain.batch, (int, np.integer)) or eps.brain.batch < 3:
+        raise ValueError(f"patch_set needs a brain batch of at least 3, not {eps.brain.batch!r}")
     B, words = eps.brain.batch, eps.words
     rng = np.random.default_rng([20260914, seed0])
     out = {k: [] for k in ("X", "wing", "hit", "peak", "total")}
