@@ -58,6 +58,9 @@ MEAN, STD = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224,
 
 
 def below_horizon(rgb: np.ndarray) -> np.ndarray:
+    if not isinstance(rgb, np.ndarray) or rgb.ndim != 3 or rgb.shape[0] < 3 or rgb.shape[1] < 1 \
+            or rgb.shape[2] != 3 or not np.issubdtype(rgb.dtype, np.number) or not np.all(np.isfinite(rgb)):
+        raise ValueError(f"rgb must be a finite (H>=3, W, 3) image, not {getattr(rgb, 'shape', rgb)!r}")
     return rgb[rgb.shape[0] // 3:]
 
 
