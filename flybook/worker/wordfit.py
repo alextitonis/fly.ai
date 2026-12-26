@@ -64,7 +64,19 @@ def draw_live(rng: np.random.Generator, live: list[dict]) -> dict:
 
 
 def said_words(translator, words: list[str], thresholds: dict, X: np.ndarray) -> np.ndarray:
-    probs = translator.predict(features(X))
+    if (isinstance(words, (str, bytes)) or not isinstance(words, (list, tuple)) or not words
+            or not all(isinstance(w, str) and w for w in words) or len(set(words)) != len(words)):
+        raise ValueError(f"words must be distinct non-empty strings, not {words!r}")
+    if not isinstance(thresholds, dict) or not set(thresholds) <= set(words) or any(
+            isinstance(t, bool) or not isinstance(t, (int, float, np.floating)) or not 0.0 <= float(t) <= 1.0
+            for t in thresholds.values()):
+        raise ValueError(f"thresholds must map known words to probabilities, not {thresholds!r}")
+    _x = np.asarray(X)
+    if _x.ndim != 2 or _x.shape[0] == 0:
+        raise ValueError(f"X must be a non-empty 2-D array, not shape {_x.shape}")
+    probs = np.asarray(translator.predict(features(X)), dtype=float)
+    if probs.shape != (_x.shape[0], len(words)) or not np.all(np.isfinite(probs)) or np.any((probs < 0) | (probs > 1)):
+        raise ValueError(f"translator scores must be finite probabilities shaped {(_x.shape[0], len(words))}, not {probs.shape}")
     top, score = probs.argmax(1), probs.max(1)
     return np.array([words[k] if words[k] in thresholds and score[i] >= thresholds[words[k]] else "" for i, k in enumerate(top)])
 
@@ -83,6 +95,14 @@ def checks(m: dict, truth: np.ndarray, hit: np.ndarray, said: np.ndarray) -> dic
 
 
 def show(tag: str, m: dict, ok: dict, said: np.ndarray, truth: np.ndarray) -> None:
+    _said, _truth = np.asarray(said), np.asarray(truth)
+    if (_said.ndim != 1 or _truth.ndim != 1 or len(_said) != len(_truth) or len(_said) == 0
+            or not isinstance(m, dict) or isinstance(m.get("flies"), bool)
+            or not isinstance(m.get("flies"), (int, np.integer)) or m["flies"] <= 0
+            or any(isinstance(m.get(k), bool) or not isinstance(m.get(k), (int, float, np.floating))
+                   or not 0.0 <= float(m[k]) <= 1.0 for k in ("post_rate",))):
+        raise ValueError(f"show needs matching said/truth and finite metrics, not flies={m.get('flies') if isinstance(m, dict) else m!r}")
+    said, truth = _said, _truth
     quiet = truth == "nothing"
     print(f"\n{tag}: {m['flies']} flies, posts a word {m['post_rate']:.0%}, label nothing -> word "
           f"{(said[quiet] != '').mean() if quiet.any() else 0:.0%}, direct right {m['direct_right']:.0%}", flush=True)
