@@ -22,6 +22,8 @@ def reset() -> None:
 
 
 def of(key: int, n_kc: int) -> dict:
+    if isinstance(n_kc, bool) or not isinstance(n_kc, int) or n_kc < 1:
+        raise ValueError(f"n_kc must be a positive int, not {n_kc!r}")
     s = STATE.get(key)
     if s is None:
         s = STATE[key] = {"w": np.zeros(n_kc, np.float32), "elig": None}
@@ -30,6 +32,8 @@ def of(key: int, n_kc: int) -> dict:
 
 def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
     """The dopamine that arrived now goes to the cells each fly's last look left active."""
+    if len(keys) != len(dopamine):
+        raise ValueError(f"keys and dopamine must match, got {len(keys)} and {len(dopamine)}")
     for key, d in zip(keys, dopamine):
         s = of(key, n_kc)
         if s["elig"] is None or not d:
@@ -41,6 +45,8 @@ def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
 
 def value(keys: list[int], kc_counts: np.ndarray, n_kc: int) -> np.ndarray:
     """What each fly has learned about what it is looking at now, one number per fly. Leaves the trace learn() uses."""
+    if np.shape(kc_counts) != (len(keys), n_kc):
+        raise ValueError(f"kc_counts must be {(len(keys), n_kc)}, got {np.shape(kc_counts)}")
     out = np.zeros(len(keys), np.float32)
     for i, key in enumerate(keys):
         s = of(key, n_kc)
