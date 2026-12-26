@@ -152,6 +152,8 @@ def pad_offsets(n: int) -> list[np.ndarray]:
     """Pads on the station, from the station's origin (the first pad). Square shells: shell m adds (m, 0), (0, m),
     (m, 1), (1, m), ... (m, m), so the first six are the old (0,0) (1,0) (0,1) (1,1) (2,0) (0,2) in that order and a
     bigger fleet keeps going instead of running off a fixed list (#199)."""
+    if isinstance(n,bool) or not isinstance(n,(int,np.integer)):
+        raise ValueError(f"fleet size must be an integer, not {n!r}")
     if n < 1:
         raise ValueError(f"a fleet needs at least one drone, not {n}")
     grid, m = [(0, 0)], 1
@@ -164,6 +166,10 @@ def pad_offsets(n: int) -> list[np.ndarray]:
 def station_clear(offsets: list[np.ndarray]) -> float:
     """How far the sim keeps trees off the station's first pad: CLEAR_STATION, or PAD_GAP past the farthest pad, whichever is
     more, so every pad has at least a solo pad's clearing (5-6 pads sit 4 m out, on the edge of the old 4 m clearing, #387)."""
+    _offsets = [np.asarray(o, float) for o in offsets] if isinstance(offsets,(list,tuple)) else []
+    if not _offsets or any(o.shape != (2,) or not np.isfinite(o).all() for o in _offsets):
+        raise ValueError("station_clear needs a non-empty list of finite 2-D pad offsets")
+    offsets = _offsets
     return max(CLEAR_STATION, max(float(np.hypot(*o)) for o in offsets) + PAD_GAP)
 
 
