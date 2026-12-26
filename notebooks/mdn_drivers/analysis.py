@@ -135,6 +135,10 @@ def trial(brain, idx, amount, seeds=range(N_SEEDS), steps=STEPS, extra_readouts=
 
 def wilcoxon_p(samples):
     """Two-sided Wilcoxon signed-rank p-value against zero, guarding zero-variance/all-zero."""
+    _a = np.asarray(samples, float)
+    if _a.ndim != 1 or not len(_a) or not np.isfinite(_a).all():
+        raise ValueError(f"wilcoxon_p needs non-empty finite 1-D samples, not shape {_a.shape}")
+    samples = _a
     a = np.asarray(samples, float)
     nonzero = a[a != 0.0]
     if len(nonzero) == 0:
@@ -149,6 +153,10 @@ def wilcoxon_p(samples):
 
 def holm_adjust(p_values):
     """Step-down Holm-Bonferroni family-wise error adjustment."""
+    _p = np.asarray(p_values, float)
+    if _p.ndim != 1 or not len(_p) or not np.isfinite(_p).all() or (_p < 0).any() or (_p > 1).any():
+        raise ValueError(f"holm_adjust needs non-empty finite p-values in [0,1], not shape {_p.shape}")
+    p_values = _p
     m = len(p_values)
     if m == 0:
         return []
@@ -205,6 +213,10 @@ def scramble_csc(W, seed=20261205):
 
 
 def summarize(samples):
+    _a = np.asarray(samples, float)
+    if _a.ndim != 1 or not len(_a) or not np.isfinite(_a).all():
+        raise ValueError(f"summarize needs non-empty finite 1-D samples, not shape {_a.shape}")
+    samples = _a
     a = np.asarray(samples, float)
     if len(a) <= 1:
         return float(a.mean()) if len(a) else 0.0, 0.0, 0.0
