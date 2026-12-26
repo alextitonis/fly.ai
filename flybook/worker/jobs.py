@@ -39,6 +39,8 @@ def merch_loop() -> None:
 
 
 def autopilot_loop(every: float = 300.0) -> None:
+    if isinstance(every, bool) or not isinstance(every, (int, float)) or not 10.0 <= every < float("inf"):
+        raise ValueError(f"every must be a finite interval of at least 10 s, not {every!r}")
     import requests
     import autopilot
     rng, http = random.Random(), requests.Session()
@@ -67,6 +69,8 @@ LOOPS = {"keeper": keeper_loop, "merch": merch_loop, "autopilot": autopilot_loop
 
 def guarded(name: str, fn) -> None:
     """Run a loop forever: a crash is printed and the loop starts again after RESTART_S."""
+    if not isinstance(name, str) or not name.strip() or not callable(fn):
+        raise ValueError(f"guarded needs a name and a callable loop, not {name!r}, {fn!r}")
     while True:
         try:
             fn()
