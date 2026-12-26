@@ -90,6 +90,9 @@ def matched_pairs(pool: list[dict], count: int, rng: np.random.Generator) -> lis
 
 def child_name(a: str, b: str, taken: set[str], rng: random.Random) -> str:
     """The front of one parent's name and the back of the other's, made unique."""
+    a = a if isinstance(a, str) else ""
+    b = b if isinstance(b, str) else ""
+    taken = taken if isinstance(taken, (set, list, tuple)) else set()
     first, second = (a, b) if rng.random() < 0.5 else (b, a)
     base = (first[: max(1, (len(first) + 1) // 2)] + second[len(second) // 2:]).strip()
     base = re.sub(r"[^A-Za-z0-9 ._-]", "", base).strip(" ._-")[:32] or "Fly"
