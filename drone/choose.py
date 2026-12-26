@@ -45,8 +45,14 @@ STICK = 0.6            # how much of a new look's value is believed
 AVOID = -0.1           # a learned value under this is not followed
 
 
+def _hue(x) -> float:
+    if not isinstance(x, (int, float)) or isinstance(x, bool) or x != x or abs(x) == float("inf"):
+        raise ValueError(f"hue must be a finite number, not {x!r}")
+    return float(x)
+
+
 def hue_gap(a: float, b: float) -> float:
-    return abs((a - b + 180) % 360 - 180)
+    return abs((_hue(a) - _hue(b) + 180) % 360 - 180)
 
 
 class Chooser:
@@ -64,7 +70,7 @@ class Chooser:
     def key(hue: float) -> int:
         # nine 40-degree bins around the circle: hue 350 and hue 10 are the same red bin (centred on
         # 0), so the bin past 340 wraps to 0 instead of becoming a tenth bin nothing at hue ~0 hits
-        return int(round(hue / 40.0)) % 9
+        return int(round(_hue(hue) / 40.0)) % 9
 
     def before(self, shapes: list[dict]) -> None:
         """Before each brain step: a blink, or drive the visual neurons with the shape being looked at."""
