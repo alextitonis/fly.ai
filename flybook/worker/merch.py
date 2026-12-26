@@ -591,11 +591,19 @@ def feature(design_id: int) -> None:
 
 
 def payable(sale: dict) -> bool:
-    if sale["status"] == "CANCELLED" or sale.get("payout_id"):
+    if not isinstance(sale, dict) or sale.get("status") == "CANCELLED" or sale.get("payout_id"):
         return False
-    if sale["status"] in ("SHIPPED", "PARTIALLY_DELIVERED", "DELIVERED", "COMPLETED"):
+    if sale.get("status") in ("SHIPPED", "PARTIALLY_DELIVERED", "DELIVERED", "COMPLETED"):
         return True
-    ordered = dt.datetime.fromisoformat(sale["ordered_at"].replace("Z", "+00:00"))
+    raw = sale.get("ordered_at")
+    if not isinstance(raw, str):
+        return False
+    try:
+        ordered = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if ordered.tzinfo is None:
+        ordered = ordered.replace(tzinfo=dt.timezone.utc)
     return dt.datetime.now(dt.timezone.utc) - ordered >= dt.timedelta(days=PAYABLE_AFTER_DAYS)
 
 
