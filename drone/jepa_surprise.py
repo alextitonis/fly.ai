@@ -194,6 +194,11 @@ def scores(a) -> dict:
 
 
 def auc(pos: np.ndarray, neg: np.ndarray) -> float:
+    for a in (pos, neg):
+        arr = np.asarray(a)
+        if arr.ndim != 1 or len(arr) == 0 or not np.issubdtype(arr.dtype, np.number) \
+                or np.issubdtype(arr.dtype, np.bool_) or not np.all(np.isfinite(arr)):
+            raise ValueError(f"auc needs non-empty finite 1-D scores, not {a!r}")
     from sklearn.metrics import roc_auc_score
     return float(roc_auc_score(np.r_[np.ones(len(pos)), np.zeros(len(neg))], np.r_[pos, neg]))
 
