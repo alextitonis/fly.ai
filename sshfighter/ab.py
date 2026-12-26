@@ -40,6 +40,15 @@ def main() -> None:
     p.add_argument("--move-readout", action="store_true",
                    help="let the movement readout steer (it backs away forever; rounds never end)")
     a = p.parse_args()
+    if (a.rounds <= 0 or a.flies <= 0 or a.seed < 0 or not a.user.strip()
+            or any(c.isspace() for c in a.user) or not a.char.strip()
+            or (a.identity is not None and not a.identity.strip())
+            or not ARMS or len({n for n, _, _ in ARMS}) != len(ARMS)
+            or any(not isinstance(n, str) or not n or not isinstance(e, dict)
+                   or any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v
+                          or v in (float("inf"), float("-inf")) for v in e.values())
+                   or not isinstance(r, str) or not r.endswith(".npz") for n, e, r in ARMS)):
+        raise ValueError(f"ab needs positive rounds/flies, non-negative seed, non-blank user/char/identity and finite-encoder ARMS, not {a!r}, {ARMS!r}")
 
     fly = Fly(a.device, a.flies, a.seed, {})
     dash = None
