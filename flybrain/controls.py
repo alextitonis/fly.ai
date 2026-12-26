@@ -136,6 +136,9 @@ def _match_row_input_strength(W_orig: sparse.csr_matrix, W_ctrl: sparse.csr_matr
 
 
 def _safe_corr(a: np.ndarray, b: np.ndarray) -> float:
+    a = np.asarray(a, dtype=np.float64); b = np.asarray(b, dtype=np.float64)
+    if a.ndim != 1 or b.ndim != 1 or a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError(f"_safe_corr needs equal-length finite 1-D vectors, not shapes {a.shape}, {b.shape}")
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     if a.size < 2:
