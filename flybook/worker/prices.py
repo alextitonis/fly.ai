@@ -16,6 +16,7 @@ filling any gap (GeckoTerminal alone froze thinly traded tokens for hours). A to
 """
 from __future__ import annotations
 
+import math
 import time
 
 import requests
@@ -162,7 +163,7 @@ def fetch(timeout: float = 12) -> dict[str, float]:
     for symbol, _, _, category in TOKENS:
         if category == "stable":
             prices.setdefault(symbol, STABLE_PRICE)
-    return {s: p for s, p in prices.items() if p > 0}
+    return {s: p for s, p in prices.items() if isinstance(p,(int,float)) and not isinstance(p,bool) and math.isfinite(p) and p > 0}
 
 
 if __name__ == "__main__":
