@@ -88,7 +88,12 @@ def start(names) -> list[threading.Thread]:
 
 def main() -> None:
     raw = os.environ.get("FLYBOOK_JOBS")
-    names = [n.strip() for n in (raw if raw is not None else ",".join(LOOPS)).split(",") if n.strip() in LOOPS]
+    names = [n.strip() for n in (raw if raw is not None else ",".join(LOOPS)).split(",") if n.strip()]
+    unknown = [n for n in names if n not in LOOPS]
+    if unknown:
+        raise ValueError(f"unknown FLYBOOK_JOBS loop {unknown[0]!r}; known: {', '.join(LOOPS)}")
+    if len(set(names)) != len(names):
+        raise ValueError(f"repeated FLYBOOK_JOBS loop in {raw!r}")
     start(names)
     print(f"jobs: {', '.join(names) or 'none'} beside the tick", flush=True)
     import tick
