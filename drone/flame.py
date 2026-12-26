@@ -44,12 +44,16 @@ WINDOWS = 4
 
 def hot_mask(rgb: np.ndarray) -> np.ndarray:
     """Flame-coloured pixels, uint8 RGB in. The same test forest.py's stand-in used."""
+    if np.ndim(rgb) != 3 or np.shape(rgb)[-1] != 3:
+        raise ValueError(f"rgb must be (h, w, 3), got {np.shape(rgb)}")
     r, g, b = rgb[..., 0].astype(np.int16), rgb[..., 1].astype(np.int16), rgb[..., 2].astype(np.int16)
     return (r > 191) & (b < 102) & (r - g > 38)
 
 
 def steady(frames: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
     """Hot masks and blurred brightness with the camera's movement taken out, each shifted back onto the first frame."""
+    if not frames or any(np.ndim(f) != 3 or np.shape(f)[-1] != 3 or np.shape(f) != np.shape(frames[0]) for f in frames):
+        raise ValueError("frames must be non-empty RGB frames of one shape")
     grey = [cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).astype(np.float32) for f in frames]
     masks, shown = [hot_mask(frames[0])], [grey[0]]
     x = y = 0.0
@@ -65,6 +69,8 @@ def steady(frames: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
 
 def patches(frames: list[np.ndarray]) -> list[dict]:
     """Every patch big enough to judge: pixels, the two measures, whether it's flame, and where its pixels are across the picture."""
+    if len(frames) < 2:
+        raise ValueError("patches needs at least two frames to judge flicker")
     masks, blurred = steady(frames)
     ever = (masks.sum(0) >= 2).astype(np.uint8)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(ever, connectivity=8)
