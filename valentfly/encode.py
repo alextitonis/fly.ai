@@ -43,6 +43,8 @@ def _closest_to_median(sized: list[tuple[str, int]], n_seats: int) -> list[str]:
 
 
 def pick_seat_types(brain, n_seats: int) -> list[str]:
+    if isinstance(n_seats, bool) or not isinstance(n_seats, int) or n_seats < 1:
+        raise ValueError(f"n_seats must be a positive int, not {n_seats!r}")
     sized = _sized_types(brain, lambda t: t.startswith("ORN_"))
     if len(sized) < n_seats and brain.superclass is not None:
         sup = brain.superclass.astype(str)
@@ -64,4 +66,7 @@ class Encoder:
 
     def stimulate(self, seat: int, strength: float):
         """(neuron indices, amount) pair for `FlyBrain.step(inject=...)`."""
+        if isinstance(seat, bool) or not isinstance(seat, int) or not 0 <= seat < len(self.idx) \
+                or not np.isfinite(strength):
+            raise ValueError(f"seat must be 0..{len(self.idx) - 1} and strength finite, not {seat!r}/{strength!r}")
         return self.idx[seat], strength
