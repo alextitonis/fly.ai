@@ -37,6 +37,9 @@ class Reflex:
 
     def signal(self, counts: np.ndarray) -> np.ndarray:
         """counts: (clips, frames, DNs) -> Hz, right minus left, less the lean at rest."""
+        counts = np.asarray(counts, float)
+        if counts.ndim != 3 or counts.shape[1] < 1 or not np.all(np.isfinite(counts)) or (counts < 0).any():
+            raise ValueError("counts must be finite, >= 0 and (clips, frames, DNs) with at least one frame")
         hz = counts.sum(1) / (counts.shape[1] * g.STEPS_PER_FRAME * self.brain.dt)
         return hz[:, self.r].sum(1) - hz[:, self.l].sum(1) - OFFSET
 
