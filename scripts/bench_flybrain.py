@@ -103,6 +103,8 @@ def versions() -> dict:
 
 def time_steps(brain, steps: int, warmup: int, inject=()) -> tuple[float, float]:
     """(median ms per step, mean spikes per step per fly) over `steps` steps after `warmup`."""
+    if any(isinstance(x,bool) or not isinstance(x,(int,np.integer)) for x in (steps,warmup)) or steps < 1 or warmup < 0:
+        raise ValueError(f"time_steps needs positive integer steps and non-negative warmup, not {steps!r}, {warmup!r}")
     sync = (lambda: brain.xp.cuda.Device().synchronize()) if brain.device == "cuda" else (lambda: None)
     for _ in range(warmup):
         brain.step(inject=inject)
@@ -118,6 +120,8 @@ def time_steps(brain, steps: int, warmup: int, inject=()) -> tuple[float, float]
 
 
 def bench(device: str, steps: int, warmup: int, batches: list[int], deterministic: bool = False) -> dict:
+    if device not in ("cpu","cuda") or any(isinstance(x,bool) or not isinstance(x,(int,np.integer)) for x in (steps,warmup)) or steps < 1 or warmup < 0 or not isinstance(batches,(list,tuple)) or not batches or any(isinstance(b,bool) or not isinstance(b,(int,np.integer)) or b < 1 for b in batches) or not isinstance(deterministic,bool):
+        raise ValueError(f"bench needs device cpu/cuda, positive steps/batches and bool deterministic, not {device!r}, {steps!r}, {warmup!r}, {batches!r}, {deterministic!r}")
     from flybrain import FlyBrain
 
     r = {"device": device, "deterministic": deterministic,
