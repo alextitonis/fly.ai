@@ -126,7 +126,9 @@ def color_name(hex_color: str) -> str:
 
 
 def clean_idea(idea: str | None) -> str | None:
-    idea = " ".join(str(idea or "").split())
+    if idea is not None and not isinstance(idea, str):
+        raise MemeError(400, "the idea must be text")
+    idea = " ".join((idea or "").split())
     if not idea:
         return None
     if len(idea) > IDEA_MAX or not IDEA_OK.match(idea):
