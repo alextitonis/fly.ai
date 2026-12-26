@@ -214,6 +214,12 @@ def grow_urge(fly: dict, mind: dict, did: set[str], dopamine: float) -> None:
 
 def wants_launch(mind: dict, portfolio: dict, rng: random.Random) -> bool:
     st = launch_state(mind)
+    eth = portfolio.get("eth") if isinstance(portfolio, dict) else None
+    if isinstance(eth, bool) or not isinstance(eth, (int, float)) or not math.isfinite(eth):
+        return False
+    if not isinstance(st["coins"], list) or isinstance(st["rounds"], bool) \
+            or not isinstance(st["rounds"], (int, float)) or not math.isfinite(st["rounds"]):
+        return False
     made = len(st["coins"])
     if made >= MAX_COINS_PER_FLY or portfolio["eth"] < MIN_ETH_TO_LAUNCH or st["rounds"] < MIN_ROUNDS:
         return False
