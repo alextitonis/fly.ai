@@ -90,12 +90,21 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
     m = int(nz.size)
     if m == 0:
         return SignFlip(mean, sd, 1.0, 1.0, n, True, 0)
-    obs = abs(float(nz.sum()))
-    tol = 1e-9 * float(np.abs(nz).sum())     # relative: ties up to float rounding count as "as extreme"
+    # |sum| = sum(abs(d)) - 2 * min(positive mass, negative mass).
+    # Compare the smaller mass directly. A tolerance based on the total can
+    # turn a small but nonzero difference into a tie next to a large one.
+    mag = np.abs(nz)
+    negative = nz < 0
+    observed = min(mag[negative].sum(), mag[~negative].sum())
+    limit = observed * (1 + 2 * m * np.finfo(float).eps)  # rounding in both sums
+
+    def count_extreme(flips):
+        neg = flips != negative
+        return int(np.count_nonzero(np.minimum(neg @ mag, (~neg) @ mag) <= limit))
+
     if m <= EXACT_MAX_N:
         bits = (np.arange(2 ** m, dtype=np.int64)[:, None] >> np.arange(m)) & 1
-        sums = (1 - 2 * bits).astype(float) @ nz
-        p = float(np.count_nonzero(np.abs(sums) >= obs - tol)) / 2 ** m
+        p = count_extreme(bits) / 2 ** m
         return SignFlip(mean, sd, p, 2.0 / 2 ** m, n, True, m)
     n_perm = DEFAULT_N_PERM if n_perm is None else int(n_perm)
     if n_perm < 1:
@@ -104,8 +113,8 @@ def sign_flip(deltas: Sequence[float] | np.ndarray, n_perm: int | None = None, s
     k, done, chunk = 0, 0, max(1, 2 ** 20 // m)
     while done < n_perm:
         c = min(chunk, n_perm - done)
-        signs = 1 - 2 * rng.integers(0, 2, size=(c, m), dtype=np.int8)
-        k += int(np.count_nonzero(np.abs(signs @ nz) >= obs - tol))
+        flips = rng.integers(0, 2, size=(c, m), dtype=np.int8)
+        k += count_extreme(flips)
         done += c
     return SignFlip(mean, sd, (k + 1) / (n_perm + 1), 1.0 / (n_perm + 1), n, False, m)
 

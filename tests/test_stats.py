@@ -71,6 +71,25 @@ def test_sign_flip_ties_count_as_extreme():
     assert sign_flip([0.1, 0.2, -0.3, 0.6]).p == sign_flip([1, 2, -3, 6]).p
 
 
+def test_sign_flip_distinguishes_small_nonzero_differences():
+    # Only all-positive and all-negative patterns attain the maximum.
+    r = sign_flip([1] * 5 + [1e-9])
+    assert r.p == r.p_min == 2 / 64
+    # With unlike signs, the smaller side must weigh at most 1 unit.
+    # On each side the possible subsets are {}, {1}, not {2} or {1, 2}.
+    assert sign_flip([10**12, 2, -1]).p == 4 / 8
+
+
+def test_sign_flip_monte_carlo_resolves_small_differences():
+    # Integer reference sums are exact. Use the same random patterns as the test.
+    d = np.array([10**12] + [1] * 12 + [-1] * 4)
+    signs = 1 - 2 * np.random.default_rng(7).integers(0, 2, size=(200, len(d)), dtype=np.int8)
+    hits = np.count_nonzero(np.abs(signs @ d) >= abs(d.sum()))
+    r = sign_flip(d, n_perm=len(signs), seed=7)
+    assert not r.exact
+    assert r.p == (hits + 1) / (len(signs) + 1)
+
+
 def test_sign_flip_monte_carlo_above_16():
     r = sign_flip(np.ones(20))
     assert not r.exact and r.n == 20 and r.p_min == 1 / 100_000
