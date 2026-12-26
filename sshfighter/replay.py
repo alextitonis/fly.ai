@@ -53,6 +53,11 @@ VARIANTS = {
 
 def encoder_arrays(settings: list[dict]) -> dict[str, np.ndarray]:
     """One encoder per fly -> {parameter: array with one value per fly}."""
+    if (isinstance(settings,(str,bytes,dict)) or not settings
+            or any(not isinstance(s,dict) or set(s) - set(ENCODER)
+                   or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf")) for v in s.values())
+                   for s in settings)):
+        raise ValueError(f"encoder_arrays needs a non-empty list of dicts of finite ENCODER parameters, not {settings!r}")
     return {k: np.asarray([s.get(k, v) for s in settings], np.float32) for k, v in ENCODER.items()}
 
 
@@ -64,6 +69,8 @@ def load(path: Path) -> list[dict]:
 # ---- which moments to learn from ----------------------------------------------------------
 
 def fighting(st: dict) -> bool:
+    if not isinstance(st,dict) or any(k in st and st[k] is not None and not isinstance(st[k],dict) for k in ("you","opp")):
+        raise ValueError(f"fighting needs a state dict with dict/None you and opp, not {st!r}")
     return st.get("phase") == "fight" and bool(st.get("you")) and bool(st.get("opp"))
 
 
@@ -87,6 +94,14 @@ def press_moments(frames: list[dict], action: str = "punch"):
 
 def nearest_shot(st: dict):
     """(distance, speed) of the closest hostile projectile flying toward the fly, or None."""
+    if (not isinstance(st,dict) or not isinstance(st.get("you"),dict)
+            or isinstance(st["you"].get("x"),bool) or not isinstance(st["you"].get("x"),(int,float))
+            or st["you"]["x"] != st["you"]["x"] or st["you"]["x"] in (float("inf"),float("-inf"))
+            or (st.get("projectiles") is not None and not isinstance(st.get("projectiles"),(list,tuple)))
+            or any(not isinstance(p,dict) or any(k in p and (isinstance(p[k],bool) or not isinstance(p[k],(int,float))
+                   or p[k] != p[k] or p[k] in (float("inf"),float("-inf"))) for k in ("x","vx"))
+                   for p in st.get("projectiles") or [])):
+        raise ValueError(f"nearest_shot needs finite you/projectile coordinates and speeds, not {st!r}")
     you, best = st["you"], None
     for p in st.get("projectiles") or []:
         if p.get("ownedBy") != "opponent" or p.get("dangerous") is False or p.get("canHit") is False:
