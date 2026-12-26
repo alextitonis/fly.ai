@@ -110,8 +110,12 @@ def split(n: int, parts: int) -> Sequence[tuple]:
 
 
 def f64_bytes(xs: Sequence[float]) -> bytes:
+    if isinstance(xs,(str,bytes)) or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf")) for v in xs):
+        raise ValueError(f"f64_bytes needs finite numbers, not {xs!r}")
     return struct.pack(f"<{len(xs)}d", *xs)
 
 
 def f32_bytes(xs: Sequence[float]) -> bytes:
+    if isinstance(xs,(str,bytes)) or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or not -3.4028235e38 <= v <= 3.4028235e38 for v in xs):
+        raise ValueError(f"f32_bytes needs finite f32-range numbers, not {xs!r}")
     return struct.pack(f"<{len(xs)}f", *xs)
