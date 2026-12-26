@@ -35,6 +35,13 @@ READING_WINDOW = 5  # average the last N steps of the trace as the "settled" rea
 
 
 def render_site(seasons, out_path, template_path=SITE_TEMPLATE_PATH):
+    if (not isinstance(seasons,list) or not isinstance(out_path,(str,os.PathLike)) or not str(out_path)
+            or not isinstance(template_path,(str,os.PathLike)) or not str(template_path)):
+        raise ValueError(f"render_site needs a list of seasons and non-empty paths, not {type(seasons).__name__}, {out_path!r}, {template_path!r}")
+    try:
+        json.dumps(seasons,allow_nan=False)
+    except (TypeError,ValueError) as _e:
+        raise ValueError(f"seasons must be finite JSON data: {_e}") from None
     with open(template_path, encoding="utf-8") as f:
         template = f.read()
     payload = json.dumps(seasons, separators=(",", ":"))
@@ -100,6 +107,23 @@ HOST_A, HOST_B = "Buzz", "Fizzy"
 
 
 def narrate_season(season, episode_num, seat_types):
+    def _bad_num(v):
+        return isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf"))
+    if (not isinstance(season,dict) or isinstance(episode_num,bool) or not isinstance(episode_num,int) or episode_num < 1
+            or not isinstance(seat_types,(list,tuple)) or not seat_types
+            or any(not isinstance(s,str) or not s for s in seat_types)
+            or not isinstance(season.get("rounds"),list) or not isinstance(season.get("correct"),bool)
+            or any(not isinstance(r,dict) or r.get("kind") not in ("date","propose")
+                   or isinstance(r.get("candidate"),bool) or not isinstance(r.get("candidate"),int)
+                   or not 0 <= r["candidate"] < len(seat_types) or _bad_num(r.get("value_before"))
+                   or (r["kind"] == "date" and _bad_num(r.get("revealed_value"))) for r in season["rounds"])
+            or any(isinstance(season.get(k),bool) or not isinstance(season.get(k),int)
+                   or not 0 <= season[k] < len(seat_types) for k in ("proposed","true_best"))
+            or not isinstance(season.get("compat"),(list,tuple)) or len(season["compat"]) != len(seat_types)
+            or any(_bad_num(v) for v in season["compat"])
+            or isinstance(season.get("dates_used"),bool) or not isinstance(season.get("dates_used"),int)
+            or season["dates_used"] < 0 or _bad_num(season.get("total_reward"))):
+        raise ValueError(f"narrate_season needs a well-formed season, episode and seat_types, not episode={episode_num!r} seat_types={seat_types!r}")
     lines = [f"--- Episode {episode_num} ---"]
     lines.append(f"{HOST_A}: {env.NUM_CANDIDATES} candidates. No model, no training -- "
                  f"just the real 166,700-neuron connectome, live.")
