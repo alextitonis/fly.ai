@@ -40,6 +40,13 @@ def fingerprint(dt_step: float, trials: int, seed: int) -> dict:
     `==` against a cached run's fingerprint (a plain dict of JSON-safe values,
     same approach as flybook/worker/tick.py's `vocab["config"] != CONFIG` check)
     to decide whether the cache is still valid."""
+    import math
+    if isinstance(dt_step, bool) or not isinstance(dt_step, (int, float)) or not math.isfinite(dt_step) or dt_step <= 0:
+        raise ValueError(f"dt_step must be a positive finite number, not {dt_step!r}")
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials < 1:
+        raise ValueError(f"trials must be a positive int, not {trials!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"seed must be a non-negative int, not {seed!r}")
     return {"version": CALIBRATION_VERSION, "contexts": CONTEXTS, "dt": dt_step,
             "trials": trials, "seed": seed}
 
