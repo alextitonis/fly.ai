@@ -97,8 +97,12 @@ TX_HASH = re.compile(r"^0x[0-9a-fA-F]{64}$")
 
 def rpc(method: str, params: list, timeout: float = 15):
     body = _post({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout)
+    if not isinstance(body, dict):
+        raise RuntimeError(f"rpc error: malformed response {body!r}")
     if "error" in body:
         raise RuntimeError(f"rpc error: {body['error']}")
+    if "result" not in body:
+        raise RuntimeError("rpc error: response has no result")
     return body["result"]
 
 
