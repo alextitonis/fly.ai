@@ -82,6 +82,8 @@ CX = ("EPG", "PEG", "PEN", "PFN", "PFL", "PFR", "FC", "hDelta", "vDelta", "FB")
 
 
 def wrap(a: float) -> float:
+    if isinstance(a,bool) or not isinstance(a,(int,float,np.integer,np.floating)) or not np.isfinite(a):
+        raise ValueError(f"angle must be a finite scalar, not {a!r}")
     return float((a + np.pi) % (2 * np.pi) - np.pi)
 
 
