@@ -215,6 +215,10 @@ class FlyBrain:
     def cells(self, types: list[str], side: str | None = None) -> np.ndarray:
         """Neurons whose cell type is in `types`. A superclass name
         ("descending_neuron", "visual_projection", ...) selects the whole class."""
+        if not isinstance(types,(list,tuple)) or not types or any(not isinstance(t,str) or not t for t in types):
+            raise ValueError(f"types must be a non-empty list of cell-type names, not {types!r}")
+        if side not in (None,"L","R"):
+            raise ValueError(f"side must be None, 'L' or 'R', not {side!r}")
         mask = np.isin(self.cell_type, types)
         if self.superclass is not None:
             mask |= np.isin(self.superclass, types)
@@ -224,6 +228,11 @@ class FlyBrain:
 
     def _amount(self, amount):
         """A number, or one value per fly, shaped to broadcast over v[idx]."""
+        if isinstance(amount,bool):
+            raise ValueError(f"amount must be a finite number or one per fly, not {amount!r}")
+        _a = self.xp.asarray(amount, dtype=float)
+        if _a.ndim > 1 or not np.isfinite(_a).all() or (_a.ndim == 1 and _a.size not in (1, self.batch)):
+            raise ValueError(f"amount must be finite, scalar or one value per fly (batch {self.batch}), not shape {_a.shape}")
         a = self.xp.asarray(amount, dtype=self.xp.float32)
         return a if a.ndim == 0 else a.reshape(1, -1)
 
