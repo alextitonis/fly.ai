@@ -68,3 +68,33 @@ def test_mixed_sign_connectome_column_does_not_break_check_wiring():
     assert bench.mixed_sign_columns(wirings["rewired"]) >= 1
     assert bench.mixed_sign_columns(wirings["weight-shuffle"]) == 0
     assert bench.mixed_sign_columns(wirings["erdos-renyi"]) == 0
+
+
+def test_eye_accuracy_train_order_mixes_classes_for_readout_cv(monkeypatch):
+    # eye_accuracy builds its stratified train split class by class; fed to
+    # Readout.fit in that order, plain k-fold CV holds out class blocks
+    # (folds of [0], [0, 1], [1], [1, 2], [2] on balanced data), so the
+    # components/lambda choice is scored on folds missing whole classes.
+    # The split members must stay stratified, but their order must mix.
+    captured = {}
+
+    class FakeReadout:
+        @staticmethod
+        def fit(X, y, kind=None, components=None, lambdas=None):
+            captured["y"] = np.asarray(y)
+
+            class _R:
+                def predict(self, X):
+                    return np.zeros((len(X), 3))
+
+            return _R()
+
+    monkeypatch.setattr(bench, "Readout", FakeReadout)
+    y = np.repeat(np.arange(3), 60)
+    X = np.random.default_rng(0).normal(size=(180, 4))
+    _acc, n_test = bench.eye_accuracy(X, y, seed=0)
+    labels = captured["y"].argmax(1)
+    assert [int((labels == c).sum()) for c in range(3)] == [45, 45, 45]
+    assert n_test == 45
+    for fold in np.array_split(labels, 5):   # Readout.fit's default k
+        assert set(fold.tolist()) == {0, 1, 2}

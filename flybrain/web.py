@@ -28,6 +28,7 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -104,8 +105,10 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     for start in range(0, len(blob), PART_BYTES):
         parts.append(f"weights.{len(parts)}.bin")
         (out / parts[-1]).write_bytes(blob[start:start + PART_BYTES])
+    # Only stale parts of an earlier export (weights.<n>.bin) are ours to remove:
+    # the output folder may hold unrelated files such as weights_backup.bin.
     for old in out.glob("weights*.bin"):
-        if old.name not in parts:
+        if old.name not in parts and re.fullmatch(r"weights\.\d+\.bin", old.name):
             old.unlink()
 
     cell_type = meta["cell_type"].astype(str)

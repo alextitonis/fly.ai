@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from flybrain import sleep as sleep_mod
 from flybrain.reservoir import fit_ridge
 from flybrain.sleep import Memory, RidgeHeads, Sleeper, dream, r2
 
@@ -291,7 +292,6 @@ def test_experts_context_named_all_does_not_overwrite_shared_chain_report():
     assert rep["chains"][("expert", "all")]["accepted"] is True
 
 
-
 def test_a_small_night_still_holds_out_a_row_for_the_gate():
     # int(3 * 0.25) == 0: a three-row night used to train on every row
     # and skip the tonight held-out gate entirely, however bad the
@@ -348,3 +348,64 @@ def test_shared_gate_holds_out_singleton_contexts():
     s.wake(np.array([[1.0]]), np.array([5.0]), "B")
     rep = s.sleep()
     assert "recent" in rep["chains"]["all"]
+
+
+def test_new_expert_on_a_prune_night_still_starts_from_the_shared_model():
+    # Pruning shrinks a chain that exists. A context first seen on a prune
+    # night has no expert chain yet -- it starts from the shared model -- so
+    # it must not become a fresh fit on tonight's rows alone, discarding
+    # shared knowledge tonight's rows do not show (here x0 is constant
+    # tonight, so a fresh fit learns it as an intercept and gets x0 = -1
+    # exactly backwards).
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=2, hold_out=0.0)
+    X = np.zeros((400, 2))
+    X[:, 0] = np.tile([1.0, -1.0], 200)
+    s.wake(X, 2.0 * X[:, 0], "A")
+    s.sleep()
+    Xb = np.ones((400, 2))
+    Xb[:, 1] = np.tile([1.0, -1.0], 200)
+    s.wake(Xb, 2.0 + 3.0 * Xb[:, 1], "B")       # B first appears, on the prune night
+    rep = s.sleep()["chains"]["B"]
+    assert rep["mode"] == "consolidate" and rep["accepted"] is True
+    assert s.predict(np.array([[-1.0, 0.0]]), "B")[0] == pytest.approx(-2.0, abs=0.1)
+
+
+def test_memory_fill_appends_in_one_batch_and_keeps_the_exact_reservoir(monkeypatch):
+    # Filling the reservoir row by row recopied it on every row (O(cap^2) row
+    # copies at the default cap). The batch append must keep exactly the
+    # reservoir Algorithm R kept for this seed, replacement draws included.
+    calls = 0
+    real_concatenate = np.concatenate
+
+    def counting_concatenate(arrays, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return real_concatenate(arrays, *args, **kwargs)
+
+    rng = np.random.default_rng(7)
+    X, y = rng.normal(size=(500, 3)), np.arange(500.0)
+    m = Memory(cap=37, hold_out=0.0, seed=11)
+    monkeypatch.setattr(sleep_mod.np, "concatenate", counting_concatenate)
+    m.add(X[:250], y[:250], "summer")
+    m.add(X[250:], y[250:], "summer")
+    assert calls == 2                       # first add: one append for X, one for y; second add is already full, so none
+
+    want_X, want_y, seen = X[:0].copy(), y[:0].copy(), 0
+    ref_rng = np.random.default_rng(11)
+    for start in (0, 250):                  # naive per-row Algorithm R, per add() batch
+        # Memory.add draws the held-out split (rng.random(len(X))) before
+        # _add runs, even at hold_out=0.0; replay it or the reference
+        # replacement draws are offset from the real stream.
+        ref_rng.random(250)
+        for i in range(start, start + 250):
+            seen += 1
+            if len(want_X) < 37:
+                want_X = real_concatenate([want_X, X[i:i + 1]])
+                want_y = real_concatenate([want_y, y[i:i + 1]])
+            else:
+                j = int(ref_rng.integers(0, seen))
+                if j < 37:
+                    want_X[j], want_y[j] = X[i], y[i]
+    got_X, got_y, got_seen = m.train["summer"]
+    assert got_seen == seen == 500
+    assert np.array_equal(got_X, want_X) and np.array_equal(got_y, want_y)
