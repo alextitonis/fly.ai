@@ -502,7 +502,9 @@ def load_model():
 
 
 def draw(mix: dict[str, float], words: list[str], rng) -> str:
-    known = {w: float(v) for w, v in mix.items() if w in words and v > 0}
+    known = {w: float(v) for w, v in mix.items()
+             if w in words and isinstance(v, (int, float)) and not isinstance(v, bool)
+             and v > 0 and v != float("inf")}
     if not known:
         return "nothing"
     names = list(known)
