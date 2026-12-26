@@ -30,6 +30,8 @@ def out_dir(name: str) -> Path:
 
     Raises RuntimeError if the working directory is neither the repository root nor notebooks/,
     and ValueError if `name` would leave notebooks/."""
+    if not isinstance(name, str):
+        raise ValueError(f"out_dir() takes a folder name inside notebooks/, not {name!r}")
     _check_cwd()
     rel = PurePosixPath(name)
     if rel.is_absolute() or ".." in rel.parts or "\\" in name:
@@ -44,6 +46,8 @@ def show(path) -> str:
 
     A relative `path` is taken relative to the working directory. Raises ValueError for a path
     outside the repository, so an absolute path is never returned."""
+    if not isinstance(path, (str, Path)) or not str(path).strip():
+        raise ValueError(f"show() takes a non-empty path, not {path!r}")
     p = Path(path)
     if not p.is_absolute():
         p = Path.cwd() / p
