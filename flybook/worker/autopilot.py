@@ -90,11 +90,14 @@ def owners(passes: list[dict]) -> dict[str, Flags]:
 
 def plan(flags: Flags, today: Today) -> Plan:
     """What to do on this pass, from what's already done today."""
-    poke = flags.missions and (today.pokes < POKES_DAY or (today.stirred == 0 and today.pokes < POKES_MAX))
+    def count(v):
+        return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
+    pokes, stirred = count(today.pokes), count(today.stirred)
+    poke = flags.missions and (pokes < POKES_DAY or (stirred == 0 and pokes < POKES_MAX))
     return Plan(poke=poke,
-                likes=max(0, LIKES_DAY - today.likes) if flags.missions else 0,
-                duel=flags.duels and today.duels < DUELS_PER_DAY,
-                breed=flags.breed and today.breeds < BREEDS_PER_DAY)
+                likes=min(LIKES_DAY, max(0, LIKES_DAY - count(today.likes))) if flags.missions else 0,
+                duel=flags.duels and count(today.duels) < DUELS_PER_DAY,
+                breed=flags.breed and count(today.breeds) < BREEDS_PER_DAY)
 
 
 def fetch_passes(http: requests.Session) -> list[dict] | None:
