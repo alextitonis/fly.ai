@@ -24,6 +24,9 @@ KINDS = ("quickdraw", "stare")
 
 def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
     """1 = a wins, 0 = b wins, 0.5 = draw. Steps are the first escape burst (None = never jumped)."""
+    if kind not in KINDS or any(s is not None and (isinstance(s, bool) or not isinstance(s, int) or s < 0)
+                                 for s in (a_step, b_step)):
+        raise ValueError(f"malformed duel: kind={kind!r} steps={a_step!r},{b_step!r}")
     if a_step == b_step:
         return 0.5
     if kind == "quickdraw":
@@ -40,12 +43,17 @@ def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
 
 
 def elo_delta(a_elo: int, b_elo: int, score: float) -> int:
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+               for v in (a_elo, b_elo, score)) or not 0 <= score <= 1:
+        raise ValueError(f"malformed elo inputs: {a_elo!r}, {b_elo!r}, {score!r}")
     expected = 1 / (1 + 10 ** ((b_elo - a_elo) / 400))
     return round(K * (score - expected))
 
 
 def matchmake(flies: list[dict], count: int, rng: np.random.Generator) -> list[tuple[dict, dict]]:
     """Up to `count` pairs of flies with neighbouring ratings, no fly twice."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError(f"count must be a non-negative int, not {count!r}")
     pool = sorted(flies, key=lambda f: (f.get("elo") or 1000, f["id"]))
     used: set[str] = set()
     pairs = []
