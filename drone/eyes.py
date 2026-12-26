@@ -28,18 +28,28 @@ SIZE_SCALE = 1.8             # the colour test misses a beacon's dim rim: checke
 
 def use_cameras(names: tuple[str, ...]) -> None:
     """Fit the drone with these cameras: from then on the eyes only read these pictures."""
+    if not isinstance(names, (list, tuple)) or not names or len(set(names)) != len(names) \
+            or any(n not in ALL_CAMERAS for n in names):
+        raise ValueError(f"cameras must be distinct known names {sorted(ALL_CAMERAS)}, not {names!r}")
     CAMERAS.clear()
     CAMERAS.update({n: ALL_CAMERAS[n] for n in names})
 
 
 def blobs(mask: np.ndarray) -> list[tuple[int, int]]:
     """Runs of True in a boolean row: (start, end exclusive)."""
+    if not isinstance(mask, np.ndarray) or mask.ndim != 1 or mask.dtype != bool:
+        raise ValueError(f"mask must be a 1-D bool array, not {getattr(mask, 'shape', mask)!r}")
     d = np.diff(np.r_[0, mask.astype(np.int8), 0])
     return list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)))
 
 
 class PixelEyes:
     def __init__(self, colour, width: int = 128, height: int = 96, seed: int = 0):
+        _c = np.asarray(colour, dtype=float) if isinstance(colour, (list, tuple, np.ndarray)) else None
+        if _c is None or _c.shape != (3,) or not np.all(np.isfinite(_c)) or np.any(_c < 0) or np.any(_c > 1) \
+                or any(isinstance(x, bool) or not isinstance(x, (int, np.integer)) or x <= 0 for x in (width, height)) \
+                or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
+            raise ValueError(f"malformed PixelEyes colour/size/seed: {colour!r}, {width!r}x{height!r}, {seed!r}")
         self.colour = np.asarray(colour[:3], np.float32)
         self.w, self.h = width, height
         self.rng = np.random.default_rng(seed)
@@ -81,6 +91,10 @@ HUE_BIN = 40.0                 # degrees: pieces within this are one thing
 
 def hue_of(rgb: np.ndarray) -> np.ndarray:
     """Hue in degrees of (..., 3) values 0..1."""
+    if not isinstance(rgb, np.ndarray) or rgb.ndim < 1 or rgb.shape[-1] != 3 \
+            or not np.issubdtype(rgb.dtype, np.number) or not np.all(np.isfinite(rgb)) \
+            or np.any(rgb < 0) or np.any(rgb > 1):
+        raise ValueError(f"rgb must be finite (..., 3) values in 0..1, not {getattr(rgb, 'shape', rgb)!r}")
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     return np.degrees(np.arctan2(np.sqrt(3) * (g - b), 2 * r - g - b)) % 360
 
@@ -126,6 +140,11 @@ class ColourEyes(PixelEyes):
 
 def merged(pillars: list[tuple[float, float]]) -> list[tuple[float, float]]:
     """A pillar across two cameras' seam comes as two pieces: one pillar, as wide as both."""
+    if not isinstance(pillars, (list, tuple)) or any(
+            not isinstance(p, (list, tuple)) or len(p) != 2 or any(
+                not isinstance(x, (int, float)) or isinstance(x, bool) or x != x or abs(x) == float("inf") for x in p)
+            or p[1] <= 0 for p in pillars):
+        raise ValueError(f"pillars must be (finite bearing, positive width) pairs, not {pillars!r}")
     out: list[tuple[float, float]] = []
     for b, w_ in sorted(pillars):
         if out and b - w_ / 2 - (out[-1][0] + out[-1][1] / 2) < SEAM:
