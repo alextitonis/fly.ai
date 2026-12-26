@@ -42,6 +42,18 @@ class ControlReport:
     sensory_rows_empty: bool
     match_input: bool
 
+    def __post_init__(self):
+        counts = (self.nnz_before,self.nnz_after,self.self_loops,self.mixed_sign_outputs)
+        corrs = (self.input_sum_corr,self.input_abs_corr)
+        flags = (self.in_degree_preserved,self.out_degree_preserved,self.sensory_rows_empty,self.match_input)
+        if (not isinstance(self.kind,str) or not self.kind or isinstance(self.seed,bool)
+                or not isinstance(self.seed,int) or self.seed < 0
+                or any(isinstance(v,bool) or not isinstance(v,int) or v < 0 for v in counts)
+                or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v in (float("inf"),float("-inf"))
+                       or (v == v and not -1 <= v <= 1) for v in corrs)
+                or any(not isinstance(v,bool) for v in flags)):
+            raise ValueError(f"malformed ControlReport: {self!r}")
+
     def __str__(self) -> str:
         return (
             f"{self.kind}(seed={self.seed}, match_input={self.match_input}): "
@@ -530,15 +542,16 @@ def blank_rates(
 ) -> np.ndarray:
     """Run matched no-stimulus trials on `brain` for each seed and return firing rates
     in Hz with shape `(brain.n, len(seeds) * brain.batch)`."""
-    steps = int(steps)
-    warm = int(warm)
-    if steps <= 0:
-        raise ValueError(f"steps must be positive, got {steps}")
-    if warm < 0:
-        raise ValueError(f"warm must be non-negative, got {warm}")
-    seed_list = [int(s) for s in seeds]
-    if not seed_list:
-        raise ValueError("seeds must be non-empty")
+    if (isinstance(steps,bool) or not isinstance(steps,int) or steps <= 0
+            or isinstance(warm,bool) or not isinstance(warm,int) or warm < 0
+            or isinstance(seeds,(str,bytes)) or not seeds
+            or any(isinstance(s,bool) or not isinstance(s,int) or s < 0 for s in seeds)
+            or isinstance(getattr(brain,"dt",None),bool) or not isinstance(getattr(brain,"dt",None),(int,float))
+            or not 0 < brain.dt < float("inf") or isinstance(getattr(brain,"batch",None),bool)
+            or not isinstance(getattr(brain,"batch",None),int) or brain.batch <= 0
+            or isinstance(getattr(brain,"n",None),bool) or not isinstance(getattr(brain,"n",None),int) or brain.n <= 0):
+        raise ValueError(f"blank_rates needs a brain and positive int steps, non-negative int warm and seeds, not {steps!r}, {warm!r}, {seeds!r}")
+    seed_list = list(seeds)
 
     batch = brain.batch
     window = steps * brain.dt
