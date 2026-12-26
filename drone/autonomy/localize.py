@@ -48,6 +48,8 @@ class FusedLocalizer(Localizer):
         self.fixes = self.rejected = 0
 
     def reset(self, x: float = 0.0, y: float = 0.0, heading: float = 0.0) -> None:
+        if not np.all(np.isfinite([x, y, heading])):
+            raise ValueError(f"reset needs a finite position and heading, not {x!r}/{y!r}/{heading!r}")
         self.p = np.array([x, y], float)
         self.P = np.eye(2) * 0.05 ** 2
         self.h = float(heading)
@@ -56,6 +58,9 @@ class FusedLocalizer(Localizer):
         self.run = 0.0       # m: the along-path error bound since the last fix (scale_drift x distance)
 
     def predict(self, m: Motion, dt: float) -> None:
+        vals = [dt, m.v_forward, m.v_left, m.yaw_rate, m.z, m.t] + ([] if m.heading is None else [m.heading])
+        if not np.all(np.isfinite(vals)) or dt < 0:
+            raise ValueError(f"predict needs dt >= 0 and finite motion, not dt={dt!r} motion={m!r}")
         self.h = wrap(self.h + m.yaw_rate * dt)
         if m.heading is not None:
             self.h = wrap(self.h + self.heading_blend * wrap(m.heading - self.h))
