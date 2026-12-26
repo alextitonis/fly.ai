@@ -12,13 +12,13 @@ import numpy as np
 DRONE = Path(__file__).resolve().parents[1] / "drone"
 sys.path.insert(0, str(DRONE))
 
-from autonomy.core import Detection, GpsFix, Hardware, Motion, wrap  # noqa: E402
+from autonomy.core import Command, Detection, GpsFix, Hardware, Motion, wrap  # noqa: E402
 from autonomy.energy import EnergyPolicy  # noqa: E402
 from autonomy.localize import FusedLocalizer  # noqa: E402
 from autonomy.mission import Mission, MissionConfig  # noqa: E402
 from autonomy.report import Reporter  # noqa: E402
 from autonomy.steer import PlainSteer  # noqa: E402
-from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute,  # noqa: E402
+from autonomy.team import (DETOUR_S, LOOK_S, PAD_KEEP, SIGHT_CLAIM_S, TeamAgent, TeamReporter, TeamRoute, TeamVehicle,  # noqa: E402
                            _around, affords_detour)
 from autonomy.udp_link import DEFAULT_MAX_BYTES, UdpLink, pick_free_udp_port  # noqa: E402
 
@@ -639,3 +639,34 @@ def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():
     tick(agents)
     assert agents[1].hf.holding == "0:1"
     assert agents[1].route.avoid == []
+
+
+def test_team_hold_blocks_a_sideways_slide_not_only_forward():
+    """A separation hold is a hover: the lateral lander's left slide (Command.left) must not slip
+    through just because forward is already 0, and the held time still counts."""
+    seen = []
+
+    class Inner:
+        period = 0.02
+        t = 0.0
+
+        def tick(self, cmd):
+            seen.append(cmd)
+
+        def land_on_dock(self):
+            pass
+
+        def take_off(self, height):
+            pass
+
+        def crashed(self):
+            return False
+
+    vehicle = TeamVehicle(Inner())
+    vehicle.hold = True
+    vehicle.tick(Command(forward=0.0, climb=0.1, yaw_rate=0.2, left=0.8))
+    assert seen[-1] == Command(0.0, 0.1, 0.2, 0.0)
+    assert vehicle.hold_s == 0.02
+    vehicle.hold = False
+    vehicle.tick(Command(forward=0.0, climb=0.0, yaw_rate=0.0, left=0.8))
+    assert seen[-1].left == 0.8          # no hold: the slide goes through as told

@@ -373,7 +373,9 @@ class TeamRoute(Route):
 
 
 class TeamVehicle(Vehicle):
-    """The drone's vehicle with a hold: while `hold` is set, no forward speed (it hovers, climbs and turns as told)."""
+    """The drone's vehicle with a hold: while `hold` is set, no horizontal speed (it hovers, climbs and turns as told).
+    Sideways counts too: Command.left is the lateral lander's slide, and a hold that only zeroed forward let a
+    purely sideways command through, so the drone drifted toward the teammate it was giving way to."""
 
     def __init__(self, inner: Vehicle):
         self.inner, self.hold, self.holds, self.hold_s = inner, False, 0, 0.0
@@ -386,8 +388,8 @@ class TeamVehicle(Vehicle):
         return self.inner.t
 
     def tick(self, cmd: Command) -> None:
-        if self.hold and cmd.forward != 0.0:
-            cmd = Command(0.0, cmd.climb, cmd.yaw_rate)
+        if self.hold and (cmd.forward != 0.0 or cmd.left != 0.0):
+            cmd = Command(0.0, cmd.climb, cmd.yaw_rate, 0.0)
             self.hold_s += self.inner.period
         self.inner.tick(cmd)
 
