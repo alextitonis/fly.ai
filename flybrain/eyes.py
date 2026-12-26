@@ -25,6 +25,11 @@ class Blob:
 
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
+    azimuth = np.asarray(azimuth, float)
+    if azimuth.ndim != 1 or not np.all(np.isfinite(azimuth)) or any(
+            not np.all(np.isfinite([b.center, b.half_width, b.darkness]))
+            or b.half_width < 0 or not 0 <= b.darkness <= 1 for b in blobs):
+        raise ValueError("render needs finite azimuth and blobs with half_width >= 0 and darkness in 0..1")
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
     for b in blobs:
         inside = np.abs(azimuth - b.center) <= b.half_width
@@ -118,6 +123,8 @@ class FeatureDetectors:
 
 def blob_for(dx: float, size: float, darkness: float) -> Blob:
     """An object `dx` world units to the side (screen coordinates) of the fly."""
+    if not np.all(np.isfinite([dx, size, darkness])) or size < 0 or not 0 <= darkness <= 1:
+        raise ValueError(f"blob_for needs finite dx, size >= 0 and darkness in 0..1, not {dx!r}/{size!r}/{darkness!r}")
     distance = max(abs(dx), 8.0)
     return Blob(center=float(np.clip(dx / 110.0, -1, 1)),
                 half_width=float(np.clip(size / distance * 0.5, 0.03, 0.7)),
