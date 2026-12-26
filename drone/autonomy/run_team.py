@@ -277,6 +277,8 @@ def run(a, on_tick=None) -> dict:
 
 def _worker_error(i: int, exc: BaseException) -> dict:
     """Result stub so run_udp never blocks on a worker that died before reporting."""
+    if isinstance(i,bool) or not isinstance(i,(int,np.integer)) or i < 0 or not isinstance(exc,BaseException):
+        raise ValueError(f"_worker_error needs a non-negative drone index and an exception, not {i!r}, {exc!r}")
     return {
         "i": i, "error": f"{type(exc).__name__}: {exc}", "sim_s": 0.0,
         "failed": [{"drone": i, "t": 0.0, "why": f"worker error: {type(exc).__name__}"}],
@@ -564,6 +566,8 @@ def _run_spec(spec: dict) -> dict:
 
 def _down_window(minutes: float) -> tuple[float, float]:
     """Link-down interval. A 15 min run uses the same 300-600 s window as test 7; a shorter run uses the middle third."""
+    if isinstance(minutes,bool) or np.ndim(minutes) != 0 or not np.isfinite(minutes) or minutes <= 0:
+        raise ValueError(f"minutes must be positive and finite, not {minutes!r}")
     span = minutes * 60.0
     if span >= 900.0:
         return (300.0, 600.0)
