@@ -30,6 +30,19 @@ def side_array(brain):
 
 
 def run(brain, target, strength, readout, seed):
+    dt, n = getattr(brain, "dt", None), getattr(brain, "n", None)
+    def _idx(idx):
+        a = np.asarray(idx)
+        return a.ndim == 1 and len(a) > 0 and np.issubdtype(a.dtype, np.integer) and np.all(a >= 0) and np.all(a < n)
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0 \
+            or not isinstance(strength, (int, float)) or isinstance(strength, bool) or strength != strength \
+            or abs(strength) == float("inf") or strength < 0 \
+            or not isinstance(dt, (int, float)) or isinstance(dt, bool) or dt != dt or abs(dt) == float("inf") or dt <= 0 \
+            or isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n <= 0 \
+            or not isinstance(readout, dict) or not readout or any(
+                not isinstance(k, str) or not k or not _idx(idx) for k, idx in readout.items()) \
+            or (target is not None and not _idx(target)):
+        raise ValueError(f"malformed inject input: strength={strength!r}, seed={seed!r}, readout={readout!r}, target={target!r}")
     brain.reset(seed)
     steps, warm = int(SECONDS / brain.dt), int(0.5 / brain.dt)
     counts = {k: 0 for k in readout}
