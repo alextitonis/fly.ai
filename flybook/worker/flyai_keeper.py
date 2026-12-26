@@ -17,6 +17,7 @@ Without KEEPER_KEY it only prints what it would post.
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -71,9 +72,25 @@ def call_uint(sig: str) -> int:
 
 def dexscreener() -> float | None:
     pairs = requests.get(f"https://api.dexscreener.com/tokens/v1/robinhood/{FLYAI}", timeout=12).json() or []
-    best = sorted([p for p in pairs if (p.get("baseToken") or {}).get("address", "").lower() == FLYAI.lower()
-                   and float(p.get("priceUsd") or 0) > 0], key=lambda p: -((p.get("liquidity") or {}).get("usd") or 0))
-    return float(best[0]["priceUsd"]) if best else None
+    good = []
+    for p in pairs if isinstance(pairs, list) else []:
+        if not isinstance(p, dict):
+            continue
+        base = p.get("baseToken") if isinstance(p.get("baseToken"), dict) else {}
+        addr = base.get("address")
+        try:
+            price = float(p.get("priceUsd"))
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(addr, str) or addr.lower() != FLYAI.lower() or not math.isfinite(price) or price <= 0:
+            continue
+        liq = p.get("liquidity") if isinstance(p.get("liquidity"), dict) else {}
+        try:
+            usd = float(liq.get("usd") or 0)
+        except (TypeError, ValueError):
+            usd = 0.0
+        good.append((usd if math.isfinite(usd) else 0.0, price))
+    return max(good)[1] if good else None
 
 
 def gecko() -> float | None:
