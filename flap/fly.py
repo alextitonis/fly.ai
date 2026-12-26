@@ -59,6 +59,12 @@ class Fly:
     mode: str = "brain"   # brain | swapped | random | still
 
     def __post_init__(self):
+        if self.mode not in ("brain", "swapped", "random", "still") or not isinstance(self.p, dict) \
+                or set(self.p) != set(DEFAULT) or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) or v != v or abs(v) == float("inf")
+                for v in self.p.values()) or self.p["spread"] <= 0 or self.p["rate_tau"] <= 0 \
+                or self.p["volts"] < 0 or self.p["refractory"] < 0 or self.p["escape"] < 0:
+            raise ValueError(f"malformed Fly params/mode: {self.p!r}, {self.mode!r}")
         b = self.brain
         self.see = {s: b.cells(SEE, s) for s in "LR"}
         self.steer = {s: b.cells(STEER, s) for s in "LR"}
@@ -78,6 +84,11 @@ class Fly:
 
     def eyes(self, v: View) -> tuple[float, float]:
         """LC10a volts for the left (= screen up) and right (= screen down) eye."""
+        if not isinstance(v, View) or any(
+                not isinstance(x, (int, float)) or isinstance(x, bool) or x != x or abs(x) == float("inf")
+                for x in (v.bird_x, v.bird_y, v.gap_y, v.gap_dx, v.gap_h)) or v.gap_dx < 0 or v.gap_h <= 0 \
+                or not isinstance(v.alive, bool) or isinstance(v.score, bool) or not isinstance(v.score, int) or v.score < 0:
+            raise ValueError(f"malformed view: {v!r}")
         bearing = math.atan2(v.bird_y - (v.gap_y - self.p["pitch"]), max(v.gap_dx, 60.0))   # + = target above = fly's left
         left = min(1.0, max(0.0, 0.5 + bearing / self.p["spread"]))
         return self.p["volts"] * left, self.p["volts"] * (1 - left)
