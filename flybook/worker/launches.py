@@ -129,7 +129,7 @@ def pool_price(coin: dict) -> float:
 
 
 def live(coin: dict) -> bool:
-    return coin.get("kind") == "fly" and coin.get("status", "live") == "live"
+    return isinstance(coin, dict) and coin.get("kind") == "fly" and coin.get("status", "live") == "live"
 
 
 def buy(coin: dict, eth_in: float) -> float:
