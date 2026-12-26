@@ -40,6 +40,9 @@ class FastBrain(FlyBrain):
         self._current: np.ndarray | None = None
 
     def synaptic_input(self, fired):
+        _f = np.asarray(fired)
+        if _f.ndim != 1 or not np.issubdtype(_f.dtype, np.integer) or (_f.size and (_f.min() < 0 or _f.max() >= self.n * self.batch)):
+            raise ValueError(f"fired must be 1-D integer indices in [0,{self.n * self.batch}), not shape {_f.shape} dtype {_f.dtype}")
         if self.device != "cpu":
             return super().synaptic_input(fired)
         if self._current is None or self._current.shape != (self.n, self.batch):
