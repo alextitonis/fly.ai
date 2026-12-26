@@ -44,6 +44,19 @@ STIMULI = {
 
 
 def main() -> None:
+    if (isinstance(VOLTS, bool) or not isinstance(VOLTS, (int, float)) or not 0 < VOLTS <= 0.8
+            or not isinstance(STIMULI, dict) or not STIMULI
+            or any(not isinstance(name, str) or not name or not isinstance(spec, (list, tuple)) or not spec
+                   or any(not isinstance(item, (list, tuple)) or len(item) != 2
+                          or not ((isinstance(item[0], str) and item[0])
+                                  or (isinstance(item[0], (list, tuple)) and item[0]
+                                      and all(isinstance(t, str) and t for t in item[0])))
+                          or item[1] not in (None, "L", "R") for item in spec)
+                   for name, spec in STIMULI.items())
+            or not isinstance(WALK, dict) or set(WALK) != {"forward", "backward"}
+            or any(not isinstance(v, (list, tuple)) or not v
+                   or any(not isinstance(t, str) or not t for t in v) for v in WALK.values())):
+        raise ValueError(f"dnscreen needs VOLTS in (0,0.8], non-empty STIMULI with L/R/None sides and WALK forward/backward types, not {VOLTS!r}")
     brain = FlyBrain(batch=8, sensory_input=False)
     ct, side = brain.cell_type.astype(str), brain.side.astype(str)
     dn = np.flatnonzero(np.isin(brain.superclass.astype(str), ["descending_neuron", "descending_neuron_tbc"]))
