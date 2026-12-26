@@ -65,6 +65,8 @@ def house_rows() -> tuple[list[dict], list[dict]]:
 
 class SupabaseStore:
     def __init__(self, url: str, key: str):
+        if not isinstance(url,str) or not url.startswith(("http://","https://")) or not isinstance(key,str) or not key:
+            raise ValueError(f"SupabaseStore needs an http(s) url and a non-empty key, not {url!r}")
         self.url, self.key = url.rstrip("/"), key
         self.base = url.rstrip("/") + "/rest/v1"
         self.http = requests.Session()
@@ -91,6 +93,8 @@ class SupabaseStore:
 
     def recent_owners(self, days: float) -> set[str]:
         """Accounts active in the last `days`: signed in (Supabase Auth), liked by hand, or poked."""
+        if isinstance(days,bool) or np.ndim(days) != 0 or not np.isfinite(days) or days < 0:
+            raise ValueError(f"days must be finite and non-negative, not {days!r}")
         since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86_400))
         out = {r["user_id"] for r in self._req("GET", f"likes?select=user_id&created_at=gt.{since}&auto=is.false") or []}
         out |= {r["user_id"] for r in self._req("GET", f"pokes?select=user_id&created_at=gt.{since}") or []}
@@ -151,6 +155,8 @@ class SupabaseStore:
         return self._req("GET", "market_coins?select=*")
 
     def market_history(self, n: int) -> list[dict]:
+        if isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 1:
+            raise ValueError(f"n must be a positive integer, not {n!r}")
         return self._req("GET", f"market_rounds?select=id,prices&order=id.desc&limit={n}")
 
     # fly-made coins (launches.py)
