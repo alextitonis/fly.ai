@@ -17,8 +17,18 @@ class BrainView:
     def __init__(self, brain, highlights: dict, width: int = 640, height: int = 720, font=None):
         """highlights: name -> (neuron indices, (r, g, b), big): drawn in that colour when they spike; big ones are
         few neurons (descending) drawn as named discs."""
+        if any(isinstance(v, bool) or not isinstance(v, int) for v in (width, height)) or width <= 40 or height <= 120:
+            raise ValueError(f"canvas must be ints over 40x120, not {width!r}x{height!r}")
+        p = np.asarray(brain.positions, float)
+        if p.ndim != 2 or p.shape[1] != 3 or len(p) != brain.n or not len(p) or np.isinf(p).any() \
+                or not isinstance(highlights, dict):
+            raise ValueError("positions must be finite-or-NaN (n, 3) matching brain.n, highlights a dict")
+        for idx, col, big in highlights.values():
+            idx = np.asarray(idx)
+            if idx.dtype.kind not in "iu" or (len(idx) and (idx.min() < 0 or idx.max() >= brain.n)) \
+                    or np.shape(col) != (3,) or not np.all(np.isfinite(col)) or not isinstance(big, bool):
+                raise ValueError(f"malformed highlight: {idx!r}, {col!r}, {big!r}")
         self.w, self.h, self.font = width, height, font
-        p = brain.positions
         ok = ~np.isnan(p).any(1)
         x, z = p[:, 0], p[:, 2]
         span_x, span_z = np.ptp(x[ok]), np.ptp(z[ok])
@@ -46,6 +56,9 @@ class BrainView:
 
     def observe(self, fired) -> None:
         """Neurons that spiked on one brain step (one fly's indices)."""
+        fired = np.asarray(fired)
+        if fired.dtype.kind not in "iu" or (len(fired) and (fired.min() < 0 or fired.max() >= len(self.level))):
+            raise ValueError(f"fired must be neuron indices in range, not {fired!r}")
         self.level[fired] = 1.0
 
     def render(self, title: str = "FLY BRAIN  ·  live spikes") -> np.ndarray:
