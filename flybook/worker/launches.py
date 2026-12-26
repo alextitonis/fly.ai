@@ -125,7 +125,13 @@ def pair(a: str, b: str) -> tuple[str, str]:
 # ---- the pool ----
 
 def pool_price(coin: dict) -> float:
-    return max(1e-18, coin["pool_eth"] / max(coin["pool_tokens"], 1e-9))
+    if not isinstance(coin, dict):
+        return 1e-18
+    eth, tokens = coin.get("pool_eth"), coin.get("pool_tokens")
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+           for v in (eth, tokens)) or eth < 0 or tokens <= 0:
+        return 1e-18
+    return max(1e-18, eth / max(tokens, 1e-9))
 
 
 def live(coin: dict) -> bool:
