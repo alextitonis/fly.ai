@@ -116,6 +116,9 @@ def shoots(names: list[str]) -> list[str]:
 
 
 def auc(score: np.ndarray, y: np.ndarray) -> float:
+    score = np.asarray(score, float); y = np.asarray(y)
+    if score.ndim != 1 or y.ndim != 1 or len(score) != len(y) or not len(score) or not np.isfinite(score).all() or not set(np.unique(y)) <= {0,1} or len(np.unique(y)) < 2:
+        raise ValueError(f"auc needs equal-length finite scores and both 0/1 labels, not shapes {score.shape}, {y.shape}")
     p, n = score[y == 1], score[y == 0]
     if not len(p) or not len(n):
         return float("nan")
@@ -243,6 +246,8 @@ def summary(rows: list[dict], cp: float, ca: float) -> dict:
 
 def best_cuts(rows: list[dict], max_false: float = 0.06) -> tuple[float, float]:
     """The lowest cutoffs that keep empty clips called below max_false for each kind on its own (dev only)."""
+    if not isinstance(rows,(list,tuple)) or not rows or isinstance(max_false,bool) or not np.isfinite(max_false) or not 0 <= max_false <= 1 or any(not isinstance(r,dict) or r.get("kind") not in ("person","animal","none") or not np.isfinite(r.get("person",np.nan)) or not np.isfinite(r.get("animal",np.nan)) for r in rows) or not any(r["kind"]=="none" for r in rows):
+        raise ValueError(f"best_cuts needs rows incl. 'none' with finite scores and max_false in [0,1], not max_false {max_false!r}")
     k = np.array([r["kind"] for r in rows])
     cuts = []
     for kind in ("person", "animal"):
