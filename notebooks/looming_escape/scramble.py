@@ -12,6 +12,15 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
     and repeated source/target pairs. Finally, each target's incoming absolute
     weight total is restored to its original value by row-wise rescaling.
     """
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
+        raise ValueError(f"seed must be a non-negative int, not {seed!r}")
+    _ip, _ix, _w = np.asarray(indptr), np.asarray(indices), np.asarray(weights)
+    if (_ip.ndim != 1 or len(_ip) < 2 or not np.issubdtype(_ip.dtype, np.integer) or _ip[0] != 0
+            or np.any(np.diff(_ip) < 0) or _ix.ndim != 1 or not np.issubdtype(_ix.dtype, np.integer)
+            or len(_ix) != _ip[-1] or np.any(_ix < 0) or np.any(_ix >= len(_ip) - 1)
+            or _w.ndim != 1 or len(_w) != len(_ix) or not np.issubdtype(_w.dtype, np.number)
+            or not np.all(np.isfinite(_w)) or np.any(_w == 0)):
+        raise ValueError("malformed CSC: indptr must start at 0 and not decrease, indices in range, weights finite non-zero")
     indptr_out = np.asarray(indptr).copy()
     targets = np.asarray(indices).copy()
     weights_out = np.asarray(weights).copy()
