@@ -55,6 +55,9 @@ STEP_JS = """
 
 class Game:
     def __init__(self, browser, seed: int, easy: bool = False, gap: int = 0):
+        if browser is None or isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2 ** 32 \
+                or not isinstance(easy, bool) or isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:
+            raise ValueError(f"malformed Game input: seed={seed!r}, easy={easy!r}, gap={gap!r}")
         self.ctx = browser.new_context(viewport=VIEW)
         self.ctx.route("**/*", self._route)
         self.page = self.ctx.new_page()
@@ -83,6 +86,8 @@ class Game:
         route.fulfill(status=status, headers=headers, body=body)
 
     def step(self, ms: float) -> dict:
+        if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms != ms or abs(ms) == float("inf") or ms < 0:
+            raise ValueError(f"step ms must be a finite non-negative number, not {ms!r}")
         if ms:
             self.page.clock.run_for(int(round(ms)))
         return self.page.evaluate(STEP_JS, ms)
