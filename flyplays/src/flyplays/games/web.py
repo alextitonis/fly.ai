@@ -152,6 +152,8 @@ class Keys:
     once and then rest. Example: Keys(page, {"left": "ArrowLeft", "right": "ArrowRight", "escape": "Space:tap"})"""
 
     def __init__(self, page, mapping: dict, refractory: float = 0.25):
+        if not isinstance(mapping,dict) or not mapping or isinstance(refractory,bool) or np.ndim(refractory) != 0 or not np.isfinite(refractory) or refractory < 0 or any(not isinstance(a,str) or not a or not isinstance(s,str) or not s.partition(":")[0] or s.partition(":")[2] not in ("","tap","hold") for a,s in mapping.items()):
+            raise ValueError(f"Keys needs a non-empty action->key[:tap|hold] mapping and a finite refractory, not {mapping!r}, {refractory!r}")
         self.page = page
         self.map = {}
         for action, spec in mapping.items():
@@ -161,6 +163,8 @@ class Keys:
         self.down: set[str] = set()
 
     def __call__(self, d: Decision, dt: float) -> None:
+        if isinstance(dt,bool) or np.ndim(dt) != 0 or not np.isfinite(dt) or dt < 0:
+            raise ValueError(f"dt must be finite and non-negative, not {dt!r}")
         for action, (key, how) in self.map.items():
             want = getattr(d, action)
             if how == "tap":
