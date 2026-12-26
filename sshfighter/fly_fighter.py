@@ -58,6 +58,8 @@ class Decoder:
     """
 
     def __init__(self, groups: dict[str, np.ndarray], n: int):
+        if not isinstance(groups,dict) or not groups or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 1 or any(not isinstance(g,str) or not g for g in groups) or any(len(np.asarray(idx)) == 0 or np.any(np.asarray(idx) < 0) or np.any(np.asarray(idx) >= n) for idx in groups.values()):
+            raise ValueError(f"Decoder needs non-empty groups of in-range indices and a positive neuron count, not {list(groups) if isinstance(groups,dict) else groups!r}, {n!r}")
         self.names = list(groups)
         self.col = {g: i for i, g in enumerate(self.names)}
         self.groups = groups
@@ -66,6 +68,8 @@ class Decoder:
         self.mask = np.zeros(n, bool)
 
     def observe(self, flies: list[np.ndarray]) -> None:
+        if not isinstance(flies,(list,tuple)) or not flies or any(len(np.asarray(f)) and (np.any(np.asarray(f) < 0) or np.any(np.asarray(f) >= len(self.mask))) for f in flies):
+            raise ValueError(f"observe needs a non-empty list of in-range fired indices, not {flies!r}")
         counts = np.zeros((len(flies), len(self.names)))
         for f, fired in enumerate(flies):
             self.mask[:] = False
