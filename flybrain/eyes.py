@@ -100,17 +100,21 @@ class FeatureDetectors:
             seen[key] = angle
             return angle, max(0.0, angle - self.previous.get(key, angle))
 
+        # Dead ahead (dx == 0, which integer game coordinates reach whenever the two
+        # x positions match) is on neither side, so both eyes get it, as blob_for(0)
+        # already spans both. Picking "R" there steered every centred opponent right.
+        sides = lambda dx: ("L",) if dx < 0 else ("R",) if dx > 0 else ("L", "R")
         if opp is not None:
             dx, size = opp
-            s = "L" if dx < 0 else "R"
             angle, growth = angle_and_growth("opp", dx, size)
-            drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
-            drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
-            drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
+            for s in sides(dx):
+                drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
+                drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
+                drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
-            s = "L" if dx < 0 else "R"
             _, growth = angle_and_growth(key, dx, size)
-            drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
+            for s in sides(dx):
+                drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
         self.previous = seen
         self.last = {key: float(np.mean(amount)) for key, amount in drive.items()}
         return [(self.cells[key[:-1]][key[-1]], amount) for key, amount in drive.items() if np.any(amount > 0)]

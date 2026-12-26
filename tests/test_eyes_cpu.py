@@ -71,3 +71,14 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_feature_detectors_dead_ahead_drives_both_sides(make_brain):
+    # dx == 0 is a centred opponent (integer game coordinates), not a right-side
+    # one: blob_for(0) already spans both eyes, so the channels must too.
+    fd = FeatureDetectors(make_brain())
+    inject = fd.inject(opp=(0.0, 30.0), threat=1.0)
+    driven = {int(i) for idx, _ in inject for i in idx}
+    assert set(LC4["L"]) <= driven and set(LC4["R"]) <= driven
+    assert fd.last["threatL"] == fd.last["threatR"] > 0
+    assert fd.last["chaseL"] == fd.last["chaseR"] > 0
