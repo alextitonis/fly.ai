@@ -34,6 +34,9 @@ class Voice:
     envelope) remains -- radio static, for a column with nothing to say."""
 
     def __init__(self, pitch: float = 1.0, tone: float = 1.0):
+        if (isinstance(pitch,bool) or not isinstance(pitch,(int,float)) or not 0 < pitch < float("inf")
+                or isinstance(tone,bool) or not isinstance(tone,(int,float)) or not 0 <= tone <= 1):
+            raise ValueError(f"Voice needs a positive finite pitch and tone in [0,1], not {pitch!r}, {tone!r}")
         self.pitch = pitch
         self.tone = tone
         self.phase = 0.0
@@ -70,14 +73,27 @@ def mix_turns(speaker_index: int, envelopes: list[np.ndarray]) -> np.ndarray:
     """For a multi-member show: only the on-mic member's envelope drives sound
     this chunk. The other member's brain keeps running (state still carries),
     it just isn't the one you hear."""
+    if (isinstance(envelopes,(str,bytes)) or not envelopes or isinstance(speaker_index,bool)
+            or not isinstance(speaker_index,int) or not 0 <= speaker_index < len(envelopes)
+            or any(not isinstance(e,np.ndarray) or e.ndim != 1 or e.dtype == bool
+                   or not np.issubdtype(e.dtype,np.number) or not np.all(np.isfinite(e)) for e in envelopes)):
+        raise ValueError(f"mix_turns needs a speaker index into finite 1-D envelopes, not {speaker_index!r}, {envelopes!r}")
     return envelopes[speaker_index]
 
 
 def to_bytes(pcm: np.ndarray) -> bytes:
+    if (not isinstance(pcm,np.ndarray) or pcm.ndim != 1 or pcm.dtype == bool
+            or not np.issubdtype(pcm.dtype,np.number) or not np.all(np.isfinite(pcm))
+            or np.any(pcm != np.round(pcm)) or np.any((pcm < -32768) | (pcm > 32767))):
+        raise ValueError(f"to_bytes needs a 1-D array of int16-range integer PCM, not {pcm!r}")
     return pcm.astype("<i2").tobytes()
 
 
 def silence_bytes(dt: float, steps: int, sample_rate: int) -> bytes:
+    if (isinstance(dt,bool) or not isinstance(dt,(int,float)) or not 0 < dt < float("inf")
+            or isinstance(steps,bool) or not isinstance(steps,int) or steps < 0
+            or isinstance(sample_rate,bool) or not isinstance(sample_rate,int) or sample_rate <= 0):
+        raise ValueError(f"silence_bytes needs positive finite dt, non-negative int steps and positive int sample_rate, not {dt!r}, {steps!r}, {sample_rate!r}")
     n_samples = int(round(steps * dt * sample_rate))
     return np.zeros(n_samples, "<i2").tobytes()
 
