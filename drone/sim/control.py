@@ -36,10 +36,17 @@ class Controller:
     z_max = 2.4                         # m: the target height's cap; the above-forest patrol raises it
 
     def reset(self, height: float) -> None:
+        if isinstance(height,bool) or not isinstance(height,(int,float)) or not 0 < height < float("inf"):
+            raise ValueError(f"reset height must be positive and finite, not {height!r}")
         self.z_target = height
 
     def __call__(self, data, body: int, forward: float, climb: float, yaw_rate: float, dt: float, left: float = 0.0) -> np.ndarray:
         """left: m/s sideways (+ = left), 0 by default, as every flight before 12-10 flew."""
+        if (isinstance(body,bool) or not isinstance(body,int) or body < 0
+                or any(isinstance(v,bool) or not isinstance(v,(int,float)) or v != v or v in (float("inf"),float("-inf"))
+                       for v in (forward,climb,yaw_rate,left)) or isinstance(dt,bool)
+                or not isinstance(dt,(int,float)) or not 0 < dt < float("inf")):
+            raise ValueError(f"Controller needs an int body, finite commands and a positive finite dt, not body={body!r} forward={forward!r} climb={climb!r} yaw_rate={yaw_rate!r} dt={dt!r} left={left!r}")
         forward = float(np.clip(forward, -MAX_SPEED, MAX_SPEED))
         left = float(np.clip(left, -MAX_SPEED, MAX_SPEED))
         climb = float(np.clip(climb, -MAX_CLIMB, MAX_CLIMB))
