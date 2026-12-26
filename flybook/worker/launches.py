@@ -236,7 +236,8 @@ def coin_name(key: str, rng: random.Random, taken_names: set[str]) -> str:
 
 def symbol_for(name: str, taken: set[str]) -> str:
     """A ticker from the coin's own name: first word, then word mixes, then numbered."""
-    words = [re.sub(r"[^A-Za-z0-9]", "", w).upper() for w in name.split()]
+    words = [re.sub(r"[^A-Za-z0-9]", "", w).upper() for w in name.split()] if isinstance(name, str) else []
+    taken = taken if isinstance(taken, (set, list, tuple)) else set()
     words = [w for w in words if w] or ["FLY"]
     first, rest = words[0], "".join(words[1:])
     options = [first[:5], first[:3] + rest[:2], first[:2] + rest[:3], rest[:5], first[:1] + rest[:4]]
