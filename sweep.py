@@ -50,6 +50,10 @@ def run(brain, scene, groups, seed=64):
 
 
 def main():
+    grid_len = 1 + len([0.10, 0.05]) * len([1.5, 4.0, 8.0]) * len([0.62, 2.0])
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and (not sys.argv[1].isdigit()
+            or not 1 <= int(sys.argv[1]) <= grid_len)):
+        raise ValueError(f"usage: sweep.py [1..{grid_len}], not {sys.argv[1:]!r}")
     brain = FlyBrain()
     side = sides(brain)
     groups = {}
