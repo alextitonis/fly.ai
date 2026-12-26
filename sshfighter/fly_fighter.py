@@ -267,6 +267,13 @@ def print_status(state: dict, cmd: dict, fly: Fly) -> None:
 # ---- offline opponent, for testing without the network --------------------------------
 
 def offline(fly: Fly, seconds: float, dash=None) -> None:
+    if not callable(getattr(fly, "react", None)):
+        raise ValueError(f"fly must provide react(state), not {fly!r}")
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) \
+            or not 0 < seconds < float("inf"):
+        raise ValueError(f"seconds must be a positive finite number, not {seconds!r}")
+    if dash is not None and not callable(getattr(dash, "publish", None)):
+        raise ValueError(f"dash must provide publish(state, cmd, fly), not {dash!r}")
     you = {"character": "FLY", "x": 60.0, "y": 0, "facing": 1, "hp": 100}
     opp = {"character": "DUMMY", "x": 180.0, "y": 0, "facing": -1, "hp": 100, "movePhase": "neutral", "hitboxActive": False}
     shots: list[dict] = []
@@ -327,7 +334,19 @@ def replay(fly: Fly, path: str, dash=None, speed: float = 1.0) -> None:
     from scratch, so the spikes are a fresh run of the same wiring on the same input, not a
     recording of the original ones.
     """
+    if not callable(getattr(fly, "react", None)):
+        raise ValueError(f"fly must provide react(state), not {fly!r}")
+    if isinstance(speed, bool) or not isinstance(speed, (int, float)) \
+            or not 0 <= speed < float("inf"):
+        raise ValueError(f"speed must be a finite non-negative number, not {speed!r}")
+    if dash is not None and not (callable(getattr(dash, "publish", None))
+                                 and callable(getattr(dash, "set_match", None))):
+        raise ValueError(f"dash must provide publish/set_match, not {dash!r}")
+    if not isinstance(path, (str, Path)) or not str(path):
+        raise ValueError(f"path must be a non-empty path, not {path!r}")
     src = Path(path)
+    if not src.exists():
+        raise ValueError(f"replay path does not exist: {path!r}")
     if src.is_dir():
         found = sorted(src.glob("*.states.jsonl.gz"))
         if not found:
