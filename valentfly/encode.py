@@ -29,13 +29,47 @@ MIN_POPULATION = 10  # skip vanishingly small / noisy types
 
 def _sized_types(brain, keep) -> list[tuple[str, int]]:
     """[(cell_type, neuron_count)] for every distinct, non-empty type `keep` accepts."""
-    ct = brain.cell_type.astype(str)
+    if not callable(keep):
+        raise ValueError(f"keep must be callable, not {keep!r}")
+    raw = getattr(brain, "cell_type", None)
+    if raw is None:
+        raise ValueError(f"brain must provide cell_type, not {brain!r}")
+    ct = np.asarray(raw)
+    if ct.ndim != 1 or ct.dtype.kind not in "USO" \
+            or any(not isinstance(v, str) for v in ct.tolist()):
+        raise ValueError(f"cell_type must be a 1-D array of strings, not {raw!r}")
+    ct = ct.astype(str)
     uniq, counts = np.unique(ct, return_counts=True)
-    return [(u, int(c)) for u, c in zip(uniq, counts)
-            if u and c >= MIN_POPULATION and keep(u)]
+    out = []
+    for u, c in zip(uniq, counts):
+        if not u or c < MIN_POPULATION:
+            continue
+        verdict = keep(u)
+        if not isinstance(verdict, (bool, np.bool_)):
+            raise ValueError(f"keep({u!r}) must return a boolean, not {verdict!r}")
+        if verdict:
+            out.append((u, int(c)))
+    return out
 
 
 def _closest_to_median(sized: list[tuple[str, int]], n_seats: int) -> list[str]:
+    if isinstance(n_seats, bool) or not isinstance(n_seats, (int, np.integer)) or n_seats <= 0:
+        raise ValueError(f"n_seats must be a positive integer, not {n_seats!r}")
+    if not isinstance(sized, (list, tuple)) or not sized:
+        raise ValueError(f"sized must be a non-empty list of (type, count), not {sized!r}")
+    names = []
+    for entry in sized:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            raise ValueError(f"sized entries must be (type, count), not {entry!r}")
+        name, count = entry
+        if not isinstance(name, str) or not name or isinstance(count, bool) \
+                or not isinstance(count, (int, np.integer)) or count <= 0:
+            raise ValueError(f"sized entries need a name and positive count, not {entry!r}")
+        names.append(name)
+    if len(set(names)) != len(names):
+        raise ValueError(f"sized type names must be unique, not {names!r}")
+    if n_seats > len(sized):
+        raise ValueError(f"n_seats {n_seats} exceeds the {len(sized)} sized types")
     sizes = np.array([c for _, c in sized])
     median = np.median(sizes)
     ranked = sorted(sized, key=lambda t: (abs(t[1] - median), t[0]))
