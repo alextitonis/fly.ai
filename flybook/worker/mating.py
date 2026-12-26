@@ -105,7 +105,7 @@ def child_name(a: str, b: str, taken: set[str], rng: random.Random) -> str:
 def child_color(a: str, b: str, rng: random.Random) -> str:
     """The parents' colours averaged, with a little drift."""
     def rgb(c: str) -> list[int]:
-        c = c if re.fullmatch(r"#[0-9a-fA-F]{6}", c or "") else "#e0342c"
+        c = c if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else "#e0342c"
         return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
     mixed = [min(255, max(0, (x + y) // 2 + rng.randint(-24, 24))) for x, y in zip(rgb(a), rgb(b))]
     return "#" + "".join(f"{v:02x}" for v in mixed)
