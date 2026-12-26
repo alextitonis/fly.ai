@@ -57,8 +57,21 @@ def encoder_arrays(settings: list[dict]) -> dict[str, np.ndarray]:
 
 
 def load(path: Path) -> list[dict]:
+    if not isinstance(path, (str, Path)) or not str(path) or not Path(path).is_file():
+        raise ValueError(f"load needs an existing recording file, not {path!r}")
+    frames = []
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                frame = json.loads(line)
+            except ValueError as e:
+                raise ValueError(f"recording line is not JSON: {line[:80]!r}") from e
+            if not isinstance(frame, dict):
+                raise ValueError(f"recording frame must be a JSON object, not {frame!r}")
+            frames.append(frame)
+    return frames
 
 
 # ---- which moments to learn from ----------------------------------------------------------
@@ -69,6 +82,17 @@ def fighting(st: dict) -> bool:
 
 def press_moments(frames: list[dict], action: str = "punch"):
     """Presses the game acted on -> [(t, distance, connected)] (same rule as reservoir.press_samples)."""
+    if action not in ("punch", "kick"):
+        raise ValueError(f"action must be 'punch' or 'kick', not {action!r}")
+    if not isinstance(frames, (list, tuple)):
+        raise ValueError(f"frames must be a list, not {frames!r}")
+    for fr in frames:
+        if not isinstance(fr, dict) or not isinstance(fr.get("cmd"), dict) \
+                or not isinstance(fr.get("state"), dict):
+            raise ValueError(f"each frame needs dict cmd/state, not {fr!r}")
+        for key in ("punch", "kick"):
+            if fr["cmd"].get(key) is not None and not isinstance(fr["cmd"][key], bool):
+                raise ValueError(f"cmd {key} must be a boolean, not {fr['cmd'][key]!r}")
     out = []
     pressed = [bool(fr["cmd"].get("punch") or fr["cmd"].get("kick")) for fr in frames]
     for t, fr in enumerate(frames):
@@ -81,6 +105,10 @@ def press_moments(frames: list[dict], action: str = "punch"):
         if not any((w["state"].get("you") or {}).get("attack", "none") != "none" for w in window):
             continue                                   # the game ignored this press
         hit = any((w["state"].get("you") or {}).get("attackConnected") for w in window)
+        _dx = [you.get("x"), (st.get("opp") or {}).get("x")]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float))
+               or not -float("inf") < v < float("inf") for v in _dx):
+            raise ValueError(f"press moment needs finite fighter x, not {_dx!r}")
         out.append((t, abs(st["opp"]["x"] - you["x"]), float(hit)))
     return out
 
