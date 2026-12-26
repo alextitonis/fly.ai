@@ -63,6 +63,16 @@ class Thing:
     kind: str = "creature"
     key: object = None
 
+    def __post_init__(self):
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                   for v in (self.bearing, self.size)) or self.size < 0 \
+                or self.kind not in ("target", "creature", "shot"):
+            raise ValueError(f"malformed Thing: bearing={self.bearing!r} size={self.size!r} kind={self.kind!r}")
+        try:
+            hash(self.key)
+        except TypeError:
+            raise ValueError(f"Thing key must be hashable, not {self.key!r}") from None
+
 
 @dataclass
 class Decision:
@@ -72,6 +82,14 @@ class Decision:
     escape: bool = False
     steer_hz: tuple = (0.0, 0.0)    # smoothed steering rates, left and right
     escape_hz: tuple = (0.0, 0.0)   # smoothed escape rates, left and right
+
+    def __post_init__(self):
+        rates = (self.steer_hz, self.escape_hz)
+        if not all(isinstance(v, bool) for v in (self.left, self.right, self.escape)) or any(
+                not isinstance(r, (tuple, list)) or len(r) != 2 or any(
+                    not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v < 0
+                    for v in r) for r in rates):
+            raise ValueError(f"malformed Decision: {self!r}")
 
     @property
     def turn_hz(self) -> float:
@@ -135,6 +153,10 @@ class Fly:
         unknown = set(settings) - set(DEFAULT)
         if unknown:
             raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
+        for k, v in settings.items():
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v < 0 \
+                    or (k in ("spread", "rate_tau", "threat") and v == 0):
+                raise ValueError(f"setting {k} must be finite and in range, not {v!r}")
         self.p.update(settings)
 
     def inputs(self, things) -> list:
