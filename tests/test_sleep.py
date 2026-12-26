@@ -44,6 +44,30 @@ def test_heads_grow_and_old_heads_stay():
     assert L.size(m2) == 2 and m2[0] is m[0]
 
 
+def test_multi_output_r2_uses_a_separate_baseline_per_target():
+    y = np.array([[0., 40.], [2., 44.]])
+    baseline = np.broadcast_to(y.mean(axis=0), y.shape)
+    assert r2(y, baseline) == pytest.approx(0.0)
+    # Predict the first target perfectly, the second at its mean.
+    pred = np.column_stack([y[:, 0], baseline[:, 1]])
+    assert r2(y, pred) == pytest.approx(1 / 5)
+    assert r2(y - [0, 40], pred - [0, 40]) == pytest.approx(1 / 5)
+
+
+def test_multi_output_r2_gate_catches_reversed_responses():
+    X = np.array([[-1.], [1.]])
+    y = np.array([[0., 40.], [2., 42.]])
+    learner = RidgeHeads()
+    s = Sleeper(learner, model=learner.fit(X, y), metric=r2, hold_out=1.0)
+    s.memory.add(X, y, "summer")
+    # Winter reverses both slopes while keeping the two baseline rates.
+    s.wake(np.tile(X, (4, 1)), np.tile(y[::-1], (4, 1)), "winter")
+    gate = s.sleep()["chains"]["all"]
+    assert gate["old"]["summer"]["candidate"] < 0
+    assert not gate["accepted"]
+    assert any("forgets summer" in reason for reason in gate["why"])
+
+
 def test_gate_refuses_a_model_that_forgets():
     day = _world()
     s = Sleeper(RidgeHeads(1e-2), old_tol=0.0)

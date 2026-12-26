@@ -50,8 +50,11 @@ def neg_mse(y: np.ndarray, p: np.ndarray) -> float:
 
 
 def r2(y: np.ndarray, p: np.ndarray) -> float:
+    """Variance-weighted R² across outputs, relative to each output's own mean."""
     y, p = np.asarray(y, float), np.asarray(p, float)
-    v = float(np.var(y))
+    # Pool target variances like the squared errors below. Differences in
+    # baseline between outputs are not variation the model needs to explain.
+    v = float(np.mean(np.var(y, axis=0)))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 
 
