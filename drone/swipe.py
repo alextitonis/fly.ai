@@ -43,11 +43,16 @@ W, H, BW = 1280, 720, 640
 
 def script(n: int, seed: int) -> list[str]:
     """n left and n right swipes in random order, with a still hand before each."""
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 0 \
+            or isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
+        raise ValueError(f"n and seed must be non-negative ints, not {n!r}, {seed!r}")
     order = np.random.default_rng(seed).permutation(["swipe left"] * n + ["swipe right"] * n)
     return [x for s in order for x in ("still", str(s))]
 
 
 def recorded(path: str) -> list[np.ndarray]:
+    if not isinstance(path, (str, Path)) or not str(path).strip():
+        raise ValueError(f"path must be a non-empty video path, not {path!r}")
     cap = cv2.VideoCapture(path)
     step = max(1, round((cap.get(cv2.CAP_PROP_FPS) or 25) / g.FPS))
     frames, i = [], 0
