@@ -27,7 +27,8 @@ def acts(post: dict) -> set[str]:
 def by_fly(posts: list[dict]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for p in posts:
-        out.setdefault(p["fly_id"], []).append(p)
+        if isinstance(p, dict) and p.get("fly_id"):
+            out.setdefault(p["fly_id"], []).append(p)
     return out
 
 
