@@ -70,6 +70,8 @@ def assign_columns() -> list[Member]:
 
 
 def by_id(show_id: str) -> Show:
+    if not isinstance(show_id,str) or not show_id:
+        raise ValueError(f"show_id must be a non-empty str, not {show_id!r}")
     for show in SHOWS:
         if show.id == show_id:
             return show
@@ -77,6 +79,8 @@ def by_id(show_id: str) -> Show:
 
 
 def show_for_column(column: int) -> Show:
+    if isinstance(column,bool) or not isinstance(column,int) or column < 0:
+        raise ValueError(f"column must be a non-negative int, not {column!r}")
     for show in SHOWS:
         if any(m.column == column for m in show.cast):
             return show
