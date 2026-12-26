@@ -12,8 +12,15 @@ import hashlib
 import os
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from pathlib import Path
+
+
+def _check_path(data) -> Path:
+    if not isinstance(data, (str, Path)) or not str(data).strip():
+        raise ValueError(f"data must be a non-empty path, not {data!r}")
+    return Path(data)
 
 # A blank FLY_DATA (an empty CI/Docker env entry) is unset, not the current
 # directory: Path("") is ".", which would download the brain into the cwd.
@@ -31,7 +38,7 @@ FILES = {
 
 def has_data(data: Path | str = DATA) -> bool:
     """True if both brain files are in `data`."""
-    return all((Path(data) / name).exists() for name in FILES)
+    return all((_check_path(data) / name).exists() for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -46,7 +53,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     """Fetch the prebuilt brain files into `data`, checking their sha256.
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
-    data = Path(data)
+    data = _check_path(data)
+    parsed = urllib.parse.urlparse(url) if isinstance(url, str) else None
+    if parsed is None or parsed.scheme not in ("http", "https") or not parsed.netloc or not isinstance(force, bool):
+        raise ValueError(f"url must be an http(s) url and force a bool, not {url!r}, {force!r}")
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
@@ -85,7 +95,7 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
 
 def ensure_data(data: Path | str | None = None) -> Path:
     """The data folder, downloading the prebuilt brain first if it isn't there yet."""
-    data = DATA if data is None else Path(data)
+    data = DATA if data is None else _check_path(data)
     if has_data(data):
         return data
     print(f"flybrain: no brain files in {data}; downloading the prebuilt brain (~260 MB, once)", file=sys.stderr)
