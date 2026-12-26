@@ -52,12 +52,17 @@ def set_off(fly_id: str, posts: list[dict], coins_of: dict[str, list[str]]) -> d
     threat: dict[str, float] = {}
     why: dict[str, list] = {}
     for p in posts:
-        cause = p.get("cause") or {}
+        if not isinstance(p, dict):
+            continue
+        cause = p.get("cause") if isinstance(p.get("cause"), dict) else {}
         src = cause.get("from_fly_id")
         if p.get("fly_id") != fly_id or not src or src == fly_id:
             continue
         scared = cause.get("channel") == "loom" or "jumped" in acts(p)
-        for sym in coins_of.get(src, []):
+        coins = coins_of.get(src)
+        for sym in coins if isinstance(coins, (list, tuple)) else []:
+            if not isinstance(sym, str):
+                continue
             bag = threat if scared else target
             bag[sym] = min(POST_CAP, bag.get(sym, 0.0) + POST_TRUST)
             why.setdefault(sym, []).append({"from": src, "kind": "post", "label": "startled it" if scared else "caught its eye"})
