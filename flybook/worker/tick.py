@@ -534,9 +534,14 @@ def start_position(fly: dict) -> list[float]:
 def patch_batches(flies: list[dict], size: int) -> list[list[dict]]:
     """Brain batches that keep each patch's flies together (flies only affect flies in their batch).
     A patch with more flies than a batch is split, and its parts don't affect each other."""
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+        raise ValueError("batch size must be a positive int")
+    if not isinstance(flies, (list, tuple)):
+        raise ValueError("flies must be a list")
     by_patch: dict[str, list[dict]] = {}
     for f in flies:
-        by_patch.setdefault(f["patch_id"], []).append(f)
+        if isinstance(f, dict) and f.get("patch_id") is not None:
+            by_patch.setdefault(f["patch_id"], []).append(f)
     batches, current = [], []
     for members in by_patch.values():
         for k in range(0, len(members), size):
