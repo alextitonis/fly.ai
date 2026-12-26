@@ -224,7 +224,8 @@ def wants_launch(mind: dict, portfolio: dict, rng: random.Random) -> bool:
 
 def coin_name(key: str, rng: random.Random, taken_names: set[str]) -> str:
     """A meme name from the persona's words ("Lambo Larva"), never the fly's name; unique among live names if it can be."""
-    theme = THEMES[key]
+    theme = THEMES.get(key) if isinstance(key, str) else None
+    theme = theme or THEMES["normie"]
     pairs = [(a, b) for a in theme["nouns"] for b in theme["things"] if a != b]
     rng.shuffle(pairs)
     for a, b in pairs:
