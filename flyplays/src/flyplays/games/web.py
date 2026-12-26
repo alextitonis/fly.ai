@@ -113,6 +113,8 @@ class WebGame(Game):
         route.fulfill(status=status, headers=headers, body=body)
 
     def advance(self, seconds: float) -> None:
+        if isinstance(seconds,bool) or not isinstance(seconds,(int,float,np.integer,np.floating)) or not np.isfinite(seconds) or seconds < 0:
+            raise ValueError(f"seconds must be finite and non-negative, not {seconds!r}")
         total = getattr(self, "_ms_carry", 0.0) + seconds * 1000   # carry the fraction: the page moves exactly dt (#565)
         ms = int(round(total))
         self._ms_carry = total - ms
@@ -124,6 +126,8 @@ class WebGame(Game):
         return {}
 
     def tick(self, seconds: float) -> State:
+        if isinstance(seconds,bool) or not isinstance(seconds,(int,float,np.integer,np.floating)) or not np.isfinite(seconds) or seconds < 0:
+            raise ValueError(f"seconds must be finite and non-negative, not {seconds!r}")
         self.advance(seconds)
         self.state = self.read()
         return State(bool(self.state.get("alive", True)), float(self.state.get("score", 0)))
