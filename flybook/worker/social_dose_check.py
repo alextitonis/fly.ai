@@ -42,6 +42,16 @@ def amount(sense: str, strength: float) -> float:
 
 
 def rates(eps, reader, settings, sense, amt, seed, episodes) -> dict:
+    if sense not in ("target", "threat", "wind"):
+        raise ValueError(f"sense must be target, threat or wind, not {sense!r}")
+    if isinstance(amt, bool) or not isinstance(amt, (int, float)) or not 0.0 <= amt < float("inf"):
+        raise ValueError(f"amt must be finite and non-negative, not {amt!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"seed must be a non-negative integer, not {seed!r}")
+    if isinstance(episodes, bool) or not isinstance(episodes, int) or episodes <= 0:
+        raise ValueError(f"episodes must be a positive integer, not {episodes!r}")
+    if not isinstance(settings, (list, tuple)) or not settings or not all(isinstance(s, dict) for s in settings):
+        raise ValueError(f"settings must be a non-empty list of dicts, not {settings!r}")
     hits = {"turned": 0, "jumped": 0, "groomed": 0, "n": 0}
     for e in range(episodes):
         drives = [{c: {"amount": amt if c == sense else 0.0} for c in ("target", "threat", "wind")} for _ in settings]
@@ -66,6 +76,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=3150)
     p.add_argument("--out", default="social_dose_check.json")
     args = p.parse_args()
+    if args.flies <= 0 or args.episodes <= 0 or args.seed < 0:
+        p.error("--flies and --episodes must be positive and --seed non-negative")
 
     source = json.load(open(args.flies_json))[: args.flies]
     settings = [clean({k: f.get(k) or {} for k in ("senses", "temperament", "dials")}) for f in source]
