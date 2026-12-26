@@ -15,8 +15,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 
+def _finite(*vals: float) -> bool:
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf") for v in vals)
+
+
 def wrap(a: float) -> float:
     """An angle in radians, into -pi..pi."""
+    if not _finite(a):
+        raise ValueError(f"angle must be finite, not {a!r}")
     return float((a + np.pi) % (2 * np.pi) - np.pi)
 
 
@@ -26,6 +32,10 @@ class Command:
     climb: float = 0.0       # m/s up
     yaw_rate: float = 0.0    # rad/s, + = left (counter-clockwise)
     left: float = 0.0        # m/s sideways, + = left (12-10: a quad can slide onto the pad; 0 everywhere else)
+
+    def __post_init__(self):
+        if not _finite(self.forward, self.climb, self.yaw_rate, self.left):
+            raise ValueError("command rates must be finite")
 
     def as_dict(self) -> dict:
         return {"forward": self.forward, "climb": self.climb, "yaw_rate": self.yaw_rate, "left": self.left}
@@ -39,6 +49,10 @@ class Pose:
     heading: float
     t: float
     sigma: float = 0.0       # m, 1-sigma horizontal uncertainty of the estimate
+
+    def __post_init__(self):
+        if not _finite(self.x, self.y, self.z, self.heading, self.t, self.sigma) or self.sigma < 0:
+            raise ValueError("pose must be finite with sigma >= 0")
 
     @property
     def xy(self) -> np.ndarray:
@@ -54,6 +68,11 @@ class GpsFix:
     t: float
 
 
+    def __post_init__(self):
+        if not _finite(self.x, self.y, self.z, self.accuracy, self.t) or self.accuracy < 0:
+            raise ValueError("GPS fix must be finite with accuracy >= 0")
+
+
 @dataclass
 class Motion:
     """What the drone's own sensors say about its motion: optical flow + IMU on real hardware."""
@@ -65,6 +84,12 @@ class Motion:
     t: float
 
 
+    def __post_init__(self):
+        if not _finite(self.v_forward, self.v_left, self.yaw_rate, self.z, self.t) \
+                or (self.heading is not None and not _finite(self.heading)):
+            raise ValueError("motion must be finite")
+
+
 @dataclass
 class Detection:
     kind: str                # "fire", "smoke", "person", "animal", ...
@@ -74,6 +99,10 @@ class Detection:
     t: float
     source: str              # which detector made it
     extra: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if not _finite(self.x, self.y, self.confidence, self.t) or not 0 <= self.confidence <= 1:
+            raise ValueError("detection must be finite with confidence in 0..1")
 
 
 # ---------------------------------------------------------------- hardware interfaces
