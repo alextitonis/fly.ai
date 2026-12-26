@@ -278,9 +278,11 @@ class Readout:
             for k, lam in grid:
                 w, b = fit_fn(project(bases[k], Xtr), ytr, lam)
                 pred = project(bases[k], Xte) @ w.T + b if w.ndim > 1 else project(bases[k], Xte) @ w + b
-                oof[(k, lam)][test] = expit(pred) if kind == "logistic" else pred
+                # Rank logits for both fold and pooled AUC. The sigmoid can
+                # round distinct scores to the same probability (0 or 1).
+                oof[(k, lam)][test] = pred
                 if not pool:
-                    score = auc(yte, expit(pred)) if kind == "logistic" else -np.mean((pred - yte) ** 2)
+                    score = auc(yte, pred) if kind == "logistic" else -np.mean((pred - yte) ** 2)
                     if not np.isnan(score):
                         scores[(k, lam)].append(score)
         avg = {}
