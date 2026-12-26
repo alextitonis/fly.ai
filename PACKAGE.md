@@ -148,7 +148,8 @@ flag changes nothing there and is accepted so the same code runs on either devic
 `python scripts/bench_reservoir.py` runs two tasks — the 8×8 digit classification with the
 encoding of `notebooks/reservoir.ipynb`, and blob-position classification through `flybrain.eyes`
 — on the connectome and on three controls built from it: the same weights shuffled between
-neuron pairs, a degree-preserving rewiring, and an Erdős–Rényi graph. All three controls have
+neuron pairs, a degree-preserving rewiring, and an Erdős–Rényi graph. The weight-shuffle and
+Erdős–Rényi controls keep each neuron's sign, so none is both excitatory and inhibitory. All three controls have
 exactly the connectome's 25,088,107 connections and no duplicate pairs. The loaded connectome
 has 65 self-loops; weight-shuffle keeps those pairs, so it has the same 65. Rewiring rejects a
 self-loop when it redraws a collision (every neuron's in-degree is unchanged), and Erdős–Rényi
@@ -163,40 +164,40 @@ step the blob is on), step 10 (two steps after it turns off), and step 11 (last 
 12-step slot). Seeds 5, 6 and 7, not the reported seeds, pick the one with the largest range
 of the four networks' mean accuracies, so the reported step is where those networks disagreed
 most on the selection seeds. An exact tie takes the earlier step. This run's separations were
-0.1926, 0.4370 and 0.1185, so step 10 was frozen, and seeds 0–4 were scored only there. Each
+0.1037, 0.0963 and 0.0963, so step 7 was frozen, and seeds 0–4 were scored only there. Each
 of those readouts is also scored with its training labels permuted.
-
-**The results below are out of date and have not been rerun yet.** The weight-shuffle and Erdős–Rényi
-controls shuffled signed weights, which gave almost every neuron both excitatory and inhibitory outputs (the
-connectome has no such neuron); since #1446 they keep each neuron's sign. And every network's readout was
-tuned on folds that held out whole classes; since #1482 the folds mix classes. All four columns may change.
 
 | task | connectome | weight-shuffle | rewired | Erdős–Rényi | winner |
 |---|---|---|---|---|---|
-| digits (600) | 0.497 ± 0.038 | 0.348 ± 0.034 | 0.329 ± 0.023 | 0.548 ± 0.025 | none robust (ER ahead 4/5, p ≈ 0.13) |
-| eye position (L/C/R) | 0.347 ± 0.115 (at chance; beats shuffled-label baseline on 1/5 seeds) | 0.453 ± 0.054 | 0.347 ± 0.051 | 0.578 ± 0.057 | Erdős–Rényi |
+| digits (600) | 0.527 ± 0.022 | 0.422 ± 0.051 | 0.359 ± 0.020 | 0.434 ± 0.031 | connectome (5/5 seeds against each control) |
+| eye position (L/C/R) | 0.382 ± 0.088 | 0.307 ± 0.073 | 0.396 ± 0.110 | 0.356 ± 0.079 | none (all near chance, 0.333) |
 
-Mean ± sample sd over seeds 0–4. On digits the connectome beats weight-shuffle on 5/5 seeds
-(+0.111, +0.137, +0.183, +0.209, +0.105; paired t=7.31, two-sided p=0.002) and beats rewired
-on 5/5 (+0.118, +0.170, +0.176, +0.190, +0.183; paired t=13.03, two-sided p=0.000 at three
-decimals). Erdős–Rényi is the only control ahead of the connectome, on 4/5 seeds, by +0.137,
-+0.033, -0.013, +0.013, +0.085 (paired t=1.90, two-sided p=0.131). That margin is not robust,
-so the winner cell reads none robust (ER ahead 4/5, p ≈ 0.13). The cell's p ≈ 0.13 is that
-printed p=0.131. Weight-shuffle keeps the pairs and scrambles the weights, and it falls from
-0.497 to 0.348, so on digits the weight arrangement on the real pairs matters.
+Mean ± sample sd over seeds 0–4. On digits the connectome beats every control on 5/5 seeds:
+weight-shuffle by +0.157, +0.039, +0.137, +0.059, +0.131 (paired t=4.49, two-sided p=0.011),
+rewired by +0.163, +0.196, +0.144, +0.150, +0.183 (paired t=17.03, two-sided p<0.001) and
+Erdős–Rényi by +0.085, +0.072, +0.059, +0.118, +0.131 (paired t=6.82, two-sided p=0.002).
+Weight-shuffle keeps the pairs and scrambles the weights, and it scores 0.422 against 0.527, so
+on digits the weight arrangement on the real pairs matters. This is one small task and five
+seeds: it says the real wiring beats these three controls here, not that it is a better
+reservoir in general.
 
-On eye position there are 45 test samples. Analytic 3-class chance is 0.333, se 0.070. The
-connectome and the rewired network both score 0.347, inside that band. The shuffled-label
-baseline scored connectome 0.373 ± 0.067, weight-shuffle 0.302 ± 0.095, rewired 0.289 ± 0.016
-and Erdős–Rényi 0.373 ± 0.102. The connectome scores at chance on eye position. It beats its
-shuffled-label baseline on only 1/5 seeds (seed 2: 0.533 vs 0.333; the other four are lower:
-0.244 vs 0.289, 0.289 vs 0.378, 0.378 vs 0.467, 0.289 vs 0.400). Erdős–Rényi beats the
-connectome on 5/5 seeds (+0.333, +0.244, +0.111, +0.244, +0.222; paired t=6.50, two-sided
-p=0.003).
+On eye position there are 45 test samples. Analytic 3-class chance is 0.333, se 0.070, and all
+four networks score within one se of it. The shuffled-label baseline scored connectome
+0.342 ± 0.064, weight-shuffle 0.302 ± 0.075, rewired 0.369 ± 0.060 and Erdős–Rényi
+0.329 ± 0.029. The connectome beats its own baseline on 2/5 seeds, ties on 2 and is lower on 1.
+No control differs reliably from the connectome (weight-shuffle p=0.324, rewired p=0.837,
+Erdős–Rényi p=0.284), so this task does not separate the networks. The script prints the highest
+mean, rewired, as its winner.
 
-Measured with flybrain 0.1.1, Python 3.12.4, scikit-learn 1.9.1, numpy 2.5.5, scipy 1.18.1 and
-numba 0.68.1 on a 12-thread Apple-Silicon CPU. One run of this revision took 33 min 47 s
-(real 2026.62 s).
+Earlier versions of this table had Erdős–Rényi ahead on both tasks. Two things have been fixed
+since: weight-shuffle and Erdős–Rényi used to shuffle signed weights, which gave almost every
+neuron both excitatory and inhibitory outputs (#1446), and the readouts were tuned on folds that
+held out whole classes (#1482). This run was also on a different computer, so the change cannot
+be split between them.
+
+Measured with flybrain 0.2.0 plus the fixes above (commit `812292a9`), Python 3.13.14,
+scikit-learn 1.9.0, numpy 2.2.6, scipy 1.18.0 and numba 0.66.0 on an AMD Ryzen AI 9 HX 370, using
+12 of its 24 threads at low priority. The run took 1 h 13 min.
 
 ## Built with flybrain
 
