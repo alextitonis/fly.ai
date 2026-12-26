@@ -204,6 +204,13 @@ def persona(fly: dict, mind: dict) -> str:
 def grow_urge(fly: dict, mind: dict, did: set[str], dopamine: float) -> None:
     """Once a round: the itch to launch grows with personality and what its brain just did."""
     st = launch_state(mind)
+    try:
+        dopamine = float(dopamine)
+    except (TypeError, ValueError):
+        dopamine = 0.0
+    if isinstance(dopamine, bool) or not math.isfinite(dopamine):
+        dopamine = 0.0
+    did = did if isinstance(did, (set, list, tuple)) else set()
     st["rounds"] += 1
     risk = clip((float(mind["traits"].get("risk", 0.25)) - 0.10) / 0.30, 0, 1)
     excitability = clip((float((fly.get("temperament") or {}).get("excitability", 1.0) or 1.0) - 0.9) / 0.3, 0, 1)
