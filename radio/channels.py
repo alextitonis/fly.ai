@@ -63,7 +63,21 @@ SHOWS = [
 def assign_columns() -> list[Member]:
     """Flattens every show's cast into the batch columns a FlyBrain(batch=N)
     needs. Returns the members in column order; also stamps `.column` on each."""
+    if not isinstance(SHOWS, (list, tuple)) or not SHOWS:
+        raise ValueError(f"SHOWS must be a non-empty lineup, not {SHOWS!r}")
+    ids = []
+    for show in SHOWS:
+        if not isinstance(show, Show) or not isinstance(show.id, str) or not show.id:
+            raise ValueError(f"each show needs a non-empty string id, not {show!r}")
+        if not isinstance(show.cast, (list, tuple)) or not show.cast \
+                or any(not isinstance(member, Member) for member in show.cast):
+            raise ValueError(f"show {show.id!r} needs a non-empty Member cast, not {show.cast!r}")
+        ids.append(show.id)
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"show ids must be unique, not {ids!r}")
     cast = [m for show in SHOWS for m in show.cast]
+    if len({id(member) for member in cast}) != len(cast):
+        raise ValueError("the same Member cannot hold two batch columns")
     for i, m in enumerate(cast):
         m.column = i
     return cast
