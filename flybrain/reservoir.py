@@ -191,6 +191,9 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
 
     """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
 
+    y, s = np.asarray(y), np.asarray(s, float)
+    if y.ndim != 1 or y.shape != s.shape or not np.all(np.isfinite(s)) or not np.all(np.isin(y, [0, 1])):
+        raise ValueError("auc needs finite scores aligned with 0/1 labels")
     pos, neg = y == 1, y == 0
 
     if pos.sum() == 0 or neg.sum() == 0:
@@ -205,6 +208,10 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     """Cross-validation splits over n samples, as (train_idx, test_idx) pairs.
     With `groups` (one label per sample, e.g. a match or recording id), this is
     leave-one-group-out. Without it, plain k-fold."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1 or isinstance(k, bool) or not isinstance(k, int) or k < 2:
+        raise ValueError(f"n must be a positive int and k an int >= 2, not {n!r}/{k!r}")
+    if groups is not None and len(np.asarray(groups)) != n:
+        raise ValueError(f"groups must have one label per sample ({n}), got {len(np.asarray(groups))}")
     if groups is not None:
         groups = np.asarray(groups)
         for g in np.unique(groups):
