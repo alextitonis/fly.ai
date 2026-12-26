@@ -115,6 +115,11 @@ THEMES = {
 
 
 def clip(x: float, lo: float, hi: float) -> float:
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+           for v in (lo, hi)) or lo > hi:
+        raise ValueError("clip bounds must be finite numbers with lo <= hi")
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        return lo
     return max(lo, min(hi, x))
 
 
