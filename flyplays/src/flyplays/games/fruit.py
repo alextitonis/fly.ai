@@ -32,6 +32,8 @@ class FruitFall(Game):
     SWAT_EVERY = 6.0    # seconds between swatters (on average)
 
     def start(self, seed: int) -> None:
+        if isinstance(seed,bool) or not isinstance(seed,int) or seed < 0:
+            raise ValueError(f"seed must be a non-negative int, not {seed!r}")
         self.rng = np.random.default_rng(seed)
         self.x, self.y = W / 2, H - 70
         self.fruit: list[list[float]] = []      # [x, y, key]
@@ -86,6 +88,8 @@ class FruitFall(Game):
         return things
 
     def act(self, d: Decision) -> None:
+        if not all(isinstance(getattr(d,a,None),bool) for a in ("left","right","escape")) or getattr(d,"escape_side",None) not in ("L","R"):
+            raise ValueError(f"act needs a Decision with bool left/right/escape and escape_side L/R, not {d!r}")
         self.move = -self.SPEED if d.left else self.SPEED if d.right else 0.0
         if self.hop(d.escape, self.dt):                       # a real fly jumps away from the side that scared it
             self.x = float(np.clip(self.x + (90 if d.escape_side == "L" else -90), 30, W - 30))
