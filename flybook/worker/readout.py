@@ -115,6 +115,14 @@ def evaluate(translator, words, postable, thresholds, reader, X, wing, truth, hi
 
 
 def verdict(m: dict) -> dict:
+    _keys = ("cva_ratio","precision","postable","hallucination_rate","direct_right","buzz_rest","buzz_threat")
+    if not isinstance(m,dict) or any(k not in m for k in _keys) or not isinstance(m["precision"],dict) or not m["precision"] or not isinstance(m["postable"],(list,tuple,set)):
+        raise ValueError(f"verdict needs metrics {_keys} with non-empty precision, not {sorted(m) if isinstance(m,dict) else m!r}")
+    for _k in ("cva_ratio","hallucination_rate","direct_right","buzz_rest","buzz_threat"):
+        if isinstance(m[_k],bool) or not np.isfinite(m[_k]) or m[_k] < 0 or (_k != "cva_ratio" and m[_k] > 1):
+            raise ValueError(f"verdict metric {_k} must be finite and in range, not {m[_k]!r}")
+    if any(isinstance(p,bool) or not np.isfinite(p) or not 0 <= p <= 1 or isinstance(n,bool) or not isinstance(n,(int,np.integer)) or n < 0 for p,n in m["precision"].values()):
+        raise ValueError(f"verdict precision must map words to (precision in [0,1], count >= 0), not {m['precision']!r}")
     return {
         "C1 cVA not over-posted": m["cva_ratio"] <= 2.0,
         "C2 posted words >= 80% precise": all(p >= 0.8 for p, n in m["precision"].values() if n > 0),
