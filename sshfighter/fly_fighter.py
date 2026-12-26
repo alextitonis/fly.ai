@@ -103,13 +103,38 @@ class Decoder:
         return {g: float(self.count(g).mean()) for g in self.names}
 
 
-def what_the_fly_sees(state: dict) -> list:
+def _fight_parts(state):
+    if not isinstance(state, dict):
+        raise ValueError(f"state must be a dict, not {state!r}")
+    if state.get("phase") != "fight":
+        return None
     you, opp = state.get("you"), state.get("opp")
-    if state.get("phase") != "fight" or not you or not opp:
+    if not you or not opp:
+        return None
+    for who in (you, opp):
+        if not isinstance(who, dict) or isinstance(who.get("x"), bool) \
+                or not isinstance(who.get("x"), (int, float)) or not -float("inf") < who["x"] < float("inf"):
+            raise ValueError(f"fighters need a finite numeric x, not {who!r}")
+    projectiles = state.get("projectiles") or []
+    if not isinstance(projectiles, (list, tuple)):
+        raise ValueError(f"projectiles must be a list, not {projectiles!r}")
+    for p in projectiles:
+        if not isinstance(p, dict):
+            raise ValueError(f"projectile must be a dict, not {p!r}")
+        if p.get("ownedBy") == "opponent" and (isinstance(p.get("x"), bool)
+                or not isinstance(p.get("x"), (int, float)) or not -float("inf") < p["x"] < float("inf")):
+            raise ValueError(f"hostile projectile needs a finite numeric x, not {p!r}")
+    return you, opp, projectiles
+
+
+def what_the_fly_sees(state: dict) -> list:
+    parts = _fight_parts(state)
+    if parts is None:
         return []
+    you, opp, projectiles = parts
     striking = opp.get("hitboxActive") or opp.get("movePhase") == "active"
     blobs = [blob_for(opp["x"] - you["x"], 30, 1.0 if striking else 0.8)]
-    for p in state.get("projectiles") or []:
+    for p in projectiles:
         if p.get("ownedBy") == "opponent" and p.get("dangerous") is not False and p.get("canHit") is not False:
             blobs.append(blob_for(p["x"] - you["x"], 12, 0.95))
     return blobs
@@ -122,14 +147,15 @@ PROJECTILE_RADIUS = {"blue": 11, "fire": 11, "sonic": 11, "citation": 11, "knowl
 
 def detector_inputs(state: dict):
     """-> (opponent (dx, size) or None, hostile projectiles [(key, dx, size)], threat 0..1)."""
-    you, opp = state.get("you"), state.get("opp")
-    if state.get("phase") != "fight" or not you or not opp:
+    parts = _fight_parts(state)
+    if parts is None:
         return None, [], 0.0
+    you, opp, projectiles = parts
     dx = opp["x"] - you["x"]
     attacking = opp.get("hitboxActive") or opp.get("movePhase") in ("startup", "active")
     threat = float(np.clip((90 - abs(dx)) / 60, 0, 1)) if attacking else 0.0   # full within 30, none beyond 90
     shots = []
-    for p in state.get("projectiles") or []:
+    for p in projectiles:
         if p.get("ownedBy") == "opponent" and p.get("dangerous") is not False and p.get("canHit") is not False:
             size = 2.0 * PROJECTILE_RADIUS.get(p.get("style"), 11)
             shots.append((f"p{p.get('id')}", p["x"] - you["x"], size))
