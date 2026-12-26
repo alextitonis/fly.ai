@@ -84,6 +84,9 @@ def fields(brain) -> tuple[np.ndarray, np.ndarray]:
 
 def landmark(deg: np.ndarray, heading: float) -> np.ndarray:
     """Drive on each MeTu cell when the fly faces `heading` and the landmark sits at world angle 0."""
+    deg = np.asarray(deg, float)
+    if not np.all(np.isfinite(deg)):
+        raise ValueError("cell directions must be finite degrees")
     rel = wrap(0.0 - heading)
     if abs(rel) > FIELD:
         return np.zeros_like(deg)
