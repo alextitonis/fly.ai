@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import A, B, DNP01, LC4, SENS
-from flybrain import Readout, Trace, auc, folds, run
+from flybrain import Readout, Trace, auc, fit_ridge, folds, run
 
 
 # ---- Trace ---------------------------------------------------------------------------------
@@ -113,6 +113,32 @@ def test_logistic_readout_on_noise_scores_chance():
     y = rng.integers(0, 2, len(X))
     r = Readout.fit(X[:300], y[:300], kind="logistic")
     assert 0.35 < auc(y[300:], r.predict(X[300:])) < 0.65
+
+
+def test_ridge_resolves_the_difference_between_nearly_synchronous_traces(make_brain):
+    brain = make_brain(noise=False)
+    pair = LC4["L"]
+    trace = Trace(brain, idx=pair)
+    # Only the first spike distinguishes the two cells. After 44 steps its
+    # trace is small next to a shared spike, but still present in float32.
+    rows = []
+    for final in ([], pair):
+        for first in pair:
+            trace.reset()
+            trace.observe(np.array([first]))
+            for _ in range(43):
+                trace.observe(np.empty(0, dtype=int))
+            rows.append(trace.observe(np.asarray(final, dtype=int)))
+    Z = np.stack(rows)
+    y = np.array([1., -1., 1., -1.])
+    lam = 1e-8
+    w, b = fit_ridge(Z, y, lam)
+
+    # Independent least-squares reference with an unpenalised intercept.
+    design = np.column_stack([Z, np.ones(len(y))])
+    penalty = np.sqrt(len(y) * lam) * np.eye(2, 3)
+    ref = np.linalg.lstsq(np.vstack([design, penalty]), np.r_[y, 0., 0.], rcond=None)[0]
+    np.testing.assert_allclose(Z @ w + b, design @ ref, atol=1e-6)
 
 
 def test_ridge_readout_recovers_a_linear_target_and_multi_output():

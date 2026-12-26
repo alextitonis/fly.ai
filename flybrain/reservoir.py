@@ -180,7 +180,10 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     is (features,) or (outputs, features) to match y; bias matches in the same way."""
     single = y.ndim == 1
     y2 = y[:, None] if single else y
-    zm, ym = Z.mean(0), y2.mean(0)
+    # Centre in float64 so both products below accumulate in float64.
+    # Nearly synchronous float32 traces can lose their difference in Zc.T @ Zc
+    # before the regularisation term promotes the result.
+    zm, ym = Z.mean(0, dtype=np.float64), y2.mean(0, dtype=np.float64)
     Zc = Z - zm
     W = np.linalg.solve(Zc.T @ Zc + lam * len(y2) * np.eye(Z.shape[1]), Zc.T @ (y2 - ym))
     b = ym - zm @ W
