@@ -71,6 +71,12 @@ class Recorder:
     replayed through the brain later with different encoders."""
 
     def __init__(self, folder: str | Path, mid: str):
+        if not isinstance(folder, (str, Path)) or not str(folder):
+            raise ValueError(f"folder must be a non-empty path, not {folder!r}")
+        if not isinstance(mid, str) or not mid or mid in (".", "..") \
+                or "/" in mid or "\\" in mid:
+            raise ValueError(f"mid must be a plain file name, not {mid!r}")
+        self._saved = False
         self.path = Path(folder) / f"{mid}.npz"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.X, self.rows, self.attack = [], [], []
@@ -78,6 +84,18 @@ class Recorder:
 
     def add(self, state: dict, cmd: dict, features: np.ndarray, move_rel: int = 0, move_start: bool = False,
             jump_random: bool = False) -> None:
+        if getattr(self, "_saved", False):
+            raise ValueError("Recorder already saved; start a new Recorder for a new match")
+        if not isinstance(state, dict) or not isinstance(cmd, dict):
+            raise ValueError(f"state and cmd must be dicts, not {state!r}, {cmd!r}")
+        if isinstance(move_rel, bool) or move_rel not in (-1, 0, 1):
+            raise ValueError(f"move_rel must be -1, 0 or 1, not {move_rel!r}")
+        if not isinstance(move_start, bool) or not isinstance(jump_random, bool):
+            raise ValueError(f"move_start/jump_random must be booleans, not {move_start!r}, {jump_random!r}")
+        _feat = np.asarray(features)
+        if _feat.dtype == bool or _feat.dtype.kind not in "fiu" or _feat.ndim != 1 \
+                or not len(_feat) or not np.all(np.isfinite(_feat.astype(float))):
+            raise ValueError(f"features must be a finite 1-D number array, not {features!r}")
         self.states.write(json.dumps({"state": state, "cmd": {k: v for k, v in cmd.items() if k != "t"},
                                       "jump_random": jump_random}) + "\n")
         you, opp = state.get("you") or {}, state.get("opp") or {}
@@ -91,6 +109,9 @@ class Recorder:
         self.attack.append(str(you.get("attack", "none")))
 
     def save(self) -> None:
+        if getattr(self, "_saved", False):
+            return
+        self._saved = True
         self.states.close()
         if not self.X:
             return
