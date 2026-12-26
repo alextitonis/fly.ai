@@ -115,6 +115,18 @@ def evaluate(translator, words, postable, thresholds, reader, X, wing, truth, hi
 
 
 def verdict(m: dict) -> dict:
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+    keys = ("cva_ratio", "hallucination_rate", "direct_right", "buzz_rest", "buzz_threat")
+    precision = m.get("precision") if isinstance(m, dict) else None
+    postable = m.get("postable") if isinstance(m, dict) else None
+    if not isinstance(m, dict) or not all(num(m.get(k)) for k in keys) \
+            or not isinstance(precision, dict) or not hasattr(postable, "__len__") \
+            or not all(isinstance(v, (list, tuple)) and len(v) == 2 and num(v[0])
+                       and isinstance(v[1], int) and not isinstance(v[1], bool) and v[1] >= 0
+                       for v in precision.values()):
+        m = {"cva_ratio": float("inf"), "precision": {"_": (0.0, 1)}, "postable": [],
+             "hallucination_rate": 1.0, "direct_right": 0.0, "buzz_rest": 1.0, "buzz_threat": 0.0}
     return {
         "C1 cVA not over-posted": m["cva_ratio"] <= 2.0,
         "C2 posted words >= 80% precise": all(p >= 0.8 for p, n in m["precision"].values() if n > 0),
