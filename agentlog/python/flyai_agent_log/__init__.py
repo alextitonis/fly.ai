@@ -143,6 +143,8 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
 
 def merkle_root(lines: list[str]) -> str:
     """keccak256 Merkle root: leaf = keccak(0x00 || line), node = keccak(0x01 || left || right), a lone last node moves up."""
+    if isinstance(lines,(str,bytes)) or any(not isinstance(l,str) for l in lines):
+        raise ValueError(f"merkle_root needs a list of str lines, not {lines!r}")
     level = [_leaf(l.encode()) for l in lines] if lines else [_leaf(b"fly.ai empty day")]
     while len(level) > 1:
         level = [level[i] if i + 1 == len(level) else _node(level[i], level[i + 1]) for i in range(0, len(level), 2)]
@@ -151,6 +153,16 @@ def merkle_root(lines: list[str]) -> str:
 
 def day_message(agent_id: int, day: str, trades: int, root: str) -> str:
     """The exact text that is signed (byte-for-byte JavaScript's JSON.stringify of the same object)."""
+    if (isinstance(agent_id,bool) or not isinstance(agent_id,int) or agent_id < 0
+            or not isinstance(day,str) or isinstance(trades,bool) or not isinstance(trades,int) or trades < 0
+            or not isinstance(root,str) or len(root) != 66 or not root.startswith("0x")
+            or any(c not in "0123456789abcdefABCDEF" for c in root[2:])):
+        raise ValueError(f"day_message needs a non-negative int agent/trades, a YYYY-MM-DD day and a 0x 32-byte root, not {agent_id!r}, {day!r}, {trades!r}, {root!r}")
+    _day_text(day)
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise ValueError(f'day must be a real YYYY-MM-DD date, not {day!r}') from None
     return json.dumps({"v": 1, "kind": "erc8004 trade log", "chain": CHAIN_ID, "registry": IDENTITY_REGISTRY,
                        "agent": int(agent_id), "day": day, "trades": trades, "root": root},
                       separators=(",", ":"), ensure_ascii=False)
@@ -236,6 +248,16 @@ RPC = "https://rpc.mainnet.chain.robinhood.com"
 
 def fly_message(fly: int, day: str, trades: int, root: str) -> str:
     """The exact text a Trader Fly's key signs for a day."""
+    if (isinstance(fly,bool) or not isinstance(fly,int) or fly < 0
+            or not isinstance(day,str) or isinstance(trades,bool) or not isinstance(trades,int) or trades < 0
+            or not isinstance(root,str) or len(root) != 66 or not root.startswith("0x")
+            or any(c not in "0123456789abcdefABCDEF" for c in root[2:])):
+        raise ValueError(f"fly_message needs a non-negative int fly/trades, a YYYY-MM-DD day and a 0x 32-byte root, not {fly!r}, {day!r}, {trades!r}, {root!r}")
+    _day_text(day)
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise ValueError(f'day must be a real YYYY-MM-DD date, not {day!r}') from None
     return json.dumps({"v": 1, "kind": "fly.ai trade log", "fly": int(fly), "day": day, "trades": trades, "root": root},
                       separators=(",", ":"), ensure_ascii=False)
 
