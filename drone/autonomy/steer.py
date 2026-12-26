@@ -21,9 +21,15 @@ class Steerer(ABC):
         self.speed, self.height_gain = speed, height_gain
 
     def climb(self, pose: Pose, height: float) -> float:
+        if not np.all(np.isfinite([pose.z, height])):
+            raise ValueError(f"climb needs a finite pose height and target height, not {pose.z!r}/{height!r}")
         return float(np.clip(self.height_gain * (height - pose.z), -1.0, 1.0))
 
     def bearing(self, pose: Pose, goal: np.ndarray) -> tuple[float, float]:
+        goal = np.asarray(goal, float)
+        if goal.shape != (2,) or not np.all(np.isfinite([pose.x, pose.y, pose.heading])) \
+                or not np.all(np.isfinite(goal)):
+            raise ValueError(f"bearing needs a finite pose and a finite (2,) goal, not {pose!r}/{goal!r}")
         d = goal - pose.xy
         return wrap(float(np.arctan2(d[1], d[0])) - pose.heading), float(np.hypot(*d))
 
