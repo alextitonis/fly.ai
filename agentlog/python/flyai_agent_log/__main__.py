@@ -26,6 +26,8 @@ from . import SERVER, ApiError, Client, agent_file_entry, check_log, fetch_log, 
 
 def read_trades(text: str) -> list[str]:
     """A JSON array (trade objects or lines) or JSON lines."""
+    if not isinstance(text, str):
+        raise ValueError(f"trades text must be a string, not {text!r}")
     t = text.strip()
     if not t:
         items = []
@@ -33,6 +35,9 @@ def read_trades(text: str) -> list[str]:
         items = json.loads(t)
     else:
         items = [json.loads(l) for l in t.splitlines() if l.strip()]
+    if not isinstance(items, list) or any(
+            not (isinstance(x, str) and x.strip()) and not (isinstance(x, dict) and x) for x in items):
+        raise ValueError(f"trades must be non-empty lines or trade objects, not {items!r}")
     return [x if isinstance(x, str) else trade_line(**x) for x in items]
 
 
@@ -41,7 +46,9 @@ def _out(v) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+    if argv is not None and (not isinstance(argv, (list, tuple)) or any(not isinstance(a, str) for a in argv)):
+        raise ValueError(f"argv must be a list of strings, not {argv!r}")
+    argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["vault"]:
         from .vault_cli import main as vault_main
         return vault_main(argv[1:])
