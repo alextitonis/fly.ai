@@ -36,6 +36,8 @@ SWAY_PERIOD = 10.0                 # s
 
 
 def font(size, bold=True):
+    if isinstance(size,bool) or not isinstance(size,(int,np.integer)) or size < 1 or not isinstance(bold,bool):
+        raise ValueError(f"font needs a positive integer size and bool bold, not {size!r}, {bold!r}")
     for name in (["arialbd.ttf", "segoeuib.ttf"] if bold else ["arial.ttf", "segoeui.ttf"]):
         try:
             return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size)
@@ -46,6 +48,9 @@ def font(size, bold=True):
 
 def heat(v: np.ndarray) -> np.ndarray:
     """0..1 -> black, deep red, orange, pale yellow."""
+    v = np.asarray(v, float)
+    if not v.size or not np.isfinite(v).all() or (v < 0).any() or (v > 1).any():
+        raise ValueError(f"heat needs non-empty finite values in [0,1], not shape {v.shape}")
     v = np.clip(v, 0, 1)[..., None]
     stops = np.array([[6, 6, 8], [110, 18, 8], [240, 110, 25], [255, 236, 180]], np.float32)
     x = v * (len(stops) - 1)
