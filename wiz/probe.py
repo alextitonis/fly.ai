@@ -56,6 +56,13 @@ SEGMENTS = [("T1", -np.inf, 76000), ("T2", 76000, 100000), ("T3", 100000, np.inf
 
 
 def groups(brain: FlyBrain) -> dict[str, np.ndarray]:
+    _ct = np.asarray(getattr(brain,"cell_type",[])).astype(str)
+    _sc = np.asarray(getattr(brain,"superclass",[])).astype(str)
+    _sd = np.asarray(getattr(brain,"side",[])).astype(str)
+    _pos = np.asarray(getattr(brain,"positions",[]),float)
+    if (_ct.ndim != 1 or _ct.size == 0 or _sc.shape != _ct.shape or _sd.shape != _ct.shape
+            or _pos.shape != (_ct.size,3) or not np.all(np.isfinite(_pos))):
+        raise ValueError(f"groups needs matching 1-D cell_type/superclass/side and finite (n,3) positions, got {_ct.shape}, {_sc.shape}, {_sd.shape}, {_pos.shape}")
     ct, sc = brain.cell_type.astype(str), brain.superclass.astype(str)
     z = brain.positions[:, 2]
     out = {}
@@ -76,6 +83,10 @@ def groups(brain: FlyBrain) -> dict[str, np.ndarray]:
 
 
 def cells(brain: FlyBrain, types, side) -> np.ndarray:
+    if ((side is not None and side not in ("L","R"))
+            or not ((isinstance(types,str) and types)
+                    or (isinstance(types,(list,tuple)) and types and all(isinstance(t,str) and t for t in types)))):
+        raise ValueError(f"cells needs non-empty type name(s) and side L/R/None, not {types!r}, {side!r}")
     if types == "SNta*":
         ct = brain.cell_type.astype(str)
         mask = np.char.startswith(ct, "SNta")
