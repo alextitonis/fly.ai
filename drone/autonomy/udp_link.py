@@ -69,6 +69,18 @@ class UdpLink(Link):
         version: int = PROTOCOL_VERSION,
         ttl: int = 1,
     ) -> None:
+        if isinstance(port,bool) or not isinstance(port,int) or not 0 <= port <= 65535:
+            raise ValueError(f"port must be an integer in [0,65535], not {port!r}")
+        if max_age is not None and (isinstance(max_age,bool) or not isinstance(max_age,(int,float)) or not math.isfinite(max_age) or max_age < 0):
+            raise ValueError(f"max_age must be None or finite and non-negative, not {max_age!r}")
+        if isinstance(ttl,bool) or not isinstance(ttl,int) or not 0 <= ttl <= 255:
+            raise ValueError(f"ttl must be an integer in [0,255], not {ttl!r}")
+        if isinstance(version,bool) or not isinstance(version,int) or version < 1:
+            raise ValueError(f"version must be a positive integer, not {version!r}")
+        if down is not None and (not isinstance(down,(tuple,list)) or len(down) != 2 or any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) for v in down) or down[0] >= down[1]):
+            raise ValueError(f"down must be None or a finite (start,end) pair with start < end, not {down!r}")
+        if seed is not None and (isinstance(seed,bool) or not isinstance(seed,int)):
+            raise ValueError(f"seed must be None or an integer, not {seed!r}")
         if max_bytes <= 0:
             raise ValueError(f"max_bytes must be positive, not {max_bytes}")
         if not math.isfinite(loss) or not (0.0 <= loss <= 1.0):
