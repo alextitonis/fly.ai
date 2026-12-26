@@ -22,6 +22,8 @@ GOLD = (255, 205, 70)
 
 
 def font(size: int, bold: bool = True):
+    if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 512 or not isinstance(bold, bool):
+        raise ValueError(f"font size must be an int in 1..512 and bold a bool, not {size!r}, {bold!r}")
     names = (["arialbd.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf", "Helvetica.ttc"] if bold
              else ["arial.ttf", "segoeui.ttf", "DejaVuSans.ttf", "Arial.ttf", "Helvetica.ttc"])
     for name in names:
@@ -129,6 +131,9 @@ class Recorder:
         self.proc.stdin.write(np.asarray(img).tobytes())
 
     def _bar(self, d, x, y, w, frac, col, label):
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v)
+                   for v in (x, y, w, frac)) or w <= 0:
+            raise ValueError(f"malformed bar: x={x!r} y={y!r} w={w!r} frac={frac!r}")
         d.rounded_rectangle([x, y, x + w, y + 36], 10, fill=(32, 36, 44))
         if frac > 0.01:
             d.rounded_rectangle([x, y, x + max(20, int(w * min(1.0, frac))), y + 36], 10, fill=col)
