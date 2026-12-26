@@ -187,16 +187,22 @@ def launch_state(mind: dict) -> dict:
 
 
 def persona(fly: dict, mind: dict) -> str:
-    t, d, s = fly.get("temperament") or {}, fly.get("dials") or {}, fly.get("senses") or {}
-    risk = float(mind.get("traits", {}).get("risk", 0.25))
-    excitability = float(t.get("excitability", 1.0) or 1.0)
+    def group(src, key):
+        v = src.get(key) if isinstance(src, dict) else None
+        return v if isinstance(v, dict) else {}
+    def num(v, default):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) else default
+    t, d, s = group(fly, "temperament"), group(fly, "dials"), group(fly, "senses")
+    risk = num(group(mind, "traits").get("risk"), 0.25)
+    excitability = num(t.get("excitability"), 1.0) or 1.0
     if risk >= 0.32:
         return "degen"
     if d.get("escape") == "boost" or excitability >= 1.1:
         return "jumpy"
     if d.get("escape") == "off" or excitability <= 0.95:
         return "chill"
-    if float(s.get("eyes", 1.0) or 1.0) >= 1.3:
+    if (num(s.get("eyes"), 1.0) or 1.0) >= 1.3:
         return "watcher"
     return "normie"
 
