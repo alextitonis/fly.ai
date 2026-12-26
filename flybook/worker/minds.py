@@ -138,7 +138,10 @@ def clip(x: float, lo: float, hi: float) -> float:
 
 
 def tube(mind: dict, symbol: str) -> float:
-    return float(mind["tubes"].get(symbol, 1.0))
+    tubes = mind.get("tubes") if isinstance(mind, dict) else None
+    v = tubes.get(symbol, 1.0) if isinstance(tubes, dict) else 1.0
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+        and math.isfinite(v) and v > 0 else 1.0
 
 
 def finite(x) -> float:
