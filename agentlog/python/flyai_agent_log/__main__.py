@@ -37,7 +37,15 @@ def read_trades(text: str) -> list[str]:
 
 
 def _out(v) -> None:
-    print(v if isinstance(v, str) else json.dumps(v, indent=2, ensure_ascii=False))
+    def _check(x):
+        if isinstance(x, dict):
+            return all(isinstance(k, str) and _check(val) for k, val in x.items())
+        if isinstance(x, (list, tuple)):
+            return all(_check(i) for i in x)
+        return x is None or isinstance(x, (str, bool, int)) or (isinstance(x, float) and x == x and x not in (float("inf"), float("-inf")))
+    if not isinstance(v, str) and not _check(v):
+        raise ValueError(f"_out needs a str or finite JSON value with str keys, not {v!r}")
+    print(v if isinstance(v, str) else json.dumps(v, indent=2, ensure_ascii=False, allow_nan=False))
 
 
 def main(argv: list[str] | None = None) -> int:
