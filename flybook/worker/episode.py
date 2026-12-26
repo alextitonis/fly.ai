@@ -39,6 +39,9 @@ CONFIG = {"dt": DT, "warm_s": WARM_S, "stim_s": STIM_S, "amount": AMOUNT, "senso
 
 def features(counts: np.ndarray) -> np.ndarray:
     """Translator input: log spike counts of every descending neuron."""
+    counts = np.asarray(counts, float)
+    if counts.ndim != 2 or not np.all(np.isfinite(counts)) or (counts < 0).any():
+        raise ValueError(f"counts must be a finite, non-negative 2-D array, got shape {counts.shape}")
     return np.log1p(counts)
 
 
@@ -46,6 +49,10 @@ class Episodes:
     def __init__(self, batch: int, seed: int = 0, device: str = "cpu", fast: bool = True):
         """batch: the most flies in one brain run; each run uses exactly as many columns as it has flies.
         fast: fastbrain.FastBrain (same model, cheaper CPU step) instead of flybrain.FlyBrain."""
+        if isinstance(batch, bool) or not isinstance(batch, int) or batch < 1 \
+                or isinstance(seed, bool) or not isinstance(seed, int) \
+                or not isinstance(device, str) or not device or not isinstance(fast, bool):
+            raise ValueError(f"malformed Episodes arguments: batch={batch!r} seed={seed!r} device={device!r}")
         self.brain = b = (FastBrain if fast else FlyBrain)(device=device, batch=batch, seed=seed, dt=DT, sensory_input=False)
         self.max_batch = int(batch)
         self.words = list(SENSES)
