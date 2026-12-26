@@ -18,28 +18,53 @@ import sys
 
 
 def seeds(text: str) -> list[int]:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"seeds must be a non-empty string like '1-5', not {text!r}")
     out = []
-    for part in str(text).split(","):
-        a, _, b = part.partition("-")
-        out += list(range(int(a), int(b or a) + 1))
+    for part in text.split(","):
+        a, sep, b = part.strip().partition("-")
+        try:
+            lo, hi = int(a), int(b) if sep else int(a)
+        except ValueError:
+            raise ValueError(f"malformed seed range {part!r} in {text!r}") from None
+        if lo < 0 or hi < lo or hi - lo > 10000:
+            raise ValueError(f"seed range must ascend from a non-negative seed, not {part!r}")
+        out += list(range(lo, hi + 1))
     return out
 
 
 def pairs(items, cast=float) -> dict:
+    if items is not None and (not isinstance(items, (list, tuple)) or any(not isinstance(kv, str) for kv in items)):
+        raise ValueError(f"pairs must be a list of 'key=value' strings, not {items!r}")
+    if cast is not None and not callable(cast):
+        raise ValueError(f"cast must be callable or None, not {cast!r}")
     out = {}
     for kv in items or []:
         for one in kv.split(","):
-            k, _, v = one.partition("=")
-            out[k.strip()] = cast(v) if cast else v
+            k, sep, v = one.partition("=")
+            if not sep or not k.strip() or not v.strip():
+                raise ValueError(f"malformed key=value pair {one!r}")
+            try:
+                casted = cast(v) if cast else v
+            except (ValueError, TypeError):
+                raise ValueError(f"malformed value in pair {one!r}") from None
+            if isinstance(casted, float) and (casted != casted or abs(casted) == float("inf")):
+                raise ValueError(f"value in pair {one!r} must be finite")
+            out[k.strip()] = casted
     return out
 
 
 def value(v: str):
+    if not isinstance(v, str) or not v.strip():
+        raise ValueError(f"value must be a non-empty string, not {v!r}")
     for f in (int, float):
         try:
-            return f(v)
+            parsed = f(v)
         except ValueError:
-            pass
+            continue
+        if isinstance(parsed, float) and (parsed != parsed or abs(parsed) == float("inf")):
+            raise ValueError(f"value must be finite, not {v!r}")
+        return parsed
     return {"true": True, "false": False}.get(v.lower(), v)
 
 
