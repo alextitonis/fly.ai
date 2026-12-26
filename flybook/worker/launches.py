@@ -301,6 +301,8 @@ def badge(color: str, symbol: str) -> bytes:
 
 def make_image(save, fly: dict, symbol: str, key: str) -> dict:
     """Generate (or draw) the coin's logo and store it with save(path, bytes). Never raises."""
+    symbol = symbol.strip() if isinstance(symbol, str) and symbol.strip() else "FLY"
+    fly = fly if isinstance(fly, dict) else {}
     path = f"{symbol.lower()}-{uuid.uuid4().hex[:8]}.webp"
     try:
         png, cost = generate(coin_prompt(fly, key))
