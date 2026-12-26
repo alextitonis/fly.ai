@@ -114,8 +114,11 @@ def child_color(a: str, b: str, rng: random.Random) -> str:
 def make_child(a: dict, b: dict, taken: set[str], rng: random.Random) -> dict:
     """The new fly's row."""
     home = a if rng.random() < 0.5 else b
-    xs = [f["x"] for f in (a, b) if f.get("x") is not None and f["patch_id"] == home["patch_id"]]
-    ys = [f["y"] for f in (a, b) if f.get("y") is not None and f["patch_id"] == home["patch_id"]]
+    def spot(f, k):
+        v = f.get(k)
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+    xs = [float(f["x"]) for f in (a, b) if spot(f, "x") and f.get("patch_id") == home["patch_id"]]
+    ys = [float(f["y"]) for f in (a, b) if spot(f, "y") and f.get("patch_id") == home["patch_id"]]
     x = sum(xs) / len(xs) if xs else rng.uniform(0.3, 0.7)
     y = sum(ys) / len(ys) if ys else rng.uniform(0.3, 0.7)
     return {
@@ -127,7 +130,8 @@ def make_child(a: dict, b: dict, taken: set[str], rng: random.Random) -> dict:
         "y": round(min(0.95, max(0.05, y + rng.uniform(-0.04, 0.04))), 3),
         "heading": round(rng.uniform(0, 6.283), 2),
         "parents": [a["id"], b["id"]],
-        "generation": max(a.get("generation") or 1, b.get("generation") or 1) + 1,
+        "generation": max([g for g in (a.get("generation"), b.get("generation"))
+                           if isinstance(g, int) and not isinstance(g, bool) and g >= 1] or [1]) + 1,
         "auto_born": True,
         **fly_settings.breed(a, b, rng),
     }
