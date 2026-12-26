@@ -44,6 +44,10 @@ PCA_DIMS = 64
 
 def raw_state(sim: DroneSim) -> np.ndarray:
     """Exact bearings and distances: the two nearest fruit and pillars, and where the walls are."""
+    _things = list(sim.things(fov=np.pi))
+    if any(getattr(t,"kind",None) not in ("fruit","pillar") or isinstance(t.bearing,bool) or not np.isfinite(t.bearing) or isinstance(t.distance,bool) or not np.isfinite(t.distance) or t.distance < 0 for t in _things) or np.asarray(sim.pos,float).shape != (3,) and np.asarray(sim.pos,float).shape != (2,) or not np.isfinite(np.asarray(sim.pos,float)).all() or isinstance(sim.heading,bool) or not np.isfinite(sim.heading):
+        raise ValueError("raw_state needs fruit/pillar things with finite bearing and distance >= 0 and a finite pose/heading")
+    sim = type("S",(),{"things":lambda self,fov=None:_things,"pos":sim.pos,"heading":sim.heading})()
     things = sim.things(fov=np.pi)
     out = []
     for kind in ("fruit", "pillar"):
