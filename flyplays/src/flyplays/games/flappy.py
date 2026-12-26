@@ -53,6 +53,8 @@ class Flappy(WebGame):
             self.url += "?easy"
 
     def ready(self, seed: int) -> dict:
+        if isinstance(seed,bool) or not isinstance(seed,int) or seed < 0:
+            raise ValueError(f"seed must be a non-negative int, not {seed!r}")
         self.page.clock.run_for(1500)                  # the splash settles
         if self.gap:                                   # the game's own pipe gap (90 px normal, 200 in ?easy)
             self.page.evaluate("g => { pipeheight = g; }", self.gap)
@@ -65,6 +67,8 @@ class Flappy(WebGame):
         return self.page.evaluate(READ_JS)
 
     def tick(self, seconds: float):
+        if isinstance(seconds,bool) or not isinstance(seconds,(int,float)) or not 0 < seconds < float("inf"):
+            raise ValueError(f"tick seconds must be positive and finite, not {seconds!r}")
         self.dt = seconds
         return super().tick(seconds)
 
@@ -74,5 +78,7 @@ class Flappy(WebGame):
         return [Thing(bearing=-up, size=0.1, kind="target", key="gap")]
 
     def act(self, d: Decision) -> None:
+        if not isinstance(getattr(d,"left",None),bool):
+            raise ValueError(f"act needs a Decision with a bool left, not {d!r}")
         if self.flap(d.left, self.dt):
             self.page.keyboard.press("Space")
