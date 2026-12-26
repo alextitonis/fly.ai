@@ -415,14 +415,24 @@ def products_map() -> dict[str, dict]:
 def sale_rows(order: dict, ours: dict[str, dict]) -> list[dict]:
     rows = []
     for offer in order.get("offers") or []:
+        if not isinstance(offer, dict):
+            continue
         mine = ours.get(offer.get("id"))
         variant = offer.get("variant") or {}
-        if not mine or not variant:
+        if not mine or not isinstance(variant, dict) or not variant:
             continue
-        qty = int(variant.get("quantity") or 0)
-        price = float((variant.get("unitPrice") or variant.get("price") or {}).get("value") or 0)
-        cost = (variant.get("unitCost") or {}).get("value")
-        each = price - float(cost) if cost is not None else mine["margin"]
+        qty = variant.get("quantity")
+        if isinstance(qty, bool) or not isinstance(qty, int) or qty <= 0:
+            continue
+        try:
+            price = float((variant.get("unitPrice") or variant.get("price") or {}).get("value") or 0)
+            cost = (variant.get("unitCost") or {}).get("value")
+            each = price - float(cost) if cost is not None else mine["margin"]
+        except (TypeError, ValueError, OverflowError, AttributeError):
+            continue
+        if price != price or price in (float("inf"), float("-inf")) or price < 0 \
+                or each != each or each in (float("inf"), float("-inf")):
+            continue
         profit = round(max(0.0, each) * qty, 2)
         rows.append({"order_id": order["id"], "variant_id": variant.get("id") or "", "fourthwall_id": offer["id"],
                      "design_id": mine["design_id"], "owner": mine["owner"], "quantity": qty, "unit_price": price,
