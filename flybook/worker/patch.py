@@ -165,6 +165,8 @@ class PatchRunner:
         rule: {"kind": "peak" | "total", "threshold"} from the model's vocab.json (labels.py); default is a peak of
         SOCIAL_MIN on one step. "total" is the input summed over the window as a share of a full direct stimulus."""
         kind, threshold = (rule["kind"], float(rule["threshold"])) if rule else ("peak", SOCIAL_MIN)
+        if kind not in ("peak", "total") or threshold != threshold or threshold in (float("inf"), float("-inf")) or threshold < 0:
+            raise ValueError(f"unknown label rule {rule!r}")
         value = result["peak"] if kind == "peak" else result["social"] / (AMOUNT * self.eps.stim)
         reached = [c for c in range(len(CHANNELS)) if value[i, c] >= threshold]
         if not reached:
