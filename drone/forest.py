@@ -89,6 +89,8 @@ def big_world() -> None:
 
 
 def layout(seed: int, decoys: bool, fire: bool, film: bool = False) -> dict:
+    if isinstance(seed,bool) or not isinstance(seed,(int,np.integer)) or seed < 0 or not isinstance(decoys,bool) or not isinstance(fire,bool) or not isinstance(film,bool):
+        raise ValueError(f"layout needs seed >= 0 and bool decoys/fire/film, not {seed!r}, {decoys!r}, {fire!r}, {film!r}")
     rng = np.random.default_rng(seed + 40000)
     spot = None
     while fire and spot is None:
