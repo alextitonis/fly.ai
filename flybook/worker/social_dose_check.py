@@ -55,7 +55,12 @@ def rates(eps, reader, settings, sense, amt, seed, episodes) -> dict:
 
 
 def graded(r: dict) -> bool:
-    return r["stranger"] < r["friend"] < r["two friends"] and r["two friends"] - r["stranger"] >= 0.20
+    if not isinstance(r, dict):
+        return False
+    vals = [r.get(k) for k in ("stranger", "friend", "two friends")]
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")) for v in vals):
+        return False
+    return vals[0] < vals[1] < vals[2] and vals[2] - vals[0] >= 0.20
 
 
 def main() -> None:
