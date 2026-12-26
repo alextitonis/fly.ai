@@ -179,6 +179,28 @@ def test_readout_basis_has_no_null_principal_component():
     assert r_dup.components == 4
 
 
+def test_readout_basis_has_no_null_principal_component_in_float32():
+    # Trace.features() and flybrain.run() return float32 activity, so SVD's
+    # singular values s have float32 noise (~1e-7 * s[0]) on null directions.
+    # Thresholding with float64 eps kept those null PCs and blew up predictions.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(30, 60)).astype(np.float32)
+    y = (2.0 * X[:, 0] - 1.5 * X[:, 1]).astype(np.float32)
+    r = Readout.fit(X, y, kind="ridge", components=(60,), lambdas=(0.1,))
+    assert r.basis[1].shape == (60, 29)
+    assert r.components == 29
+    assert np.all(r.basis[2] > 1e-3)
+    X_new = rng.normal(size=(10, 60)).astype(np.float32)
+    y_new = 2.0 * X_new[:, 0] - 1.5 * X_new[:, 1]
+    assert np.mean((r.predict(X_new) - y_new) ** 2) < 20.0
+
+    X_dup = np.repeat(rng.normal(size=(5, 20)).astype(np.float32), 2, axis=0)
+    r_dup = Readout.fit(X_dup, np.arange(10) % 2, kind="logistic",
+                        components=(60,), lambdas=(0.1,))
+    assert r_dup.basis[1].shape == (20, 4)
+    assert r_dup.components == 4
+
+
 def test_readout_save_load_round_trip_without_suffix(tmp_path):
     # save() goes through np.savez, which appends .npz to a bare path, so a
     # readout saved to "readout" lives at "readout.npz" — load() with the
