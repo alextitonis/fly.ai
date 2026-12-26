@@ -48,6 +48,8 @@ def main() -> None:
     p.add_argument("--test", type=int, default=24, help="held-out episodes per word (fresh seeds)")
     p.add_argument("--per-batch", type=int, default=4, help="flies per word in each batched episode")
     args = p.parse_args()
+    if args.train <= 0 or args.test <= 0 or args.per_batch <= 0:
+        p.error("--train, --test and --per-batch must be positive integers")
 
     eps = Episodes(batch=args.per_batch * len(CONFIG["senses"]))
     W, k = eps.words, len(eps.words)
