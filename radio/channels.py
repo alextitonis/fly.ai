@@ -25,7 +25,12 @@ class Member:
     (see radio/audio.py's Voice)."""
 
     def __init__(self, role: str, name: str, context: str, pitch: float = 1.0, tone: float = 1.0):
-        if context not in CONTEXTS:
+        if (not isinstance(role, str) or not role.strip() or not isinstance(name, str) or not name.strip()
+                or isinstance(pitch, bool) or not isinstance(pitch, (int, float)) or not 0 < pitch < float("inf")
+                or isinstance(tone, bool) or not isinstance(tone, (int, float)) or not 0 <= tone <= 1):
+            raise ValueError(f"Member needs a role, name, positive finite pitch and tone in [0, 1], "
+                             f"not {role!r}, {name!r}, {pitch!r}, {tone!r}")
+        if not isinstance(context, str) or context not in CONTEXTS:
             raise ValueError(f"unknown context {context!r}, must be one of {list(CONTEXTS)}")
         self.role, self.name, self.context, self.pitch, self.tone = role, name, context, pitch, tone
         self.column: int | None = None  # batch column, assigned by assign_columns()
@@ -37,6 +42,18 @@ class Show:
 
     def __init__(self, id: str, name: str, tagline: str, cast: list[Member],
                  turn_seconds: tuple[float, float] | None = None, noise: float = 0.03):
+        if (not isinstance(id, str) or not id.strip() or not isinstance(name, str) or not name.strip()
+                or not isinstance(tagline, str) or not tagline.strip()
+                or not isinstance(cast, (list, tuple)) or not cast
+                or not all(isinstance(c, Member) for c in cast)
+                or isinstance(noise, bool) or not isinstance(noise, (int, float)) or not 0 <= noise < float("inf")
+                or (turn_seconds is not None and (isinstance(turn_seconds, (str, bytes))
+                    or not isinstance(turn_seconds, (list, tuple)) or len(turn_seconds) != 2
+                    or any(isinstance(t, bool) or not isinstance(t, (int, float))
+                           or not 0 < t < float("inf") for t in turn_seconds)))):
+            raise ValueError(f"Show needs an id, name, tagline, a non-empty Member cast, positive "
+                             f"turn_seconds and non-negative noise, not {id!r}, {name!r}, {cast!r}, "
+                             f"{turn_seconds!r}, {noise!r}")
         if turn_seconds is not None and len(cast) != 2:
             raise ValueError(f"{id}: turn_seconds needs exactly 2 cast members, got {len(cast)}")
         self.id, self.name, self.tagline, self.cast = id, name, tagline, cast
