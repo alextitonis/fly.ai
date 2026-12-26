@@ -28,9 +28,23 @@ OUT = HERE.parent / "world" / "src" / "radio" / "radio.json"
 def main() -> None:
     meta = json.loads(decode.META_PATH.read_text())
     d = np.load(decode.READOUT_PATH, allow_pickle=False)
-    dt = float(meta["fingerprint"]["dt"])
+    def _num(v):
+        return not isinstance(v, bool) and isinstance(v, (int, float)) and v == v and v not in (float("inf"), float("-inf"))
+    try:
+        raw_dt, rest, cv = meta["fingerprint"]["dt"], meta["rest"], meta["cv_score"]
+        arrs = {k: d[k] for k in ("P", "mu", "sd", "w", "b")}
+    except (KeyError, TypeError, IndexError):
+        raise ValueError(f"readout meta/arrays missing fingerprint.dt, rest, cv_score or P/mu/sd/w/b: {meta!r}") from None
+    if (not _num(raw_dt) or raw_dt <= 0 or not _num(rest) or not _num(cv)
+            or any(not isinstance(a, np.ndarray) or a.dtype == bool
+                   or not np.issubdtype(a.dtype, np.number) or not np.all(np.isfinite(a)) for a in arrs.values())
+            or arrs["P"].ndim != 2 or 0 in arrs["P"].shape):
+        raise ValueError(f"readout needs positive finite dt, finite rest/cv_score and finite numeric P/mu/sd/w/b, not dt={raw_dt!r}, rest={rest!r}, cv={cv!r}")
+    dt = float(raw_dt)
     steps = windows(dt)[1]
-    P = d["P"]
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps <= 0:
+        raise ValueError(f"caption window steps must be a positive int, not {steps!r}")
+    P = arrs["P"]
     if P.shape[0] != steps:
         raise SystemExit(f"readout expects {P.shape[0]} features, the caption window is {steps} steps")
     channels.assign_columns()
@@ -51,8 +65,12 @@ def main() -> None:
                    "cast": [{"role": m.role, "name": m.name, "context": m.context, "pitch": m.pitch, "tone": m.tone}
                             for m in s.cast]} for s in channels.SHOWS],
     }
+    try:
+        payload = json.dumps(out, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError):
+        raise ValueError("radio export is not finite JSON (check contexts, wing_mn and shows)") from None
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    OUT.write_text(payload)
     print(f"wrote {OUT} ({OUT.stat().st_size / 1000:.1f} KB): {len(out['shows'])} shows, readout {P.shape}")
 
 
