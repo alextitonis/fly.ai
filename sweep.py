@@ -25,11 +25,24 @@ STATIONS = ["R1-6", "L1", "LC4", "LPLC2", "DNp01", "DNa02", "MDN", "DNg100"]
 
 
 def sides(brain: FlyBrain) -> np.ndarray:
+    side = np.asarray(getattr(brain, "side", None))
+    n = getattr(brain, "n", None)
+    if side.ndim != 1 or len(side) == 0 or (isinstance(n, (int, np.integer)) and len(side) != n):
+        raise ValueError(f"brain side must be a non-empty 1-D array matching n={n!r}, not shape {side.shape}")
     # brain.npz's side (build.py: somaSide, else rootSide, upper-cased): the same as the raw annotations gave
-    return brain.side.astype(str)
+    return side.astype(str)
 
 
 def run(brain, scene, groups, seed=64):
+    dt, n = getattr(brain, "dt", None), getattr(brain, "n", None)
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0 or not callable(scene) \
+            or not isinstance(dt, (int, float)) or isinstance(dt, bool) or dt != dt or abs(dt) == float("inf") or dt <= 0 \
+            or isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n <= 0 \
+            or not isinstance(groups, dict) or not groups or any(
+                not isinstance(k, str) or not k or len(np.asarray(idx)) == 0
+                or not np.issubdtype(np.asarray(idx).dtype, np.integer)
+                or np.any(np.asarray(idx) < 0) or np.any(np.asarray(idx) >= n) for k, idx in groups.items()):
+        raise ValueError(f"malformed sweep input: seed={seed!r}, scene={scene!r}, dt={dt!r}, groups={groups!r}")
     brain.reset(seed)
     eyes = Eyes(brain.azimuth)
     counts = {k: 0 for k in groups}
@@ -37,7 +50,10 @@ def run(brain, scene, groups, seed=64):
     warm = int(0.5 / brain.dt)
     total = 0
     for s in range(steps):
-        fired = brain.step(eyes.drive(scene(s * brain.dt)))
+        blobs = scene(s * brain.dt)
+        if not isinstance(blobs, (list, tuple)):
+            raise ValueError(f"scene must return a list of blobs, not {blobs!r}")
+        fired = brain.step(eyes.drive(blobs))
         if s >= warm:
             total += len(fired)
             hit = np.zeros(brain.n, bool)
