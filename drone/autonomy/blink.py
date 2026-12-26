@@ -68,6 +68,8 @@ EDGE = K_OUT // 2 + 1
 
 def blink_on(t: float, t0: float = 0.0, rate: float = 1.0) -> bool:
     """True when the dock lamp is lit at time t. rate is the lamp clock against ours."""
+    if any(isinstance(v,bool) or np.ndim(v) != 0 or not np.isfinite(v) for v in (t,t0,rate)) or rate <= 0:
+        raise ValueError(f"blink_on needs finite t/t0 and rate > 0, not {t!r}, {t0!r}, {rate!r}")
     bit = int(np.floor((t - t0) * rate / BIT_S)) % len(CODE)
     return bool(CODE[bit])
 
@@ -104,6 +106,8 @@ class ForwardCamera:
 
 def pixel_to_angles(u: float, v: float, cam: ForwardCamera) -> tuple[float, float]:
     """(bearing, depression) of the ray through pixel (u, v). Bearing + is left."""
+    if any(isinstance(v,bool) or np.ndim(v) != 0 or not np.isfinite(v) for v in (u,v)):
+        raise ValueError(f"pixel coordinates must be finite scalars, not {u!r}, {v!r}")
     xc = (u - cam.cx) / cam.fx          # right
     yc = (v - cam.cy) / cam.fy          # down the picture
     th = cam.pitch
@@ -117,6 +121,8 @@ def pixel_to_angles(u: float, v: float, cam: ForwardCamera) -> tuple[float, floa
 
 def angles_to_pixel(bearing: float, depression: float, cam: ForwardCamera) -> tuple[float, float] | None:
     """Inverse of pixel_to_angles, or None if the ray is behind the camera."""
+    if any(isinstance(v,bool) or np.ndim(v) != 0 or not np.isfinite(v) for v in (bearing,depression)):
+        raise ValueError(f"bearing and depression must be finite scalars, not {bearing!r}, {depression!r}")
     th = cam.pitch
     fwd = np.cos(depression) * np.cos(bearing)
     left = np.cos(depression) * np.sin(bearing)
