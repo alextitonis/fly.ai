@@ -25,12 +25,21 @@ BG = (7, 9, 12)
 TEXT, MUTED, RED, GREEN = (238, 241, 245), (149, 160, 174), (255, 91, 79), (61, 220, 132)
 
 
+def _size(value, label):
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0 or value > 20000:
+        raise ValueError(f"{label} must be a positive int size, not {value!r}")
+    return value
+
+
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(FONTS / name), size)
+    if not isinstance(name, str) or not name or "/" in name or "\\" in name:
+        raise ValueError(f"font name must be a plain file name, not {name!r}")
+    return ImageFont.truetype(str(FONTS / name), _size(size, "font size"))
 
 
 def backdrop(w: int, h: int) -> Image.Image:
     """Near-black with a soft green glow behind the fly and a red one behind the popup."""
+    w, h = _size(w, "width"), _size(h, "height")
     img = Image.new("RGB", (w, h), BG)
     glow = Image.new("RGB", (w, h), (0, 0, 0))
     d = ImageDraw.Draw(glow)
@@ -42,6 +51,7 @@ def backdrop(w: int, h: int) -> Image.Image:
 
 def logo(width: int) -> Image.Image:
     """The fly.ai wordmark (white on black), trimmed to its letters."""
+    width = _size(width, "logo width")
     im = Image.open(LOGO).convert("RGB")
     box = Image.eval(im.convert("L"), lambda v: 255 if v > 24 else 0).getbbox()
     im = im.crop(box)
@@ -56,6 +66,9 @@ def paste_light(canvas: Image.Image, im: Image.Image, xy: tuple[int, int]) -> No
 
 def framed(shot: Image.Image, height: int) -> tuple[Image.Image, Image.Image]:
     """The popup screenshot scaled to height, with rounded corners; returns (image, mask)."""
+    height = _size(height, "framed height")
+    if not isinstance(shot, Image.Image) or shot.width <= 0 or shot.height <= 0:
+        raise ValueError(f"shot must be a non-empty image, not {shot!r}")
     shot = shot.convert("RGB")
     shot = shot.resize((round(shot.width * height / shot.height), height), Image.LANCZOS)
     mask = Image.new("L", shot.size, 0)
