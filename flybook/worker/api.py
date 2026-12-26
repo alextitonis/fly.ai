@@ -212,7 +212,7 @@ def set_handle(user: dict, wallet: str | None, body: dict) -> dict:
 
 
 def cap_message(info: dict) -> str:
-    if info["holder"]:
+    if isinstance(info, dict) and info.get("holder") is True:
         return f"you already have {MAX_FLIES} flies, the most per holder"
     return (f"free accounts make {FREE_FLIES} fly; hold " + f"{chain.MIN_TOKENS:f}".rstrip("0").rstrip(".")
             + f" $FLYAI to make up to {MAX_FLIES}")
