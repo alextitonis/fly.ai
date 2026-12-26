@@ -27,8 +27,11 @@ OUT = HERE.parent / "world" / "src" / "radio" / "radio.json"
 
 def main() -> None:
     meta = json.loads(decode.META_PATH.read_text())
+    fp = decode.cached_fingerprint(meta)
+    if any(fp.get(k) != v for k, v in decode.caption_schema().items()):
+        raise SystemExit("stale caption readout; run python radio/decode.py --cache before exporting")
+    dt = float(fp["dt"])
     d = np.load(decode.READOUT_PATH, allow_pickle=False)
-    dt = float(meta["fingerprint"]["dt"])
     steps = windows(dt)[1]
     P = d["P"]
     if P.shape[0] != steps:

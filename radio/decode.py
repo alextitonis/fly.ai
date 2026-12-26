@@ -35,13 +35,30 @@ READOUT_PATH = MODEL_DIR / "readout.npz"
 META_PATH = MODEL_DIR / "readout.json"
 
 
+def caption_schema() -> dict:
+    """The part of the training fingerprint the browser must also match."""
+    # Output column i means NAMES[i]. Dict equality alone ignores that order.
+    # Round-trip the stimuli so tuples compare equal to their JSON lists.
+    return {"version": CALIBRATION_VERSION, "contexts": json.loads(json.dumps(CONTEXTS)),
+            "names": list(NAMES)}
+
+
 def fingerprint(dt_step: float, trials: int, seed: int) -> dict:
     """Everything that changes what calibrate() would produce. Compared with
     `==` against a cached run's fingerprint (a plain dict of JSON-safe values,
     same approach as flybook/worker/tick.py's `vocab["config"] != CONFIG` check)
     to decide whether the cache is still valid."""
-    return {"version": CALIBRATION_VERSION, "contexts": CONTEXTS, "dt": dt_step,
-            "trials": trials, "seed": seed}
+    return {**caption_schema(), "dt": dt_step, "trials": trials, "seed": seed}
+
+
+def cached_fingerprint(meta: dict) -> dict:
+    """Older writers saved CONTEXTS in training order, before names were explicit."""
+    fp = meta.get("fingerprint")
+    if not isinstance(fp, dict):
+        return {}
+    if "names" not in fp and isinstance(fp.get("contexts"), dict):
+        return {**fp, "names": list(fp["contexts"])}
+    return fp
 
 
 def calibrate(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7) -> tuple[Readout, float]:
@@ -65,18 +82,15 @@ def calibrate(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7) -> tuple[R
 def calibrate_cached(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7,
                       cache: bool = True, force: bool = False) -> tuple[Readout, float]:
     """Like `calibrate()`, but reuses a saved readout from `radio/model/` when
-    its fingerprint (CONTEXTS, dt, trials, seed, CALIBRATION_VERSION) matches --
+    its fingerprint (CONTEXTS, NAMES, dt, trials, seed, CALIBRATION_VERSION) matches --
     so a redeployed/restarted station doesn't pay the 1-2 minute calibration
     cost every cold start (see radio/README.md's "On the site" section).
     `force=True` (or deleting radio/model/) always recalibrates and, if
     `cache`, overwrites the saved copy."""
-    # round-tripped through JSON so it's plain lists/numbers throughout, same shape a cached
-    # fingerprint comes back as after json.loads -- otherwise CONTEXTS' tuples would never equal
-    # the lists JSON deserializes them into, and the cache would always look stale.
-    fp = json.loads(json.dumps(fingerprint(brain.dt, trials, seed)))
+    fp = fingerprint(brain.dt, trials, seed)
     if cache and not force and META_PATH.exists() and READOUT_PATH.exists():
         meta = json.loads(META_PATH.read_text())
-        if meta.get("fingerprint") == fp:
+        if cached_fingerprint(meta) == fp:
             print(f"radio: using cached caption readout from {meta.get('trained_at', 'unknown time')} "
                   f"(cross-validated score {meta['cv_score']:.3f})", flush=True)
             return Readout.load(READOUT_PATH), float(meta["rest"])
@@ -135,7 +149,7 @@ if __name__ == "__main__":
         MODEL_DIR.mkdir(exist_ok=True)
         readout.save(READOUT_PATH)
         META_PATH.write_text(json.dumps({
-            "fingerprint": json.loads(json.dumps(fingerprint(brain.dt, args.trials, 7))),
+            "fingerprint": fingerprint(brain.dt, args.trials, 7),
             "rest": rest, "cv_score": readout.cv_score,
             "trained_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         }, indent=1))
