@@ -18,6 +18,7 @@ Readouts are scored leave-one-match-out, exactly as in reservoir.py:
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -56,9 +57,16 @@ def encoder_arrays(settings: list[dict]) -> dict[str, np.ndarray]:
     return {k: np.asarray([s.get(k, v) for s in settings], np.float32) for k, v in ENCODER.items()}
 
 
-def load(path: Path) -> list[dict]:
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+def load(path: Path, *, digest=None) -> list[dict]:
+    """Read the recording, optionally fingerprinting the same bytes we replay."""
+    frames = []
+    with gzip.open(path, "rb") as f:
+        for line in f:
+            if digest is not None:
+                digest.update(line)
+            if line.strip():
+                frames.append(json.loads(line))
+    return frames
 
 
 # ---- which moments to learn from ----------------------------------------------------------
@@ -179,25 +187,34 @@ def replay_folder(folder: str, encoder: dict, cache_key: str, average: bool = Fa
     cache = Path(folder) / "replay" / cache_key
     cache.mkdir(parents=True, exist_ok=True)
     flies = len(next(iter(encoder.values())))
+    settings = {key: np.asarray(value).tolist() for key, value in encoder.items()}
     brain = None
     matches = []
     for i, path in enumerate(files):
-        frames = load(path)
+        digest = hashlib.sha256()
+        frames = load(path, digest=digest)
         punches, dodges = press_moments(frames), dodge_moments(frames)
         want = {m[0] for m in punches} | {m[0] for m in dodges}
         cached = cache / (path.name.split(".")[0] + ".npz")
+        # The folder key names an experiment. Its inputs can change, including
+        # the position in sorted order that supplies each match's noise seed.
+        signature = json.dumps({"version": 1, "recording": digest.hexdigest(),
+                                "encoder": settings, "seed": i}, sort_keys=True)
+        ts = np.asarray(sorted(want), np.int64)
+        traces = None
         if cached.exists():
-            d = np.load(cached)
-            traces = {int(t): x for t, x in zip(d["t"], d["X"])}
-        else:
+            with np.load(cached) as d:
+                if ("signature" in d and d["signature"].item() == signature
+                        and np.array_equal(d["t"], ts)):
+                    traces = {int(t): x for t, x in zip(ts, d["X"])}
+        if traces is None:
             if brain is None:
                 brain = FlyBrain(device="auto", batch=flies)
                 print(f"replaying on {brain.device}, {brain.batch} flies at once", flush=True)
             traces = replay(frames, brain, encoder, want, seed=i)
-            ts = sorted(traces)
-            np.savez_compressed(cached, t=np.asarray(ts, np.int64),
-                                X=np.stack([traces[t] for t in ts]).astype(np.float16) if ts else
-                                np.zeros((0, flies, 1), np.float16))
+            # Preserve the simulation's float32 values for scoring and averaging.
+            X = np.stack([traces[t] for t in ts]) if ts.size else np.empty((0, flies, 1), np.float32)
+            np.savez_compressed(cached, signature=signature, t=ts, X=X)
         if average:
             traces = {t: x.mean(0, keepdims=True) for t, x in traces.items()}
         print(f"  {path.name.split('.')[0]}: {len(frames)} frames, {len(punches)} punches, "
