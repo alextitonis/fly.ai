@@ -221,7 +221,10 @@ def cap_message(info: dict) -> str:
 def made_count(info: dict) -> int:
     """Flies that count toward the cap: ones you made or bred, not ones born from automatic mating or hatched
     from a merch gift code."""
-    return sum(1 for f in info["flies"] if not f.get("auto_born") and not f.get("gift"))
+    flies = info.get("flies") if isinstance(info, dict) else None
+    if not isinstance(flies, (list, tuple)):
+        return 0
+    return sum(1 for f in flies if isinstance(f, dict) and not f.get("auto_born") and not f.get("gift"))
 
 
 def create_fly(user: dict, wallet: str | None, body: dict, ip: str) -> dict:
