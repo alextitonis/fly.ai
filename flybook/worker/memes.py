@@ -118,6 +118,8 @@ def pick(items: list, post_id: int, salt: int = 0):
 
 
 def color_name(hex_color: str) -> str:
+    if not isinstance(hex_color, str) or not re.fullmatch(r"#?[0-9a-fA-F]{6}", hex_color):
+        return "red"
     try:
         rgb = tuple(int(hex_color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
     except (ValueError, TypeError):
