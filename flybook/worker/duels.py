@@ -71,8 +71,13 @@ def run_duels(runner: PatchRunner, duels: list[dict], flies: dict[str, dict], se
     out = []
     ready = []
     for d in duels:
+        if not isinstance(d, dict) or not d.get("a_fly") or not d.get("b_fly"):
+            if isinstance(d, dict) and d.get("id"):
+                out.append({"id": d["id"], "status": "cancelled"})
+            continue
         a, b = flies.get(d["a_fly"]), flies.get(d["b_fly"])
-        if not a or not b or a.get("active") is False or b.get("active") is False:
+        if not isinstance(a, dict) or not isinstance(b, dict) or not a or not b \
+                or a.get("active") is False or b.get("active") is False:
             out.append({"id": d["id"], "status": "cancelled"})
         else:
             ready.append((d, a, b))
