@@ -27,6 +27,10 @@ def main() -> None:
     p.add_argument("--fly", action="append", help="launch for this fly id instead (repeatable)")
     p.add_argument("--wait", type=float, default=90.0, help="seconds after pausing, so a round already running can finish")
     args = p.parse_args()
+    if (args.count <= 0 or args.wait != args.wait or args.wait in (float("inf"), float("-inf"))
+            or args.wait < 0 or (args.fly is not None and (len(set(args.fly)) != len(args.fly)
+            or any(not isinstance(f, str) or not f.strip() or any(c.isspace() for c in f) for f in args.fly)))):
+        raise ValueError(f"launch_now needs a positive count, finite non-negative wait and unique non-blank fly ids, not {args!r}")
     url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
     if not (url and key):
         raise SystemExit("set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY")
