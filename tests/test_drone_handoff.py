@@ -639,3 +639,24 @@ def test_sighting_on_a_pad_is_left_while_that_pad_is_avoided():
     tick(agents)
     assert agents[1].hf.holding == "0:1"
     assert agents[1].route.avoid == []
+
+
+def test_malformed_broadcast_is_dropped_not_a_crash():
+    # The link is a LAN multicast: anyone on it can send a dict. A broadcast whose fields are missing
+    # or the wrong shape is dropped; the good one after it still lands.
+    clock, links, agents = fleet(2, [(0.0, 0.0), (6.0, 0.0)])
+    good = {"id": 0, "t": 0.0, "xy": [0.0, 0.0], "z": 6.5, "state": "PATROL", "battery": 0.9,
+            "row": 1, "done": [], "finds": []}
+    bad = [
+        {"t": 0.0, "xy": [0, 0], "z": 6.5, "state": "PATROL"},                      # no id
+        {"id": "zero", "t": 0.0, "xy": [0, 0], "z": 6.5, "state": "PATROL"},       # id not an int
+        {"id": 0, "t": 0.0, "xy": "here", "z": 6.5, "state": "PATROL"},            # xy not a pair
+        {"id": 0, "t": 0.0, "xy": [0, 0], "z": "high", "state": "PATROL"},         # z not a number
+        {**good, "row": "first"},                                                  # row not an int
+        {**good, "done": 5},                                                       # done not a list
+        {**good, "finds": 5},                                                      # finds not a list
+    ]
+    links[1].inbox.extend(bad + [good])
+    agents[1].tick()
+    assert list(agents[1].peers) == [0]
+    assert agents[1].route.claims[1][0] == 0

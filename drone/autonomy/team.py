@@ -52,6 +52,56 @@ LAYER = 1.5         # m between drones' patrol heights
 CLEAR_STATION = 4.0 # m: the sim keeps trees at least this far off the station's first pad (run_team.py)
 
 
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool) and bool(np.isfinite(v))
+
+
+def _is_pair(v) -> bool:
+    return isinstance(v, (list, tuple, np.ndarray)) and len(v) == 2 and all(_is_number(c) for c in v)
+
+
+def _valid_broadcast(msg) -> bool:
+    """A teammate broadcast with the fields tick() and its readers rely on, in the shapes they rely on.
+
+    The link is a LAN multicast (udp_link.py): anyone on it can send a dict, and a malformed one must be
+    dropped, not crash the mission loop with a KeyError on msg["id"] or a TypeError on its xy/z/row.
+    Optional fields are checked only when present, so older senders without them still count."""
+    if not isinstance(msg, dict):
+        return False
+    if not isinstance(msg.get("id"), (int, np.integer)) or isinstance(msg.get("id"), bool):
+        return False
+    if not _is_pair(msg.get("xy")) or not _is_number(msg.get("z")) or not isinstance(msg.get("state"), str):
+        return False
+    if "t" in msg and not _is_number(msg["t"]):
+        return False
+    if msg.get("battery") is not None and not _is_number(msg["battery"]):
+        return False
+    if msg.get("home") is not None and not _is_pair(msg["home"]):
+        return False
+    if "sigma" in msg and not _is_number(msg["sigma"]):
+        return False
+    row = msg.get("row")
+    if row is not None and (not isinstance(row, (int, np.integer)) or isinstance(row, bool)):
+        return False
+    done = msg.get("done", [])
+    if not isinstance(done, (list, tuple)) or any(
+            not isinstance(d, (list, tuple)) or len(d) != 2
+            or not isinstance(d[0], (int, np.integer)) or isinstance(d[0], bool) or not _is_number(d[1]) for d in done):
+        return False
+    finds = msg.get("finds", [])
+    if not isinstance(finds, (list, tuple)) or any(
+            not isinstance(f, (list, tuple)) or len(f) < 3 or not isinstance(f[0], str)
+            or not _is_number(f[1]) or not _is_number(f[2]) for f in finds):
+        return False
+    sights = msg.get("sights") or []
+    if not isinstance(sights, (list, tuple)) or any(
+            not isinstance(s, (list, tuple)) or len(s) < 5 or not _is_number(s[1]) or not _is_number(s[2])
+            or not _is_number(s[3]) for s in sights):
+        return False
+    looked = msg.get("looked") or []
+    return isinstance(looked, (list, tuple)) and all(isinstance(x, (list, tuple)) and len(x) >= 2 for x in looked)
+
+
 def affords_detour(energy: EnergyPolicy, level: float | None, here: np.ndarray, sight: np.ndarray, home: np.ndarray,
                    height: float, sigma: float = 0.0) -> bool:
     """Battery covers flying to the sighting and home from there. `EnergyPolicy` sees that whole path as the way home."""
@@ -717,6 +767,8 @@ class TeamAgent:
             self.route.now = t
         if self.link is not None:
             for msg in self.link.receive():
+                if not _valid_broadcast(msg):
+                    continue            # a malformed broadcast is dropped, not a crash mid-flight
                 self.peers[int(msg["id"])] = {**msg, "heard": t}
                 if self.route is not None:
                     self.route.heard(msg, t)
