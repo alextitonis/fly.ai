@@ -51,11 +51,25 @@ TURN_MIN = 0.3             # rad/s
 STOP_SPIKES = 4            # MDN spikes in the pilot's window that brake the 0.6 m/s cruise to nothing
 
 
+def _brain_types(brain):
+    ct = getattr(brain, "cell_type", None)
+    if not isinstance(ct, np.ndarray) or ct.ndim != 1 or ct.size < 1 or not callable(getattr(brain, "cells", None)):
+        raise ValueError(f"hear needs a brain with a 1-D cell_type array and cells(), not {brain!r}")
+    return ct
+
+
 def ear(brain, channel: str, side: str) -> np.ndarray:
-    return brain.cells(sorted({str(t) for t in np.unique(brain.cell_type) if str(t).startswith(channel)}), side)
+    _brain_types(brain)
+    if channel not in CHANNELS or side not in ("L", "R"):
+        raise ValueError(f"ear needs a channel in {CHANNELS} and side L/R, not {channel!r}, {side!r}")
+    types = sorted({str(t) for t in np.unique(brain.cell_type) if str(t).startswith(channel)})
+    if not types:
+        raise ValueError(f"ear found no {channel} cells in this brain")
+    return brain.cells(types, side)
 
 
 def dopamine_types(brain) -> list[str]:
+    _brain_types(brain)
     return sorted({str(t) for t in np.unique(brain.cell_type) if str(t).startswith(("PAM", "PPL1"))})
 
 
@@ -127,6 +141,18 @@ def rolling(trace: np.ndarray, cols: list[int], window: int) -> np.ndarray:
 
 
 def decoder(X: np.ndarray, y: np.ndarray, folds: int = 4, lam: float = 100.0) -> float:
+    if isinstance(X, (str, bytes)) or X is None or isinstance(y, (str, bytes)) or y is None:
+        raise ValueError(f"decoder needs finite features and class labels, not {X!r}, {y!r}")
+    X, y = np.asarray(X), np.asarray(y)
+    if (X.ndim != 2 or X.shape[1] < 1 or X.dtype == bool or X.dtype.kind not in "fiu"
+            or not np.all(np.isfinite(X.astype(float))) or y.ndim != 1 or len(y) != len(X)
+            or y.dtype == bool or y.dtype.kind not in "iu" or len(set(y.tolist())) < 2 or np.any(y < 0)
+            or isinstance(folds, bool) or not isinstance(folds, (int, np.integer)) or not 2 <= folds <= len(y)
+            or isinstance(lam, bool) or not isinstance(lam, (int, float, np.integer, np.floating))
+            or not 0 < lam < float("inf")):
+        raise ValueError(f"decoder needs finite features, non-negative labels, 2..n folds and positive lambda, "
+                         f"not {X.shape}, {y!r}, {folds!r}, {lam!r}")
+    X = X.astype(float)
     rng = np.random.default_rng(0)
     fold = rng.permutation(len(y)) % folds
     Y = np.eye(y.max() + 1)[y]
