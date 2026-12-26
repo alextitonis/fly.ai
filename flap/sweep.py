@@ -28,6 +28,12 @@ OUT = HERE / "results"
 
 
 def summary(rs):
+    if not isinstance(rs, (list, tuple)) or not rs or any(not isinstance(r, dict) for r in rs) or any(
+            isinstance(r.get(k), bool) or not isinstance(r.get(k), int) or r[k] < 0
+            for r in rs for k in ("pipes", "flaps")) or any(
+            not isinstance(r.get("seconds"), (int, float)) or isinstance(r.get("seconds"), bool)
+            or r["seconds"] != r["seconds"] or abs(r["seconds"]) == float("inf") or r["seconds"] <= 0 for r in rs):
+        raise ValueError(f"runs must be dicts with non-negative int pipes/flaps and positive finite seconds, not {rs!r}")
     pipes = [r["pipes"] for r in rs]
     return {"mean_pipes": round(statistics.mean(pipes), 2), "max_pipes": max(pipes),
             "passed_1+": sum(p > 0 for p in pipes), "mean_seconds": round(statistics.mean(r["seconds"] for r in rs), 2),
