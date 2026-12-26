@@ -31,6 +31,8 @@ FILES = {
 
 def has_data(data: Path | str = DATA) -> bool:
     """True if both brain files are in `data`."""
+    if not isinstance(data,(str,Path)) or not str(data):
+        raise ValueError(f"data must be a non-empty path, not {data!r}")
     return all((Path(data) / name).exists() for name in FILES)
 
 
@@ -46,6 +48,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     """Fetch the prebuilt brain files into `data`, checking their sha256.
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
+    if (not isinstance(data,(str,Path)) or not str(data) or not isinstance(force,bool)
+            or not isinstance(url,str) or not (url.startswith("https://") or url.startswith("http://"))
+            or not url.split("://",1)[1].strip("/")):
+        raise ValueError(f"download needs a non-empty data path, an http(s) url and a bool force, not {data!r}, {url!r}, {force!r}")
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
@@ -85,6 +91,8 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
 
 def ensure_data(data: Path | str | None = None) -> Path:
     """The data folder, downloading the prebuilt brain first if it isn't there yet."""
+    if data is not None and (not isinstance(data,(str,Path)) or not str(data)):
+        raise ValueError(f"data must be a non-empty path or None, not {data!r}")
     data = DATA if data is None else Path(data)
     if has_data(data):
         return data
