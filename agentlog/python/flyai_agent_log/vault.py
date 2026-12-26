@@ -107,7 +107,9 @@ def _call(sig: str, parts: list) -> str:
 # ---- the quantum phrase (BIP-39 English, 24 words) ----
 
 def normalize(phrase: str) -> str:
-    return " ".join(str(phrase).strip().lower().split())
+    if not isinstance(phrase, str):
+        raise ValueError(f"phrase must be a string, not {phrase!r}")
+    return " ".join(phrase.strip().lower().split())
 
 
 def new_phrase() -> str:
@@ -117,6 +119,8 @@ def new_phrase() -> str:
 
 def phrase_valid(phrase: str) -> bool:
     """True for 24 BIP-39 English words with a correct checksum (catches a mistyped word)."""
+    if not isinstance(phrase, str):
+        return False
     words = normalize(phrase).split(" ")
     if len(words) != 24:
         return False
@@ -195,7 +199,23 @@ _WITHDRAW = _k(b"QuantumVault.withdraw")
 _CANCEL = _k(b"QuantumVault.cancelRecovery")
 
 
+def _check_tokens_amounts(tokens, amounts) -> None:
+    if (not isinstance(tokens, (list, tuple)) or not isinstance(amounts, (list, tuple))
+            or not tokens or len(tokens) != len(amounts)
+            or any(isinstance(a, bool) or not isinstance(a, int) or a < 0 for a in amounts)):
+        raise ValueError(f"tokens and amounts must be same non-zero length, amounts non-negative ints, not {tokens!r}, {amounts!r}")
+    for t in tokens:
+        _address(t)
+
+
+def _check_int(v, name: str) -> None:
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise ValueError(f"{name} must be a non-negative integer, not {v!r}")
+
+
 def withdraw_digest(owner, index, key, tokens, amounts, to, deadline, next_key, chain_id=CHAIN_ID, vault=VAULT) -> str:
+    _check_tokens_amounts(tokens, amounts)
+    _check_int(index, "index"); _check_int(deadline, "deadline"); _check_int(chain_id, "chain_id")
     return _hex(_k(_WITHDRAW + _uint(chain_id) + _address(vault) + _address(owner) + _uint(index, 64) + _b32(key)
                    + _k(b"".join(_address(t) for t in tokens)) + _k(b"".join(_uint(a) for a in amounts))
                    + _address(to) + _uint(deadline, 64) + _b32(next_key)))
@@ -219,18 +239,24 @@ def setup_tx(phrase: str, owner: str, vault: str = VAULT, chain_id: int = CHAIN_
 
 def approve_tx(token: str, amount: int, vault: str = VAULT) -> dict:
     """Let the vault take `amount` of `token` (send to the token, before deposit_tx)."""
+    _address(token); _check_int(amount, "amount")
     return _tx(_call("approve(address,uint256)", [_address(vault), _uint(amount)]), 0, token)
 
 
 def deposit_tx(token: str, amount: int, vault: str = VAULT) -> dict:
+    _check_int(amount, "amount")
     return _tx(_call("deposit(address,uint256)", [_address(token), _uint(amount)]), 0, vault)
 
 
 def deposit_eth_tx(amount: int, vault: str = VAULT) -> dict:
+    _check_int(amount, "amount"); _address(vault)
     return _tx(_call("depositETH()", []), amount, vault)
 
 
 def withdraw_tx(tokens, amounts, to, deadline, sig, next_key, vault: str = VAULT) -> dict:
+    _check_tokens_amounts(tokens, amounts); _check_int(deadline, "deadline"); _address(vault)
+    if not isinstance(sig, (list, tuple)) or len(sig) != LEN:
+        raise ValueError(f"sig must be {LEN} one-time signature words, not {sig!r}")
     return _tx(_call("withdraw(address[],uint256[],address,uint64,bytes32[],bytes32)", [
         ("dyn", _array([_address(t) for t in tokens])), ("dyn", _array([_uint(a) for a in amounts])), _address(to),
         _uint(deadline, 64), ("dyn", _array([_b32(s) for s in sig])), _b32(next_key)]), 0, vault)
