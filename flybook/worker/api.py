@@ -352,9 +352,11 @@ def poke(user: dict, wallet: str | None, body: dict) -> dict:
     player(user, wallet)
     spot = {}
     if body.get("x") is not None or body.get("y") is not None:
+        if any(isinstance(body.get(k), bool) or not isinstance(body.get(k), (int, float)) for k in ("x", "y")):
+            raise ApiError(400, "x and y must be numbers between 0 and 1")
         try:
             x, y = float(body.get("x")), float(body.get("y"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ApiError(400, "x and y must be numbers between 0 and 1")
         if not (0 <= x <= 1 and 0 <= y <= 1):
             raise ApiError(400, "x and y must be numbers between 0 and 1")
