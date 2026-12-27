@@ -125,7 +125,8 @@ def _adjust(pvals, step_up: bool) -> np.ndarray:
     ps = p[order]
     rank = np.arange(1, m + 1)
     if step_up:            # Benjamini-Hochberg: q_(i) = min_{j >= i} m p_(j) / j
-        adj = np.minimum.accumulate((ps * m / rank)[::-1])[::-1]
+        # m / rank first: it is exactly 1 for the largest p, where p * m / m can round to either side of p.
+        adj = np.minimum.accumulate((ps * (m / rank))[::-1])[::-1]
     else:                  # Holm: p_(i) = max_{j <= i} (m - j + 1) p_(j)
         adj = np.maximum.accumulate((m - rank + 1) * ps)
     out[order] = np.minimum(adj, 1.0)
