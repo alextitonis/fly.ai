@@ -26,16 +26,33 @@ for step in range(50):                   # one second at 20 ms per step
         print(f"left giant fiber fired at {step * brain.dt:.2f} s")
 ```
 
-## What's new in 0.2.0
+## What's new in 0.3.0
 
-* `FlyBrain(..., deterministic=True)`: the same spikes on any machine and at any thread count (below).
-* Brain downloads: a corrupt file is replaced instead of kept, existing files are kept with a warning when they
-  come from another release, and two processes downloading at once no longer clash.
-* `flybrain.sleep`: a day with no examples is skipped instead of crashing, small holdouts can't hide a recent
-  regression, and `experts=True` handles multi-output predictions and empty batches.
-* Fixes in the reservoir AUC (tied scores get their average rank), the eyes' threat channel (respects the encoder
-  cap) and the web export (empty and uniform weight matrices).
-* A reservoir benchmark against shuffled, rewired and random networks (results below).
+New:
+
+* `flybrain.stats`: paired runs with matched blanks, exact sign-flip tests, Holm and BH corrections (below).
+* `flybrain.controls`: shuffled, rewired and random versions of the wiring to compare the real one against, each with
+  a report of what it kept.
+* `brain.refresh_csr()`: call it after changing the wiring of a `deterministic=True` or CUDA brain.
+
+Results that can change:
+
+* Readouts drop components that are only rounding noise. With fewer samples than components, these could make
+  predictions wrong by a factor of millions. A readout also reports how many components it really kept.
+* The eye input is rescaled when `dt` isn't 0.020, like `tonic` already was.
+* `flybrain.sleep`: `r2` scores each output against its own mean, a new expert starts from the shared model, and small
+  nights and every context are checked before a night is accepted.
+* A neuron listed twice in `stimulate` or `inject` gets both amounts.
+
+Fixes:
+
+* `stimulate` and `inject` take an empty list, or one neuron with an amount per fly. Changing the returned spikes no
+  longer affects the next step.
+* `Trace` accepts boolean masks and repeated neurons, and `Readout.load` finds files saved without `.npz`.
+* Filling the sleep memory is hundreds of times faster.
+* The web export is the same byte for byte each time, and only deletes its own old files.
+* An empty `FLY_DATA` counts as not set, and `flybrain build` recovers from interrupted downloads.
+* The reservoir benchmark was corrected and rerun (below).
 
 Most of these fixes came from outside contributors. Thank you.
 
@@ -52,6 +69,8 @@ Most of these fixes came from outside contributors. Thank you.
   context (season, task) in the mix, and refuses a night that would forget. `experts=True` keeps one model per
   context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
 * `flybrain.stats`: the statistics the notebooks share (see below).
+* `flybrain.controls`: `weight_shuffle`, `degree_preserving` and `erdos_renyi` control wirings, matched to the real
+  one's input strength.
 
 ## Statistics
 
