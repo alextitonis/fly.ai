@@ -277,7 +277,8 @@ class FlyBrain:
         self.steps += 1
         flat = fired if xp is np else fired.get()
         if B == 1:
-            return flat
+            # The next step still needs self.fired. GPU results are already copies.
+            return flat.copy() if xp is np else flat
         rows, cols = np.divmod(flat, B)
         order = np.argsort(cols, kind="stable")
         return np.split(rows[order], np.cumsum(np.bincount(cols, minlength=B))[:-1])

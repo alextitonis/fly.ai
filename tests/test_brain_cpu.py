@@ -35,6 +35,16 @@ def test_stimulated_neuron_fires_and_drives_its_target(make_brain):
     assert third == set()
 
 
+@pytest.mark.parametrize("deterministic", [False, True])
+def test_reindexing_reported_spikes_does_not_change_propagation(make_brain, deterministic):
+    brain = make_brain(noise=False, deterministic=deterministic)
+    fired = brain.step(inject=[([A], 1.5)])
+    # Convert the recorded indices to one-based IDs for export.
+    fired += 1
+    np.testing.assert_array_equal(fired, [A + 1])
+    assert set(brain.step()) == {B, SENS}
+
+
 def test_weak_stimulus_does_not_fire(make_brain):
     brain = make_brain(noise=False)
     brain.stimulate([A], 0.5)
