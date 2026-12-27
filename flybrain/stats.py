@@ -302,8 +302,10 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
             c_stim, _, _ = _run(brain, stim, steps, cells)
             _restore(brain, snap)
             c_blank, tot, tot_cells = _run(brain, blank, steps, cells)
-            r_stim[i] = (c_stim / window).mean(axis=1)
-            r_blank[i] = (c_blank / window).mean(axis=1)
+            # Average the integer counts first: dividing each fly's count first rounds, and equal
+            # totals split differently over the flies would then leave a tiny nonzero delta.
+            r_stim[i] = c_stim.mean(axis=1) / window
+            r_blank[i] = c_blank.mean(axis=1) / window
             checks = [(tot, brain.n)] + ([] if all_cells else [(tot_cells, n_unique)])
             good = True
             for t, size in checks:

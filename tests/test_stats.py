@@ -210,6 +210,18 @@ def test_paired_runs_empty_stimulus_equals_blank(make_brain):
     assert all(sign_flip(r.delta[:, j]).p == 1.0 for j in range(3))
 
 
+def test_paired_runs_equal_spike_totals_are_a_tie(make_brain):
+    from conftest import A
+    brain = make_brain(batch=4, noise=False)
+    # The same four doses, handed to the flies in a different order: A fires equally often in total.
+    dose, reordered = [1.0, 0.5, 0.3, 0.2], [1.0, 0.2, 0.5, 0.3]
+    r = paired_runs(brain, [([A], dose)], [([A], reordered)], seeds=range(6), steps=150, settle_s=0.0, cells=[A])
+    assert np.all(r.stim > 0)
+    assert not r.delta.any()
+    s = sign_flip(r.delta[:, 0])
+    assert s.p == 1.0 and s.n_nonzero == 0
+
+
 def test_paired_runs_stimulus_drives_target(make_brain):
     from conftest import A, B
     brain = make_brain(batch=2)
