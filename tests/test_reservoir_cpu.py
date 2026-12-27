@@ -201,6 +201,36 @@ def test_readout_basis_has_no_null_principal_component_in_float32():
     assert r_dup.components == 4
 
 
+def test_bases_for_drops_spurious_component_from_constant_background_traces():
+    # Steady tonic float32 traces (e.g. 0.1 across 200 trials) accumulate a
+    # ~1.5e-6 error in float32 X.mean(0), and even in float64 np.full((6, 10), 0.1)
+    # leaves a 1-ULP residual where s[0] > s[0] * N * eps was tautologically true.
+    # That phantom PC had sd = 1e-6 and blew up predictions whenever a background
+    # neuron spiked once on a held-out trial.
+    from flybrain.reservoir import bases_for, project
+
+    for X_const in (
+        np.full((200, 30), np.float32(0.1)),
+        np.full((6, 10), 0.1, dtype=np.float64),
+    ):
+        mu, P, sd = bases_for(X_const, [5])[5]
+        assert P.shape == (X_const.shape[1], 0)
+        assert sd.size == 0
+        X_probe = X_const[:2].copy()
+        X_probe[0, 0] += 1.0
+        assert project((mu, P, sd), X_probe).shape == (2, 0)
+
+    y = np.tile([0, 1], 100)
+    X = np.full((200, 50), np.float32(0.1))
+    X[:, 0] += (y * 4e-6).astype(np.float32)
+    r = Readout.fit(X[:160], y[:160], kind="logistic", components=(5,), lambdas=(1e-2,))
+    assert r.components == 1
+    X_te = X[160:164].copy()
+    X_te[1, 1] = np.float32(1.1)  # one background spike on a positive held-out trial (y=1)
+    preds = r.predict(X_te)
+    assert preds[1] > 0.8 and preds[0] < 0.2
+
+
 def test_readout_save_load_round_trip_without_suffix(tmp_path):
     # save() goes through np.savez, which appends .npz to a bare path, so a
     # readout saved to "readout" lives at "readout.npz" — load() with the

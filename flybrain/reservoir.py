@@ -136,21 +136,32 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
 def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
-    mu = X.mean(0)
+    X_arr = np.asarray(X)
+    in_dtype = np.result_type(X_arr.dtype, np.float32)
+    in_eps = np.finfo(in_dtype).eps
+    # Centre in float64 so steady float32 background traces do not pick up a
+    # ~1e-6 mean-accumulation residual that SVD mistakes for a real component.
+    mu64 = X_arr.mean(0, dtype=np.float64)
+    Xc = X_arr.astype(np.float64, copy=False) - mu64
+    mu = mu64
     out, vt, rank = {}, None, 0
     for k in ks:
         if k is None:
-            P = np.eye(X.shape[1], dtype=np.float32)
+            P = np.eye(X_arr.shape[1], dtype=np.float32)
         else:
             if vt is None:
-                _, s, vt = np.linalg.svd(X - mu, full_matrices=False)
+                _, s, vt = np.linalg.svd(Xc, full_matrices=False)
                 # Centred X has rank at most n - 1 (less if rows repeat): past the
                 # rank a "component" is a null direction whose training scale is
                 # ~0, so standardising by sd + 1e-6 would blow new data up by ~1e6
-                # along it. Keep only the components that exist.
-                rank = int((s > s[0] * max(X.shape) * np.finfo(s.dtype).eps).sum()) if s.size and s[0] > 0 else 0
+                # along it. Floor against float64 mean-subtraction ULP noise too so
+                # an all-constant nonzero matrix resolves to rank 0 instead of 1.
+                mean_floor = float(np.linalg.norm(mu64) * np.sqrt(len(X_arr))) * np.finfo(np.float64).eps
+                spread_floor = (float(s[0]) if s.size else 0.0) * in_eps
+                cutoff = max(spread_floor, mean_floor) * max(X_arr.shape)
+                rank = int((s > cutoff).sum()) if s.size and s[0] > 0 else 0
             P = vt[:min(k, rank)].T.astype(np.float32)
-        sd = ((X - mu) @ P).std(0) + 1e-6
+        sd = (Xc @ P).std(0) + 1e-6
         out[k] = (mu, P, sd)
     return out
 
