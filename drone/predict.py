@@ -370,7 +370,7 @@ def trials(brain, chase, seed: int, reps: int, dna02) -> tuple[dict, np.ndarray,
             def tally(step: int, fired) -> None:
                 for k, (lo, hi) in WINDOWS.items():
                     if lo <= step < hi:
-                        for f, x in enumerate(fired):
+                        for f, x in enumerate(fired if isinstance(fired, list) else [fired]):
                             counts[k][f, x] += 1
             for t in range(-25, 0):
                 tally(t, brain.step())
