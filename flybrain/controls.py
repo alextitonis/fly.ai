@@ -144,8 +144,9 @@ def _safe_corr(a: np.ndarray, b: np.ndarray) -> float:
     b = np.asarray(b, dtype=np.float64)
     if a.size < 2:
         return float("nan")
-    sa = float(a.std())
-    sb = float(b.std())
+    # Equal input sums (`flybrain.build` normalises them to 1) differ by float32 rounding, about 1e-7.
+    # That spread is not variation: correlating it returns noise instead of the constant case below.
+    sa, sb = (0.0 if x.std() <= 1e-6 * np.abs(x).max() else float(x.std()) for x in (a, b))
     if sa == 0.0 and sb == 0.0:
         return 1.0 if np.allclose(a, b) else 0.0
     if sa == 0.0 or sb == 0.0:

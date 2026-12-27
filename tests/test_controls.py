@@ -194,6 +194,19 @@ def test_default_match_input_matches_flybrain_normalization(make_brain):
     assert rep_er_raw.match_input is False
 
 
+@pytest.mark.parametrize("fn", [weight_shuffle, degree_preserving, erdos_renyi])
+def test_report_input_corr_is_one_when_every_row_is_normalised(fn):
+    # Every neuron has inputs summing to 1, as `flybrain.build` leaves them.
+    n = 50
+    raw = np.random.default_rng(0).uniform(0.1, 1.0, (n, n)) * (np.arange(n)[:, None] != np.arange(n))
+    raw[(np.arange(n)[:, None] - np.arange(n)) % 3 == 1] = 0
+    W = sparse.csr_matrix((raw / raw.sum(axis=1, keepdims=True)).astype(np.float32))
+    W_ctrl, report = fn(W, seed=0)
+    np.testing.assert_allclose(np.asarray(W_ctrl.sum(axis=1)).ravel(), 1.0, atol=1e-6)
+    assert report.input_abs_corr == 1.0
+    assert report.input_sum_corr == 1.0
+
+
 def test_weight_shuffle_preserves_existing_self_loops():
     # weight_shuffle keeps the exact (post, pre) pairs, including existing self-loops.
     W = sparse.csr_matrix(
