@@ -97,6 +97,69 @@ def test_download_all_refetches_a_zero_byte_source(tmp_path, monkeypatch):
     assert (raw / "table.feather").read_bytes() == b"the real table"
 
 
+def test_download_all_refetches_a_partial_nonzero_source(tmp_path, monkeypatch):
+    # An interrupted manual download/copy leaves a non-zero prefix, not a
+    # zero-byte file: build() used to keep it for ever and crash parsing it
+    # on every rerun, instead of recovering like it does for zero bytes.
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.feather as feather
+    import zipfile
+
+    from flybrain import build as build_mod
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    whole = tmp_path / "whole.feather"
+    feather.write_table(pa.table({"a": [1, 2, 3]}), whole)
+    (raw / "table.feather").write_bytes(whole.read_bytes()[: len(whole.read_bytes()) // 2])
+    with zipfile.ZipFile(raw / "optic-columns.xlsx", "w") as archive:
+        archive.writestr("xl/sharedStrings.xml", "<sst/>")
+    xlsx = (raw / "optic-columns.xlsx").read_bytes()
+    (raw / "optic-columns.xlsx").write_bytes(xlsx[: len(xlsx) // 2])
+
+    monkeypatch.setattr(build_mod, "SOURCES", {
+        "table.feather": "https://example.invalid/table.feather",
+        "optic-columns.xlsx": "https://example.invalid/optic-columns.xlsx",
+    })
+    fetched = []
+
+    def fake_urlretrieve(url, partial, progress=None):
+        fetched.append(url)
+        Path(partial).write_bytes(b"the real file")
+
+    monkeypatch.setattr(build_mod.urllib.request, "urlretrieve", fake_urlretrieve)
+    build_mod.download_all(raw)
+    assert len(fetched) == 2
+    assert (raw / "table.feather").read_bytes() == b"the real file"
+    assert (raw / "optic-columns.xlsx").read_bytes() == b"the real file"
+
+
+def test_download_all_keeps_an_intact_source(tmp_path, monkeypatch):
+    # The intact check must not turn every build into a 1.1 GB re-download.
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.feather as feather
+    import zipfile
+
+    from flybrain import build as build_mod
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    feather.write_table(pa.table({"a": [1]}), raw / "table.feather")
+    with zipfile.ZipFile(raw / "optic-columns.xlsx", "w") as archive:
+        archive.writestr("xl/sharedStrings.xml", "<sst/>")
+
+    monkeypatch.setattr(build_mod, "SOURCES", {
+        "table.feather": "https://example.invalid/table.feather",
+        "optic-columns.xlsx": "https://example.invalid/optic-columns.xlsx",
+    })
+
+    def forbidden_urlretrieve(url, partial, progress=None):
+        raise AssertionError(f"intact source refetched: {url}")
+
+    monkeypatch.setattr(build_mod.urllib.request, "urlretrieve", forbidden_urlretrieve)
+    build_mod.download_all(raw)
+
+
 def test_download_all_refuses_a_directory_named_like_a_source(tmp_path, monkeypatch):
     pytest.importorskip("pyarrow")
     from flybrain import build as build_mod

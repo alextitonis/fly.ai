@@ -34,18 +34,40 @@ SOURCES = {
 }
 
 
+def _source_intact(target: Path) -> bool:
+    """Whether an existing source file is whole, not a partial download.
+
+    A feather prefix has no footer and a truncated xlsx has no zip
+    directory, so opening each the way build() will is the check; reading
+    no columns keeps the feather check to its footer.
+    """
+    try:
+        if target.suffix == ".feather":
+            feather.read_table(target, columns=[], memory_map=True)
+        elif target.suffix == ".xlsx":
+            with zipfile.ZipFile(target) as archive:
+                return archive.testzip() is None
+        else:
+            return target.stat().st_size > 0
+    except Exception:
+        return False
+    return True
+
+
 def download_all(raw: Path) -> None:
     """Fetch the MaleCNS v1.0 tables (~1.1 GB) into `raw` unless already present."""
     raw.mkdir(parents=True, exist_ok=True)
     for name, url in SOURCES.items():
         target = raw / name
-        if target.is_file() and target.stat().st_size > 0:
+        if target.is_file() and _source_intact(target):
             continue
         if target.exists() and not target.is_file():
             raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run the build")
-        # A zero-byte target is a truncated/interrupted earlier fetch, not a
-        # present source: fall through and download it again instead of
-        # handing feather/zipfile an empty file on every later build.
+        # A zero-byte or partial target is a truncated/interrupted earlier
+        # fetch (or a manual download/copy cut short), not a present source:
+        # fall through and download it again instead of handing
+        # feather/zipfile the same broken file on every later build. The
+        # partial is only replaced once the new fetch has finished.
         partial = target.with_suffix(target.suffix + ".part")
         print(f"downloading {name}")
 
