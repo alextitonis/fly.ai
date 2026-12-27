@@ -138,6 +138,14 @@ def test_adjust_properties(adjust):
     assert adjust([]).shape == (0,)
 
 
+def test_bh_leaves_the_largest_p_unchanged():
+    # q of the largest p is p itself, so equal p-values keep their value and q is never below p.
+    assert np.all(bh([0.05] * 3) <= 0.05)
+    for m in range(1, 40):
+        for p in np.arange(1, 100) / 100:
+            assert np.all(bh([p] * m) == p), (m, p)
+
+
 @pytest.mark.parametrize("adjust", [holm, bh])
 def test_adjust_nan_safe(adjust):
     p = [0.04, np.nan, 0.01, 0.03, np.nan]
