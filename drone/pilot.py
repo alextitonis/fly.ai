@@ -123,7 +123,7 @@ class Pilot:
         for f in flies:
             self.mask[:] = False
             self.mask[f] = True
-            c += [self.mask[self.idx[g]].sum() for g in GROUPS]
+            c += [self.mask[self.idx[g]].sum() if g in self.idx else 0 for g in GROUPS]
         self.hist.append(c / len(flies))
 
     def count(self, *groups: str, window: int = WINDOW) -> float:
