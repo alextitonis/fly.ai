@@ -230,6 +230,7 @@ def apl(mt, mg):
     for c in P["apl"]:
         w[b.indptr[c]:b.indptr[c + 1]] *= P["apl_gain"]
     b.weights = w
+    b.refresh_csr()
     rows = []
     try:
         with at_point(b, mt, mg):
@@ -247,6 +248,7 @@ def apl(mt, mg):
                                  **_thirds(tot, b.n, b.dt)))
     finally:
         b.weights = orig
+        b.refresh_csr()
     assert b.weights is orig
     return rows
 
