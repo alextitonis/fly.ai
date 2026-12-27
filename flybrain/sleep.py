@@ -141,7 +141,7 @@ class Memory:
                 mX[j], my[j] = X[i], y[i]
         store[ctx] = [mX, my, seen]
 
-    def add(self, X, y, contexts) -> None:
+    def add(self, X, y, contexts, *, held: np.ndarray | None = None) -> None:
         """contexts: one label per row, or one label for all rows (as in Sleeper.wake)."""
         X, y = np.asarray(X, float), np.asarray(y, float)
         # A single label for the whole batch must not be read as an iterable of
@@ -149,7 +149,7 @@ class Memory:
         # its characters, no row matches any of them, and every row was silently
         # dropped -- the memory stayed empty and rehearsal/gate saw no past.
         contexts = np.asarray([contexts] * len(X) if np.ndim(contexts) == 0 else contexts, dtype=object)
-        held = self.rng.random(len(X)) < self.hold_out
+        held = (self.rng.random(len(X)) < self.hold_out) if held is None else np.asarray(held, dtype=bool)
         for ctx in dict.fromkeys(contexts.tolist()):
             m = contexts == ctx
             if (m & held).any():
@@ -279,21 +279,27 @@ class Sleeper:
         # the new expert's train rows twice and could put its held-out rows in
         # the shared training slice, leaving the gate nothing held out to check.
         shared = self.chains.get("all")
-        report["chains"]["all"] = self._sleep_chain("all", X, y, None, ctx=ctx)
+        # Draw the long-term forgetting slice before fitting tonight's chains so
+        # rows stored in memory.held are genuinely never trained on: drawing it
+        # in memory.add() afterwards put in-sample training rows into memory.held,
+        # inflating the current model's score past the noise floor and making
+        # later consolidations and prunes fail the forgetting gate on stationary data.
+        held = self.memory.rng.random(len(X)) < self.memory.hold_out
+        report["chains"]["all"] = self._sleep_chain("all", X, y, None, ctx=ctx, held=held)
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
                 # Keep report["chains"]["all"] for the shared chain when a batch
                 # uses wake()'s default context="all".
                 rep_key = ("expert", c) if c == "all" else c
-                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared, ctx=ctx[m])
-        self.memory.add(X, y, ctx)
+                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared, ctx=ctx[m], held=held[m])
+        self.memory.add(X, y, ctx, held=held)
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
         return report
 
-    def _sleep_chain(self, key, X, y, only, shared=None, ctx=None) -> dict:
+    def _sleep_chain(self, key, X, y, only, shared=None, ctx=None, held=None) -> dict:
         rng = np.random.default_rng(self.seed + self.nights)
         cur = self.chains.get(key)
         if cur is None and key != "all":
@@ -325,7 +331,10 @@ class Sleeper:
                 if val.all():
                     val[groups[0][0]] = False   # all singletons: keep one train row, gate the rest
         n_val = int(val.sum())
-        Xt, yt, Xv, yv = X[~val], y[~val], X[val], y[val]
+        train = ~val
+        if held is not None and (train & ~held).any():
+            train = train & ~held
+        Xt, yt, Xv, yv = X[train], y[train], X[val], y[val]
         # Pruning shrinks a chain that exists. A context first seen tonight has
         # no chain yet: `cur` is only the shared model it starts from, so a
         # prune night (or the shared model reaching max_size) must not make

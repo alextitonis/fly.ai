@@ -433,3 +433,23 @@ def test_memory_fill_appends_in_one_batch_and_keeps_the_exact_reservoir(monkeypa
     got_X, got_y, got_seen = m.train["summer"]
     assert got_seen == seen == 500
     assert np.array_equal(got_X, want_X) and np.array_equal(got_y, want_y)
+
+
+def test_long_term_forgetting_slice_is_not_trained_on():
+    # memory.add() used to draw its held-out forgetting slice after _sleep_chain
+    # had already fitted tonight's model on those rows, giving the current model
+    # an in-sample score past the noise floor on memory.held and causing later
+    # stationary nights and prunes to be refused for "forgetting" the same distribution.
+    rng = np.random.default_rng(0)
+    w_true = rng.normal(size=30)
+    s = Sleeper(RidgeHeads(1e-2), prune_every=4, old_tol=0.02)
+    reports = []
+    for _ in range(4):
+        X = rng.normal(size=(80, 30))
+        y = X @ w_true + rng.normal(0, 0.5, 80)
+        s.wake(X, y, "summer")
+        reports.append(s.sleep()["chains"]["all"])
+    # Night 1's fitted model must not achieve impossible below-noise-floor MSE on held-out summer rows,
+    # and stationary nights from the same distribution must never fail the forgetting gate.
+    assert reports[1]["old"]["summer"]["current"] < -0.15
+    assert not any("forgets summer" in reason for rep in reports[1:] for reason in rep["why"])
