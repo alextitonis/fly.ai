@@ -224,6 +224,19 @@ def test_degree_preserving_enforces_dales_law_on_mixed_sign_columns():
         assert np.all(vals * sign > 0)
 
 
+@pytest.mark.parametrize("fn", [weight_shuffle, degree_preserving, erdos_renyi])
+def test_balanced_mixed_sign_columns_become_excitatory_in_every_control(fn):
+    # Every column holds +/-0.4, +/-0.5 and +/-0.7 in some order: the sum is exactly 0, so the sign is +1.
+    n, rng = 30, np.random.default_rng(0)
+    W = np.zeros((n, n), np.float32)
+    for pre in range(n):
+        post = rng.choice(np.delete(np.arange(n), pre), 6, replace=False)
+        W[post, pre] = [-0.7, 0.4, 0.5, -0.5, 0.7, -0.4]
+    assert np.all(W.sum(axis=0, dtype=np.float64) == 0)
+    W_ctrl, _ = fn(sparse.csr_matrix(W), seed=0)
+    assert np.all(W_ctrl.data > 0)
+
+
 def test_degree_preserving_warns_when_bounded_swaps_give_up():
     # A complete graph including self-loops: every row has degree n, so any
     # degree-preserving rewiring puts an edge on the diagonal -- no swap or

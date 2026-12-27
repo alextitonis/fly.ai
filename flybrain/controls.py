@@ -106,7 +106,8 @@ def _presynaptic_signs(W: sparse.csr_matrix, rng: np.random.Generator) -> np.nda
     """
     n = W.shape[0]
     W_csc = W.tocsc()
-    col_sum = np.asarray(W_csc.sum(axis=0)).ravel()
+    # float64: a float32 running sum of a balanced column can round to the wrong side of 0.
+    col_sum = np.asarray(W_csc.astype(np.float64).sum(axis=0)).ravel()
     has_out = np.diff(W_csc.indptr) > 0
     pos_frac = float((col_sum[has_out] > 0).mean()) if has_out.any() else 0.5
     signs = np.where(rng.random(n) < pos_frac, np.float32(1.0), np.float32(-1.0))
@@ -392,7 +393,7 @@ def degree_preserving(
     # a column with no outgoing edges contributes no synapses here), so a wiring
     # whose columns already share one sign -- the connectome -- is unchanged,
     # seed for seed.
-    col_sum = np.asarray(W_orig.sum(axis=0)).ravel()
+    col_sum = np.asarray(W_orig.astype(np.float64).sum(axis=0)).ravel()
     signs = np.where(col_sum < 0, np.float32(-1.0), np.float32(1.0))
     data = (np.abs(data) * signs[pre]).astype(np.float32, copy=False)
 
