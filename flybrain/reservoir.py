@@ -136,7 +136,8 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
 def bases_for(X: np.ndarray, ks) -> dict:
     """For each k in `ks`: (mean, projection, scale) of the top-k principal
     components of X's columns. k=None just standardises every column (no PCA)."""
-    mu = X.mean(0)
+    # averaged in float64: a float32 mean of a steady neuron drifts by ~1e-6, which SVD then takes for a component
+    mu = X.mean(0, dtype=np.float64).astype(np.result_type(X.dtype, np.float32))
     out, vt, rank = {}, None, 0
     for k in ks:
         if k is None:

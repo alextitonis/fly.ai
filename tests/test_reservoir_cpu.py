@@ -201,6 +201,19 @@ def test_readout_basis_has_no_null_principal_component_in_float32():
     assert r_dup.components == 4
 
 
+def test_steady_float32_neurons_add_no_principal_component():
+    # A float32 mean over many equal values drifts by ~1e-6. Left in X - mu, it made one extra
+    # component with no spread, and one new spike in a steady neuron moved it by ~1e5 sd.
+    from flybrain.reservoir import bases_for, project
+    X = np.full((200, 51), 0.1, np.float32)
+    X[:, 0] = np.tile([0.0, 0.1], 100)
+    basis = bases_for(X, [5])[5]
+    assert basis[1].shape == (51, 1)
+    new = X[:1].copy()
+    new[0, 1] += 1.0
+    assert np.abs(project(basis, new)).max() < 10
+
+
 def test_readout_save_load_round_trip_without_suffix(tmp_path):
     # save() goes through np.savez, which appends .npz to a bare path, so a
     # readout saved to "readout" lives at "readout.npz" — load() with the
