@@ -200,7 +200,8 @@ def dopamine_rates(brain, types_idx, seed: int, flies: int, channels=CHANNELS) -
         inject = [(ear(brain, c, s), float(volts))] if c != "silence" else []
         whole = np.zeros((flies, brain.n), np.int32)
         for _ in range(steps(1.5)):
-            for b, f in enumerate(brain.step(None, inject=inject)):
+            fired = brain.step(None, inject=inject)
+            for b, f in enumerate(fired if isinstance(fired, list) else [fired]):
                 whole[b, f] += 1
         out.append(np.stack([whole[:, j].mean(1) / 1.5 for j in types_idx], 1))
         print(f"  {c} {s}: PAM {out[-1][:, :15].mean():.1f} Hz", flush=True)
