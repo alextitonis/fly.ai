@@ -161,3 +161,21 @@ def test_looming_row_numbers_match_committed_output():
     row = read_index(README)[0]["looming_escape.ipynb"][1]
     assert f"~{shrink.group(1)}×" in row
     assert f"({control.group(1)})" in row
+
+
+def test_walking_row_calls_51_the_bh_count_not_an_old_z_rule():
+    # walking_inputs' saved table: 40 Holm calls and 51 BH calls among the
+    # 352 candidate x target pairs. The index called the 51 an old z > 3
+    # rule; the notebook's 51 is its secondary BH q < 0.05 count.
+    import csv
+
+    rows = list(csv.DictReader((NOTEBOOKS / "walking_inputs/simulated_responses.csv").open()))
+    targets = {"MDN", "DNa01", "DNa02", "DNg13"}
+    cand = [r for r in rows if r["set"] == "candidate" and r["readout"] in targets]
+    assert len(cand) == 352
+    assert sum(r["call"] != "none" for r in cand) == 40
+    assert sum(r["call_bh"] != "none" for r in cand) == 51
+    row = next(l for l in README.read_text(encoding="utf-8").splitlines()
+               if "`walking_inputs.ipynb`" in l)
+    assert "51 under the secondary BH q < 0.05 rule" in row
+    assert "old z > 3 rule" not in row
