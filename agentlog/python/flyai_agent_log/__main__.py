@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 from . import SERVER, ApiError, Client, agent_file_entry, check_log, fetch_log, generate_key, sign_day, tamper, trade_line, verify_day
@@ -71,7 +72,13 @@ def main(argv: list[str] | None = None) -> int:
         if not os.path.exists(a.key):
             p.error(f"no key file {a.key}: run keygen first")
         with open(a.key) as f:
-            return generate_key(json.load(f)["seed"])
+            seed = json.load(f).get("seed")
+        # generate_key() with no seed makes a fresh random one: a key file
+        # missing its seed would silently sign/print as a different,
+        # unregistered key each run (and a missing key used to traceback).
+        if not isinstance(seed, str) or not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}", seed):
+            p.error(f"{a.key} has no valid seed (32 bytes hex): refusing to use a random key instead")
+        return generate_key(seed)
 
     def sign_from():
         with open(need("trades"), encoding="utf-8") as f:

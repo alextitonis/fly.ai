@@ -66,5 +66,17 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+// a key file without a seed must be refused, not silently replaced with a random key
+{
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "agentlog-key-"));
+  const key = join(dir, "k.json");
+  writeFileSync(key, "{}");
+  const r = spawnSync(process.execPath, [new URL("./cli.js", import.meta.url).pathname, "entry", "--key", key], { encoding: "utf8" });
+  check("cli refuses a key file without a seed", r.status === 2 && !r.stdout.includes("publicKey"), r.stderr.trim());
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

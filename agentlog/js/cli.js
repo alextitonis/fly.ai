@@ -32,7 +32,12 @@ const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, nul
 const keyFile = () => opt.key ?? "agent-key.json";
 const loadKey = () => {
   if (!existsSync(keyFile())) die(`no key file ${keyFile()}: run keygen first`);
-  return generateKey(JSON.parse(readFileSync(keyFile(), "utf8")).seed);
+  const seed = JSON.parse(readFileSync(keyFile(), "utf8")).seed;
+  // generateKey() with no seed makes a fresh random one: a key file missing its
+  // seed would silently sign/print as a different, unregistered key each run.
+  if (typeof seed !== "string" || !/^(0x)?[0-9a-fA-F]{64}$/.test(seed))
+    die(`${keyFile()} has no valid seed (32 bytes hex): refusing to use a random key instead`);
+  return generateKey(seed);
 };
 const client = () => new Client(opt.server ?? SERVER);
 const walletsOpt = () => ({ wallets: typeof opt.wallets === "string" ? opt.wallets.split(",").map((w) => w.trim()).filter(Boolean) : [] });

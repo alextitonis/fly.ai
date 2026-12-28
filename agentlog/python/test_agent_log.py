@@ -111,6 +111,23 @@ def test_keygen_force_tightens_an_existing_key_files_permissions():
         assert stat.S_IMODE(key.stat().st_mode) == 0o600
 
 
+def test_entry_refuses_a_key_file_without_a_seed():
+    # a missing/null seed used to traceback (missing) or silently sign/print as
+    # a fresh random key (null/empty); both must be a clean refusal
+    import tempfile
+    from flyai_agent_log.__main__ import main
+    with tempfile.TemporaryDirectory() as d:
+        for content in ("{}", '{"seed": null}', '{"seed": ""}'):
+            key = pathlib.Path(d) / "agent-key.json"
+            key.write_text(content)
+            try:
+                main(["entry", "--key", str(key)])
+            except SystemExit as e:
+                assert e.code == 2, (content, e.code)
+            else:
+                raise AssertionError(f"entry accepted a key file with no seed: {content}")
+
+
 def test_decimals_and_big_ints_written_as_javascript():
     from decimal import Decimal
     for v, want in [(Decimal("10.0"), "10"), (Decimal("0.0000100"), "0.00001"), (Decimal("1E-16"), "1e-16"), (Decimal("1E+2"), "100"),
