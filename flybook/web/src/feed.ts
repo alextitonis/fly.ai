@@ -276,15 +276,15 @@ export async function loadWallet(flyId: string): Promise<Wallet> {
   const [p, coins, trades] = await Promise.all([
     db.from("fly_portfolios").select("*").eq("fly_id", flyId).maybeSingle(),
     db.from("market_coins").select("symbol,price"),
-    db.from("fly_trades").select("*").eq("fly_id", flyId).order("id", { ascending: false }).limit(WALLET_TRADES),
+    db.from("fly_trades").select("*").eq("fly_id", flyId).order("id", { ascending: false }).limit(WALLET_TRADES + 1),   // one extra tells a full history from a truncated one
   ]);
   for (const r of [p, coins, trades]) if (r.error) throw r.error;
   const rows = (trades.data ?? []) as FlyTrade[];
   return {
     portfolio: (p.data as Portfolio | null) ?? null,
     prices: Object.fromEntries(((coins.data ?? []) as { symbol: string; price: number }[]).map((c) => [c.symbol, c.price])),
-    trades: rows,
-    complete: rows.length < WALLET_TRADES,
+    trades: rows.slice(0, WALLET_TRADES),
+    complete: rows.length <= WALLET_TRADES,
   };
 }
 
