@@ -73,9 +73,13 @@ class WebGame(Game):
         if self.url not in self._warm:
             # one throwaway load first, so every real game comes from the same cached files (a first load off
             # the network can play differently; after it, a seed always replays the same game)
-            self._warm.add(self.url)
-            self._open(seed)
+            try:
+                self._open(seed)
+            except Exception:
+                self.close()   # drop any partial context; not warm, so a retry warms up again
+                raise
             self.close()
+            self._warm.add(self.url)
         self._open(seed)
         self.state = self.ready(seed)
 

@@ -26,6 +26,39 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_webgame_failed_warmup_is_retried():
+    # the throwaway warm-up load guarantees every real game comes from the same
+    # cached files; a transient failure there must not mark the URL warm
+    from flyplays.games.web import WebGame
+
+    class Flaky(WebGame):
+        url = "https://example.invalid/game"
+        opens = 0
+
+        def _open(self, seed):
+            Flaky.opens += 1
+            if Flaky.opens == 1:
+                raise RuntimeError("transient network failure")
+
+        def close(self):
+            pass
+
+        def ready(self, seed):
+            return {}
+
+    WebGame._warm.discard(Flaky.url)
+    game = Flaky.__new__(Flaky)
+    try:
+        game.start(1)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("first start should have raised")
+    game.start(1)
+    # warm (failed) + warm (retry) + real load; before the fix it was 2
+    assert Flaky.opens == 3
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
