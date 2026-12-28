@@ -103,7 +103,7 @@ async function start(req, tx) {
       return open(j.id);
     } catch (err) {
       if (err.status === 409 && /confirmed yet/.test(err.message)) { await new Promise((r) => setTimeout(r, 3000)); continue; }
-      if (err.status === 402 && !tx && err.message === "payment required") return payBox(req);
+      if (err.status === 402 && !tx && err.message === "payment required") { if (!cfg || !cfg.tokens) await loadConfig(); return cfg && cfg.tokens ? payBox(req) : msg(err.message, "err"); }
       return msg(err.message, "err");
     }
   }
