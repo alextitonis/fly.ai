@@ -25,7 +25,7 @@ export const token: Command = {
         { name: "Total supply", value: whole(s.total), inline: true },
         { name: "Circulating", value: whole(s.circulating), inline: true },
         { name: "Burned 🔥", value: `${whole(s.burned)} (${pctBurned.toFixed(1)}%)`, inline: true },
-        { name: "Locked for good", value: s.excluded.map((x) => `${x.label}: ${whole(x.balance)}`).join("\n") },
+        ...(s.excluded.length ? [{ name: "Locked for good", value: s.excluded.map((x) => `${x.label}: ${whole(x.balance)}`).join("\n") }] : []),
       );
     }
     e.addFields(
