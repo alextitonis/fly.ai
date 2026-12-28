@@ -171,9 +171,13 @@ def fetch(timeout: float = 12) -> dict[str, float]:
                 prices.setdefault(s, p)
         except Exception as e:
             print(f"prices: GeckoTerminal failed ({type(e).__name__}: {e})", flush=True)
-    for symbol, _, _, category in TOKENS:
-        if category == "stable":
-            prices.setdefault(symbol, STABLE_PRICE)
+    # the stable fallback only fills a gap in an answered round: with both sources down it would
+    # make fetch() truthy on its own, so the round the header says is skipped would trade on
+    # frozen prices for everything else, indefinitely
+    if prices:
+        for symbol, _, _, category in TOKENS:
+            if category == "stable":
+                prices.setdefault(symbol, STABLE_PRICE)
     return {s: p for s, p in prices.items() if p > 0}
 
 
