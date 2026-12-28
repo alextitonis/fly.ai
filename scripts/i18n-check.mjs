@@ -72,8 +72,10 @@ for (const { code } of LANGUAGES) {
 
 // keys used by pages and code must exist in English
 const enKeys = new Set();
+const enLeafKeys = new Set();
 for (const [ns, flat] of Object.entries(en)) for (const k of Object.keys(flat)) {
   const parts = `${ns}.${k.split("#")[0]}`.split(".");
+  enLeafKeys.add(parts.join("."));
   for (let i = 2; i <= parts.length; i++) enKeys.add(parts.slice(0, i).join("."));
 }
 const SKIP = new Set(["node_modules", "dist", "dist-radio", "dist-roulette", "dist-flinder", ".vercel-out", ".git", "__pycache__"]);
@@ -103,21 +105,29 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
       const pns = prefix.split(".")[0], ppath = prefix.slice(0, -1);
       if (!(pns in en) || (ppath !== pns && !enKeys.has(ppath))) errors.push(`${relative(REPO, file)}: key prefix "${prefix}" is not in en/${pns}.json`);
     }
-    const keys = new Map(); // key -> true when the literal is a concatenation prefix, not a whole key
-    const add = (k, isPrefix) => keys.set(k, keys.get(k) || isPrefix);
-    for (const m of src.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) add(m[1], false);
+    const keys = new Map(); // key -> {isPrefix, markup}: a concatenation prefix, not a whole key; markup keys are unambiguously translations
+    const add = (k, isPrefix, markup = false) => {
+      const prev = keys.get(k) ?? { isPrefix: false, markup: false };
+      keys.set(k, { isPrefix: prev.isPrefix || isPrefix, markup: prev.markup || markup });
+    };
+    for (const m of src.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) add(m[1], false, true);
     for (const m of src.matchAll(MEMBER_T)) if (m[1].includes(".")) add(m[1], !!m[2]);
     for (const m of src.matchAll(BARE_T)) if (prefix || m[1].includes(".")) add(prefix + m[1], !!m[2]);
-    for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
-    for (const [k, isPrefix] of keys) {
+    for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false, true); }
+    for (const [k, { isPrefix, markup }] of keys) {
       const ns = k.split(".")[0];
-      if (!(ns in en)) continue; // not a translation key (e.g. an object path)
+      if (!(ns in en)) {
+        // a bare t("...") may be some other object's method, but data-i18n markup is
+        // always a translation key: a typo'd namespace there shows English forever
+        if (markup) errors.push(`${relative(REPO, file)}: key "${k}" has no namespace "${ns}" in English`);
+        continue;
+      }
       if (isPrefix || k.endsWith(".")) { // t("common.xp.b_" + id): some English key must start with it
         const path = k.endsWith(".") ? k.slice(0, -1) : k;
         if (path !== ns && !enKeys.has(path) && ![...enKeys].some((e) => e.startsWith(k))) errors.push(`${relative(REPO, file)}: key prefix "${k}" is not in en/${ns}.json`);
         continue;
       }
-      if (!enKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
+      if (!enLeafKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
     }
   }
 }
