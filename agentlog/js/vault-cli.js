@@ -97,11 +97,24 @@ export async function runVault(argv) {
   // one-time keys: a signed call is kept and shown again until the vault's key moves on
   const pendingFile = opt.pending ?? "vault-pending.json";
   const pendingKey = (owner, index) => `${vaultAddr.toLowerCase()}:${owner.toLowerCase()}:${index}`;
-  const readPending = () => (existsSync(pendingFile) ? JSON.parse(readFileSync(pendingFile, "utf8")) : {});
+  const readPending = () => {
+    if (!existsSync(pendingFile)) return {};
+    const all = JSON.parse(readFileSync(pendingFile, "utf8"));
+    // Anything but a plain object (an array, a string, null) would swallow the
+    // kept call below: all[key] = record on an array is a named property that
+    // JSON.stringify drops, so the signed call would print but never be kept,
+    // and the next run would sign a second, different call with the same
+    // one-time key. Refuse before any signature is made.
+    if (!all || typeof all !== "object" || Array.isArray(all))
+      die(`${pendingFile} isn't a pending-call map (a JSON object): refusing to sign, fix or remove it first`);
+    return all;
+  };
   const oneTime = async (owner, prepare) => {
-    const a = await v.account(owner);
     const all = readPending();
+    const a = await v.account(owner);
     const kept = all[pendingKey(owner, a.index)];
+    if (kept !== undefined && (!kept || typeof kept !== "object" || !kept.key || !kept.deadline || !kept.tx))
+      die(`${pendingFile} holds a malformed kept call for this key: refusing to sign over it`);
     if (kept && kept.key === a.key && BigInt(kept.deadline) < (await v.now()) + 60n) {   // the next blocks come after `now`
       // the kept call can never be mined now. Signing again gives this key a SECOND signature: safe only if the first
       // one was never seen by anyone (never sent, never shown to a node). If it was, a recovery is the safe way out.

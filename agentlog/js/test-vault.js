@@ -56,5 +56,21 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+// a pending file that isn't a JSON object must be refused before signing: on an array the kept
+// call would be a named property JSON.stringify drops, so the next run would re-sign the key
+{
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "vault-pending-"));
+  const phraseFile = join(dir, "phrase.txt"), pending = join(dir, "pending.json");
+  writeFileSync(phraseFile, newPhrase() + "\n");
+  writeFileSync(pending, "[]");
+  const code = await runVault(["withdraw", "--owner", w.owner, "--token", "FLYAI", "--amount", "1",
+    "--phrase-file", phraseFile, "--pending", pending]);
+  check("vault CLI refuses a pending file that is an array", code === 2);
+  check("the refused pending file is left unchanged", readFileSync(pending, "utf8") === "[]");
+}
+
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
