@@ -84,14 +84,23 @@ def ear_cells(brain) -> np.ndarray:
 
 
 def rewire(brain, seed: int) -> None:
-    """Degree-preserving scramble: each synapse keeps its presynaptic neuron and weight,
-    each neuron keeps how many synapses it receives, but who connects to whom is shuffled.
-    With the sensory fix on, synapses that land on sensory neurons are removed again."""
+    """Degree-preserving scramble: each synapse keeps its presynaptic neuron and sign,
+    each neuron keeps how many active synapses and total input strength it receives,
+    and who connects to whom is shuffled among active (non-sensory-masked) synapses."""
     rng = np.random.default_rng(seed)
-    brain.indices = rng.permutation(brain.indices).astype(brain.indices.dtype)
     if not brain.sensory_input:
         sensory = np.char.find(brain.superclass.astype(str), "sensory") >= 0
         brain.weights = np.where(sensory[brain.indices], 0, brain.weights).astype(brain.weights.dtype)
+    orig_abs_in = np.bincount(brain.indices, weights=np.abs(brain.weights).astype(np.float64), minlength=brain.n)
+    active = brain.weights != 0
+    indices = brain.indices.copy()
+    indices[active] = rng.permutation(indices[active])
+    brain.indices = indices.astype(brain.indices.dtype, copy=False)
+    new_abs_in = np.bincount(brain.indices, weights=np.abs(brain.weights).astype(np.float64), minlength=brain.n)
+    scale = np.ones(brain.n, dtype=np.float64)
+    nz = new_abs_in > 0
+    scale[nz] = orig_abs_in[nz] / new_abs_in[nz]
+    brain.weights = (brain.weights.astype(np.float64) * scale[brain.indices]).astype(brain.weights.dtype)
     if brain.device == "cuda":
         from cupyx.scipy import sparse as cusparse
         W = sparse.csc_matrix((brain.weights, brain.indices, brain.indptr), shape=(brain.n, brain.n))
