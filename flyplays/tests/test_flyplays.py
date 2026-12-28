@@ -542,3 +542,36 @@ def test_several_seeds_filmed_to_one_clip_name_keep_one_clip_each(monkeypatch):
     args.seed, args.clip = "7", "fruit.mp4"
     run(FruitFall, args)
     assert clips == ["fruit.mp4"]
+
+
+def test_doom_sense_bearing_kind_and_blind_spot():
+    # What the fly sees in Doom: bearing + is to the player's right (Thing's
+    # convention), monsters are creatures, fireballs are shots, non-monsters and
+    # anything in the blind spot straight behind are not seen, and a closer
+    # monster looks bigger. Only the escape latch was pinned before.
+    import types
+
+    from flyplays.games.doom import Doom
+
+    def obj(name, x, y, i):
+        return types.SimpleNamespace(name=name, position_x=x, position_y=y, id=i)
+
+    doom = Doom.__new__(Doom)
+    state = types.SimpleNamespace(
+        screen_buffer=np.zeros((2, 2, 3), np.uint8),
+        game_variables=[100, 0, 0, 0.0, 0.0, 0.0],   # at the origin, facing angle 0 (+x, east)
+        objects=[obj("DoomImp", 0, 100, 1),           # north: to the player's left
+                 obj("DoomImp", 0, -100, 2),          # south: to the right
+                 obj("DoomImpBall", 100, 0, 3),       # a fireball dead ahead
+                 obj("DoomImp", -100, 0, 4),          # straight behind: the blind spot
+                 obj("Barrel", 50, 0, 5),             # not a monster
+                 obj("DoomImp", 50, 0, 6)])           # dead ahead, closer than the fireball
+    doom.g = types.SimpleNamespace(get_state=lambda: state)
+    doom._read()
+    seen = {t.key: t for t in doom.things}
+    assert set(seen) == {1, 2, 3, 6}
+    assert seen[1].kind == "creature" and abs(seen[1].bearing + np.pi / 2) < 1e-9
+    assert seen[2].kind == "creature" and abs(seen[2].bearing - np.pi / 2) < 1e-9
+    assert seen[3].kind == "shot" and abs(seen[3].bearing) < 1e-9
+    assert seen[6].size > seen[3].size > 0
+
