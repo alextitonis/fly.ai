@@ -113,3 +113,16 @@ def test_digit_readout_sample_excludes_every_orn_type():
     assert len(sample) == 2000
     assert not np.char.startswith(ct[sample], "ORN_").any()
     assert not np.isin(sample, visual).any()
+
+
+def test_unknown_task_name_is_refused_before_loading_the_brain(monkeypatch):
+    # --tasks digit (singular) used to select no task: the brain loaded,
+    # the controls were built for every seed, and the run printed an empty
+    # results table with exit code 0. It must fail at argument parsing.
+    monkeypatch.setattr(sys, "argv", ["bench_reservoir.py", "--tasks", "digit"])
+    try:
+        bench.main()
+    except SystemExit as e:
+        assert e.code == 2
+    else:
+        raise AssertionError("main() accepted an unknown task name")
