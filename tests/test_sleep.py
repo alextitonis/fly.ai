@@ -394,6 +394,43 @@ def test_new_expert_on_a_prune_night_still_starts_from_the_shared_model():
     assert s.predict(np.array([[-1.0, 0.0]]), "B")[0] == pytest.approx(-2.0, abs=0.1)
 
 
+def test_max_size_still_prunes_a_supplied_model():
+    # Skipping the scheduled prunes must not switch off the size limit.
+    class Growing(RidgeHeads):
+        def size(self, model):
+            return 10
+    rng = np.random.default_rng(0)
+    learner = Growing(1e-2)
+    X0 = rng.normal(size=(200, 2))
+    s = Sleeper(learner, model=learner.fit(X0, X0[:, 0]), max_size=10)
+    X = rng.normal(size=(200, 2))
+    s.wake(X, X[:, 0], "winter")
+    assert s.sleep()["chains"]["all"]["mode"] == "prune"
+
+
+def test_prune_never_discards_a_supplied_model_memory_has_not_seen():
+    # A supplied model= knows y = 3*x0, but memory only ever sees winter
+    # rows with x0 = 0. On the default prune night (7) a fresh fit on memory
+    # alone was accepted -- the gate's only old slice is winter, which the
+    # fresh fit matches -- and the supplied knowledge was silently gone
+    # (predict([1, 0]) went 2.97 -> -0.0004), against the module's
+    # "not worse on ANY context's old slice (no forgetting)" promise: the
+    # supplied knowledge has no old slice, so prune cannot prove it safe.
+    rng = np.random.default_rng(0)
+    learner = RidgeHeads(1e-2)
+    X0 = rng.normal(size=(200, 2))
+    s = Sleeper(learner, model=learner.fit(X0, 3.0 * X0[:, 0]))   # default prune_every=7
+    assert s.predict(np.array([[1.0, 0.0]]))[0] == pytest.approx(3.0, abs=0.1)
+    for night in range(7):
+        X = rng.normal(size=(200, 2))
+        X[:, 0] = 0.0
+        s.wake(X, (2.2 if night == 6 else 2.0) * X[:, 1], "winter")
+        rep = s.sleep()["chains"]["all"]
+    assert rep["mode"] == "consolidate" and rep["accepted"] is True
+    assert s.predict(np.array([[1.0, 0.0]]))[0] == pytest.approx(3.0, abs=0.1)
+    assert s.predict(np.array([[0.0, 1.0]]))[0] == pytest.approx(2.0, abs=0.1)
+
+
 def test_memory_fill_appends_in_one_batch_and_keeps_the_exact_reservoir(monkeypatch):
     # Filling the reservoir row by row recopied it on every row (O(cap^2) row
     # copies at the default cap). The batch append must keep exactly the

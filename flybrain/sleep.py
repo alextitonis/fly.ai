@@ -230,8 +230,13 @@ class Sleeper:
     def __post_init__(self):
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
+        # A supplied model knows things memory has never seen: no rehearsal row and no old slice covers
+        # them, so a prune (a fresh fit on memory alone) loses them and the gate cannot notice. The
+        # chains that carry that knowledge skip the scheduled prunes; max_size still prunes them.
+        self._seeded: set = set()
         if self.model is not None:
             self.chains["all"] = self.model
+            self._seeded.add("all")
 
     # -- wake
     def wake(self, X, y, context="all") -> None:
@@ -340,7 +345,9 @@ class Sleeper:
         # prune night (or the shared model reaching max_size) must not make
         # its first expert a fresh fit on tonight's rows alone, discarding
         # everything the shared model knows that tonight does not show.
-        prune = key in self.chains and cur is not None and ((self.nights % self.prune_every == 0) or
+        if key not in self.chains and shared is not None and "all" in self._seeded:
+            self._seeded.add(key)                        # a new expert starts from the supplied knowledge too
+        prune = key in self.chains and cur is not None and ((self.nights % self.prune_every == 0 and key not in self._seeded) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
         rX, ry = self.memory.sample(n_reh, only)
@@ -377,6 +384,8 @@ class Sleeper:
         out["accepted"], out["why"] = not why, why
         if not why:
             self.chains[key] = cand
+            if prune:
+                self._seeded.discard(key)                # fitted on memory alone now: nothing supplied left to protect
         elif key not in self.chains:                     # a refused first night for an expert: it starts as the shared one
             # The shared chain as it now stands, not `cur` (last night's): the
             # candidate was built from last night's so its gate stayed held out,
