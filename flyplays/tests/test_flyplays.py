@@ -542,3 +542,22 @@ def test_several_seeds_filmed_to_one_clip_name_keep_one_clip_each(monkeypatch):
     args.seed, args.clip = "7", "fruit.mp4"
     run(FruitFall, args)
     assert clips == ["fruit.mp4"]
+
+
+def test_unknown_setting_is_refused_before_the_brain_is_made(monkeypatch):
+    # Fly() with no brain downloads/loads the connectome; a typo'd setting used to be
+    # checked only after that, so the error arrived minutes (and a download) late.
+    import sys
+    import types
+
+    created = []
+
+    class FakeBrain:
+        def __init__(self, **kw):
+            created.append(kw)
+
+    monkeypatch.setitem(sys.modules, "flybrain", types.SimpleNamespace(FlyBrain=FakeBrain))
+    with pytest.raises(ValueError, match="unknown settings"):
+        Fly(settings={"threshhold": 4.0})
+    assert created == []
+

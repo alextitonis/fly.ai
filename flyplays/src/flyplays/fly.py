@@ -103,15 +103,15 @@ class Fly:
     dt: float | None = None
 
     def __post_init__(self):
+        unknown = set(self.settings) - set(DEFAULT)
+        if unknown:      # before the brain is made: a typo must not cost the brain download/load first
+            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
         if self.brain is None:
             from flybrain import FlyBrain
             kw = {"device": self.device, "batch": self.flies}
             if self.dt:
                 kw["dt"] = self.dt
             self.brain = FlyBrain(**kw)
-        unknown = set(self.settings) - set(DEFAULT)
-        if unknown:
-            raise ValueError(f"unknown settings {sorted(unknown)}; known: {', '.join(DEFAULT)}")
         self.p = {**DEFAULT, **self.settings}
         b = self.brain
         self.see = {ch: {s: b.cells(t, s) for s in "LR"} for ch, t in SEE.items()}
