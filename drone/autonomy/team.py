@@ -246,8 +246,16 @@ class TeamRoute(Route):
 
     # teammates' news
     def heard(self, msg: dict, t: float) -> None:
-        if msg.get("row") is not None:
-            self.claims[int(msg["row"])] = (int(msg["id"]), t)
+        # This packet is the truth about what its sender claims (as in
+        # SightingHandoff.hear): going home broadcasts row=None, and moving
+        # rows claims the new one -- either way the old row is released at
+        # once, not CLAIM_S after the last packet that still named it.
+        src, row = int(msg["id"]), msg.get("row")
+        for r, (drone, _) in list(self.claims.items()):
+            if drone == src and r != row:
+                del self.claims[r]
+        if row is not None:
+            self.claims[int(row)] = (src, t)
         for r, when in msg.get("done", []):
             self.last_done[int(r)] = max(self.last_done[int(r)], float(when))
 
