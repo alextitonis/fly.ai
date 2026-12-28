@@ -97,3 +97,26 @@ def test_feature_detectors_do_not_loom_when_passing_target_crosses_midline(make_
     fd2.inject(opp=(-12.0, 30.0))
     assert fd2.last["loomL"] == 0.0
     assert fd2.last["chaseL"] > 0.6
+
+
+def test_feature_detectors_encoder_arrays_drive_each_fly_differently(make_brain):
+    # Encoder parameters may be one value per fly (batched brain, several
+    # encoders side by side): the amounts handed to brain.step must stay
+    # per-fly, not collapse to a mean or to the first fly's value. Only the
+    # display summary `last` is a mean over flies.
+    brain = make_brain(noise=False, batch=2)
+    fd = FeatureDetectors(brain, threat_max=np.array([0.2, 0.6]),
+                          cap=np.array([0.8, 0.5]), chase_base=np.array([0.1, 0.7]))
+    inject = fd.inject(opp=(-30.0, 20.0), threat=1.0)
+    by_cells = {tuple(idx.tolist()): np.asarray(amount, dtype=float) for idx, amount in inject}
+    # threat: threat_max per fly, capped per fly (0.6 -> cap 0.5 on fly 2)
+    np.testing.assert_allclose(by_cells[tuple(LC4["L"].tolist())], [0.2, 0.5], atol=1e-6)
+    # chase: chase_base + chase_gain * (20/30) per fly, capped per fly;
+    # the fixture has no LC10a, so this channel drives no cells here
+    np.testing.assert_allclose(by_cells[()], [0.1 + 0.2 * 20 / 30, 0.5], atol=1e-6)
+    assert fd.last["threatL"] == pytest.approx(0.35)
+    assert fd.last["chaseL"] == pytest.approx((0.1 + 0.2 * 20 / 30 + 0.5) / 2)
+    # and the per-fly amounts reach the two flies' voltages separately
+    brain.reset(0)
+    brain.step(inject=inject)
+    np.testing.assert_allclose(brain.v[LC4["L"][0]], [0.14 + 0.2, 0.14 + 0.5], atol=1e-6)
