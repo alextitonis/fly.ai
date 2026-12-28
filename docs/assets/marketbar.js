@@ -66,7 +66,10 @@
     ];
     return Promise.allSettled(parts).then(function (got) {
       var out = {};
-      got.forEach(function (g) { if (g.status === "fulfilled") Object.assign(out, g.value); });
+      got.forEach(function (g) {
+        if (g.status !== "fulfilled") return;
+        for (var k in g.value) if (g.value[k] != null && g.value[k] === g.value[k]) out[k] = g.value[k];
+      });
       return out;
     });
   }
@@ -145,9 +148,9 @@
       busy = true;
       load().then(function (m) {
         if (!Object.keys(m).length) return;
-        last = { at: Date.now(), m: m };
+        last = { at: Date.now(), m: Object.assign({}, last && last.m, m) };
         try { localStorage.setItem(KEEP, JSON.stringify(last)); } catch (e) { /* private mode */ }
-        render(el, m, say);
+        render(el, last.m, say);
         el.classList.remove("mb-wait");
       }).catch(function () { /* keep what is shown */ }).then(function () {
         busy = false;
