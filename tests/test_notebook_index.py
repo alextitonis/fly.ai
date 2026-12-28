@@ -141,3 +141,23 @@ def test_index_count_matches_disk():
     m = re.search(r"lists the (\d+) notebooks", README.read_text(encoding="utf-8"))
     assert m, "index intro does not state how many notebooks it lists"
     assert int(m.group(1)) == len(list(NOTEBOOKS.glob("*.ipynb")))
+
+
+def test_looming_row_numbers_match_committed_output():
+    """The looming_escape row quotes the notebook's committed markdown output
+    ("quoted, not summarised"); its shrink factor and positive-control count
+    drifted once (~220x / 6/6 vs the output's 257x / 16/16)."""
+    import json
+
+    nb = json.loads((NOTEBOOKS / "looming_escape.ipynb").read_text(encoding="utf-8"))
+    markdown = "".join(
+        "".join(output.get("data", {}).get("text/markdown", []))
+        for cell in nb["cells"]
+        for output in cell.get("outputs", [])
+    )
+    shrink = re.search(r"drops roughly (\d+)× from photoreceptors", markdown)
+    control = re.search(r"DNp01 fired in (\d+/\d+) seeds", markdown)
+    assert shrink and control, "looming output no longer states both numbers"
+    row = read_index(README)[0]["looming_escape.ipynb"][1]
+    assert f"~{shrink.group(1)}×" in row
+    assert f"({control.group(1)})" in row
