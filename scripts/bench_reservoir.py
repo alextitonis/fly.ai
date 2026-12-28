@@ -55,9 +55,10 @@ summed squared test correlation is about 0.079, and those controls scored 0.069-
 barely above chance -- and no wiring difference held across seeds (Erdos-Renyi best on only
 3/5 seeds; seed 0: connectome 0.165). Those are not scores of the edge-matched controls above.
 
-The digit readout sample excludes the photoreceptors and ten fixed ORN types; the eye task
-reads the visual_projection population, which contains no photoreceptors, so no eye readout
-reads its own input channel. Sensory_input=False throughout, as in the repository's olfactory
+The digit readout sample excludes the photoreceptors and every ORN type: all 53 ORN types
+carry a digit pixel, so none of them may sit in the readout. The eye task reads the
+visual_projection population, which contains no photoreceptors, so no readout reads its
+own input channel. Sensory_input=False throughout, as in the repository's olfactory
 work. Swapping the weight matrix uses FlyBrain's internal arrays (as notebooks/reservoir.ipynb
 does); it is a script trick, not a public API.
 
@@ -402,6 +403,20 @@ def report_paired(task, left_name, right_name, left, right):
           f"tied on {tied}/{d.size}; paired t={res.statistic:.2f}, two-sided p={res.pvalue:.3f}")
 
 
+def readout_sample(cell_type, visual, size=2000):
+    """The fixed digit readout sample and the ORN types, from cell types and the
+    photoreceptor indices. Every ORN type carries a digit pixel (see main), so every
+    ORN neuron is excluded, as are the photoreceptors; the sample is drawn from the
+    rest with seed 0, so it is the same for every network and seed."""
+    ct = np.asarray(cell_type).astype(str)
+    orn_types = sorted(np.unique(ct[np.char.startswith(ct, "ORN_")]))
+    excluded = np.zeros(len(ct), bool)
+    excluded[np.asarray(visual)] = True
+    excluded[np.isin(ct, orn_types)] = True
+    sample = np.sort(np.random.default_rng(0).permutation(np.flatnonzero(~excluded))[:size])
+    return sample, orn_types
+
+
 # ---- driver -----------------------------------------------------------------------------------
 
 def main() -> None:
@@ -425,14 +440,9 @@ def main() -> None:
 
     # shared plumbing: the connectome matrix, the fixed input neurons, the fixed readout sample
     original = sparse.csc_matrix((brain.weights, brain.indices, brain.indptr), shape=(n, n)).tocsr()
-    orn_types = sorted(np.unique(ct[np.char.startswith(ct, "ORN_")]))
-    kept_out = brain.cells(orn_types[:10])        # ten ORN types stay out of the readout sample
-    excluded = np.zeros(n, bool)
-    excluded[brain.visual] = True                            # photoreceptors: the eyes task's input
-    excluded[kept_out] = True
-    sample = np.sort(np.random.default_rng(0).permutation(np.flatnonzero(~excluded))[:2000])
+    sample, orn_types = readout_sample(ct, brain.visual)
     print(f"readout sample: {len(sample)} neurons (fixed, excludes photoreceptors and "
-          f"{len(kept_out)} neurons of {len(orn_types[:10])} ORN types)", file=sys.stderr, flush=True)
+          f"all {len(orn_types)} ORN types, the digit input)", file=sys.stderr, flush=True)
 
     # digits: the repository's own encoding, fixed once (not per seed)
     from sklearn.datasets import load_digits
