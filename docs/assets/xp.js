@@ -63,7 +63,7 @@ async function drawPet() {
   $("xp-pet-rares").replaceChildren(...rows(b.rares || [], (r) => `✨ ${t("xp.pet.points", { n: r.points })}`));
   $("xp-pet-levels").replaceChildren(...rows(b.levels || [], (r) => `🪰 ${t("xp.pet.level", { n: r.level })}`));
   $("xp-pet-week").textContent = t("xp.pet.week", { n: fmt(b.trips || 0) });
-  $("xp-pet-empty").hidden = !!(b.streaks?.length || b.levels?.length);
+  $("xp-pet-empty").hidden = !!(b.streaks?.length || b.rares?.length || b.levels?.length);
 }
 // the Today panel is nav.js's (check-in, streak, the 3 quests); signed out, the sign-in instead
 $("xp-today").addEventListener("click", () => { if (session() && NAV?.xp?.openToday) NAV.xp.openToday(); else document.querySelector("[data-nav-signin], nav .acct-in")?.click(); });
