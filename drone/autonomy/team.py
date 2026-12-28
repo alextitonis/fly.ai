@@ -218,7 +218,7 @@ class TeamRoute(Route):
         self.me, self.offset, self.step, self.cruise = me, np.asarray(offset, float), step, cruise
         self.x0, self.x1 = x0, x1
         lo, hi = min(y0, y1), max(y0, y1)
-        self.rows = list(np.arange(lo + swath / 2, hi, swath))
+        self.rows = list(np.arange(lo + swath / 2, hi, swath)) or [(lo + hi) / 2]   # as in Lawnmower: a sub-half-swath area still gets its one centred row
         if self.rows and self.rows[-1] + swath / 2 < hi - 1e-9:   # the far-edge strip no row reaches, as in Lawnmower (#380)
             n = len(self.rows)
             if n > 1 and (hi - lo - swath) / (n - 1) <= 1.125 * swath:
