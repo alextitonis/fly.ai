@@ -94,9 +94,12 @@ export function createResearch(d: {
     }, `research:${partner}`, `research:${n.chain}:${n.target}`);
   }
 
-  async function fail(id: string, error: string) {
-    await pg.run(`update mine.research_jobs set status = 'failed', error = ?, done_at = ?::timestamptz
-      where id = ? and status in ('queued', 'running')`, error.slice(0, 300), new Date(now()).toISOString(), id);
+  /** Fail a running job. With `attempt`, only that attempt: a stale worker whose job was reclaimed
+   *  must not fail (or finish) the attempt now running in its place. */
+  async function fail(id: string, error: string, attempt?: number) {
+    return pg.run(`update mine.research_jobs set status = 'failed', error = ?, done_at = ?::timestamptz
+      where id = ? and status = 'running'${attempt === undefined ? "" : " and attempts = ?"}`,
+      error.slice(0, 300), new Date(now()).toISOString(), id, ...(attempt === undefined ? [] : [attempt]));
   }
 
   /** The oldest queued job, now running; stale running jobs go back to the queue first (or fail after maxAttempts). */
@@ -104,7 +107,7 @@ export function createResearch(d: {
     const stale = await pg.all<Job>(`select * from mine.research_jobs where status = 'running' and started_at < ?::timestamptz`,
       new Date(now() - cfg.maxRunMs).toISOString());
     for (const j of stale) {
-      if (j.attempts >= cfg.maxAttempts) await fail(j.id, "the research didn't finish in time");
+      if (j.attempts >= cfg.maxAttempts) await fail(j.id, "the research didn't finish in time", j.attempts);
       else await pg.run("update mine.research_jobs set status = 'queued' where id = ? and status = 'running'", j.id);
     }
     return pg.tx(async (q) => {
@@ -119,14 +122,16 @@ export function createResearch(d: {
   async function done(body: any) {
     const id = String(body?.id ?? "");
     if (!ID.test(id)) throw new HttpError(400, "bad id");
-    if (body.error) { await fail(id, String(body.error)); return { ok: true }; }
+    const attempt = Number.isInteger(body.attempt) ? body.attempt : undefined;
+    if (body.error) { return { ok: (await fail(id, String(body.error), attempt)) > 0 }; }
     const level = String(body.level ?? "");
     if (!LEVELS.includes(level)) throw new HttpError(400, "bad level");
     const n = await pg.run(`update mine.research_jobs set status = 'done', level = ?, title = ?, report = ?::text::jsonb,
-      done_at = ?::timestamptz, error = null where id = ? and status = 'running'`,
+      done_at = ?::timestamptz, error = null where id = ? and status = 'running'${attempt === undefined ? "" : " and attempts = ?"}`, 
       // (jsonb refuses \u0000, which strangers' posts can carry)
       level, String(body.title ?? "").replace(/\0/g, "").slice(0, 160) || null,
-      JSON.stringify(body.report ?? null).replace(/\\u0000/g, ""), new Date(now()).toISOString(), id);
+      JSON.stringify(body.report ?? null).replace(/\\u0000/g, ""), new Date(now()).toISOString(), id,
+      ...(attempt === undefined ? [] : [attempt]));
     return { ok: n > 0 };
   }
 

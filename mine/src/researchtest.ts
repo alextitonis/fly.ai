@@ -55,6 +55,9 @@ try {
   now += cfg.maxRunMs + 1000;
   s = await r.claim();                                  // T2 again (stale -> queued) - oldest
   check("a stale job goes back and is claimed again", s?.attempts === 2);
+  const staleErr = await r.done({ id: s!.id, attempt: 1, error: "late failure from attempt 1" });
+  check("a stale worker's error does not fail the reclaimed job",
+    staleErr.ok === false && (await r.job(s!.id)).status === "running");
   now += cfg.maxRunMs + 1000;
   await r.claim();
   const dead = await pg.one<{ status: string }>("select status from mine.research_jobs where target = ?", T2);

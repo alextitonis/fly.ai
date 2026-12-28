@@ -13,7 +13,7 @@ const POLL_MS = Number(process.env.RESEARCH_POLL_MS ?? 15_000);
 // the mine server's chain names -> DexScreener's (src/research.ts findToken)
 const DEX: Record<string, string> = { robinhood: "robinhood", base: "base", bsc: "bsc", arbitrum: "arbitrum", ethereum: "ethereum" };
 
-type Job = { id: string; target: string; chain: string };
+type Job = { id: string; target: string; chain: string; attempts: number };
 
 /** Discord markdown off: the escapes and backticks the card's lines carry. */
 export const plain = (s: string) => s.replace(/\\([*_`~|>\\\[\]()#-])/g, "$1").replace(/`/g, "").replace(/\*\*/g, "");
@@ -86,10 +86,10 @@ export function startResearchJobs() {
         if (!job) break;
         try {
           const out = await runJob(job);
-          await api("/api/research/worker/done", { id: job.id, ...out });
+          await api("/api/research/worker/done", { id: job.id, attempt: job.attempts, ...out });
         } catch (e) {
           console.error("research job failed", job.id, e);
-          await api("/api/research/worker/done", { id: job.id, error: "the research couldn't finish" }).catch(() => {});
+          await api("/api/research/worker/done", { id: job.id, attempt: job.attempts, error: "the research couldn't finish" }).catch(() => {});
         }
       }
     } catch (e) { console.error("research jobs:", e instanceof Error ? e.message : e); }
