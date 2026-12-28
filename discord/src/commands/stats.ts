@@ -24,9 +24,9 @@ export const stats: Command = {
           .setURL(p.url)
           .setDescription(`[Buy $FLYAI](${SITE}/token)`)
           .addFields(
-            { name: "1h", value: pct(ch.h1 ?? 0), inline: true },
-            { name: "6h", value: pct(ch.h6 ?? 0), inline: true },
-            { name: "24h", value: pct(ch.h24 ?? 0), inline: true },
+            { name: "1h", value: ch.h1 == null ? "—" : pct(ch.h1), inline: true },
+            { name: "6h", value: ch.h6 == null ? "—" : pct(ch.h6), inline: true },
+            { name: "24h", value: ch.h24 == null ? "—" : pct(ch.h24), inline: true },
             { name: "Market cap", value: usd(mcap), inline: true },
             { name: "FDV", value: usd(fdv), inline: true },
             { name: "Volume 24h", value: usd(p.volume?.h24 ?? 0), inline: true },
