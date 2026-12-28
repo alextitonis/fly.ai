@@ -106,3 +106,30 @@ def test_download_all_refuses_a_directory_named_like_a_source(tmp_path, monkeypa
     (raw / "table.feather").mkdir(parents=True)
     with pytest.raises(RuntimeError, match="not a file"):
         build_mod.download_all(raw)
+
+
+def test_tilde_data_folder_means_home_not_a_literal_tilde_folder(tmp_path, monkeypatch):
+    # FLY_DATA from Docker Compose / systemd / CI YAML, or a quoted --data
+    # "~/fly-data", arrives unexpanded: it must resolve under $HOME, not as a
+    # literal "~" folder under the cwd (which misses the real brain files and
+    # re-downloads ~260 MB there).
+    import os
+    real_home = os.environ.get("HOME")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("FLY_DATA", "~/fly-data")
+    try:
+        reloaded = importlib.reload(data_mod)
+        assert reloaded.DATA == tmp_path / "fly-data"
+    finally:
+        monkeypatch.delenv("FLY_DATA", raising=False)
+        if real_home is not None:
+            monkeypatch.setenv("HOME", real_home)
+        importlib.reload(data_mod)   # DATA back to the real home for later tests
+        monkeypatch.setenv("HOME", str(tmp_path))
+
+    target = tmp_path / "fly-data"
+    target.mkdir()
+    for name in data_mod.FILES:
+        (target / name).write_bytes(b"x")
+    assert data_mod.has_data("~/fly-data")
+    assert data_mod.ensure_data("~/fly-data") == target

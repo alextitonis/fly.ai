@@ -45,6 +45,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"building needs pandas and pyarrow ({e}): pip install \"flybrain[build]\"")
         build_brain(args.data)
     else:
+        args.data = args.data.expanduser()
         from .brain import cuda_available
         print(f"flybrain {__version__}")
         print(f"data folder: {args.data}")
