@@ -191,6 +191,10 @@ of those readouts is also scored with its training labels permuted.
 | digits (600) | 0.527 ± 0.022 | 0.422 ± 0.051 | 0.359 ± 0.020 | 0.434 ± 0.031 | connectome (5/5 seeds against each control) |
 | eye position (L/C/R) | 0.382 ± 0.088 | 0.307 ± 0.073 | 0.396 ± 0.110 | 0.356 ± 0.079 | none (all near chance, 0.333) |
 
+The digits row was run with 26 injected ORN neurons among the 2,000 readout neurons, the same ones
+for every network; the script now leaves out every ORN type (#1968) and the row has not been rerun
+since.
+
 Mean ± sample sd over seeds 0–4. On digits the connectome beats every control on 5/5 seeds:
 weight-shuffle by +0.157, +0.039, +0.137, +0.059, +0.131 (paired t=4.49, two-sided p=0.011),
 rewired by +0.163, +0.196, +0.144, +0.150, +0.183 (paired t=17.03, two-sided p<0.001) and
