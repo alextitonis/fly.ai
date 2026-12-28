@@ -30,7 +30,10 @@ function render(name, arg) {
   let html = PARTIALS[name].replace(/\r\n/g, "\n").replace(/\n$/, "");
   if (name === "tabs") {
     if (!html.includes(`data-tab="${arg}"`)) throw new Error(`tabs: no tab "${arg}"`);
-    html = html.replace(/<a data-tab="([\w-]+)" /g, (_, tab) => (tab === arg ? '<a class="on" ' : "<a "));
+    // data-tab may sit anywhere in the tag, not only first: strip it wherever it is
+    // and mark the chosen tab, or reordering attributes silently loses the active tab
+    html = html.replace(/<a\s[^>]*?data-tab="([\w-]+)"[^>]*>/g, (tag, tab) =>
+      tag.replace(/\sdata-tab="[\w-]+"/, "").replace(/^<a/, tab === arg ? '<a class="on"' : "<a"));
   }
   return html;
 }
