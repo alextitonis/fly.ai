@@ -113,3 +113,15 @@ def test_digit_readout_sample_excludes_every_orn_type():
     assert len(sample) == 2000
     assert not np.char.startswith(ct[sample], "ORN_").any()
     assert not np.isin(sample, visual).any()
+
+
+def test_report_paired_never_prints_p_zero(capsys):
+    # A paired t p-value is never 0, but formatting it to 3 decimals prints
+    # "p=0.000" for the benchmark's own strongest comparison (connectome vs
+    # rewired on digits in PACKAGE.md: t=17.03, p about 7e-5).
+    bench.report_paired("digits", "connectome", "rewired",
+                        [0.527 + d for d in (0.163, 0.196, 0.144, 0.150, 0.183)],
+                        [0.527] * 5)
+    out = capsys.readouterr().out
+    assert "two-sided p<0.001" in out
+    assert "p=0.000" not in out

@@ -399,8 +399,9 @@ def report_paired(task, left_name, right_name, left, right):
     tied = int(np.sum(d == 0))
     diffs = " ".join(f"{x:+.3f}" for x in d)
     print(f"{task}: {left_name} - {right_name} per seed: {diffs}")
+    p_text = "p<0.001" if res.pvalue < 0.001 else f"p={res.pvalue:.3f}"
     print(f"  {left_name} higher on {higher}/{d.size} seeds, lower on {lower}/{d.size}, "
-          f"tied on {tied}/{d.size}; paired t={res.statistic:.2f}, two-sided p={res.pvalue:.3f}")
+          f"tied on {tied}/{d.size}; paired t={res.statistic:.2f}, two-sided {p_text}")
 
 
 def readout_sample(cell_type, visual, size=2000):
