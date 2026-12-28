@@ -241,6 +241,25 @@ export async function call<T>(method: string, params: unknown[], url = RPC): Pro
 const hex = (n: number) => "0x" + n.toString(16);
 const addr = (topic: string) => "0x" + topic.slice(26).toLowerCase();
 
+/** When each wallet got its first real tokens, and who sent it a real share. Real = together at least 1% of what the wallet still
+ *  holds: anyone can send 1 wei to three top wallets and make them look like one group (from #2048). Summed over transfers, so a
+ *  real share sent in small pieces still counts. */
+export function arrivals(logs: Log[], bal: Map<string, bigint>) {
+  const firstIn = new Map<string, number>(), fedBy = new Map<string, Set<string>>();
+  const got = new Map<string, bigint>(), sent = new Map<string, bigint>();
+  for (const l of logs) {
+    if (l.topics.length < 3) continue;
+    const from = addr(l.topics[1]!), to = addr(l.topics[2]!), held = bal.get(to) ?? 0n;
+    const amt = l.topics.length === 4 ? 1n : BigInt(l.data === "0x" ? 0 : l.data.slice(0, 66));
+    if (held <= 0n || amt === 0n) continue;
+    const all = (got.get(to) ?? 0n) + amt, pair = `${from}:${to}`, one = (sent.get(pair) ?? 0n) + amt;
+    got.set(to, all); sent.set(pair, one);
+    if (!firstIn.has(to) && all * 100n >= held) firstIn.set(to, parseInt(l.blockNumber, 16));
+    if (from !== ZERO && one * 100n >= held) (fedBy.get(from) ?? fedBy.set(from, new Set()).get(from)!).add(to);
+  }
+  return { firstIn, fedBy };
+}
+
 async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: HolderChain = HOLDER_CHAINS[""]!): Promise<void> {
   // every Transfer since the pool (or `windows` back), oldest window last
   const WINDOW = ch.window, url = ch.rpc;
@@ -274,7 +293,7 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
   }
   if (!complete) { v.holdersSkipped = "older than the scan"; return; }
 
-  const bal = new Map<string, bigint>(), firstIn = new Map<string, number>(), fedBy = new Map<string, Set<string>>();
+  const bal = new Map<string, bigint>();
   let nftLogs = false;
   for (const l of logs) {
     if (l.topics.length < 3) continue;   // ERC-721 style or odd logs
@@ -282,11 +301,8 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
     const nft = l.topics.length === 4;
     if (nft) nftLogs = true;
     const from = addr(l.topics[1]!), to = addr(l.topics[2]!), amt = nft ? 1n : BigInt(l.data === "0x" ? 0 : l.data.slice(0, 66));
-    const block = parseInt(l.blockNumber, 16);
     bal.set(from, (bal.get(from) ?? 0n) - amt);
     bal.set(to, (bal.get(to) ?? 0n) + amt);
-    if (!firstIn.has(to)) firstIn.set(to, block);
-    if (from !== ZERO) (fedBy.get(from) ?? fedBy.set(from, new Set()).get(from)!).add(to);
   }
   bal.delete(ZERO);
   const scanned = [...bal.values()].reduce((s, b) => s + b, 0n);   // every balance but 0x0's, the dead address included
@@ -303,6 +319,7 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
   }
   const supply = [...bal.values()].reduce((s, b) => (b > 0n ? s + b : s), 0n);
   if (supply === 0n) { v.why.push("no supply held"); return; }
+  const { firstIn, fedBy } = arrivals(logs, bal);
   const ranked = [...bal].filter(([, b]) => b > 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
   v.holders = ranked.length;
 
@@ -320,7 +337,7 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
   // groups: MIN_GROUP+ top wallets whose first tokens came in the same block, or that one wallet sent tokens to
   const grouped = new Set<string>();
   const byBlock = new Map<number, string[]>();
-  for (const [a] of wallets) (byBlock.get(firstIn.get(a)!) ?? byBlock.set(firstIn.get(a)!, []).get(firstIn.get(a)!)!).push(a);
+  for (const [a] of wallets) { const b = firstIn.get(a); if (b != null) (byBlock.get(b) ?? byBlock.set(b, []).get(b)!).push(a); }
   // (minting in the same block is ordinary at an NFT mint: there, only one wallet funding several top holders counts)
   if (!nftLogs) for (const g of byBlock.values()) if (g.length >= MIN_GROUP) g.forEach((a) => grouped.add(a));
   const topSet = new Set(wallets.map(([a]) => a));
