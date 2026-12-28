@@ -1,4 +1,4 @@
-cell_type,side,superclass,n,direct_signed_weight,absolute_weight
+cell_type,side,superclass,n_cells_of_type_side,direct_signed_weight,absolute_weight
 IN20A.22A073,L,vnc_intrinsic,9,0.23638395965099335,0.23638395965099335
 IN20A.22A073,R,vnc_intrinsic,9,0.21062028408050537,0.21062028408050537
 INXXX045,L,vnc_intrinsic,5,0.11907751858234406,0.11907751113176346
