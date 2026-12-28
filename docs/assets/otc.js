@@ -196,7 +196,7 @@ async function listSales(ids, title) {
     const pay = payInfo(s.payToken);
     return el("li", {}, el("a", { href: `/otc?id=${s.id}` }, `#${s.id}`),
       el("span", {}, `${units(s.flyai, 18)} FLYAI · ${units(s.price, pay.decimals)} ${pay.symbol}`),
-      el("span", { class: "otc-muted", style: "margin:0" }, `${short(s.buyer)} · ${STATUS[s.status]}`));
+      el("span", { class: "otc-muted", style: "margin:0" }, `${short(s.buyer)} · ${s.status === 1 && s.expires && Date.now() / 1000 >= s.expires ? "Expired" : STATUS[s.status]}`));
   })));
   side.hidden = false;
 }

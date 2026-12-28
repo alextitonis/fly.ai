@@ -178,8 +178,8 @@ if (form) {
   fetch(`${API}/api/validate/btc`).then((r) => r.json()).then((j) => {
     const d = (j.stamps || []).find((s) => s.kind === "logs" && s.status === "bitcoin") || (j.stamps || [])[0];
     if (d && !$("pq-day").value) $("pq-day").value = d.day;
-  }).catch(() => {});
-  if (!$("pq-day").value) $("pq-day").value = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    else if (!$("pq-day").value) $("pq-day").value = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  }).catch(() => { if (!$("pq-day").value) $("pq-day").value = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10); });
   form.addEventListener("submit", (e) => { e.preventDefault(); void run($("pq-kind").value, $("pq-id").value, $("pq-day").value); });
   // ?fly=<n>&day=<YYYY-MM-DD> (or ?agent=) from a fly's proof card in the chat (2026-12-08): filled in and checked at once
   const q = new URLSearchParams(location.search), qid = q.get("fly") ?? q.get("agent"), qday = q.get("day");
