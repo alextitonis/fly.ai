@@ -233,3 +233,27 @@ def test_read_returns_one_sighting_then_none():
     assert seen.t > PERIOD
     # BIT_S is the public rate the lamp and the reader share.
     assert abs(BIT_S - 0.2) < 1e-12
+
+
+def test_moving_lamp_lock_reports_where_it_is_now():
+    rng = np.random.default_rng(7)
+    cam = ForwardCamera(160, 120)
+    reader = BlinkReader(cam)
+    bg = rng.integers(30, 70, size=(cam.height, cam.width, 3), dtype=np.uint8)
+    fps = 25.0
+    last = None
+    for i in range(int(7.5 * fps)):
+        t = i / fps
+        u = 40.0 + 0.35 * i          # crosses the frame well inside the 8 px gate
+        frame = bg.copy()
+        if blink_on(t):
+            paint_lamp(frame, u, 60.0, 6.0)
+        locks = reader.observe(frame, t)
+        if locks:
+            last = (u, locks[0])
+    assert last is not None
+    true_u, lock = last
+    # Half a code period of travel is ~27 px; the lock must be at the lamp's
+    # current spot (the newest lit sample is at most a dark run behind).
+    assert abs(lock.u - true_u) < 8.0
+    assert abs(lock.v - 60.0) < 2.0
