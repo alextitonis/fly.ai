@@ -95,6 +95,79 @@ function* walk(dir) {
 const WRAPPER = /flyI18n\.t\(\s*["'`]([\w.-]+\.)["'`]\s*\+/;
 const BARE_T = /(?<![\w$.])t\(\s*["'`]([a-zA-Z][\w.-]*)["'`]\s*(\+)?/g;
 const MEMBER_T = /\.t\(\s*["'`]([a-zA-Z][\w.-]*)["'`]\s*(\+)?/g;
+// The wrapper is not always called t: earn.js has tr(key) -> flyI18n.t(NS + key)
+// with const NS = "earn.", maker.js has L(key, en) -> t("maker." + key) plus
+// h(...) delegating to L and CORE.setTr(L) installing it as tr, logcheck.js has
+// tr = (k) => t(`quantum.check.${k}`), and home.js/site.js have tr(key) passing
+// the full key through. None of those literal calls were checked, so a typo'd
+// key showed the raw key (earn) or English forever (maker) with the checker
+// green. Detect a wrapper from its definition -- it must delegate to
+// flyI18n.t / t with its first parameter, optionally behind a fixed prefix --
+// so same-named local dictionaries (boxdrop.js tr, nav.js L) stay unchecked.
+function wrappersIn(src, base) {
+  const consts = new Map();
+  for (const m of src.matchAll(/\bconst\s+(\w+)\s*=\s*["'`]([\w.-]+\.)["'`]/g)) consts.set(m[1], m[2]);
+  const defs = [];
+  const DEF = /(?:function\s+(\w+)\s*\(|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\()\s*(\w+)[^)]*\)\s*(=>)?/g;
+  for (const m of src.matchAll(DEF)) {
+    // The definition's own body only: a fixed window would run into the next
+    // function, whose delegation (same parameter name) is not this one's.
+    let i = m.index + m[0].length;
+    while (i < src.length && /\s/.test(src[i])) i++;
+    let end;
+    if (src[i] === "{") {
+      let depth = 0;
+      for (end = i; end < src.length; end++) {
+        if (src[end] === "{") depth++;
+        else if (src[end] === "}" && --depth === 0) { end++; break; }
+      }
+    } else {
+      end = src.indexOf(";", i);
+      if (end === -1) end = Math.min(src.length, i + 600);
+    }
+    defs.push({ name: m[1] ?? m[2], param: m[3], arrow: !!m[4], start: m.index, body: src.slice(m.index, end) });
+  }
+  // A name can be redefined in another scope with another prefix (desk.js
+  // defines say(k) -> t("stats." + k) and later say(k) -> t("perps." + k)),
+  // so each wrapper covers calls from its definition to the next same-named
+  // definition.
+  const wrappers = []; // {name, prefix ("" for full keys), start}
+  for (const { name, param, body, start } of defs) {
+    if (name === "t") continue; // the t wrapper is resolved through WRAPPER above
+    const p = param.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let prefix;
+    // flyI18n.t(...) carries the full key; a bare t(...) goes through the
+    // file's own t wrapper, so its literal sits behind that wrapper's prefix
+    // (desk.js: say(k) -> t("perps." + k) means desk.perps.<k>).
+    let m = body.match(new RegExp(`flyI18n\\??\\.t\\??\\(\\s*["'\`]([\\w.-]+\\.)["'\`]\\s*\\+\\s*${p}\\b`));
+    if (m) prefix = m[1];
+    else if ((m = body.match(new RegExp(`(?<![\\w$.])t\\(\\s*["'\`]([\\w.-]+\\.)["'\`]\\s*\\+\\s*${p}\\b`))
+      ?? body.match(new RegExp(`(?<![\\w$.])t\\(\\s*\`([\\w.-]+\\.)\\$\\{${p}\\}`)))) prefix = base + m[1];
+    else if ((m = body.match(new RegExp(`\\bconst\\s+(\\w+)\\s*=\\s*["'\`]([\\w.-]+\\.)["'\`]\\s*\\+\\s*${p}\\b`)))
+      && new RegExp(`(?:flyI18n\\??\\.t\\??|(?<![\\w$.])t\\()\\s*${m[1]}\\b`).test(body)) prefix = base + m[2];
+    else if ((m = body.match(new RegExp(`flyI18n\\??\\.t\\??\\(\\s*(\\w+)\\s*\\+\\s*${p}\\b`))) && consts.has(m[1])) prefix = consts.get(m[1]);
+    else if (new RegExp(`flyI18n\\??\\.t\\??\\(\\s*${p}\\s*[,)]`).test(body)) prefix = "";
+    if (prefix !== undefined) wrappers.push({ name, prefix, start });
+  }
+  // Aliases: const h = (key, en, vars) => L(key, ...) inherits L's prefix, and
+  // CORE.setTr(L) installs L as the file's tr.
+  const byName = (n) => wrappers.find((w) => w.name === n)?.prefix;
+  for (const { name, param, arrow, body, start } of defs) {
+    if (!arrow || byName(name) !== undefined) continue;
+    const m = body.match(new RegExp(`=>\\s*(\\w+)\\(\\s*${param}\\b`));
+    if (m && byName(m[1]) !== undefined) wrappers.push({ name, prefix: byName(m[1]), start });
+  }
+  const setTr = src.match(/\.setTr\((\w+)\)/);
+  if (setTr && byName(setTr[1]) !== undefined && /\blet\s+tr\b/.test(src)) {
+    wrappers.push({ name: "tr", prefix: byName(setTr[1]), start: 0, end: src.length });
+  }
+  for (const w of wrappers) {
+    if (w.end !== undefined) continue;
+    const next = defs.filter((d) => d.name === w.name && d.start > w.start).map((d) => d.start);
+    w.end = next.length ? Math.min(...next) : src.length;
+  }
+  return wrappers;
+}
 for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
   for (const file of walk(join(REPO, root))) {
     const src = readFileSync(file, "utf8");
@@ -108,6 +181,18 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
     for (const m of src.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) add(m[1], false);
     for (const m of src.matchAll(MEMBER_T)) if (m[1].includes(".")) add(m[1], !!m[2]);
     for (const m of src.matchAll(BARE_T)) if (prefix || m[1].includes(".")) add(prefix + m[1], !!m[2]);
+    for (const { name, prefix: wprefix, start, end } of wrappersIn(src, prefix)) {
+      if (wprefix) { // same prefix check as the t wrapper above
+        const pns = wprefix.split(".")[0], ppath = wprefix.slice(0, -1);
+        if (!(pns in en) || (ppath !== pns && !enKeys.has(ppath))) errors.push(`${relative(REPO, file)}: key prefix "${wprefix}" is not in en/${pns}.json`);
+      }
+      const call = new RegExp(`(?<![\\w$.])${name}\\(\\s*["'\`]([a-zA-Z][\\w.-]*)(["'\`]|\\$\\{)\\s*(\\+)?`, "g");
+      for (const m of src.matchAll(call)) {
+        if (m.index < start || m.index >= end) continue; // another scope's same-named wrapper
+        if (!wprefix && !m[1].includes(".")) continue; // full-key wrapper: a dotless literal is not a key
+        add(wprefix + m[1], m[2] === "${" || !!m[3]);
+      }
+    }
     for (const m of src.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(";")) { const k = pair.split(":")[1]?.trim(); if (k) add(k, false); }
     for (const [k, isPrefix] of keys) {
       const ns = k.split(".")[0];
