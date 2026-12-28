@@ -490,3 +490,20 @@ def test_long_term_forgetting_slice_is_not_trained_on():
     # and stationary nights from the same distribution must never fail the forgetting gate.
     assert reports[1]["old"]["summer"]["current"] < -0.15
     assert not any("forgets summer" in reason for rep in reports[1:] for reason in rep["why"])
+
+
+def test_wake_rejects_a_mismatched_day_before_buffering_it():
+    # A day whose y/context lengths disagree with X used to be buffered and
+    # only fail inside sleep(), after the night counter and chains had moved
+    # and with the bad day still buffered for the next sleep() to re-run.
+    s = Sleeper(RidgeHeads(1e-2), experts=True)
+    X = np.arange(20.0).reshape(10, 2)
+    y = np.arange(10.0)
+    for bad_y, bad_ctx in [(y[:5], "a"), (y, ["a"] * 5), (y, [["a"]] * 10)]:
+        with pytest.raises(ValueError, match="one entry per row"):
+            s.wake(X, bad_y, bad_ctx)
+    with pytest.raises(ValueError, match="one entry per row"):
+        s.wake(X.ravel(), y, "a")
+    assert s.nights == 0 and s._buf == [] and s.chains == {}
+    s.wake(X, y, "a")                       # a well-formed day still works
+    assert s.sleep()["night"] == 1

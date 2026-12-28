@@ -242,7 +242,15 @@ class Sleeper:
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
-        ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        ctx = np.asarray([context] * (len(X) if X.ndim else 0) if np.ndim(context) == 0 else context, dtype=object)
+        # Reject a mismatched day here, before it is buffered: sleep() used to
+        # discover it halfway through the night (boolean-index error in the
+        # gate or memory.add), after nights/chains had already moved and with
+        # the bad day still buffered, so the next sleep() re-ran it.
+        if X.ndim != 2 or y.ndim not in (1, 2) or len(y) != len(X) or ctx.ndim != 1 or len(ctx) != len(X):
+            raise ValueError(
+                f"wake() needs X (rows, features), y with one entry per row and one context per row; "
+                f"got X{X.shape}, y{y.shape}, context{ctx.shape}")
         self._buf.append((X, y, ctx))
 
     # -- use
