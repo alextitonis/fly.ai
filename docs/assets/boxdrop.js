@@ -96,7 +96,10 @@
       fetch(MINE + "/api/boxdrop/roll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wallet: wallet }) })
         .then(function (r) { return r.json(); })
         .then(function (j) {
-          if (j && j.rolls && j.rolls.length) { j.rolls.forEach(show); return; }
+          if (j && j.rolls && j.rolls.length) {
+            j.rolls.forEach(function (r, n) { setTimeout(function () { show(r); }, n * 6000); });
+            return;
+          }
           if (++i < tries.length) setTimeout(go, tries[i] - tries[i - 1]);
         })
         .catch(function () { if (++i < tries.length) setTimeout(go, tries[i] - tries[i - 1]); });
