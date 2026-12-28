@@ -4,7 +4,7 @@ import pytest
 
 from conftest import DNP01, LC4
 from flybrain import Blob, Eyes, FeatureDetectors, blob_for
-from flybrain.eyes import BACKGROUND
+from flybrain.eyes import BACKGROUND, render
 
 AZ = np.linspace(-1, 1, 41).astype(np.float32)
 
@@ -71,3 +71,18 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_blob_crossing_the_panorama_seam_wraps_to_the_other_end():
+    # -1 and +1 are the same direction (straight behind): a 72-degree blob centred at
+    # azimuth 0.95 covers 0.75..1.0 and wraps to -1.0..-0.9, it is not clipped at +1.
+    lum = render(AZ, [Blob(center=0.95, half_width=0.2, darkness=1.0)])
+    dark = AZ[lum < BACKGROUND]
+    assert np.allclose(dark, [-1.0, -0.95, -0.9, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0], atol=1e-6)
+    # The looming disc at its widest (180 degrees, half_width 0.5) from the right
+    # (center 0.55) likewise reaches behind onto the far edge of the left eye.
+    lum = render(AZ, [Blob(center=0.55, half_width=0.5, darkness=1.0)])
+    assert (lum[AZ <= -0.95] < BACKGROUND).all()
+    # A blob away from the seam is unchanged.
+    lum = render(AZ, [Blob(center=0.0, half_width=0.1, darkness=1.0)])
+    assert np.allclose(AZ[lum < BACKGROUND], [-0.1, -0.05, 0.0, 0.05, 0.1], atol=1e-6)

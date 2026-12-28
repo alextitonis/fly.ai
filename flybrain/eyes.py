@@ -27,7 +27,10 @@ class Blob:
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
     for b in blobs:
-        inside = np.abs(azimuth - b.center) <= b.half_width
+        # Azimuth is a 360-degree panorama (-1 and +1 are both straight behind), so a blob
+        # crossing that seam wraps to the other end instead of being clipped at the edge.
+        d = np.abs(azimuth - b.center)
+        inside = np.minimum(d, 2.0 - d) <= b.half_width
         lum[inside] = np.minimum(lum[inside], BACKGROUND * (1 - b.darkness))
     return lum
 
