@@ -169,8 +169,10 @@ encoding of `notebooks/reservoir.ipynb`, and blob-position classification throug
 — on the connectome and on three controls built from it: the same weights shuffled between
 neuron pairs, a degree-preserving rewiring, and an Erdős–Rényi graph. The weight-shuffle and
 Erdős–Rényi controls keep each neuron's sign, so none is both excitatory and inhibitory. All three controls have
-exactly the connectome's 25,088,107 connections and no duplicate pairs. The loaded connectome
-has 65 self-loops; weight-shuffle keeps those pairs, so it has the same 65. Rewiring rejects a
+exactly the connectome's 25,088,107 connections and no duplicate pairs. Those counts are for
+the script's `sensory_input=False` load (the default `sensory_input=True` connectome has
+25,582,938 connections); the loaded connectome here has 65 self-loops (101 with
+`sensory_input=True`); weight-shuffle keeps those pairs, so it has the same 65. Rewiring rejects a
 self-loop when it redraws a collision (every neuron's in-degree is unchanged), and Erdős–Rényi
 never draws one, so those two have none. Erdős–Rényi postsynaptic targets are drawn only among
 the rows the loaded connectome itself delivers input to. The script prints nnz and the self-loop
