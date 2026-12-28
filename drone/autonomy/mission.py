@@ -202,6 +202,7 @@ class Mission:
                    else "lost" if p.sigma > cfg.max_sigma else None)
             if why:
                 self.log.returns[why] = self.log.returns.get(why, 0) + 1
+                self.look_from, self.look_next = None, 0.0   # a look cut short by the return is over: it must not finish on the next flight
                 self._go("RETURN", why)
             else:
                 cmd = self._look(p, dist_home)

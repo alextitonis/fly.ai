@@ -275,3 +275,33 @@ def test_return_to_land_transition_captures_frame_for_frame_requiring_pad_finder
     assert m.log.returns.get("gave_up", 0) == 0
     assert m.log.charges == 1
     assert dock.docked()
+
+
+def test_look_cut_short_by_return_does_not_finish_on_next_flight() -> None:
+    # A dock-light look in progress when the battery forces a return is over.
+    # Left set, look_from survives docking and the next flight's first _look()
+    # counts a beacon fix seen during RETURN/LAND as that look succeeding and
+    # pushes the next real look out by look_every.
+    def bat_fn(t: float, v: FakeVehicle) -> float:
+        return 0.12 if (not v.on_ground and v.z > 6.0 and t > 10.0) else 1.0
+
+    m, v, _, _ = make_mission(
+        battery_fn=bat_fn,
+        route=Lawnmower(15.0, -4.0, 30.0, 4.0, swath=4.0, loop=True),
+        cfg=MissionConfig(height=6.5),
+    )
+    assert run_until(m, lambda ms: ms.state == "PATROL", max_ticks=1000)
+
+    class _Beacon:
+        mast = 0.0
+
+        def read(self):
+            return None
+
+    m.hw.beacon = _Beacon()
+    m.look_from = v.t
+    m.log.looks = 1
+    assert run_until(m, lambda ms: ms.state == "RETURN", max_ticks=1000)
+    assert m.look_from is None
+    assert m.look_next == 0.0
+    assert m.log.looks_seen == 0
