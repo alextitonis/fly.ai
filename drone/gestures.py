@@ -112,6 +112,9 @@ def motion(frames: np.ndarray) -> np.ndarray:
         for axis, (pos, neg) in ((2, (0, 1)), (1, (3, 2))):
             sh = 2
             r = a * np.roll(b, -sh, axis=axis) - np.roll(a, -sh, axis=axis) * b
+            # np.roll is circular: the last sh rows/columns would pair with the opposite edge,
+            # inventing motion across the picture. There is no neighbour there, so zero that band.
+            r[(slice(None),) * axis + (slice(-sh, None),)] = 0
             out[1:, pol, pos] = np.maximum(r, 0)
             out[1:, pol, neg] = np.maximum(-r, 0)
     # pooled over neighbouring points and scaled to each moment's strongest motion, as eyes adapt, with a floor so camera
