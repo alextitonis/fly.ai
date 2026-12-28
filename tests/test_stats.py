@@ -292,6 +292,24 @@ def test_paired_runs_duplicate_cells_keep_true_rates_and_settled(make_brain):
     assert np.array_equal(dup.settled, uniq.settled)
 
 
+def test_paired_runs_negative_cells_read_the_same_neuron_as_positive(make_brain):
+    # -1 already read the last neuron on its own; [-1, n - 1] must be a duplicate
+    # of that neuron (true rates, like any duplicate), not a second neuron at 0.
+    brain = make_brain(batch=2)
+    last = brain.n - 1
+    by_pos = paired_runs(brain, [], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[last])
+    mixed = paired_runs(brain, [], [], seeds=[0, 1], steps=20, settle_s=0.2, cells=[-1, last])
+    assert mixed.cells.tolist() == [last, last]
+    assert np.array_equal(mixed.stim[:, 0], by_pos.stim[:, 0])
+    assert np.array_equal(mixed.stim[:, 1], by_pos.stim[:, 0])
+    assert np.array_equal(mixed.blank[:, 0], by_pos.blank[:, 0])
+    assert np.array_equal(mixed.settled, by_pos.settled)
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=[brain.n])
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=9, cells=[-brain.n - 1])
+
+
 def test_paired_runs_empty_stimulus_malecns():
     """Same check on the real MaleCNS brain (skipped when it isn't downloaded). About 20 s on CPU."""
     from flybrain.data import DATA, has_data
