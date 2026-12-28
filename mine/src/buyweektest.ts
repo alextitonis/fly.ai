@@ -81,11 +81,22 @@ try {
     return sent[sent.length - 1];
   };
 
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({ ok: true, json: async () => ({ chains: [{ id: 4663, contracts: {}, protocol: {}, solverAddresses: [] }] }) })) as any;
   await bw.tick();
   const rows = await pg.all<{ wallet: string; delta: string }>("select wallet, delta::text from mine.buyweek_flows order by wallet, delta");
   check("flows: A's buy and sell, B's buy; not the fee leg, the fly wallet, the contract, the plain transfer or before the window",
     JSON.stringify(rows.map((r) => [r.wallet, r.delta])) === JSON.stringify([[A, (-100_000n * E18).toString()], [A, (598_500n * E18).toString()], [B, (50_000n * E18).toString()]]),
     JSON.stringify(rows));
+  // a Relay outage on a fresh round: the scan waits instead of advancing the cursor past solver-filled buys
+  globalThis.fetch = (async () => { throw new Error("relay down"); }) as any;
+  const bwDown = createBuyWeek({ pg, chain, prices: { usd: async () => 0.0002 },
+    cfg: { ...cfg, start: cfg.start + 1000 }, HttpError, send, readJson: async () => body,
+    adminOnly: () => {}, team: [FEE], loyal: new Set([A]), now: () => now });
+  await bwDown.tick();
+  check("a Relay outage leaves the scan cursor where it was",
+    !(await pg.one("select 1 from mine.buyweek_state where key = ?", `cursor:${cfg.start + 1000}`)));
+  globalThis.fetch = realFetch;
   await bw.tick();
   check("a second tick reads nothing twice", (await pg.one<{ n: number }>("select count(*)::int as n from mine.buyweek_flows"))!.n === 3);
 

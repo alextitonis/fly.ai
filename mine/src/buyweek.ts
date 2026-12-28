@@ -122,16 +122,25 @@ export function createBuyWeek(d: {
     return new Set(rows.map((r) => r.address));
   }
 
-  /** Relay's contracts and solvers on Robinhood Chain (its /chains list, read once a tick; the pools alone without it). */
+  /** Relay's contracts and solvers on Robinhood Chain (its /chains list, read once a tick). A failed read
+   *  reuses the last good list, and with none yet the scan waits: scanning with the pools alone would
+   *  classify solver-filled buys as non-trades and the cursor would move past them for good. */
+  let relayCache: string[] | null = null;
   async function relaySources(): Promise<string[]> {
     try {
       const r = await fetch("https://api.relay.link/chains", { signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) throw new Error(`Relay chains HTTP ${r.status}`);
       const c = ((await r.json()).chains ?? []).find((x: any) => Number(x.id) === 4663);
-      const k = c?.contracts ?? {};
-      return [k.erc20Router, k.approvalProxy, k.relayReceiver, ...Object.values(k.v3 ?? {}), ...Object.values(k["v3.2"] ?? {}),
-        ...Object.values(c?.protocol ?? {}).map((v: any) => v?.depository), ...(c?.solverAddresses ?? [])]
+      if (!c) throw new Error("Relay chains: Robinhood Chain missing");
+      const k = c.contracts ?? {};
+      relayCache = [k.erc20Router, k.approvalProxy, k.relayReceiver, ...Object.values(k.v3 ?? {}), ...Object.values(k["v3.2"] ?? {}),
+        ...Object.values(c.protocol ?? {}).map((v: any) => v?.depository), ...(c.solverAddresses ?? [])]
         .filter((a): a is string => typeof a === "string" && ADDRESS.test(a.toLowerCase())).map((a) => a.toLowerCase());
-    } catch { return []; }
+      return relayCache;
+    } catch (e) {
+      if (relayCache) return relayCache;
+      throw e;
+    }
   }
 
   /** New blocks of the window: the buys and sells in them. */
