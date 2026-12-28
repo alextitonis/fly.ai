@@ -213,15 +213,25 @@ export function createPush(d: PushDeps) {
       from mine.vault_ledger l left join mine.vault_wallets w on w.address = l.wallet where lower(l.holder) in (${marks}) and not l.closing`, ...wallets);
     const vaults = [...new Set(held.map((h) => h.wallet))];
     const vmarks = vaults.map(() => "?").join(", ") || "''";
+    // every page, not just the first 500: the cursors advance to this pass's start below, so a row
+    // past a single page's limit would never be notified to anyone (one busy wallet starving the rest)
+    const paged = async (sql: string, args: unknown[]) => {
+      const out: any[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const page = await d.pg.all<any>(`${sql} limit 500 offset ?`, ...args, offset);
+        out.push(...page);
+        if (page.length < 500) return out;
+      }
+    };
     const [trades, moves, chats, alphaRow] = await Promise.all([
-      vaults.length ? d.pg.all<any>(`select vault, (extract(epoch from at) * 1000)::float8 as at, symbol, side, usd from mine.vault_trades
-        where vault in (${vmarks}) and status = 'filled' and tag not in (${UPKEEP_TAGS.map(() => "?").join(", ")}) and at > ?::timestamptz order by at desc limit 500`,
-        ...vaults, ...UPKEEP_TAGS, since) : [],
-      vaults.length ? d.pg.all<any>(`select wallet as vault, (extract(epoch from at) * 1000)::float8 as at, kind, usd from mine.vault_moves
-        where wallet in (${vmarks}) and kind in (${MONEY_KINDS.map(() => "?").join(", ")}) and at > ?::timestamptz order by at desc limit 500`,
-        ...vaults, ...MONEY_KINDS, since) : [],
-      d.pg.all<any>(`select wallet, fly_id, text, (extract(epoch from at) * 1000)::float8 as at from mine.fly_chat
-        where role = 'fly' and wallet in (${marks}) and at > ?::timestamptz order by id limit 500`, ...wallets, since),
+      vaults.length ? paged(`select vault, (extract(epoch from at) * 1000)::float8 as at, symbol, side, usd from mine.vault_trades
+        where vault in (${vmarks}) and status = 'filled' and tag not in (${UPKEEP_TAGS.map(() => "?").join(", ")}) and at > ?::timestamptz order by at`,
+        [...vaults, ...UPKEEP_TAGS, since]) : [],
+      vaults.length ? paged(`select wallet as vault, (extract(epoch from at) * 1000)::float8 as at, kind, usd from mine.vault_moves
+        where wallet in (${vmarks}) and kind in (${MONEY_KINDS.map(() => "?").join(", ")}) and at > ?::timestamptz order by at`,
+        [...vaults, ...MONEY_KINDS, since]) : [],
+      paged(`select wallet, fly_id, text, (extract(epoch from at) * 1000)::float8 as at from mine.fly_chat
+        where role = 'fly' and wallet in (${marks}) and at > ?::timestamptz order by id`, [...wallets, since]),
       d.pg.one<{ value: any }>("select value from mine.vault_public where key = 'pet:alpha'"),
     ]);
     const flyOf = new Map(held.map((h) => [h.wallet, h.fly_id]));

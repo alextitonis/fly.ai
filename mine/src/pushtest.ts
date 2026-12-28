@@ -112,5 +112,31 @@ const u = (s: string) => Buffer.from(s, "base64url");
   check("a failed delivery keeps the cursor for a retry", updates[0][0] === 1000, JSON.stringify(updates));
 }
 
+// more than one page of news: the pass reads past the first 500 rows instead of
+// advancing every cursor past rows nobody was notified about
+{
+  const k = newKeys();
+  const ua = createECDH("prime256v1"); ua.generateKeys();
+  const sub = { id: 4, wallet: "0xdd", endpoint: "https://fcm.googleapis.com/fcm/send/4", p256dh: ua.getPublicKey().toString("base64url"),
+    auth: Buffer.alloc(16, 3).toString("base64url"), prefs: PREFS_DEFAULT, cursor_ms: 1000, fails: 0 };
+  const offsets: number[] = [];
+  const pg: any = {
+    all: async (q: string, ...a: any[]) => q.includes("from mine.push_subs") ? [sub]
+      : q.includes("vault_ledger") ? [{ holder: "0xdd", wallet: "0xV", fly_id: 9 }]
+      : q.includes("vault_trades") ? (offsets.push(a[a.length - 1]),
+          a[a.length - 1] === 0
+            ? Array.from({ length: 500 }, (_, i) => ({ vault: "0xV", at: 2000 + i, symbol: "ZIG", side: "buy", usd: 10 }))
+            : [{ vault: "0xV", at: 3000, symbol: "ZIG", side: "buy", usd: 10 }])
+      : q.includes("vault_moves") ? [] : q.includes("fly_chat") ? [] : [],
+    one: async () => ({ value: { calls: [] } }),
+    run: async () => 1,
+  };
+  const push = createPush({ pg, HttpError: Error as any, send: () => {}, readJson: async () => ({}), sessionWallet: async () => "",
+    keys: { pub: k.VAPID_PUBLIC_KEY, priv: k.VAPID_PRIVATE_KEY, subject: "mailto:x@y.z" }, now: () => 9000,
+    post: async () => 201 });
+  const r = await push.tick();
+  check("a full page of trades is followed by the next page", offsets.join() === "0,500" && r.sent === 1, JSON.stringify(offsets));
+}
+
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);
