@@ -97,3 +97,31 @@ def test_feature_detectors_do_not_loom_when_passing_target_crosses_midline(make_
     fd2.inject(opp=(-12.0, 30.0))
     assert fd2.last["loomL"] == 0.0
     assert fd2.last["chaseL"] > 0.6
+
+
+def test_feature_detectors_loom_and_chase_amounts_and_sides():
+    # The fixture brain has no LPLC2 (loom) or LC10a (chase) neurons, so the
+    # tests above only ever saw empty loom/chase index arrays: loom was only
+    # asserted to be 0 and chase only > 0.6. A loom_gain of 0, or loom/chase
+    # wired to the wrong side, passed everything. Drive a stub brain whose
+    # every channel/side has its own cell and pin the exact amounts.
+    ids = {("LPLC2", "L"): 0, ("LPLC2", "R"): 1, ("LC4", "L"): 2, ("LC4", "R"): 3,
+           ("LPLC1", "L"): 4, ("LPLC1", "R"): 5, ("LC10a", "L"): 6, ("LC10a", "R"): 7}
+
+    class StubBrain:
+        def cells(self, types, side=None):
+            return np.array([ids[(t, side)] for t in types])
+
+    fd = FeatureDetectors(StubBrain())
+    # Opponent left, angle 20/40 = 0.5, first sighting: no growth, so no loom;
+    # chase = 0.6 + 0.2*0.5, threat = 0.8*0.5, all on the left cells only.
+    got = {int(idx[0]): float(amount) for idx, amount in fd.inject(opp=(-40.0, 20.0), threat=0.5)}
+    assert got == {6: pytest.approx(0.7), 2: pytest.approx(0.4)}
+    # Halving the distance doubles the angle to 1.0: growth 0.5 looms at the
+    # 0.8 cap on LPLC2-L, and chase 0.6 + 0.2*1.0 reaches the cap too.
+    got = {int(idx[0]): float(amount) for idx, amount in fd.inject(opp=(-20.0, 20.0), threat=0.5)}
+    assert got == {0: pytest.approx(0.8), 6: pytest.approx(0.8), 2: pytest.approx(0.4)}
+    # Crossing to the right at the same angle: chase/threat follow to the
+    # right cells and loom does not fire on either side.
+    got = {int(idx[0]): float(amount) for idx, amount in fd.inject(opp=(20.0, 20.0), threat=0.5)}
+    assert got == {7: pytest.approx(0.8), 3: pytest.approx(0.4)}
