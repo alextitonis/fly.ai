@@ -2,6 +2,7 @@
 // CACHE_MS, so a busy channel is still one request per source a minute.
 const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; value: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
 
 export const SITE = "https://flyaiworld.com";
 export const FLYAI = "0x0088CE7905025c4B5ea1d49aB6179B6aaADB3B9C";   // the only $FLYAI (Robinhood Chain), docs/token.html
@@ -12,16 +13,25 @@ const DESK = "https://flytrade-desk.fly.dev";
 async function getJSON<T>(url: string): Promise<T> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
-  try {
-    const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    const value = (await res.json()) as T;
-    cache.set(url, { at: Date.now(), value });
-    return value;
-  } catch (err) {
-    if (hit) return hit.value as T;   // a slow or restarting source: the last answer beats none
-    throw err;
-  }
+  const flying = inflight.get(url);
+  if (flying) return flying as Promise<T>;   // one request per source, however busy the channel
+  const run = (async (): Promise<T> => {
+    try {
+      const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      const value = (await res.json()) as T;
+      for (const [k, v] of cache) if (Date.now() - v.at >= CACHE_MS) cache.delete(k);
+      cache.set(url, { at: Date.now(), value });
+      return value;
+    } catch (err) {
+      if (hit) return hit.value as T;   // a slow or restarting source: the last answer beats none
+      throw err;
+    } finally {
+      inflight.delete(url);
+    }
+  })();
+  inflight.set(url, run);
+  return run;
 }
 
 // ---------------------------------------------------------------- $FLYAI price (DexScreener, the deepest pool)
