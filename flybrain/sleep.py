@@ -230,8 +230,14 @@ class Sleeper:
     def __post_init__(self):
         self.memory = Memory(self.memory_cap, self.hold_out, self.seed)
         self._buf: list = []
+        # A supplied model knows things memory has never seen: no rehearsal
+        # row and no old slice covers that knowledge, so a prune (fresh fit
+        # on memory alone) would silently discard it and the gate could not
+        # notice. Seeded chains therefore always consolidate.
+        self._seeded = set()
         if self.model is not None:
             self.chains["all"] = self.model
+            self._seeded.add("all")
 
     # -- wake
     def wake(self, X, y, context="all") -> None:
@@ -331,7 +337,9 @@ class Sleeper:
         # prune night (or the shared model reaching max_size) must not make
         # its first expert a fresh fit on tonight's rows alone, discarding
         # everything the shared model knows that tonight does not show.
-        prune = key in self.chains and cur is not None and ((self.nights % self.prune_every == 0) or
+        if key not in self.chains and shared is not None and "all" in self._seeded:
+            self._seeded.add(key)                # a new expert inherits the seeded shared model
+        prune = key in self.chains and key not in self._seeded and cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
         rX, ry = self.memory.sample(n_reh, only)
