@@ -106,6 +106,13 @@ def test_complete_texts_pads_unsettled_trailing_jobs():
     assert order.texts() == ["a", "b", None, None, None]
 
 
+def test_bytes_uppercase_hash_is_not_a_path():
+    local = Fleet(server="http://localhost", admin_token="x")
+    local.upload = lambda b: (_ for _ in ()).throw(AssertionError("hash was re-uploaded"))
+    assert local._bytes("AB" * 32) == "ab" * 32
+    assert local._bytes("ab" * 32) == "ab" * 32
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
