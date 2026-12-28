@@ -276,14 +276,16 @@ export class Bot {
 
   // ------------------------------------------------------------- exits
 
-  async manage() {
+  /** Refresh open positions' values; with `trade: false` (the status command) it never exits or
+   *  closes anything — looking at the book must not sell it. */
+  async manage(trade = true) {
     const now = Date.now();
     for (const h of [...this.state.open]) {
       // a bag that keeps refusing to sell (hook blocks it) is retried every 5 min, not every loop
       if ((this.retryAt.get(h.id) ?? 0) > now) continue;
       try {
         const tokens = BigInt(h.tokens);
-        if (tokens === 0n) { this.close(h, "empty"); continue; }
+        if (tokens === 0n) { if (trade) this.close(h, "empty"); continue; }
         // live: our buy is on chain, a plain quote is right. paper: put our net HYPE in first (see quoteAfterBuy)
         const net = h.spentHype - h.receivedHype;
         const q = this.live || net <= 0
@@ -305,7 +307,7 @@ export class Bot {
         h.lastValue = value;
         if (value > h.peakValue) h.peakValue = value;
         const ex = exitRule(this.cfg, h, value, now, sellable);
-        if (ex) await this.exit(h, ex.part, ex.why, value);
+        if (ex && trade) await this.exit(h, ex.part, ex.why, value);
       } catch (e: any) {
         log(`warn      ${h.symbol}: ${String(e?.shortMessage ?? e?.message ?? e).slice(0, 100)}`);
       }

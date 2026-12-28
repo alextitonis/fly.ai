@@ -40,7 +40,7 @@ async function main() {
   if (cmd === "status") {
     const bot = new Bot(cfg, live);
     await bot.init();
-    await bot.manage().catch(() => {});
+    await bot.manage(false).catch(() => {});   // status only looks: it must not sell
     const s = bot.summary();
     console.log(`\nclosed trades: ${s.trades} (${s.wins} won), P&L ${s.pnl.toFixed(4)} HYPE`);
     console.log(`open: ${s.open}, at risk ${s.openCost.toFixed(4)} HYPE, worth now ${s.openVal.toFixed(4)} HYPE`);

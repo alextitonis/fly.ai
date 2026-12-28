@@ -82,6 +82,7 @@ export class Chain {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: this.rpcId++, method: "eth_call", params }),
+      signal: AbortSignal.timeout(15_000),   // throws, so a hung RPC is retried next loop and never read as "can't sell" (from #2046)
     });
     const j: any = await res.json();
     if (j.error) {
