@@ -175,6 +175,7 @@ class SimBus:
         self.rng = np.random.default_rng(seed + 53000)
         self.delay, self.loss, self.reach, self.down = delay, loss, reach, down
         self.queue: list[tuple] = []           # (deliver_t, sender, sender_xy, message)
+        self.receivers: set[int] = set()       # drones with a SimLink on this bus (they register on construction)
         self.sent = self.lost = 0
 
     def post(self, sender: int, t: float, xy: np.ndarray, message: dict) -> None:
@@ -193,7 +194,11 @@ class SimBus:
                 self.lost += 1
             else:
                 out.append(msg)
-        self.queue = [q for q in self.queue if q[0] > t - 5.0]      # old messages: everyone has had their chance
+        # Old messages go once every registered receiver has had its try:
+        # pruning on age alone would drop one for a receiver that collects
+        # late, though each message is tried once per receiver.
+        self.queue = [q for q in self.queue
+                      if q[0] > t - 5.0 or not (self.receivers - {q[1]}) <= q[4]]
         return out
 
 
@@ -202,6 +207,7 @@ class SimLink(Link):
 
     def __init__(self, bus: SimBus, me: int, clock, where):
         self.bus, self.me, self.clock, self.where = bus, me, clock, where
+        bus.receivers.add(me)
 
     def send(self, message: dict) -> None:
         self.bus.post(self.me, self.clock(), self.where(), message)
