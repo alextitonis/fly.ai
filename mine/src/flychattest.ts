@@ -118,7 +118,8 @@ try {
   const receipts = new Map<string, any>();
   let reply: Awaited<ReturnType<Llm>> = { text: "All good.", tool: null, cost: 0.001 };
   let calls = 0, lastPrompt: any[] = [];
-  const llm: Llm = async (msgs) => { calls++; lastPrompt = msgs; return reply; };
+  let llmFails = false;
+  const llm: Llm = async (msgs) => { calls++; lastPrompt = msgs; if (llmFails) throw new Error("model down"); return reply; };
   const sent: { status: number; body: any }[] = [];
   const send = (_r: ServerResponse, status: number, body: unknown) => { sent.push({ status, body }); };
   let session = OWNER, body: any = null, now = NOW;
@@ -280,6 +281,21 @@ try {
     p = await call("POST", "/api/flychat/7", { text: "free again" });
     g = await call("GET", "/api/flychat/7");
     check("the next message is free, not off the pack", p.status === 200 && g.body.me.credits === 299 && g.body.me.free_left === 4, JSON.stringify(g.body.me));
+    llmFails = true;                                                    // #1969: a failed answer must not eat the message
+    now += 31_000;
+    p = await call("POST", "/api/flychat/7", { text: "are you there?" });
+    g = await call("GET", "/api/flychat/7");
+    check("a failed answer doesn't eat a free message", /buzzing/.test(p.body.messages[1].text) &&
+      g.body.me.free_left === 4 && g.body.me.credits === 299, JSON.stringify(g.body.me));
+    llmFails = false;
+    for (let i = 0; i < 4; i++) { now += 31_000; await call("POST", "/api/flychat/7", { text: `hi again ${i}` }); }
+    llmFails = true;
+    now += 31_000;
+    p = await call("POST", "/api/flychat/7", { text: "from the pack, but the model is down" });
+    g = await call("GET", "/api/flychat/7");
+    check("a failed answer gives the pack credit back", /buzzing/.test(p.body.messages[1].text) &&
+      g.body.me.free_left === 0 && g.body.me.credits === 299, JSON.stringify(g.body.me));
+    llmFails = false;
     session = WHALE;
     g = await call("GET", "/api/flychat/8");
     check("a big holder gets the same 5 free a day (no 500k bonus)", g.body.me.free_per_day === 5 && g.body.me.left_today === 5, JSON.stringify(g.body.me));
