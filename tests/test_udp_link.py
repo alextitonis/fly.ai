@@ -93,6 +93,17 @@ def test_udp_age_drop_and_version_check() -> None:
         assert b.receive() == []
         assert b.age_dropped >= 1
 
+        # A far-future stamp is dropped too, not held until the receiver's
+        # clock catches up and then delivered as if fresh.
+        tx_clock[0] = 10000.0
+        rx_clock[0] = 100.0
+        a.send({"id": 0, "seq": 3})
+        time.sleep(0.03)
+        assert b.receive() == []
+        rx_clock[0] = 10000.0
+        assert b.receive() == []
+        rx_clock[0] = 100.0
+
         # Wrong protocol version or corrupt JSON is dropped cleanly without raising.
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as raw_sock:
             raw_sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("127.0.0.1"))

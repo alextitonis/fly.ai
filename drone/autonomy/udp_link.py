@@ -6,8 +6,8 @@ optional sender position:
 
     {"v": 1, "origin": "<id>", "t": <float>, "msg": <dict>, "xy": [<float>, <float>]}
 
-Oversized packets, unknown protocol versions, malformed payloads, own echoes and messages older than ``max_age`` are
-dropped without raising or blocking the mission loop. Optional ``loss``, ``delay``, ``reach`` and ``down`` knobs mirror
+Oversized packets, unknown protocol versions, malformed payloads, own echoes and messages whose sender stamp is
+more than ``max_age`` from the receiver's clock (older, or further ahead) are dropped without raising or blocking the mission loop. Optional ``loss``, ``delay``, ``reach`` and ``down`` knobs mirror
 ``SimBus`` for link-impairment tests over UDP: due times are ``sent_at + delay`` and loss is hashed per
 ``(salt, origin, sent_at, msg)`` after sorting due messages by ``(sent_at, origin)``, making drop/delivery decisions
 independent of socket arrival order.
@@ -186,7 +186,10 @@ class UdpLink(Link):
         if not isinstance(sent_at, (int, float)) or isinstance(sent_at, bool) or not math.isfinite(sent_at):
             self.malformed_dropped += 1
             return None
-        if self.max_age is not None and (now - float(sent_at)) > self.max_age:
+        if self.max_age is not None and abs(now - float(sent_at)) > self.max_age:
+            # Ahead counts too: a far-future stamp would otherwise sit in
+            # _pending until the receiver's clock reached it, then deliver
+            # as if fresh however long ago it was actually sent.
             self.age_dropped += 1
             return None
         sender_xy: tuple[float, float] | None = None
