@@ -38,6 +38,7 @@ def test_controls_keep_presynaptic_signs():
     original = _connectome()
     want = _column_signs(original)
     assert bench.mixed_sign_columns(original) == 0
+    row_strength = np.asarray(abs(original).sum(1)).ravel()
     for seed in range(5):
         wirings = bench.control_wirings(original, seed)
         bench.check_wiring(wirings)
@@ -48,6 +49,21 @@ def test_controls_keep_presynaptic_signs():
             # Every neuron that sends in both keeps the connectome's sign for it.
             both = (want != 0) & (got != 0)
             assert np.array_equal(got[both], want[both])
+            # Strength-matched: every neuron's total input strength is the
+            # connectome's, so only who connects to whom differs. Without
+            # this, dropping match_input_strength entirely passed this test
+            # (row strengths off by up to ~4.7 on this fixture).
+            ctrl_strength = np.asarray(abs(wirings[net]).sum(1)).ravel()
+            assert np.allclose(ctrl_strength, row_strength, atol=1e-5), net
+            # No duplicate (post, pre) pairs: nnz alone would count a stored
+            # duplicate as a connection the connectome does not have.
+            coo = wirings[net].tocoo()
+            pairs = set(zip(coo.row.tolist(), coo.col.tolist()))
+            assert len(pairs) == wirings[net].nnz, net
+        # Rewired permutes postsynaptic targets, so in-degree is preserved
+        # exactly; the other two controls do not promise that.
+        rewired = wirings["rewired"].tocsr()
+        assert np.array_equal(np.diff(rewired.indptr), np.diff(original.indptr))
 
 
 def test_mixed_sign_connectome_column_does_not_break_check_wiring():
