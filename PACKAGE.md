@@ -133,8 +133,10 @@ batches); load time is with the brain files already downloaded and in the OS fil
 | GitHub Actions, AMD EPYC 9V74 | cpu | 4 | 0.4 | 1.78 | 5.96 | 12.33 | 5.76 | 23.89 | 73.08 | 697 MB RAM | numpy 2.5.5, numba 0.68.1 |
 | same, `deterministic=True` | cpu | 4 | 0.4 | 1.27 | 34.23 | 49.26 | 33.94 | 282.00 | 951.43 | 896 MB RAM | numpy 2.5.5, numba 0.68.1 |
 
-Batching runs flies side by side but does not make them cheaper here: per fly, a batch of 8 or 32
-costs 1.2–1.5× one fly on CPU and 1.1–1.6× one fly on this GPU. Measured with flybrain
+Whether batching makes flies cheaper depends on the machine. On the 24-thread laptop above it
+does not: per fly, a batch of 8 or 32 costs 1.2–1.5× one fly on CPU and 1.1–1.6× one fly on its
+GPU. On the 4-thread GitHub Actions runner in the same table it does: a batch of 8 costs about
+0.5× and a batch of 32 about 0.4× one fly per fly. Measured with flybrain
 0.1.0 on Python 3.13. Rows from other machines are welcome.
 
 ### Same spikes at any thread count
