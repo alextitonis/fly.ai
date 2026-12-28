@@ -161,3 +161,25 @@ def test_looming_row_numbers_match_committed_output():
     row = read_index(README)[0]["looming_escape.ipynb"][1]
     assert f"~{shrink.group(1)}×" in row
     assert f"({control.group(1)})" in row
+
+
+def test_heading_bump_row_runtime_covers_the_loop_scramble():
+    """The heading_bump row's runtime quoted the "total runtime" printed at
+    the end of sections 1-9 as the notebook's total, but section 10 then
+    runs the loop scramble for another half hour and prints no grand
+    total. The row must carry both numbers, not the first as a total."""
+    import json
+
+    nb = json.loads((NOTEBOOKS / "heading_bump.ipynb").read_text(encoding="utf-8"))
+    text = "".join(
+        "".join(output.get("text", []))
+        for cell in nb["cells"]
+        for output in cell.get("outputs", [])
+    )
+    total = re.search(r"total runtime ([\d.]+) min", text)
+    loop = re.search(r"loop-scramble runs: ([\d.]+) min", text)
+    assert total and loop, "heading_bump output no longer states both runtimes"
+    runtime = read_index(README)[0]["heading_bump.ipynb"][3]
+    assert f"{total.group(1)} min for sections 1–9" in runtime
+    assert f"{loop.group(1)} min of loop-scramble runs" in runtime
+    assert f"{total.group(1)} min total" not in runtime
