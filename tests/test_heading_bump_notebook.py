@@ -48,3 +48,29 @@ def test_share_at_dominant_sees_a_negative_frequency_eigenvector():
     row = spectrum(np.outer(v, v.conj()), k=1).iloc[0]
     assert row["freq_cycles_per_ring"] == 1
     assert abs(row["share_at_dominant"] - 1.0) < 1e-12
+
+
+def notebook_fwhm():
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell["cell_type"] != "code":
+            continue
+        for node in ast.parse("".join(cell["source"])).body:
+            if isinstance(node, ast.FunctionDef) and node.name == "fwhm":
+                namespace = {"np": np}
+                exec(compile(ast.Module([node], []), str(NOTEBOOK), "exec"), namespace)
+                return namespace["fwhm"]
+    raise AssertionError("fwhm not found in heading_bump.ipynb")
+
+
+def test_fwhm_wraps_across_the_antipode_on_asymmetric_bump():
+    # Peak at wedge 4 (3.0), minimum at the antipode wedge 0 (0.0), half-max 1.5.
+    # Left crosses between wedges 3 (0.0) and 4 (3.0) at 3.5; right stays above
+    # 1.5 through wedge 7 (2.0) and crosses between wedge 7 (2.0) and wedge 0 (0.0)
+    # at 7.25 -> width 3.75 wedges (or 11/3 = 3.6667 when wedge 7 is 1.8).
+    # Stopping the right scan at wedge 7 misses the wrap to wedge 0 and returns 8.0.
+    fwhm = notebook_fwhm()
+    profile = np.array([0.0, 0.0, 0.0, 0.0, 3.0, 2.0, 2.0, 1.8])
+    assert np.isclose(fwhm(profile), (7 + (1.8 - 1.5) / 1.8) - 3.5, rtol=0, atol=1e-12)
+    mirror = profile[[0, 7, 6, 5, 4, 3, 2, 1]]
+    assert np.isclose(fwhm(profile), fwhm(mirror), rtol=0, atol=1e-12)
