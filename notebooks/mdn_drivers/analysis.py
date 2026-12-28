@@ -49,6 +49,33 @@ def screen_mdn(brain, W):
     return ranks, direct, indirect
 
 
+def mdn_vnc_target_rows(brain, W):
+    """MDN's direct VNC targets grouped by (superclass, cell type, side).
+
+    Grouping by (cell type, side) alone merges the untyped ('') cells of both
+    VNC superclasses into one row labelled with the first cell's superclass,
+    and restricting sides to L/R drops VNC targets on any other side. Group
+    by superclass as well and keep every side present, so the rows sum to the
+    per-superclass outgoing totals.
+    """
+    ct, sd, sc = brain.cell_type.astype(str), brain.side.astype(str), brain.superclass.astype(str)
+    mdn = np.r_[group(brain, 'MDN', 'L'), group(brain, 'MDN', 'R')]
+    outgoing = np.asarray(W[:, mdn].sum(axis=1)).ravel()
+    vnc_mask = np.isin(sc, ['vnc_intrinsic', 'vnc_motor'])
+    rows = []
+    for superclass in ('vnc_intrinsic', 'vnc_motor'):
+        for typ in sorted(set(ct[vnc_mask & (sc == superclass)])):
+            for side in sorted(set(sd[vnc_mask & (sc == superclass) & (ct == typ)])):
+                idx = np.flatnonzero(vnc_mask & (sc == superclass) & (ct == typ) & (sd == side))
+                weight = float(outgoing[idx].sum())
+                if len(idx) and weight != 0:
+                    rows.append(dict(cell_type=typ, side=side, superclass=superclass, n=len(idx),
+                                     direct_signed_weight=weight,
+                                     absolute_weight=float(np.abs(W[idx][:, mdn].data).sum())))
+    rows.sort(key=lambda r: abs(r['direct_signed_weight']), reverse=True)
+    return rows
+
+
 def mdn_vnc_readout_indices(brain, W, top_k=40):
     """Build direct MDN->VNC and two-step MDN->VNC motor readout index sets."""
     sc = brain.superclass.astype(str)
