@@ -133,6 +133,7 @@ def clips(folder: str) -> None:
     eye = SmokeEye()
     root = CLIPS / folder
     rows = []
+    sample = None
     for label_dir, label in ((root / "fire", 1), (root / "not_fire", 0)):
         for f in sorted(label_dir.glob("*.mp4")):
             fr = frames_of(f)
@@ -140,17 +141,18 @@ def clips(folder: str) -> None:
                 print("unreadable, counted as not called:", f.stem, flush=True)
                 rows.append({"name": f.stem, "fire": label, "score": 0.0, "small": 0.0, "pale": 0.0})
                 continue
+            sample = fr[:1]
             small = frames_of(f, (128, 96))
             rows.append({"name": f.stem, "fire": label, "score": round(float(eye.score(fr).mean()), 3), "small": round(float(eye.score(small).mean()), 3), "pale": round(float(np.mean([pale_share(p) for p in fr])), 3)})
             print(json.dumps(rows[-1]), flush=True)
     y = np.array([r["fire"] for r in rows])
     s, small, pale = (np.array([r[k] for r in rows]) for k in ("score", "small", "pale"))
     t0 = time.perf_counter()
-    for _ in range(20):
-        eye.score(fr[:1])
+    for _ in range(20 if sample else 0):
+        eye.score(sample)
     res = {"folder": folder, "fire_clips": int(y.sum()), "not_fire_clips": int((y == 0).sum()), "called_fire": int((s[y == 1] >= CUTOFF).sum()), "called_not_fire": int((s[y == 0] >= CUTOFF).sum()),
            "auc": round(auc(s, y), 3), "auc_pale": round(auc(pale, y), 3), "small_called_fire": int((small[y == 1] >= CUTOFF).sum()), "small_called_not_fire": int((small[y == 0] >= CUTOFF).sum()),
-           "auc_small": round(auc(small, y), 3), "ms_per_frame": round((time.perf_counter() - t0) / 20 * 1000, 1), "clips": rows}
+           "auc_small": round(auc(small, y), 3), "ms_per_frame": round((time.perf_counter() - t0) / 20 * 1000, 1) if sample else 0.0, "clips": rows}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{folder}.json").write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "clips"}, indent=1))
