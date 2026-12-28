@@ -405,3 +405,27 @@ def test_erdos_renyi_combines_extra_mask_with_disabled_sensory_input(make_brain)
     assert report.sensory_rows_empty
     assert (control != expected).nnz == 0
     assert extra.sum() == 1  # the caller can reuse the mask
+
+
+def test_use_wiring_nested_contexts_restore_the_outer_wiring(make_brain):
+    # Nesting use_wiring (a control inside a control) must restore the
+    # OUTER wiring when the inner context exits, not the brain's original
+    # wiring, on both the CPU CSC arrays and the deterministic CSR snapshot.
+    brain = make_brain(noise=False, deterministic=True)
+    orig_weights = brain.weights.copy()
+    orig_csr_weights = brain.csr_weights.copy()
+    outer = sparse.csr_matrix((np.array([0.5], np.float32), ([B], [A])), shape=(N, N))
+    empty = sparse.csr_matrix((N, N), dtype=np.float32)
+    with use_wiring(brain, outer):
+        assert brain.weights.tolist() == [0.5]
+        with use_wiring(brain, empty):
+            assert brain.weights.size == 0
+            assert brain.csr_weights.size == 0
+        assert brain.weights.tolist() == [0.5]
+        assert brain.csr_weights.tolist() == [0.5]
+        brain.reset(0)
+        brain.stimulate([A], 1.5)
+        assert set(brain.step().tolist()) == {A}
+        assert set(brain.step().tolist()) == {B}     # outer A -> B, no A -> SENS
+    assert np.array_equal(brain.weights, orig_weights)
+    assert np.array_equal(brain.csr_weights, orig_csr_weights)
