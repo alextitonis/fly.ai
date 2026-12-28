@@ -523,7 +523,7 @@
     "soFar": "{month}, cho đến nay",
     "ended": "đã kết thúc",
     "notSet": "chưa đặt",
-    "poolAnnounced": "{amount} đã công bố +",
+    "poolAnnounced": "{amount} đã công bố + ",
     "poolBuyers": "Quỹ: {announced}{buyers} từ đơn hàng của người mua",
     "poolUsdc": " ({amount} trong đó từ các đơn hàng trả bằng USDC, đã nhận {usdc} USDC)",
     "poolGrows": ". Quỹ tăng dần khi các đơn hàng chạy.",
