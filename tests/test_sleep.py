@@ -490,3 +490,39 @@ def test_long_term_forgetting_slice_is_not_trained_on():
     # and stationary nights from the same distribution must never fail the forgetting gate.
     assert reports[1]["old"]["summer"]["current"] < -0.15
     assert not any("forgets summer" in reason for rep in reports[1:] for reason in rep["why"])
+
+
+def test_small_night_held_row_is_not_trained_on():
+    # A two-row night with a model already fitted: the newest row is
+    # tonight's validation slice, leaving one train row. When the
+    # hold_out draw marks that row held-out, _sleep_chain used to train
+    # on it anyway (excluding it would empty the train slice) while
+    # memory.add still filed it in memory.held, so the forgetting gate
+    # scored it in-sample forever. Seed 0 draws exactly that.
+    class Spy:
+        def __init__(self):
+            self.inner = RidgeHeads()
+            self.seen = []
+
+        def fit(self, X, y, init=None):
+            self.seen.append(np.asarray(X)[:, 0].tolist())
+            return self.inner.fit(X, y, init)
+
+        def predict(self, model, X):
+            return self.inner.predict(model, X)
+
+        def size(self, model):
+            return self.inner.size(model)
+
+    spy = Spy()
+    s = Sleeper(spy, seed=0)
+    X = np.arange(20.0)[:, None]
+    s.wake(X, X[:, 0], "a")
+    s.sleep()
+    spy.seen.clear()
+    s.wake(np.array([[1000.0], [2000.0]]), np.array([1000.0, 2000.0]), "a")
+    s.sleep()
+    trained = {v for rows in spy.seen for v in rows}
+    held = set(s.memory.old("a")[1].tolist())
+    assert 1000.0 in trained
+    assert not trained & held
