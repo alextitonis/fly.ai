@@ -37,7 +37,7 @@ This index lists the 21 notebooks in this folder.
 ## Notes
 
 * Runtimes are the saved runs' printed totals, on the machine that ran them
-  (Apple Silicon CPU unless the row says CUDA). Two notebooks (`quickstart`,
+  (Apple Silicon CPU unless the row says CUDA). Three notebooks (`mdn_drivers`, `quickstart`,
   `reservoir`) were run on CUDA; the rest on CPU. Runtimes will differ on other
   machines — `vision.ipynb` notes its numbers "may shift slightly on a machine
   with a different thread count".
