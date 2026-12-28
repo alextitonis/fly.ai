@@ -306,14 +306,20 @@ async function holders(v: Verdict, bornMs: number, windows = MAX_WINDOWS, ch: Ho
   const ranked = [...bal].filter(([, b]) => b > 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
   v.holders = ranked.length;
 
-  // pools, lockers and routers are contracts: left out of the wallets' shares
-  const top = ranked.slice(0, TOP_CHECKED + 10);
+  // pools, lockers and routers are contracts: left out of the wallets' shares. Probe down the ranking until
+  // TOP_CHECKED wallets are actually found (at most 100 holders): stopping at a fixed 35 let a crowd of pools
+  // and lockers push real top wallets out of the check, understating top10 and the cluster share.
   const isContract = new Set<string>();
-  for (let i = 0; i < top.length; i += 10) {   // small batches: the public RPC counts each call in a batch
-    const codes = await rpc<{ id: number; result?: string }[]>(top.slice(i, i + 10).map(([a], j) => ({ jsonrpc: "2.0", id: i + j, method: "eth_getCode", params: [a, "latest"] })), url);
-    for (const c of codes) if (c.result && c.result !== "0x") isContract.add(top[c.id]![0]);
+  const top: [string, bigint][] = [];
+  let wallets: [string, bigint][] = [];
+  for (let i = 0; i < Math.min(ranked.length, 100) && wallets.length < TOP_CHECKED; i += 10) {
+    const batch = ranked.slice(i, i + 10);
+    top.push(...batch);
+    // small batches: the public RPC counts each call in a batch
+    const codes = await rpc<{ id: number; result?: string }[]>(batch.map(([a], j) => ({ jsonrpc: "2.0", id: j, method: "eth_getCode", params: [a, "latest"] })), url);
+    for (const c of codes) if (c.result && c.result !== "0x") isContract.add(batch[c.id]![0]);
+    wallets = top.filter(([a]) => !isContract.has(a)).slice(0, TOP_CHECKED);
   }
-  const wallets = top.filter(([a]) => !isContract.has(a)).slice(0, TOP_CHECKED);
   const share = (list: [string, bigint][]) => Number((list.reduce((s, [, b]) => s + b, 0n) * 10_000n) / supply) / 10_000;
   v.top10 = share(wallets.slice(0, 10));
 
