@@ -174,7 +174,8 @@
         if (to !== PERMIT2.toLowerCase() || plan.sym === "ETH" ||
             "0x" + t.data.slice(34, 74).toLowerCase() !== T[plan.sym].toLowerCase() ||   // the token approved is the one paid
             "0x" + t.data.slice(98, 138) !== UR.toLowerCase() ||
-            BigInt("0x" + t.data.slice(138, 202)) > plan.amount) throw new Error("an unexpected Permit2 approval");
+            BigInt("0x" + t.data.slice(138, 202)) > plan.amount ||
+            BigInt("0x" + t.data.slice(202, 266)) > BigInt(Math.floor(Date.now() / 1000) + 2100)) throw new Error("an unexpected Permit2 approval");
       } else if (!(to === UR.toLowerCase() && sel === "0x3593564c")) {
         throw new Error("a call to " + to + ", not the Universal Router");
       }
