@@ -155,18 +155,33 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     assert nnz == 3
     assert ln_min < 0.0
 
-    _, off = _read_varints(raw, 20, n)
-    _, off = _read_varints(raw, off, nnz)
+    degree, off = _read_varints(raw, 20, n)
+    gaps, off = _read_varints(raw, off, nnz)
     q = np.frombuffer(raw[off : off + nnz], dtype=np.uint8)
     assert q.size == nnz
 
+    # The stream is CSC: degree targets per presynaptic neuron, each target
+    # stored as a gap from the previous target in its column (first absolute).
+    # Decoding only the magnitudes would let a flipped sign bit or a wrong
+    # target pass, so check the pairs and the signed weights, not just |w|.
+    csc = W.tocsc()
+    assert degree == np.diff(csc.indptr).tolist()
+    targets = []
+    pos = 0
+    for count in degree:
+        column = np.cumsum(gaps[pos : pos + count]).tolist()
+        targets.extend(column)
+        pos += count
+    assert targets == csc.indices.tolist()
+
     # Viewer formula: |w| ~ exp(ln_min * (1 - (q & 0x7F) / 127)), bit 7 = sign bit
     decoded_mag = np.exp(ln_min * (1.0 - (q & 0x7F) / 127.0))
-    csc = W.tocsc()
-    expected_mag = np.abs(csc.data.astype(np.float64))
-    assert np.all(expected_mag < 1.0)
+    assert (q >> 7).tolist() == (csc.data < 0).astype(np.uint8).tolist()
+    decoded = np.where(q & 0x80, -decoded_mag, decoded_mag)
+    expected = csc.data.astype(np.float64)
+    assert np.all(np.abs(expected) < 1.0)
 
-    rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
+    rel_err = np.abs(decoded - expected) / np.abs(expected)
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
 
