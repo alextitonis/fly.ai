@@ -26,6 +26,34 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_doom_escape_on_in_between_step_still_fires():
+    # dt is half a Doom tic: an escape burst on the step that does not tick
+    # must survive the next decision and reach make_action
+    from flyplays.games.doom import Doom
+
+    actions = []
+
+    class FakeGame:
+        def make_action(self, action, tics):
+            actions.append(list(action))
+
+        def is_episode_finished(self):
+            return False
+
+    doom = Doom.__new__(Doom)
+    doom.g, doom.can_walk, doom.clock, doom.dead = FakeGame(), True, 0.0, False
+    doom.kills, doom.action, doom._pending_escape = 0, [0.0] * 4, None
+    doom._read = lambda: None
+    calm = Decision()
+    burst = Decision(escape=True, escape_hz=(10.0, 0.0))
+    doom.tick(Doom.dt); doom.act(calm)    # no tic yet
+    doom.tick(Doom.dt); doom.act(burst)   # tic runs calm; burst lands between tics
+    doom.tick(Doom.dt); doom.act(calm)    # no tic; used to overwrite the burst
+    doom.tick(Doom.dt)                   # tic must carry the burst
+    assert actions[-1][3] == 1.0
+    assert actions[-1][1] == -Doom.BACK
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"
