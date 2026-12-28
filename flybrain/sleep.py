@@ -290,6 +290,20 @@ class Sleeper:
         # inflating the current model's score past the noise floor and making
         # later consolidations and prunes fail the forgetting gate on stationary data.
         held = self.memory.rng.random(len(X)) < self.memory.hold_out
+        # A context whose trainable rows are all drawn held-out would leave
+        # _sleep_chain no non-held row to train on, so it would train on a
+        # held row that memory.add then files in memory.held -- the slice
+        # that is only ever used to check for forgetting, scored in-sample
+        # from then on. On a two-row night that is the single train row
+        # (the newest row is tonight's validation slice), drawn held-out
+        # with probability hold_out. Keep one trainable row per context
+        # out of the held slice instead; it is remembered as a train row.
+        for c in dict.fromkeys(ctx.tolist()):
+            idx = np.flatnonzero(ctx == c)
+            n_val = min(len(idx) - 1, max(1, int(len(idx) * self.val_share))) if len(idx) > 1 else 0
+            trainable = idx[:len(idx) - n_val] if len(idx) > 1 else idx
+            if held[trainable].all():
+                held[trainable[0]] = False
         report["chains"]["all"] = self._sleep_chain("all", X, y, None, ctx=ctx, held=held)
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
