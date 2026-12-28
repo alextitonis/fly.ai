@@ -53,6 +53,9 @@ const CHAIN_NAME: Record<string, string> = { "": "Robinhood", base: "Base", bsc:
 const chainOf = (sym: string) => (sym.includes(":") ? sym.slice(0, sym.indexOf(":")) : "");
 /** A desk symbol's chain as DexScreener names it ("base:FOO" -> base, a bare one -> robinhood). */
 export const alphaChain = (sym: string) => DEX[chainOf(sym)] ?? chainOf(sym);
+/** A call's own chain as DexScreener names it: a sniper pick's symbol is bare ("WIF") while its
+ *  chain is solana/base, so deriving the chain from the symbol sent it to the pet as robinhood. */
+export const petChain = (chain: string) => DEX[chain] ?? chain;
 const ticker = (sym: string) => symbol(sym).replace(/ \(.*\)$/, "");
 /** A bet for people: "Stella Jurina · Kryvoruchko vs Jurina (Match Winner)" = the pick · the match (market). */
 const betName = (sym: string, labels?: Record<string, string>) => symbol(sym, labels).replace(/^bet: /, "");
@@ -206,7 +209,7 @@ async function shareCall(c: Call, v: Verdict): Promise<void> {
   try {
     const r = await fetch(PET_ALPHA_URL, { method: "POST", signal: AbortSignal.timeout(10_000),
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind: "call", symbol: ticker(c.sym), chain: alphaChain(c.sym), ca: c.ca, head: c.head, why: c.why ?? null,
+      body: JSON.stringify({ kind: "call", symbol: ticker(c.sym), chain: petChain(c.chain), ca: c.ca, head: c.head, why: c.why ?? null,
         mcap: v.mcap ?? null, liq: v.liq ?? null, vol24: v.vol24 ?? null, image: v.image ?? null }) });
     if (!r.ok) console.error(`alpha: pet share ${r.status}`);
   } catch (err) {
