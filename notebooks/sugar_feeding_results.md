@@ -30,7 +30,7 @@ numbers were not checked. Code: [philshiu/Drosophila_brain_model](https://github
 | sugar input | 21 labellar sugar GRNs, one side, Poisson input at 10–200 Hz (Fig. 1d; Methods, "Computational modelling of water and sugar GRN activity") | 17 GRNs (LB3b + LB3c), left side, forced spikes at 0–50 Hz |
 | readout | MN9 contralateral to the GRNs, rate over 30 × 1 s runs (Fig. 1c; Methods) | contralateral MN9, spikes over 1 s after 0.5 s settling, 20 seeds |
 | bitter | bitter GRNs (21 in the code) inhibit MN9 when added to sugar, and alone do not activate it (Fig. 3a–b) | 19 GRNs (LB1a–d), left side, same rates |
-| shuffle | "only 1 of 100" shuffled connectomes activated MN9 at 100 Hz sugar, vs 100% for the real one (Results after Fig. 1; Supplementary Table 1) | one degree-preserving shuffle built in the notebook |
+| shuffle | "only 1 of 100" shuffled connectomes activated MN9 at 100 Hz sugar, vs 100% for the real one (Results after Fig. 1; Supplementary Table 1) | one shuffle built in the notebook (degrees kept up to dropped self-loops and merged duplicates) |
 
 The paper's text gives neither an onset rate for MN9 nor an MN9 rate at a given input rate. Those are in
 Fig. 1d (heatmap) and its supplementary data, which I did not extract. The only stated quantity is the
@@ -91,8 +91,9 @@ Could not match, or only partly:
   change: count minus the same seed's 0 Hz count (same noise stream), mean ± SE, with a Wilcoxon signed-rank p.
 * **Shuffle.** A configuration-model rewiring built in the notebook from the brain's own arrays (`flybrain/`
   not edited). One random permutation of all connections' presynaptic ends (seed 41). Each connection keeps
-  its target and size and takes the new source's sign. In-degree, out-degree and each neuron's sign are kept.
-  389 self-loops were dropped and repeated pairs merged (25,582,938 → 25,494,871 connections).
+  its target and size and takes the new source's sign. Each neuron's sign is kept; in/out degree is kept only up to the cleanup that follows.
+  389 self-loops were dropped and repeated pairs merged (weights summed), so distinct degrees fall with the
+  connection count: 25,582,938 → 25,494,871 (about 0.34% fewer).
 * **Positive control.** MN9 R's five strongest excitatory inputs (DNge062, CB0553, CB0493, CB0893, DNge080;
   all left), driven at the same rates.
 * **Statistics.** Every paired Wilcoxon test is one member of a single family of **77**: 76 tests (each
@@ -260,7 +261,7 @@ MN9 at rest (the 0 Hz level, mean of 20 seeds), contralateral / ipsilateral:
 On the default brain the shuffled sweep is flat except at 40 Hz: +0.50 ± 0.15, p 0.011, p_holm 0.53, q_bh
 0.028. That level survives BH, not Holm; its neighbours (30 Hz +0.30, p 0.14; 50 Hz +0.00, p 1.0) are not
 significant. So the shuffle shows no consistent sugar effect, and it is not a clean null. It also runs MN9 at
-a 2.6–4.2× higher resting rate than the real brain. So it shows that random wiring with the same degrees
+a 2.6–4.2× higher resting rate than the real brain. So it shows that random wiring with near-matched degrees
 doesn't carry sugar to MN9 in a consistent way. It doesn't show that the real brain's MN9 would behave the
 same at its own baseline.
 
@@ -334,7 +335,7 @@ point the paper's way but survive BH only.
   50 Hz, BH only) but is still small.
 * Input is forced spikes at a set probability per step, not Brian2 Poisson synaptic input. The +5 V kick size
   is a choice; it only needs to exceed threshold.
-* One shuffle (degree-preserving, seed 41), not 100, and not the paper's shuffle method. MN9 rests faster on it.
+* One shuffle (seed 41; degrees kept up to dropped self-loops and merged duplicates), not 100, and not the paper's shuffle method. MN9 rests faster on it.
 * The correction family is every test in this notebook. A narrower, pre-registered family (say, only the
   `sensory_input=False` sugar sweep) would be less strict. The family is fixed here so that nothing is
   picked after seeing the results.
