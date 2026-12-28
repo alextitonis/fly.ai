@@ -452,11 +452,11 @@ class SightingHandoff:
         self.claim_spans: list[tuple[float, float]] = []   # (taken at, released at) for claims that have ended
 
     def hear(self, msg: dict, t: float) -> None:
-        self.last_rx = t
         src = int(msg["id"])
         sent_t = float(msg["t"]) if "t" in msg else t
         if sent_t + 1e-9 < self.msg_t.get(src, -1.0):
             return                                         # an older packet than one already applied
+        self.last_rx = t
         self.msg_t[src] = sent_t
         for sid in list(self.claims):                     # this packet is the truth about what `src` claims
             self.claims[sid].pop(src, None)
@@ -698,6 +698,7 @@ class TeamAgent:
             self.route.row_avoid = bool(handoff)
         self.next = 0.0
         self.peers: dict[int, dict] = {}                    # id -> last message, with "heard" time
+        self.msg_t: dict[int, float] = {}                  # newest sender-timestamp applied per drone
         self.sent_finds = 0
         self._separating = False
         self.hf = SightingHandoff(me) if handoff and link is not None else None
@@ -724,7 +725,13 @@ class TeamAgent:
             self.route.now = t
         if self.link is not None:
             for msg in self.link.receive():
-                self.peers[int(msg["id"])] = {**msg, "heard": t}
+                src = int(msg["id"])
+                if "t" in msg:
+                    sent_t = float(msg["t"])
+                    if sent_t <= self.msg_t.get(src, -1e18):
+                        continue                           # reordered/duplicate packet: never rewind peer, row claim or link freshness
+                    self.msg_t[src] = sent_t
+                self.peers[src] = {**msg, "heard": t}
                 if self.route is not None:
                     self.route.heard(msg, t)
                 if self.rep is not None:
