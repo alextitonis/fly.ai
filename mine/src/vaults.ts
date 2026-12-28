@@ -202,7 +202,12 @@ export function createVaults(d: VaultsDeps) {
   async function flyView(fly: number) {
     isOn();
     const [wallet, owner, granted] = await Promise.all([walletOf(fly), ownerOfFly(fly),
-      pg.one<{ pass_id: number; status: string }>("select pass_id, status from mine.vault_grants where fly_id = ?", fly)]);
+      pg.one<{ pass_id: number; status: string; holder: string; created_at_ms: number }>(
+        "select pass_id, status, holder, created_at_ms::float8 as created_at_ms from mine.vault_grants where fly_id = ?", fly)]);
+    // "on its way" only for the owner who asked, for a day: a burn that was never sent stays 'pending' (a later one is still
+    // picked up), and showed forever, to a buyer of the fly too (2026-12-28, #1969: pass 48 on fly #54)
+    const pass = granted && (granted.status !== "pending" || (owner && granted.holder.toLowerCase() === owner.toLowerCase()
+      && Date.now() - Number(granted.created_at_ms) < 86_400_000)) ? { pass_id: granted.pass_id, status: granted.status } : null;
     // every read at once (2026-10-03: one after another took 1.3-2 s)
     const one = async (chain: string) => {
       if (!wallet) return { chain, ledger: null, stats: null, settings: null };
@@ -218,7 +223,7 @@ export function createVaults(d: VaultsDeps) {
       wallet ? publicOf(`vault:elysium:${wallet}`) : null,
       // its Zero balance (flytrade/vaults/vzero.py, 2026-11-10): the same, null until the desk's ZERO_LIVE
       wallet ? publicOf(`vault:zero:${wallet}`) : null]);
-    return { fly, owner, wallet, ...home, pass: granted ?? null, away, solana, perps, agent, elysium, zero };
+    return { fly, owner, wallet, ...home, pass, away, solana, perps, agent, elysium, zero };
   }
 
   /**

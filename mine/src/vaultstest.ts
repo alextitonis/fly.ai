@@ -357,6 +357,13 @@ try {
   const again = await api("/api/vaults/fly/4/pass", a, { pass: 9 });
   check("a registration never burnt (cancelled in the wallet) can be made again", again.status === 200, JSON.stringify(again.json));
   check("and stays one row", (await PG.pg.all("select 1 from mine.vault_grants where fly_id = 4")).length === 1);
+  const passShown = async () => (await api("/api/vaults/fly/4", null)).json.pass;
+  check("the burn shows as on its way", (await passShown())?.status === "pending", JSON.stringify(await passShown()));
+  await PG.pg.run("update mine.vault_grants set created_at_ms = created_at_ms - 90000000 where pass_id = 9");
+  check("but not after a day without the burn (#1969)", (await passShown()) === null, JSON.stringify(await passShown()));
+  await PG.pg.run("update mine.vault_grants set created_at_ms = created_at_ms + 90000000, holder = ? where pass_id = 9", bob.address);
+  check("nor to a new owner of the fly", (await passShown()) === null, JSON.stringify(await passShown()));
+  await PG.pg.run("update mine.vault_grants set holder = ? where pass_id = 9", alice.address);
   await sleep(2500);
   check("nothing paid before the pass is burnt", sent.length === 0);
   pass9Owner = DEAD;

@@ -460,7 +460,7 @@ export function openRouter(key: string, model: string, doFetch: typeof fetch = f
 }
 
 type Row = { id: string; at: Date; fly_id: number; wallet: string; role: string; text: string; card: any; status: string | null;
-  desk_msg: string | null; cost_usd: number };
+  desk_msg: string | null; cost_usd: number; paid?: boolean };
 
 export function createFlyChat(d: {
   pg: Pg;
@@ -697,7 +697,7 @@ export function createFlyChat(d: {
         new Date(now()).toISOString(), fly, me, text, paid);
     }, `flychat:${me}`);
     const settings = view.settings ?? (await d.starters()).find((s) => s?.id === "let_it_fly")?.settings ?? null;
-    let reply: string, card: Card | null = null, cost = 0;
+    let reply: string, card: Card | null = null, cost = 0, modelFailed = false;
     const quick = shortcut(text, settings), proofDay = quick ? null : proofAsk(text);
     if (quick) {
       reply = quick.text; card = quick.card;
@@ -736,12 +736,22 @@ export function createFlyChat(d: {
           : "Bzz, I lost my words there - ask me again?";   // no text and no card: never point at a card that isn't there
       } catch (e) {
         console.error("fly chat: model", e instanceof Error ? e.message : e);
+        modelFailed = true;
         reply = "My brain is buzzing - try again in a minute.";
       }
     }
     const row = await pg.one<Row>(`insert into mine.fly_chat (at, fly_id, wallet, role, text, card, status, cost_usd)
       values (?, ?, ?, 'fly', ?, ?::text::jsonb, ?, ?) returning *`, new Date(now()).toISOString(), fly, me, reply.slice(0, 2000),
       card ? JSON.stringify(card) : null, card && card.kind !== "proof" ? "pending" : null, cost);   // a proof needs no answer
+    if (modelFailed) {
+      // No answer was produced, so the message is not charged (#1969): marking the owner's row paid takes it out
+      // of the free count (a paid row never eats a free one), and a pack message gets its credit back. The rows
+      // stay, so the history and the 30 s gap still hold.
+      await pg.tx(async (q) => {
+        if (mine!.paid) await q.run("update mine.chat_credits set left_n = left_n + 1, updated_at = now() where wallet = ?", me);
+        await q.run("update mine.fly_chat set paid = true where id = ?", mine!.id);
+      }, `flychat:${me}`).catch((e) => console.error("fly chat: refund", e instanceof Error ? e.message : e));
+    }
     return { messages: [out(mine!, new Map()), out(row!, new Map(), isPet(req))] };
   }
 
