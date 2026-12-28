@@ -542,3 +542,27 @@ def test_several_seeds_filmed_to_one_clip_name_keep_one_clip_each(monkeypatch):
     args.seed, args.clip = "7", "fruit.mp4"
     run(FruitFall, args)
     assert clips == ["fruit.mp4"]
+
+
+def test_keys_hold_tap_and_release():
+    # Keys turns Decisions into key presses: left/right hold (down once, up when the
+    # decision clears), escape taps by default and rests between taps. Nothing pinned
+    # this: a hold re-pressed every step, or never released, passed every test.
+    import types
+
+    from flyplays.games.web import Keys
+
+    events = []
+    keyboard = types.SimpleNamespace(
+        down=lambda k: events.append(("down", k)),
+        up=lambda k: events.append(("up", k)),
+        press=lambda k: events.append(("press", k)))
+    keys = Keys(types.SimpleNamespace(keyboard=keyboard),
+                {"left": "ArrowLeft", "right": "ArrowRight", "escape": "Space"})
+    for d in (Decision(left=True), Decision(left=True), Decision(),
+              Decision(escape=True), Decision(escape=True),
+              Decision(right=True), Decision()):
+        keys(d, 0.02)
+    assert events == [("down", "ArrowLeft"), ("up", "ArrowLeft"), ("press", "Space"),
+                      ("down", "ArrowRight"), ("up", "ArrowRight")]
+
