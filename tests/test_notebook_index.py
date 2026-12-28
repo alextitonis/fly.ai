@@ -29,7 +29,7 @@ def read_index(readme_path):
     rows, malformed = {}, []
     for line in Path(readme_path).read_text(encoding="utf-8").splitlines():
         line = line.strip()
-        if not line.startswith("|") or "`" not in line:
+        if not line.startswith("|") or ("`" not in line and ".ipynb" not in line):
             continue
         m = ROW_RE.match(line)
         if m:
@@ -161,3 +161,20 @@ def test_looming_row_numbers_match_committed_output():
     row = read_index(README)[0]["looming_escape.ipynb"][1]
     assert f"~{shrink.group(1)}×" in row
     assert f"({control.group(1)})" in row
+
+
+def test_checker_rejects_a_row_without_backticks(tmp_path):
+    """A row naming a notebook without backticks does not parse, so it must
+    be reported malformed -- not skipped, which would let a ghost row pass
+    as long as every real notebook also has a proper row."""
+    readme, nb_dir = _fake_repo(
+        tmp_path,
+        ["a.ipynb"],
+        [
+            "| `a.ipynb` | Q? | partly — x | — | 1 min | brain data only |",
+            "| ghost.ipynb | Q? | fails — x | — | 1 min | brain data only |",
+        ],
+    )
+    missing, extra, bad, malformed = check_index(readme, nb_dir)
+    assert missing == [] and extra == [] and bad == []
+    assert malformed and "ghost.ipynb" in malformed[0]
