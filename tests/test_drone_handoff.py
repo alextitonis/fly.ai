@@ -668,3 +668,27 @@ def test_own_sights_carries_the_sighting_age():
                            "x": 1.0, "y": 2.0, "confidence": 0.9}]))
     rows = own_sights(0, reporter, np.zeros(2), 10.0, set())
     assert rows == [["person", 1.0, 2.0, 0.9, "0:7", 6.0]]
+
+
+def test_reordered_older_broadcast_does_not_rewind_peer_or_row_claim():
+    clock, links, agents = fleet(2, [(0.0, 0.0), (6.0, 0.0)])
+    newer = {"id": 0, "t": 10.0, "xy": [20.0, 20.0], "z": 6.5, "state": "CHARGE", "battery": 0.9,
+             "home": [0.0, 0.0], "row": None, "done": [], "finds": [], "sights": [], "claim": None, "looked": []}
+    older = {**newer, "t": 9.5, "xy": [1.0, 1.0], "state": "PATROL", "row": 3}
+    links[1].inbox.append(newer)
+    clock.t = 10.1
+    agents[1].tick()
+    assert agents[1].peers[0]["state"] == "CHARGE"
+    links[1].inbox.append(older)                           # UDP delivered the older packet second
+    clock.t = 10.4
+    agents[1].tick()
+    assert agents[1].peers[0]["state"] == "CHARGE"         # not rewound to the stale PATROL position
+    assert agents[1].peers[0]["xy"] == [20.0, 20.0]
+    assert agents[1].peers[0]["heard"] == 10.1             # freshness not refreshed by the stale packet
+    assert 3 not in agents[1].route.claims                 # nor is its row claim revived for CLAIM_S
+    assert agents[1].hf.last_rx == 10.1
+    links[1].inbox.append({**newer, "state": "PATROL", "row": 3})   # an exact duplicate is dropped too
+    clock.t = 10.9
+    agents[1].tick()
+    assert agents[1].peers[0]["heard"] == 10.1
+    assert 3 not in agents[1].route.claims
