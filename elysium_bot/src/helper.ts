@@ -78,11 +78,17 @@ export class Chain {
   private async rawCall(tx: object, override?: object): Promise<{ result?: Hex; revert?: Hex; error?: string }> {
     const params: unknown[] = [tx, "latest"];
     if (override) params.push(override);
-    const res = await fetch(this.cfg.rpc, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: this.rpcId++, method: "eth_call", params }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(this.cfg.rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: this.rpcId++, method: "eth_call", params }),
+        signal: AbortSignal.timeout(15_000),   // a hung RPC must not stall exits/rechecks for minutes
+      });
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : "call failed" };
+    }
     const j: any = await res.json();
     if (j.error) {
       const d = j.error.data;
