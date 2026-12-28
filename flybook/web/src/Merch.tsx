@@ -24,7 +24,7 @@ const LABEL = (kind: string) => tOr(`flybook.merch.kinds.${kind}`, kind);
 const ICON: Record<string, string> = { tee: "👕", hoodie: "🧥", mug: "☕", sticker: "🏷️" };
 const ORDER = ["tee", "hoodie", "mug", "sticker"];
 const byKind = <T extends { kind: string }>(xs: T[]) => [...xs].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-const dayName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale(), { day: "numeric", month: "long" });
+const dayName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale(), { day: "numeric", month: "long", timeZone: "UTC" });   // a bare payout date: noon UTC formatted locally is the next day in UTC+13/+14
 
 // small per-browser memory: a payment sent but not yet accepted (so nobody pays twice), and launches already celebrated
 function remember<T>(key: string): T | null {
