@@ -229,3 +229,36 @@ def test_export_web_expands_a_tilde_in_the_output_folder(tmp_path, monkeypatch):
     export_web("~/web_tilde", data=src_dir)
     assert (tmp_path / "web_tilde" / "meta.bin").is_file()
     assert not (tmp_path / "~").exists()
+
+
+def test_export_web_split_parts_join_in_listed_order(tmp_path, monkeypatch):
+    # Every fixture above fits in one weights.0.bin, so the split into
+    # 40 MB parts -- the path the real 25M-connection export takes -- was
+    # never exercised: a reversed or misnamed parts list in brain.json
+    # would leave the browser joining the gzip stream in the wrong order.
+    import gzip
+    import struct
+
+    import flybrain.web as web_mod
+
+    rng = np.random.default_rng(0)
+    W = sparse.csr_matrix((rng.random((30, 30)) < 0.3) * rng.uniform(0.01, 0.5, (30, 30)))
+    src_dir = tmp_path / "brain_split"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, W.astype(np.float32))
+    out_dir = tmp_path / "web_split"
+    monkeypatch.setattr(web_mod, "PART_BYTES", 64)
+    info = export_web(out_dir, data=src_dir)
+    assert len(info["parts"]) > 2
+    assert info["parts"] == [f"weights.{i}.bin" for i in range(len(info["parts"]))]
+    assert json.loads((out_dir / "brain.json").read_text(encoding="utf-8"))["parts"] == info["parts"]
+    blob = b"".join((out_dir / part).read_bytes() for part in info["parts"])
+    assert all((out_dir / part).stat().st_size <= 64 for part in info["parts"])
+    raw = gzip.decompress(blob)
+    magic, ver, n, nnz, ln_min = struct.unpack("<4sIIIf", raw[:20])
+    assert (magic, ver, n, nnz) == (b"FLYW", 1, 30, W.nnz)
+    # Re-exporting unsplit into the same folder removes the stale higher parts.
+    monkeypatch.setattr(web_mod, "PART_BYTES", 40_000_000)
+    info = export_web(out_dir, data=src_dir)
+    assert info["parts"] == ["weights.0.bin"]
+    assert not (out_dir / "weights.1.bin").exists()
