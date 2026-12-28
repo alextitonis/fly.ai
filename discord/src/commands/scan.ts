@@ -105,7 +105,7 @@ export const scan: Command = {
     const top = (r.findings ?? []).filter((f) => !f.unproven && (f.severity === "high" || f.severity === "medium" || /^(Clean|Some grouped)/.test(f.title ?? ""))).slice(0, 5);
     const e = embed()
       .setColor(COLORS[job.verdict ?? "unknown"] ?? COLORS.unknown)
-      .setTitle(`${WORDS[job.verdict ?? "unknown"]}: ${job.title ?? job.target}`.slice(0, 250))
+      .setTitle(`${WORDS[job.verdict ?? "unknown"] ?? WORDS.unknown}: ${job.title ?? job.target}`.slice(0, 250))
       .setURL(link)
       .setDescription((r.summary ?? "").slice(0, 1500) || "See the full report on the site.");
     if (top.length) e.addFields({ name: "Top findings", value: top.map((f) => `• **${f.title}** (${f.severity})`).join("\n").slice(0, 1000) });
