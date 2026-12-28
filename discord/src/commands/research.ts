@@ -162,7 +162,7 @@ ${list(c.needs)}` : ""}`.slice(0, 1024) });
   const web = c.sources.length ? ` Pages: ${c.sources.join(", ")}.` : "";
   e.setFooter({ text: `A model's opinion from ${c.own + c.past} of their posts, ${c.replies} replies, ${c.others} by others, ${c.pages} web pages${c.siteRead ? ", their site" : ""} and ${c.headlines} headlines (talk is ${MOODS[c.mood]}).${web} Not facts or advice. DYOR.`.slice(0, 2000) });
   // Discord refuses a card over 6000 characters: the least needed go first, never the verdict, flags or bottom line
-  for (const drop of ["Said on X", "😱 FUD (no detail given)", "🎯 Current focus", "📈 Engagement", "🟢 Green flags", "📣 Shill signs", "🌐 Around the web", "🕰️ Then and now", "📖 Narrative", "🧩 Why it exists"]) {
+  for (const drop of ["Said on X", "😱 FUD (no detail given)", "🎯 Current focus", "📈 Engagement", "🟢 Green flags", "📣 Shill signs", "🌐 Around the web", "🕰️ Then and now", "📖 Narrative", "🧩 Why it exists", "💬 What people complain about in replies", "🐂 Bull case", "🐻 Bear case", "👀 Worth watching", "🎲 Speculation case", "⚠️ Warnings people raise (not confirmed)"]) {
     if (JSON.stringify(e.toJSON()).length < 5400) break;
     e.setFields((e.toJSON().fields ?? []).filter((f) => !f.name.startsWith(drop)));
   }
