@@ -320,3 +320,24 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_settled_flag_checks_the_blank_readout_cells(make_brain):
+    # The settled flag is the #103 rule on the BLANK run, whole brain and
+    # (when cells are given) the read-out cells. Here the blank drives the
+    # filler neurons every step, so the whole-brain rate is flat, while A
+    # only starts firing late in the short run: with cells=[A] the run is
+    # not settled, without cells it is. A constant blank settles either way,
+    # even though the stimulus differs from it.
+    from conftest import A
+    fillers = list(range(22, 60))
+    blank = [(fillers, 1.0), ([A], 0.1)]
+    brain = make_brain(noise=False, batch=2)
+    r = paired_runs(brain, [([A], 1.0)], blank, seeds=[0], steps=9, settle_s=0.0, cells=[A])
+    assert r.settled.tolist() == [False]
+    brain = make_brain(noise=False, batch=2)
+    r_all = paired_runs(brain, [([A], 1.0)], blank, seeds=[0], steps=9, settle_s=0.0)
+    assert r_all.settled.tolist() == [True]
+    brain = make_brain(noise=False, batch=2)
+    r_const = paired_runs(brain, [], [([A], 1.0)], seeds=[0], steps=30, settle_s=0.0, cells=[A])
+    assert r_const.settled.tolist() == [True]
