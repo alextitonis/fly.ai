@@ -41,6 +41,28 @@ def test_download_force_replaces_a_differing_existing_file(tmp_path, monkeypatch
     assert (target / "brain.npz").read_bytes() == good
 
 
+def test_download_refetches_a_zero_byte_brain_file(tmp_path, monkeypatch):
+    # A zero-byte brain.npz cannot be a local build: it is a truncated copy.
+    # Keeping it (the differing-file rule) leaves has_data/ensure_data reporting
+    # success and FlyBrain crashing on the empty file on every later run.
+    good, source, target = _setup(tmp_path, monkeypatch, b"")
+    assert not data_mod.has_data(target)
+
+    data_mod.download(target, url=source.as_uri())
+
+    assert (target / "brain.npz").read_bytes() == good
+    assert data_mod.has_data(target)
+
+
+def test_download_refuses_a_directory_named_like_a_brain_file(tmp_path, monkeypatch):
+    _, source, target = _setup(tmp_path, monkeypatch, b"a local build")
+    (target / "brain.npz").unlink()
+    (target / "brain.npz").mkdir()
+    assert not data_mod.has_data(target)
+    with pytest.raises(RuntimeError, match="not a file"):
+        data_mod.download(target, url=source.as_uri())
+
+
 def test_ensure_data_keeps_existing_files_without_downloading(tmp_path, monkeypatch):
     _, _, target = _setup(tmp_path, monkeypatch, b"a local build")
     monkeypatch.setattr(data_mod, "RELEASE_URL", (tmp_path / "missing").as_uri())
