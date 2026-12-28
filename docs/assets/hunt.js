@@ -58,11 +58,13 @@ function tries(v) {
   clearInterval(waitTimer);
   if (!v?.tries) return;
   let wait = v.tries.wait_s || 0;
+  let locked = false;
   // a short wait (between two tries) counts down on the button; a lock-out (too many wrong) says so
   const show = () => {
     const go = $("hunt-go");
     if (go) { go.disabled = wait > 0; go.textContent = wait > 0 && wait <= 60 ? `${wait}s` : t("hunt.play.go"); }
-    if (wait > 60) msg(t("hunt.play.lockedOut", { min: Math.ceil(wait / 60) }), "err");
+    if (wait > 60) { locked = true; msg(t("hunt.play.lockedOut", { min: Math.ceil(wait / 60) }), "err"); }
+    else if (locked) { locked = false; msg(""); }
   };
   show();
   if (wait > 0) waitTimer = setInterval(() => { wait--; show(); if (wait <= 0) clearInterval(waitTimer); }, 1000);
