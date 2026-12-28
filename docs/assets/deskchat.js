@@ -190,7 +190,8 @@
         try {
           const client = window.supabase.createClient(SUPABASE, ANON, { auth: { persistSession: false } });
           client.channel("desk-chat").on("postgres_changes", { event: "*", schema: "public", table: "desk_chat" }, (p) => {
-            if (p.new && p.new.id) { take([p.new]); render(); }
+            if (p.eventType === "DELETE") { if (p.old && p.old.id) { rows.delete(Number(p.old.id)); render(); } }
+            else if (p.new && p.new.id) { take([p.new]); render(); }
           }).subscribe((status) => {
             if (status === "SUBSCRIBED") resolve();
             else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(new Error(status));
