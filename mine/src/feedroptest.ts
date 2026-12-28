@@ -48,7 +48,18 @@ try {
     return out;
   };
 
-  check("first sample runs", await f.sample());
+  // the database fails just before the hour is counted: nothing of it may stay, or the retry adds every balance twice
+  const breaks = (q: any) => ({ ...q, run: (s: string, ...a: unknown[]) =>
+    s.includes("set samples = samples + 1") ? Promise.reject(new Error("db gone")) : q.run(s, ...a) });
+  const g = createFeedrop({
+    pg: { ...breaks(pg), tx: (fn: any, ...locks: string[]) => pg.tx((q) => fn(breaks(q)), ...locks) } as any, cfg, HttpError, now: () => now,
+    chain: { holdings: async (ws) => ws.map((w) => held.get(w) ?? 0n), isContract: async (w) => w === POOL },
+    send: () => {}, readJson: async () => null, sessionWallet: async () => "", isAdminToken: () => false, admins: [],
+  });
+  check("a sample that breaks halfway throws", await g.sample().then(() => false, (e) => e.message === "db gone"));
+  check("and leaves nothing behind", (await pg.one<{ n: number }>("select count(*)::int as n from mine.feedrop_hold"))?.n === 0);
+  const both = await Promise.all([f.sample(), f.sample()]);
+  check("first sample runs, and a concurrent one doesn't double it", both.filter(Boolean).length === 1, JSON.stringify(both));
   check("not twice in the hour", !(await f.sample()));
   now += SAMPLE_MS;
   held.set(LATE, 800_000n * E18);                               // buys in for the last 2 of 4 hours

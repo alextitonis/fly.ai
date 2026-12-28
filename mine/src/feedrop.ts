@@ -108,15 +108,22 @@ export function createFeedrop(d: {
     for (let i = 0; i < all.length; i++) {
       if (held[i] > 0n) { addrs.push(all[i]); amounts.push(Number(held[i] / E14) / 10_000); }
     }
-    await pg.run("update mine.feedrop_hold set last_flyai = 0 where drop = ?", drop.n);
-    for (let i = 0; i < addrs.length; i += 1000) {
-      await pg.run(`insert into mine.feedrop_hold (drop, address, sum_flyai, last_flyai)
-        select ?, a, f, f from unnest(?::text[], ?::float8[]) as x(a, f)
-        on conflict (drop, address) do update set sum_flyai = mine.feedrop_hold.sum_flyai + excluded.sum_flyai,
-          last_flyai = excluded.last_flyai`, drop.n, `{${addrs.slice(i, i + 1000).join(",")}}`, `{${amounts.slice(i, i + 1000).join(",")}}`);
-    }
-    await pg.run("update mine.feedrop_drops set samples = samples + 1, last_at = ? where drop = ?", new Date(t).toISOString(), drop.n);
-    return true;
+    // one transaction, rechecked under the lock: a crash or DB error between the batches and the
+    // samples increment would leave last_at unchanged, so the next tick would add the same balances
+    // to sum_flyai again while samples counted the hour once — inflated averages, skewed shares
+    return pg.tx(async (q) => {
+      const cur = await q.one<{ last_at: Date | null }>("select last_at from mine.feedrop_drops where drop = ?", drop.n);
+      if (cur?.last_at && t - new Date(cur.last_at).getTime() < SAMPLE_MS - 60_000) return false;
+      await q.run("update mine.feedrop_hold set last_flyai = 0 where drop = ?", drop.n);
+      for (let i = 0; i < addrs.length; i += 1000) {
+        await q.run(`insert into mine.feedrop_hold (drop, address, sum_flyai, last_flyai)
+          select ?, a, f, f from unnest(?::text[], ?::float8[]) as x(a, f)
+          on conflict (drop, address) do update set sum_flyai = mine.feedrop_hold.sum_flyai + excluded.sum_flyai,
+            last_flyai = excluded.last_flyai`, drop.n, `{${addrs.slice(i, i + 1000).join(",")}}`, `{${amounts.slice(i, i + 1000).join(",")}}`);
+      }
+      await q.run("update mine.feedrop_drops set samples = samples + 1, last_at = ? where drop = ?", new Date(t).toISOString(), drop.n);
+      return true;
+    }, `feedrop-sample:${drop.n}`);
   }
 
   /** Every holder's average in a drop, contracts learned (once each) for those that reach the minimum. */

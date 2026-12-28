@@ -26,11 +26,14 @@ export const TOKENS = {
   FLYAI: { address: "0x0088ce7905025c4b5ea1d49ab6179b6aaadb3b9c", decimals: 18 },
 } as const;
 type Token = keyof typeof TOKENS;
-type Receipt = { status: string; logs: { address: string; topics: string[]; data: string }[] } | null;
+type Receipt = { status: string; blockNumber?: string; logs: { address: string; topics: string[]; data: string }[] } | null;
 
 export interface CoachCfg {
   passUsd: number; passHours: number; passDays: number; topupUsd: number; topupHours: number;
   payTo: string; discounts: { min: number; off: number }[]; priceSlack: number;
+  /** how old a payment transfer may be and still buy a pass: a day, so a buyer who comes back later isn't refused (an old transfer to the
+   *  shared pay-to wallet — a roulette deposit, a scan payment — must not buy a pass as well) */
+  txMaxAgeMs: number;
   /** a time-limited offer on top of the staker discount (2026-12-11, the user: "a 20% reduction for christmas till the
    *  26th"): off percent until `until` (ms), then it ends by itself */
   promo: { name: string; off: number; until: number };
@@ -45,6 +48,7 @@ export function coachConfig(env: Record<string, string | undefined>): CoachCfg {
     passUsd: Number(env.COACH_PASS_USD ?? "5"), passHours: Number(env.COACH_PASS_HOURS ?? "30"), passDays: Number(env.COACH_PASS_DAYS ?? "30"),
     topupUsd: Number(env.COACH_TOPUP_USD ?? "2"), topupHours: Number(env.COACH_TOPUP_HOURS ?? "15"), payTo,
     discounts: [...discounts].sort((a, b) => a.min - b.min), priceSlack: Number(env.COACH_PRICE_SLACK ?? "0.05"),
+    txMaxAgeMs: Number(env.COACH_TX_MAX_AGE_MIN ?? 1440) * 60_000,
     // Christmas 2026: 20% off to the end of Dec 26 in Turkey (TRT). COACH_PROMO_OFF=0 turns it off early
     promo: { name: env.COACH_PROMO_NAME ?? "christmas", off: Number(env.COACH_PROMO_OFF ?? "20"),
              until: Date.parse(env.COACH_PROMO_UNTIL ?? "2026-12-27T00:00:00+03:00") },
@@ -93,6 +97,8 @@ export function createCoachPass(d: {
   stakeOf: (wallet: string) => Promise<number>;
   rpc?: string;
   receipt?: (tx: string) => Promise<Receipt>;
+  /** a block's time, unix seconds */
+  blockTime?: (block: number) => Promise<number>;
   now?: () => number;
 }) {
   const { pg, HttpError, cfg } = d;
@@ -102,6 +108,14 @@ export function createCoachPass(d: {
       headers: { "content-type": "application/json", "user-agent": "fly.ai coach" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [tx] }) });
     return (((await r.json()) as { result?: Receipt }).result ?? null);
+  });
+  const blockTime = d.blockTime ?? (async (block: number) => {
+    const r = await fetch(d.rpc ?? "https://rpc.mainnet.chain.robinhood.com", { method: "POST", signal: AbortSignal.timeout(15_000),
+      headers: { "content-type": "application/json", "user-agent": "fly.ai coach" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBlockByNumber", params: [`0x${block.toString(16)}`, false] }) });
+    const t = ((await r.json()) as { result?: { timestamp?: string } }).result?.timestamp;
+    if (!t) throw new Error("block time unreadable");
+    return parseInt(t, 16);
   });
 
   async function status(wallet: string) {
@@ -146,6 +160,10 @@ export function createCoachPass(d: {
     const rec = await receipt(tx);
     if (!rec) throw new HttpError(409, "the payment isn't mined yet: try again in a moment");
     if (rec.status !== "0x1") throw new HttpError(400, "the payment failed on chain");
+    const minedAt = rec.blockNumber ? await blockTime(parseInt(rec.blockNumber, 16)).catch(() => null) : null;
+    if (minedAt === null) throw new HttpError(409, "the payment's block time isn't readable yet: try again in a moment");
+    if (now() - minedAt * 1000 > cfg.txMaxAgeMs)
+      throw new HttpError(400, "that transfer is too old to buy a pass: pay again and send the new transaction");
     let found: { token: Token; from: string; units: bigint } | null = null;
     for (const token of Object.keys(TOKENS) as Token[]) {
       const p = paidIn(rec, TOKENS[token].address, cfg.payTo)[0];
