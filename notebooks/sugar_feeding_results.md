@@ -9,8 +9,8 @@ Notebook: [`sugar_feeding.ipynb`](sugar_feeding.ipynb) (executed, outputs saved)
 * With one documented switch, `sensory_input=False`, sugar raises MN9 in a graded way. This survives a Holm
   correction across all 77 tests from 20 Hz input up. Bitter's slight suppression of MN9 survives BH only at
   some levels and never Holm.
-* With `sensory_input=False` and 5 ms steps, at the paper's 100 Hz input, MN9 reaches 0.050 of the maximum
-  it can reach in this model (the positive control's 99.70 Hz). Shiu et al. calibrated their model to ~0.8
+* With `sensory_input=False` and 5 ms steps, at the paper's 100 Hz input, MN9 reaches 0.050 of the highest rate
+  the positive control reaches in that sweep (99.70 Hz at 200 Hz input). Shiu et al. calibrated their model to ~0.8
   at that input.
 * The shuffled brain shows no consistent sugar effect. On the default brain, one of its six tested levels
   (40 Hz) is significant under BH, not Holm; with `sensory_input=False`, none is. But MN9 rests 2.6–4.2×
@@ -310,14 +310,14 @@ sensory-to-sensory synapses. After them come GNG228, GNG038 and GNG452.
 
 | question | Shiu et al. (FlyWire) | MaleCNS, default | MaleCNS, `sensory_input=False` |
 |---|---|---|---|
-| does sugar drive MN9? | yes; ~0.8 of max at 100 Hz by calibration | no (5–50 Hz); at dt = 5 ms, +1.0 at 200 Hz (BH only) | yes, survives Holm from 20 Hz; at dt = 5 ms, 0.050 of max at 100 Hz |
+| does sugar drive MN9? | yes; ~0.8 of max at 100 Hz by calibration | no (5–50 Hz); at dt = 5 ms, +1.0 at 200 Hz (BH only) | yes, survives Holm from 20 Hz; at dt = 5 ms, 0.050 of the positive-control max at 100 Hz |
 | from what input rate? | not stated in the text (Fig. 1d) | – | 20 Hz after Holm (10 Hz raw only) |
 | does bitter drive MN9? | no; bitter suppresses sugar-driven MN9 | not testable (bitter GRNs saturated at rest) | no; slight suppression of spontaneous MN9, BH only at 3 of 6 levels |
 | shuffled connectome | 1 of 100 shuffles activates MN9 | no consistent effect (40 Hz: BH only); MN9 rests 4.2× faster | no effect; MN9 rests 2.6× faster |
 | contralateral MN9 | contralateral > ipsilateral (Fig. 1c) | – | +2.00 vs +1.05 at 50 Hz, BH only |
 
 Where MaleCNS agrees, with `sensory_input=False`: sugar drives MN9 up, with a graded response that survives
-Holm, and bitter does not drive it. Where it differs: the size of the effect (0.050 of max vs ~0.8), and
+Holm, and bitter does not drive it. Where it differs: the size of the effect (0.050 of the positive-control max vs ~0.8), and
 with the default `sensory_input=True` nothing shows. The bitter suppression and the contralateral bias
 point the paper's way but survive BH only.
 
