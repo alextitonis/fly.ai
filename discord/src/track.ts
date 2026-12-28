@@ -32,8 +32,12 @@ export async function log(r: Omit<Row, "at" | "ca"> & { ca: string }, now = Date
 /** The verdicts at least `days` old against now, per verdict. `now_` = chain:ca -> today's price and pool money. */
 export function tally(list: Row[], current: Map<string, { price: number | null; liq: number }>, days: number, now = Date.now()): Tally[] {
   const out = new Map<string, { changes: number[]; n: number; dead: number }>();
+  const seen = new Set<string>();
   for (const r of list) {
     if (now - r.at < days * DAY) continue;
+    const k = `${r.level}:${r.chain}:${r.ca}`;
+    if (seen.has(k)) continue;   // a token re-logged in a later week still counts once per verdict
+    seen.add(k);
     const c = current.get(`${r.chain}:${r.ca}`), t = out.get(r.level) ?? { changes: [], n: 0, dead: 0 };
     t.n++;
     if (!c || c.liq < DEAD_LIQ_USD) t.dead++;
