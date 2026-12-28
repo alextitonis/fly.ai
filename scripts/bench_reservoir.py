@@ -427,6 +427,12 @@ def main() -> None:
     args = ap.parse_args()
     seeds = list(range(args.seeds))
     wanted = None if args.tasks == "all" else {t.strip() for t in args.tasks.split(",")}
+    if wanted is not None and not wanted <= {"digits", "eye-position"}:
+        # A typo here used to select no task at all: the brain still loaded
+        # and the controls were still built for every seed, and the run
+        # ended with an empty results table and exit code 0.
+        ap.error(f"unknown task(s) {', '.join(sorted(wanted - {'digits', 'eye-position'}))!r}: "
+                 "--tasks takes a comma list of digits,eye-position (or all)")
     run_eye = wanted is None or "eye-position" in wanted
     if run_eye and set(seeds) & set(EYE_SELECT_SEEDS):
         ap.error("eye-position reported seeds overlap the read-step selection seeds "
