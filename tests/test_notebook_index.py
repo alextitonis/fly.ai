@@ -132,3 +132,12 @@ def test_checker_rejects_a_malformed_row(tmp_path):
     )
     _, _, _, malformed = check_index(readme, nb_dir)
     assert malformed
+
+
+def test_index_count_matches_disk():
+    """The intro states how many notebooks the index lists; that number went
+    stale once already (13 claimed while the folder held 21), and the row
+    checks above cannot see it."""
+    m = re.search(r"lists the (\d+) notebooks", README.read_text(encoding="utf-8"))
+    assert m, "index intro does not state how many notebooks it lists"
+    assert int(m.group(1)) == len(list(NOTEBOOKS.glob("*.ipynb")))
