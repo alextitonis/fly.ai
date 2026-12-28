@@ -129,7 +129,7 @@
     if (wallet) {
       b.hidden = true;
       try { mine = data ? localStorage.getItem("deskvote:" + data.day + ":" + wallet) : null; } catch { mine = null; }
-    }
+    } else { b.hidden = false; mine = null; }
     return wallet;
   }
   function signIn() {
@@ -175,6 +175,7 @@
     }
   }
 
+  window.addEventListener("flyai-session", () => { useSession(); render(); });
   document.addEventListener("click", (e) => {
     const c = e.target.closest("#vote-cards [data-mode]");
     if (c) vote(c.dataset.mode);
