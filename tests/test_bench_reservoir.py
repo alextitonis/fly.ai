@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy import sparse
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_reservoir.py"
@@ -113,3 +114,20 @@ def test_digit_readout_sample_excludes_every_orn_type():
     assert len(sample) == 2000
     assert not np.char.startswith(ct[sample], "ORN_").any()
     assert not np.isin(sample, visual).any()
+
+
+@pytest.mark.parametrize("argv", [
+    ["--tasks", "foo"], ["--tasks", "digits,foo"], ["--tasks", ""],
+    ["--seeds", "0"], ["--seeds", "1"],
+    ["--digits", "0"], ["--digits", "1798"],
+])
+def test_main_rejects_bad_arguments_before_loading_the_brain(monkeypatch, argv):
+    # A misspelt --tasks used to select no task, load the brain (downloading
+    # ~260 MB on first use), build every seed's controls and print an empty
+    # table; --seeds 0 crashed only at the final summary.
+    def no_brain(**kwargs):
+        raise AssertionError("FlyBrain must not be loaded for bad arguments")
+    monkeypatch.setattr(bench, "FlyBrain", no_brain)
+    monkeypatch.setattr(sys, "argv", ["bench_reservoir.py", *argv])
+    with pytest.raises(SystemExit):
+        bench.main()

@@ -425,8 +425,18 @@ def main() -> None:
     ap.add_argument("--digits", type=int, default=600, help="digit images (of 1797) per run")
     ap.add_argument("--tasks", default="all", help="comma list of: digits,eye-position")
     args = ap.parse_args()
-    seeds = list(range(args.seeds))
+    # Validate before loading the brain (a ~260 MB download on first use):
+    # a misspelt --tasks used to select no task at all and still build every
+    # seed's controls before printing an empty table, and --seeds 0/1 or an
+    # out-of-range --digits only failed (or printed NaN sd) at the end.
+    if args.seeds < 2:
+        ap.error("--seeds must be at least 2 (the report is mean +/- sd with paired tests)")
+    if not 1 <= args.digits <= 1797:
+        ap.error("--digits must be between 1 and 1797 (the sklearn digits set)")
     wanted = None if args.tasks == "all" else {t.strip() for t in args.tasks.split(",")}
+    if wanted is not None and not wanted <= {"digits", "eye-position"}:
+        ap.error("--tasks must be 'all' or a comma list of: digits,eye-position")
+    seeds = list(range(args.seeds))
     run_eye = wanted is None or "eye-position" in wanted
     if run_eye and set(seeds) & set(EYE_SELECT_SEEDS):
         ap.error("eye-position reported seeds overlap the read-step selection seeds "
