@@ -111,6 +111,29 @@ def test_keygen_force_tightens_an_existing_key_files_permissions():
         assert stat.S_IMODE(key.stat().st_mode) == 0o600
 
 
+def test_keygen_bad_wallets_writes_no_key_file():
+    # --wallets is validated for the printed entry; that used to happen after the seed was
+    # written, so a typo'd address left a key file behind and the retry needed --force
+    # (which would replace the seed the first run had just made).
+    import tempfile
+    from flyai_agent_log.__main__ import main
+    with tempfile.TemporaryDirectory() as d:
+        key = pathlib.Path(d) / "agent-key.json"
+        try:
+            main(["keygen", "--key", str(key), "--wallets", "not-an-address"])
+            assert False
+        except ValueError:
+            pass
+        assert not key.exists()
+        key.write_text("old key\n")
+        try:
+            main(["keygen", "--key", str(key), "--force", "--wallets", "0x123"])
+            assert False
+        except ValueError:
+            pass
+        assert key.read_text() == "old key\n"   # --force must not clobber the old seed on a bad address either
+
+
 def test_decimals_and_big_ints_written_as_javascript():
     from decimal import Decimal
     for v, want in [(Decimal("10.0"), "10"), (Decimal("0.0000100"), "0.00001"), (Decimal("1E-16"), "1e-16"), (Decimal("1E+2"), "100"),
