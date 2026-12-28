@@ -98,3 +98,18 @@ def test_eye_accuracy_train_order_mixes_classes_for_readout_cv(monkeypatch):
     assert n_test == 45
     for fold in np.array_split(labels, 5):   # Readout.fit's default k
         assert set(fold.tolist()) == {0, 1, 2}
+
+
+def test_digit_readout_sample_excludes_every_orn_type():
+    # Every ORN type carries a digit pixel, so no ORN neuron may sit in the
+    # readout sample: it would read its own input channel. (The sample used
+    # to exclude only the first ten ORN types, a leftover from the dropped
+    # memory-capacity task, whose input those ten types were.)
+    ct = np.array(["R1-6"] * 60 + [f"ORN_T{i:02d}" for i in range(53) for _ in range(50)]
+                  + ["cb_intrinsic"] * 5000)
+    visual = np.arange(60)
+    sample, orn_types = bench.readout_sample(ct, visual, size=2000)
+    assert len(orn_types) == 53
+    assert len(sample) == 2000
+    assert not np.char.startswith(ct[sample], "ORN_").any()
+    assert not np.isin(sample, visual).any()
