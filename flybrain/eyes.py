@@ -95,21 +95,22 @@ class FeatureDetectors:
         drive = {key: np.float32(0.0) for key in self.last}
         seen = {}
 
-        def angle_and_growth(key, dx, size):
+        def angle_and_growth(key, side, dx, size):
             angle = size / max(abs(dx), 8.0)
-            seen[key] = angle
-            return angle, max(0.0, angle - self.previous.get(key, angle))
+            prev_side, prev_angle = self.previous.get(key, (side, angle))
+            seen[key] = (side, angle)
+            return angle, max(0.0, angle - prev_angle) if prev_side == side else 0.0
 
         if opp is not None:
             dx, size = opp
             s = "L" if dx < 0 else "R"
-            angle, growth = angle_and_growth("opp", dx, size)
+            angle, growth = angle_and_growth("opp", s, dx, size)
             drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
             drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
             s = "L" if dx < 0 else "R"
-            _, growth = angle_and_growth(key, dx, size)
+            _, growth = angle_and_growth(key, s, dx, size)
             drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
         self.previous = seen
         self.last = {key: float(np.mean(amount)) for key, amount in drive.items()}

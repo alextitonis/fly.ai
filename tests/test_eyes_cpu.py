@@ -71,3 +71,29 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+def test_feature_detectors_do_not_loom_when_passing_target_crosses_midline(make_brain):
+    # A projectile or jumping opponent passing from right (+20) to left (-10) is now receding
+    # on the left and never appeared on the left eye before; subtracting the right eye's old
+    # smaller angle (22/20 = 1.10) from the left eye's new angle (22/10 = 2.20) used to drive
+    # shotL / loomL at full 0.8 V cap and fire a false left-side escape burst.
+    brain = make_brain(noise=False)
+    fd = FeatureDetectors(brain)
+
+    # Projectile moving left past the fly: dx = +20 (right) -> dx = -10 (left, receding)
+    fd.inject(shots=[("p1", 20.0, 22.0)])
+    assert fd.last["shotR"] == 0.0 and fd.last["shotL"] == 0.0
+    fd.inject(shots=[("p1", -10.0, 22.0)])
+    assert fd.last["shotL"] == 0.0 and fd.last["shotR"] == 0.0
+
+    # If a boomerang projectile stays on the left and approaches (-20 -> -10), shotL drives normally.
+    fd.inject(shots=[("p1", -20.0, 22.0)])
+    assert fd.last["shotL"] == 0.0
+    fd.inject(shots=[("p1", -10.0, 22.0)])
+    assert fd.last["shotL"] == pytest.approx(0.8)
+
+    # Opponent jumping over the fly (+24 -> -12): chaseL turns to follow, but loomL does not false-fire.
+    fd2 = FeatureDetectors(brain)
+    fd2.inject(opp=(24.0, 30.0))
+    fd2.inject(opp=(-12.0, 30.0))
+    assert fd2.last["loomL"] == 0.0
+    assert fd2.last["chaseL"] > 0.6
