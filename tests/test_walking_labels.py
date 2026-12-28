@@ -10,7 +10,7 @@ from scipy.stats import spearmanr
 
 def test_only_winners_annotated():
     root = Path(__file__).resolve().parents[1] / "notebooks"
-    nb = json.loads((root / "walking_inputs.ipynb").read_text())
+    nb = json.loads((root / "walking_inputs.ipynb").read_text(encoding="utf-8"))
     table = pd.read_csv(root / "walking_inputs/simulated_responses.csv")
     env = dict(plt=plt, np=np, spearmanr=spearmanr, out_rows=table.to_dict("records"),
                TARGETS=["MDN", "DNa01", "DNa02", "DNg13"])

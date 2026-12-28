@@ -10,7 +10,7 @@ from flybrain import Blob, Eyes
 
 def test_right_target():
     root = Path(__file__).resolve().parents[1] / "notebooks"
-    nb = json.loads((root / "vision.ipynb").read_text())
+    nb = json.loads((root / "vision.ipynb").read_text(encoding="utf-8"))
     az = np.array([1., .5, 0., -.5, -1., .5, .5, .5, .5, .5])
     env = dict(np=np, plt=plt, az=az, Blob=Blob, Eyes=Eyes, brain=SimpleNamespace(dt=.02))
     exec("".join(nb["cells"][5]["source"]).split("plt.show()")[0], env)
