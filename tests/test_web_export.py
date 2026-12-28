@@ -214,3 +214,18 @@ def test_export_web_keeps_unrelated_weights_files(tmp_path):
     assert (out_dir / "weights-old.bin").read_bytes() == b"old"
     assert not (out_dir / "weights.7.bin").exists()
     assert (out_dir / "weights.0.bin").is_file()
+
+
+def test_export_web_expands_a_tilde_in_the_output_folder(tmp_path, monkeypatch):
+    # `flybrain export --web "~/site"` (quoted, or from a config file) must mean
+    # the home folder, like every data path in flybrain.data does -- not a
+    # literal "~" folder under the current directory.
+    src_dir = tmp_path / "brain_tilde"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, sparse.csr_matrix((3, 3), dtype=np.float32))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))   # Windows' home
+    monkeypatch.chdir(tmp_path)
+    export_web("~/web_tilde", data=src_dir)
+    assert (tmp_path / "web_tilde" / "meta.bin").is_file()
+    assert not (tmp_path / "~").exists()

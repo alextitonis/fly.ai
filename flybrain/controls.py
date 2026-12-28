@@ -11,7 +11,7 @@ postsynaptic, columns = presynaptic) and a seed, and returns `(W_ctrl, report)`:
 All three controls enforce Dale's law (no neuron has mixed excitatory/inhibitory
 outputs), keep `sensory_input=False` rows empty, and support per-row L1
 input-strength matching (`match_input=True`, matching `flybrain.build`'s per-neuron
-input normalization — enabled by default for `weight_shuffle` and `degree_preserving`).
+input normalization — enabled by default for all three controls).
 """
 from __future__ import annotations
 
