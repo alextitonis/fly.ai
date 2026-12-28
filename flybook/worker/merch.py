@@ -451,6 +451,10 @@ def sync_orders() -> int:
                     db("POST", "merch_claims?on_conflict=order_id", "resolution=ignore-duplicates", json={
                         "code": new_code(), "order_id": order["id"], "design_id": rows[0]["design_id"],
                         "fly_id": fly_of_design(rows[0]["design_id"])})
+                else:
+                    # cancelled after an earlier sync already made its code: a refunded order's
+                    # unclaimed code must not still hatch a free fly
+                    db("DELETE", f"merch_claims?order_id=eq.{requests.utils.quote(str(order['id']))}&claimed_by=is.null")
         page += 1
         if page >= got.get("totalPages", 1):
             break
