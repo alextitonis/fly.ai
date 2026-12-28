@@ -41,6 +41,11 @@ const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flat
 for (const { code } of LANGUAGES) {
   if (code === "en") continue;
   if (!existsSync(join(DIR, code))) { errors.push(`${code}: no folder docs/assets/i18n/${code}/`); continue; }
+  // a namespace file English does not have is never compared below, so its
+  // strings would ship unchecked (and English would show the key itself)
+  for (const f of readdirSync(join(DIR, code)).filter((f) => f.endsWith(".json"))) {
+    if (!(f.replace(/\.json$/, "") in en)) errors.push(`${code}/${f}: no English file en/${f} to check it against`);
+  }
   for (const ns of Object.keys(en)) {
     const file = join(DIR, code, `${ns}.json`);
     if (!existsSync(file)) { warnings.push(`${code}/${ns}.json: missing (all ${Object.keys(en[ns]).length} strings show in English)`); continue; }
