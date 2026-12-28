@@ -336,3 +336,28 @@ def test_readout_fit_raises_when_cross_validation_cannot_score():
     y = rng.integers(0, 2, 50)
     with pytest.raises(ValueError, match="cross-validation produced no score"):
         Readout.fit(X, y, kind="logistic", groups=np.zeros(50, dtype=int))
+
+
+def test_grouped_logistic_cv_removes_leave_one_out_prior_shift():
+    # Holding out a positive episode leaves fewer positives than negatives in
+    # the training fold (b < 0); holding out a negative episode leaves more
+    # positives than negatives (b > 0). Pooling raw fold posteriors therefore
+    # ranked strongly regularised models backwards (cv_score = 0 even on a
+    # clean separator, and ~0.3 on chance) and forced Readout.fit away from
+    # strong regularisation on noisy high-dimensional activity.
+    groups = np.repeat(np.arange(20), 25)
+    y = np.repeat(np.array([0] * 10 + [1] * 10), 25)
+    X_clean = np.zeros((500, 4))
+    X_clean[:, 0] = 0.5 * (2 * y - 1)
+    r_clean = Readout.fit(X_clean, y, kind="logistic", groups=groups, components=(4,), lambdas=(10.0,))
+    assert r_clean.cv_score == 1.0
+
+    rng = np.random.default_rng(0)
+    g8 = np.repeat(np.arange(8), 20)
+    y8 = np.repeat(np.array([0] * 4 + [1] * 4), 20)
+    X_noisy = rng.normal(size=(160, 60))
+    X_noisy[:, 0] += 0.6 * (2 * y8 - 1)
+    r_reg = Readout.fit(X_noisy, y8, kind="logistic", groups=g8, components=(20,), lambdas=(10.0,))
+    assert r_reg.cv_score > 0.7
+    r_grid = Readout.fit(X_noisy, y8, kind="logistic", groups=g8)
+    assert r_grid.lam >= 1.0

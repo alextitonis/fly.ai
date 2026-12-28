@@ -276,12 +276,20 @@ class Readout:
                 continue                    # nothing to learn a boundary from in this fold
             pool |= kind == "logistic" and yte.min() == yte.max()
             bases = bases_for(Xtr, components)
+            prior_logit = 0.0
+            if kind == "logistic":
+                p_tr = float(np.mean(ytr == 1))
+                prior_logit = float(np.log(p_tr / (1.0 - p_tr)))
             for k, lam in grid:
                 w, b = fit_fn(project(bases[k], Xtr), ytr, lam)
                 pred = project(bases[k], Xte) @ w.T + b if w.ndim > 1 else project(bases[k], Xte) @ w + b
-                oof[(k, lam)][test] = expit(pred) if kind == "logistic" else pred
+                # Leave-one-group-out shifts each fold's training class ratio in the
+                # opposite direction to its held-out label, so pooling raw posteriors
+                # ranks strongly regularised folds backwards (AUC -> 0); subtract the
+                # training fold's prior log-odds so pooled folds share a 50/50 prior.
+                oof[(k, lam)][test] = expit(pred - prior_logit) if kind == "logistic" else pred
                 if not pool:
-                    score = auc(yte, expit(pred)) if kind == "logistic" else -np.mean((pred - yte) ** 2)
+                    score = auc(yte, oof[(k, lam)][test]) if kind == "logistic" else -np.mean((pred - yte) ** 2)
                     if not np.isnan(score):
                         scores[(k, lam)].append(score)
         avg = {}
