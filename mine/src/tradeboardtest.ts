@@ -1,5 +1,5 @@
 // Trading leaderboard scoring (src/tradeboard.ts): the old rules, plus linked wallets don't score off each other and win once.
-import { score, seasonStart, TEAM, type Sale } from "./tradeboard.ts";
+import { createTradeboard, score, seasonStart, SIGS, TEAM, type Sale } from "./tradeboard.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? "ok  " : "FAIL"} ${name}`); if (!ok) failed++; };
@@ -55,6 +55,33 @@ const wash = [
 const r3 = score(wash, S, (a, b) => [a, b].sort().join("|") === [M, N].sort().join("|"), (x) => x);
 const pts3 = Object.fromEntries(r3.rows.map((x) => [x.wallet, x.points]));
 check("dropped linked sales do not lift the cap", r3.cap === 400_000 && pts3[A] === 400_000 && !pts3[M]);
+
+// a readSales tick that fails on the second market is retried from the same cursor:
+// the first market's sale must be counted once, not once per attempt
+{
+  const FLYAI = "0x0088ce7905025c4b5ea1d49ab6179b6aaadb3b9c";
+  const word = (a: string) => `0x${a.slice(2).padStart(64, "0")}`;
+  const offer = { blockNumber: "0xa", logIndex: "0x0", transactionHash: `0x${"ab".repeat(32)}`,
+    topics: [SIGS.offer, `0x${(7).toString(16).padStart(64, "0")}`, word(B), word(D)],
+    data: `0x${FLYAI.slice(2).padStart(64, "0")}${(100_000n * 10n ** 18n).toString(16).padStart(64, "0")}` };
+  let failSecond = true;
+  const chain: any = {
+    head: async () => 10, blockTime: async () => Math.floor(t0 / 1000), blockHash: async () => null,
+    logs: async (q: any) => {
+      if (q.address === w(0x2222) && failSecond) throw new Error("rpc hiccup");
+      return q.address === w(0x1111) && q.topics[0] === SIGS.offer ? [offer] : [];
+    },
+    holdings: async (ws: string[]) => ws.map(() => 0n), isContract: async () => false, decimals: async () => 18,
+  };
+  class HttpError extends Error { status = 500; }
+  const tb = createTradeboard({ chain, HttpError: HttpError as any, send: () => {},
+    markets: [{ market: w(0x1111), fromBlock: 1 }, { market: w(0x2222), fromBlock: 1 }], now: () => t0 });
+  await tb.readSales(10).catch(() => {});   // second market fails: nothing committed
+  failSecond = false;
+  await tb.readSales(10);                   // the retry reads both markets
+  const board = await tb.season(S, 10);
+  check("a failed sales read retried counts the sale once", board.sales === 1);
+}
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");

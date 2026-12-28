@@ -149,7 +149,6 @@ export function createTradeboard(d: {
   const sales: Sale[] = [];
   const saleTx = new Set<string>();
   const listed = new Map<string, { block: number; index: number; token: string }[]>();   // market|id -> ListedIn
-  const pendingSold: { market: string; id: string; seller: string; buyer: string; amount: number; block: number; index: number; tx: string }[] = [];
   let salesUpTo = 0;
   const incoming = new Map<string, { list: Transfer[]; upTo: number }>();
   const contract = new Map<string, boolean>();
@@ -181,6 +180,11 @@ export function createTradeboard(d: {
 
   /** new sales up to `head`: listings bought in $FLYAI (the token of the fly's latest ListedIn before it), offers */
   async function readSales(head: number) {
+    // staged, committed only once every market read: a tick that fails halfway (an RPC hiccup on the
+    // second market) is retried from the same salesUpTo, and must not push the first market's sales twice
+    const newSales: Sale[] = [], newTx = new Set<string>();
+    const newListed = new Map<string, { block: number; index: number; token: string }[]>();
+    const newPending: { market: string; id: string; seller: string; buyer: string; amount: number; block: number; index: number; tx: string }[] = [];
     for (const m of markets) {
       const from = Math.max(salesUpTo + 1, m.fromBlock);
       if (from > head) continue;
@@ -191,29 +195,32 @@ export function createTradeboard(d: {
       const co = await logsRange(m.market, [sigs.coll], from, head);
       for (const l of li) {
         const k = `${m.market}|${BigInt(l.topics[1])}`;
-        if (!listed.has(k)) listed.set(k, []);
-        listed.get(k)!.push({ block: parseInt(l.blockNumber, 16), index: parseInt(l.logIndex, 16), token: addr(l.data.slice(0, 66)) });
+        if (!newListed.has(k)) newListed.set(k, []);
+        newListed.get(k)!.push({ block: parseInt(l.blockNumber, 16), index: parseInt(l.logIndex, 16), token: addr(l.data.slice(0, 66)) });
       }
-      for (const l of so) pendingSold.push({ market: m.market, id: String(BigInt(l.topics[1])), seller: addr(l.topics[2]), buyer: addr(l.topics[3]),
+      for (const l of so) newPending.push({ market: m.market, id: String(BigInt(l.topics[1])), seller: addr(l.topics[2]), buyer: addr(l.topics[3]),
         amount: Number(BigInt(l.data.slice(0, 66))) / 1e18, block: parseInt(l.blockNumber, 16), index: parseInt(l.logIndex, 16), tx: l.transactionHash });
       for (const l of [...of, ...co]) {
-        saleTx.add(l.transactionHash.toLowerCase());
+        newTx.add(l.transactionHash.toLowerCase());
         if (addr(l.data.slice(0, 66)) !== FLYAI) continue;
         const b = parseInt(l.blockNumber, 16);
-        sales.push({ tx: l.transactionHash.toLowerCase(), market: m.market, id: String(BigInt(l.topics[1])), seller: addr(l.topics[2]),
+        newSales.push({ tx: l.transactionHash.toLowerCase(), market: m.market, id: String(BigInt(l.topics[1])), seller: addr(l.topics[2]),
           buyer: addr(l.topics[3]), amount: Number(BigInt(`0x${l.data.slice(66, 130)}`)) / 1e18, block: b, at: await atMs(b) });
       }
     }
     // a listing's token: its latest ListedIn before the sale
-    for (const s of pendingSold.splice(0)) {
-      saleTx.add(s.tx.toLowerCase());
-      const ls = listed.get(`${s.market}|${s.id}`) ?? [];
+    for (const s of newPending) {
+      newTx.add(s.tx.toLowerCase());
+      const ls = [...(listed.get(`${s.market}|${s.id}`) ?? []), ...(newListed.get(`${s.market}|${s.id}`) ?? [])];
       let tk: string | null = null;
       for (const l of ls) if (l.block < s.block || (l.block === s.block && l.index < s.index)) tk = l.token;
       if (tk !== FLYAI) continue;
-      sales.push({ tx: s.tx.toLowerCase(), market: s.market, id: s.id, seller: s.seller, buyer: s.buyer, amount: s.amount, block: s.block, at: await atMs(s.block) });
+      newSales.push({ tx: s.tx.toLowerCase(), market: s.market, id: s.id, seller: s.seller, buyer: s.buyer, amount: s.amount, block: s.block, at: await atMs(s.block) });
     }
-    for (const x of sales) { traders.add(x.buyer); traders.add(x.seller); }
+    for (const [k, v] of newListed) listed.set(k, [...(listed.get(k) ?? []), ...v]);
+    sales.push(...newSales);
+    for (const tx of newTx) saleTx.add(tx);
+    for (const x of newSales) { traders.add(x.buyer); traders.add(x.seller); }
     salesUpTo = head;
   }
 
