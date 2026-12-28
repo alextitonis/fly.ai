@@ -147,6 +147,11 @@ def test_same_seed_same_spikes_across_processes(brain_dir, threads):
             capture_output=True, text=True, env=env, check=True,
         )
         runs.append(out.stdout.strip().splitlines()[-1])
+    # Equal digests of two silent runs would also pass: the eye drive must
+    # actually make the fixture spike, or
+    # this compares two empty traces and says nothing about thread counts.
+    spikes = int(runs[0].split()[0])
+    assert spikes > 0, f"subprocess run produced no spikes: {runs[0]}"
     assert runs[0] == runs[1], f"spikes differ between 1 and {threads} threads"
 
 
