@@ -48,7 +48,8 @@ try {
     return out;
   };
 
-  check("first sample runs", await f.sample());
+  const both = await Promise.all([f.sample(), f.sample()]);
+  check("first sample runs, and a concurrent one doesn't double it", both.filter(Boolean).length === 1, JSON.stringify(both));
   check("not twice in the hour", !(await f.sample()));
   now += SAMPLE_MS;
   held.set(LATE, 800_000n * E18);                               // buys in for the last 2 of 4 hours
