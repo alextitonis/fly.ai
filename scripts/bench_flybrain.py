@@ -12,7 +12,9 @@ Spike loads:
   high = +1.5 V injected every step into a fixed random 10% of all neurons (seed 0), which makes
          each of them fire every step, plus whatever they drive downstream.
 Batch scaling uses the low load. Timings are wall clock, medians over --steps steps after
---warmup steps; GPU timings synchronise the device after every step.
+--warmup steps (fewer timed steps for big CPU batches: batch 8 and 32 at the default
+--steps 50 are medians over 25 and 6 steps); GPU timings synchronise the device after
+every step.
 
 The simulation code is not changed or tuned here; this only measures it.
 """
