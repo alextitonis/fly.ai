@@ -274,8 +274,8 @@ and every level survives Holm, but weakly.
 
 ### Where the sugar signal goes
 
-**`sensory_input=False`, 50 Hz sugar (the brain with a sugar → MN9 effect).** 242 neurons respond reliably
-(mean ≥ +1 spike, and higher in at least 18 of 20 seeds): 96 at one synapse from the sugar GRNs, 141 at two,
+**`sensory_input=False`, 50 Hz sugar (the brain with a sugar → MN9 effect).** 242 non-stimulated neurons respond reliably
+(mean ≥ +1 spike, and higher in at least 18 of 20 seeds; the 17 stimulated sugar GRNs are excluded): 96 at one synapse from the sugar GRNs, 141 at two,
 5 at three. **MN9 is among them** (two synapses away). Strongest responders:
 
 | type | side | superclass | hop | extra spikes |
@@ -295,7 +295,7 @@ and every level survives Holm, but weakly.
 No sensory neuron is among the strongest responders: `sensory_input=False` removes the synapses onto
 sensory neurons, so there's no GRN-to-GRN spread.
 
-**Default brain, 50 Hz sugar (no sugar → MN9 effect, for comparison).** 116 neurons respond (76 / 38 / 2 at
+**Default brain, 50 Hz sugar (no sugar → MN9 effect, for comparison).** 116 non-stimulated neurons respond (76 / 38 / 2 at
 one / two / three synapses), and MN9 is not among them. The strongest are GNG215, ANXXX462a, an untyped
 sensory neuron, and other labellar GRNs: LB2d (2 neurons) and LB3d (5 neurons), reached through
 sensory-to-sensory synapses. After them come GNG228, GNG038 and GNG452.
