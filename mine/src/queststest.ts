@@ -301,6 +301,8 @@ check("nothing after the season ends", (err as HttpError)?.status === 409 && (aw
   body = { ...body, x: "twitter.com/Ann_1?lang=en", telegram: "https://t.me/ann" };
   const r1b = await A.apply({ headers: {} } as any);
   check("pasted profile links keep just the handle", r1b.application.x === "Ann_1" && r1b.application.telegram === "ann");
+  check("a link to another host is not a handle", (await fail({ ...body, x: "https://x.com.evil.com/Ann_1" })) === 400
+    && (await fail({ ...body, x: "https://evil.com/Ann_1" })) === 400);
   body = { ...body, lang: "xx" };
   await A.apply({ headers: {} } as any);
   const apps = await A.applications();

@@ -66,8 +66,13 @@ export function createAmbassadors(d: {
 
   const clean = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
   // a pasted profile link keeps just the handle: t.me/ann, twitter.com/Ann_1?lang=en (from #580)
-  const handle = (v: unknown, host: RegExp) =>
-    clean(v, 200).replace(/^@+/, "").replace(host, "").split(/[/?#]/)[0].replace(/^@+/, "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40);
+  const handle = (v: unknown, host: RegExp) => {
+    const s = clean(v, 200).replace(/^@+/, "");
+    // a link to any other host (x.com.evil.com, evil.com) is not a profile link: its first
+    // segment ("https", the domain) must not be stored as the handle
+    if (!host.test(s) && (/^https?:\/\//i.test(s) || s.split(/[/?#]/)[0].includes("."))) return "";
+    return s.replace(host, "").split(/[/?#]/)[0].replace(/^@+/, "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40);
+  };
 
   async function apply(req: IncomingMessage) {
     const wallet = (await d.sessionWallet(req)).toLowerCase();
