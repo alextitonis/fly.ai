@@ -138,8 +138,9 @@ uses the 77-test family: Holm = p_holm < 0.05; BH only = q_bh < 0.05 but not Hol
 only; – = not significant raw. The full table, including ipsilateral MN9 and the achieved input rates, is in
 the CSV.
 
-At rest, default brain: sugar GRNs 3.0 Hz, **bitter GRNs 50.0 Hz** (the ceiling), MN9 1.8 Hz (L and R).
-At rest, `sensory_input=False`: sugar GRNs 0.3 Hz, bitter GRNs 0.2 Hz, MN9 2.2 Hz L / 1.6 Hz R.
+At rest (the notebook's 5-seed rest check, seeds 0–4), default brain: sugar GRNs 3.0 Hz, **bitter GRNs 50.0 Hz** (the ceiling), MN9 1.8 Hz (L and R).
+At rest on the same 5 seeds, `sensory_input=False`: sugar GRNs 0.3 Hz, bitter GRNs 0.2 Hz, MN9 2.2 Hz L / 1.6 Hz R.
+The 20-seed 0 Hz baselines in the tables below differ: MN9 contra / ipsi is 2.10 / 1.45 Hz on the default brain and 1.55 / 1.90 Hz with `sensory_input=False`.
 
 **Default parameters**
 
