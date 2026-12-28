@@ -94,8 +94,8 @@ class Recorder:
         y0 = 92 + gh + 20
         dv = fly.drive
         dr.text((40, y0), "EYES", font=self.f_small, fill=DIM)
-        self._bar(dr, 40, y0 + 40, 300, max(dv["chaseL"], dv["loomL"], dv["threatL"]), MINT, "left eye")
-        self._bar(dr, 40, y0 + 90, 300, max(dv["chaseR"], dv["loomR"], dv["threatR"]), MINT, "right eye")
+        self._bar(dr, 40, y0 + 40, 300, max(dv["chaseL"], dv["loomL"], dv["threatL"], dv["shotL"]), MINT, "left eye")
+        self._bar(dr, 40, y0 + 90, 300, max(dv["chaseR"], dv["loomR"], dv["threatR"], dv["shotR"]), MINT, "right eye")
         dr.text((400, y0), "DECISION NEURONS (Hz)", font=self.f_small, fill=DIM)
         self._bar(dr, 400, y0 + 40, 300, min(1, fly.L / 40), GOLD, f"steer L {fly.L:4.0f}")
         self._bar(dr, 400, y0 + 90, 300, min(1, fly.R / 40), GOLD, f"steer R {fly.R:4.0f}")

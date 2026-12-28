@@ -84,6 +84,7 @@ class Doom(Game):
         self.things: list[Thing] = []
         self.kills, self.dead, self.clock = 0, False, 0.0
         self.action = [0.0, 0.0, 0.0, 0.0]
+        self._pending_escape = None
         self._read()
 
     def _read(self) -> None:
@@ -113,6 +114,7 @@ class Doom(Game):
         while self.clock >= TIC and not self.dead:
             self.clock -= TIC
             self.g.make_action(self.action, 1)
+            self._pending_escape = None
             if self.g.is_episode_finished():
                 self.dead = True
                 break
@@ -123,9 +125,16 @@ class Doom(Game):
         return self.things
 
     def act(self, d: Decision) -> None:
-        back = self.BACK if (d.escape and self.can_walk) else 0.0
-        away = (1.0 if d.escape_side == "L" else -1.0) * back          # scared on the left -> step right
-        self.action = [self.TURN * d.turn_hz, -back, away, float(d.escape)]
+        # dt is half a tic, so act() runs twice per make_action: an escape burst
+        # seen only on the in-between step would be overwritten by the next
+        # decision before Doom ever saw it. Latch it until the next tic.
+        if d.escape:
+            self._pending_escape = d.escape_side
+        escape = d.escape or self._pending_escape is not None
+        side = self._pending_escape or d.escape_side
+        back = self.BACK if (escape and self.can_walk) else 0.0
+        away = (1.0 if side == "L" else -1.0) * back          # scared on the left -> step right
+        self.action = [self.TURN * d.turn_hz, -back, away, float(escape)]
 
     def frame(self) -> np.ndarray:
         return self.img

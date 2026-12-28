@@ -26,6 +26,63 @@ def test_inputs_go_to_the_side_they_are_on():
     assert fly.drive["loomR"] > 0 and fly.drive["loomL"] == 0
 
 
+def test_doom_escape_on_in_between_step_still_fires():
+    # dt is half a Doom tic: an escape burst on the step that does not tick
+    # must survive the next decision and reach make_action
+    from flyplays.games.doom import Doom
+
+    actions = []
+
+    class FakeGame:
+        def make_action(self, action, tics):
+            actions.append(list(action))
+
+        def is_episode_finished(self):
+            return False
+
+    doom = Doom.__new__(Doom)
+    doom.g, doom.can_walk, doom.clock, doom.dead = FakeGame(), True, 0.0, False
+    doom.kills, doom.action, doom._pending_escape = 0, [0.0] * 4, None
+    doom._read = lambda: None
+    calm = Decision()
+    burst = Decision(escape=True, escape_hz=(10.0, 0.0))
+    doom.tick(Doom.dt); doom.act(calm)    # no tic yet
+    doom.tick(Doom.dt); doom.act(burst)   # tic runs calm; burst lands between tics
+    doom.tick(Doom.dt); doom.act(calm)    # no tic; used to overwrite the burst
+    doom.tick(Doom.dt)                   # tic must carry the burst
+    assert actions[-1][3] == 1.0
+    assert actions[-1][1] == -Doom.BACK
+
+
+def test_record_eyes_bar_includes_shot_drive():
+    # a fireball (shot -> LPLC1) is eye drive too: the EYES bar must show it
+    import types
+    from collections import deque
+
+    from flyplays.record import Recorder, font
+
+    rec = Recorder.__new__(Recorder)
+    rec.rows = np.arange(4)
+    rec.raster = deque(maxlen=Recorder.COLS)
+    rec.cut = (2, 4)
+    rec.glow = {"left": 0, "right": 0, "escape": 0}
+    rec.last_frame = None
+    rec.f_mid, rec.f_small = font(40), font(30, bold=False)
+    bars = {}
+    rec._bar = lambda d, x, y, w, frac, col, label: bars.__setitem__(label, frac)
+    rec.proc = types.SimpleNamespace(stdin=types.SimpleNamespace(write=lambda b: None))
+    drive = {f"{ch}{s}": 0.0 for ch in ("chase", "loom", "threat", "shot") for s in "LR"}
+    drive["shotL"] = 0.8
+    fly = types.SimpleNamespace(drive=drive, L=0.0, R=0.0, fired=np.array([], int),
+                                brain=types.SimpleNamespace(n=4))
+    game = types.SimpleNamespace(title="t", labels={}, score_name="score",
+                                 frame=lambda: np.zeros((48, 64, 3), np.uint8))
+    rec.game, rec.fly = game, fly
+    rec.add(0.0, types.SimpleNamespace(score=0), None)
+    assert bars["left eye"] == 0.8
+    assert bars["right eye"] == 0.0
+
+
 def test_decision_actions():
     d = Decision(left=True, escape=True, steer_hz=(20, 5), escape_hz=(10, 100))
     assert d.actions == {"left", "escape"} and d.turn_hz == -15 and d.escape_side == "R"

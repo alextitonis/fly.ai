@@ -46,19 +46,28 @@ def same_neurons(tr, ty, te, ey, k: int = 50) -> dict:
     a, b = model().fit(x_of(tr[:half]), ty[:half]), model().fit(x_of(tr[half:]), ty[half:])
     probe = x_of(te)
 
+    # dn_features lays features out as 5 time bins per descending neuron
+    # (column = bin * dn + neuron), so removing a neuron means zeroing all
+    # five of its columns; ranking single columns would rank neuron-bin
+    # pairs, and the random baseline would be over 5x too many units.
+    dn = probe.shape[1] // 5
+
     def rank(m) -> set:
         p = m.predict_log_proba(probe)
         base = -p[np.arange(len(ey)), ey].mean()
-        cost = np.zeros(probe.shape[1])
-        for i in np.flatnonzero(probe.std(0) > 0):
+        cost = np.zeros(dn)
+        for j in range(dn):
+            cols = slice(j, None, dn)
+            if not (probe[:, cols].std(0) > 0).any():
+                continue
             x = probe.copy()
-            x[:, i] = 0
-            cost[i] = -m.predict_log_proba(x)[np.arange(len(ey)), ey].mean() - base
+            x[:, cols] = 0
+            cost[j] = -m.predict_log_proba(x)[np.arange(len(ey)), ey].mean() - base
         return set(np.argsort(-cost)[:k])
 
     ra, rb = rank(a), rank(b)
     iou = len(ra & rb) / len(ra | rb)
-    n = probe.shape[1]
+    n = dn
     inter = k * k / n
     rand = inter / (2 * k - inter)
     return {"iou": round(iou, 3), "random": round(rand, 3), "times_random": round(iou / rand, 1), "pass": bool(iou >= 3 * rand)}
