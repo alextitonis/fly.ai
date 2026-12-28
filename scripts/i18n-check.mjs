@@ -76,12 +76,15 @@ for (const [ns, flat] of Object.entries(en)) for (const k of Object.keys(flat)) 
   const parts = `${ns}.${k.split("#")[0]}`.split(".");
   for (let i = 2; i <= parts.length; i++) enKeys.add(parts.slice(0, i).join("."));
 }
-const SKIP = new Set(["node_modules", "dist", "dist-radio", "dist-roulette", "dist-flinder", ".vercel-out", ".git", "__pycache__"]);
+const SKIP = new Set(["node_modules", ".vercel-out", ".git", "__pycache__"]);
+// Build output is not source: every app builds into dist or dist-<app> (world/vite.*.config.ts),
+// and a stale bundle still naming a renamed key must not fail the check on clean sources.
+const isBuildOutput = (name) => name === "dist" || name.startsWith("dist-");
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) yield* walk(p);
+    if (statSync(p).isDirectory()) { if (!isBuildOutput(name)) yield* walk(p); }
     else if (/\.(html|ts|tsx|js)$/.test(name) && !p.startsWith(DIR)) yield p;
   }
 }
