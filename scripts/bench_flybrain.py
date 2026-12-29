@@ -179,6 +179,10 @@ def main() -> None:
 
     devices = ["cpu", "cuda"] if args.device == "both" else [args.device]
     if "cuda" in devices and not cuda_available():
+        if args.device == "cuda":
+            # An explicit request is not "both": dropping it left an empty
+            # table and exit 0, as if a GPU row had been measured.
+            raise SystemExit("--device cuda requested, but no CUDA GPU is visible to CuPy")
         print("no CUDA GPU visible to CuPy; skipping the GPU rows", file=sys.stderr)
         devices.remove("cuda")
 

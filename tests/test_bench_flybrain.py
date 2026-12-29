@@ -40,3 +40,18 @@ def test_deterministic_row_is_labelled_deterministic(monkeypatch, capsys):
     row = [line for line in capsys.readouterr().out.splitlines()
            if line.startswith("| TestCPU")][0]
     assert "| cpu deterministic |" in row
+
+
+def test_explicit_cuda_without_a_gpu_fails_instead_of_an_empty_table(monkeypatch):
+    # --device both may skip the GPU rows, but --device cuda asked for them:
+    # dropping cuda there printed a header-only table and exited 0.
+    import pytest
+
+    monkeypatch.setitem(sys.modules, "numba",
+                        types.SimpleNamespace(get_num_threads=lambda: 4))
+    flybrain = types.ModuleType("flybrain")
+    flybrain.cuda_available = lambda: False
+    monkeypatch.setitem(sys.modules, "flybrain", flybrain)
+    monkeypatch.setattr(sys, "argv", ["bench_flybrain.py", "--device", "cuda"])
+    with pytest.raises(SystemExit, match="no CUDA GPU"):
+        bench.main()
