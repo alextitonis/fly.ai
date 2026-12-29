@@ -36,3 +36,37 @@ def test_r2_recent_gate_refuses_regression_on_constant_tonight_holdout():
     assert gate["accepted"] is False
     assert "worse on tonight's held-out rows" in gate["why"]
     np.testing.assert_allclose(s.predict(X[-5:]), 0.0, atol=1e-6)
+
+
+def test_r2_recent_gate_refuses_regression_hidden_in_constant_blocks():
+    # Tonight's held-out slice mixes constant blocks (r2 undefined, so their
+    # block differences are NaN and dream() drops them) with varying blocks.
+    # Enough varying blocks remain for the bootstrap to run, so the gate used
+    # to judge only those: a candidate far worse on the constant majority --
+    # and worse on the held-out rows overall -- was accepted.
+    learner = RidgeHeads(1e-2)
+    X = np.zeros((200, 1))
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(len(X))), metric=r2, hold_out=0.0)
+    y_val = np.r_[np.zeros(35), np.tile([9.0, 11.0, 9.0, 11.0, 10.0], 3)]
+    s.wake(X, np.r_[np.full(150, 10.0), y_val], "rest")
+    gate = s.sleep()["chains"]["all"]
+    assert gate["recent"]["blocks"] == 3
+    assert gate["recent"]["p_worse"] == 0.0
+    assert gate["accepted"] is False
+    assert "worse on tonight's held-out rows" in gate["why"]
+    np.testing.assert_allclose(s.predict(X[-5:]), 0.0, atol=1e-6)
+
+
+def test_r2_recent_gate_accepts_candidate_better_overall_despite_constant_blocks():
+    # The constant-block fallback must not block a candidate that is better
+    # on tonight's held-out rows overall: here the varying rows dominate and
+    # the candidate (predicting ~10) beats the current model (predicting 0).
+    learner = RidgeHeads(1e-2)
+    X = np.zeros((200, 1))
+    s = Sleeper(learner, model=learner.fit(X, np.zeros(len(X))), metric=r2, hold_out=0.0)
+    y_val = np.r_[np.zeros(15), np.tile([9.0, 11.0, 9.0, 11.0, 10.0], 7)]
+    s.wake(X, np.r_[np.full(150, 10.0), y_val], "rest")
+    gate = s.sleep()["chains"]["all"]
+    assert gate["recent"]["blocks"] == 7
+    assert gate["accepted"] is True
+    np.testing.assert_allclose(s.predict(X[-5:]), 10.0, atol=1e-6)
