@@ -278,7 +278,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
   }
 
   /** Post `c` as a call if its token passes the filter and wasn't called in CALL_AGAIN_MS. True when it was decided
-   *  (posted, or failed the filter for good); false when the filter couldn't tell yet. */
+   *  (posted, or failed the filter for good); false when it should be asked again (the filter couldn't tell yet, or
+   *  the hourly cap / every channel refused the post, so nothing was called). */
   async function call(c: Call): Promise<boolean> {
     const last = called.get(c.key);
     if (last && Date.now() - last.at < CALL_AGAIN_MS) return true;
@@ -288,12 +289,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       return !v.failed;
     }
     const msgs = await send(callPost(c, v));
-    if (msgs) {
-      called.set(c.key, { at: Date.now(), msgs });
-      RECENT.unshift(c);
-      RECENT.length = Math.min(RECENT.length, RECENT_KEEP);
-      void shareCall(c, v);
-    }
+    if (!msgs) return false;   // capped or unreachable: not decided, the retrying sources ask again
+    called.set(c.key, { at: Date.now(), msgs });
+    RECENT.unshift(c);
+    RECENT.length = Math.min(RECENT.length, RECENT_KEEP);
+    void shareCall(c, v);
     return true;
   }
 
@@ -352,8 +352,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       if (Date.now() - f.at * 1000 > FOUND_WATCH_MS) { watching.delete(token); continue; }
       const chain = chainOf(f.symbol), key = `${chain}:${token.toLowerCase()}`;
       if (!(await screen(token, chain)).ok) continue;
-      watching.delete(token);
-      await call({ key, sym: f.symbol, ca: token, chain, at: Date.now(), head: "🆕 new pool, passed the checks", color: COLOR.found });
+      const done = await call({ key, sym: f.symbol, ca: token, chain, at: Date.now(), head: "🆕 new pool, passed the checks", color: COLOR.found });
+      if (done) watching.delete(token);   // capped: keep watching, a later poll posts it when a slot frees
     }
   }
 
