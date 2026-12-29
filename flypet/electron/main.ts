@@ -6,7 +6,7 @@ import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setLang, t, type Lang } from "../src/i18n.ts";
 import { clampFrame } from "./frame.ts";
-import { expandFrame, isMaximized, parseFrameExtents, type FrameExtents } from "./perch-geometry.ts";
+import { expandFrame, isMaximizedDip, parseFrameExtents, type FrameExtents } from "./perch-geometry.ts";
 import { BrowserWindow, Menu, Notification, Tray, app, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net, powerMonitor, protocol, screen, shell } from "electron";
 
 const PET_SIZE = 300, CURSOR_MS = 50, ON_TOP_MS = 2_000;
@@ -523,15 +523,17 @@ async function perchReadX11(full: boolean) {
     // checks and the DIP conversion all see the frame box, like GetWindowRect on Windows
     const box = client ? { ...expandFrame(client, perchFrameCache.get(id) ?? null), mapped: client.mapped } : null;
     const pid = perchPidCache.get(id) ?? null;
-    const maximized = !!box && isMaximized(box, screen.getAllDisplays());
-    const skip = !box || !box.mapped || pid === process.pid || !(box.width >= 240 && box.height >= 120) || maximized;
-    // screenToDipRect is Windows-only; on Linux convert both corners with screenToDipPoint
-    const dip = skip || !box ? null : (() => {
+    // screenToDipRect is Windows-only; on Linux convert both corners with screenToDipPoint.
+    // The maximized check runs on the DIP box: pixel origins don't follow from DIP bounds on a
+    // mixed-scale desktop (see perch-geometry.ts), but Electron's own conversion knows them.
+    const dip = !box ? null : (() => {
       const a = screen.screenToDipPoint({ x: box.x, y: box.y });
       const b = screen.screenToDipPoint({ x: box.x + box.width, y: box.y + box.height });
       return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
     })();
-    perchEmit(dip ? { id, x: dip.x, y: dip.y, width: dip.width, height: dip.height } : null);
+    const maximized = !!dip && isMaximizedDip(dip, screen.getAllDisplays());
+    const skip = !box || !box.mapped || pid === process.pid || !(box.width >= 240 && box.height >= 120) || maximized;
+    perchEmit(!skip && dip ? { id, x: dip.x, y: dip.y, width: dip.width, height: dip.height } : null);
   } catch { /* a failed read just skips this tick: the next poll tries again */ } finally {
     perchBusy = false;
     if (perchPending) { perchPending = false; void perchReadX11(true); }

@@ -7,30 +7,31 @@ export interface DisplayLike { bounds: Box; workArea: Box; scaleFactor: number }
  * `_NET_FRAME_EXTENTS(CARDINAL) = left, right, top, bottom` */
 export interface FrameExtents { left: number; right: number; top: number; bottom: number }
 
-/** the display a pixel-space box sits on: bounds are in DIPs, so scale them into pixels first. Falls back to
- * the display holding the box centre, then the first display, when the top-left corner is off every screen. */
+/** the display a DIP-space box sits on. Falls back to the display holding the box centre, then the
+ * first display, when the top-left corner is off every screen. */
 export function owningDisplay(box: Box, displays: DisplayLike[]): DisplayLike | null {
-  const contains = (px: number, py: number) => displays.find((d) => {
-    const s = d.scaleFactor || 1;
-    return px >= d.bounds.x * s && px < (d.bounds.x + d.bounds.width) * s
-      && py >= d.bounds.y * s && py < (d.bounds.y + d.bounds.height) * s;
-  });
+  const contains = (px: number, py: number) => displays.find((d) =>
+    px >= d.bounds.x && px < d.bounds.x + d.bounds.width
+      && py >= d.bounds.y && py < d.bounds.y + d.bounds.height);
   return contains(box.x, box.y)
     ?? contains(box.x + box.width / 2, box.y + box.height / 2)
     ?? displays[0] ?? null;
 }
 
-/** maximized-like: the pixel box fills a whole work area. workArea is in DIPs, so scale it into pixels
- * before comparing — a 1000x600 px window on a scale-2 display (960x540 DIP work area) is only 500x300 DIP
- * and must NOT count as maximized. */
-export function isMaximized(box: Box, displays: DisplayLike[]): boolean {
+/** maximized-like: the DIP box fills a whole work area. The box must already be in DIPs
+ * (screen.screenToDipPoint in main.ts): a pixel box cannot be placed by scaling each display's
+ * DIP bounds by its own scaleFactor, because on a mixed-scale desktop the second display's
+ * pixel origin is the first display's physical width, not bounds.x * its scale — a window
+ * filling that display's work area was reported as not maximized, so the fly tried to perch
+ * on a window with no top edge to sit on. */
+export function isMaximizedDip(box: Box, displays: DisplayLike[]): boolean {
   const d = owningDisplay(box, displays);   // the display the window sits on, not any display
   if (!d) return false;
-  const s = d.scaleFactor || 1, wa = d.workArea, slack = 8;   // a few px: some WMs offset a maximized frame
+  const wa = d.workArea, slack = 8;   // a few DIP: some WMs offset a maximized frame
   // it must also sit on the work area: a work-area-sized window pushed down (bottom off screen) isn't maximized (from #928)
-  return box.width >= wa.width * s && box.height >= wa.height * s &&
-    box.x <= wa.x * s + slack && box.y <= wa.y * s + slack &&
-    box.x + box.width >= (wa.x + wa.width) * s - slack && box.y + box.height >= (wa.y + wa.height) * s - slack;
+  return box.width >= wa.width && box.height >= wa.height &&
+    box.x <= wa.x + slack && box.y <= wa.y + slack &&
+    box.x + box.width >= wa.x + wa.width - slack && box.y + box.height >= wa.y + wa.height - slack;
 }
 
 /** a window's frame extents from xprop, or null when the WM doesn't set the property (some don't):
