@@ -87,15 +87,19 @@ def rewire(brain, seed: int) -> None:
     """Degree-preserving scramble: each synapse keeps its presynaptic neuron and weight,
     each neuron keeps how many synapses it receives, but who connects to whom is shuffled.
     With the sensory fix on, synapses that land on sensory neurons are removed again."""
-    rng = np.random.default_rng(seed)
-    brain.indices = rng.permutation(brain.indices).astype(brain.indices.dtype)
-    if not brain.sensory_input:
-        sensory = np.char.find(brain.superclass.astype(str), "sensory") >= 0
-        brain.weights = np.where(sensory[brain.indices], 0, brain.weights).astype(brain.weights.dtype)
+    # A plain permutation of the targets also lands synapses back on their own
+    # presynaptic neuron and stacks two synapses from one neuron onto the same
+    # target, so the control gained self-loops and double-weight edges the
+    # connectome does not have (on the 60-neuron test fixture, 14 of 20 seeds
+    # made a self-loop). flybrain.controls.degree_preserving is the same
+    # scramble with those conflicts swapped away; match_input=False keeps each
+    # synapse's own weight, as here, instead of rescaling rows.
+    from flybrain.controls import degree_preserving
+    W, _ = degree_preserving(brain, seed=seed, match_input=False)
+    W = W.tocsc()
+    brain.indptr, brain.indices, brain.weights = W.indptr, W.indices, W.data
     if brain.device == "cuda":
         from cupyx.scipy import sparse as cusparse
-        W = sparse.csc_matrix((brain.weights, brain.indices, brain.indptr), shape=(brain.n, brain.n))
-        W.sum_duplicates()
         brain._W = cusparse.csr_matrix(W.tocsr().astype(np.float32))
     # a deterministic brain sums from a CSR snapshot, not the CSC arrays just
     # shuffled -- refresh it or the rewired control stays the real connectome
