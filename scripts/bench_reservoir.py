@@ -228,6 +228,7 @@ def use_weights(brain, W):
     W.sort_indices()
     csc = W.tocsc()
     brain.indptr, brain.indices, brain.weights = csc.indptr, csc.indices, csc.data
+    brain.refresh_csr()
 
 
 def check_wiring(wirings):
