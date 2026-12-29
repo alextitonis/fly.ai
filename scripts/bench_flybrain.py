@@ -120,8 +120,12 @@ def time_steps(brain, steps: int, warmup: int, inject=()) -> tuple[float, float]
 def bench(device: str, steps: int, warmup: int, batches: list[int], deterministic: bool = False) -> dict:
     from flybrain import FlyBrain
 
+    # deterministic=True only changes the CPU path (PACKAGE.md: a CUDA device already sums
+    # row by row, so the flag changes nothing there). Labelling a CUDA row "cuda
+    # deterministic" would paste into PACKAGE.md as a second, supposedly different path.
+    det = deterministic and device == "cpu"
     r = {"device": device, "deterministic": deterministic,
-         "label": device + (" deterministic" if deterministic else "")}
+         "label": device + (" deterministic" if det else "")}
     t = time.perf_counter()
     brain = FlyBrain(device=device, seed=0, deterministic=deterministic)
     r["load_s"] = time.perf_counter() - t
@@ -136,7 +140,7 @@ def bench(device: str, steps: int, warmup: int, batches: list[int], deterministi
     high = np.random.default_rng(0).choice(brain.n, brain.n // 10, replace=False)
     brain.reset(0)
     r["high_ms"], r["high_spikes"] = time_steps(brain, steps, warmup, inject=[(high, 1.5)])
-    print(f"  [{device}{' deterministic' if deterministic else ''}] load {r['load_s']:.1f} s, "
+    print(f"  [{r['label']}] load {r['load_s']:.1f} s, "
           f"first step {r['first_step_s']:.2f} s, "
           f"low {r['low_ms']:.2f} ms ({r['low_spikes']:.0f} spikes), "
           f"high {r['high_ms']:.2f} ms ({r['high_spikes']:.0f} spikes)", file=sys.stderr)
@@ -170,7 +174,8 @@ def main() -> None:
     ap.add_argument("--device", default="both", choices=["cpu", "cuda", "both"])
     ap.add_argument("--batches", default="1,8,32")
     ap.add_argument("--deterministic", action="store_true",
-                    help="bench the opt-in thread-independent path instead of the default scatter")
+                    help="bench the opt-in thread-independent CPU path instead of the default scatter "
+                         "(changes nothing on CUDA, whose row is not labelled deterministic)")
     args = ap.parse_args()
     batches = [int(b) for b in args.batches.split(",")]
 
