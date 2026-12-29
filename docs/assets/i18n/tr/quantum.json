@@ -37,8 +37,8 @@
     "h": "Fly Validators: madenciler her kaydı kontrol eder",
     "p1": "fly.ai'de madencilik artık sineklerin imzalı kayıtlarını da kontrol ediyor. Her kayıt <b>3 farklı cüzdana</b> gider ve tarayıcıda kontrol edilir: imza, her satır ve zincirdeki her işlem. GPU gerekmez.",
     "l1": "<b>İki kez kontrol.</b> Sunucu da her kaydı kontrol eder. Doğru cevaplar aylık $FLYAI madencilik havuzu için puan kazandırır, yanlış biri günü sıfırlar.",
-    "l2": "<b>Doğrulayıcılar imzalar.</b> Tarayıcı anahtarını bir kez kaydet (tek işlem). Bir gün kapandığında kayıtlı doğrulayıcılar kökü yeniden hesaplayıp imzalar; 3 imzayla gün FlyLogRootsV2'ye sabitlenir. Hiçbir sunucu bir günü tek başına sabitleyemez.",
-    "l3": "<b>Herkese açık.</b> Bir cüzdan bağla, Başlat'a bas. Şimdilik stake gerekmiyor.",
+    "l2": "<b>Doğrulayıcılar imzalar.</b> Tarayıcı anahtarını bir kez kaydet (tek işlem). 28 Ocak 2027'den itibaren bir anahtarın sayılması için fly.ai ekibinin onayı da gerekir. Bir gün kapandığında kayıtlı doğrulayıcılar kökü yeniden hesaplayıp imzalar; 3 imzayla gün FlyLogRootsV2'ye sabitlenir. Hiçbir sunucu bir günü tek başına sabitleyemez.",
+    "l3": "<b>Kayıtları herkes kontrol edebilir.</b> Bir cüzdan bağla, Başlat'a bas. Şimdilik stake gerekmiyor.",
     "cta": "Doğrulamaya başla"
   },
   "agents": {

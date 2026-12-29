@@ -37,8 +37,8 @@
     "h": "Fly Validators: các thợ đào kiểm tra mọi nhật ký",
     "p1": "Việc đào trên fly.ai giờ cũng kiểm tra các nhật ký có chữ ký của những con ruồi. Mỗi nhật ký được gửi đến <b>3 ví khác nhau</b>, chúng kiểm tra nó trong trình duyệt: chữ ký, từng dòng, và mọi giao dịch trên chuỗi. Không cần GPU.",
     "l1": "<b>Kiểm tra hai lần.</b> Máy chủ cũng kiểm tra mọi nhật ký. Đáp án đúng nhận điểm vào pool đào $FLYAI hằng tháng, còn một đáp án sai sẽ khiến điểm ngày của bạn về 0.",
-    "l2": "<b>Được validator ký.</b> Đăng ký khóa trình duyệt của bạn một lần (một giao dịch). Khi một ngày kết thúc, các validator đã đăng ký sẽ ký gốc của nó sau khi tính lại, và với 3 chữ ký, nó được neo vào FlyLogRootsV2. Không máy chủ đơn lẻ nào có thể tự neo một ngày.",
-    "l3": "<b>Mở cho mọi người.</b> Liên kết một ví, nhấn Start. Hiện chưa cần stake.",
+    "l2": "<b>Được validator ký.</b> Đăng ký khóa trình duyệt của bạn một lần (một giao dịch). Từ ngày 28 tháng 1 năm 2027, khóa còn cần được đội ngũ fly.ai duyệt thì mới được tính. Khi một ngày kết thúc, các validator đã đăng ký sẽ ký gốc của nó sau khi tính lại, và với 3 chữ ký, nó được neo vào FlyLogRootsV2. Không máy chủ đơn lẻ nào có thể tự neo một ngày.",
+    "l3": "<b>Ai cũng có thể kiểm tra nhật ký.</b> Liên kết một ví, nhấn Start. Hiện chưa cần stake.",
     "cta": "Bắt đầu xác thực"
   },
   "agents": {

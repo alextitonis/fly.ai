@@ -5187,6 +5187,13 @@ const validate = createValidate({
       return wallet;
     },
     validatorCount: async () => Number(BigInt(await call2(selector("validatorCount()")))),
+    // null only when the contract itself refuses the call (no approvals before its third version); a failed read throws
+    approvedCount: async () => {
+      const r = await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: LOGROOTS2, data: selector("approvedCount()") }, "latest"] }) as any;
+      if (typeof r?.result === "string" && r.result.length >= 66) return Number(BigInt(r.result));
+      if (r?.error?.code === 3 || /revert/i.test(r?.error?.message ?? "")) return null;
+      throw new Error("FlyLogRootsV2 read failed");
+    },
     // which stored signatures an anchor tx carried (validators.ts lateSignatures)
     txInput: async (hash: string) => ((await postRpc(CLAIMS.rpc, { jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [hash] }) as any)?.result?.input as string | undefined) ?? null,
     // the free gas for registering a validator key (validators.ts gas)

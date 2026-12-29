@@ -37,8 +37,8 @@
     "h": "Fly Validators: los mineros revisan cada registro",
     "p1": "La minería en fly.ai ahora también revisa los registros firmados de las moscas. Cada registro va a <b>3 billeteras distintas</b>, que lo revisan en el navegador: la firma, cada línea y cada transacción en la cadena. Sin GPU.",
     "l1": "<b>Revisado dos veces.</b> El servidor también revisa cada registro. Las respuestas correctas suman puntos para el fondo mensual de minería en $FLYAI, y una incorrecta anula tu día.",
-    "l2": "<b>Firmado por validadores.</b> Registra la clave de tu navegador una vez (una transacción). Cuando un día cierra, los validadores registrados firman su raíz tras recalcularla, y con 3 firmas se ancla en FlyLogRootsV2. Ningún servidor puede anclar un día solo.",
-    "l3": "<b>Abierto a todos.</b> Vincula una billetera y pulsa Empezar. Por ahora no hace falta staking.",
+    "l2": "<b>Firmado por validadores.</b> Registra la clave de tu navegador una vez (una transacción). Desde el 28 de enero de 2027, una clave necesita además la aprobación del equipo de fly.ai para contar. Cuando un día cierra, los validadores registrados firman su raíz tras recalcularla, y con 3 firmas se ancla en FlyLogRootsV2. Ningún servidor puede anclar un día solo.",
+    "l3": "<b>Cualquiera puede comprobar registros.</b> Vincula una billetera y pulsa Empezar. Por ahora no hace falta staking.",
     "cta": "Empieza a validar"
   },
   "agents": {

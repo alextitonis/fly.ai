@@ -402,9 +402,11 @@ async function refreshValidator(): Promise<void> {
   $("validator-card").hidden = false;
   $("v-tasks").textContent = t("compute.index.logsCheckedValue", { valid: num(st.tasks.valid), invalid: num(st.tasks.invalid), open: num(st.tasks.open) });
   $("v-count").textContent = num(st.last_24h.validators_24h);
-  // only registered keys sign the day's root: "1 of 3 needed" until the quorum is there
-  if (st.anchor?.registered_signers != null) $("v-signers").textContent = t("compute.index.registeredSignersValue",
-    { n: num(st.anchor.registered_signers), q: num(st.anchor.quorum ?? 3) });
+  // only registered keys sign the day's root ("1 of 3 needed" until the quorum is there), and of them only the approved ones
+  // once the contract asks for approval (approved_signers is null before)
+  const signers = st.anchor?.approved_signers ?? st.anchor?.registered_signers;
+  if (signers != null) $("v-signers").textContent = t("compute.index.registeredSignersValue",
+    { n: num(signers), q: num(st.anchor.quorum ?? 3) });
   $("v-day").textContent = st.last_validated_day ?? "—";
   vContract = st.anchor?.contract ?? null;
   vRewards = st.rewards ?? null;

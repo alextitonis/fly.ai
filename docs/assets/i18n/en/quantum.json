@@ -37,8 +37,8 @@
     "h": "Fly Validators: miners check every log",
     "p1": "Mining on fly.ai now also checks the flies' signed logs. Each log goes to <b>3 different wallets</b>, which check it in the browser: the signature, every line, and every transaction on chain. No GPU needed.",
     "l1": "<b>Checked twice.</b> The server checks every log too. Right answers earn points toward the monthly $FLYAI mining pool, and a wrong one zeroes your day.",
-    "l2": "<b>Signed by validators.</b> Register your browser key once (one transaction). When a day closes, registered validators sign its root after recomputing it, and with 3 signatures it's anchored in FlyLogRootsV2. No single server can anchor a day alone.",
-    "l3": "<b>Open to anyone.</b> Link a wallet, press Start. No stake needed for now.",
+    "l2": "<b>Signed by validators.</b> Register your browser key once (one transaction). From 28 January 2027 a key also needs the fly.ai team's approval before it counts. When a day closes, registered validators sign its root after recomputing it, and with 3 signatures it's anchored in FlyLogRootsV2. No single server can anchor a day alone.",
+    "l3": "<b>Anyone can check logs.</b> Link a wallet, press Start. No stake needed for now.",
     "cta": "Start validating"
   },
   "agents": {

@@ -279,6 +279,8 @@ export type AnchorChain = {
   txInput?(hash: string): Promise<string | null>;
   /** FlyLogRootsV2.validatorCount(): wallets with a registered key */
   validatorCount?(): Promise<number>;
+  /** approvedCount(): wallets whose key may count, with or without one registered (null: the contract has no approvals yet) */
+  approvedCount?(): Promise<number | null>;
   /** FlyLogRootsV2.keyOf(wallet): the key a wallet registered (null: none) */
   keyOfWallet?(wallet: string): Promise<string | null>;
   /** a wallet's ETH on Robinhood Chain, in wei */
@@ -1438,7 +1440,7 @@ export function createValidate(d: {
   async function stats() {
     // registered signers vs the quorum (the page showed only who checked logs, which read as "5 validators")
     const signers = d.anchor?.validatorCount && d.anchor.quorum
-      ? await Promise.all([d.anchor.validatorCount(), d.anchor.quorum()]).catch(() => null) : null;
+      ? await Promise.all([d.anchor.validatorCount(), d.anchor.quorum(), d.anchor.approvedCount?.() ?? null]).catch(() => null) : null;
     const [t, w, a, f] = await Promise.all([
       d.pg.one<any>(`select count(*) filter (where status = 'open')::int as open, count(*) filter (where status = 'valid')::int as valid,
         count(*) filter (where status = 'invalid')::int as invalid from mine.validation_tasks`),
@@ -1456,7 +1458,9 @@ export function createValidate(d: {
       agent_marks: { invalid: f?.invalid_marks ?? 0, fraud: f?.fraud_marks ?? 0, slashed_unpaid_wei: f?.slashed_unpaid_wei ?? "0" },
       bond_flyai: d.bond ? Number(d.bond.wei / 10n ** 15n) / 1000 : 0,
       anchor: d.anchor ? { contract: d.anchor.contract, chain_id: d.anchor.chainId,
-        registered_signers: signers ? signers[0] : null, quorum: signers ? signers[1] : null } : null,
+        registered_signers: signers ? signers[0] : null,
+        // the most that can sign once the contract approves validators: never more than are registered
+        approved_signers: signers && signers[2] !== null ? Math.min(signers[2], signers[0]) : null, quorum: signers ? signers[1] : null } : null,
       // what a validator earns, shown on /compute: points per right check and per co-signed day, XP for registering
       rewards: { check_points: units.bundle, sign_points: units.sign, register_xp: d.registerXp ?? 0,
         free_gas_wei: d.gasGrant && d.anchor?.sendValue ? d.gasGrant.wei.toString() : null, free_gas_min_correct: d.gasGrant?.minCorrect ?? null } };

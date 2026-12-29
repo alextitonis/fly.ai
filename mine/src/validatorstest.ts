@@ -486,12 +486,12 @@ try {
     const sentGas: { to: string; wei: bigint }[] = [];
     const ethOf = new Map<string, bigint>(), keyOfW = new Map<string, string>();
     let failNext = false, gout: { status: number; body: any } = { status: 0, body: null };
-    const mk = (perDay: number) => createValidate({ pg, HttpError, lookup, send: (_r: ServerResponse, status: number, body: unknown) => { gout = { status, body }; },
+    const mk = (perDay: number, counts: { validatorCount?: () => Promise<number>; approvedCount?: () => Promise<number | null> } = {}) => createValidate({ pg, HttpError, lookup, send: (_r: ServerResponse, status: number, body: unknown) => { gout = { status, body }; },
       readJson: async (r: any) => r.body, miner: (r: any) => r.miner, ip: () => "6.6.6.6", walletOf: (m) => minerWallet[m] ?? null, credit: () => {},
       flyBundle: (f, dd) => quantum.attest(f, dd), now: () => now,
       anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, rootOf: async () => `0x${"0".repeat(64)}`,
         walletOfValidator: async (k) => registered.get(k.toLowerCase()) ?? null, send: async () => `0x${"9".repeat(64)}`,
-        keyOfWallet: async (w) => keyOfW.get(w) ?? null, ethBalance: async (w) => ethOf.get(w) ?? 0n, validatorCount: async () => 1,
+        keyOfWallet: async (w) => keyOfW.get(w) ?? null, ethBalance: async (w) => ethOf.get(w) ?? 0n, validatorCount: async () => 1, ...counts,
         sendValue: async (to, wei) => { if (failNext) { failNext = false; throw Object.assign(new Error("rpc down"), { unsent: true }); } sentGas.push({ to, wei }); return `0x${"7".repeat(64)}`; } },
       gasGrant: { wei: 20_000_000_000_000n, perDay, minCorrect: 3 }, registerXp: 100 });
     const g = async (vv: ReturnType<typeof mk>, path: string, miner: string, body: any = {}) => {
@@ -526,6 +526,13 @@ try {
     check("gas: a miner with no wallet can't ask", (await g(vg, "/api/validate/gas", "m5")).status === 403);
     const st = await vg.stats();
     check("stats show registered signers against the quorum", st.anchor?.registered_signers === 1 && st.anchor?.quorum === 3, JSON.stringify(st.anchor));
+    check("stats: no approved signers while the contract has no approvals", st.anchor?.approved_signers === null, JSON.stringify(st.anchor));
+    const counted = async (registered: number, approved: () => Promise<number | null>) =>
+      (await mk(1, { validatorCount: async () => registered, approvedCount: approved }).stats()).anchor;
+    const up = await counted(16, async () => 11), few = await counted(9, async () => 11), down = await counted(16, async () => { throw new Error("rpc"); });
+    check("stats: 11 approved of 16 registered", up?.approved_signers === 11 && up?.registered_signers === 16, JSON.stringify(up));
+    check("stats: approved wallets without a key aren't signers", few?.approved_signers === 9, JSON.stringify(few));
+    check("stats: a failed read shows no number, not the registered one", down?.approved_signers === null && down?.registered_signers === null, JSON.stringify(down));
     check("stats show the rewards", st.rewards.sign_points === 300 && st.rewards.register_xp === 100 && st.rewards.free_gas_wei === "20000000000000", JSON.stringify(st.rewards));
     // XP once, after the chain says the key is this wallet's
     const myKey = [...registered.entries()].find(([, w]) => w === wallets[0])![0];
