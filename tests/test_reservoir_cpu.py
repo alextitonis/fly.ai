@@ -29,6 +29,19 @@ def test_trace_picks_population_by_types_side_and_group(make_brain):
         Trace(brain, types=["LC4"], idx=np.array([0]))
 
 
+def test_trace_applies_side_filter_to_group_and_idx_populations(make_brain):
+    brain = make_brain()
+    both_dnp = np.array([DNP01["L"], DNP01["R"]])
+    brain.groups["escape_both"] = both_dnp
+    assert Trace(brain, group="escape_both", side="R").idx.tolist() == [DNP01["R"]]
+    assert Trace(brain, idx=both_dnp, side="L").idx.tolist() == [DNP01["L"]]
+    mask = np.zeros(brain.n, bool)
+    mask[both_dnp] = True
+    assert Trace(brain, idx=mask, side="R").idx.tolist() == [DNP01["R"]]
+    with pytest.raises(ValueError, match="empty neuron population"):
+        Trace(brain, group="escape_L", side="R")
+
+
 def test_trace_boolean_mask_selects_the_masked_neurons(make_brain):
     brain = make_brain()
     mask = np.zeros(brain.n, bool)

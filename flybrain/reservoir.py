@@ -70,8 +70,12 @@ class Trace:
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
         self.idx = idx.astype(np.int64).ravel()
+        if side:
+            self.idx = self.idx[brain.side[self.idx] == side]
         if self.idx.size == 0:
             asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
+            if side:
+                asked = f"{asked}, side={side!r}"
             raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
         # A neuron may appear more than once (overlapping populations concatenated):
         # keep one trace per unique neuron and expand it back in features(), so every
