@@ -303,6 +303,19 @@ def test_group_folds_hold_out_whole_groups():
     assert list(folds(3, groups=np.array(["x", "x", "x"]))) == []    # one group: nothing to train on
 
 
+def test_group_folds_refuse_a_label_count_that_is_not_the_sample_count():
+    # folds() ignored n when groups were given, so Readout.fit with fewer group
+    # labels than samples cross-validated on a silent subset and still refit on
+    # all of X, reporting a cv_score for data the CV never saw.
+    with pytest.raises(ValueError, match="groups has 20 labels for 30 samples"):
+        list(folds(30, groups=np.array([0] * 10 + [1] * 10)))
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(30, 4))
+    y = (X[:, 0] > 0).astype(float)
+    with pytest.raises(ValueError, match="groups has 20 labels for 30 samples"):
+        Readout.fit(X, y, kind="logistic", groups=np.array([0] * 10 + [1] * 10))
+
+
 def test_trace_duplicate_idx_entries_both_track_the_neuron(make_brain):
     brain = make_brain()
     tr = Trace(brain, idx=np.array([A, B, A]))
