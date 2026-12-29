@@ -89,6 +89,25 @@ def test_memory_samples_contexts_evenly_and_dream():
     assert dream(np.full(10, -1.0))["p_worse"] == 1.0
 
 
+def test_memory_sample_does_not_always_leave_the_oldest_context_out():
+    # A rehearsal sample smaller than the number of contexts must leave some
+    # context out each night, but not always the oldest one -- the context
+    # not seen for a while is the one rehearsal exists to keep. The remainder
+    # row of an uneven split likewise must not always go to the newest.
+    m = Memory(cap=100, hold_out=0.0, seed=0)
+    for i, ctx in enumerate(["oldest", "middle", "newest"]):
+        m.add(np.full((50, 1), float(i)), np.zeros(50), ctx)
+    seen, extra = np.zeros(3, int), np.zeros(3, int)
+    for _ in range(60):
+        X, _ = m.sample(2)
+        seen[np.unique(X[:, 0]).astype(int)] += 1
+        X, _ = m.sample(10)
+        vals, counts = np.unique(X[:, 0], return_counts=True)
+        assert sorted(counts.tolist()) == [3, 3, 4]
+        extra[int(vals[np.argmax(counts)])] += 1
+    assert (seen > 0).all() and (extra > 0).all()
+
+
 def test_memory_add_accepts_one_context_label_for_all_rows():
     # Sleeper.wake/predict take one label for the whole batch; Memory.add used
     # to read a bare label as an iterable of labels, match no row against any
