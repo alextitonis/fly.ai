@@ -2,7 +2,7 @@
 /**
  * Checks the site's translations (docs/assets/i18n/): node scripts/i18n-check.mjs
  *   - every language in LANGUAGES has a folder, and every English file exists in it
- *   - no key is missing or extra against English, and each string keeps English's {placeholders} and HTML tags
+ *   - no key is missing or extra against English, and each string keeps English's {placeholders} and HTML tags with their link/style attributes
  *   - every key the pages and apps use (data-i18n*, t("...")) exists in English
  * Missing strings still work on the site (they show in English), so they are listed as warnings; broken
  * placeholders, tags and unknown keys are errors (exit 1).
@@ -37,6 +37,15 @@ function flatten(obj, prefix = "", out = {}) {
 }
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].toLowerCase()).sort().join(",");
+// a translation that drops or changes a link's href keeps the same tag names,
+// so tags() alone passed it while the translated link went nowhere; compare
+// the non-text attributes too (title/alt are words and may be translated)
+const ATTRS = new Set(["href", "src", "target", "rel", "class", "id", "download", "type", "name"]);
+const attrs = (s) => [...s.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)].flatMap((m) =>
+  [...m[2].matchAll(/([a-zA-Z-]+)\s*=\s*"([^"]*)"|([a-zA-Z-]+)\s*=\s*'([^']*)'/g)]
+    .map((a) => [(a[1] ?? a[3]).toLowerCase(), a[2] ?? a[4]])
+    .filter(([name]) => ATTRS.has(name))
+    .map(([name, v]) => `${m[1].toLowerCase()}[${name}="${v}"]`)).sort().join(",");
 
 const enFiles = readdirSync(join(DIR, "en")).filter((f) => f.endsWith(".json"));
 const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))]));
@@ -72,6 +81,7 @@ for (const { code } of LANGUAGES) {
       // plural forms may drop {count} (e.g. "one" written out), so only check the "other" form
       if ((!k.includes("#") || k.endsWith("#other")) && placeholders(v) !== placeholders(enVal)) errors.push(`${code}/${ns}.json: ${k} placeholders {${placeholders(v)}} vs English {${placeholders(enVal)}}`);
       if (tags(v) !== tags(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML tags differ from English`);
+      if (attrs(v) !== attrs(enVal)) errors.push(`${code}/${ns}.json: ${k} HTML attributes differ from English`);
       // a plain-text string (data-i18n, t()) would show an entity literally
       if (/&(#\d+|[a-z]+);/i.test(v) && !/&(#\d+|[a-z]+);|<\w/i.test(enVal)) errors.push(`${code}/${ns}.json: ${k} has an HTML entity but English is plain text: write the character`);
     }

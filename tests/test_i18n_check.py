@@ -19,7 +19,7 @@ _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "scripts" / "i18n-check.mjs"
 
 
-def _fixture(tmp_path: Path, es: dict) -> Path:
+def _fixture(tmp_path: Path, es: dict, en: dict | None = None) -> Path:
     (tmp_path / "scripts").mkdir()
     shutil.copy(_SCRIPT, tmp_path / "scripts" / "i18n-check.mjs")
     i18n = tmp_path / "docs" / "assets" / "i18n"
@@ -28,7 +28,7 @@ def _fixture(tmp_path: Path, es: dict) -> Path:
     (i18n / "i18n.js").write_text(
         'export const LANGUAGES = [{ code: "en" }, { code: "es" }];\n')
     (i18n / "en" / "flinder.json").write_text(json.dumps(
-        {"swipe": {"rejected": ["{name} said no", "{name} flew off"]}}))
+        en if en is not None else {"swipe": {"rejected": ["{name} said no", "{name} flew off"]}}))
     (i18n / "es" / "flinder.json").write_text(json.dumps(es))
     for root in ("world", "flybook/web", "mine/web"):
         (tmp_path / root).mkdir(parents=True)
@@ -58,5 +58,21 @@ def test_extra_list_entry_is_an_error(tmp_path):
 
 def test_matching_list_passes(tmp_path):
     script = _fixture(tmp_path, {"swipe": {"rejected": ["{name} dijo no", "{name} se fue"]}})
+    result = _run(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_link_without_href_is_an_error(tmp_path):
+    # tags() compares tag names only: <a>Ir</a> kept English's <a>...</a> while
+    # dropping the href, so the translated link went nowhere and the check passed
+    script = _fixture(tmp_path, {"go": "<a>Ir</a>"}, en={"go": '<a href="/compute">Go</a>'})
+    result = _run(script)
+    assert result.returncode == 1
+    assert "go HTML attributes differ" in result.stdout
+
+
+def test_same_link_attributes_pass(tmp_path):
+    script = _fixture(tmp_path, {"go": '<a target="_blank" href="/compute">Ir</a>'},
+                      en={"go": '<a href="/compute" target="_blank">Go</a>'})
     result = _run(script)
     assert result.returncode == 0, result.stdout + result.stderr
