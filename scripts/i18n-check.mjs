@@ -27,6 +27,9 @@ function flatten(obj, prefix = "", out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") out[key] = v;
+    // word lists are arrays read by index (flinder's profile.jobs.3, swipe.rejected.0),
+    // so each entry is a string like any other: missing, extra and {placeholder} checks apply
+    else if (Array.isArray(v)) v.forEach((item, i) => flatten({ [i]: item }, key, out));
     else if (isPlural(v)) for (const [f, s] of Object.entries(v)) out[`${key}#${f}`] = s;
     else if (v && typeof v === "object") flatten(v, key, out);
   }
@@ -41,6 +44,11 @@ const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flat
 for (const { code } of LANGUAGES) {
   if (code === "en") continue;
   if (!existsSync(join(DIR, code))) { errors.push(`${code}: no folder docs/assets/i18n/${code}/`); continue; }
+  // a namespace file English does not have is never compared below, so its
+  // strings would ship unchecked (and English would show the key itself)
+  for (const f of readdirSync(join(DIR, code)).filter((f) => f.endsWith(".json"))) {
+    if (!(f.replace(/\.json$/, "") in en)) errors.push(`${code}/${f}: no English file en/${f} to check it against`);
+  }
   for (const ns of Object.keys(en)) {
     const file = join(DIR, code, `${ns}.json`);
     if (!existsSync(file)) { warnings.push(`${code}/${ns}.json: missing (all ${Object.keys(en[ns]).length} strings show in English)`); continue; }
@@ -72,16 +80,22 @@ for (const { code } of LANGUAGES) {
 
 // keys used by pages and code must exist in English
 const enKeys = new Set();
+const leafKeys = new Set();
 for (const [ns, flat] of Object.entries(en)) for (const k of Object.keys(flat)) {
-  const parts = `${ns}.${k.split("#")[0]}`.split(".");
+  const leaf = `${ns}.${k.split("#")[0]}`;
+  leafKeys.add(leaf);
+  const parts = leaf.split(".");
   for (let i = 2; i <= parts.length; i++) enKeys.add(parts.slice(0, i).join("."));
 }
-const SKIP = new Set(["node_modules", "dist", "dist-radio", "dist-roulette", "dist-flinder", ".vercel-out", ".git", "__pycache__"]);
+const SKIP = new Set(["node_modules", ".vercel-out", ".git", "__pycache__"]);
+// Build output is not source: every app builds into dist or dist-<app> (world/vite.*.config.ts),
+// and a stale bundle still naming a renamed key must not fail the check on clean sources.
+const isBuildOutput = (name) => name === "dist" || name.startsWith("dist-");
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) yield* walk(p);
+    if (statSync(p).isDirectory()) { if (!isBuildOutput(name)) yield* walk(p); }
     else if (/\.(html|ts|tsx|js)$/.test(name) && !p.startsWith(DIR)) yield p;
   }
 }
@@ -117,7 +131,10 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
         if (path !== ns && !enKeys.has(path) && ![...enKeys].some((e) => e.startsWith(k))) errors.push(`${relative(REPO, file)}: key prefix "${k}" is not in en/${ns}.json`);
         continue;
       }
-      if (!enKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
+      // A whole key must name a string (or plural), not an intermediate object:
+      // enKeys also holds every prefix, so t("common.nav") passed here while the
+      // runtime lookup returns undefined and the page shows the key itself.
+      if (!leafKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
     }
   }
 }
