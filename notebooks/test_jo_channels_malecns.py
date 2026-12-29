@@ -57,7 +57,9 @@ def test_control_baselines_match_called_counts():
 
 @pytest.fixture(scope="module")
 def cns():
-    data = Path(os.environ.get("FLY_DATA") or DATA)
+    # FLY_DATA can arrive unexpanded ("~/fly-data", from Docker Compose / systemd / CI YAML)
+    # or blank; has_data/FlyBrain expand it, but the direct weights.npz load below does not.
+    data = Path(os.environ.get("FLY_DATA", "").strip() or DATA).expanduser()
     if not has_data(data):
         pytest.skip("MaleCNS brain data not downloaded (run `flybrain download`)")
     from flybrain import FlyBrain
