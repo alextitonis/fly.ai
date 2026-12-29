@@ -371,10 +371,12 @@ class BlinkReader:
             if int((saw & on).sum()) < max(4, int(0.35 * int(on.sum()))):
                 tr.accepted = False
                 continue
-            us = np.array([s[3] for s in raw], np.float64)
-            vs = np.array([s[4] for s in raw], np.float64)
-            u = float(np.median(us[saw & on]))
-            v = float(np.median(vs[saw & on]))
+            # The sighting is stamped now, so its angles are the newest lit
+            # sample's, not the median over the whole code period: a lamp
+            # crossing the frame as the drone moves would otherwise report
+            # where it was half a period ago.
+            last = raw[int(np.flatnonzero(saw & on)[-1])]
+            u, v = float(last[3]), float(last[4])
             bearing, depression = pixel_to_angles(u, v, cam)
             if not tr.accepted:
                 self.accept_events += 1

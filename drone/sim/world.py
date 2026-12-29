@@ -187,7 +187,9 @@ class DroneSim:
         self.reset()
 
     def reset(self) -> None:
+        t = self.data.time      # the keyframe rewinds the clock; every crash caller restores it, so keep it (and the gust schedule) here
         mujoco.mj_resetDataKeyframe(self.model, self.data, self.model.key("hover").id)
+        self.data.time = t
         self.data.qpos[:3] = [0, 0, CRUISE]
         mujoco.mj_forward(self.model, self.data)
         self.control.reset(CRUISE)
