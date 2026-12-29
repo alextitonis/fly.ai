@@ -15,6 +15,7 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { createQuantum, rootFromProof } from "./quantum.ts";
 import { countedTransfers, createValidate, anchorDayData, anchorDaySignatures, recoverKey, dayText, jcs, interactionLinks, reportJson, transferFlows, type AgentRegistry } from "./validators.ts";
 import { entryTx, inDay, lineChain, uncitedEntries, anchorDigest, attestationLeaf, canonicalMessage, checkBundle, dayRoot, involves, isResolutionList, leafFormatOf, lineOk, lookLeaf, merkleRoot, receiptOf, resolutionList, resolutionsHash, sortLooks, validatedLeaf, validatedRoot, walletSet, walletSetHash, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { cutOff, daysLog, isDated, keyForDay, readPreviousKeys } from "./agentkeys.ts";
 import { startPg } from "./pgtest.ts";
 import { selector } from "./staking.ts";
 
@@ -43,6 +44,27 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   const message = canonicalMessage({ agent, day, trades: lines.length, root, wallets: ws, resolutions: rs });
   return { day, trades: lines, root, message, signature: hex(ml_dsa65.sign(utf8(message), secretKey)), ...(ws ? { wallets: ws } : {}), ...(rs ? { resolutions: rs } : {}) };
 };
+
+// ---- ERC-8547 key vectors (12-28): the key for a day, a retired key's cut-off, which message is the day's log ----
+{
+  const kv = JSON.parse(readFileSync(new URL("../../agentlog/key-vectors.json", import.meta.url), "utf8")), f = kv.file.postQuantum;
+  check("key vectors: the key in effect for each day", kv.cases.every((c: any) => keyForDay(f.publicKey, f.previousKeys, c.day).key === c.key));
+  check("key vectors: the cut-off", cutOff(kv.dated.cutOff.until) === kv.dated.cutOff.timestamp);
+  for (const c of kv.dated.cases) {
+    const k = keyForDay(f.publicKey, f.previousKeys, c.day);
+    const got = k.until === null ? null : isDated(k.until, c.evidence ? [c.evidence.blockTimestamp] : []);
+    check(`key vector: ${c.why}`, k.key === c.key && got === c.dated, String(got));
+  }
+  for (const c of kv.conflicting.cases) {
+    const i = daysLog([c.A, c.B], c.keyRetired), j = daysLog([c.B, c.A], c.keyRetired);
+    check(`key vector ${c.id}: ${c.why}`, (i === null ? null : "AB"[i]) === c.daysLog && (j === null ? null : "BA"[j]) === c.daysLog);
+  }
+  const bad = (v: unknown) => { try { readPreviousKeys(v, 2); return false; } catch { return true; } };
+  check("previousKeys: none, or well-formed ones; equal until dates, wrong keys and dates that don't exist are refused",
+    readPreviousKeys(undefined, 2).length === 0 && readPreviousKeys([{ publicKey: "0xAAbb", until: "2026-12-05" }], 2)[0].publicKey === "0xaabb"
+    && bad([{ publicKey: "0xaabb", until: "2026-12-10" }, { publicKey: "0xccdd", until: "2026-12-10" }]) && bad([{ publicKey: "0xaa", until: "2026-12-10" }])
+    && bad([{ publicKey: "0xaabb", until: "2026-02-30" }]) && bad({}) && bad([null]));
+}
 
 // ---- who moved tokens to whom (a disown is refused for a wallet that traded with the signed set that day) ----
 {
@@ -1038,6 +1060,82 @@ try {
     signedIn = O8;
     check("and the old owner's bond isn't paid twice", (await err(v2.unbond({} as any, 605))) === 409);
     now = savedNow;
+  }
+
+  // ---- a key rotation (12-28): the old key signs its last day, conflicts are kept, a leaked old key can't cost the bond ----
+  {
+    const saved = now, D0 = day + 40, D = dayText(D0), next = dayText(D0 + 1);
+    const K1 = ml_dsa65.keygen(new Uint8Array(32).fill(71)), K2 = ml_dsa65.keygen(new Uint8Array(32).fill(72));
+    const OWNER = "0x00000000000000000000000000000000000000D7", W7 = "0x00000000000000000000000000000000000000D8";
+    let file: any = { postQuantum: { alg: "ML-DSA-65", publicKey: hex(K1.publicKey) } };
+    let root = `0x${"0".repeat(64)}`, at = 0, chainDown = false, o: { status: number; body: any } = { status: 0, body: null };
+    const v7 = createValidate({
+      pg, HttpError, lookup: null, now: () => now, send: (_r: ServerResponse, status: number, body: unknown) => { o = { status, body }; },
+      registry: { owner: async () => OWNER, uri: async () => "https://agents.example/7.json", file: async () => file },
+      readJson: async (r: any) => r.body, miner: (r: any) => r.miner, ip: () => "7.7.7.7", walletOf: () => null, credit: () => {},
+      flyBundle: async () => null, session: async () => W7,
+      anchor: { contract: CONTRACT, chainId: 4663, quorum: async () => 3, walletOfValidator: async () => null, send: async () => "0x",
+        rootOf: async () => { if (chainDown) throw new Error("rpc"); return root; }, anchoredAt: async () => at },
+    });
+    const c7 = async (path: string, body: any, method = "POST") => {
+      o = { status: 0, body: null };
+      try { await v7.route({ method, miner: "", body } as any, {} as any, new URL("https://x" + path)); } catch (e: any) { o = { status: e.status ?? 500, body: e.message }; }
+      return o;
+    };
+    const register = async (id: number) => { await pg.run("update mine.outside_agents set refreshed_at = ? where agent_id = ?", new Date(0).toISOString(), id); return c7("/api/validate/agents", { agent_id: id }); };
+    const view = async (id: number) => (await c7(`/api/validate/agents/${id}/days/${D}`, undefined, "GET")).body;
+    const line = (q: number) => [`${at7(q)}|NVDA|buy|${q}|10|10|order:${q}|x`], at7 = (q: number) => new Date(D0 * DAY + q * 60_000).toISOString();
+    now = (D0 + 1) * DAY + 3_600_000;
+    for (const id of [701, 702]) await register(id);
+    // both rotate on the next day: K1 covered the days before `next`
+    file = { postQuantum: { alg: "ML-DSA-65", publicKey: hex(K2.publicKey), previousKeys: [{ publicKey: hex(K1.publicKey), until: next }, { publicKey: hex(K1.publicKey), until: next }] } };
+    check("an agent file with an ambiguous key history is refused", (await register(701)).status === 400);
+    file.postQuantum.previousKeys.pop();
+    for (const id of [701, 702]) await register(id);
+    check("after a rotation the new key can't sign the old key's day", (await c7("/api/validate/agents/701/days", agentDay(701, D, line(1), K2.secretKey))).status === 400);
+    const a1 = agentDay(701, D, line(1), K1.secretKey), b1 = agentDay(702, D, line(1), K1.secretKey);
+    check("the old key still signs its last day", (await c7("/api/validate/agents/701/days", a1)).status === 200 && (await c7("/api/validate/agents/702/days", b1)).status === 200, JSON.stringify(o));
+    const v0 = await view(701);
+    check("the day view says which key covered it, and that it isn't dated yet", v0.key?.in_effect && v0.key.retired && v0.key.until === next
+      && v0.key.cut_off === new Date((D0 + 3) * DAY).toISOString() && v0.key.dated_by_anchor === false && v0.conflicting_messages === null, JSON.stringify(v0.key));
+    const plain = (await v7.report("agent", 701, D0)).body;
+    check("no conflict: the report has no such member", !plain.includes("conflictingMessages"));
+    // the same lines in another message: kept, no penalty
+    const same = await c7("/api/validate/agents/701/evidence", agentDay(701, D, line(1), K1.secretKey, [W7]));
+    check("the same lines signed in another message are kept without a penalty", same.status === 200 && same.body.status === "recorded", JSON.stringify(same));
+    // before the cut-off a second log is fraud, as before - with a malformed entry too: the key signed it all the same
+    const mal = await c7("/api/validate/agents/702/evidence", agentDay(702, D, [`${at7(5)}||x`], K1.secretKey));
+    check("before the cut-off a second log is proven fraud, even with a malformed entry", mal.status === 200 && mal.body.status === "proven"
+      && !!(await pg.one("select 1 from mine.agent_marks where agent_id = 702 and kind = 'fraud'")), JSON.stringify(mal));
+    // after it, the old key proves nothing about the agent
+    now = (D0 + 3) * DAY;
+    const late = agentDay(701, D, line(9), K1.secretKey), lateHash = hex(keccak_256(utf8(late.message)));
+    const ev = await c7("/api/validate/agents/701/evidence", late);
+    check("after the cut-off a second log by the retired key is kept, and costs nothing", ev.status === 200 && ev.body.status === "recorded" && ev.body.message_hash === lateHash
+      && !(await pg.one("select 1 from mine.agent_marks where agent_id = 701")) && !(await pg.one("select 1 from mine.outside_agents where agent_id = 701 and banned_until is not null")), JSON.stringify(ev));
+    await c7("/api/validate/agents/701/evidence", late);
+    const hashes = [lateHash, same.body.message_hash].sort();
+    const rep = JSON.parse((await v7.report("agent", 701, D0)).body), without = { ...rep }; delete without.conflictingMessages;
+    check("the report names both, sorted, once each, and nothing else changes", JSON.stringify(rep.conflictingMessages) === JSON.stringify(hashes) && jcs(without) === plain, JSON.stringify(rep));
+    const v1 = await view(701);
+    check("the messages and signatures are there for anyone to check; none is the day's log while none is anchored or dated", v1.conflicting_messages.length === 2 && v1.days_log === false
+      && v1.conflicting_messages.every((x: any) => ml_dsa65.verify(Uint8Array.from(Buffer.from(x.signature.slice(2), "hex")), utf8(x.message), K1.publicKey)));
+    // the day is anchored: before the cut-off it dates the log, at the cut-off it doesn't, and either way it's the only one in the root
+    const leaf = validatedLeaf(D0, a1.message, a1.signature);
+    root = leaf;
+    await pg.run("insert into mine.validated_days (day, root, agents, leaves) values (?, ?, 1, ?::text::jsonb)", D0, root, JSON.stringify([{ kind: "agent", subject: 701, leaf }]));
+    at = (D0 + 2) * DAY / 1000 + 189;                 // when this server's anchors land: minutes after the day closes
+    check("the normal anchor is in time for the old key's last day", (await view(701)).key.dated_by_anchor === true);
+    at = (D0 + 3) * DAY / 1000 - 1;
+    const v2 = await view(701); at++;
+    const v3 = await view(701); root = `0x${"5".repeat(64)}`;
+    const v4 = await view(701); chainDown = true;
+    const v5 = await view(701);
+    check("anchored just before the cut-off: dated, and the day's log", v2.key.dated_by_anchor === true && v2.days_log === true, JSON.stringify(v2.key));
+    check("anchored at the cut-off: not dated, still the only one in the root", v3.key.dated_by_anchor === false && v3.days_log === true);
+    check("another root on chain: neither", v4.key.dated_by_anchor === false && v4.days_log === false);
+    check("the chain can't be read: unknown, not a guess", v5.key.dated_by_anchor === null && v5.days_log === null);
+    now = saved;
   }
 } finally {
   await PG.stop();

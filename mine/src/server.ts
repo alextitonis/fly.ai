@@ -5176,6 +5176,7 @@ const validate = createValidate({
     contract: LOGROOTS2, chainId: 4663,
     quorum: async () => Number(BigInt(await call2(selector("quorum()")))),
     rootOf: async (day: number) => `0x${(await call2(`${selector("rootOf(uint32)")}${day.toString(16).padStart(64, "0")}`)).slice(2, 66)}`,
+    anchoredAt: async (day: number) => Number(BigInt(await call2(`${selector("anchoredAt(uint32)")}${day.toString(16).padStart(64, "0")}`))),
     walletOfValidator: async (key: string) => {
       const hit = validators.get(key);
       if (hit && hit.at > Date.now() - 120_000) return hit.wallet;

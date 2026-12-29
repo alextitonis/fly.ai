@@ -32,6 +32,7 @@
  *   GET  /api/validate/(fly|agents)/<id>/days/<YYYY-MM-DD>/report -> ERC-8547 report: six results apart, completeness
  *                                                                    check; header x-report-keccak256 = hash of the bytes
  *   POST /api/validate/agents/<id>/evidence {day, trades, root, message, signature}   (signed in) -> proof of a 2nd log
+ *                                           (kept as a conflicting message; a retired key's, sent after its cut-off, costs nothing)
  *   POST /api/validate/agents/<id>/unbond                         (the owner, signed in) -> the bond back
  *
  * Consequences for outside agents (2026-12-06, the user: "do 1-5"):
@@ -54,6 +55,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { Arg, Pg } from "./pg.ts";
 import { AGENT_CHAIN, AGENT_REGISTRY, anchorDigest, uncitedEntries, checkBundle, CHECKER_READS_ANY_ENTRY, CHECKER_READS_V3, CHECKER_READS_V4, entryTx, ownLine, leafFormatOf, lookLeaf, lookMessage, messageLeaf, sortLooks, validatedRoot, type WalletLook, resolutionList, validatedLeaf, walletSet, type Bundle, type ReceiptLookup, type Resolution } from "./bundlecheck.ts";
+import { cutOff, daysLog, isDated, keyForDay, readPreviousKeys, type PreviousKey } from "./agentkeys.ts";
 import { merkle } from "./quantum.ts";
 import { selector } from "./staking.ts";
 import { checksumAddress } from "./wallet.ts";
@@ -167,6 +169,8 @@ export function reportJson(r: {
     txFrom?: { source: string; rules: string; evidence: string; executed: number | null; missing: string[]; uncoveredWallets: string[] | null } };
   unevaluated?: { what: string; value: string; reason: string }[];
   uncitedEntries?: number;
+  /** messageHash of every other message the key signed for this day that this server holds */
+  conflictingMessages?: string[];
 }): string {
   const c = r.completeness;
   return jcs({
@@ -200,6 +204,8 @@ export function reportJson(r: {
     // entries that cite no transaction hash: how much of the log rests on the agent's word (ERC-8547, 12-17). A count,
     // only when non-zero, so other reports keep their bytes; it changes no result
     ...(r.uncitedEntries ? { uncitedEntries: r.uncitedEntries } : {}),
+    // other messages the same key signed for this day (ERC-8547, 12-28): only when there are any; it changes no result
+    ...(r.conflictingMessages?.length ? { conflictingMessages: sortedUnique(r.conflictingMessages) } : {}),
   });
 }
 const KIND_ORDER = "case t.kind when 'fly' then 0 else 1 end, t.subject";
@@ -266,6 +272,8 @@ export type AnchorChain = {
   quorum(): Promise<number>;
   /** FlyLogRootsV2.rootOf(day): what the chain already holds (0x00…: nothing) */
   rootOf(day: number): Promise<string>;
+  /** FlyLogRootsV2.anchoredAt(day): the block time it was anchored, seconds (0: not anchored) */
+  anchoredAt?(day: number): Promise<number>;
   send(to: string, data: string): Promise<string>;
   /** a transaction's input (eth_getTransactionByHash): finds which stored signatures an anchor tx carried */
   txInput?(hash: string): Promise<string | null>;
@@ -983,11 +991,14 @@ export function createValidate(d: {
     const aw = await d.registry.agentWallet?.(id).catch(() => null);
     const listed = Array.isArray(q?.wallets) ? q.wallets.filter((w: unknown) => typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w)) : [];
     const wallets = [...new Set([owner, aw, ...listed].filter((w): w is string => !!w && !/^0x0{40}$/i.test(w)).map((w) => w.toLowerCase()))].slice(0, 20);
+    let previous: PreviousKey[];
+    try { previous = readPreviousKeys(q.previousKeys, ML_DSA65_PUBLIC); }
+    catch (e) { throw new d.HttpError(400, `the agent file: ${e instanceof Error ? e.message : e}`); }
     const freeUntil = new Date(now() + (d.fee?.freeDays ?? 30) * DAY_MS).toISOString();
-    await d.pg.run(`insert into mine.outside_agents (agent_id, owner, public_key, uri, free_until, wallets) values (?, ?, ?, ?, ?, ?::text::jsonb)
+    await d.pg.run(`insert into mine.outside_agents (agent_id, owner, public_key, uri, free_until, wallets, previous_keys) values (?, ?, ?, ?, ?, ?::text::jsonb, ?::text::jsonb)
       on conflict (agent_id) do update set owner = excluded.owner, public_key = excluded.public_key, uri = excluded.uri,
-        wallets = excluded.wallets, refreshed_at = now()`,
-      id, owner, pk, uri.slice(0, 2000), freeUntil, JSON.stringify(wallets));
+        wallets = excluded.wallets, previous_keys = excluded.previous_keys, refreshed_at = now()`,
+      id, owner, pk, uri.slice(0, 2000), freeUntil, JSON.stringify(wallets), JSON.stringify(previous));
     await keepLook(id, owner, aw ?? null, listed, file);
     return agentView(id);
   }
@@ -1018,6 +1029,16 @@ export function createValidate(d: {
     };
   }
 
+  /** The key an agent's registration file (as last read) puts in effect for a day, and whether that key is retired. */
+  async function keyOn(agent: number, day: number) {
+    const a = await d.pg.one<{ public_key: string; previous_keys: PreviousKey[] | null }>("select public_key, previous_keys from mine.outside_agents where agent_id = ?", agent);
+    if (!a) return null;
+    const k = keyForDay(a.public_key, a.previous_keys ?? [], dayText(day));
+    return { ...k, retired: k.until !== null && k.key !== a.public_key };
+  }
+  const conflicts = (agent: number, day: number) => d.pg.all<{ message_hash: string; message: string; signature: string }>(
+    "select message_hash, message, signature from mine.agent_conflicts where agent_id = ? and day = ? order by message_hash", agent, day);
+
   /** An outside agent's signed day: checked (signature, message, lines -> root) before it is taken; the fee, then a task. */
   async function submitDay(req: IncomingMessage, id: number, body: any) {
     limit(d.ip(req), 30);
@@ -1040,8 +1061,10 @@ export function createValidate(d: {
     if (day < todayNum() - 1) throw new d.HttpError(400, "too late: a day can be sent until the end of the next UTC day");
     const trades = body?.trades;
     if (!Array.isArray(trades) || trades.length > 5000) throw new d.HttpError(400, "trades: up to 5000 lines");
+    // the key for that day, not today's: after a rotation the old key still signs its last day (ERC-8547 previousKeys)
+    const key = (await keyOn(id, day))!.key;
     if (trades.some((l) => String(l).length > 400)) throw new d.HttpError(400, "a trade line is up to 400 characters");   // this server's limit, not the ERC's
-    const b: Bundle = { agent: id, day: dayText(day), public_key: a.public_key, trades: trades.map(String), root: String(body?.root ?? "").toLowerCase(),
+    const b: Bundle = { agent: id, day: dayText(day), public_key: key, trades: trades.map(String), root: String(body?.root ?? "").toLowerCase(),
       message: String(body?.message ?? ""), signature: String(body?.signature ?? "").toLowerCase(),
       // a version 2 message signs the agent's wallet set: the day carries it (checkBundle checks it against the message)
       ...(body?.wallets != null ? { signed_wallets: body.wallets } : {}),
@@ -1077,7 +1100,7 @@ export function createValidate(d: {
     const leaf = messageLeaf(b.message);
     await d.pg.tx(async (q) => {
       await q.run(`insert into mine.agent_days (agent_id, day, trades, root, message, signature, public_key, leaf, fee_wei, wallets, resolutions)
-        values (?, ?, ?::text::jsonb, ?, ?, ?, ?, ?, ?, ?::text::jsonb, ?::text::jsonb)`, id, day, JSON.stringify(b.trades), b.root, b.message, b.signature, a.public_key, leaf,
+        values (?, ?, ?::text::jsonb, ?, ?, ?, ?, ?, ?, ?::text::jsonb, ?::text::jsonb)`, id, day, JSON.stringify(b.trades), b.root, b.message, b.signature, key, leaf,
         fee.toString(), b.signed_wallets ? JSON.stringify(b.signed_wallets) : null, b.resolutions ? JSON.stringify(b.resolutions) : null);
       await q.run("insert into mine.validation_tasks (kind, subject, day) values ('agent', ?, ?) on conflict do nothing", id, day);
     });
@@ -1089,6 +1112,9 @@ export function createValidate(d: {
   /**
    * A second signed log for a day the agent already sent here, with a different root: the agent's own key signed two
    * versions of one day, which no honest agent does. Proven fraud: the bond goes to the signed-in wallet that sent it.
+   * Every such message is kept and named in the day's report (ERC-8547 conflictingMessages). Two are kept without a
+   * penalty: one that arrives after a retired key's cut-off (whoever found the old key could have made it), and one over
+   * the same trade lines (signed again with another wallet set, say).
    */
   async function evidence(req: IncomingMessage, id: number, body: any) {
     limit(d.ip(req), 20);
@@ -1096,7 +1122,7 @@ export function createValidate(d: {
     if (!reporter) throw new d.HttpError(401, "sign in with the wallet that should receive the bond");
     const day = dayNum(String(body?.day ?? ""));
     if (day === null) throw new d.HttpError(400, "day is YYYY-MM-DD (UTC)");
-    const kept = await d.pg.one<{ root: string; public_key: string }>("select root, public_key from mine.agent_days where agent_id = ? and day = ?", id, day);
+    const kept = await d.pg.one<{ root: string; public_key: string; message: string }>("select root, public_key, message from mine.agent_days where agent_id = ? and day = ?", id, day);
     if (!kept) throw new d.HttpError(404, "this agent sent no log here for that day");
     const trades = Array.isArray(body?.trades) ? body.trades.map(String).slice(0, 5000) : null;
     if (!trades) throw new d.HttpError(400, "trades: the other log's lines");
@@ -1105,9 +1131,18 @@ export function createValidate(d: {
       // a version 2 / 3 message signs the wallet set (and resolutions): the other log carries them, as submitDay's does (from #378)
       ...(body?.wallets != null ? { signed_wallets: body.wallets } : {}),
       ...(body?.resolutions != null ? { resolutions: body.resolutions } : {}) };
-    if (b.root === kept.root.toLowerCase()) throw new d.HttpError(400, "that's the same log (same root)");
+    if (b.message === kept.message) throw new d.HttpError(400, "that's the same log (same message)");
     const v = await checkBundle(b, null);   // signature, and the canonical v1 / v2 / v3 message for this agent, day and root
-    if (!v.ok) throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
+    if (!v.ok && !v.intact) throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
+    const hash = hex(keccak_256(new TextEncoder().encode(b.message)));
+    // at most 50 a day per agent: one is proof enough, and a leaked key can make any number
+    await d.pg.run(`insert into mine.agent_conflicts (agent_id, day, message_hash, message, signature) select ?, ?, ?, ?, ?
+      where (select count(*) from mine.agent_conflicts where agent_id = ? and day = ?) < 50 on conflict do nothing`, id, day, hash, b.message, b.signature, id, day);
+    const recorded = (why: string) => ({ status: "recorded", agent_id: id, day: b.day, message_hash: hash, reason: why });
+    const k = await keyOn(id, day);
+    if (k?.retired && k.key === kept.public_key.toLowerCase() && now() / 1000 >= cutOff(k.until!))
+      return recorded("the key is retired and its cut-off has passed: whoever holds the old key could have signed this, so it proves nothing about the agent");
+    if (b.root === kept.root.toLowerCase()) return recorded("the same trade lines, signed in another message");
     if (await d.pg.one("select 1 from mine.agent_marks where agent_id = ? and day = ? and kind = 'fraud'", id, day))
       throw new d.HttpError(409, "this day's fraud is already proven");
     await slash(id, day, `signed two different logs for ${b.day} (roots ${kept.root} and ${b.root})`, [reporter]);
@@ -1174,8 +1209,30 @@ export function createValidate(d: {
       ? { tree: "FlyLogRoots", leaf_format: "pq-leaf-v1", leaf: v1.leaf, day_root: v1.day_root ?? null, proof: v1.proof ?? null, in_day: !!v1.proof, bitcoin: await stamp("logs"),
           anchor: v1.anchor ? { contract: v1.anchor.contract ?? null, chain_id: 4663, tx: v1.anchor.tx, posted_at: v1.anchor.posted_at, note: null } : null }
       : { tree: "FlyLogRootsV2", leaf_format: format, leaf: vLeaf, day_root: validated.root, proof: vProof, in_day: vProof !== null, bitcoin: validated.bitcoin, anchor: validated.anchor };
+    // ERC-8547 retired keys and conflicting messages (12-28)
+    let keys: Record<string, unknown> = {};
+    if (kind === "agent") {
+      const k = await keyOn(id, day), inEffect = !!k && k.key === b.public_key.toLowerCase(), retired = inEffect && k!.retired;
+      const others = await conflicts(id, day);
+      let proven = false, at = 0, read = true;
+      if (vProof && (retired || others.length)) try {
+        if (!d.anchor?.anchoredAt) throw new Error("no chain");
+        proven = (await d.anchor.rootOf(day)).toLowerCase() === v!.root.toLowerCase();
+        if (proven) at = await d.anchor.anchoredAt(day);
+      } catch { read = false; }
+      // dated by the anchor only: this server doesn't read ERC-8004 validation requests, so false means "not by its anchor"
+      const dated = !retired || !read ? null : proven && at > 0 && isDated(k!.until!, [at]);
+      keys = {
+        key: { in_effect: inEffect, retired, until: retired ? k!.until : null, cut_off: retired ? new Date(cutOff(k!.until!) * 1000).toISOString() : null, dated_by_anchor: dated },
+        conflicting_messages: others.length ? others : null,
+        // is this one the day's log beside them? null: no conflict, or the chain couldn't be read
+        days_log: !others.length || !read ? null
+          : daysLog([{ dated, provesIntoRoot: proven }, ...others.map(() => ({ dated: retired ? false : null, provesIntoRoot: false }))], retired) === 0,
+      };
+    }
     return {
       ...b,
+      ...keys,
       validation: { status: t?.status ?? "open", reason: t?.reason ?? null, verdicts: verdicts?.n ?? 0, said_valid: verdicts?.ok ?? 0,
         incomplete: t?.incomplete?.missing ? t.incomplete : null },
       // ERC-8547 "Verification results": completeness (null: not checked, e.g. flies, whose log is their own trade record)
@@ -1232,6 +1289,7 @@ export function createValidate(d: {
           missing: c.tx_from.missing_all ?? [], uncoveredWallets: c.tx_from.uncovered_wallets ?? null } } : {}) } : null,
       unevaluated,
       uncitedEntries: uncitedEntries(b.trades),
+      conflictingMessages: kind === "agent" ? (await conflicts(id, day)).map((x) => x.message_hash) : [],
     });
     return { body, hash: hex(keccak_256(new TextEncoder().encode(body))) };
   }
