@@ -70,3 +70,33 @@ def test_untyped_neurons_are_not_pooled_into_a_fake_top_partner_type():
     exec(compile(ast.Module(keep7, []), str(NOTEBOOK), "exec"), ns)
     second_order = [r for r in ns["rows"] if r["subgroup"] == "JO-C"]
     assert [(r["via_type"], r["target_type"]) for r in second_order] == [("CB3320", "DNp33")]
+
+
+def test_dn_weight_summary_is_labelled_top8_not_total():
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    sources = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    cell = next(s for s in sources if "wiring_dns.csv" in s)
+    assert "got[:8]" in cell  # rows are truncated before the sum
+    assert "top-8 DN" in cell
+    assert "total |weight| onto DNs" not in cell
+
+
+def test_cell5_input_fraction_top_targets_skips_untyped_bucket():
+    import ast
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    ct = np.array(["JO-CA1", "JO-CM", "CB3320", "DNp33", "", "", "", ""], dtype=object)
+    sd = np.array(["R", "R", "R", "R", "R", "R", "R", "L"], dtype=object)
+    W = sparse.csr_matrix(([0.40, 0.15, 0.15, 0.15, 0.15], ([2, 4, 5, 6, 7], [0, 0, 0, 1, 1])), shape=(8, 8))
+    ns, _ = _load_jo_wiring(ct, sd, W)
+    ns["K"] = len(ns["TYPES"])
+    tree4 = ast.parse("".join(nb["cells"][4]["source"]))
+    keep4 = [n for n in tree4.body if isinstance(n, (ast.Assign, ast.FunctionDef))
+             and not (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "rows" for t in n.targets))]
+    exec(compile(ast.Module(keep4, []), str(NOTEBOOK), "exec"), ns)
+    tree5 = ast.parse("".join(nb["cells"][5]["source"]))
+    keep5 = [n for n in tree5.body if isinstance(n, (ast.FunctionDef, ast.Assign, ast.For))][:4]
+    exec(compile(ast.Module(keep5, []), str(NOTEBOOK), "exec"), ns)
+    joc_r = next(r for r in ns["rows"] if r["subgroup"] == "JO-C" and r["side"] == "R")
+    tokens = joc_r["top_targets"].split(";")
+    assert tokens[0] == "CB3320R=0.400"
+    assert not any(tok.startswith(("R=", "L=")) for tok in tokens)
