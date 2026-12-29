@@ -274,6 +274,9 @@ class Sleeper:
             raise RuntimeError("no model yet: sleep at least once before predicting")
         if not self.experts or context is None or len(X) == 0:
             return self.learner.predict(self.chains["all"], X)
+        if X.ndim == 1:
+            chain = self.chains.get(("expert", context), self.chains["all"])
+            return self.learner.predict(chain, X[None])[0]
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
         out = None
         for c in dict.fromkeys(ctx.tolist()):
