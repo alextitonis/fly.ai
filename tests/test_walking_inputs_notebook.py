@@ -1,0 +1,37 @@
+"""Tests for direct-weight summary counts in notebooks/walking_inputs.ipynb Cell 20."""
+import csv
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NOTEBOOK = ROOT / "notebooks" / "walking_inputs.ipynb"
+CSV_PATH = ROOT / "notebooks" / "walking_inputs" / "simulated_responses.csv"
+TARGETS = {"MDN", "DNa01", "DNa02", "DNg13"}
+
+
+def test_walking_inputs_direct_weight_counts_match_simulated_responses_csv():
+    with CSV_PATH.open(encoding="utf-8") as fh:
+        rows = [
+            r for r in csv.DictReader(fh)
+            if r["set"] == "candidate" and r["readout"] in TARGETS
+        ]
+    assert len(rows) == 352
+
+    exc_strong = [r for r in rows if float(r["direct_weight"]) > 0.005]
+    exc_strong_up = [r for r in exc_strong if r["call"] == "up"]
+    inh_strong = [r for r in rows if float(r["direct_weight"]) < -0.005]
+    inh_strong_called = [r for r in inh_strong if r["call"] != "none"]
+    inh_all = [r for r in rows if float(r["direct_weight"]) < 0.0]
+    inh_all_called = [r for r in inh_all if r["call"] != "none"]
+    weak_called = [r for r in rows if abs(float(r["direct_weight"])) <= 0.005 and r["call"] != "none"]
+
+    assert (len(exc_strong_up), len(exc_strong)) == (27, 45)
+    assert (len(inh_strong_called), len(inh_strong)) == (0, 20)
+    assert (len(inh_all_called), len(inh_all)) == (0, 40)
+    assert len(weak_called) == 13
+
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    cell20 = " ".join("".join(nb["cells"][20]["source"]).split())
+    assert "27 of 45 pairs with direct weight > 0.005 were called up, none down" in cell20
+    assert "0 of 20 pairs with direct weight < −0.005 called; 0 of 40 with direct weight < 0" in cell20
+    assert "13 called responses had no direct synapse above |w| = 0.005" in cell20
