@@ -132,3 +132,29 @@ def test_tilde_data_folder_means_home_not_a_literal_tilde_folder(tmp_path, monke
         (target / name).write_bytes(b"x")
     assert data_mod.has_data("~/fly-data")
     assert data_mod.ensure_data("~/fly-data") == target
+
+
+def test_a_directory_named_like_a_brain_file_is_not_data(tmp_path, monkeypatch):
+    # has_data counted any existing entry, so a folder named brain.npz made
+    # ensure_data return a data folder FlyBrain cannot load, and download
+    # crashed hashing the directory instead of saying what to move aside
+    # (build.download_all already refuses this for its sources).
+    _, source, target = _setup(tmp_path, monkeypatch, b"")
+    (target / "brain.npz").unlink()
+    (target / "brain.npz").mkdir()
+
+    assert not data_mod.has_data(target)
+    with pytest.raises(RuntimeError, match="not a file"):
+        data_mod.download(target, url=source.as_uri())
+
+
+def test_a_zero_byte_brain_file_is_refetched_not_kept(tmp_path, monkeypatch):
+    # A zero-byte brain.npz is a truncated copy, not a local build: keeping
+    # it (with the differs-from-release warning) left ensure_data handing
+    # back an unloadable folder on every run.
+    good, source, target = _setup(tmp_path, monkeypatch, b"")
+
+    assert not data_mod.has_data(target)
+    data_mod.download(target, url=source.as_uri())   # no --force needed
+    assert (target / "brain.npz").read_bytes() == good
+    assert data_mod.has_data(target)

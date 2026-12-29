@@ -33,8 +33,15 @@ FILES = {
 
 
 def has_data(data: Path | str = DATA) -> bool:
-    """True if both brain files are in `data`."""
-    return all((Path(data).expanduser() / name).exists() for name in FILES)
+    """True if both brain files are in `data`.
+
+    A directory (or other non-file) named like a brain file, and a zero-byte
+    file left by a truncated copy, are not brain files: counting them would
+    make ensure_data hand back a folder FlyBrain cannot load instead of
+    fetching the real files (build.download_all treats its sources the same).
+    """
+    return all((f := Path(data).expanduser() / name).is_file() and f.stat().st_size > 0
+               for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -53,7 +60,11 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
-        if target.exists() and not force:
+        if target.exists() and not target.is_file():
+            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run the download")
+        # A zero-byte target is a truncated copy, not a local build: fetch it
+        # again instead of keeping it (and warning) on every later run.
+        if target.is_file() and target.stat().st_size > 0 and not force:
             if _sha256(target) != expected:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
             continue
