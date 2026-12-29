@@ -125,3 +125,21 @@ def test_feature_detectors_loom_and_chase_amounts_and_sides():
     # right cells and loom does not fire on either side.
     got = {int(idx[0]): float(amount) for idx, amount in fd.inject(opp=(20.0, 20.0), threat=0.5)}
     assert got == {7: pytest.approx(0.8), 3: pytest.approx(0.4)}
+
+
+def test_feature_detectors_shot_named_opp_does_not_collide_with_opponent(make_brain):
+    from flybrain.eyes import FeatureDetectors
+
+    brain = make_brain()
+    fd = FeatureDetectors(brain)
+
+    # Frame 1: opponent at dx=40, size=8 (angle 0.2) and a projectile keyed "opp" at dx=40, size=2 (angle 0.05).
+    fd.inject(opp=(40.0, 8.0), shots=[("opp", 40.0, 2.0)])
+    assert fd.last["shotR"] == 0.0
+
+    # Frame 2: opponent holds steady at (40, 8) -> loomR must be 0.0 (previously seen["opp"] was overwritten
+    # with the projectile's 0.05 angle, causing a spurious 1.5 -> 0.8 capped loomR spike on a stationary opponent!).
+    # Meanwhile the "opp"-keyed projectile approaches to dx=20, size=2 (angle 0.10 -> growth 0.05 -> shotR 0.5).
+    fd.inject(opp=(40.0, 8.0), shots=[("opp", 20.0, 2.0)])
+    assert fd.last["loomR"] == 0.0
+    assert np.isclose(fd.last["shotR"], 0.5)
