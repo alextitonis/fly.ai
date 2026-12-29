@@ -56,6 +56,7 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
             if u != a and not has_pair(u, a, (int(e1),)):  # a prior swap may have fixed it
                 continue
             same_sign = sign_edges[0 if weights_out[e1] > 0 else 1]
+            swapped = False
             for _ in range(256):
                 e2 = int(same_sign[int(rng.integers(0, len(same_sign)))])
                 if e1 == e2:
@@ -68,8 +69,46 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
                     continue
                 targets[e1], targets[e2] = b, a
                 repaired = True
+                swapped = True
                 swapped_total += 2
                 break
+            if not swapped:
+                for e2 in same_sign[rng.permutation(len(same_sign))].tolist():
+                    e2 = int(e2)
+                    if e1 == e2:
+                        continue
+                    v, b = int(sources[e2]), int(targets[e2])
+                    if u == b or v == a:
+                        continue
+                    excluded = (int(e1), e2)
+                    if has_pair(u, b, excluded) or has_pair(v, a, excluded):
+                        continue
+                    targets[e1], targets[e2] = b, a
+                    repaired = True
+                    swapped_total += 2
+                    break
+                else:
+                    # 3-edge same-sign target rotation when every 2-edge swap collides
+                    perm_ss = same_sign[rng.permutation(len(same_sign))].tolist()
+                    for e2 in perm_ss[:64]:
+                        e2 = int(e2)
+                        v, b = int(sources[e2]), int(targets[e2])
+                        if e2 == e1 or u == b or has_pair(u, b, (int(e1), e2)):
+                            continue
+                        for e3 in perm_ss[:64]:
+                            e3 = int(e3)
+                            w_src, c_tgt = int(sources[e3]), int(targets[e3])
+                            if e3 in (e1, e2) or v == c_tgt or w_src == a or b == c_tgt:
+                                continue
+                            excl = (int(e1), e2, e3)
+                            if has_pair(v, c_tgt, excl) or has_pair(w_src, a, excl):
+                                continue
+                            targets[e1], targets[e2], targets[e3] = b, c_tgt, a
+                            repaired = True
+                            swapped_total += 3
+                            break
+                        if repaired:
+                            break
         if not repaired:
             raise RuntimeError("could not repair self-loops/duplicate pairs in scrambled wiring")
     else:
@@ -87,6 +126,13 @@ def scramble_csc(indptr, indices, weights, *, seed: int):
     assert len(np.unique(pair_ids)) == len(pair_ids), "scrambled wiring contains duplicate pairs"
     repaired_abs_in = np.bincount(targets, weights=np.abs(weights_out), minlength=n)
     assert np.allclose(repaired_abs_in, original_abs_in, rtol=1e-6, atol=1e-8)
+
+    for col in range(n):
+        lo, hi = int(indptr_out[col]), int(indptr_out[col + 1])
+        if hi - lo > 1:
+            col_order = np.argsort(targets[lo:hi], kind="mergesort")
+            targets[lo:hi] = targets[lo:hi][col_order]
+            weights_out[lo:hi] = weights_out[lo:hi][col_order]
 
     return indptr_out, targets, weights_out, swapped_total
 
