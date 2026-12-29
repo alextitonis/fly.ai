@@ -21,15 +21,20 @@ def run(brain: FlyBrain, scene, label: str) -> dict[str, float]:
     eyes = Eyes(brain.azimuth)
     steps = int(SECONDS / brain.dt)
     counts = {g: 0 for g in brain.groups}
+    counted = 0
     for s in range(steps):
         blobs = scene(s * brain.dt)
         fired = brain.step(None if blobs is None else eyes.drive(blobs))
         if s * brain.dt >= 1.0:
+            counted += 1
             hit = np.zeros(brain.n, bool)
             hit[fired] = True
             for g, idx in brain.groups.items():
                 counts[g] += hit[idx].sum()
-    window = SECONDS - 1.0
+    # Time actually counted: int(SECONDS / dt) truncates and the 1 s warmup drops
+    # whole steps, so SECONDS - 1.0 overstates the window at most step lengths
+    # (dt = 0.03 counts 66 * 0.03 = 1.98 s) and understates every rate with it.
+    window = counted * brain.dt
     rates = {g: counts[g] / (len(brain.groups[g]) * window) for g in counts}
     print(f"{label:28s} " + " ".join(f"{rates[g]:6.1f}" for g in brain.groups))
     return rates
