@@ -21,13 +21,24 @@ if (cmd === "vault") {
   const { runVault } = await import("./vault-cli.js");
   process.exit(await runVault(rest));
 }
+const die = (m) => { console.error(m); process.exit(2); };
 const opt = {};
+// --name value and --name=value, like the Python CLI (argparse). An unknown or
+// value-less option must die here: silently dropping --wallets=0x.. (or a typo'd
+// --wallet) wrote a key whose entry had no wallets, and the retry needs --force.
+const KNOWN = new Set(["key", "agent", "fly", "tamper", "day", "trades", "file", "out", "public-key", "server", "force", "wallets"]);
 for (let i = 0; i < rest.length; i++) {
-  if (!rest[i].startsWith("--")) throw new Error(`unexpected ${rest[i]}`);
-  opt[rest[i].slice(2)] = rest[i + 1]?.startsWith("--") || rest[i + 1] === undefined ? true : rest[++i];
+  if (!rest[i].startsWith("--")) die(`unexpected ${rest[i]}`);
+  const eq = rest[i].indexOf("=");
+  const name = eq < 0 ? rest[i].slice(2) : rest[i].slice(2, eq);
+  if (!KNOWN.has(name)) die(`unknown option --${name}`);
+  if (name === "force") { if (eq >= 0) die("--force takes no value"); opt.force = true; }
+  else if (eq >= 0) opt[name] = rest[i].slice(eq + 1);
+  else if (rest[i + 1] !== undefined && !rest[i + 1].startsWith("--")) opt[name] = rest[++i];
+  else if (name === "tamper") opt.tamper = true;   // the one option whose value is optional
+  else die(`--${name} needs a value`);
 }
 const need = (k) => { if (opt[k] === undefined || opt[k] === true) die(`--${k} is needed`); return opt[k]; };
-const die = (m) => { console.error(m); process.exit(2); };
 const out = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, null, 2));
 const keyFile = () => opt.key ?? "agent-key.json";
 const loadKey = () => {
