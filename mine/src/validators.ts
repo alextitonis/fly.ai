@@ -1136,9 +1136,14 @@ export function createValidate(d: {
     if (!v.ok && !v.intact) throw new d.HttpError(400, `not a second log signed by this agent's key: ${v.reason}`);
     const hash = hex(keccak_256(new TextEncoder().encode(b.message)));
     // at most 50 a day per agent: one is proof enough, and a leaked key can make any number
-    await d.pg.run(`insert into mine.agent_conflicts (agent_id, day, message_hash, message, signature) select ?, ?, ?, ?, ?
+    const inserted = await d.pg.run(`insert into mine.agent_conflicts (agent_id, day, message_hash, message, signature) select ?, ?, ?, ?, ?
       where (select count(*) from mine.agent_conflicts where agent_id = ? and day = ?) < 50 on conflict do nothing`, id, day, hash, b.message, b.signature, id, day);
-    const recorded = (why: string) => ({ status: "recorded", agent_id: id, day: b.day, message_hash: hash, reason: why });
+    // past the cap the insert keeps nothing: a message already kept still answers "recorded", a new one must not
+    const keptConflict = inserted > 0 || !!(await d.pg.one("select 1 from mine.agent_conflicts where agent_id = ? and day = ? and message_hash = ?", id, day, hash));
+    const recorded = (why: string) => {
+      if (!keptConflict) throw new d.HttpError(409, "50 conflicting messages are already kept for this day, so this one wasn't kept");
+      return { status: "recorded", agent_id: id, day: b.day, message_hash: hash, reason: why };
+    };
     const k = await keyOn(id, day);
     if (k?.retired && k.key === kept.public_key.toLowerCase() && now() / 1000 >= cutOff(k.until!))
       return recorded("the key is retired and its cut-off has passed: whoever holds the old key could have signed this, so it proves nothing about the agent");
