@@ -236,6 +236,10 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     return before ? items.filter((x) => !before.has(key(x))) : [];
   }
 
+  /** Forget one item, so the next poll reads it again: a result the hourly cap held back. Buys the cap refused stay
+   *  dropped on purpose - old ones would queue up and take the new ones' places (from #2143). */
+  const unsee = (source: string, key: string) => { seen.get(source)?.delete(key); };
+
   const channels = new Map<string, SendableChannels>();
   async function channelOf(id: string): Promise<SendableChannels | null> {
     const have = channels.get(id);
@@ -249,12 +253,17 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     return ch as SendableChannels;
   }
 
+  /** Whether the last hour is full (MAX_PER_HOUR). */
+  function capped(): boolean {
+    while (sentAt.length && Date.now() - sentAt[0]! > 3600_000) sentAt.shift();
+    return sentAt.length >= MAX_PER_HOUR;
+  }
+
   /** The post in every target channel, one channel's failure leaving the others alone; the hourly cap counts it once.
    *  `replyTo`: a reply under each channel's call, and nothing in a channel that didn't get the call. */
   async function send(post: Post, replyTo?: Sent): Promise<Sent | null> {
     const now = Date.now();
-    while (sentAt.length && now - sentAt[0]! > 3600_000) sentAt.shift();
-    if (sentAt.length >= MAX_PER_HOUR) return null;
+    if (capped()) return null;
     sentAt.push(now);                                // held now so posts at the same moment can't pass the cap together
     const sent: Sent = new Map();
     for (const t of targets) {
@@ -306,15 +315,19 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     if (msgs) called.set(key, { at: Date.now(), msgs });
   }
 
-  /** A sell of a token we called: a reply under the call with the P&L. Tokens never called are left out. */
-  async function update(key: string, text: string, color: number): Promise<void> {
+  /** A sell of a token we called: a reply under the call with the P&L. Tokens never called are left out. When the hourly
+   *  cap is full, `source`'s item `id` is read again next poll, so a loss isn't left out of the feed (from #2143). */
+  async function update(key: string, text: string, color: number, source: string, id: string): Promise<void> {
     const last = called.get(key);
-    if (last?.msgs) await send(updatePost(text, color), last.msgs);
+    if (!last?.msgs) return;
+    if (capped()) { unsee(source, id); return; }
+    await send(updatePost(text, color), last.msgs);
   }
 
   async function deskSource(): Promise<void> {
     const d = await desk();
-    const trades = fresh("desk", d.recent_trades.filter((t) => t.book.startsWith("fly:")), (t) => `${t.at}|${t.book}|${t.symbol}|${t.side}|${t.usd}`);
+    const deskKey = (t: (typeof d.recent_trades)[number]) => `${t.at}|${t.book}|${t.symbol}|${t.side}|${t.usd}`;
+    const trades = fresh("desk", d.recent_trades.filter((t) => t.book.startsWith("fly:")), deskKey);
     for (const t of trades.reverse()) {   // oldest first
       if (t.symbol.startsWith("azuro:") || SKIP_TAGS.has(t.book.split("/")[1] ?? "")) continue;
       const ca = await contractOf(t.symbol);
@@ -323,7 +336,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       if (t.side === "buy") await call({ key, sym: t.symbol, ca, chain, at: Date.parse(t.at), head: `🏦 Fly Desk bought ${usd(t.usd)}`, color: COLOR.buy });
       else {
         const held = d.positions[t.book]?.rows.find((r) => r.symbol === t.symbol);
-        await update(key, `🔴 Fly Desk sold $${ticker(t.symbol)} (${usd(t.usd)})${held ? `, still holds ${usd(held.value_usd)} (${pct(held.pnl_pct)})` : ""}`, COLOR.down);
+        await update(key, `🔴 Fly Desk sold $${ticker(t.symbol)} (${usd(t.usd)})${held ? `, still holds ${usd(held.value_usd)} (${pct(held.pnl_pct)})` : ""}`, COLOR.down, "desk", deskKey(t));
       }
     }
     // bets: the desk's open Azuro bets (stake, odds, end) as calls; settled ones reply under their call
@@ -333,7 +346,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     }
     for (const s of fresh("desk:settled", az?.settled ?? [], (s) => s.symbol)) {
       const text = s.refund ? "↩️ refunded" : s.payout > 0 ? `✅ won: ${usd(s.cost_usd)} → ${usd(s.usd)}` : `❌ lost ${usd(s.cost_usd)}`;
-      await update(`bet:${s.symbol}`, text, s.refund ? COLOR.back : s.payout > 0 ? COLOR.up : COLOR.down);
+      await update(`bet:${s.symbol}`, text, s.refund ? COLOR.back : s.payout > 0 ? COLOR.up : COLOR.down, "desk:settled", s.symbol);
     }
     for (const l of fresh("desk:launch", d.launches?.items ?? [], (l) => l.token)) {
       await send(launchPost(l.name, symbol(l.symbol), l.token));
@@ -365,7 +378,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       const log = await flyLog(fly).catch(() => null);
       if (!log) continue;
       const trades = log.rows.filter((r): r is LogTrade => r.type === "trade");
-      for (const r of fresh(`fly:${fly}`, trades, (r) => `${r.first_at ?? r.at}|${r.symbol}|${r.side}|${r.status}`).reverse()) {
+      const tradeKey = (r: LogTrade) => `${r.first_at ?? r.at}|${r.symbol}|${r.side}|${r.status}`;
+      for (const r of fresh(`fly:${fly}`, trades, tradeKey).reverse()) {
         if (r.symbol.startsWith("azuro:")) {
           if (r.status === "filled" && r.side === "buy") {
             await bet(`bet:${r.symbol}`, betPost(betName(r.symbol, labels), `🪰 Fly #${fly} placed a bet`, { stake: r.usd ?? undefined, odds: r.price ?? undefined, why: r.why }));
@@ -385,7 +399,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
           await call({ key, sym: r.symbol, ca, chain, at: r.at, why: r.why,
             head: `🪰 Fly #${fly} bought${r.usd ? ` ${usd(r.usd)}` : ""}${r.tag === "fomo" ? " (FOMO find)" : ""}`, color: COLOR.buy });
         } else if (r.side === "sell" || r.side === "panic_sell") {
-          await update(key, `${(r.pnl_pct ?? 0) >= 0 ? "🟢" : "🔴"} Fly #${fly} sold $${ticker(r.symbol)}${r.pnl_pct != null ? ` ${pct(r.pnl_pct)}` : ""}`, (r.pnl_pct ?? 0) >= 0 ? COLOR.up : COLOR.down);
+          await update(key, `${(r.pnl_pct ?? 0) >= 0 ? "🟢" : "🔴"} Fly #${fly} sold $${ticker(r.symbol)}${r.pnl_pct != null ? ` ${pct(r.pnl_pct)}` : ""}`, (r.pnl_pct ?? 0) >= 0 ? COLOR.up : COLOR.down, `fly:${fly}`, tradeKey(r));
         }
       }
     }
@@ -414,7 +428,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       const key = `${chainKey(c.chain)}:${c.token.toLowerCase()}`;
       const r = c.cost ? (c.got / c.cost - 1) * 100 : 0;
       await update(key, `${r >= 0 ? "🟢" : "🔴"} Sniper out of $${ticker(c.symbol)}: ${pct(r)} in ${c.held_min} min (${c.why})`,
-        r >= 0 ? COLOR.up : COLOR.down);
+        r >= 0 ? COLOR.up : COLOR.down, "snipes:closed", `${c.chain}:${c.token}:${c.at}`);
     }
   }
 
@@ -434,7 +448,7 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     for (const c of fresh("ely:closed", s.closed, (c) => `${c.fly}:${c.token}:${c.at}`).reverse()) {
       const r = c.pnl_pct ?? 0;
       await update(`elysium:${c.token.toLowerCase()}`, `${r >= 0 ? "🟢" : "🔴"} Fly #${c.fly} out of $${ticker(c.symbol)} on Elysium: ${pct(r)} (${c.why ?? "sold"})`,
-        r >= 0 ? COLOR.up : COLOR.down);
+        r >= 0 ? COLOR.up : COLOR.down, "ely:closed", `${c.fly}:${c.token}:${c.at}`);
     }
   }
 
