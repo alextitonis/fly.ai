@@ -60,3 +60,89 @@ def test_sugar_bitter_carrier_grouping_excludes_empty_type():
     src = "".join(nb["cells"][17]["source"])
     assert 'two[two["X type"] != ""]' in src
     assert "if not mc_type[j]:" in src
+
+
+def _assigns(notebook, marker, name):
+    nb = json.loads((ROOT / "notebooks" / notebook).read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell["cell_type"] != "code":
+            continue
+        src = "".join(cell["source"])
+        if marker not in src:
+            continue
+        nodes = [n for n in ast.walk(ast.parse(src))
+                 if isinstance(n, ast.Assign) and any(
+                     isinstance(t, ast.Name) and t.id == name for t in n.targets)]
+        assert nodes, f"{name} assignment not found in {notebook}"
+        return sorted(nodes, key=lambda n: n.lineno)
+    raise AssertionError(f"{marker!r} not found in {notebook}")
+
+
+def test_taste_dopamine_top_intermediates_exclude_untyped_cells():
+    # wiring.csv ranked a blank type second for bitter -> PAM01 (" 1.01e-06"):
+    # every untyped intermediate summed into one "" bucket.
+    nodes = _assigns("taste_dopamine.ipynb", "top_2syn_intermediates", "mt")
+    ns = {"pd": pd, "mid": np.array([3.0, 3.0, 5.0]),
+          "mc_type": np.array(["", "", "GNG322"])}
+    exec(compile(ast.Module(nodes, []), "taste_dopamine.ipynb", "exec"), ns)
+    assert list(ns["mt"].index) == ["GNG322"]
+
+
+def test_thermosensation_dn_table_excludes_untyped_dns():
+    # dn_within_3.csv carries blank cell_type rows (4 untyped DNs pooled and
+    # ranked, e.g. rank 34 for VP1m both) although type_weights/overlap
+    # already drop the "" bucket.
+    nodes = _assigns("thermosensation.ipynb", "tdn = ", "tdn")
+    d = pd.DataFrame({"type": ["", "", "DNc02"], "hop": [2, 2, 1],
+                      "path_weight": [9.0, 9.0, 1.0], "w1": [0.0, 0.0, 1.0],
+                      "w2": [0.0, 0.0, 0.0], "w3": [0.0, 0.0, 0.0],
+                      "signed3": [0.0, 0.0, 1.0]})
+    ns = {"d": d}
+    exec(compile(ast.Module(nodes, []), "thermosensation.ipynb", "exec"), ns)
+    assert list(ns["tdn"].index) == ["DNc02"]
+
+
+def _cell_nodes(notebook, marker, kind, name):
+    nb = json.loads((ROOT / "notebooks" / notebook).read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell["cell_type"] != "code":
+            continue
+        src = "".join(cell["source"])
+        if marker not in src:
+            continue
+        if kind == "function":
+            return [n for n in ast.parse(src).body
+                    if isinstance(n, ast.FunctionDef) and n.name == name]
+        nodes = [n for n in ast.walk(ast.parse(src))
+                 if isinstance(n, ast.Assign) and any(
+                     isinstance(t, ast.Name) and t.id == name for t in n.targets)]
+        return sorted(nodes, key=lambda n: n.lineno)
+    raise AssertionError(f"{marker!r} not found in {notebook}")
+
+
+def test_escape_descending_table_excludes_untyped_dns():
+    # descending.csv carries _L (3 cells) and _R (1 cell) rows: untyped DNs
+    # pooled as one type/side in the Holm family.
+    nodes = _cell_nodes("escape_response.ipynb", 'dn = brain.cells(["descending_neuron"])',
+                        "assign", "dn")
+    assert len(nodes) == 2
+
+    class Brain:
+        cell_type = np.array(["DNp01", "", "", "DNp04"])
+
+        @staticmethod
+        def cells(types):
+            return np.array([0, 1, 2, 3])
+
+    ns = {"brain": Brain(), "np": np}
+    exec(compile(ast.Module(nodes, []), "escape_response.ipynb", "exec"), ns)
+    assert ns["dn"].tolist() == [0, 3]
+
+
+def test_mdn_vnc_targets_exclude_untyped_cells():
+    # mdn_vnc_targets.csv carries blank cell_type rows (99 R cells labelled
+    # vnc_motor, 95 L cells labelled vnc_intrinsic).
+    nb = json.loads((ROOT / "notebooks" / "mdn_drivers.ipynb").read_text(encoding="utf-8"))
+    src = "".join(nb["cells"][7]["source"])
+    assert 'sorted(set(ct[vnc_mask]) - {""})' in src
+    assert "if ct[j]:" in src
