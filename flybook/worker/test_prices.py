@@ -37,5 +37,19 @@ class BatchFailure(unittest.TestCase):
         with mock.patch.object(prices.requests, "get", side_effect=RuntimeError("down")):
             self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {})
 
+    def test_dexscreener_skips_a_malformed_row_and_keeps_the_rest(self):
+        addr, addr2 = prices.TOKENS[0][2], prices.TOKENS[1][2]
+        ok = Resp([{"baseToken": {"address": addr}, "priceUsd": "123.5", "liquidity": {"usd": 1000}},
+                   {"baseToken": {"address": addr2}, "priceUsd": "not-a-number", "liquidity": {"usd": 10}},
+                   {"baseToken": {"address": addr2}, "priceUsd": "inf", "liquidity": {"usd": "deep"}}])
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp([])]):
+            self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {"ETH": 123.5})
+    def test_gecko_skips_a_non_finite_price_and_keeps_the_rest(self):
+        addr, addr2 = prices.TOKENS[0][2], prices.TOKENS[1][2]
+        ok = Resp({"data": [{"attributes": {"address": addr, "price_usd": "99"}},
+                            {"attributes": {"address": addr2, "price_usd": "inf"}}]})
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp({"data": []})]):
+            self.assertEqual(prices._gecko(5, [t[0] for t in prices.TOKENS]), {"ETH": 99.0})
+
 if __name__ == "__main__":
     unittest.main()
