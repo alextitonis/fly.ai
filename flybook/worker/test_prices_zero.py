@@ -43,6 +43,17 @@ class ZeroPrice(unittest.TestCase):
             self.assertEqual(prices._gecko(5, [t[0] for t in prices.TOKENS]), {})
         self.assertNotIn("ETH", prices._gecko_cache)
 
+    def test_broken_liquidity_does_not_beat_or_block_real_pair(self):
+        for liq in ("junk", "inf", "nan"):
+            ok = Resp([pair("999", liq), pair("123.5", 1000)])
+            with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp([])]):
+                self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {"ETH": 123.5})
+
+    def test_broken_liquidity_only_pair_still_answers(self):
+        ok = Resp([pair("50", "junk")])
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp([])]):
+            self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {"ETH": 50.0})
+
     def test_control_highest_liquidity_real_price_wins(self):
         ok = Resp([pair("100", 1000), pair("123.5", 2000)])
         with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp([])]):
