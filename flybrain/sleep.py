@@ -234,6 +234,7 @@ class Sleeper:
         # them, so a prune (a fresh fit on memory alone) loses them and the gate cannot notice. The
         # chains that carry that knowledge skip the scheduled prunes; max_size still prunes them.
         self._seeded: set = set()
+        self._chain_nights: dict = {}
         if self.model is not None:
             self.chains["all"] = self.model
             self._seeded.add("all")
@@ -357,9 +358,15 @@ class Sleeper:
         # prune night (or the shared model reaching max_size) must not make
         # its first expert a fresh fit on tonight's rows alone, discarding
         # everything the shared model knows that tonight does not show.
+        chain_night = self._chain_nights.get(key, 0) + 1
+        self._chain_nights[key] = chain_night
         if key not in self.chains and shared is not None and "all" in self._seeded:
             self._seeded.add(key)                        # a new expert starts from the supplied knowledge too
-        prune = key in self.chains and cur is not None and ((self.nights % self.prune_every == 0 and key not in self._seeded) or
+        # Count nights per chain so an expert seen on a periodic schedule (e.g.
+        # alternating contexts at prune_every=2, or day-of-week contexts at the
+        # default prune_every=7) still prunes every prune_every nights it sleeps
+        # instead of missing self.nights % prune_every == 0 forever.
+        prune = key in self.chains and cur is not None and ((chain_night % self.prune_every == 0 and key not in self._seeded) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
         n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
         rX, ry = self.memory.sample(n_reh, only)
