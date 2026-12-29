@@ -236,6 +236,12 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     return before ? items.filter((x) => !before.has(key(x))) : [];
   }
 
+  /** Forget one fresh item, so the next poll asks it again: a post the hourly cap (or every
+   *  channel) refused was never decided, but fresh() has already marked it read -- without
+   *  this only the watching sources (found, snipeWait) ever retry, and a desk/wallet buy
+   *  capped at its first poll is lost while it is still in the source's list. */
+  const unsee = (source: string, key: string) => { seen.get(source)?.delete(key); };
+
   const channels = new Map<string, SendableChannels>();
   async function channelOf(id: string): Promise<SendableChannels | null> {
     const have = channels.get(id);
@@ -299,44 +305,49 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
 
   /** An Azuro bet as a call (2026-10-16, the user: "it should suggest alpha azuro bets too"): no scam filter (no token),
    *  the same once-per-CALL_AGAIN_MS and hourly cap; the result replies under it. */
-  async function bet(key: string, post: Post): Promise<void> {
+  async function bet(key: string, post: Post): Promise<boolean> {
     const last = called.get(key);
-    if (last && Date.now() - last.at < CALL_AGAIN_MS) return;
+    if (last && Date.now() - last.at < CALL_AGAIN_MS) return true;
     const msgs = await send(post);
-    if (msgs) called.set(key, { at: Date.now(), msgs });
+    if (!msgs) return false;
+    called.set(key, { at: Date.now(), msgs });
+    return true;
   }
 
   /** A sell of a token we called: a reply under the call with the P&L. Tokens never called are left out. */
-  async function update(key: string, text: string, color: number): Promise<void> {
+  async function update(key: string, text: string, color: number): Promise<boolean> {
     const last = called.get(key);
-    if (last?.msgs) await send(updatePost(text, color), last.msgs);
+    if (!last?.msgs) return true;   // never called: decided, nothing to reply under
+    return !!(await send(updatePost(text, color), last.msgs));
   }
 
   async function deskSource(): Promise<void> {
     const d = await desk();
-    const trades = fresh("desk", d.recent_trades.filter((t) => t.book.startsWith("fly:")), (t) => `${t.at}|${t.book}|${t.symbol}|${t.side}|${t.usd}`);
+    const deskKey = (t: (typeof d.recent_trades)[number]) => `${t.at}|${t.book}|${t.symbol}|${t.side}|${t.usd}`;
+    const trades = fresh("desk", d.recent_trades.filter((t) => t.book.startsWith("fly:")), deskKey);
     for (const t of trades.reverse()) {   // oldest first
       if (t.symbol.startsWith("azuro:") || SKIP_TAGS.has(t.book.split("/")[1] ?? "")) continue;
       const ca = await contractOf(t.symbol);
       if (!ca) continue;
       const chain = chainOf(t.symbol), key = `${chain}:${ca.toLowerCase()}`;
-      if (t.side === "buy") await call({ key, sym: t.symbol, ca, chain, at: Date.parse(t.at), head: `🏦 Fly Desk bought ${usd(t.usd)}`, color: COLOR.buy });
-      else {
+      if (t.side === "buy") {
+        if (!(await call({ key, sym: t.symbol, ca, chain, at: Date.parse(t.at), head: `🏦 Fly Desk bought ${usd(t.usd)}`, color: COLOR.buy }))) unsee("desk", deskKey(t));
+      } else {
         const held = d.positions[t.book]?.rows.find((r) => r.symbol === t.symbol);
-        await update(key, `🔴 Fly Desk sold $${ticker(t.symbol)} (${usd(t.usd)})${held ? `, still holds ${usd(held.value_usd)} (${pct(held.pnl_pct)})` : ""}`, COLOR.down);
+        if (!(await update(key, `🔴 Fly Desk sold $${ticker(t.symbol)} (${usd(t.usd)})${held ? `, still holds ${usd(held.value_usd)} (${pct(held.pnl_pct)})` : ""}`, COLOR.down))) unsee("desk", deskKey(t));
       }
     }
     // bets: the desk's open Azuro bets (stake, odds, end) as calls; settled ones reply under their call
     const az = d.chains?.azuro;
     for (const b of fresh("desk:bets", az?.bets ?? [], (b) => b.symbol)) {
-      await bet(`bet:${b.symbol}`, betPost(betName(b.symbol, d.labels), "🏦 Fly Desk placed a bet", { stake: b.stake, odds: b.odds, pays: b.pays, ends: b.ends }));
+      if (!(await bet(`bet:${b.symbol}`, betPost(betName(b.symbol, d.labels), "🏦 Fly Desk placed a bet", { stake: b.stake, odds: b.odds, pays: b.pays, ends: b.ends })))) unsee("desk:bets", b.symbol);
     }
     for (const s of fresh("desk:settled", az?.settled ?? [], (s) => s.symbol)) {
       const text = s.refund ? "↩️ refunded" : s.payout > 0 ? `✅ won: ${usd(s.cost_usd)} → ${usd(s.usd)}` : `❌ lost ${usd(s.cost_usd)}`;
-      await update(`bet:${s.symbol}`, text, s.refund ? COLOR.back : s.payout > 0 ? COLOR.up : COLOR.down);
+      if (!(await update(`bet:${s.symbol}`, text, s.refund ? COLOR.back : s.payout > 0 ? COLOR.up : COLOR.down))) unsee("desk:settled", s.symbol);
     }
     for (const l of fresh("desk:launch", d.launches?.items ?? [], (l) => l.token)) {
-      await send(launchPost(l.name, symbol(l.symbol), l.token));
+      if (!(await send(launchPost(l.name, symbol(l.symbol), l.token)))) unsee("desk:launch", l.token);
     }
     // FOMO: what's hot at the first read (a restart) counts as called, so a deploy doesn't repeat it
     const first = !seen.has("desk:fomo");
@@ -365,10 +376,11 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
       const log = await flyLog(fly).catch(() => null);
       if (!log) continue;
       const trades = log.rows.filter((r): r is LogTrade => r.type === "trade");
-      for (const r of fresh(`fly:${fly}`, trades, (r) => `${r.first_at ?? r.at}|${r.symbol}|${r.side}|${r.status}`).reverse()) {
+      const tradeKey = (r: LogTrade) => `${r.first_at ?? r.at}|${r.symbol}|${r.side}|${r.status}`;
+      for (const r of fresh(`fly:${fly}`, trades, tradeKey).reverse()) {
         if (r.symbol.startsWith("azuro:")) {
           if (r.status === "filled" && r.side === "buy") {
-            await bet(`bet:${r.symbol}`, betPost(betName(r.symbol, labels), `🪰 Fly #${fly} placed a bet`, { stake: r.usd ?? undefined, odds: r.price ?? undefined, why: r.why }));
+            if (!(await bet(`bet:${r.symbol}`, betPost(betName(r.symbol, labels), `🪰 Fly #${fly} placed a bet`, { stake: r.usd ?? undefined, odds: r.price ?? undefined, why: r.why })))) unsee(`fly:${fly}`, tradeKey(r));
           }
           continue;
         }
@@ -379,13 +391,13 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
         if (!ca) continue;
         const chain = chainOf(r.symbol), key = `${chain}:${ca.toLowerCase()}`;
         if (blocked) {
-          await call({ key, sym: r.symbol, ca, chain, at: r.at,
-            head: `🪰 Fly #${fly} wanted in${r.usd ? ` (${usd(r.usd)})` : ""}${r.tag === "fomo" ? " (FOMO find)" : ""}, didn't fill: ${blocked}`, color: COLOR.wanted });
+          if (!(await call({ key, sym: r.symbol, ca, chain, at: r.at,
+            head: `🪰 Fly #${fly} wanted in${r.usd ? ` (${usd(r.usd)})` : ""}${r.tag === "fomo" ? " (FOMO find)" : ""}, didn't fill: ${blocked}`, color: COLOR.wanted }))) unsee(`fly:${fly}`, tradeKey(r));
         } else if (r.side === "buy") {
-          await call({ key, sym: r.symbol, ca, chain, at: r.at, why: r.why,
-            head: `🪰 Fly #${fly} bought${r.usd ? ` ${usd(r.usd)}` : ""}${r.tag === "fomo" ? " (FOMO find)" : ""}`, color: COLOR.buy });
+          if (!(await call({ key, sym: r.symbol, ca, chain, at: r.at, why: r.why,
+            head: `🪰 Fly #${fly} bought${r.usd ? ` ${usd(r.usd)}` : ""}${r.tag === "fomo" ? " (FOMO find)" : ""}`, color: COLOR.buy }))) unsee(`fly:${fly}`, tradeKey(r));
         } else if (r.side === "sell" || r.side === "panic_sell") {
-          await update(key, `${(r.pnl_pct ?? 0) >= 0 ? "🟢" : "🔴"} Fly #${fly} sold $${ticker(r.symbol)}${r.pnl_pct != null ? ` ${pct(r.pnl_pct)}` : ""}`, (r.pnl_pct ?? 0) >= 0 ? COLOR.up : COLOR.down);
+          if (!(await update(key, `${(r.pnl_pct ?? 0) >= 0 ? "🟢" : "🔴"} Fly #${fly} sold $${ticker(r.symbol)}${r.pnl_pct != null ? ` ${pct(r.pnl_pct)}` : ""}`, (r.pnl_pct ?? 0) >= 0 ? COLOR.up : COLOR.down))) unsee(`fly:${fly}`, tradeKey(r));
         }
       }
     }
@@ -413,8 +425,8 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
     for (const c of fresh("snipes:closed", s.closed, (c) => `${c.chain}:${c.token}:${c.at}`)) {
       const key = `${chainKey(c.chain)}:${c.token.toLowerCase()}`;
       const r = c.cost ? (c.got / c.cost - 1) * 100 : 0;
-      await update(key, `${r >= 0 ? "🟢" : "🔴"} Sniper out of $${ticker(c.symbol)}: ${pct(r)} in ${c.held_min} min (${c.why})`,
-        r >= 0 ? COLOR.up : COLOR.down);
+      if (!(await update(key, `${r >= 0 ? "🟢" : "🔴"} Sniper out of $${ticker(c.symbol)}: ${pct(r)} in ${c.held_min} min (${c.why})`,
+        r >= 0 ? COLOR.up : COLOR.down))) unsee("snipes:closed", `${c.chain}:${c.token}:${c.at}`);
     }
   }
 
@@ -422,19 +434,22 @@ export function startAlpha(client: Client, targets: Target[], opts: { flies: num
    *  each exit a reply under it. */
   async function elysiumSource(): Promise<void> {
     const s = await elysiumSnipes();
-    for (const o of fresh("ely:open", s.open, (o) => `${o.fly}:${o.token}:${o.at}`).reverse()) {
+    const elyKey = (o: (typeof s.open)[number]) => `${o.fly}:${o.token}:${o.at}`;
+    const elyOpen = fresh("ely:open", s.open, elyKey).reverse();
+    for (let i = 0; i < elyOpen.length; i++) {
+      const o = elyOpen[i]!;
       const now = Date.now();
       while (snipeAt.length && now - snipeAt[0]! > 3600_000) snipeAt.shift();
-      if (snipeAt.length >= SNIPES_PER_HOUR) break;
+      if (snipeAt.length >= SNIPES_PER_HOUR) { for (const rest of elyOpen.slice(i)) unsee("ely:open", elyKey(rest)); break; }
       const key = `elysium:${o.token.toLowerCase()}`;
       if (called.get(key) && now - called.get(key)!.at < CALL_AGAIN_MS) continue;
       const msgs = await send(elysiumPost(`🎯 Fly #${o.fly} sniped a new Elysium launch (${usd(o.usd)})`, o.symbol, o.token, o.why, COLOR.snipe));
-      if (msgs) { called.set(key, { at: now, msgs }); snipeAt.push(now); }
+      if (msgs) { called.set(key, { at: now, msgs }); snipeAt.push(now); } else unsee("ely:open", elyKey(o));
     }
     for (const c of fresh("ely:closed", s.closed, (c) => `${c.fly}:${c.token}:${c.at}`).reverse()) {
       const r = c.pnl_pct ?? 0;
-      await update(`elysium:${c.token.toLowerCase()}`, `${r >= 0 ? "🟢" : "🔴"} Fly #${c.fly} out of $${ticker(c.symbol)} on Elysium: ${pct(r)} (${c.why ?? "sold"})`,
-        r >= 0 ? COLOR.up : COLOR.down);
+      if (!(await update(`elysium:${c.token.toLowerCase()}`, `${r >= 0 ? "🟢" : "🔴"} Fly #${c.fly} out of $${ticker(c.symbol)} on Elysium: ${pct(r)} (${c.why ?? "sold"})`,
+        r >= 0 ? COLOR.up : COLOR.down))) unsee("ely:closed", `${c.fly}:${c.token}:${c.at}`);
     }
   }
 
