@@ -1135,6 +1135,10 @@ try {
     check("anchored at the cut-off: not dated, still the only one in the root", v3.key.dated_by_anchor === false && v3.days_log === true);
     check("another root on chain: neither", v4.key.dated_by_anchor === false && v4.days_log === false);
     check("the chain can't be read: unknown, not a guess", v5.key.dated_by_anchor === null && v5.days_log === null);
+    // at the 50-conflict cap a further message is not kept, and the answer must not say "recorded" for one that wasn't
+    for (let i = 0; i < 48; i++) await pg.run("insert into mine.agent_conflicts (agent_id, day, message_hash, message, signature) values (701, ?, ?, 'm', 's')", D0, `0x${String(i).padStart(64, "0")}`);
+    const over = await c7("/api/validate/agents/701/evidence", agentDay(701, D, line(10), K1.secretKey));
+    check("past the cap, a conflicting message the server didn't keep isn't answered as recorded", over.status === 409, JSON.stringify(over));
     now = saved;
   }
 } finally {
