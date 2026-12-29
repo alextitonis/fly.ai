@@ -146,3 +146,23 @@ def test_mdn_vnc_targets_exclude_untyped_cells():
     src = "".join(nb["cells"][7]["source"])
     assert 'sorted(set(ct[vnc_mask]) - {""})' in src
     assert "if ct[j]:" in src
+
+
+def test_walking_inputs_by_type_excludes_untyped_cells():
+    # by_type feeds the direct/two-step input rankings, the top-20 Jaccard
+    # sets and candidate selection: pooling every untyped cell on a side
+    # into ("", side) ranks unrelated cells as one input type, and a pooled
+    # candidate would stimulate all of them.
+    import collections
+
+    nodes = _cell_nodes("walking_inputs.ipynb", "def by_type", "function", "by_type")
+    assert len(nodes) == 1
+    ns = {"collections": collections, "np": np,
+          "ct": np.array(["A", "", "", "B", "A"]),
+          "sd": np.array(["L", "L", "L", "L", "R"])}
+    exec(compile(ast.Module(nodes, []), "walking_inputs.ipynb", "exec"), ns)
+
+    agg = ns["by_type"](np.array([0.04, 0.03, 0.03, 0.02, 0.01]))
+    assert dict(agg) == {("A", "L"): 0.04, ("B", "L"): 0.02, ("A", "R"): 0.01}
+    assert dict(ns["by_type"](np.array([0.04, 0.03, 0.03, 0.02, 0.01]),
+                              exclude={0})) == {("B", "L"): 0.02, ("A", "R"): 0.01}
