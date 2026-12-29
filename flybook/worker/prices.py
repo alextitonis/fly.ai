@@ -87,6 +87,18 @@ def _positive_price(value) -> float | None:
     return price if math.isfinite(price) and price > 0 else None
 
 
+def _liquidity(value) -> float:
+    """A pair's USD liquidity for ranking, 0 when broken: junk used to raise
+    out of _dexscreener (losing every DexScreener price that round), and
+    inf/nan won the most-liquid ranking over every real pair. The price
+    itself stays usable when it is the only pair, as a 0-liquidity one was."""
+    try:
+        liq = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return liq if math.isfinite(liq) and liq > 0 else 0.0
+
+
 def _batches(addresses: list[str]) -> list[list[str]]:
     return [addresses[i:i + BATCH] for i in range(0, len(addresses), BATCH)]
 
@@ -163,7 +175,8 @@ def _dexscreener(addresses: list[str], timeout: float) -> dict[str, float]:
         price = _positive_price(p.get("priceUsd"))
         if not symbol or price is None:
             continue
-        liquidity = float((p.get("liquidity") or {}).get("usd") or 0)
+        liq = p.get("liquidity")
+        liquidity = _liquidity(liq.get("usd") if isinstance(liq, dict) else None)
         if symbol not in best or liquidity > best[symbol][0]:
             best[symbol] = (liquidity, price)
     return {s: price for s, (_, price) in best.items()}
