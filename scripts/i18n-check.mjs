@@ -23,7 +23,7 @@ const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 // a plural object holds only CLDR forms; an object that merely has an "other" key (a language list, say) is ordinary nesting (from #939)
 const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
 const isPlural = (v) => v && typeof v === "object" && !Array.isArray(v) && typeof v.other === "string" && Object.entries(v).every(([f, s]) => PLURAL_FORMS.has(f) && typeof s === "string");
-function flatten(obj, prefix = "", out = {}) {
+function flatten(obj, prefix = "", out = Object.create(null)) {   // no prototype: a "constructor" key is a key, not Object's
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") out[key] = v;
@@ -39,7 +39,7 @@ const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(
 const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].toLowerCase()).sort().join(",");
 
 const enFiles = readdirSync(join(DIR, "en")).filter((f) => f.endsWith(".json"));
-const en = Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))]));
+const en = Object.assign(Object.create(null), Object.fromEntries(enFiles.map((f) => [f.replace(/\.json$/, ""), flatten(read(join(DIR, "en", f)))])));
 
 for (const { code } of LANGUAGES) {
   if (code === "en") continue;
