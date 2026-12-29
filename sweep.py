@@ -49,7 +49,27 @@ def run(brain, scene, groups, seed=64):
     return rates, total / brain.n / window
 
 
+def grid_count(argv: list[str]) -> int | None:
+    """How many settings to run: the optional argument as a positive whole number, or None for all.
+
+    A plain `grid[: int(argv[1])]` silently ran the wrong sweep for a negative value
+    (slicing from the end dropped settings instead of refusing), printed only the table
+    header for 0, and died in int() with a traceback for anything non-numeric -- all
+    after the brain was already loaded.
+    """
+    if len(argv) < 2:
+        return None
+    try:
+        n = int(argv[1])
+    except ValueError:
+        raise SystemExit(f"sweep.py: setting count must be a whole number, not {argv[1]!r}")
+    if n < 1:
+        raise SystemExit(f"sweep.py: setting count must be at least 1, not {n}")
+    return n
+
+
 def main():
+    limit = grid_count(sys.argv)
     brain = FlyBrain()
     side = sides(brain)
     groups = {}
@@ -64,8 +84,8 @@ def main():
         "loomR": lambda t: [blob_for(110 - 45 * t, 30, 0.9)],
     }
     grid = [(0.18, 1.5, 0.62)] + list(itertools.product([0.10, 0.05], [1.5, 4.0, 8.0], [0.62, 2.0]))
-    if len(sys.argv) > 1:
-        grid = grid[: int(sys.argv[1])]
+    if limit is not None:
+        grid = grid[:limit]
     print(f"{'tonic gain eye':15s} {'Hz/cell':>7s} | " + " ".join(f"{st:>13s}" for st in STATIONS))
     print(f"{'':15s} {'':7s} | " + " ".join(f"{'Lloom - blank':>13s}" for _ in STATIONS))
     for tonic, gain, eye_gain in grid:
