@@ -93,7 +93,11 @@ export async function init({ ns = ["common"], bundled = {}, base } = {}) {
   return lang;
 }
 
-const isPlural = (v) => v && typeof v === "object" && typeof v.other === "string";
+// A plural object holds only CLDR forms; an object that merely has an "other" key
+// (a category list like buzz.cat, say) is ordinary nesting, as in i18n-check.mjs.
+const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
+const isPlural = (v) => v && typeof v === "object" && !Array.isArray(v) && typeof v.other === "string"
+  && Object.entries(v).every(([f, s]) => PLURAL_FORMS.has(f) && typeof s === "string");
 
 function lookup(set, key) {
   const parts = key.split(".");
