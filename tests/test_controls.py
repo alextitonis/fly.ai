@@ -405,3 +405,29 @@ def test_erdos_renyi_combines_extra_mask_with_disabled_sensory_input(make_brain)
     assert report.sensory_rows_empty
     assert (control != expected).nnz == 0
     assert extra.sum() == 1  # the caller can reuse the mask
+
+
+
+def test_blank_rates_restores_brain_state_on_return(make_brain):
+    brain = make_brain(batch=2, refractory=0.040)
+    brain.reset(11)
+    brain.stimulate(np.array([0, 2]), [1.4, 0.7])
+    brain.step()
+    v_before = brain.v.copy()
+    fired_before = brain.fired.copy()
+    steps_before = brain.steps
+    ls_before = brain.last_spike.copy()
+    expected_next = brain.step()
+
+    brain.reset(11)
+    brain.stimulate(np.array([0, 2]), [1.4, 0.7])
+    brain.step()
+    rates = blank_rates(brain, steps=5, seeds=[0, 1], warm=2)
+    assert rates.shape == (brain.n, 4)
+    assert np.array_equal(brain.v, v_before)
+    assert np.array_equal(brain.fired, fired_before)
+    assert brain.steps == steps_before
+    assert np.array_equal(brain.last_spike, ls_before)
+    actual_next = brain.step()
+    for a, e in zip(actual_next, expected_next):
+        assert np.array_equal(a, e)
