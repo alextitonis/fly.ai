@@ -146,3 +146,35 @@ def test_mdn_vnc_targets_exclude_untyped_cells():
     src = "".join(nb["cells"][7]["source"])
     assert 'sorted(set(ct[vnc_mask]) - {""})' in src
     assert "if ct[j]:" in src
+
+
+def test_thermosensation_partner_tables_exclude_untyped_cells():
+    # partners_second.csv.gz carries blank cell_type rows (e.g. 106 cells ranked
+    # 158 for VP1m both): every untyped second-order partner summed into one
+    # "" bucket, although type_weights/overlap already drop that bucket.
+    for name, marker in (("t1", "t1 = t1["), ("t2", "t2 = t2[")):
+        nodes = _assigns("thermosensation.ipynb", marker, name)
+        table = pd.DataFrame({"cells": [55.0, 3.0], "summed_weight": [9.0, 1.0],
+                              "path_weight": [9.0, 1.0], "type_cells": [1358, 3]},
+                             index=["", "KCg-m"])
+        ns = {"pd": pd, name: table}
+        exec(compile(ast.Module(nodes[1:2], []), "thermosensation.ipynb", "exec"), ns)
+        assert list(ns[name].index) == ["KCg-m"]
+
+
+def test_thermosensation_ranking_excludes_untyped_cells():
+    # ranking.csv.gz carries 27 blank cell_type rows (1,358 cells pooled as one
+    # type, is_dn=True, 3 of them consistent=True), inflating the consistent
+    # type counts printed from RANK.
+    nodes = _cell_nodes("thermosensation.ipynb", "def ranking(nm, wiring_):",
+                        "function", "ranking")
+    assert len(nodes) == 1
+    types = np.array(["", "DNc02"])
+    ns = {"np": np, "pd": pd, "TYPES_ALL": types, "TYPE_N": np.array([1358, 2]),
+          "TYPE_OF_TS": types.copy(), "WIN_S": 1.0, "N_FLY": 2, "ct": types,
+          "DN": np.array([True, True]), "OK": {"default": np.array([True, True])},
+          "flies": lambda wiring_, nm: (np.array([[10.0, 10.0], [4.0, 4.0]])
+                                        if nm != "blank" else np.zeros((2, 2)))}
+    exec(compile(ast.Module(nodes, []), "thermosensation.ipynb", "exec"), ns)
+    r = ns["ranking"]("hot L @1.0", "default")
+    assert list(r.cell_type) == ["DNc02"]
