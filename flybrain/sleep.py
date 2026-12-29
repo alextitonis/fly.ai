@@ -163,10 +163,29 @@ class Memory:
         ctxs = [c for c in self.train if (only is None or c == only) and len(self.train[c][0])]
         if not ctxs or n <= 0:
             return None, None
-        Xs, ys, left, per = [], [], n, {}
-        for i, c in enumerate(sorted(ctxs, key=lambda c: len(self.train[c][0]))):
-            k = min(len(self.train[c][0]), left // (len(ctxs) - i))
-            per[c], left = k, left - k
+        # Water-fill an even share, capped by what each context has; the rows
+        # that do not divide evenly (including a sample smaller than the
+        # number of contexts) go to contexts drawn at random. Handing them
+        # out in insertion order instead left the oldest contexts -- the ones
+        # not seen for a while -- out of every small rehearsal sample, and
+        # gave the remainder row to the newest context every night.
+        per = {c: 0 for c in ctxs}
+        left, active = n, list(ctxs)
+        while left > 0 and active:
+            share, _ = divmod(left, len(active))
+            if share == 0:
+                for i in self.rng.permutation(len(active))[:left]:
+                    per[active[i]] += 1
+                break
+            still = []
+            for c in active:
+                give = min(share, len(self.train[c][0]) - per[c])
+                per[c] += give
+                left -= give
+                if per[c] < len(self.train[c][0]):
+                    still.append(c)
+            active = still
+        Xs, ys = [], []
         for c, k in per.items():
             mX, my, _ = self.train[c]
             idx = self.rng.choice(len(mX), k, replace=False)
