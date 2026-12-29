@@ -162,7 +162,12 @@ def bases_for(X: np.ndarray, ks) -> dict:
             P[:, steady] = 0
             sd = np.where(steady, 1.0, sd + 1e-6)
         else:
-            sd = sd + 1e-6
+            # Drop principal components whose projected training spread sits at or below the
+            # same 1e-6 float32 noise floor (e.g. decayed sub-epsilon traces or float32 traces
+            # promoted to float64), so one new spike never divides by ~1e-6 and blows up predictions.
+            keep = sd > 1e-6
+            P = P[:, keep]
+            sd = sd[keep] + 1e-6
         out[k] = (mu, P, sd)
     return out
 
