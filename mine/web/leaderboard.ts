@@ -16,11 +16,13 @@ function shiftMonth(m: string, by: number): string {
   return new Date(Date.UTC(y, mo - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-/** The month on screen: the one asked for in ?month=, else this one. */
+/** The month on screen: the one asked for in ?month=, else this one. Only a real month that has started counts:
+ *  ?month=2026-13 passed the old shape check, the server's monthId refused it, and load() rejected before
+ *  anything rendered; a future month showed an empty board with months of "days left". */
 function monthShown(): { m: string; current: string } {
   const current = new Date().toISOString().slice(0, 7);
   const asked = new URLSearchParams(location.search).get("month");
-  return { m: asked && /^\d{4}-\d{2}$/.test(asked) ? asked : current, current };
+  return { m: asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= current ? asked : current, current };
 }
 
 // 2026-09-29 ("takes a long time to load and often freezes"): the board draws as soon as the month's numbers
