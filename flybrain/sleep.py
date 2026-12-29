@@ -405,7 +405,10 @@ class Sleeper:
             d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
             out["recent"] = d
             if d["p_worse"] is None:
-                if self.metric(yv, candidate_pred) < self.metric(yv, current_pred):
+                mc, mo = self.metric(yv, candidate_pred), self.metric(yv, current_pred)
+                if not (np.isfinite(mc) and np.isfinite(mo)):
+                    mc, mo = neg_mse(yv, candidate_pred), neg_mse(yv, current_pred)
+                if mc < mo:
                     why.append("worse on tonight's held-out rows")
             elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
@@ -415,7 +418,11 @@ class Sleeper:
             oX, oy = self.memory.old(c)
             if oX is None:
                 continue
-            sc, so = self.metric(oy, self.learner.predict(cand, oX)), self.metric(oy, self.learner.predict(cur, oX))
+            cand_old = self.learner.predict(cand, oX)
+            cur_old = self.learner.predict(cur, oX)
+            sc, so = self.metric(oy, cand_old), self.metric(oy, cur_old)
+            if not (np.isfinite(sc) and np.isfinite(so)):
+                sc, so = neg_mse(oy, cand_old), neg_mse(oy, cur_old)
             out["old"][str(c)] = {"candidate": sc, "current": so}
             if sc < so - self.old_tol:
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
