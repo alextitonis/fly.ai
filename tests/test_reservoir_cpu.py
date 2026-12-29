@@ -374,3 +374,15 @@ def test_grouped_logistic_cv_removes_leave_one_out_prior_shift():
     assert r_reg.cv_score > 0.7
     r_grid = Readout.fit(X_noisy, y8, kind="logistic", groups=g8)
     assert r_grid.lam >= 1.0
+
+
+def test_group_folds_refuse_nan_and_2d_labels():
+    # A nan label is in every train fold and no test fold (nan != nan), so CV
+    # never sees that sample yet Readout.fit refits on it; a 2-D groups array
+    # has len == n but yields test indices past the last sample.
+    with pytest.raises(ValueError, match="nan labels"):
+        list(folds(4, groups=np.array([0.0, 0.0, np.nan, 1.0])))
+    with pytest.raises(ValueError, match="one label per sample"):
+        list(folds(3, groups=np.array([[0, 1], [0, 1], [1, 0]])))
+    assert [(tr.tolist(), te.tolist()) for tr, te in folds(4, groups=np.array([0, 0, 1, 1]))] == \
+        [([2, 3], [0, 1]), ([0, 1], [2, 3])]
