@@ -166,28 +166,19 @@ def scramble_csc(W, seed=20261205):
     """Sign-stratified target shuffle, then remove loops/duplicates and match row |w|."""
     original = W.tocsr(copy=True); original.sum_duplicates(); original.sort_indices()
     csc = original.tocsc(copy=True); n = csc.shape[0]; rng = np.random.default_rng(seed)
+    from flybrain.controls import _resolve_degree_preserving_conflicts
+    all_cols = np.repeat(np.arange(n, dtype=np.int32), np.diff(csc.indptr))
+    new_targets = csc.indices.astype(np.int32, copy=True)
     for sign in (1, -1):
         mask = (csc.data > 0) if sign > 0 else (csc.data < 0)
-        cols = np.repeat(np.arange(n, dtype=np.int32), np.diff(csc.indptr))[mask]
-        edges = np.flatnonzero(mask); targets = csc.indices[edges].copy()
-        shuffled = targets[rng.permutation(len(edges))]
-        selfloop = shuffled == cols
-        if selfloop.any():
-            ids = np.flatnonzero(selfloop)
-            donors = rng.integers(0, len(edges), size=len(ids))
-            for _ in range(30):
-                dsrc = cols[donors]; dtgt = shuffled[donors]
-                _, inverse, counts = np.unique(donors, return_inverse=True, return_counts=True)
-                duplicate = counts[inverse] > 1
-                bad = (dsrc == cols[ids]) | (dtgt == cols[ids]) | np.isin(donors, ids) | duplicate
-                if not bad.any():
-                    break
-                donors[bad] = rng.integers(0, len(edges), size=int(bad.sum()))
-            if not bad.any():
-                old_targets = shuffled[ids].copy()
-                shuffled[ids] = shuffled[donors].copy()
-                shuffled[donors] = old_targets
-        csc.indices[edges] = shuffled
+        edges = np.flatnonzero(mask)
+        if len(edges) < 2:
+            continue
+        cols_s = all_cols[edges].copy()
+        shuffled = new_targets[edges][rng.permutation(len(edges))].copy()
+        shuffled, _ = _resolve_degree_preserving_conflicts(shuffled, cols_s, n, rng)
+        new_targets[edges] = shuffled
+    csc.indices[:] = new_targets
     raw = csc.tocsr(); before = int(raw.nnz)
     raw.sum_duplicates(); raw.setdiag(0); raw.eliminate_zeros(); raw.sort_indices()
     original_norm = np.asarray(abs(original).sum(axis=1)).ravel()
