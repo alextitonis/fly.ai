@@ -18,6 +18,9 @@ export function readPreviousKeys(v: unknown, keyBytes: number): PreviousKey[] {
     return { publicKey, until };
   });
   if (new Set(out.map((x) => x.until)).size !== out.length) throw new Error("previousKeys: two keys have the same until date, so the key for a day is ambiguous");
+  // the same key twice, under two until dates, is ambiguous the other way: keyForDay picks the earlier until for a day
+  // before both, so that key's cut-off would fall while the file still puts it in effect until the later date
+  if (new Set(out.map((x) => x.publicKey)).size !== out.length) throw new Error("previousKeys: the same key is listed twice, so its cut-off is ambiguous");
   return out;
 }
 
