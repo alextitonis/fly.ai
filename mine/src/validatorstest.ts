@@ -63,7 +63,8 @@ const agentDay = (agent: number, day: string, lines: string[], secretKey: Uint8A
   check("previousKeys: none, or well-formed ones; equal until dates, wrong keys and dates that don't exist are refused",
     readPreviousKeys(undefined, 2).length === 0 && readPreviousKeys([{ publicKey: "0xAAbb", until: "2026-12-05" }], 2)[0].publicKey === "0xaabb"
     && bad([{ publicKey: "0xaabb", until: "2026-12-10" }, { publicKey: "0xccdd", until: "2026-12-10" }]) && bad([{ publicKey: "0xaa", until: "2026-12-10" }])
-    && bad([{ publicKey: "0xaabb", until: "2026-02-30" }]) && bad({}) && bad([null]));
+    && bad([{ publicKey: "0xaabb", until: "2026-02-30" }]) && bad({}) && bad([null])
+    && bad([{ publicKey: "0xAABB", until: "2026-12-10" }, { publicKey: "0xaabb", until: "2026-12-20" }]));
 }
 
 // ---- who moved tokens to whom (a disown is refused for a wallet that traded with the signed set that day) ----
