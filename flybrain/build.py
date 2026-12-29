@@ -108,6 +108,20 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
     return result
 
 
+def _pick_cells(cell_type, side, instance, types, want_side: str | None = None) -> np.ndarray:
+    """Select neuron indices matching `types` and optional hemisphere `want_side` ("L" or "R").
+
+    `side` (from `somaSide`, falling back to `rootSide`) is authoritative when present; `instance`
+    is consulted only when `side` is empty, matching an `_L`/`_R` side token rather than an
+    arbitrary `_L...`/`_R...` substring such as `_LAL` or `_RING`.
+    """
+    mask = cell_type.isin(types)
+    if want_side:
+        token = rf"_{re.escape(want_side)}(?:[^A-Z]|$)"
+        mask &= (side == want_side) | ((side == "") & instance.str.contains(token, regex=True))
+    return np.flatnonzero(mask.to_numpy()).astype(np.int32)
+
+
 def build(data: Path | str = DATA) -> None:
     """Download MaleCNS v1.0 into <data>/raw and write weights.npz, brain.npz and brain.json to `data`."""
     data = Path(data).expanduser()
@@ -161,10 +175,7 @@ def build(data: Path | str = DATA) -> None:
             positions[i] = loc
 
     def pick(types, want_side=None):
-        mask = cell_type.isin(types)
-        if want_side:
-            mask &= (side == want_side) | instance.str.contains(f"_{want_side}")
-        return np.flatnonzero(mask.to_numpy()).astype(np.int32)
+        return _pick_cells(cell_type, side, instance, types, want_side)
 
     groups = {}
     for name, types in MOTOR_TYPES.items():
