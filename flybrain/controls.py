@@ -139,16 +139,25 @@ def _match_row_input_strength(W_orig: sparse.csr_matrix, W_ctrl: sparse.csr_matr
     return _canonical_csr(sparse.diags(scale) @ W_ctrl)
 
 
-def _safe_corr(a: np.ndarray, b: np.ndarray) -> float:
+def _safe_corr(
+    a: np.ndarray,
+    b: np.ndarray,
+    scale_a: np.ndarray | None = None,
+    scale_b: np.ndarray | None = None,
+) -> float:
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     if a.size < 2:
         return float("nan")
     # Equal input sums (`flybrain.build` normalises them to 1) differ by float32 rounding, about 1e-7.
-    # That spread is not variation: correlating it returns noise instead of the constant case below.
-    sa, sb = (0.0 if x.std() <= 1e-6 * np.abs(x).max() else float(x.std()) for x in (a, b))
+    # On E/I-balanced rows, net signed sums cancel near 0 while L1 input strength is ~1, so measure
+    # float32 rounding relative to each matrix's L1 row-strength scale when provided.
+    ref_a = max(float(np.abs(a).max()), float(np.abs(scale_a).max()) if scale_a is not None else 0.0)
+    ref_b = max(float(np.abs(b).max()), float(np.abs(scale_b).max()) if scale_b is not None else 0.0)
+    sa = 0.0 if a.std() <= 1e-6 * ref_a else float(a.std())
+    sb = 0.0 if b.std() <= 1e-6 * ref_b else float(b.std())
     if sa == 0.0 and sb == 0.0:
-        return 1.0 if np.allclose(a, b) else 0.0
+        return 1.0 if np.allclose(a, b, rtol=1e-5, atol=max(1e-8, 1e-6 * max(ref_a, ref_b))) else 0.0
     if sa == 0.0 or sb == 0.0:
         return 0.0
     return float(np.corrcoef(a, b)[0, 1])
@@ -193,7 +202,7 @@ def _build_report(
         nnz_after=int(W_ctrl.nnz),
         self_loops=self_loops,
         mixed_sign_outputs=mixed_sign,
-        input_sum_corr=_safe_corr(in_sum_orig, in_sum_ctrl),
+        input_sum_corr=_safe_corr(in_sum_orig, in_sum_ctrl, in_abs_orig, in_abs_ctrl),
         input_abs_corr=_safe_corr(in_abs_orig, in_abs_ctrl),
         in_degree_preserved=bool(np.array_equal(in_deg_orig, in_deg_ctrl)),
         out_degree_preserved=bool(np.array_equal(out_deg_orig, out_deg_ctrl)),
