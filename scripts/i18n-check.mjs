@@ -72,8 +72,11 @@ for (const { code } of LANGUAGES) {
 
 // keys used by pages and code must exist in English
 const enKeys = new Set();
+const leafKeys = new Set();
 for (const [ns, flat] of Object.entries(en)) for (const k of Object.keys(flat)) {
-  const parts = `${ns}.${k.split("#")[0]}`.split(".");
+  const leaf = `${ns}.${k.split("#")[0]}`;
+  leafKeys.add(leaf);
+  const parts = leaf.split(".");
   for (let i = 2; i <= parts.length; i++) enKeys.add(parts.slice(0, i).join("."));
 }
 const SKIP = new Set(["node_modules", "dist", "dist-radio", "dist-roulette", "dist-flinder", ".vercel-out", ".git", "__pycache__"]);
@@ -117,7 +120,10 @@ for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
         if (path !== ns && !enKeys.has(path) && ![...enKeys].some((e) => e.startsWith(k))) errors.push(`${relative(REPO, file)}: key prefix "${k}" is not in en/${ns}.json`);
         continue;
       }
-      if (!enKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
+      // A whole key must name a string (or plural), not an intermediate object:
+      // enKeys also holds every prefix, so t("common.nav") passed here while the
+      // runtime lookup returns undefined and the page shows the key itself.
+      if (!leafKeys.has(k)) errors.push(`${relative(REPO, file)}: key "${k}" is not in en/${ns}.json`);
     }
   }
 }
