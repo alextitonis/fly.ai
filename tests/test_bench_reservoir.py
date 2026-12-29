@@ -113,3 +113,10 @@ def test_digit_readout_sample_excludes_every_orn_type():
     assert len(sample) == 2000
     assert not np.char.startswith(ct[sample], "ORN_").any()
     assert not np.isin(sample, visual).any()
+
+
+def test_paired_report_of_identical_accuracies_is_not_nan(capsys):
+    bench.report_paired("eye-position", "connectome", "rewired", [0.3] * 5, [0.3] * 5)
+    out = capsys.readouterr().out
+    assert "tied on 5/5" in out
+    assert "paired t=0.00, two-sided p=1.000" in out

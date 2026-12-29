@@ -393,14 +393,20 @@ def report_paired(task, left_name, right_name, left, right):
     a = np.asarray(left, float)
     b = np.asarray(right, float)
     d = a - b
-    res = ttest_rel(a, b)
+    if not np.any(d):
+        # ttest_rel on identical samples is 0/0: t = nan, p = nan, for the
+        # one outcome that is certainly not a difference.
+        statistic, pvalue = 0.0, 1.0
+    else:
+        res = ttest_rel(a, b)
+        statistic, pvalue = res.statistic, res.pvalue
     higher = int(np.sum(d > 0))
     lower = int(np.sum(d < 0))
     tied = int(np.sum(d == 0))
     diffs = " ".join(f"{x:+.3f}" for x in d)
     print(f"{task}: {left_name} - {right_name} per seed: {diffs}")
     print(f"  {left_name} higher on {higher}/{d.size} seeds, lower on {lower}/{d.size}, "
-          f"tied on {tied}/{d.size}; paired t={res.statistic:.2f}, two-sided p={res.pvalue:.3f}")
+          f"tied on {tied}/{d.size}; paired t={statistic:.2f}, two-sided p={pvalue:.3f}")
 
 
 def readout_sample(cell_type, visual, size=2000):
