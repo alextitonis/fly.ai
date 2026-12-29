@@ -60,3 +60,19 @@ def test_matching_list_passes(tmp_path):
     script = _fixture(tmp_path, {"swipe": {"rejected": ["{name} dijo no", "{name} se fue"]}})
     result = _run(script)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_prototype_named_extra_key_is_an_error_not_a_crash(tmp_path):
+    script = _fixture(tmp_path, {"swipe": {"rejected": ["{name} dijo no", "{name} se fue"]},
+                                 "constructor": "x"})
+    result = _run(script)
+    assert result.returncode == 1
+    assert "extra key constructor" in result.stdout
+
+
+def test_prototype_named_extra_file_is_an_error(tmp_path):
+    script = _fixture(tmp_path, {"swipe": {"rejected": ["{name} dijo no", "{name} se fue"]}})
+    (tmp_path / "docs" / "assets" / "i18n" / "es" / "constructor.json").write_text("{}")
+    result = _run(script)
+    assert result.returncode == 1
+    assert "es/constructor.json: no English file" in result.stdout
