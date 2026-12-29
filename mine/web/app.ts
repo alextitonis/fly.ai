@@ -378,14 +378,18 @@ const addrWord = (a: string) => a.replace(/^0x/, "").toLowerCase().padStart(64, 
 async function rhCall(to: string, data: string): Promise<string> {
   const r = await fetch(RH_RPC, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }) }).then((x) => x.json());
-  if (typeof r?.result !== "string") throw new Error("RPC error");
+  if (typeof r?.result !== "string")
+    throw Object.assign(new Error("RPC error"), { revert: r?.error?.code === 3 || /revert/i.test(r?.error?.message ?? "") });
   return r.result;
 }
 let vContract: string | null = null;
 /** From the anchor contract's third version a new validator's key counts only once its wallet is approved. False only when
- *  the contract says so: before that version the call reverts (null), and nobody is told to wait for an approval. */
+ *  the contract says so: before that version the call reverts (null), and nobody is told to wait for an approval. A read
+ *  that merely fails is not a revert -- it throws, like the walletOf/isValidator reads beside it, instead of reading as
+ *  "approved" (the server's approvedCount draws the same line). */
 async function approvedWallet(wallet: string): Promise<boolean | null> {
-  try { return BigInt(await rhCall(vContract!, SEL.approved + addrWord(wallet))) === 1n; } catch { return null; }
+  try { return BigInt(await rhCall(vContract!, SEL.approved + addrWord(wallet))) === 1n; }
+  catch (err) { if ((err as { revert?: boolean })?.revert) return null; throw err; }
 }
 // ?key=0x... (from Fly Pet's settings, 2026-12-08): register THAT key, the pet's miner's signing key, from this browser's
 // wallet. The pet can't send a wallet transaction itself; its key never leaves the pet, only its address comes here.
@@ -432,8 +436,10 @@ async function refreshValidator(): Promise<void> {
     ? t(waiting ? "compute.index.keyWaiting" : "compute.index.keyRegistered", { key: shortAddress(key.address), wallet: shortAddress(owner) })
     : t("compute.index.keyNotRegistered", { key: shortAddress(key.address) });
   $("v-register").hidden = !!owner && !!me && owner.toLowerCase() === me.toLowerCase();
-  // said before the wallet pays for registering too, signed in or not (the zero address is never approved)
-  const needs = !owner && (await approvedWallet(me ?? "0x0")) === false;
+  // said before the wallet pays for registering too, signed in or not (the zero address is never approved): also when
+  // this browser's key is registered to another wallet, since registering it to mine is still a paid transaction
+  const mine = !!owner && !!me && owner.toLowerCase() === me.toLowerCase();
+  const needs = !waiting && !mine && (!owner || !!me) && (await approvedWallet(me ?? "0x0")) === false;
   $("v-approval").textContent = waiting ? t("compute.index.keyWaitingNote")
     : needs ? t("compute.index.approvalNeeded", { xp: num(vRewards?.register_xp ?? 0) }) : "";
   $("v-approval").hidden = !waiting && !needs;
@@ -482,9 +488,11 @@ $("v-register").addEventListener("click", async () => {
     if (!(await gasToRegister(wallet))) return;   // the note says why
     const hash = await transact(vContract, SEL.register + addrWord(key.address), (text) => { $("v-note").textContent = text; });
     await mined(hash);
-    // "this browser now signs" is only true for an approved wallet; for the others v-approval says what happens next
-    $("v-note").textContent = (await approvedWallet(wallet)) === false ? "" : t("compute.index.keyRegisteredDone");
-    await refreshValidator();
+    // "this browser now signs" is only true for an approved wallet; for the others (and when the approval read
+    // fails, so it isn't known) v-approval says what happens next -- the registration itself already landed
+    const approved = await approvedWallet(wallet).catch(() => undefined);
+    $("v-note").textContent = approved === false || approved === undefined ? "" : t("compute.index.keyRegisteredDone");
+    await refreshValidator().catch(() => {});
   } catch (err) {
     $("v-note").textContent = errorText(err);
   } finally {
