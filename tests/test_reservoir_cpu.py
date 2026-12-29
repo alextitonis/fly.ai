@@ -214,6 +214,32 @@ def test_steady_float32_neurons_add_no_principal_component():
     assert np.abs(project(basis, new)).max() < 10
 
 
+def test_steady_float32_neurons_add_no_standardised_column():
+    # The no-PCA basis (components=None) standardises every column. A steady neuron's column
+    # varies only at float32 rounding level, so dividing by sd + 1e-6 projected one new spike
+    # in it to 1e6 -- the same blow-up the null-PC drop above prevents for k >= 1, through the
+    # other basis. Steady columns are zeroed instead; varying columns still standardise.
+    from flybrain.reservoir import bases_for, project
+    X = np.full((200, 51), 0.1, np.float32)
+    X[:, 0] = np.tile([0.0, 0.1], 100)
+    basis = bases_for(X, [None])[None]
+    new = X[:1].copy()
+    new[0, 1] += 1.0
+    projected = project(basis, new)
+    assert projected[0, 1] == 0.0
+    assert np.abs(projected).max() < 10
+    assert project(basis, X)[:, 0].std() == pytest.approx(1.0, rel=1e-3)
+
+    # Near-steady is enough: ulp-level variation that happens to track the label fitted a
+    # weight of ~0.42 on the rounding noise, and one real spike then predicted ~380,000
+    # instead of a value near the 0/1 labels.
+    rng = np.random.default_rng(0)
+    y = np.tile([0.0, 1.0], 100)
+    X_near = np.column_stack([rng.normal(size=len(y)), 0.1 + 1e-7 * (2 * y - 1)]).astype(np.float32)
+    r = Readout.fit(X_near, y, kind="ridge", components=(None,), lambdas=(0.1,))
+    assert abs(r.predict(np.array([0.0, 1.1], np.float32))) < 10
+
+
 def test_readout_save_load_round_trip_without_suffix(tmp_path):
     # save() goes through np.savez, which appends .npz to a bare path, so a
     # readout saved to "readout" lives at "readout.npz" — load() with the
