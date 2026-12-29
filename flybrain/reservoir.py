@@ -208,8 +208,14 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     leave-one-group-out. Without it, plain k-fold."""
     if groups is not None:
         groups = np.asarray(groups)
+        if groups.ndim != 1:
+            raise ValueError(f"groups must be one label per sample, got shape {groups.shape}")
         if len(groups) != n:
             raise ValueError(f"groups has {len(groups)} labels for {n} samples")
+        if groups.dtype.kind in "fc" and np.isnan(groups).any():
+            # nan != nan, so that sample is in every train fold and no test
+            # fold: CV never sees it, yet the refit trains on it
+            raise ValueError("groups has nan labels: a sample with no group is never held out")
         for g in np.unique(groups):
             test = np.flatnonzero(groups == g)
             train = np.flatnonzero(groups != g)
