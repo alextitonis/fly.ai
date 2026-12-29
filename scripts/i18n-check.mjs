@@ -42,8 +42,10 @@ const tags = (s) => [...s.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)].map((m) => m[0].
 // the non-text attributes too (title/alt are words and may be translated)
 const ATTRS = new Set(["href", "src", "target", "rel", "class", "id", "download", "type", "name"]);
 const attrs = (s) => [...s.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)].flatMap((m) =>
-  [...m[2].matchAll(/([a-zA-Z-]+)\s*=\s*"([^"]*)"|([a-zA-Z-]+)\s*=\s*'([^']*)'/g)]
-    .map((a) => [(a[1] ?? a[3]).toLowerCase(), a[2] ?? a[4]])
+  // quoted or unquoted values: href=/compute is the same link as href="/compute",
+  // and reading only the quoted form flagged it as a changed attribute
+  [...m[2].matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))/g)]
+    .map((a) => [a[1].toLowerCase(), a[2] ?? a[3] ?? a[4]])
     .filter(([name]) => ATTRS.has(name))
     .map(([name, v]) => `${m[1].toLowerCase()}[${name}="${v}"]`)).sort().join(",");
 

@@ -76,3 +76,20 @@ def test_same_link_attributes_pass(tmp_path):
                       en={"go": '<a href="/compute" target="_blank">Go</a>'})
     result = _run(script)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_unquoted_link_attribute_passes(tmp_path):
+    # href=/compute is valid HTML for the same link as href="/compute"; attrs()
+    # only read quoted values, so it reported the attribute as changed
+    script = _fixture(tmp_path, {"go": "<a href=/compute>Ir</a>"},
+                      en={"go": '<a href="/compute">Go</a>'})
+    result = _run(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_changed_unquoted_link_attribute_is_an_error(tmp_path):
+    script = _fixture(tmp_path, {"go": "<a href=/elsewhere>Ir</a>"},
+                      en={"go": '<a href="/compute">Go</a>'})
+    result = _run(script)
+    assert result.returncode == 1
+    assert "go HTML attributes differ" in result.stdout
