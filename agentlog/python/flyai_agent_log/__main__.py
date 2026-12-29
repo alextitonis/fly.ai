@@ -87,13 +87,14 @@ def main(argv: list[str] | None = None) -> int:
             if os.path.exists(a.key) and not a.force:
                 p.error(f"{a.key} exists (use --force to replace it: the old key stops working)")
             k = generate_key()
-            fd = os.open(a.key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            entry = agent_file_entry(k["publicKey"], wallets())   # validate --wallets before the seed is written:
+            fd = os.open(a.key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # a bad address must not leave a key file behind
             if hasattr(os, "fchmod"):   # the mode above only applies to a new file; --force reuses the old one (from #401)
                 os.fchmod(fd, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(json.dumps({"seed": k["seed"]}) + "\n")
             print(f"key saved to {a.key} (keep it secret). Add this to your agent's registration file:", file=sys.stderr)
-            _out(agent_file_entry(k["publicKey"], wallets()))
+            _out(entry)
         elif a.command == "entry":
             _out(agent_file_entry(load_key()["publicKey"], wallets()))
         elif a.command == "register":

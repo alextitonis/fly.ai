@@ -50,11 +50,13 @@ const commands = {
   keygen() {
     if (existsSync(keyFile()) && !opt.force) die(`${keyFile()} exists (use --force to replace it: the old key stops working)`);
     const k = generateKey();
+    const entry = agentFileEntry(k.publicKey, walletsOpt());   // validate --wallets before the seed is written:
+    // a bad address must not leave a key file behind (the retry then hits "exists" and needs --force)
     // the mode only applies to a new file: --force reuses the old one, so tighten it before the seed goes in (from #401)
     const fd = openSync(keyFile(), "w", 0o600);
     try { fchmodSync(fd, 0o600); writeSync(fd, JSON.stringify({ seed: k.seed }) + "\n"); } finally { closeSync(fd); }
     console.error(`key saved to ${keyFile()} (keep it secret). Add this to your agent's registration file:`);
-    out(agentFileEntry(k.publicKey, walletsOpt()));
+    out(entry);
   },
   entry() { out(agentFileEntry(loadKey().publicKey, walletsOpt())); },
   async register() { out(await client().register(agentId())); },
