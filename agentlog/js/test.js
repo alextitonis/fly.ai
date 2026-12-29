@@ -66,5 +66,22 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   check("a validated pq-leaf-v2 day checks out", (await checkLog(withV, { onChain: false })).checks.find((c) => c.id === "proof:validated")?.ok === true);
   check("a changed signature fails the v2 proof too", (await fails(tamper(withV, "signature"))) === "signature,proof:validated");
 }
+{
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const dir = mkdtempSync(join(tmpdir(), "agentlog-cli-"));
+  const cli = fileURLToPath(new URL("./cli.js", import.meta.url));
+  const run = (...a) => spawnSync(process.execPath, [cli, ...a], { encoding: "utf8" });
+  const wallet = "0x" + "11".repeat(20);
+  const eq = run("keygen", "--key", join(dir, "k1.json"), `--wallets=${wallet}`);
+  check("cli keygen --wallets=.. keeps the wallets", eq.status === 0 && eq.stdout.includes(wallet));
+  const typo = run("keygen", "--key", join(dir, "k2.json"), "--wallet", wallet);
+  check("cli unknown option writes no key", typo.status === 2 && !existsSync(join(dir, "k2.json")));
+  const noval = run("keygen", "--key", join(dir, "k3.json"), "--wallets", "--force");
+  check("cli value-less --wallets writes no key", noval.status === 2 && !existsSync(join(dir, "k3.json")));
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
