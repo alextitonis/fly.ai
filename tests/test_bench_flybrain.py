@@ -4,6 +4,8 @@ from __future__ import annotations
 import importlib.util
 import sys
 import types
+
+import pytest
 from pathlib import Path
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_flybrain.py"
@@ -40,3 +42,19 @@ def test_deterministic_row_is_labelled_deterministic(monkeypatch, capsys):
     row = [line for line in capsys.readouterr().out.splitlines()
            if line.startswith("| TestCPU")][0]
     assert "| cpu deterministic |" in row
+
+
+@pytest.mark.parametrize("argv", [
+    ["--steps", "0"], ["--steps", "-1"], ["--warmup", "-1"],
+    ["--batches", "0"], ["--batches", "1,-8"], ["--batches", ""],
+    ["--batches", "1,,8"],
+])
+def test_bad_timing_arguments_are_refused_before_benching(monkeypatch, argv):
+    # A bad --steps/--warmup/--batches used to be found only after the brain
+    # was loaded: ZeroDivisionError, a nan table row, a silently skipped
+    # warmup, or a crash dividing by batch 0.
+    monkeypatch.setattr(bench, "bench",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("benched")))
+    monkeypatch.setattr(sys, "argv", ["bench_flybrain.py", *argv])
+    with pytest.raises(SystemExit):
+        bench.main()

@@ -172,7 +172,20 @@ def main() -> None:
     ap.add_argument("--deterministic", action="store_true",
                     help="bench the opt-in thread-independent path instead of the default scatter")
     args = ap.parse_args()
-    batches = [int(b) for b in args.batches.split(",")]
+    # Refuse nonsense before loading (or downloading) the brain: --steps 0
+    # divides by zero in time_steps, --steps -1 prints a nan row, a negative
+    # --warmup silently means no warmup, and --batches 0 crashes dividing by
+    # the batch size after the batch has been timed.
+    if args.steps < 1:
+        ap.error(f"--steps must be at least 1, not {args.steps}")
+    if args.warmup < 0:
+        ap.error(f"--warmup must be at least 0, not {args.warmup}")
+    try:
+        batches = [int(b) for b in args.batches.split(",")]
+    except ValueError:
+        ap.error(f"--batches must be comma-separated batch sizes, not {args.batches!r}")
+    if not batches or any(b < 1 for b in batches):
+        ap.error(f"--batches sizes must be at least 1, not {args.batches!r}")
 
     import numba
     from flybrain import cuda_available
