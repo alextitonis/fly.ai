@@ -28,14 +28,14 @@ export interface Pong {
 export const youX = PADDLE.inset;
 export const flyX = FIELD.w - PADDLE.inset;
 
-export function newGame(rand: () => number = Math.random): Pong {
-  const g: Pong = {
+export function newGame(_rand?: () => number): Pong {
+  // the ball waits at centre court; step() serves it when the wait runs out, so the
+  // serve the player sees during the wait is the one that is actually played
+  return {
     ball: { x: FIELD.w / 2, y: FIELD.h / 2, vx: 0, vy: 0 },
     you: FIELD.h / 2, fly: FIELD.h / 2,
     score: { you: 0, fly: 0 }, wait: 1, serveTo: 1, rally: 0, hits: { you: 0, fly: 0 }, event: "", over: "",
   };
-  serve(g, rand);
-  return g;
 }
 
 export function serve(g: Pong, rand: () => number = Math.random): void {
@@ -61,8 +61,11 @@ export function step(g: Pong, dt: number, rand: () => number = Math.random): voi
   if (g.over) return;
   if (g.wait > 0) {
     g.wait -= dt;
-    if (g.wait <= 0) serve(g, rand);
-    else return;
+    if (g.wait > 0) return;
+    serve(g, rand);
+    dt = -g.wait;   // only the part of this step after the wait moves the new ball
+    g.wait = 0;
+    if (dt <= 0) return;
   }
   const b = g.ball;
   b.x += b.vx * dt;
