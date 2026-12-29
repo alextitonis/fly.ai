@@ -512,3 +512,26 @@ def test_rows_trained_on_are_not_stored_as_the_forgetting_slice():
     held_X, _ = s.memory.old("summer")
     assert len(held_X) == 12
     assert s.memory.rows("summer") == 50 + 38
+
+
+def test_experts_prune_on_their_own_night_count_under_cyclic_contexts():
+    # Scheduling prunes by the global self.nights % prune_every == 0 meant any
+    # expert whose context landed off multiples of prune_every (such as the odd
+    # nights of an alternating two-context schedule at prune_every=2, or 6 of 7
+    # day-of-week contexts at the default prune_every=7) never pruned and grew a
+    # new head every time it slept.
+    day = _world(seed=4)
+    s = Sleeper(RidgeHeads(1e-2), experts=True, prune_every=2)
+    modes = {"summer": [], "winter": []}
+    for night in range(6):
+        season = "summer" if night % 2 == 0 else "winter"
+        s.wake(*day(season, 300), season)
+        rep = s.sleep()["chains"][season]
+        modes[season].append((rep["mode"], rep["size"]))
+
+    # Both contexts sleep 3 nights each; each must prune on its own 2nd night
+    # rather than summer growing to 3 heads without ever pruning.
+    assert [m for m, _ in modes["summer"]] == ["first", "prune", "consolidate"]
+    assert [m for m, _ in modes["winter"]] == ["consolidate", "prune", "consolidate"]
+    assert RidgeHeads.size(s.chains[("expert", "summer")]) == 2
+    assert RidgeHeads.size(s.chains[("expert", "winter")]) == 2
