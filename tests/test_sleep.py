@@ -490,3 +490,25 @@ def test_long_term_forgetting_slice_is_not_trained_on():
     # and stationary nights from the same distribution must never fail the forgetting gate.
     assert reports[1]["old"]["summer"]["current"] < -0.15
     assert not any("forgets summer" in reason for rep in reports[1:] for reason in rep["why"])
+
+
+def test_rows_trained_on_are_not_stored_as_the_forgetting_slice():
+    # When every training row is drawn held (a one-row night at the default
+    # hold_out, or hold_out=1 here so the draw is deterministic), the candidate
+    # still trains on those rows. Storing them in memory.held afterwards made
+    # the forgetting slice in-sample and left no train rows to rehearse from.
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(50, 3))
+    y = X[:, 0]
+    s = Sleeper(RidgeHeads(), hold_out=1.0)
+    s.wake(X, y, "summer")
+    s.sleep()
+    assert s.memory.rows("summer") == 50          # trained on: train store, not held
+    assert s.memory.old("summer") == (None, None)
+    # Night 2 holds out the newest quarter for tonight's gate; those val rows
+    # are not trained on, so they alone may join the forgetting slice.
+    s.wake(X, y, "summer")
+    s.sleep()
+    held_X, _ = s.memory.old("summer")
+    assert len(held_X) == 12
+    assert s.memory.rows("summer") == 50 + 38

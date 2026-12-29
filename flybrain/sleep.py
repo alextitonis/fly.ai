@@ -290,21 +290,23 @@ class Sleeper:
         # inflating the current model's score past the noise floor and making
         # later consolidations and prunes fail the forgetting gate on stationary data.
         held = self.memory.rng.random(len(X)) < self.memory.hold_out
-        report["chains"]["all"] = self._sleep_chain("all", X, y, None, ctx=ctx, held=held)
+        report["chains"]["all"] = self._sleep_chain("all", X, y, None, ctx=ctx, held=held,
+                                                    held_pos=np.arange(len(X)))
         if self.experts:
             for c in dict.fromkeys(ctx.tolist()):
                 m = ctx == c
                 # Keep report["chains"]["all"] for the shared chain when a batch
                 # uses wake()'s default context="all".
                 rep_key = ("expert", c) if c == "all" else c
-                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared, ctx=ctx[m], held=held[m])
+                report["chains"][rep_key] = self._sleep_chain(("expert", c), X[m], y[m], c, shared, ctx=ctx[m],
+                                                              held=held, held_pos=np.flatnonzero(m))
         self.memory.add(X, y, ctx, held=held)
         self._buf = []
         self.model = self.chains.get("all")
         self.history.append(report)
         return report
 
-    def _sleep_chain(self, key, X, y, only, shared=None, ctx=None, held=None) -> dict:
+    def _sleep_chain(self, key, X, y, only, shared=None, ctx=None, held=None, held_pos=None) -> dict:
         rng = np.random.default_rng(self.seed + self.nights)
         cur = self.chains.get(key)
         if cur is None and key != "all":
@@ -337,8 +339,18 @@ class Sleeper:
                     val[groups[0][0]] = False   # all singletons: keep one train row, gate the rest
         n_val = int(val.sum())
         train = ~val
-        if held is not None and (train & ~held).any():
-            train = train & ~held
+        if held is not None:
+            held_here = held[held_pos]
+            if (train & ~held_here).any():
+                train = train & ~held_here
+            elif train.any():
+                # Every training row was drawn into the forgetting slice (a
+                # one-row night at the default hold_out, or hold_out=1): the
+                # candidate still has to train on them, so they cannot also be
+                # the slice that is only ever used to check forgetting. Unmark
+                # them in the shared draw, so memory.add stores them as train
+                # rows; tonight's val rows stay held, as they were not trained on.
+                held[held_pos[train]] = False
         Xt, yt, Xv, yv = X[train], y[train], X[val], y[val]
         # Pruning shrinks a chain that exists. A context first seen tonight has
         # no chain yet: `cur` is only the shared model it starts from, so a

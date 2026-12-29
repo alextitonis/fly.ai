@@ -40,3 +40,47 @@ def test_deterministic_row_is_labelled_deterministic(monkeypatch, capsys):
     row = [line for line in capsys.readouterr().out.splitlines()
            if line.startswith("| TestCPU")][0]
     assert "| cpu deterministic |" in row
+
+def test_cuda_row_is_not_labelled_deterministic(monkeypatch):
+    # deterministic=True changes only the CPU path (PACKAGE.md: CUDA already sums
+    # row by row), so bench("cuda", deterministic=True) must not build a
+    # "cuda deterministic" label for the paste-into-PACKAGE.md row.
+    import numpy as np
+
+    class Pool:
+        def total_bytes(self):
+            return 2**20
+
+        def free_all_blocks(self):
+            pass
+
+    class XP:
+        class cuda:
+            @staticmethod
+            def Device():
+                return types.SimpleNamespace(synchronize=lambda: None)
+
+        @staticmethod
+        def get_default_memory_pool():
+            return Pool()
+
+    class FakeBrain:
+        def __init__(self, device="cpu", seed=0, batch=1, deterministic=False):
+            self.device, self.batch, self.n, self.xp = device, batch, 100, XP
+
+        def step(self, inject=()):
+            return np.array([], dtype=int)
+
+        def reset(self, seed):
+            pass
+
+    flybrain = types.ModuleType("flybrain")
+    flybrain.FlyBrain = FakeBrain
+    monkeypatch.setitem(sys.modules, "flybrain", flybrain)
+    cupy = types.ModuleType("cupy")
+    cupy.get_default_memory_pool = lambda: Pool()
+    monkeypatch.setitem(sys.modules, "cupy", cupy)
+
+    assert bench.bench("cpu", 2, 1, [1], deterministic=True)["label"] == "cpu deterministic"
+    assert bench.bench("cuda", 2, 1, [1], deterministic=True)["label"] == "cuda"
+    assert bench.bench("cuda", 2, 1, [1])["label"] == "cuda"

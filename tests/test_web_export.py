@@ -155,18 +155,33 @@ def test_export_web_roundtrip_error_within_step(tmp_path):
     assert nnz == 3
     assert ln_min < 0.0
 
-    _, off = _read_varints(raw, 20, n)
-    _, off = _read_varints(raw, off, nnz)
+    degree, off = _read_varints(raw, 20, n)
+    gaps, off = _read_varints(raw, off, nnz)
     q = np.frombuffer(raw[off : off + nnz], dtype=np.uint8)
     assert q.size == nnz
 
+    # The stream is CSC: degree targets per presynaptic neuron, each target
+    # stored as a gap from the previous target in its column (first absolute).
+    # Decoding only the magnitudes would let a flipped sign bit or a wrong
+    # target pass, so check the pairs and the signed weights, not just |w|.
+    csc = W.tocsc()
+    assert degree == np.diff(csc.indptr).tolist()
+    targets = []
+    pos = 0
+    for count in degree:
+        column = np.cumsum(gaps[pos : pos + count]).tolist()
+        targets.extend(column)
+        pos += count
+    assert targets == csc.indices.tolist()
+
     # Viewer formula: |w| ~ exp(ln_min * (1 - (q & 0x7F) / 127)), bit 7 = sign bit
     decoded_mag = np.exp(ln_min * (1.0 - (q & 0x7F) / 127.0))
-    csc = W.tocsc()
-    expected_mag = np.abs(csc.data.astype(np.float64))
-    assert np.all(expected_mag < 1.0)
+    assert (q >> 7).tolist() == (csc.data < 0).astype(np.uint8).tolist()
+    decoded = np.where(q & 0x80, -decoded_mag, decoded_mag)
+    expected = csc.data.astype(np.float64)
+    assert np.all(np.abs(expected) < 1.0)
 
-    rel_err = np.abs(decoded_mag - expected_mag) / expected_mag
+    rel_err = np.abs(decoded - expected) / np.abs(expected)
     assert np.all(rel_err <= 0.06)
     assert info["neurons"] == 3
 
@@ -229,3 +244,36 @@ def test_export_web_expands_a_tilde_in_the_output_folder(tmp_path, monkeypatch):
     export_web("~/web_tilde", data=src_dir)
     assert (tmp_path / "web_tilde" / "meta.bin").is_file()
     assert not (tmp_path / "~").exists()
+
+
+def test_export_web_split_parts_join_in_listed_order(tmp_path, monkeypatch):
+    # Every fixture above fits in one weights.0.bin, so the split into
+    # 40 MB parts -- the path the real 25M-connection export takes -- was
+    # never exercised: a reversed or misnamed parts list in brain.json
+    # would leave the browser joining the gzip stream in the wrong order.
+    import gzip
+    import struct
+
+    import flybrain.web as web_mod
+
+    rng = np.random.default_rng(0)
+    W = sparse.csr_matrix((rng.random((30, 30)) < 0.3) * rng.uniform(0.01, 0.5, (30, 30)))
+    src_dir = tmp_path / "brain_split"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, W.astype(np.float32))
+    out_dir = tmp_path / "web_split"
+    monkeypatch.setattr(web_mod, "PART_BYTES", 64)
+    info = export_web(out_dir, data=src_dir)
+    assert len(info["parts"]) > 2
+    assert info["parts"] == [f"weights.{i}.bin" for i in range(len(info["parts"]))]
+    assert json.loads((out_dir / "brain.json").read_text(encoding="utf-8"))["parts"] == info["parts"]
+    blob = b"".join((out_dir / part).read_bytes() for part in info["parts"])
+    assert all((out_dir / part).stat().st_size <= 64 for part in info["parts"])
+    raw = gzip.decompress(blob)
+    magic, ver, n, nnz, ln_min = struct.unpack("<4sIIIf", raw[:20])
+    assert (magic, ver, n, nnz) == (b"FLYW", 1, 30, W.nnz)
+    # Re-exporting unsplit into the same folder removes the stale higher parts.
+    monkeypatch.setattr(web_mod, "PART_BYTES", 40_000_000)
+    info = export_web(out_dir, data=src_dir)
+    assert info["parts"] == ["weights.0.bin"]
+    assert not (out_dir / "weights.1.bin").exists()

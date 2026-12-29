@@ -132,3 +132,22 @@ def test_tilde_data_folder_means_home_not_a_literal_tilde_folder(tmp_path, monke
         (target / name).write_bytes(b"x")
     assert data_mod.has_data("~/fly-data")
     assert data_mod.ensure_data("~/fly-data") == target
+
+
+def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypatch):
+    # The sha256 pin is the only thing between a corrupt/mirrored download
+    # and the brain FlyBrain loads: mismatched bytes must raise, install
+    # nothing, leave no .part behind, and (under force) keep the file that
+    # was already there.
+    good, source, target = _setup(tmp_path, monkeypatch, b"a local build")
+    (source / "brain.npz").write_bytes(b"corrupt download bytes")
+    (target / "brain.npz").unlink()
+    with pytest.raises(RuntimeError, match="wrong checksum"):
+        data_mod.download(target, url=source.as_uri())
+    assert sorted(p.name for p in target.iterdir()) == []
+
+    (target / "brain.npz").write_bytes(b"a local build")
+    with pytest.raises(RuntimeError, match="wrong checksum"):
+        data_mod.download(target, url=source.as_uri(), force=True)
+    assert (target / "brain.npz").read_bytes() == b"a local build"
+    assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
