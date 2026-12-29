@@ -27,6 +27,9 @@ function flatten(obj, prefix = "", out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") out[key] = v;
+    // word lists are arrays read by index (flinder's profile.jobs.3, swipe.rejected.0),
+    // so each entry is a string like any other: missing, extra and {placeholder} checks apply
+    else if (Array.isArray(v)) v.forEach((item, i) => flatten({ [i]: item }, key, out));
     else if (isPlural(v)) for (const [f, s] of Object.entries(v)) out[`${key}#${f}`] = s;
     else if (v && typeof v === "object") flatten(v, key, out);
   }
