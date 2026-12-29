@@ -151,7 +151,18 @@ def bases_for(X: np.ndarray, ks) -> dict:
                 # along it. Keep only the components that exist.
                 rank = int((s > s[0] * max(X.shape) * np.finfo(s.dtype).eps).sum()) if s.size and s[0] > 0 else 0
             P = vt[:min(k, rank)].T.astype(np.float32)
-        sd = ((X - mu) @ P).std(0) + 1e-6
+        sd = ((X - mu) @ P).std(0)
+        if k is None:
+            # A steady neuron is the no-PCA form of a null component: its column varies only at
+            # float32 rounding level (sd <= 1e-6, the epsilon below), so standardising it would
+            # project one new spike to ~1e6 and a weight fitted on the rounding noise would blow
+            # the prediction up, exactly as a kept null PC did. Zero those columns instead, so a
+            # steady neuron contributes nothing until it actually varied in training.
+            steady = sd <= 1e-6
+            P[:, steady] = 0
+            sd = np.where(steady, 1.0, sd + 1e-6)
+        else:
+            sd = sd + 1e-6
         out[k] = (mu, P, sd)
     return out
 
