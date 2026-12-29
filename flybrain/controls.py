@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
+import copy
 import warnings
 
 import numpy as np
@@ -547,18 +548,33 @@ def blank_rates(
 
     batch = brain.batch
     window = steps * brain.dt
+    ls = brain.last_spike
+    saved = (
+        brain.v.copy(),
+        brain.fired.copy(),
+        brain.steps,
+        copy.deepcopy(brain.rng),
+        None if ls is None else ls.copy(),
+    )
     runs = []
-    for seed in seed_list:
-        brain.reset(seed)
-        for _ in range(warm):
-            brain.step()
-        counts = np.zeros((brain.n, batch), dtype=np.int32)
-        for _ in range(steps):
-            fired = brain.step()
-            if batch == 1:
-                counts[fired, 0] += 1
-            else:
-                for k, f in enumerate(fired):
-                    counts[f, k] += 1
-        runs.append(counts / window)
+    try:
+        for seed in seed_list:
+            brain.reset(seed)
+            for _ in range(warm):
+                brain.step()
+            counts = np.zeros((brain.n, batch), dtype=np.int32)
+            for _ in range(steps):
+                fired = brain.step()
+                if batch == 1:
+                    counts[fired, 0] += 1
+                else:
+                    for k, f in enumerate(fired):
+                        counts[f, k] += 1
+            runs.append(counts / window)
+    finally:
+        brain.v, brain.fired, brain.steps, rng_copy, ls_copy = saved
+        brain.v = brain.v.copy()
+        brain.fired = brain.fired.copy()
+        brain.rng = copy.deepcopy(rng_copy)
+        brain.last_spike = None if ls_copy is None else ls_copy.copy()
     return np.concatenate(runs, axis=1)
