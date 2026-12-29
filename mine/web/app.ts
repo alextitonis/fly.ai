@@ -373,7 +373,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { re
 
 // ---- Fly Validators (src/validators.ts): the fleet's numbers and this browser's signing key -------------------------
 const RH_RPC = "https://rpc.mainnet.chain.robinhood.com";
-const SEL = { register: "0x4420e486", isValidator: "0xfacd743b", walletOf: "0x1982640c" };   // FlyLogRootsV2
+const SEL = { register: "0x4420e486", isValidator: "0xfacd743b", walletOf: "0x1982640c", approved: "0xd8b964e6" };   // FlyLogRootsV2
 const addrWord = (a: string) => a.replace(/^0x/, "").toLowerCase().padStart(64, "0");
 async function rhCall(to: string, data: string): Promise<string> {
   const r = await fetch(RH_RPC, { method: "POST", headers: { "content-type": "application/json" },
@@ -382,6 +382,11 @@ async function rhCall(to: string, data: string): Promise<string> {
   return r.result;
 }
 let vContract: string | null = null;
+/** From the anchor contract's third version a new validator's key counts only once its wallet is approved. False only when
+ *  the contract says so: before that version the call reverts (null), and nobody is told to wait for an approval. */
+async function approvedWallet(wallet: string): Promise<boolean | null> {
+  try { return BigInt(await rhCall(vContract!, SEL.approved + addrWord(wallet))) === 1n; } catch { return null; }
+}
 // ?key=0x... (from Fly Pet's settings, 2026-12-08): register THAT key, the pet's miner's signing key, from this browser's
 // wallet. The pet can't send a wallet transaction itself; its key never leaves the pet, only its address comes here.
 const linkedKey = (() => {
@@ -415,15 +420,23 @@ async function refreshValidator(): Promise<void> {
   }
   $("v-key").textContent = shortAddress(key.address);
   if (!vContract) return;
-  const registered = BigInt(await rhCall(vContract, SEL.isValidator + addrWord(key.address)).catch(() => "0x0")) === 1n;
-  const owner = registered ? `0x${(await rhCall(vContract, SEL.walletOf + addrWord(key.address))).slice(-40)}` : null;
+  // registered (walletOf) and counting (isValidator) are two things: an unapproved key is registered but doesn't sign yet
+  const word = `0x${(await rhCall(vContract, SEL.walletOf + addrWord(key.address))).slice(-40)}`;
+  const owner = BigInt(word) === 0n ? null : word;
+  const counts = !!owner && BigInt(await rhCall(vContract, SEL.isValidator + addrWord(key.address))) === 1n;
+  const waiting = !!owner && !counts && (await approvedWallet(owner)) === false;
   const me = signedIn();
   $("v-key").textContent = owner
-    ? t("compute.index.keyRegistered", { key: shortAddress(key.address), wallet: shortAddress(owner) })
+    ? t(waiting ? "compute.index.keyWaiting" : "compute.index.keyRegistered", { key: shortAddress(key.address), wallet: shortAddress(owner) })
     : t("compute.index.keyNotRegistered", { key: shortAddress(key.address) });
   $("v-register").hidden = !!owner && !!me && owner.toLowerCase() === me.toLowerCase();
-  // registered to this wallet: claim the one-time XP (the server checks the chain; asking again gives nothing)
-  if (owner && me && owner.toLowerCase() === me.toLowerCase() && store.get(TOKEN_KEY) && !xpClaimed) {
+  // said before the wallet pays for registering too, signed in or not (the zero address is never approved)
+  const needs = !owner && (await approvedWallet(me ?? "0x0")) === false;
+  $("v-approval").textContent = waiting ? t("compute.index.keyWaitingNote")
+    : needs ? t("compute.index.approvalNeeded", { xp: num(vRewards?.register_xp ?? 0) }) : "";
+  $("v-approval").hidden = !waiting && !needs;
+  // registered to this wallet and counting: claim the one-time XP (the server checks the chain; asking again gives nothing)
+  if (owner && counts && me && owner.toLowerCase() === me.toLowerCase() && store.get(TOKEN_KEY) && !xpClaimed) {
     xpClaimed = true;
     const r = await api(API, "/api/validate/registered", store.get(TOKEN_KEY), { key: key.address }).catch(() => null);
     if (r?.xp > 0) $("v-note").textContent = t("compute.index.registerXpDone", { xp: num(r.xp) });
@@ -467,7 +480,8 @@ $("v-register").addEventListener("click", async () => {
     if (!(await gasToRegister(wallet))) return;   // the note says why
     const hash = await transact(vContract, SEL.register + addrWord(key.address), (text) => { $("v-note").textContent = text; });
     await mined(hash);
-    $("v-note").textContent = t("compute.index.keyRegisteredDone");
+    // "this browser now signs" is only true for an approved wallet; for the others v-approval says what happens next
+    $("v-note").textContent = (await approvedWallet(wallet)) === false ? "" : t("compute.index.keyRegisteredDone");
     await refreshValidator();
   } catch (err) {
     $("v-note").textContent = errorText(err);
