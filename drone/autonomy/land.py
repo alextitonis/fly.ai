@@ -13,6 +13,9 @@ class PadFinder(ABC):
     def find(self, frame: np.ndarray | None, pose: Pose, camera: Camera | None) -> np.ndarray | None:
         """Where the pad is from the drone, (ahead, left) in metres, or None if not in view."""
 
+    def reset(self) -> None:
+        """Clear any short-term sighting memory across missed touchdowns or flights."""
+
 
 class ArucoPadFinder(PadFinder):
     """Printed ArUco markers on the pad, seen by a camera looking straight down. For real hardware; OpenCV only.
@@ -91,6 +94,12 @@ class TrackedPad(PadFinder):
             return None
         d = self.seen_at - pose.xy
         return np.array([c * d[0] + s * d[1], -s * d[0] + c * d[1]])
+
+    def reset(self) -> None:
+        self.seen_at = None
+        self.seen_t = -1e9
+        if hasattr(self.finder, "reset"):
+            self.finder.reset()
 
 
 class Lander:

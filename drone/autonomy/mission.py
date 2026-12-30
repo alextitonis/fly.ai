@@ -215,6 +215,8 @@ class Mission:
             cmd = self.steer.command(p, self.home, cfg.height)
             if float(np.hypot(*(p.xy - self.home))) < cfg.approach:
                 self.searching_from = None
+                if hasattr(self.pad, "reset"):
+                    self.pad.reset()
                 self._go("LAND")
         if self.state in ("TAKEOFF", "PATROL", "RETURN", "LAND") and lvl is not None and lvl <= cfg.emergency:   # a stalled climb too
             self.log.returns["emergency"] = self.log.returns.get("emergency", 0) + 1
@@ -258,6 +260,8 @@ class Mission:
                 cmd, touch = self.lander.command(offset, p, self._home_offset())
             if touch:
                 v.land_on_dock()
+                if hasattr(self.pad, "reset"):
+                    self.pad.reset()
                 if hw.dock.docked():
                     self.log.charges += 1
                     self.passed_on += self.reporter.take_new()
