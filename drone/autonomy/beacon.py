@@ -41,8 +41,15 @@ class Beacon(ABC):
 def fix_from(s: Sighting, x_heading: float, z: float, home: np.ndarray, mast: float, bearing_sd: float, depression_sd: float,
              heading_sd: float) -> tuple[np.ndarray, np.ndarray] | None:
     """Position (home frame) and its 2 x 2 covariance from one sighting, or None if the geometry is useless."""
+    home_arr = np.asarray(home, dtype=float)
+    if home_arr.shape != (2,) or not np.all(np.isfinite(home_arr)):
+        return None
+    if not np.all(np.isfinite([s.bearing, s.depression, x_heading, z, mast, bearing_sd, depression_sd, heading_sd])):
+        return None
+    if bearing_sd < 0.0 or depression_sd < 0.0 or heading_sd < 0.0:
+        return None
     dz = z - mast
-    if dz < 1.0 or s.depression < np.radians(2):
+    if dz < 1.0 or not (np.radians(2) <= s.depression < np.pi / 2):
         return None
     rng = dz / np.tan(s.depression)
     a = x_heading + s.bearing                                 # direction from the drone to the light
