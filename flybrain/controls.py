@@ -97,6 +97,8 @@ def _extract_matrix(
     if disabled is not None:
         # An extra exclusion must not let random rewiring reconnect sensory rows.
         sensory_mask = disabled if sensory_mask is None else disabled | sensory_mask
+    if not np.isfinite(W.data).all():
+        raise ValueError("weight matrix contains non-finite (NaN or inf) values")
     if sensory_mask is not None and sensory_mask.any():
         W = _canonical_csr(sparse.diags((~sensory_mask).astype(np.float32)) @ W)
     return W, sensory_mask
@@ -286,51 +288,52 @@ def _resolve_degree_preserving_conflicts(
         bad = np.flatnonzero((post == pre) | dup_mask)
         if bad.size == 0 or bad.size > 64:
             break
-        i = int(bad[0])
-        pi, ci = int(post[i]), int(pre[i])
-        ok = (
-            ~np.isin(post, post[pre == ci])
-            & ~np.isin(pre, pre[post == pi])
-            & (post != ci)
-            & (pre != pi)
-        )
-        ok[i] = False
-        partners = np.flatnonzero(ok)
-        if partners.size:
-            j = int(partners[0])
-            post[i], post[j] = post[j], post[i]
-            continue
-        # No two-edge swap resolves this conflict: every partner either recreates
-        # an existing edge or a self-loop. Rotate `post` among three edges
-        # instead -- (post[j], pre[i]), (post[k], pre[j]), (post[i], pre[k]) --
-        # which preserves degrees the same way. With distinct pre and post
-        # values across the three edges, the rotated edges are pairwise distinct
-        # and cannot collide with the edges they replace; the column checks keep
-        # them from colliding with any other edge.
-        rotated = False
-        j_candidates = np.flatnonzero(
-            ~np.isin(post, post[pre == ci]) & (post != ci) & (pre != ci) & (post != pi)
-        )
-        for j in j_candidates[:32].tolist():
-            pj, cj = int(post[j]), int(pre[j])
-            k_ok = (
-                ~np.isin(post, post[pre == cj])
+        resolved = False
+        for raw_i in bad.tolist():
+            i = int(raw_i)
+            pi, ci = int(post[i]), int(pre[i])
+            ok = (
+                ~np.isin(post, post[pre == ci])
                 & ~np.isin(pre, pre[post == pi])
-                & (post != cj)
+                & (post != ci)
                 & (pre != pi)
-                & (pre != ci)
-                & (pre != cj)
-                & (post != pi)
-                & (post != pj)
             )
-            k_ok[[i, j]] = False
-            ks = np.flatnonzero(k_ok)
-            if ks.size:
-                k = int(ks[0])
-                post[i], post[j], post[k] = post[j], post[k], post[i]
-                rotated = True
+            ok[i] = False
+            partners = np.flatnonzero(ok)
+            if partners.size:
+                j = int(partners[0])
+                post[i], post[j] = post[j], post[i]
+                resolved = True
                 break
-        if not rotated:
+            # No two-edge swap resolves this conflict: every partner either recreates
+            # an existing edge or a self-loop. Rotate `post` among three edges
+            # instead -- (post[j], pre[i]), (post[k], pre[j]), (post[i], pre[k]) --
+            # which preserves degrees the same way.
+            j_candidates = np.flatnonzero(
+                ~np.isin(post, post[pre == ci]) & (post != ci) & (pre != ci) & (post != pi)
+            )
+            for j in j_candidates[:32].tolist():
+                pj, cj = int(post[j]), int(pre[j])
+                k_ok = (
+                    ~np.isin(post, post[pre == cj])
+                    & ~np.isin(pre, pre[post == pi])
+                    & (post != cj)
+                    & (pre != pi)
+                    & (pre != ci)
+                    & (pre != cj)
+                    & (post != pi)
+                    & (post != pj)
+                )
+                k_ok[[i, j]] = False
+                ks = np.flatnonzero(k_ok)
+                if ks.size:
+                    k = int(ks[0])
+                    post[i], post[j], post[k] = post[j], post[k], post[i]
+                    resolved = True
+                    break
+            if resolved:
+                break
+        if not resolved:
             break
 
     return post, pre
