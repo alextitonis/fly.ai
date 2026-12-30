@@ -127,6 +127,12 @@ class Pilot:
         self.hist.append(c / len(flies))
 
     def count(self, *groups: str, window: int = WINDOW) -> float:
+        if window < 0:
+            raise ValueError(f"window must be >= 0, got {window}")
+        for g in groups:
+            GROUPS.index(g)
+        if window == 0 or not self.hist:
+            return 0.0
         recent = np.sum(list(self.hist)[-window:], axis=0)
         return float(sum(recent[GROUPS.index(g)] for g in groups))
 

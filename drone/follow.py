@@ -68,13 +68,25 @@ class FollowSenses(Senses):
         super().inject(seen, wind)                     # the leader takes the place of the fruit on LC10a
         drive = self.last
         if match_pillars:                              # the camera's list changes order: follow each pillar by where it is
+            pillars = [x for x in things if x.kind == "pillar"]
+            pairs = []
+            for j, t in enumerate(pillars):
+                for k, (b, s) in enumerate(self.pillars):
+                    gap = abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi)
+                    if gap < 0.1:
+                        pairs.append((gap + abs(t.size - s), j, k))
+            matched: dict[int, float] = {}
+            used: set[int] = set()
+            for _, j, k in sorted(pairs):
+                if j not in matched and k not in used:
+                    matched[j] = self.pillars[k][1]
+                    used.add(k)
             now = []
-            for t in (x for x in things if x.kind == "pillar"):
-                gap = lambda b: abs((b - t.bearing + np.pi) % (2 * np.pi) - np.pi)   # noqa: E731
-                was = [s for b, s in sorted(self.pillars, key=lambda x: gap(x[0])) if gap(b) < 0.1][:1]
+            for j, t in enumerate(pillars):
+                was = matched.get(j)
                 # a picture's width comes in whole pixels: smoothed, or one pixel of jitter reads as a sudden loom
-                size = was[0] + SMOOTH * (t.size - was[0]) if was else t.size
-                growth = max(0.0, size - was[0]) if was and size > NEAR_SIZE else 0.0
+                size = t.size if was is None else was + SMOOTH * (t.size - was)
+                growth = max(0.0, size - was) if was is not None and size > NEAR_SIZE else 0.0
                 side = "L" if t.bearing > 0 else "R"
                 drive[f"loom{side}"] = max(drive[f"loom{side}"], min(self.loom_cap, growth * LOOM_GAIN))
                 if t.distance < THREAT_NEAR and abs(t.bearing) < np.radians(70):
