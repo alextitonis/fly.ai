@@ -65,6 +65,13 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     meta = np.load(data / "brain.npz")
     W = sparse.load_npz(data / "weights.npz").tocsr()   # rows = postsynaptic
     superclass = meta["superclass"].astype(str)
+    # meta.bin stores type indices as uint16 and class indices as uint8; past
+    # those counts the cast below wraps and neurons silently get wrong labels.
+    n_types = len(np.unique(meta["cell_type"].astype(str)))
+    n_classes = len(np.unique(superclass))
+    if n_types > 65536 or n_classes > 256:
+        raise ValueError(f"web export holds at most 65536 cell types and 256 superclasses, "
+                         f"got {n_types} types and {n_classes} superclasses")
     if not sensory_input:
         sensory = np.char.find(superclass, "sensory") >= 0
         W = sparse.diags((~sensory).astype(np.float32)) @ W

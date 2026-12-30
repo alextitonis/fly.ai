@@ -277,3 +277,16 @@ def test_export_web_split_parts_join_in_listed_order(tmp_path, monkeypatch):
     info = export_web(out_dir, data=src_dir)
     assert info["parts"] == ["weights.0.bin"]
     assert not (out_dir / "weights.1.bin").exists()
+
+
+def test_export_web_refuses_more_labels_than_meta_bin_holds(tmp_path):
+    # meta.bin type indices are uint16, class indices uint8: past 65536 types
+    # or 256 superclasses the cast wrapped and neurons got wrong labels.
+    import pytest
+    src_dir = tmp_path / "brain_many_classes"
+    src_dir.mkdir()
+    n = 300
+    _write_custom_brain(src_dir, sparse.eye(n, dtype=np.float32, format="csr"),
+                        superclass=np.array([f"C{i}" for i in range(n)]))
+    with pytest.raises(ValueError, match="256 superclasses"):
+        export_web(tmp_path / "web_many_classes", data=src_dir)
