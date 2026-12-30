@@ -40,6 +40,17 @@ for (const dir of DIRS) {
   for (const f of readdirSync(join(REPO, dir)).filter((n) => n.endsWith(".html"))) {
     const path = join(REPO, dir, f);
     const before = readFileSync(path, "utf8");
+    // A marker without its pair stamps nothing and says nothing: four pages
+    // kept a closing <!-- /@footer --> with no opening marker, so their
+    // footer silently stopped receiving partial updates. Refuse instead.
+    const stack = [];
+    let openings = 0;
+    for (const m of before.matchAll(/<!-- (\/?)@(footer|tabs)(?::[\w-]+)? -->/g)) {
+      if (!m[1]) { stack.push(m[2]); openings++; }
+      else if (stack.pop() !== m[2]) throw new Error(`${path}: closing marker <!-- /@${m[2]} --> has no opening marker, so the ${m[2]} partial is never stamped into this page`);
+    }
+    if (stack.length) throw new Error(`${path}: opening marker <!-- @${stack[0]} --> has no closing marker, so the ${stack[0]} partial is never stamped into this page`);
+    if (openings !== [...before.matchAll(new RegExp(MARKED.source, 'gm'))].length) throw new Error(`${path}: a footer/tabs marker is not on its own line, so it is never stamped`);
     const nl = before.includes("\r\n") ? "\r\n" : "\n";
     const after = before.replace(MARKED, (_, indent, name, arg) => {
       const body = render(name, arg).split("\n").map((l) => (l ? indent + l : l));
