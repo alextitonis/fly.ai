@@ -58,18 +58,30 @@ def _hex(b: bytes) -> str:
     return "0x" + b.hex()
 
 
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+
+
 def _unhex(h: str) -> bytes:
-    s = str(h)
-    return bytes.fromhex(s[2:] if s.startswith("0x") else s)
+    if not isinstance(h, str):
+        raise TypeError(f"expected hex string, got {type(h).__name__}")
+    raw = h[2:] if h.startswith("0x") else h
+    if len(raw) % 2 != 0 or any(c not in _HEX_CHARS for c in raw):
+        raise ValueError(f"invalid hex string: {h!r}")
+    return bytes.fromhex(raw)
 
 
 # ---- ABI words ----
 
-def _uint(v, bits: int = 256) -> bytes:
-    n = int(v)
-    if n < 0 or n >= 1 << bits:
+def _exact_uint(v, bits: int = 256) -> int:
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise TypeError(f"expected exact int for uint{bits}, got {type(v).__name__}")
+    if v < 0 or v >= 1 << bits:
         raise ValueError(f"out of range for uint{bits}: {v}")
-    return n.to_bytes(32, "big")
+    return v
+
+
+def _uint(v, bits: int = 256) -> bytes:
+    return _exact_uint(v, bits).to_bytes(32, "big")
 
 
 def _address(a: str) -> bytes:
@@ -209,7 +221,8 @@ def cancel_digest(owner, index, key, deadline, next_key, chain_id=CHAIN_ID, vaul
 # ---- calls to send from your wallet: {"to", "data", "value"} ----
 
 def _tx(data: str, value: int = 0, to: str = VAULT) -> dict:
-    return {"to": to, "data": data, "value": int(value)}
+    _address(to)
+    return {"to": to, "data": data, "value": _exact_uint(value, 256)}
 
 
 def setup_tx(phrase: str, owner: str, vault: str = VAULT, chain_id: int = CHAIN_ID) -> dict:
