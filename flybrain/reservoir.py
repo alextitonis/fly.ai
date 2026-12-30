@@ -218,10 +218,11 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
     return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * neg.sum())
 
 
-def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
+def folds(n: int, groups: np.ndarray | None = None, k: int = 5, stratify: np.ndarray | None = None):
     """Cross-validation splits over n samples, as (train_idx, test_idx) pairs.
     With `groups` (one label per sample, e.g. a match or recording id), this is
-    leave-one-group-out. Without it, plain k-fold."""
+    leave-one-group-out. Without it, plain k-fold (stratified across classes when
+    `stratify` is given)."""
     if groups is not None:
         groups = np.asarray(groups)
         if len(groups) != n:
@@ -231,6 +232,18 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
             train = np.flatnonzero(groups != g)
             if len(train):
                 yield train, test
+    elif stratify is not None:
+        y = np.asarray(stratify)
+        classes = np.unique(y)
+        m = min(k, n)
+        if len(classes) >= 2 and m >= 2:
+            per_class = [np.array_split(np.flatnonzero(y == c), m) for c in classes]
+            idx = np.arange(n)
+            for f in range(m):
+                part = np.sort(np.concatenate([ splits[f] for splits in per_class if len(splits[f]) ]))
+                if len(part) == 0 or len(part) == n:
+                    continue
+                yield np.setdiff1d(idx, part, assume_unique=True), part
     else:
         idx = np.arange(n)
         for part in np.array_split(idx, min(k, n)):
@@ -288,7 +301,7 @@ class Readout:
         scores = {g: [] for g in grid}
         oof = {g: np.full((len(X),) + y.shape[1:], np.nan) for g in grid}
         pool = False
-        for train, test in folds(len(X), groups):
+        for train, test in folds(len(X), groups, stratify=y if (kind == "logistic" and groups is None) else None):
             Xtr, ytr, Xte, yte = X[train], y[train], X[test], y[test]
             if kind == "logistic" and ytr.min() == ytr.max():
                 continue                    # nothing to learn a boundary from in this fold
