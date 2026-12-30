@@ -225,16 +225,22 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
 def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
     """Cross-validation splits over n samples, as (train_idx, test_idx) pairs.
     With `groups` (one label per sample, e.g. a match or recording id), this is
-    leave-one-group-out. Without it, plain k-fold."""
+    leave-one-group-out. Missing labels (NaN or NaT) form one group.
+    Without groups, plain k-fold."""
     if groups is not None:
         groups = np.asarray(groups)
         if len(groups) != n:
             raise ValueError(f"groups has {len(groups)} labels for {n} samples")
-        for g in np.unique(groups):
+        # NaN and NaT never equal themselves, so a comparison to the label
+        # would yield an empty test fold and leave those rows in every train set.
+        missing = groups != groups
+        for g in np.unique(groups[~missing]):
             test = np.flatnonzero(groups == g)
             train = np.flatnonzero(groups != g)
             if len(train):
                 yield train, test
+        if missing.any() and not missing.all():
+            yield np.flatnonzero(~missing), np.flatnonzero(missing)
     else:
         idx = np.arange(n)
         for part in np.array_split(idx, min(k, n)):
