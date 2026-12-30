@@ -30,3 +30,9 @@ def test_negative_noise_and_non_positive_timing_do_not_raise():
     assert len(voice.synthesize(np.ones(4, np.float32), dt=-0.02, sample_rate=8000, noise=0.01, rng=rng)) == 0
     assert silence_bytes(-0.02, 5, 22050) == b""
     assert silence_bytes(0.02, -5, 22050) == b""
+    assert silence_bytes(0.02, float("inf"), 22050) == b""
+    assert silence_bytes(0.02, 5, float("inf")) == b""
+    assert silence_bytes(float("nan"), 5, 22050) == b""
+    assert silence_bytes(0.02, float("nan"), 22050) == b""
+    assert silence_bytes(1e308, 10, 22050) == b""
+    assert len(voice.synthesize(np.ones(4, np.float32), dt=1e308, sample_rate=8000, noise=0.01, rng=rng)) == 0

@@ -53,7 +53,10 @@ class Voice:
             np.nan_to_num(raw_env, nan=0.0, posinf=1.0 / ENVELOPE_GAIN, neginf=0.0),
             0.0,
         )
-        n_samples = int(round(len(envelope_steps) * dt * sample_rate))
+        total_samples = len(envelope_steps) * float(dt) * float(sample_rate)
+        if not np.isfinite(total_samples):
+            return np.zeros(0, np.int16)
+        n_samples = int(round(total_samples))
         if n_samples <= 0:
             return np.zeros(0, np.int16)
 
@@ -87,9 +90,19 @@ def to_bytes(pcm: np.ndarray) -> bytes:
 
 
 def silence_bytes(dt: float, steps: int, sample_rate: int) -> bytes:
-    if not (np.isfinite(dt) and dt > 0 and steps > 0 and sample_rate > 0):
+    if not (
+        np.isfinite(dt)
+        and np.isfinite(steps)
+        and np.isfinite(sample_rate)
+        and dt > 0
+        and steps > 0
+        and sample_rate > 0
+    ):
         return b""
-    n_samples = max(0, int(round(steps * dt * sample_rate)))
+    total = float(steps) * float(dt) * float(sample_rate)
+    if not np.isfinite(total):
+        return b""
+    n_samples = max(0, int(round(total)))
     return np.zeros(n_samples, "<i2").tobytes()
 
 
