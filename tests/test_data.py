@@ -151,3 +151,21 @@ def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypa
         data_mod.download(target, url=source.as_uri(), force=True)
     assert (target / "brain.npz").read_bytes() == b"a local build"
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_relative_fly_data_is_anchored_at_import_not_at_first_use(tmp_path, monkeypatch):
+    # DATA is computed once at import: a relative FLY_DATA resolved lazily
+    # would follow any later chdir (notebook %cd) and download the brain
+    # into a different folder than the one named at launch.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FLY_DATA", "relative-fly")
+    try:
+        reloaded = importlib.reload(data_mod)
+        assert reloaded.DATA == tmp_path / "relative-fly"
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        monkeypatch.chdir(elsewhere)
+        assert reloaded.DATA == tmp_path / "relative-fly"
+    finally:
+        monkeypatch.delenv("FLY_DATA", raising=False)
+        importlib.reload(data_mod)

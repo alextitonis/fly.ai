@@ -20,7 +20,12 @@ from pathlib import Path
 # expanduser: FLY_DATA often arrives unexpanded (Docker Compose, systemd, CI
 # YAML, a .env file), and "~/fly-data" must mean the home folder the docstring
 # promises, not a literal "~" folder under the cwd that re-downloads 260 MB.
-DATA = Path(os.environ.get("FLY_DATA", "").strip() or Path.home() / "fly-data").expanduser()
+# resolve(): DATA is fixed at import, so a relative FLY_DATA must mean the
+# folder it named at launch -- not wherever the process has chdir'd to by the
+# time FlyBrain() first looks (a notebook %cd would silently re-download
+# 260 MB into a different folder). An explicit data= argument stays relative
+# to the cwd at call time, as callers expect.
+DATA = Path(os.environ.get("FLY_DATA", "").strip() or Path.home() / "fly-data").expanduser().resolve()
 
 RELEASE_URL = os.environ.get("FLYBRAIN_DATA_URL",
                              "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
