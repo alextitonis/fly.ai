@@ -62,7 +62,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
         print(f"downloading {name}", file=sys.stderr)
         try:
             with (
-                urllib.request.urlopen(f"{url.rstrip('/')}/{name}") as response,
+                # timeout is per-read inactivity, not a total deadline: a stalled
+                # connection fails instead of hanging the first FlyBrain() forever,
+                # while a slow but moving 260 MB download is unaffected.
+                urllib.request.urlopen(f"{url.rstrip('/')}/{name}", timeout=60) as response,
                 tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
             ):
                 partial = Path(out.name)

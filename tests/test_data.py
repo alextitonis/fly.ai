@@ -151,3 +151,28 @@ def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypa
         data_mod.download(target, url=source.as_uri(), force=True)
     assert (target / "brain.npz").read_bytes() == b"a local build"
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_download_sets_a_timeout_so_a_stalled_connection_fails(tmp_path, monkeypatch):
+    # Without a timeout, a connection that stalls mid-body hangs the first
+    # FlyBrain() forever: no error, no progress, no way to tell it apart
+    # from a slow download. The timeout must reach urlopen.
+    good, source, target = _setup(tmp_path, monkeypatch, b"a local build")
+    seen = {}
+
+    class FakeResponse:
+        headers = {"Content-Length": str(len(good))}
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+        def read(self, n=-1):
+            chunk, self._rest = getattr(self, "_rest", good), b""
+            return chunk
+
+    def fake_urlopen(url, timeout=None):
+        seen["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(data_mod.urllib.request, "urlopen", fake_urlopen)
+    data_mod.download(target, url="https://example.invalid/brain", force=True)
+    assert seen["timeout"] is not None and seen["timeout"] > 0
+    assert (target / "brain.npz").read_bytes() == good
