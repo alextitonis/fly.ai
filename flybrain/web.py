@@ -64,7 +64,17 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     data = ensure_data(data)
     meta = np.load(data / "brain.npz")
     W = sparse.load_npz(data / "weights.npz").tocsr()   # rows = postsynaptic
-    superclass = meta["superclass"].astype(str)
+    if "superclass" in meta.files:
+        superclass = meta["superclass"].astype(str)
+    elif sensory_input:
+        # A brain.npz from before superclass was recorded still loads in
+        # FlyBrain(sensory_input=True) (superclass is None there), so it
+        # exports too, with every neuron in one unnamed class.
+        superclass = np.full(W.shape[0], "", dtype=str)
+    else:
+        # Same refusal FlyBrain(sensory_input=False) gives: without
+        # superclass there is no way to tell which rows are sensory.
+        raise RuntimeError("brain.npz has no superclass; run `flybrain build`")
     if not sensory_input:
         sensory = np.char.find(superclass, "sensory") >= 0
         W = sparse.diags((~sensory).astype(np.float32)) @ W

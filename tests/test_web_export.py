@@ -5,13 +5,14 @@ from scipy import sparse
 from flybrain.web import export_web
 
 
-def _write_custom_brain(folder, W, superclass=None, side=None):
+def _write_custom_brain(folder, W, superclass=None, side=None, omit_superclass=False):
     n = W.shape[0]
     if superclass is None:
         superclass = np.array(["cb_intrinsic"] * n, dtype="<U24")
     if side is None:
         side = np.array([""] * n, dtype="<U2")
     sparse.save_npz(folder / "weights.npz", W.tocsr(), compressed=False)
+    extra = {} if omit_superclass else {"superclass": superclass}
     np.savez(
         folder / "brain.npz",
         ids=np.arange(n, dtype=np.int64),
@@ -19,7 +20,7 @@ def _write_custom_brain(folder, W, superclass=None, side=None):
         azimuth=np.array([0.0], dtype=np.float32),
         cell_type=np.array(["N"] * n, dtype="<U8"),
         side=side,
-        superclass=superclass,
+        **extra,
         positions=np.zeros((n, 3), dtype=np.float32),
         group_escape_L=np.array([], dtype=np.int32),
         group_escape_R=np.array([], dtype=np.int32),
@@ -277,3 +278,34 @@ def test_export_web_split_parts_join_in_listed_order(tmp_path, monkeypatch):
     info = export_web(out_dir, data=src_dir)
     assert info["parts"] == ["weights.0.bin"]
     assert not (out_dir / "weights.1.bin").exists()
+
+
+def test_export_web_brain_without_superclass(tmp_path):
+    # FlyBrain loads a brain.npz from before superclass was recorded when
+    # sensory_input=True (superclass is None) and refuses it with a clear
+    # RuntimeError when sensory_input=False. export_web used to fail both
+    # ways with a bare KeyError, so such a brain could not be exported at
+    # all even keeping the sensory synapses.
+    import gzip
+    import struct
+
+    import pytest
+
+    src_dir = tmp_path / "brain_old"
+    src_dir.mkdir()
+    W = sparse.csr_matrix(np.array([[0.0, 0.5], [0.5, 0.0]], dtype=np.float32))
+    _write_custom_brain(src_dir, W, omit_superclass=True)
+
+    with pytest.raises(RuntimeError, match="no superclass"):
+        export_web(tmp_path / "web_old_drop", data=src_dir)
+
+    out_dir = tmp_path / "web_old_keep"
+    info = export_web(out_dir, data=src_dir, sensory_input=True)
+    assert info["neurons"] == 2
+    assert info["connections"] == 2
+    raw = gzip.decompress((out_dir / "meta.bin").read_bytes())
+    magic, ver, n, hlen = struct.unpack("<4sIII", raw[:16])
+    assert (magic, ver, n) == (b"FLYM", 1, 2)
+    header = json.loads(raw[16:16 + hlen])
+    assert header["superclasses"] == [""]
+    assert header["sensory_input"] is True
