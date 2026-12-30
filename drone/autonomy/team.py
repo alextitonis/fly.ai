@@ -724,7 +724,12 @@ class TeamAgent:
             self.route.now = t
         if self.link is not None:
             for msg in self.link.receive():
-                self.peers[int(msg["id"])] = {**msg, "heard": t}
+                src = int(msg["id"])
+                previous = self.peers.get(src)
+                # A delayed broadcast must not make an older position or row claim fresh again.
+                if previous is not None and "t" in msg and "t" in previous and msg["t"] < previous["t"]:
+                    continue
+                self.peers[src] = {**msg, "heard": t}
                 if self.route is not None:
                     self.route.heard(msg, t)
                 if self.rep is not None:
