@@ -43,9 +43,18 @@ class Voice:
                     noise: float, rng: np.random.Generator) -> np.ndarray:
         """envelope_steps: loudness (>= 0) per simulation step, covering one chunk.
         Returns int16 PCM samples for that chunk (mono)."""
-        envelope_steps = np.asarray(envelope_steps, np.float32)
+        if not (np.isfinite(dt) and dt > 0 and np.isfinite(sample_rate) and sample_rate > 0):
+            return np.zeros(0, np.int16)
+        noise = 0.0 if not np.isfinite(noise) else max(0.0, float(noise))
+        raw_env = np.asarray(envelope_steps, np.float32)
+        if raw_env.size == 0:
+            return np.zeros(0, np.int16)
+        envelope_steps = np.maximum(
+            np.nan_to_num(raw_env, nan=0.0, posinf=1.0 / ENVELOPE_GAIN, neginf=0.0),
+            0.0,
+        )
         n_samples = int(round(len(envelope_steps) * dt * sample_rate))
-        if n_samples <= 0 or len(envelope_steps) == 0:
+        if n_samples <= 0:
             return np.zeros(0, np.int16)
 
         step_t = np.arange(len(envelope_steps)) * dt
@@ -78,7 +87,9 @@ def to_bytes(pcm: np.ndarray) -> bytes:
 
 
 def silence_bytes(dt: float, steps: int, sample_rate: int) -> bytes:
-    n_samples = int(round(steps * dt * sample_rate))
+    if not (np.isfinite(dt) and dt > 0 and steps > 0 and sample_rate > 0):
+        return b""
+    n_samples = max(0, int(round(steps * dt * sample_rate)))
     return np.zeros(n_samples, "<i2").tobytes()
 
 
