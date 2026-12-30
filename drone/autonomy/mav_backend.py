@@ -252,6 +252,9 @@ class MavVehicle(Vehicle):
                 self._send(cmd)
             if not self.io.wait_boot(self.io.boot_ms + int(self.period * 1000)):
                 self.stalls += 1
+                # The hold deadline cannot expire on a stopped clock. Returning
+                # False would let callers proceed to the next arm/disarm command.
+                raise TimeoutError("PX4 clock stalled during hold")
             self.io.pump()
             if until is not None and until():
                 self.target_ms = self.io.boot_ms
