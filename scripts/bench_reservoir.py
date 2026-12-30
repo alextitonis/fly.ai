@@ -253,13 +253,20 @@ def check_wiring(wirings):
 
 # ---- tasks ------------------------------------------------------------------------------------
 
-def digit_task(brain, W, seed, images, labels, pixels, inject_cells, readout_idx,
+def digit_task(brain, W, seed, images, labels, inject_cells, readout_idx,
                on_steps=5, off_steps=3, amount=0.5, frac=0.75):
     """The repository's digit encoding (notebooks/reservoir.ipynb), read out over the whole-brain
     sample instead of the saturated Kenyon cells. Held-out one-hot ridge accuracy."""
     use_weights(brain, W)
     slot = on_steps + off_steps
     n = len(labels)
+
+    # Select high-variance pixels only on this seed's training images. All
+    # wirings share the split and pixel mapping for the same seed.
+    rng = np.random.default_rng(seed + 5_000)
+    train = np.concatenate([rng.permutation(np.flatnonzero(labels == c))[: int(frac * (labels == c).sum())]
+                            for c in range(10)])
+    pixels = np.sort(np.argsort(-images[train].var(0))[: len(inject_cells)])
 
     def encode(t):
         i, within = divmod(t, slot)
@@ -275,9 +282,6 @@ def digit_task(brain, W, seed, images, labels, pixels, inject_cells, readout_idx
     act = run(brain, n * slot, encode=encode, trace=trace)
     X = act[np.arange(n) * slot + slot - 1]              # read at the end of each digit's slot
 
-    rng = np.random.default_rng(seed + 5_000)
-    train = np.concatenate([rng.permutation(np.flatnonzero(labels == c))[: int(frac * (labels == c).sum())]
-                            for c in range(10)])
     # Shuffle the train order (same members): concatenated per class it is ten
     # class blocks, and Readout.fit's plain k-fold CV would hold out whole
     # classes at a time, picking components/lambda on unseen-class folds.
@@ -444,16 +448,13 @@ def main() -> None:
     print(f"readout sample: {len(sample)} neurons (fixed, excludes photoreceptors and "
           f"all {len(orn_types)} ORN types, the digit input)", file=sys.stderr, flush=True)
 
-    # digits: the repository's own encoding, fixed once (not per seed)
+    # Fix the digit order and ORN order across seeds.
     from sklearn.datasets import load_digits
     digits = load_digits()
     order = np.random.default_rng(1234).permutation(len(digits.target))
     images, labels = digits.data[order][: args.digits] / 16.0, digits.target[order][: args.digits]
-    train0 = np.concatenate([np.random.default_rng(0).permutation(np.flatnonzero(labels == c))
-                             [: int(0.75 * (labels == c).sum())] for c in range(10)])
-    pixels = np.sort(np.argsort(-images[train0].var(0))[: len(orn_types)])
     inject_cells = [brain.cells([t]) for t in np.random.default_rng(0).permutation(orn_types)]
-    print(f"digits: {len(labels)} images, {len(pixels)} of 64 pixels -> {len(orn_types)} ORN types",
+    print(f"digits: {len(labels)} images, {min(len(orn_types), images.shape[1])} pixels per seed -> {len(orn_types)} ORN types",
           file=sys.stderr, flush=True)
 
     vp = brain.cells(["visual_projection"])                  # readout for the eyes task
@@ -465,8 +466,7 @@ def main() -> None:
 
     tasks = {}
     if wanted is None or "digits" in wanted:
-        tasks["digits"] = lambda W, seed: digit_task(brain, W, seed, images, labels, pixels,
-                                                     inject_cells, sample)
+        tasks["digits"] = lambda W, seed: digit_task(brain, W, seed, images, labels, inject_cells, sample)
 
     results = {task: {net: [] for net in NETWORKS} for task in tasks}
     if run_eye:
