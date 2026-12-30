@@ -412,7 +412,8 @@ class Sleeper:
         if n_val:
             candidate_pred = self.learner.predict(cand, Xv)
             current_pred = self.learner.predict(cur, Xv)
-            d = dream(_blocks(self.metric, yv, candidate_pred, current_pred, self.blocks), seed=self.seed + self.nights)
+            diffs = _blocks(self.metric, yv, candidate_pred, current_pred, self.blocks)
+            d = dream(diffs, seed=self.seed + self.nights)
             out["recent"] = d
             if d["p_worse"] is None:
                 mc, mo = self.metric(yv, candidate_pred), self.metric(yv, current_pred)
@@ -422,6 +423,19 @@ class Sleeper:
                     why.append("worse on tonight's held-out rows")
             elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
+            if not np.all(np.isfinite(diffs)):
+                # dream() drops non-finite block differences, e.g. r2 on a
+                # constant-target block. With enough varying blocks left the
+                # bootstrap still runs, so a candidate that is catastrophic
+                # on the constant blocks (and worse on tonight's rows
+                # overall) passed on the varying blocks alone. The metric
+                # is undefined on part of the slice, so -- like the
+                # constant-slice fallbacks above and on the old slice --
+                # also require the candidate to be no worse in neg_mse
+                # over the whole held-out slice.
+                if neg_mse(yv, candidate_pred) < neg_mse(yv, current_pred) and not any(
+                        w.startswith("worse on tonight") for w in why):
+                    why.append("worse on tonight's held-out rows")
         # forgetting is checked per context: a gain on one never pays for a loss on another
         out["old"] = {}
         for c in ([only] if only is not None else list(self.memory.held)):
