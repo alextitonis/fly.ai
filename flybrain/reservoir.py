@@ -122,6 +122,8 @@ def run(brain, steps: int, encode=None, trace: Trace | None = None, eye_drive=No
     """
     if trace is None:
         trace = Trace(brain, idx=np.arange(brain.n))
+    if steps == 0:
+        return np.empty((0, *trace.features().shape), dtype=np.float32)
     out = []
     for t in range(steps):
         inject = encode(t) if encode is not None else ()
@@ -352,6 +354,7 @@ class Readout:
     def predict(self, x: np.ndarray) -> np.ndarray | float:
         """x: one sample (n_features,) or a batch (n_samples, n_features). Returns
         the raw ridge output, or the logistic probability, in the same shape."""
+        x = np.asarray(x)
         single = x.ndim == 1
         z = project(self.basis, x[None] if single else x)
         raw = z @ self.w.T + self.b if self.w.ndim > 1 else z @ self.w + self.b
