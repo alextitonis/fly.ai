@@ -1,0 +1,45 @@
+/// Word count as an ordinary program, stdin in and stdout out: the same job as ../wordcount-wasi.
+///
+/// Input:  UTF-8 text.
+/// Output: one line per word, "count word", most common first (ties alphabetical).
+///
+/// The one difference from the Rust version: letters are lowercased one at a time, so a final Greek Σ gives σ, not ς,
+/// and a Turkish İ gives a plain i.
+namespace wordcount
+
+struct Row { word: str, n: u64 }
+
+fn count(text: str) -> Vec<Row> {
+    let counts: Map<str, u64> = Map.new()
+    let word = ""
+    for c in text.chars() {
+        if std.text.is_alphanumeric(c) {
+            word.push_char(c)
+        } else if !word.is_empty() {
+            add(mut counts, word)
+            word = ""
+        }
+    }
+    if !word.is_empty() { add(mut counts, word) }
+
+    let rows: Vec<Row> = []
+    for w in counts.keys_view() { rows.push(Row { word: w.clone(), n: counts.get_cloned(w) ?? 0 }) }
+    // sorted, so the output never depends on the map's order
+    rows.sort_by { a, b => if a.n == b.n { std.text.cmp(a.word, b.word) } else { b.n.cmp(a.n) } }
+    rows
+}
+
+fn add(mut counts: Map<str, u64>, word: str) {
+    let key = std.text.lower(word)
+    let n = counts.get_cloned(key) ?? 0
+    counts.insert(move key, n + 1)
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let text = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+        let out = std.bytes.Bytes.new()
+        for row in count(text) { out.push_str("${row.n} ${row.word}\n") }
+        std.sys.Stdio.write_out(out)?
+    }
+}

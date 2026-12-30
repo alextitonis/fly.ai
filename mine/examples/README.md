@@ -19,6 +19,7 @@ read outputs where it needs one.
 | [`mandelbrot-tiles`](mandelbrot-tiles) | a 2048 × 2048 image rendered as 64 tiles, then stitched | `count: 64`: each job is a tile | 256 × 256 iteration counts |
 | [`tsp-search`](tsp-search) | travelling salesman by random restarts: keep the best tour | `count: N`: each job is a restart | tour length + city order |
 | [`wordcount-wasi`](wordcount-wasi) | an ordinary program: stdin in, stdout out (WASI) | one input per text file | lines of "count word" |
+| [`blood`](blood) | pi, hash search, Mandelbrot tiles and word count again, in the [Blood](https://github.com/anomalyco/blood) language (WASI) | the same as the Rust versions | the same as the Rust versions |
 | [`matmul-wgsl`](matmul-wgsl) | GPU matrix multiply in a WGSL compute shader, compared within a float tolerance | one input per matrix pair | the product |
 | [`es-cartpole`](es-cartpole) | a fitness for an `evolve` training run: how long a linear policy balances a cart-pole | made by the run, one per batch of perturbations | one f64 score per member |
 | [`train-logreg`](train-logreg) | a train step for a `train` run (softmax regression): the template for bringing your own model | made by the run, one per data shard | the weight change, then the loss |
@@ -125,6 +126,27 @@ node examples/order.ts create --wallet 0x… --program examples/wordcount-wasi/w
 
 A plain `main()` that reads stdin and prints to stdout. Any program built for `wasm32-wasip1` works this way.
 
+### blood
+
+```sh
+node examples/run-local.ts examples/blood/pi.wasm --index 0
+node examples/order.ts create --wallet 0x… --program examples/blood/hash_search.wasm --inputs inputs/ --timeout 60
+```
+
+Four of the jobs above written in Blood, a new language that compiles to WebAssembly: `pi`, `hash_search`,
+`mandelbrot` and `wordcount`. They take the same inputs and give the same outputs as the Rust versions, so
+`make-inputs.ts` and `stitch.ts` work with them too. (Word count differs only on a final Greek Σ and a Turkish İ.)
+
+To rebuild them you need Blood 0.0.27 and [wasi-sdk 32](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-32),
+on macOS or Linux (or WSL):
+
+```sh
+WASI_SDK=/path/to/wasi-sdk bash examples/blood/build.sh
+```
+
+Blood is pre-alpha and changes often, so a newer version may need edits to the source. The prebuilt `.wasm` files
+don't depend on it.
+
 ### matmul-wgsl
 
 ```sh
@@ -181,6 +203,7 @@ number or an offset.
 | Zig | `zig build-exe job.zig -target wasm32-wasi -O ReleaseSmall` |
 | Go | TinyGo: `tinygo build -target=wasip1 -opt=2 -o job.wasm .` |
 | AssemblyScript | `asc job.ts -O3 --runtime stub -o job.wasm` (declare `@external("flyai", "output")`) |
+| Blood | `blood build job.main --target wasm32-wasip1 -o job.wasm` (see [`blood/build.sh`](blood/build.sh)) |
 | GPU | write a `.wgsl` file; no build (see `matmul-wgsl/matmul.wgsl` for the bindings) |
 
 **4. Check it agrees with itself:**

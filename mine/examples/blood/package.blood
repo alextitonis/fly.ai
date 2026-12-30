@@ -1,0 +1,5 @@
+/// fly.ai compute jobs written in Blood. Each file is one program; `build.sh` builds them all.
+Package {
+    name: "flyai_jobs"
+    caps: [.Stdio]
+}

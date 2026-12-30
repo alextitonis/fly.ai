@@ -1,7 +1,7 @@
 /**
  * Every WebAssembly example, run the way miners run it, with its answer checked: pi near 3.14, the hash search finding
  * Bitcoin's genesis nonce, a Mandelbrot tile with the set's edge in it, a valid shortest-of-several TSP tour, and word
- * counts. (matmul.wgsl needs a GPU; mine/src/programtest.ts and the browser tests cover shaders.)
+ * counts. The Blood versions must give the same bytes as the Rust ones. (matmul.wgsl needs a GPU; mine/src/programtest.ts and the browser tests cover shaders.)
  *
  *   node examples/test-examples.ts        (from mine/; `npm run test:examples`)
  */
@@ -25,7 +25,8 @@ const time = async <T>(fn: () => Promise<T>) => {
   return { value, ms: Math.round(performance.now() - t) };
 };
 
-for (const file of ["pi-rust/pi.wasm", "hash-search/hash_search.wasm", "mandelbrot-tiles/mandelbrot_tiles.wasm", "tsp-search/tsp_search.wasm", "wordcount-wasi/wordcount.wasm"]) {
+for (const file of ["pi-rust/pi.wasm", "hash-search/hash_search.wasm", "mandelbrot-tiles/mandelbrot_tiles.wasm", "tsp-search/tsp_search.wasm", "wordcount-wasi/wordcount.wasm",
+  "blood/pi.wasm", "blood/hash_search.wasm", "blood/mandelbrot.wasm", "blood/wordcount.wasm"]) {
   let ok = true;
   try { inspectWasm(here(file)); } catch { ok = false; }
   check(`${file} passes the miners' checks`, ok);
@@ -73,6 +74,41 @@ check("tsp: 8 restarts give valid 60-city tours of different lengths", valid && 
 const WC = here("wordcount-wasi/wordcount.wasm");
 const wc = new TextDecoder().decode((await runWasm(WC, new TextEncoder().encode("a fly, a fly and a spider"), seed, 1 << 16)).output);
 check("wordcount (WASI)", wc === "3 a\n2 fly\n1 and\n1 spider\n", JSON.stringify(wc));
+
+// blood: each program gives exactly the bytes its Rust twin gives
+const text = (s: string) => new TextEncoder().encode(s);
+const twin = async (name: string, blood: string, rust: string, inputs: Uint8Array[]) => {
+  const [B, R] = [here(blood), here(rust)];
+  let same = true;
+  let bloodMs = 0;
+  let rustMs = 0;
+  for (const input of inputs) {
+    const b = await time(() => runWasm(B, input, seed, 1 << 20));
+    const r = await time(() => runWasm(R, input, seed, 1 << 20));
+    same &&= b.value.output.length > 0 && Buffer.from(b.value.output).equals(Buffer.from(r.value.output));
+    bloodMs += b.ms;
+    rustMs += r.ms;
+  }
+  check(`blood ${name}: ${inputs.length} jobs, the same bytes as Rust`, same, `${bloodMs} ms, Rust ${rustMs} ms`);
+};
+const custom = new Uint8Array(12);
+new DataView(custom.buffer).setBigUint64(0, 0xffff_ffff_ffff_ffffn, true);
+new DataView(custom.buffer).setUint32(8, 1_000_000, true);
+await twin("pi", "blood/pi.wasm", "pi-rust/pi.wasm", [...Array.from({ length: 10 }, (_, j) => index(j)), index(0xffff_ffff), custom]);
+const easy = Buffer.from("00ffffff" + "ff".repeat(28), "hex"); // about 1 nonce in 256 is a hit
+await twin("hash search", "blood/hash_search.wasm", "hash-search/hash_search.wasm", [
+  hashInput(genesis, 2083236800, 100, Buffer.from(DIFF1, "hex")), // the genesis nonce
+  hashInput(genesis, 0, 2000, easy), // a few hits
+  hashInput(genesis, 0, 200_000, easy), // stops at 64 hits
+  hashInput(genesis, 0xffff_ff00, 200_000, Buffer.from(DIFF1, "hex")), // the nonce wraps past 2^32
+]);
+await twin("mandelbrot", "blood/mandelbrot.wasm", "mandelbrot-tiles/mandelbrot_tiles.wasm", [0, 27, 28, 63].map(index));
+// (not a final Greek Σ or a Turkish İ: Blood lowercases those one letter at a time, Rust by the full Unicode rules)
+await twin("wordcount", "blood/wordcount.wasm", "wordcount-wasi/wordcount.wasm", [
+  text("a fly, a fly and a spider"),
+  text("Ünïcode ÇA ça; x1 X1 1x\n\t日本 日本! ΣΑ straße STRASSE no-end"),
+  text("the quick brown fly jumps over the lazy spider ".repeat(5000)),
+]);
 
 console.log(failed ? `${failed} FAILED` : "example checks passed");
 process.exit(failed ? 1 : 0);

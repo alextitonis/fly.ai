@@ -1,0 +1,52 @@
+/// One tile of a 2048 x 2048 Mandelbrot image: the same job as ../mandelbrot-tiles, with the same bytes out, so
+/// ../mandelbrot-tiles/stitch.ts joins these tiles too. Order it with `count: 64`.
+///
+/// Input: 4 bytes, u32 LE tile number (0..63, row by row in an 8 x 8 grid).
+/// Output: 256 x 256 u16 LE iteration counts (131,072 bytes); 0 means inside the set.
+/// WebAssembly floats give the same bits on every machine, so miners agree exactly.
+namespace mandelbrot
+
+const GRID: u32 = 8
+const TILE: u32 = 256
+const MAX_ITER: u32 = 2000
+const X0: f64 = -2.2
+const X1: f64 = 1.0
+const Y0: f64 = -1.6
+const Y1: f64 = 1.6
+
+/// Steps until the point escapes, or 0 if it never does.
+fn escape(cx: f64, cy: f64) -> u16 {
+    let x: f64 = 0.0
+    let y: f64 = 0.0
+    let i: u32 = 0
+    while i < MAX_ITER && x * x + y * y <= 4.0 {
+        let t = x * x - y * y + cx
+        y = 2.0 * x * y + cy
+        x = t
+        i += 1
+    }
+    if i == MAX_ITER { 0 } else { std.num.max(i, 1).to_u16() }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        if input.len() != 4 { return 1 }
+        let tile = std.bytes.load_u32_le(input, 0)
+        if tile >= GRID * GRID { return 1 }
+        let left = (tile % GRID) * TILE
+        let top = (tile / GRID) * TILE
+        let size = (GRID * TILE).to_f64()
+
+        let out = std.bytes.Bytes.with_capacity(131_072)
+        for py in 0..TILE {
+            for px in 0..TILE {
+                let cx = X0 + (X1 - X0) * ((left + px).to_f64() + 0.5) / size
+                let cy = Y0 + (Y1 - Y0) * ((top + py).to_f64() + 0.5) / size
+                out.push_u16_le(escape(cx, cy))
+            }
+        }
+        std.sys.Stdio.write_out(out)?
+        0
+    }
+}

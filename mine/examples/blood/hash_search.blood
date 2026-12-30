@@ -1,0 +1,128 @@
+/// Proof-of-work nonce search, double SHA-256 over an 80-byte block header (Bitcoin's scheme): the same job as
+/// ../hash-search, with the same inputs (../hash-search/make-inputs.ts) and the same bytes out.
+///
+/// Input, 116 bytes:
+///   76 bytes  the header without its nonce, as serialized
+///   u32 LE    first nonce
+///   u32 LE    how many nonces to try
+///   32 bytes  target, big-endian: a hash (in display order, reversed) at or below it is a hit
+/// Output: u32 LE number of hits (at most 64), then for each: u32 LE nonce + 32-byte hash in display order.
+///
+/// Speed: the header's first 64 bytes never change within a job, so their SHA-256 state (the midstate) is computed
+/// once; each nonce then costs two compressions with fixed padding and no allocation.
+namespace hash_search
+
+const K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]
+const H0: [u32; 8] = [
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+]
+
+/// One SHA-256 compression of a 16-word block, from state `s`.
+@overflow(wrap)
+fn compress(s: [u32; 8], block: [u32; 16]) -> [u32; 8] {
+    let w: [u32; 64] = [0; 64]
+    for i in 0..16u64 { w[i] = block[i] }
+    for i in 16..64u64 {
+        let x = w[i - 15]
+        let y = w[i - 2]
+        let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3)
+        let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10)
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1
+    }
+    let a = s[0]
+    let b = s[1]
+    let c = s[2]
+    let d = s[3]
+    let e = s[4]
+    let f = s[5]
+    let g = s[6]
+    let h = s[7]
+    for i in 0..64u64 {
+        let t1 = h + (e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]
+        let t2 = (a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22)) + ((a & b) ^ (a & c) ^ (b & c))
+        h = g
+        g = f
+        f = e
+        e = d + t1
+        d = c
+        c = b
+        b = a
+        a = t1 + t2
+    }
+    [s[0] + a, s[1] + b, s[2] + c, s[3] + d, s[4] + e, s[5] + f, s[6] + g, s[7] + h]
+}
+
+/// The digest in display order: every byte reversed.
+fn display(h: [u32; 8]) -> [u8; 32] {
+    let out: [u8; 32] = [0; 32]
+    for i in 0..32u64 {
+        let k = 31 - i
+        out[i] = (h[k / 4] >> (24 - 8 * (k % 4)).to_u32()).to_u8()
+    }
+    out
+}
+
+@overflow(wrap)
+fn nonce_at(start: u32, k: u32) -> u32 { start + k }
+
+fn search(input: [u8]) -> std.bytes.Bytes {
+    let start = std.bytes.load_u32_le(input, 76)
+    let count = std.bytes.load_u32_le(input, 80)
+    let target_top = std.bytes.load_u32_be(input, 84)
+
+    // header bytes 0..64: the midstate
+    let first: [u32; 16] = [0; 16]
+    for i in 0..16u64 { first[i] = std.bytes.load_u32_be(input, i * 4) }
+    let mid = compress(H0, first)
+
+    // header bytes 64..80 (end of the merkle root, time, bits, nonce), then SHA-256 padding for 80 bytes
+    let tail: [u32; 16] = [0; 16]
+    for i in 0..3u64 { tail[i] = std.bytes.load_u32_be(input, 64 + i * 4) }
+    tail[4] = 0x8000_0000
+    tail[15] = 80 * 8
+    // the second hash: 32 bytes of digest, then padding for 32 bytes
+    let second: [u32; 16] = [0; 16]
+    second[8] = 0x8000_0000
+    second[15] = 32 * 8
+
+    let found: u32 = 0
+    let hits = std.bytes.Bytes.new()
+    for k in 0..count {
+        let nonce = nonce_at(start, k)
+        tail[3] = nonce.swap_bytes() // little-endian in the header; SHA-256 reads big-endian words
+        let h1 = compress(mid, tail)
+        for i in 0..8u64 { second[i] = h1[i] }
+        let h2 = compress(H0, second)
+        // the display order's first word is the digest's last word byte-swapped: a cheap first test
+        if h2[7].swap_bytes() > target_top { continue }
+        let hash = display(h2)
+        if !(std.bytes.cmp(hash, input[84..116]) is .Greater) {
+            hits.push_u32_le(nonce)
+            hits.push_bytes(hash)
+            found += 1
+            if found == 64 { break }
+        }
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(found)
+    out.push_bytes(hits)
+    out
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        if input.len() != 116 { return 1 }
+        std.sys.Stdio.write_out(search(input))?
+        0
+    }
+}

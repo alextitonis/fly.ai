@@ -1,0 +1,51 @@
+/// Monte Carlo pi: the same job as ../pi-rust, with the same bytes out.
+///
+/// Input, either:
+///   4 bytes  (a `count` job: its job number, u32 LE) -> seed = job number + 1, 5,000,000 samples
+///   12 bytes (uploaded inputs): u64 seed, u32 samples, little-endian
+/// Output: 8 bytes, little-endian u64: how many random points fell inside the quarter circle.
+///
+/// Add the counts over all jobs: pi = 4 * hits / (jobs * samples). Integer math only, so every miner agrees.
+namespace pi
+
+@overflow(wrap)
+fn hits(seed: u64, samples: u32) -> u64 {
+    // splitmix the seed so neighbouring job numbers start far apart, then xorshift64*
+    let state: u64 = seed + 0x9E37_79B9_7F4A_7C15
+    state = (state ^ (state >> 30)) * 0xBF58_476D_1CE4_E5B9
+    state = ((state ^ (state >> 27)) * 0x94D0_49BB_1331_11EB) | 1
+    let radius2: u64 = 1 << 62
+    let inside: u64 = 0
+    for _ in 0..samples {
+        state ^= state >> 12
+        state ^= state << 25
+        state ^= state >> 27
+        let x: u64 = (state * 0x2545_F491_4F6C_DD1D) >> 33
+        state ^= state >> 12
+        state ^= state << 25
+        state ^= state >> 27
+        let y: u64 = (state * 0x2545_F491_4F6C_DD1D) >> 33
+        if x * x + y * y < radius2 { inside += 1 }
+    }
+    inside
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        let seed: u64 = 0
+        let samples: u32 = 5_000_000
+        if input.len() == 4 {
+            seed = std.bytes.load_u32_le(input, 0).to_u64() + 1
+        } else if input.len() == 12 {
+            seed = std.bytes.load_u64_le(input, 0)
+            samples = std.bytes.load_u32_le(input, 8)
+        } else {
+            return 1
+        }
+        let out = std.bytes.Bytes.new()
+        out.push_u64_le(hits(seed, samples))
+        std.sys.Stdio.write_out(out)?
+        0
+    }
+}
