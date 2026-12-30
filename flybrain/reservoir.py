@@ -140,6 +140,10 @@ def bases_for(X: np.ndarray, ks) -> dict:
     mu = X.mean(0, dtype=np.float64).astype(np.result_type(X.dtype, np.float32))
     out, vt, rank = {}, None, 0
     for k in ks:
+        if k is not None and k < 0:
+            # vt[:k] with a negative k keeps all but the last |k| components,
+            # so components=-1 silently fit a readout with rank-1 components
+            raise ValueError(f"components must be None or >= 0, got {k}")
         if k is None:
             P = np.eye(X.shape[1], dtype=np.float32)
         else:

@@ -400,3 +400,10 @@ def test_grouped_logistic_cv_removes_leave_one_out_prior_shift():
     assert r_reg.cv_score > 0.7
     r_grid = Readout.fit(X_noisy, y8, kind="logistic", groups=g8)
     assert r_grid.lam >= 1.0
+
+
+def test_bases_for_refuses_negative_components():
+    from flybrain.reservoir import bases_for
+    X = np.random.default_rng(0).normal(size=(20, 5))
+    with pytest.raises(ValueError, match="components"):
+        bases_for(X, [-1])                     # kept rank-1 components silently
