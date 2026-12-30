@@ -218,6 +218,16 @@ class FlyBrain:
         mask = np.isin(self.cell_type, types)
         if self.superclass is not None:
             mask |= np.isin(self.superclass, types)
+        elif not np.isin(types, self.cell_type).all():
+            # A brain.npz from before superclass was stored still loads, and
+            # cell-type lookups on it are exact. But a name that matches no
+            # cell type may be a superclass this file cannot resolve:
+            # returning the partial match would silently drop those neurons
+            # (stimulate() on the result is a no-op), where sensory_input=
+            # False and the controls refuse the same file out loud.
+            missing = np.atleast_1d(types)[~np.isin(types, self.cell_type)]
+            raise RuntimeError(f"brain.npz has no superclass, so {missing.tolist()} cannot be "
+                               "resolved as a superclass; run `flybrain build`")
         if side:
             mask &= self.side == side
         return np.flatnonzero(mask)

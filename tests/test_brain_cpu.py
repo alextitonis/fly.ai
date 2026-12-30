@@ -19,6 +19,26 @@ def test_loads_fixture_and_finds_cells(make_brain):
     assert set(brain.groups) == {"escape_L", "escape_R"}
 
 
+def test_cells_on_legacy_brain_without_superclass(brain_dir, tmp_path):
+    """A brain.npz from before superclass was stored still loads and answers
+    cell-type lookups, but a superclass name must not silently resolve to no
+    neurons (or to only the cell-type half of a mixed query)."""
+    import shutil
+
+    from flybrain import FlyBrain
+
+    meta = np.load(brain_dir / "brain.npz")
+    np.savez(tmp_path / "brain.npz", **{k: meta[k] for k in meta.files if k != "superclass"})
+    shutil.copy(brain_dir / "weights.npz", tmp_path / "weights.npz")
+    brain = FlyBrain(data=tmp_path, device="cpu")
+    assert brain.superclass is None
+    assert set(brain.cells(["LC4"], side="L")) == set(LC4["L"])
+    with pytest.raises(RuntimeError, match="no superclass"):
+        brain.cells(["descending_neuron"])
+    with pytest.raises(RuntimeError, match="no superclass"):
+        brain.cells(["LC4", "descending_neuron"])
+
+
 def test_silent_network_stays_silent(make_brain):
     """Tonic drive alone settles below threshold (0.14 / (1 - e^-0.2) = 0.77)."""
     brain = make_brain(noise=False)
