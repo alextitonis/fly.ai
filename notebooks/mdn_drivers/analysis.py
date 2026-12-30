@@ -273,10 +273,12 @@ def run_screen(brain, W, ranks, OUT, extra_readouts=None):
             for key, series in rates.items():
                 diffs = series - blanks_map[key]
                 mean, sdv, sem = summarize(diffs)
+                post = group(brain, key.split('_')[0], key[-1]) if key.startswith(('MDN_', 'DNp09_', 'MAN_')) and key[-1] in 'LR' else np.array([], dtype=int)
+                direct = float(W[post][:, idx].sum()) if len(post) else 0.0
                 rows.append(dict(cell_type='LC16_deep_dive', side=side, rank='', n=len(idx), set='candidate',
                                  strength=float(strength), steps=int(steps), readout=key, mean_delta_hz=mean,
                                  sd_hz=sdv, sem_hz=sem, seed_deltas=';'.join(f'{x:.6f}' for x in diffs),
-                                 direct_weight=float(W[group(brain, 'MDN', side)][:, idx].sum())))
+                                 direct_weight=direct))
     fields = ['cell_type', 'side', 'rank', 'n', 'set', 'strength', 'steps', 'readout',
               'mean_delta_hz', 'sd_hz', 'sem_hz', 'seed_deltas', 'direct_weight']
     with open(OUT / 'responses.csv', 'w', newline='', encoding='utf8') as f:
