@@ -290,9 +290,24 @@ class Readout:
         pool = False
         for train, test in folds(len(X), groups):
             Xtr, ytr, Xte, yte = X[train], y[train], X[test], y[test]
-            if kind == "logistic" and ytr.min() == ytr.max():
-                continue                    # nothing to learn a boundary from in this fold
             pool |= kind == "logistic" and yte.min() == yte.max()
+            if kind == "logistic" and ytr.min() == ytr.max():
+                # Nothing to learn a boundary from in this fold, but skipping it
+                # leaves its rows out of the pooled out-of-fold predictions --
+                # and every row of the opposite class sits in this fold, so the
+                # pooled rows that remain are single-class and their AUC is NaN
+                # for every grid point (grouped CV with a single minority
+                # episode always raised "cross-validation produced no score").
+                # Score the fold as the null it is: 0.5 in the prior-corrected
+                # space the pooled predictions live in, the same value a
+                # silent population scores.
+                for g in grid:
+                    oof[g][test] = 0.5
+                    if not pool:
+                        score = auc(yte, oof[g][test])
+                        if not np.isnan(score):
+                            scores[g].append(score)
+                continue
             bases = bases_for(Xtr, components)
             prior_logit = 0.0
             if kind == "logistic":
