@@ -104,7 +104,7 @@ class FlyBrain:
         """data: folder with brain.npz and weights.npz (default $FLY_DATA, else ~/fly-data).
         If they aren't there, the prebuilt brain is downloaded into it first (~260 MB, once).
 
-        dt: step length in seconds (default 0.020). tonic and the eye input are
+        dt: finite, positive step length in seconds (default 0.020). tonic and the eye input are
         rescaled so a silent neuron, and a photoreceptor under constant drive,
         settle at the same voltage as in the calibrated 20 ms model.
 
@@ -133,6 +133,8 @@ class FlyBrain:
         self.batch = int(batch)
         if dt is not None:
             self.dt = float(dt)
+        if not np.isfinite(self.dt) or self.dt <= 0:
+            raise ValueError("dt must be finite and positive")
         scale = (1 - np.exp(-self.dt / self.tau)) / (1 - np.exp(-0.020 / self.tau))
         self.tonic = type(self).tonic * scale
         self.eye_gain = type(self).eye_gain * scale

@@ -141,6 +141,12 @@ def test_refractory_period_caps_firing(make_brain):
     assert counts[0] <= 30 // 5 + 1
 
 
+@pytest.mark.parametrize("dt", [0.0, -0.02, np.nan, np.inf, -np.inf])
+def test_dt_must_be_finite_and_positive(make_brain, dt):
+    with pytest.raises(ValueError, match="dt"):
+        make_brain(dt=dt)
+
+
 def test_dt_rescales_tonic_to_the_same_resting_voltage(make_brain):
     rest = []
     for dt in (0.020, 0.005):
