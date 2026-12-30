@@ -262,7 +262,13 @@ class Sleeper:
     def wake(self, X, y, context="all") -> None:
         """Keep the day's examples for tonight. context: one label for all rows, or one per row."""
         X, y = np.asarray(X, float), np.asarray(y, float)
+        if len(X) != len(y):
+            raise ValueError(f"X and y must have the same length, got {len(X)} and {len(y)}")
         ctx = np.asarray([context] * len(X) if np.ndim(context) == 0 else context, dtype=object)
+        if len(ctx) != len(X):
+            raise ValueError(f"context has {len(ctx)} labels for {len(X)} rows")
+        if len(X) == 0:
+            return
         self._buf.append((X, y, ctx))
 
     # -- use
