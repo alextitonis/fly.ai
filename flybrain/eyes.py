@@ -25,6 +25,7 @@ class Blob:
 
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
+    azimuth = np.asarray(azimuth, dtype=np.float32)
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
     for b in blobs:
         inside = np.abs(azimuth - b.center) <= b.half_width
@@ -34,7 +35,7 @@ def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
 
 class Eyes:
     def __init__(self, azimuth: np.ndarray):
-        self.azimuth = azimuth
+        self.azimuth = np.asarray(azimuth, dtype=np.float32)
         self.previous: np.ndarray | None = None
 
     def drive(self, blobs: list[Blob]) -> np.ndarray:
@@ -73,7 +74,15 @@ class FeatureDetectors:
         unknown = set(encoder) - set(ENCODER)
         if unknown:
             raise ValueError(f"unknown encoder parameters: {sorted(unknown)}")
-        self.p = {k: np.asarray(encoder.get(k, v), np.float32) for k, v in ENCODER.items()}
+        batch = getattr(brain, "batch", None)
+        params = {}
+        for k, v in ENCODER.items():
+            arr = np.asarray(encoder.get(k, v), np.float32)
+            if arr.ndim > 1 or (arr.ndim == 1 and batch is not None and arr.shape != (batch,)):
+                want = f"a scalar or ({batch},) array" if batch is not None else "a scalar or 1-D array"
+                raise ValueError(f"encoder parameter {k!r} must be {want}, got shape {arr.shape}")
+            params[k] = arr
+        self.p = params
         self.cells = {ch: {s: brain.cells(types, s) for s in "LR"} for ch, types in CHANNELS.items()}
         self.previous: dict = {}
         self.last = {f"{ch}{s}": 0.0 for ch in CHANNELS for s in "LR"}   # for display: mean over flies
@@ -104,13 +113,13 @@ class FeatureDetectors:
         if opp is not None:
             dx, size = opp
             s = "L" if dx < 0 else "R"
-            angle, growth = angle_and_growth("opp", s, dx, size)
+            angle, growth = angle_and_growth(("opp", None), s, dx, size)
             drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
             drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
             s = "L" if dx < 0 else "R"
-            _, growth = angle_and_growth(key, s, dx, size)
+            _, growth = angle_and_growth(("shot", key), s, dx, size)
             drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
         self.previous = seen
         self.last = {key: float(np.mean(amount)) for key, amount in drive.items()}
