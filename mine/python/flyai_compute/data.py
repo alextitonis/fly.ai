@@ -21,15 +21,21 @@ def _np():
         return None
 
 
+def _is_int_label(v: Any, np: Any) -> bool:
+    if isinstance(v, bool) or (np is not None and isinstance(v, np.bool_)):
+        return False
+    return isinstance(v, int) or (np is not None and isinstance(v, np.integer))
+
+
 def _floats(x: Any) -> tuple:
     """(flat little-endian f32 bytes, rows, cols) from a 2-D numpy array or a list of rows."""
     np = _np()
     if np is not None and isinstance(x, np.ndarray):
-        if x.ndim != 2:
-            raise ValueError("x must be 2-D: rows x features")
+        if x.ndim != 2 or x.shape[0] == 0 or x.shape[1] == 0:
+            raise ValueError("x must be a non-empty 2-D array: rows x features")
         return x.astype("<f4").tobytes(), x.shape[0], x.shape[1]
     rows = [list(r) for r in x]
-    if not rows or any(len(r) != len(rows[0]) for r in rows):
+    if not rows or not rows[0] or any(len(r) != len(rows[0]) for r in rows):
         raise ValueError("x must be a non-empty list of equal-length rows")
     a = array("f", (float(v) for r in rows for v in r))
     if struct.pack("=I", 1) != struct.pack("<I", 1):
@@ -50,12 +56,22 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
         if y.ndim == 1 and np.issubdtype(y.dtype, np.integer):
             labels = [int(v) for v in y]
         else:
+            if len(y) == 0:
+                raise ValueError("one target row per x row")
             yb, yr, yc = _floats(y.reshape(len(y), -1).astype("float64"))
-    elif all(isinstance(v, int) for v in y):
-        labels = [int(v) for v in y]
     else:
-        yy = [v if isinstance(v, (list, tuple)) else [v] for v in y]
-        yb, yr, yc = _floats(yy)
+        ys = list(y)
+        if not ys:
+            raise ValueError("one target row per x row")
+        if all(_is_int_label(v, np) for v in ys):
+            labels = [int(v) for v in ys]
+        else:
+            yy = [
+                v.tolist() if (np is not None and isinstance(v, np.ndarray) and v.ndim > 0)
+                else (v if isinstance(v, (list, tuple)) else [v])
+                for v in ys
+            ]
+            yb, yr, yc = _floats(yy)
     if labels is not None:
         if len(labels) != rows:
             raise ValueError("one label per row")
@@ -73,20 +89,21 @@ def label_classes(*ys):
     split into shards needs one count for every shard: inferred per shard, a shard without the highest
     class would claim fewer classes than the model has outputs."""
     top = -1
+    np = _np()
     for y in ys:
         if y is None:
             continue
-        np = _np()
         if np is not None and isinstance(y, np.ndarray):
             if y.ndim != 1 or not np.issubdtype(y.dtype, np.integer):
                 return None
             if len(y):
                 top = max(top, int(y.max()))
-        elif all(isinstance(v, int) for v in y):
-            if len(y):
-                top = max(top, max(int(v) for v in y))
         else:
-            return None
+            seq = list(y)
+            if not all(_is_int_label(v, np) for v in seq):
+                return None
+            if seq:
+                top = max(top, max(int(v) for v in seq))
     return top + 1 if top >= 0 else None
 
 
