@@ -237,19 +237,36 @@ class FlyBrain:
         self.xp.add.at(self.v, self._idx(idx), self._amount(amount))
 
     def synaptic_input(self, fired):
-        """Input current (n, batch) from the flat spike indices of the last step."""
+        """Input current (n, batch) from the flat spike indices of the last step,
+        or from the per-fly list of neuron-index arrays returned by `step()`."""
         xp, B = self.xp, self.batch
+        per_fly = B > 1 and isinstance(fired, list) and len(fired) == B and all(
+            not np.isscalar(f) for f in fired
+        )
         if self.device == "cuda":
             spikes = xp.zeros((self.n, B), xp.float32)
-            spikes.ravel()[fired] = 1.0
+            if per_fly:
+                for b, f in enumerate(fired):
+                    idx = xp.asarray(f, dtype=xp.int64)
+                    if idx.size:
+                        spikes[idx, b] = 1.0
+            else:
+                flat = xp.asarray(fired, dtype=xp.int64)
+                if flat.size:
+                    spikes.ravel()[flat] = 1.0
             if B == 1:
                 return (self._W @ spikes[:, 0])[:, None]
             return self._W @ spikes
-        rows, cols = np.divmod(fired, B)
+        if per_fly:
+            by_fly = [np.asarray(f, dtype=np.int64).ravel() for f in fired]
+        else:
+            flat = np.asarray(fired, dtype=np.int64).ravel()
+            rows, cols = np.divmod(flat, B)
+            by_fly = [rows[cols == b] for b in range(B)]
         if self.deterministic:
             return np.column_stack([_propagate_csr(self.csr_indptr, self.csr_indices, self.csr_weights,
-                                                   rows[cols == b], self.n) for b in range(B)])
-        return np.column_stack([_propagate(self.indptr, self.indices, self.weights, rows[cols == b], self.n)
+                                                   by_fly[b], self.n) for b in range(B)])
+        return np.column_stack([_propagate(self.indptr, self.indices, self.weights, by_fly[b], self.n)
                                 for b in range(B)])
 
     def step(self, eye_drive: np.ndarray | None = None, inject=()):
