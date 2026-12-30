@@ -277,3 +277,25 @@ def test_export_web_split_parts_join_in_listed_order(tmp_path, monkeypatch):
     info = export_web(out_dir, data=src_dir)
     assert info["parts"] == ["weights.0.bin"]
     assert not (out_dir / "weights.1.bin").exists()
+
+
+def test_meta_params_carry_every_model_parameter(tmp_path):
+    # meta.bin's params are what a web page runs the brain with, but eye_gain
+    # -- the scale FlyBrain.step applies to eye_drive -- was missing, so the
+    # page had to hardcode 0.62 and would silently drift if it changed here.
+    import gzip
+    import struct
+
+    from flybrain import FlyBrain
+
+    src_dir = tmp_path / "brain_params"
+    src_dir.mkdir()
+    _write_custom_brain(src_dir, sparse.csr_matrix((3, 3), dtype=np.float32))
+    out_dir = tmp_path / "web_params"
+    export_web(out_dir, data=src_dir)
+    raw = gzip.decompress((out_dir / "meta.bin").read_bytes())
+    magic, ver, n, header_len = struct.unpack("<4sIII", raw[:16])
+    assert magic == b"FLYM"
+    header = json.loads(raw[16:16 + header_len])
+    for name in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp", "eye_gain"):
+        assert header["params"][name] == getattr(FlyBrain, name)

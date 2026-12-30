@@ -115,7 +115,8 @@ def export_web(out: Path | str, data: Path | str | None = None, sensory_input: b
     side = np.select([meta["side"].astype(str) == "L", meta["side"].astype(str) == "R"], [1, 2], 0).astype(np.uint8)
     header = json.dumps({
         "types": types.tolist(), "superclasses": classes.tolist(), "sensory_input": sensory_input,
-        "params": {k: getattr(FlyBrain, k) for k in ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp")},
+        "params": {k: getattr(FlyBrain, k) for k in
+                   ("dt", "tau", "gain", "tonic", "noise_hz", "noise_amp", "eye_gain")},
     }).encode()
     # mtime=0, like the weights stream above: gzip.open would stamp the
     # current time into the header, so two exports of the same brain would
