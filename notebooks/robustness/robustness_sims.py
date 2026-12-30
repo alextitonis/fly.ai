@@ -154,7 +154,8 @@ def _batch_trial(b, target, amount, seed, warm, steps, read):
     tot = np.zeros((steps, B), np.int64)
     inject = [(target, amount)] if (target is not None and amount > 0) else []
     for s in range(steps):
-        for k, f in enumerate(b.step(inject=inject)):
+        fired = b.step(inject=inject)
+        for k, f in enumerate([fired] if B == 1 else fired):
             hit = np.isin(read, f)
             counts[hit, k] += 1
             first[hit & (first[:, k] < 0), k] = s
@@ -286,7 +287,8 @@ def _bump_run(b, wedge_code, stim, H, T):
     tot = np.zeros((T, B), np.int64)
     for s in range(T):
         inj = [(stim, H["level"])] if (stim is not None and H["on"] <= s < H["off"]) else []
-        for k, f in enumerate(b.step(inject=inj)):
+        fired = b.step(inject=inj)
+        for k, f in enumerate([fired] if B == 1 else fired):
             cnt[s, :, k] = np.bincount(wedge_code[f], minlength=9)[:8]
             tot[s, k] = len(f)
     return cnt, tot
