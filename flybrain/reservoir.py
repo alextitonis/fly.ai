@@ -86,17 +86,27 @@ class Trace:
         self.decay = np.float32(np.exp(-brain.dt / tau))
 
     def observe(self, fired) -> np.ndarray:
-        """`fired`: whatever `FlyBrain.step()` returned -- one array of spike indices
-        (batch 1), or a list of them, one per fly. Returns `features()`."""
+        """`fired`: whatever `FlyBrain.step()` returned -- one 1-D sequence of spike
+        indices (batch 1), or a list of per-fly spike sequences (batch > 1). Returns `features()`."""
         self.trace *= self.decay
-        flies = fired if isinstance(fired, list) else [fired]
+        if isinstance(fired, list) and (
+            self.batch > 1 or (len(fired) == 1 and isinstance(fired[0], (list, tuple, np.ndarray)))
+        ):
+            flies = fired
+        else:
+            flies = [fired]
+        if len(flies) != self.batch:
+            raise ValueError(f"expected spike lists for {self.batch} flies, got {len(flies)}")
         if self.aggregate == "mean":
+            step = 1.0 / self.batch
             for f in flies:
-                slots = self.slot[f]
-                self.trace[slots[slots >= 0]] += 1.0 / len(flies)
+                idx = np.asarray(f, dtype=np.int64).ravel()
+                slots = self.slot[idx]
+                self.trace[slots[slots >= 0]] += step
         else:
             for b, f in enumerate(flies):
-                slots = self.slot[f]
+                idx = np.asarray(f, dtype=np.int64).ravel()
+                slots = self.slot[idx]
                 self.trace[slots[slots >= 0], b] += 1.0
         return self.features()
 
