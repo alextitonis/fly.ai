@@ -24,14 +24,16 @@ class Detector(ABC):
     def detect(self, frame: np.ndarray | None, pose: Pose, camera: Camera | None) -> list[Detection]: ...
 
 
-def ground_point(pose: Pose, camera: Camera, u: float = 0.0, v: float = 0.0) -> np.ndarray:
+def ground_point(pose: Pose, camera: Camera, u: float = 0.0, v: float = 0.0, *, aspect: float = 4 / 3) -> np.ndarray:
     """Where a pixel's ray meets flat ground. u, v: -1..1 across and down the picture from its centre.
+    Pixels are square and aspect is the frame width divided by its height.
     Height is above ground, so over trees it's rough; good enough to send someone to look."""
-    vfov = camera.hfov * 0.75
-    down = camera.pitch + v * vfov / 2                       # radians below the horizon
-    down = max(down, np.radians(5))
-    ahead = pose.z / np.tan(down)                            # metres ahead along the camera's direction
-    side = -u * np.hypot(ahead, pose.z) * np.tan(camera.hfov / 2)   # + u = right of picture = right of the drone
+    half_width = np.tan(camera.hfov / 2)                     # image plane at unit depth
+    row = v * half_width / aspect
+    down = max(camera.pitch + np.arctan(row), np.radians(5))
+    depth = pose.z / (np.hypot(1.0, row) * np.sin(down))    # distance along the optical axis
+    ahead = pose.z / np.tan(down)
+    side = -u * half_width * depth                           # picture right is negative left
     c, s = np.cos(pose.heading), np.sin(pose.heading)
     return np.array([pose.x + c * ahead - s * side, pose.y + s * ahead + c * side])
 
@@ -66,5 +68,5 @@ class SmokeDetector(Detector):
         mean = float(np.mean([s for _, s in self.scores]))
         if len(self.scores) < self.scores.maxlen or mean < self.cutoff:
             return []
-        p = ground_point(pose, camera, 0.0, 0.33)
+        p = ground_point(pose, camera, 0.0, 0.33, aspect=frame.shape[1] / frame.shape[0])
         return [Detection("fire", float(p[0]), float(p[1]), mean, pose.t, "smoke.py")]
