@@ -187,7 +187,11 @@ def fit_logistic(Z: np.ndarray, y: np.ndarray, lam: float):
         r = (expit(z) - y) / len(y)
         return loss, np.append(Z.T @ r + lam * w[:-1], r.sum())
 
-    w = minimize(objective, np.zeros(Z.shape[1] + 1), jac=True, method="L-BFGS-B").x
+    p = float(np.mean(y == 1))
+    w0 = np.zeros(Z.shape[1] + 1)
+    if 0.0 < p < 1.0:
+        w0[-1] = float(np.log(p / (1.0 - p)))
+    w = minimize(objective, w0, jac=True, method="L-BFGS-B").x
     return w[:-1], w[-1]
 
 
