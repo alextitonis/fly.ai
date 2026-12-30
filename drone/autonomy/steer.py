@@ -58,7 +58,8 @@ class BrainSteer(Steerer):
         from follow import TURN_GAIN, FollowPilot, FollowSenses
         from sim import Thing
         self.Thing = Thing
-        pilot_module.TURN_GAIN = TURN_GAIN if turn_gain is None else turn_gain
+        self._pilot_module = pilot_module
+        self.turn_gain = float(TURN_GAIN if turn_gain is None else turn_gain)
         self.brain = FlyBrain(seed=seed, sensory_input=sensory_input)
         if rewire:
             from flytalk import rewire as scramble
@@ -72,7 +73,12 @@ class BrainSteer(Steerer):
         b, dist = self.bearing(pose, goal)
         target = self.Thing("leader", b, dist, self.target_size)
         self.pilot.observe(self.brain.step(None, self.senses.inject([target])))
-        yaw = self.pilot.command(pose.t, pose.z)["yaw_rate"]
+        prev_gain = self._pilot_module.TURN_GAIN
+        self._pilot_module.TURN_GAIN = self.turn_gain
+        try:
+            yaw = self.pilot.command(pose.t, pose.z)["yaw_rate"]
+        finally:
+            self._pilot_module.TURN_GAIN = prev_gain
         forward = self.speed * max(0.0, np.cos(b)) * min(1.0, dist / 2.0 + 0.3)
         return Command(forward, self.climb(pose, height), float(np.clip(yaw, -2.0, 2.0)))
 
