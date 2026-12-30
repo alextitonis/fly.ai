@@ -343,8 +343,8 @@ class Sleeper:
         # only the last context woken, and the gate would never see tonight's other
         # contexts -- a candidate could regress on them and still be accepted.
         val = np.zeros(len(X), bool)
+        groups = [np.arange(len(X))] if ctx is None else [np.flatnonzero(ctx == c) for c in dict.fromkeys(ctx.tolist())]
         if cur is not None and len(X) >= 2:
-            groups = [np.arange(len(X))] if ctx is None else [np.flatnonzero(ctx == c) for c in dict.fromkeys(ctx.tolist())]
             if len(groups) == 1:
                 val[len(X) - min(len(X) - 1, max(1, int(len(X) * self.val_share))):] = True
             else:
@@ -363,17 +363,16 @@ class Sleeper:
         n_val = int(val.sum())
         train = ~val
         if held is not None:
-            held_here = held[held_pos]
-            if (train & ~held_here).any():
-                train = train & ~held_here
-            elif train.any():
-                # Every training row was drawn into the forgetting slice (a
-                # one-row night at the default hold_out, or hold_out=1): the
-                # candidate still has to train on them, so they cannot also be
-                # the slice that is only ever used to check forgetting. Unmark
-                # them in the shared draw, so memory.add stores them as train
-                # rows; tonight's val rows stay held, as they were not trained on.
-                held[held_pos[train]] = False
+            for idx in groups:
+                g_train = idx[train[idx]]
+                if g_train.size and held[held_pos[g_train]].all():
+                    # Every training row of this context was drawn into the
+                    # forgetting slice (e.g. a small/new context woken beside a
+                    # larger one, or a one-row night): keep it for training and
+                    # unmark it in the shared draw so memory.add stores it as
+                    # train rows; tonight's val rows stay held.
+                    held[held_pos[g_train]] = False
+            train = train & ~held[held_pos]
         Xt, yt, Xv, yv = X[train], y[train], X[val], y[val]
         # Pruning shrinks a chain that exists. A context first seen tonight has
         # no chain yet: `cur` is only the shared model it starts from, so a
