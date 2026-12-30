@@ -33,8 +33,9 @@ FILES = {
 
 
 def has_data(data: Path | str = DATA) -> bool:
-    """True if both brain files are in `data`."""
-    return all((Path(data).expanduser() / name).exists() for name in FILES)
+    """True if both brain files exist as non-empty regular files in `data`."""
+    base = Path(data).expanduser()
+    return all((p := base / name).is_file() and p.stat().st_size > 0 for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -53,7 +54,9 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
-        if target.exists() and not force:
+        if target.exists() and not target.is_file():
+            raise RuntimeError(f"{target} exists but is not a file; move it aside and re-run download")
+        if target.is_file() and target.stat().st_size > 0 and not force:
             if _sha256(target) != expected:
                 print(f"flybrain: {target} differs from the prebuilt release; keeping it (it may be a local build). Run `flybrain download --force` to replace it.", file=sys.stderr)
             continue

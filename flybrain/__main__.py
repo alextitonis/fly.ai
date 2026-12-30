@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"data folder: {args.data}")
         for name in FILES:
             path = args.data / name
-            print(f"  {name}: {f'{path.stat().st_size / 1e6:,.0f} MB' if path.exists() else 'missing'}")
+            print(f"  {name}: {f'{path.stat().st_size / 1e6:,.0f} MB' if path.is_file() and path.stat().st_size > 0 else 'missing'}")
         if not has_data(args.data):
             print("  run `flybrain download` (or just create a FlyBrain) to fetch them")
         gpu = "available" if cuda_available() else 'not available (pip install "flybrain[gpu]")'
