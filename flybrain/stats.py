@@ -283,6 +283,9 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
                 raise ValueError(f"a boolean cells mask must have one entry per neuron ({brain.n}), got shape {cells.shape}")
             cells = np.flatnonzero(cells)
         cells = cells.astype(np.int64).ravel()
+        if np.any((cells < -brain.n) | (cells >= brain.n)):
+            raise IndexError(f"cell indices out of range for brain with {brain.n} neurons")
+        cells = np.where(cells < 0, cells + brain.n, cells)
     if cells.size == 0:
         raise ValueError("cells is empty")
     n_unique = brain.n if all_cells else int(np.unique(cells).size)
