@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import math
 
 import numpy as np
 
@@ -26,19 +27,31 @@ class Lawnmower(Route):
     loop=True starts over when done, for a standing patrol."""
 
     def __init__(self, x0: float, y0: float, x1: float, y1: float, swath: float, loop: bool = True, step: float = 4.0):
+        x0, y0, x1, y1 = float(x0), float(y0), float(x1), float(y1)
+        swath, step = float(swath), float(step)
+        if not all(math.isfinite(v) for v in (x0, y0, x1, y1, swath, step)):
+            raise ValueError("Lawnmower coordinates, swath, and step must be finite")
+        if swath <= 0 or step <= 0:
+            raise ValueError(f"swath and step must be positive, got swath={swath!r}, step={step!r}")
         pts = []
         lo, hi = min(y0, y1), max(y0, y1)
         ys = np.arange(lo + swath / 2, hi, swath)
-        if not len(ys):      # area no taller than half a swath: one centred row still covers it (else no route at all)
+        if not len(ys):
             ys = np.array([(lo + hi) / 2])
-        if len(ys) and ys[-1] + swath / 2 < hi - 1e-9:      # the far-edge strip no row reaches (size not a swath multiple, #379)
+        if len(ys) and ys[-1] + swath / 2 < hi - 1e-9:
             if len(ys) > 1 and (hi - lo - swath) / (len(ys) - 1) <= 1.125 * swath:
-                ys = np.linspace(lo + swath / 2, hi - swath / 2, len(ys))   # a sliver: spread the rows edge to edge (the camera sees 1.25 swath, #389)
+                ys = np.linspace(lo + swath / 2, hi - swath / 2, len(ys))
             else:
                 ys = np.append(ys, hi - swath / 2)
         for i, y in enumerate(ys):
-            xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
-            xs = np.append(xs, x1) if abs(xs[-1] - x1) > 1e-6 else xs
+            if x0 == x1:
+                xs = np.array([x0], dtype=float)
+            else:
+                xs = np.arange(x0, x1 + 1e-6, step) if x1 > x0 else np.arange(x0, x1 - 1e-6, -step)
+                if abs(xs[-1] - x1) > 1e-6:
+                    xs = np.append(xs, x1)
+                else:
+                    xs[-1] = x1
             if i % 2:
                 xs = xs[::-1]
             pts += [np.array([x, y]) for x in xs]
@@ -51,8 +64,11 @@ class Lawnmower(Route):
         return None if self.i >= len(self.points) else self.points[self.i]
 
     def advance(self, here: np.ndarray, reach: float) -> None:
+        here_arr = np.asarray(here, dtype=float)
+        if not (math.isfinite(float(reach)) and reach > 0 and np.all(np.isfinite(here_arr))):
+            return
         g = self.goal()
-        if g is not None and np.hypot(*(g - here)) < reach:
+        if g is not None and np.hypot(*(g - here_arr)) < reach:
             self.i += 1
             if self.i >= len(self.points) and self.loop:
                 self.i, self.laps = 0, self.laps + 1
