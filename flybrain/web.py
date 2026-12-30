@@ -44,6 +44,8 @@ PART_BYTES = 40_000_000
 
 def _varints(values: np.ndarray) -> bytes:
     """LEB128 unsigned varints for a non-negative integer array, vectorised by byte length."""
+    if len(values) == 0:
+        return b""
     v = values.astype(np.uint64)
     length = np.ones(len(v), np.int64)
     for k in range(1, 5):
