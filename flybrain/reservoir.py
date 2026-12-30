@@ -203,7 +203,11 @@ def fit_ridge(Z: np.ndarray, y: np.ndarray, lam: float):
     y2 = y[:, None] if single else y
     zm, ym = Z.mean(0), y2.mean(0)
     Zc = Z - zm
-    W = np.linalg.solve(Zc.T @ Zc + lam * len(y2) * np.eye(Z.shape[1]), Zc.T @ (y2 - ym))
+    if lam == 0:
+        # Silent or duplicate features make the unregularised normal equations singular.
+        W = np.linalg.lstsq(Zc, y2 - ym, rcond=None)[0]
+    else:
+        W = np.linalg.solve(Zc.T @ Zc + lam * len(y2) * np.eye(Z.shape[1]), Zc.T @ (y2 - ym))
     b = ym - zm @ W
     return (W[:, 0], float(b[0])) if single else (W.T, b)
 
