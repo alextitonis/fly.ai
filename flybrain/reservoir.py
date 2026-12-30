@@ -234,13 +234,14 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5, stratify: np.nda
                 yield train, test
     elif stratify is not None:
         y = np.asarray(stratify)
-        classes = np.unique(y)
+        if len(y) != n:
+            raise ValueError(f"stratify has {len(y)} labels for {n} samples")
         m = min(k, n)
-        if len(classes) >= 2 and m >= 2:
-            per_class = [np.array_split(np.flatnonzero(y == c), m) for c in classes]
+        if n and m >= 2:
+            order = np.concatenate([np.flatnonzero(y == c) for c in np.unique(y)])
             idx = np.arange(n)
             for f in range(m):
-                part = np.sort(np.concatenate([ splits[f] for splits in per_class if len(splits[f]) ]))
+                part = np.sort(order[f::m])
                 if len(part) == 0 or len(part) == n:
                     continue
                 yield np.setdiff1d(idx, part, assume_unique=True), part
