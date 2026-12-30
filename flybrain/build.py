@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -46,22 +47,19 @@ def download_all(raw: Path) -> None:
         # A zero-byte target is a truncated/interrupted earlier fetch, not a
         # present source: fall through and download it again instead of
         # handing feather/zipfile an empty file on every later build.
-        partial = target.with_suffix(target.suffix + ".part")
         print(f"downloading {name}")
 
         def progress(blocks, block_size, total):
             if total > 0:
                 print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
 
-        try:
+        # Concurrent builds must never publish or clean up each other's partial table.
+        # Stage under raw so the final rename stays on the same filesystem.
+        with tempfile.TemporaryDirectory(dir=raw) as staging:
+            partial = Path(staging) / (name + ".part")
             urllib.request.urlretrieve(url, partial, progress)
-        except BaseException:
-            # A failed fetch must not leave its .part behind: these sources
-            # are ~1.1 GB, and the next build would download over it anyway.
-            partial.unlink(missing_ok=True)
-            raise
+            partial.replace(target)
         print()
-        partial.replace(target)
 INHIBITORY = "gaba|glutamate|histamine"
 
 # Descending neurons (brain -> body commands) used as motor read-outs.
