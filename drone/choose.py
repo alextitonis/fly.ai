@@ -62,9 +62,8 @@ class Chooser:
 
     @staticmethod
     def key(hue: float) -> int:
-        # nine 40-degree bins around the circle: hue 350 and hue 10 are the same red bin (centred on
-        # 0), so the bin past 340 wraps to 0 instead of becoming a tenth bin nothing at hue ~0 hits
-        return int(round(hue / 40.0)) % 9
+        # Red spans [-20, 20). Rounding ties to even changes bins after a full turn (nine bins).
+        return int((hue + 20.0) // 40.0) % 9
 
     def before(self, shapes: list[dict]) -> None:
         """Before each brain step: a blink, or drive the visual neurons with the shape being looked at."""

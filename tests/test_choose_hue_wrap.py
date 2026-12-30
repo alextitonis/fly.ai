@@ -26,3 +26,12 @@ def test_red_bin_wraps():
     assert key(359) == 0
     assert key(40) == 1
     assert key(320) == 8
+
+
+def test_bin_boundaries_repeat_every_turn():
+    for i in range(9):
+        for turn in (-360, 0, 360):
+            boundary = 40 * i + 20 + turn
+            assert key(boundary - 0.01) == i
+            assert key(boundary) == (i + 1) % 9
+            assert key(boundary + 0.01) == (i + 1) % 9
