@@ -19,6 +19,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
+import pandas  # noqa: F401  (only reached via feather's to_pandas(); imported here so a
+# missing pandas fails at import -- the CLI's "building needs pandas and pyarrow" --
+# instead of after download_all has fetched ~1.1 GB)
 import pyarrow.feather as feather
 from scipy import sparse
 
