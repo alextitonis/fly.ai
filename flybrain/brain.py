@@ -223,8 +223,13 @@ class FlyBrain:
         return np.flatnonzero(mask)
 
     def _idx(self, idx):
-        """Neuron indices as a 1-D array; empty Python sequences become empty int64."""
-        i = self.xp.atleast_1d(self.xp.asarray(idx))
+        """Neuron indices as a 1-D array; boolean masks resolve to matching neuron indices."""
+        i = self.xp.asarray(idx)
+        if i.dtype == bool:
+            if i.shape != (self.n,):
+                raise ValueError(f"a boolean idx mask must have one entry per neuron ({self.n}), got shape {i.shape}")
+            return self.xp.flatnonzero(i)
+        i = self.xp.atleast_1d(i)
         return i.astype(self.xp.int64) if i.size == 0 else i
 
     def _amount(self, amount):
