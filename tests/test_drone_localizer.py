@@ -36,6 +36,22 @@ def test_rejected_fixes_do_not_fold_and_shrink_along_path_scale_drift() -> None:
     assert attacked.pose().sigma > 4.0
 
 
+def test_nonfinite_fixes_leave_the_filter_ready_for_the_next_fix() -> None:
+    loc = FusedLocalizer()
+    loc.predict(Motion(v_forward=2.0, v_left=0.0, yaw_rate=0.0, heading=0.0, z=6.0, t=1.0), dt=1.0)
+    pose, covariance, run = loc.pose(), loc.P.copy(), loc.run
+
+    loc.correct(GpsFix(x=np.nan, y=0.0, z=6.0, accuracy=1.0, t=1.0))
+    loc.correct(GpsFix(x=2.0, y=0.0, z=6.0, accuracy=np.inf, t=1.0))
+    assert not loc.correct_xy(pose.xy, np.array([[1.0, np.nan], [np.nan, 1.0]]))
+    assert loc.rejected == 3 and loc.fixes == 0
+    assert loc.pose() == pose and loc.run == run
+    np.testing.assert_array_equal(loc.P, covariance)
+
+    loc.correct(GpsFix(x=2.5, y=0.0, z=6.0, accuracy=1.0, t=1.0))
+    assert loc.fixes == 1 and 2.0 < loc.pose().x < 2.5
+
+
 def test_accepted_fix_still_folds_scale_drift_identically() -> None:
     """When a fix passes the gate, along-path scale drift is folded into P and reset to 0 as before."""
     loc = FusedLocalizer(0.0, 0.0, 0.0)
