@@ -170,18 +170,23 @@ def fly(a) -> dict:
     now, silent = {"t": 0.0}, {"n": 0}
 
     class Watcher(Chooser):
-        fam: dict = {}
-        val: dict = {}
-        looking = None
+        def __init__(self, colours: Colours):
+            super().__init__(colours)
+            self.fam: dict[int, float] = {}
+            self.val: dict[int, float] = {}
+            self.looking: int | None = None
 
         def before(self, shapes: list[dict]) -> None:
             if self.blink == 0 and self.steps:        # mid-look: stay on the same colour while it's in view, however the list reorders
                 same = [s for s in shapes if self.key(s["hue"]) == self.looking]
                 if same:
                     self.current = same[0]
+                    self.look = self.current
                     self.c.brain.v[self.c.cells] += self.c.drive(self.current["hue"])[:, None]
                     return
-                self.steps, self.counts, self.blink = 0, np.zeros_like(self.counts), BLINK_STEPS
+                self.steps, self.counts = 0, np.zeros_like(self.counts)
+                self.look, self.looking = None, None
+                self.blink = BLINK_STEPS
             super().before(shapes)
 
         def after(self, fired) -> None:
@@ -190,6 +195,7 @@ def fly(a) -> dict:
             k = self.key(self.current["hue"])
             if self.steps and k != self.looking:      # another shape took over mid-look: that look is mixed, start again
                 self.steps, self.counts = 0, np.zeros_like(self.counts)
+                self.look, self.looking = None, None
                 self.blink = BLINK_STEPS
                 return
             self.looking = k
@@ -212,6 +218,7 @@ def fly(a) -> dict:
             else:
                 silent["n"] += 1
             self.steps, self.counts = 0, np.zeros_like(self.counts)
+            self.look, self.looking = None, None
             self.i += 1
             self.blink = BLINK_STEPS
 
