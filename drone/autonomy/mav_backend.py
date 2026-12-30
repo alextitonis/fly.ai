@@ -244,14 +244,22 @@ class MavVehicle(Vehicle):
             self.stalls += 1
         self.io.pump()
 
+    HOLD_STALLS = 10     # waits in a row (2 s each) without the controller's clock moving before a hold gives up
+
     def _hold(self, seconds: float, cmd: Command | None = None, until=None) -> bool:
         """Keep the link (and setpoints, if cmd) going for `seconds` of the controller's time, or until until() is true."""
         end = self.io.boot_ms + int(seconds * 1000)
+        stuck = 0
         while self.io.boot_ms < end:
             if cmd is not None:
                 self._send(cmd)
-            if not self.io.wait_boot(self.io.boot_ms + int(self.period * 1000)):
+            if self.io.wait_boot(self.io.boot_ms + int(self.period * 1000)):
+                stuck = 0
+            else:
                 self.stalls += 1
+                stuck += 1
+                if stuck >= self.HOLD_STALLS:       # `end` is on that same clock, so it would never come
+                    raise TimeoutError("PX4's clock stopped during a hold (link or SITL gone)")
             self.io.pump()
             if until is not None and until():
                 self.target_ms = self.io.boot_ms
