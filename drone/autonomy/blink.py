@@ -42,6 +42,7 @@ def m_sequence() -> tuple[int, ...]:
 CODE: tuple[int, ...] = m_sequence()
 CODE_F = np.asarray(CODE, np.float64)
 BIT_S = 0.2
+BIT_EPS = 1e-9                       # in bits: 2.8 / 0.2 rounds just below bit 14
 PERIOD = len(CODE) * BIT_S          # 6.2 s
 RATES = (0.99, 1.0, 1.01)           # the lamp's clock may be 1% off, as light.py allows
 
@@ -68,7 +69,7 @@ EDGE = K_OUT // 2 + 1
 
 def blink_on(t: float, t0: float = 0.0, rate: float = 1.0) -> bool:
     """True when the dock lamp is lit at time t. rate is the lamp clock against ours."""
-    bit = int(np.floor((t - t0) * rate / BIT_S)) % len(CODE)
+    bit = int(np.floor((t - t0) * rate / BIT_S + BIT_EPS)) % len(CODE)
     return bool(CODE[bit])
 
 
@@ -222,7 +223,7 @@ def _match(ts: np.ndarray, ys: np.ndarray):
         nphase = int(np.ceil(period / dt))
         step = max(1, int(np.ceil(nphase / 400)))
         phases = np.arange(0, nphase, step, dtype=np.float64) * dt
-        idx = np.floor((ts[None, :] - ts[0] + phases[:, None]) / bit).astype(np.int32) % len(CODE)
+        idx = np.floor((ts[None, :] - ts[0] + phases[:, None]) / bit + BIT_EPS).astype(np.int32) % len(CODE)
         tmpl = CODE_F[idx]
         r = _pearson_rows(ys, tmpl)
         k = int(np.argmax(r))
