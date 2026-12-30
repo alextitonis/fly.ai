@@ -85,24 +85,50 @@ def optic_columns(path: Path) -> dict[int, tuple[str, int, int]]:
     ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
     result = {}
     with zipfile.ZipFile(path) as archive:
-        strings = ["".join(e.itertext()) for e in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
-        for sheet in (1, 2):
-            root = ET.fromstring(archive.read(f"xl/worksheets/sheet{sheet}.xml"))
+        names = set(archive.namelist())
+        strings = (
+            ["".join(si.itertext()) for si in ET.fromstring(archive.read("xl/sharedStrings.xml")).findall("s:si", ns)]
+            if "xl/sharedStrings.xml" in names else []
+        )
+        sheets = sorted(
+            (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+            key=lambda s: int(re.search(r"\d+", s).group()),
+        )
+        for sheet_name in sheets:
+            root = ET.fromstring(archive.read(sheet_name))
             for row in root.findall("s:sheetData/s:row", ns)[1:]:
                 cells = {}
                 for c in row:
+                    col_key = re.sub(r"\d", "", c.attrib.get("r", ""))
+                    if not col_key:
+                        continue
+                    kind = c.get("t")
+                    if kind == "inlineStr":
+                        is_el = c.find("s:is", ns)
+                        if is_el is not None:
+                            cells[col_key] = "".join(is_el.itertext())
+                        continue
                     v = c.find("s:v", ns)
-                    if v is not None:
-                        cells[re.sub(r"\d", "", c.attrib["r"])] = strings[int(v.text)] if c.get("t") == "s" else v.text
+                    if v is None or v.text is None:
+                        continue
+                    if kind == "s":
+                        try:
+                            idx = int(v.text)
+                        except ValueError:
+                            continue
+                        if 0 <= idx < len(strings):
+                            cells[col_key] = strings[idx]
+                    else:
+                        cells[col_key] = v.text
                 match = re.fullmatch(r"ME_([LR])_col_(\d+)_(\d+)", cells.get("A", ""))
                 if not match:
                     continue
                 side, h1, h2 = match.groups()
                 for col in ("B", "C", "E"):
-                    try:
-                        body = int(cells.get(col, -1))
-                    except ValueError:
+                    raw = str(cells.get(col, "")).strip()
+                    if not re.fullmatch(r"[+-]?\d+(?:\.0+)?", raw):
                         continue
+                    body = int(raw.split(".", 1)[0])
                     if body > 0:
                         result[body] = (side, int(h1), int(h2))
     return result
