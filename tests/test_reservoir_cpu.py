@@ -400,3 +400,13 @@ def test_grouped_logistic_cv_removes_leave_one_out_prior_shift():
     assert r_reg.cv_score > 0.7
     r_grid = Readout.fit(X_noisy, y8, kind="logistic", groups=g8)
     assert r_grid.lam >= 1.0
+
+
+def test_trace_refuses_out_of_range_and_float_idx(make_brain):
+    brain = make_brain()
+    with pytest.raises(ValueError, match="out of range"):
+        Trace(brain, idx=np.array([-1]))       # wrapped onto the last neuron
+    with pytest.raises(ValueError, match="out of range"):
+        Trace(brain, idx=np.array([brain.n]))
+    with pytest.raises(ValueError, match="neuron indices"):
+        Trace(brain, idx=np.array([1.9]))      # truncated to neuron 1

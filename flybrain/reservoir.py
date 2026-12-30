@@ -69,7 +69,14 @@ class Trace:
             if idx.shape != (brain.n,):
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
+        if not np.issubdtype(idx.dtype, np.integer):
+            raise ValueError(f"idx must hold neuron indices, got dtype {idx.dtype}")
         self.idx = idx.astype(np.int64).ravel()
+        if self.idx.size and (self.idx.min() < 0 or self.idx.max() >= brain.n):
+            # a negative index would wrap in slot[...] below and silently
+            # track a neuron at the end of the brain instead of failing
+            raise ValueError(f"idx out of range for {brain.n} neurons: "
+                             f"{self.idx.min()}..{self.idx.max()}")
         if self.idx.size == 0:
             asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
             raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
