@@ -21,6 +21,12 @@ def _np():
         return None
 
 
+def _is_int(v: Any) -> bool:
+    """A Python int or a numpy integer scalar (list(y) of an integer array holds those)."""
+    np = _np()
+    return isinstance(v, int) or (np is not None and isinstance(v, np.integer))
+
+
 def _floats(x: Any) -> tuple:
     """(flat little-endian f32 bytes, rows, cols) from a 2-D numpy array or a list of rows."""
     np = _np()
@@ -51,10 +57,10 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
             labels = [int(v) for v in y]
         else:
             yb, yr, yc = _floats(y.reshape(len(y), -1).astype("float64"))
-    elif all(isinstance(v, int) for v in y):
+    elif all(_is_int(v) for v in y):
         labels = [int(v) for v in y]
     else:
-        yy = [v if isinstance(v, (list, tuple)) else [v] for v in y]
+        yy = [v if isinstance(v, (list, tuple)) or getattr(v, "ndim", 0) else [v] for v in y]
         yb, yr, yc = _floats(yy)
     if labels is not None:
         if len(labels) != rows:
@@ -82,7 +88,7 @@ def label_classes(*ys):
                 return None
             if len(y):
                 top = max(top, int(y.max()))
-        elif all(isinstance(v, int) for v in y):
+        elif all(_is_int(v) for v in y):
             if len(y):
                 top = max(top, max(int(v) for v in y))
         else:
