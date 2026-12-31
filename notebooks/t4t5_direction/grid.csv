@@ -21,7 +21,7 @@ grating λ16 v25 FtB,grating,16.0,25.0,1.0,FtB,1.5625,,0.5,0.03125
 grating λ16 v25 BtF,grating,16.0,25.0,-1.0,BtF,1.5625,,0.5,0.03125
 grating λ16 v50 FtB,grating,16.0,50.0,1.0,FtB,3.125,,1.0,0.0625
 grating λ16 v50 BtF,grating,16.0,50.0,-1.0,BtF,3.125,,1.0,0.0625
-bright edge FtB,edge,,,1.0,FtB,,bright,,
-bright edge BtF,edge,,,-1.0,BtF,,bright,,
-dark edge FtB,edge,,,1.0,FtB,,dark,,
-dark edge BtF,edge,,,-1.0,BtF,,dark,,
+bright edge FtB,edge,,25.0,1.0,FtB,,bright,0.5,
+bright edge BtF,edge,,25.0,-1.0,BtF,,bright,0.5,
+dark edge FtB,edge,,25.0,1.0,FtB,,dark,0.5,
+dark edge BtF,edge,,25.0,-1.0,BtF,,dark,0.5,
