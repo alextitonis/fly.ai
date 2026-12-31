@@ -76,7 +76,7 @@ export function card(f: Facts, g: Grade, last?: Row | null, site?: SiteRead | nu
     if (n.created) tile("Created", new Date(n.created).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }));
     e.addFields({ name: "Clean or bundled?", value: bundle(f)!.line });
     if (n.contract) e.addFields({ name: "Contract", value: `\`${n.contract}\`` });
-    if (n.website) e.addFields({ name: "Website it lists (unverified)", value: n.website });
+    if (n.website) e.addFields({ name: "Website it lists (unverified)", value: n.website.slice(0, 1024) });
   }
   if (f.token?.image) e.setThumbnail(f.token.image);
   if (f.token) {
@@ -112,10 +112,11 @@ export function card(f: Facts, g: Grade, last?: Row | null, site?: SiteRead | nu
   if (f.links?.length) e.addFields({ name: "Links it lists (unverified)", value: f.links.join("\n").slice(0, 1024) });
   if (g.level === "unknown") e.addFields({ name: "Try", value: "The exact ticker, the contract address (0x… or a Solana address), its X (@handle), its OpenSea link or its website." });
   e.setFooter({ text: "Automated checks, not a guarantee. It can't judge a team or its plans. DYOR." });
-  // Discord refuses a card over 6000 characters: the least needed go first
-  for (const drop of ["Links it lists (unverified)", "Looks fine", "🏊 Pools"]) {
+  // Discord refuses a card over 6000 characters: the least needed go first, the verdict and its flags never
+  for (const drop of ["Links it lists (unverified)", "Looks fine", "🏊 Pools", "Worth knowing", "🪰 Our flies",
+    "🕰️ Past activity", "🛡️ Fly Desk's screen", "🌐 Its website (Fly Scan)", "X: @"]) {
     if (JSON.stringify(e.toJSON()).length < 5400) break;
-    e.setFields((e.toJSON().fields ?? []).filter((x) => x.name !== drop));
+    e.setFields((e.toJSON().fields ?? []).filter((x) => x.name !== drop && !x.name.startsWith(drop)));
   }
   return e;
 }
