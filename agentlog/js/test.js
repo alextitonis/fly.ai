@@ -28,6 +28,10 @@ check("not with another key", !verifyDay(s, v.agent, generateKey().publicKey));
 check("not with a changed line", !verifyDay({ ...s, trades: [lines[0].replace("|NVDA|", "|TSLA|"), ...lines.slice(1)] }, v.agent, k.publicKey));
 let threw = false; try { tradeLine({ time: 0, symbol: "A|B", side: "buy" }); } catch { threw = true; }
 check("a field with | is refused", threw);
+for (const bad of [NaN, Infinity, -Infinity]) {
+  let numThrew = false; try { tradeLine({ time: 0, symbol: "NVDA", side: "buy", qty: bad }); } catch { numThrew = true; }
+  check(`a non-finite qty (${bad}) is refused, not written into the line`, numThrew);
+}
 for (const badTime of ["t", "not-a-time", `${v.day}T01:00:00+07:00`]) {
   let timeThrew = false; try { signDay({ agentId: v.agent, day: v.day, lines: [`${badTime}|X|buy|||||`], secretKey: k.secretKey }); } catch { timeThrew = true; }
   check(`signDay refuses a line timed ${badTime} (validators refuse it)`, timeThrew);
