@@ -35,3 +35,26 @@ def test_walking_inputs_direct_weight_counts_match_simulated_responses_csv():
     assert "27 of 45 pairs with direct weight > 0.005 were called up, none down" in cell20
     assert "0 of 20 pairs with direct weight < −0.005 called; 0 of 40 with direct weight < 0" in cell20
     assert "13 called responses had no direct synapse above |w| = 0.005" in cell20
+
+
+def test_walking_inputs_all_readout_counts_exclude_self_stimulation():
+    """DNp09 L is both a literature candidate and a readout, so its self row
+    (+47.62 Hz, called up) must not inflate the all-readout candidate counts:
+    the random controls exclude walking cells and have no self row."""
+    with CSV_PATH.open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    cand = [r for r in rows if r["set"] == "candidate"]
+    self_rows = [r for r in cand if r["stimulus"] == f"{r['readout']} {r['side']}"]
+    assert [(r["stimulus"], r["delta_hz"], r["call"]) for r in self_rows] == [
+        ("DNp09 L", "47.62", "up")
+    ]
+    non_self = [r for r in cand if r not in self_rows]
+    assert (sum(r["call"] != "none" for r in non_self), len(non_self)) == (43, 703)
+    assert sum(r["call_bh"] != "none" for r in non_self) == 60
+
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    cell15 = "".join(nb["cells"][15]["source"])
+    assert 'r["stimulus"] != f"{r[\'readout\']} {r[\'side\']}"' in cell15
+    cell20 = " ".join("".join(nb["cells"][20]["source"]).split())
+    assert "43 of 703 non-self calls and controls 0 of 704" in cell20
+    assert "candidates give 60 of 703" in cell20
