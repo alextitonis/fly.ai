@@ -41,3 +41,25 @@ test("track preserves case-sensitive Solana Base58 mints in log, before, DexScre
     globalThis.fetch = origFetch;
   }
 });
+
+test("track keeps a priced pool's price when the deepest pool quotes none", async () => {
+  const CA = "0x1111111111111111111111111111111111111111";
+  await log({ symbol: "DEEP", chain: "base", ca: CA, level: "watch", price: 2.0, liq: 100_000 }, Date.now() - 10 * 86_400_000);
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL | Request) => {
+    const s = String(u);
+    const body = s.includes(CA) ? [
+      { baseToken: { address: CA }, liquidity: { usd: 100_000 }, priceUsd: null },
+      { baseToken: { address: CA }, liquidity: { usd: 50_000 }, priceUsd: "3" },
+    ] : [];
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const rec = await record();
+    const watch = rec.week.find((t) => t.level === "watch")!;
+    assert.equal(watch.dead, 0);
+    assert.equal(watch.medianChange, 0.5);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

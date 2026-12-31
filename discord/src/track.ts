@@ -61,9 +61,11 @@ async function currents(list: Row[]): Promise<Map<string, { price: number | null
       const deepest = new Map<string, number>();
       for (const p of pairs) {
         const ca = normCa(String(p.baseToken?.address ?? "")), key = `${chain}:${ca}`, liq = p.liquidity?.usd ?? 0;
-        const had = out.get(key);
-        out.set(key, { liq: (had?.liq ?? 0) + liq, price: liq >= (deepest.get(ca) ?? -1) ? Number(p.priceUsd ?? 0) || null : had?.price ?? null });
-        deepest.set(ca, Math.max(liq, deepest.get(ca) ?? -1));
+        const had = out.get(key), price = Number(p.priceUsd ?? 0) || null;
+        // the deepest *priced* pool quotes the token: an unpriced deeper pool must not blank a shallower price
+        const take = price != null && liq >= (deepest.get(ca) ?? -1);
+        out.set(key, { liq: (had?.liq ?? 0) + liq, price: take ? price : had?.price ?? null });
+        if (take) deepest.set(ca, liq);
       }
     }
   }
