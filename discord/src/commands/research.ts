@@ -98,7 +98,7 @@ export function card(f: Facts, g: Grade, last?: Row | null, site?: SiteRead | nu
   const ours = oursLine(f);
   if (ours) e.addFields({ name: "🪰 Our flies", value: ours });
   const screened = deskLine(desk ?? null);
-  if (screened) e.addFields({ name: "🛡️ Fly Desk's screen", value: escapeMarkdown(screened) });
+  if (screened) e.addFields({ name: "🛡️ Fly Desk's screen", value: escapeMarkdown(screened).slice(0, 1024) });
   if (site) e.addFields({ name: "🌐 Its website (Fly Scan)", value: `${site.verdict === "danger" ? "🚨 Flagged. " : ""}${escapeMarkdown(site.summary ?? site.title ?? "Read, nothing to note.").slice(0, 400)}\n[Full report](${site.link})`.slice(0, 1024) });
   if (f.x) {
     const joined = f.x.joined ? new Date(f.x.joined).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "unknown";

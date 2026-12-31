@@ -29,7 +29,7 @@ const facts = {
 } as unknown as Facts;
 const grade: Grade = { level: "careful", bad: [long("B", 2000)], careful: [long("C", 2000)], notes: [long("N", 2000)], good: [long("G", 2000)] };
 const site = { verdict: "ok", summary: long("S", 500), title: "t", link: `https://example.com/${long("q", 500)}`, findings: [] };
-const desk = { meme: { ok: false, why: long("w", 2000) }, scan: null };
+const desk = { meme: { ok: false, why: long("_w", 1000) }, scan: null };
 
 const j = card(facts, grade, null, site as never, desk).toJSON();
 const chars = (j.title?.length ?? 0) + (j.description?.length ?? 0) + (j.footer?.text.length ?? 0)
