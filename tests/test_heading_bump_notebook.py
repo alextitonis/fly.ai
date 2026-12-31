@@ -48,3 +48,17 @@ def test_share_at_dominant_sees_a_negative_frequency_eigenvector():
     row = spectrum(np.outer(v, v.conj()), k=1).iloc[0]
     assert row["freq_cycles_per_ring"] == 1
     assert abs(row["share_at_dominant"] - 1.0) < 1e-12
+
+
+def test_final_checker_quotes_current_markdown():
+    # The markdown was corrected to "eigenvalues" and to the 69-of-78
+    # floor sentence, but the checker still required the old wording,
+    # so the last cell could not pass as committed.
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    md = " ".join(" ".join("".join(c["source"]).split()) for c in nb["cells"] if c["cell_type"] == "markdown")
+    code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert "eigenvalues (0.0467 and 0.0398) both have one" in md
+    assert 'has(f"eigenvalues (' in code
+    assert "69 of the 78 Holm-significant p-values" in md
+    assert "the other nine run from" in code
+    assert "because that is the floor" not in code
