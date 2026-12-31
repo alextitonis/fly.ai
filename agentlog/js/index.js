@@ -81,6 +81,14 @@ const dayText = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) :
 export function signDay({ agentId, day, lines, secretKey }) {
   const d = dayText(day);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("day is YYYY-MM-DD (UTC)");
+  // The regex alone signs days that do not exist: Date.parse("2026-13-01...") is NaN, so
+  // every line-time comparison below is false and any line passes, and "2026-02-31" rolls
+  // over to 3 March. The Python package refuses both (fromisoformat); refuse them here too,
+  // before signing a day the validators cannot accept.
+  const [y, mo, dd] = d.split("-").map(Number);
+  const probe = new Date(Date.UTC(2000, mo - 1, dd)); probe.setUTCFullYear(y);
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== dd)
+    throw new Error("day is YYYY-MM-DD (UTC)");
   for (const l of lines) if (typeof l !== "string" || ![8, 10].includes(l.split("|").length) || /[\r\n]/.test(l) || l.length > 400) throw new Error(`not a trade line (8 or 10 fields, one line, at most 400 characters as the validators require): ${l}`);
   // The validators also refuse a day whose entry time is unparseable or outside the
   // log's UTC day (bundlecheck: Date.parse of field 1, then inDay), so a string time

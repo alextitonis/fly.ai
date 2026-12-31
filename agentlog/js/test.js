@@ -32,6 +32,10 @@ for (const badTime of ["t", "not-a-time", `${v.day}T01:00:00+07:00`]) {
   let timeThrew = false; try { signDay({ agentId: v.agent, day: v.day, lines: [`${badTime}|X|buy|||||`], secretKey: k.secretKey }); } catch { timeThrew = true; }
   check(`signDay refuses a line timed ${badTime} (validators refuse it)`, timeThrew);
 }
+for (const badDay of ["2026-13-01", "2026-02-31"]) {
+  let dayThrew = false; try { signDay({ agentId: v.agent, day: badDay, lines: [], secretKey: k.secretKey }); } catch { dayThrew = true; }
+  check(`signDay refuses the nonexistent day ${badDay}`, dayThrew);
+}
 check("an empty day has the fixed empty root", merkleRoot([]) === v.empty_root);
 const l3 = ["a", "b", "c"]; // proof for "c" (the lone last leaf moves up)
 check("rootFromProof walks a proof", rootFromProof(v.proof_check.leaf, v.proof_check.proof) === merkleRoot(l3));
