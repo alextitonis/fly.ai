@@ -120,6 +120,10 @@ const WRAPPER = /flyI18n\.t\(\s*["'`]([\w.-]+\.)["'`]\s*\+/;
 const BARE_T = /(?<![\w$.])t\(\s*["'`]([a-zA-Z][\w.-]*)["'`]\s*(\+)?/g;
 const MEMBER_T = /\.t\(\s*["'`]([a-zA-Z][\w.-]*)["'`]\s*(\+)?/g;
 for (const root of ["docs", "world", "flybook/web", "mine/web"]) {
+  // The app trees are not all in this repo (no world/, flybook/web or mine/web in a
+  // public clone): a missing root has no keys to check, it must not crash the check
+  // translators are told to run (docs/assets/i18n/README.md).
+  if (!existsSync(join(REPO, root))) continue;
   for (const file of walk(join(REPO, root))) {
     const src = readFileSync(file, "utf8");
     const prefix = src.match(WRAPPER)?.[1] ?? "";

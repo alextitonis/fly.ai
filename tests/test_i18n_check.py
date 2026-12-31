@@ -19,7 +19,7 @@ _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "scripts" / "i18n-check.mjs"
 
 
-def _fixture(tmp_path: Path, es: dict, en: dict | None = None) -> Path:
+def _fixture(tmp_path: Path, es: dict, en: dict | None = None, app_roots: bool = True) -> Path:
     (tmp_path / "scripts").mkdir()
     shutil.copy(_SCRIPT, tmp_path / "scripts" / "i18n-check.mjs")
     i18n = tmp_path / "docs" / "assets" / "i18n"
@@ -30,8 +30,9 @@ def _fixture(tmp_path: Path, es: dict, en: dict | None = None) -> Path:
     (i18n / "en" / "flinder.json").write_text(json.dumps(
         en if en is not None else {"swipe": {"rejected": ["{name} said no", "{name} flew off"]}}))
     (i18n / "es" / "flinder.json").write_text(json.dumps(es))
-    for root in ("world", "flybook/web", "mine/web"):
-        (tmp_path / root).mkdir(parents=True)
+    if app_roots:
+        for root in ("world", "flybook/web", "mine/web"):
+            (tmp_path / root).mkdir(parents=True)
     return tmp_path / "scripts" / "i18n-check.mjs"
 
 
@@ -74,5 +75,15 @@ def test_link_without_href_is_an_error(tmp_path):
 def test_same_link_attributes_pass(tmp_path):
     script = _fixture(tmp_path, {"go": '<a target="_blank" href="/compute">Ir</a>'},
                       en={"go": '<a href="/compute" target="_blank">Go</a>'})
+    result = _run(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_missing_app_roots_do_not_crash_the_check(tmp_path):
+    # A public clone has no world/, flybook/web or mine/web: the documented
+    # `node scripts/i18n-check.mjs` died with ENOENT on world/ instead of
+    # checking the translations that are here.
+    script = _fixture(tmp_path, {"swipe": {"rejected": ["{name} dijo no", "{name} se fue"]}},
+                      app_roots=False)
     result = _run(script)
     assert result.returncode == 0, result.stdout + result.stderr
