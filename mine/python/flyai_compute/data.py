@@ -22,9 +22,9 @@ def _np():
 
 
 def _is_int(v: Any) -> bool:
-    """A Python int or a numpy integer scalar (list(y) of an integer array holds those)."""
+    """A Python int/bool or a numpy integer/bool scalar (list(y) of such an array holds those)."""
     np = _np()
-    return isinstance(v, int) or (np is not None and isinstance(v, np.integer))
+    return isinstance(v, int) or (np is not None and isinstance(v, (np.integer, np.bool_)))
 
 
 def _floats(x: Any) -> tuple:
@@ -53,7 +53,7 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     np = _np()
     labels = None
     if np is not None and isinstance(y, np.ndarray):
-        if y.ndim == 1 and np.issubdtype(y.dtype, np.integer):
+        if y.ndim == 1 and (np.issubdtype(y.dtype, np.integer) or y.dtype == np.bool_):
             labels = [int(v) for v in y]
         else:
             yb, yr, yc = _floats(y.reshape(len(y), -1).astype("float64"))
@@ -84,7 +84,7 @@ def label_classes(*ys):
             continue
         np = _np()
         if np is not None and isinstance(y, np.ndarray):
-            if y.ndim != 1 or not np.issubdtype(y.dtype, np.integer):
+            if y.ndim != 1 or not (np.issubdtype(y.dtype, np.integer) or y.dtype == np.bool_):
                 return None
             if len(y):
                 top = max(top, int(y.max()))
