@@ -36,3 +36,14 @@ def test_homeframe_roundtrip_off_the_equator():
         assert abs(la - (lat + 0.001)) < 1e-9 and abs(lo - (lon + 0.002)) < 1e-9 and al == 40.0
         x, y, z = hf.to_local(*hf.to_latlon(123.0, -456.0, 7.0))
         assert abs(x - 123.0) < 1e-6 and abs(y + 456.0) < 1e-6 and z == 7.0
+
+
+def test_homeframe_crosses_the_antimeridian_the_short_way():
+    hf = HomeFrame(0.0, 179.9)                    # dock just west of the dateline
+    x, y, z = hf.to_local(0.0, -179.9)            # 0.2 degrees east, across it
+    assert abs(x - np.radians(0.2) * R_EARTH) < 1e-6 and y == 0.0 and z == 0.0
+    la, lo, al = hf.to_latlon(x, 0.0)             # and back to a canonical longitude
+    assert la == 0.0 and abs(lo - (-179.9)) < 1e-9 and al == 0.0
+    hf = HomeFrame(0.0, -179.9)                   # the mirror crossing, westward
+    x, _, _ = hf.to_local(0.0, 179.9)
+    assert abs(x + np.radians(0.2) * R_EARTH) < 1e-6
