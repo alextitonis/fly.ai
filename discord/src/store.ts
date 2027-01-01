@@ -19,6 +19,7 @@ export function save(name: string, value: unknown): Promise<void> {
     .then(() => mkdir(DIR, { recursive: true })).then(() => writeFile(tmp, JSON.stringify(value))).then(() => rename(tmp, path))
     .catch((err) => console.error("save failed", name, (err as Error).message));
   saving.set(name, run);
+  void run.then(() => { if (saving.get(name) === run) saving.delete(name); });   // the queue forgets a file once its last save lands
   return run;
 }
 
