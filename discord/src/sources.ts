@@ -140,7 +140,8 @@ export async function launchesBy(creator: string, skip: string, now = Date.now()
     const ca = String(p.baseToken?.address ?? "").toLowerCase();
     if (!others.some((o) => o.token === ca)) continue;
     const had = now_.get(ca);
-    now_.set(ca, { symbol: p.baseToken?.symbol ?? "?", ca, liq: (had?.liq ?? 0) + (p.liquidity?.usd ?? 0), vol24: (had?.vol24 ?? 0) + (p.volume?.h24 ?? 0), ageDays: p.pairCreatedAt ? (now - p.pairCreatedAt) / DAY : had?.ageDays ?? null });
+    // a past launch is as old as its oldest pool, not whichever pool DexScreener lists last
+    now_.set(ca, { symbol: p.baseToken?.symbol ?? "?", ca, liq: (had?.liq ?? 0) + (p.liquidity?.usd ?? 0), vol24: (had?.vol24 ?? 0) + (p.volume?.h24 ?? 0), ageDays: p.pairCreatedAt ? Math.max(had?.ageDays ?? -Infinity, (now - p.pairCreatedAt) / DAY) : had?.ageDays ?? null });
   }
   const read = others.slice(0, 30).map((o) => now_.get(o.token) ?? { symbol: "?", ca: o.token, liq: 0, vol24: 0, ageDays: null });
   return { creator, count: others.length, last7d: others.filter((o) => o.block >= week).length, dead: read.filter((r) => r.liq < DEAD_LIQ_USD).length, others: read.sort((a, b) => b.liq - a.liq).slice(0, 5) };
