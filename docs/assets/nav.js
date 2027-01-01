@@ -55,9 +55,6 @@
     ["traderflies", "Trader Flies", [
       ["My flies", "/traderflies/", "Your flies, their wallets, what's next", false, false, "myFlies"],
       ["Market", "/traderflies/market", "Buy and sell Trader Flies", false, false, "flyMarket"],
-      // 2026-11-28: Fly Boxes (flytrade/FLYBOXES-PLAN.md), shown from the sale start (09:00 UTC, user 11-28) on its own
-      ...(Date.now() >= Date.parse("2026-11-28T09:00:00Z") || /[?&]boxes-preview/.test(location.search)
-        ? [["Fly Boxes", "/traderflies/boxes", "Sealed gift boxes, opened on Dec 12", false, true, "flyBoxes"]] : []),
       // 2026-12-03: Buzz (flytrade/PREDICT-PLAN.md), the user: "why is buzz missing from website" (live since 11-29)
       ["Buzz", "/traderflies/buzz", "Call it: up or down. Blitz, rounds, markets", false, true, "buzz"],
       ["Breed", "/traderflies/breed", "Merge two flies into one"],

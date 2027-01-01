@@ -57,6 +57,11 @@
       "permanent": false
     },
     {
+      "source": "/traderflies/boxes",
+      "destination": "/traderflies/",
+      "permanent": false
+    },
+    {
       "source": "/mint",
       "destination": "/traderflies/",
       "permanent": false
