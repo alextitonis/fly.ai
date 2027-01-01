@@ -104,6 +104,13 @@ def clean(raw, strict: bool = False) -> dict:
         if not isinstance(given, dict):
             fail(f"{group} must be an object")
             continue
+        # A typo'd key inside a group ("eye" for "eyes") is invalid input, not a
+        # default: strict callers (the API) must hear about it instead of the fly
+        # being made with the setting silently dropped. Top-level keys stay
+        # ignored -- create_fly passes the whole request body through here.
+        for key in given:
+            if key not in {item["key"] for item in spec}:
+                fail(f"unknown {group} setting: {key}")
         for item in spec:
             if item["key"] not in given:
                 continue
@@ -122,6 +129,9 @@ def clean(raw, strict: bool = False) -> dict:
     if not isinstance(given, dict):
         fail("dials must be an object")
         given = {}
+    for key in given:
+        if key not in {dial["key"] for dial in DIALS}:
+            fail(f"unknown dials setting: {key}")
     for dial in DIALS:
         level = given.get(dial["key"], "normal")
         if level not in DIAL_LEVELS:
