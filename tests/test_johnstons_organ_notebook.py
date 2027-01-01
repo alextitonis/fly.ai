@@ -1,4 +1,5 @@
-"""Tests for partner-type rankings in notebooks/johnstons_organ.ipynb.
+"""Tests for partner-type rankings and the sim-rate cache key in
+notebooks/johnstons_organ.ipynb.
 
 Cells without a MaleCNS type annotation (`ct == ""`) still share the `("", side)`
 bin in `inv` so total output shares sum to 1, but they are thousands of distinct
@@ -100,3 +101,39 @@ def test_cell5_input_fraction_top_targets_skips_untyped_bucket():
     tokens = joc_r["top_targets"].split(";")
     assert tokens[0] == "CB3320R=0.400"
     assert not any(tok.startswith(("R=", "L=")) for tok in tokens)
+
+
+def _cache_params(tmp_path, version="0.3.0", tonic=0.14, weights=b"weights-v1"):
+    """Lift cell 10's PARAMS assignment with stub brain/data and return it."""
+    import types
+
+    (tmp_path / "brain.npz").write_bytes(b"brain")
+    (tmp_path / "weights.npz").write_bytes(weights)
+    brain = types.SimpleNamespace(device="cpu", dt=0.020, tau=0.100, gain=3.0, tonic=tonic,
+                                  noise_hz=1.2, noise_amp=0.22, eye_gain=0.62, sensory_input=True)
+    ns = {"DATA": tmp_path, "STRENGTHS": [0.1, 0.25, 0.5], "STEPS": 50, "BATCH": 16, "REPEATS": 2,
+          "WARM": 10, "SIM_GROUPS": ["JO-C"], "GROUPS": {"JO-C": ["JO-CA1", "JO-CM"]},
+          "brain": brain, "flybrain": types.SimpleNamespace(__version__=version)}
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    cell = next("".join(c["source"]) for c in nb["cells"]
+                if c["cell_type"] == "code" and "johnstons_organ_sim_rates" in "".join(c["source"]))
+    tree = ast.parse(cell)
+    keep = []
+    for node in tree.body:
+        keep.append(node)
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "PARAMS" for t in node.targets):
+            break
+    exec(compile(ast.Module(keep, []), str(NOTEBOOK), "exec"), ns)
+    return ns["PARAMS"]
+
+
+def test_sim_rate_cache_key_covers_version_model_and_brain_files(tmp_path):
+    # The blank is recomputed every run while stimulus rates come from the cache,
+    # so an upgrade, a model-parameter change or a rebuilt brain must miss the cache
+    # instead of pairing fresh blank rates with old stimulus rates.
+    base = _cache_params(tmp_path)
+    assert _cache_params(tmp_path) == base
+    assert _cache_params(tmp_path, version="0.4.0") != base
+    assert _cache_params(tmp_path, tonic=0.15) != base
+    assert _cache_params(tmp_path, weights=b"weights-v2") != base
