@@ -33,6 +33,7 @@ export type Pair = {
   volume?: { h24?: number };
   liquidity?: { usd?: number };
   marketCap?: number;
+  fdv?: number;
   chainId?: string;
   baseToken?: { address?: string };
 };
