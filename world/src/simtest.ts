@@ -23,7 +23,6 @@ for (let step = 0; step < 200 && strikeAt < 0; step++) {
 const seconds = (strikeAt - rearAt + 1) * world.params.dt;
 console.log(`spider rear->strike: ${strikeAt - rearAt + 1} steps, ${seconds.toFixed(2)}s`);
 if (rearAt < 0 || strikeAt < 0 || Math.abs(seconds - 0.9) > world.params.dt) {
-  console.error("FAIL spider does not loom for 0.9s before striking");
-  process.exit(1);
+  throw new Error("FAIL spider does not loom for 0.9s before striking");
 }
 console.log("ok spider looms for 0.9s before striking");
