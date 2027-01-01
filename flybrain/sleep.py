@@ -54,7 +54,10 @@ def r2(y: np.ndarray, p: np.ndarray) -> float:
     y, p = np.asarray(y, float), np.asarray(p, float)
     # Pool target variances like the squared errors below. Differences in
     # baseline between outputs are not variation the model needs to explain.
-    v = float(np.mean(np.var(y, axis=0)))
+    # A rounded mean can give identical values a tiny nonzero variance.
+    # Check equality per output so genuinely small variations still count.
+    constant = np.all(y == y[:1], axis=0)
+    v = float(np.mean(np.where(constant, 0.0, np.var(y, axis=0))))
     return 1.0 - float(np.mean((y - p) ** 2)) / v if v > 0 else float("nan")
 
 

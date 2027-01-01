@@ -44,6 +44,18 @@ def test_heads_grow_and_old_heads_stay():
     assert L.size(m2) == 2 and m2[0] is m[0]
 
 
+def test_r2_ignores_roundoff_in_constant_targets():
+    # The mean of three copies of 0.1 rounds away from 0.1.
+    constant = np.full(3, 0.1)
+    assert np.isnan(r2(constant, constant))
+
+    # Only the second output varies. Predicting its mean gives R² = 0,
+    # even when its variance is smaller than the first column's roundoff.
+    y = np.column_stack([constant, [-1e-18, 0.0, 1e-18]])
+    pred = np.column_stack([constant, np.zeros(3)])
+    assert r2(y, pred) == pytest.approx(0.0)
+
+
 def test_multi_output_r2_uses_a_separate_baseline_per_target():
     y = np.array([[0., 40.], [2., 44.]])
     baseline = np.broadcast_to(y.mean(axis=0), y.shape)
