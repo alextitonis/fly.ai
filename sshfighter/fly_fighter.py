@@ -94,11 +94,13 @@ class Decoder:
         # A game frame is 1-2 brain steps (50 steps/s against 30 frames/s, up to 3 when lagging):
         # punch/kick must count every step since the last command, or a spike in any but the
         # final step of the frame is never seen by any command.
-        fresh = max(1, min(self.pending, len(self.history)))
+        fresh = min(self.pending, len(self.history))
         self.pending = 0
+        # fresh == 0 (no step since the last command) must not recount the last
+        # evaluated step; count(window=0) would slice [-0:] = the whole history.
         triggers = {"jump": c("escape_L", "escape_R", window=JUMP_WINDOW) >= JUMP_SPIKES,
-                    "punch": c("punch_L", "punch_R", window=fresh) > 0,
-                    "kick": c("kick_L", "kick_R", window=fresh) > 0}
+                    "punch": fresh > 0 and c("punch_L", "punch_R", window=fresh) > 0,
+                    "kick": fresh > 0 and c("kick_L", "kick_R", window=fresh) > 0}
         for action, wants in triggers.items():
             if wants.mean() >= 0.5 and now - self.last[action] >= COOLDOWN[action]:
                 cmd[action] = True
