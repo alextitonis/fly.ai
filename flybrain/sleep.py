@@ -80,6 +80,11 @@ class RidgeHeads:
     @staticmethod
     def predict(model, X):
         X = np.asarray(X, float)
+        if not model:
+            # A zero-head model predicts zero for every row. sum() over no
+            # heads is the int 0, which breaks the predict -> array contract:
+            # Sleeper's single-sample path subscripts it and dies.
+            return np.zeros(len(X))
         return sum(X @ np.asarray(w).T + b for w, b in model)
 
     @staticmethod
