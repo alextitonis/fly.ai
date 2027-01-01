@@ -28,15 +28,24 @@ export type SupplyView = {
   read_at: string;
 };
 
+/** The excluded wallets from SUPPLY_EXCLUDE (or the defaults): each wallet once, however it is cased, with its
+ *  label. The same wallet listed twice is one balance to subtract from circulating, not two. */
+export function excludedWallets(list: string | undefined): [string, string][] {
+  const out: [string, string][] = [];
+  for (const a of list ? list.split(",").map((x) => x.trim()).filter(Boolean) : Object.keys(LOCKED)) {
+    if (out.some(([x]) => x.toLowerCase() === a.toLowerCase())) continue;
+    out.push([a, Object.entries(LOCKED).find(([x]) => x.toLowerCase() === a.toLowerCase())?.[1] ?? "excluded"]);
+  }
+  return out;
+}
+
 export function createSupply(d: {
   rpcUrl: string; env: NodeJS.ProcessEnv;
   HttpError: new (status: number, message: string) => Error;
   send: (res: ServerResponse, status: number, body: unknown) => void;
 }) {
   const ttl = Number(d.env.SUPPLY_TTL_MS ?? 300_000);
-  const excluded: [string, string][] = d.env.SUPPLY_EXCLUDE
-    ? d.env.SUPPLY_EXCLUDE.split(",").map((a) => a.trim()).filter(Boolean).map((a) => [a, LOCKED[a] ?? "excluded"])
-    : Object.entries(LOCKED);
+  const excluded = excludedWallets(d.env.SUPPLY_EXCLUDE);
   const mc = multicall(d.rpcUrl);
   let cached: { at: number; view: SupplyView } | null = null;
   let pending: Promise<SupplyView> | null = null;
