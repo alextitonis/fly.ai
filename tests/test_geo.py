@@ -36,3 +36,13 @@ def test_homeframe_roundtrip_off_the_equator():
         assert abs(la - (lat + 0.001)) < 1e-9 and abs(lo - (lon + 0.002)) < 1e-9 and al == 40.0
         x, y, z = hf.to_local(*hf.to_latlon(123.0, -456.0, 7.0))
         assert abs(x - 123.0) < 1e-6 and abs(y + 456.0) < 1e-6 and z == 7.0
+
+
+def test_homeframe_across_the_antimeridian():
+    hf = HomeFrame(0.0, 179.999)                     # dock just west of the antimeridian
+    x, y, z = hf.to_local(0.0, -179.999)             # a fix 0.002 degrees east, across +/-180
+    assert abs(x - np.radians(0.002) * R_EARTH) < 1e-6 and y == 0.0 and z == 0.0
+    la, lo, al = hf.to_latlon(500.0, 0.0)            # 500 m east crosses it: longitude wraps, not 180.0035
+    assert la == 0.0 and -180.0 <= lo < 180.0 and abs(lo - (179.999 + np.degrees(500.0 / R_EARTH) - 360.0)) < 1e-9
+    x2, _, _ = hf.to_local(la, lo)                   # and the wrapped longitude reads back as 500 m east
+    assert abs(x2 - 500.0) < 1e-6
