@@ -26,6 +26,9 @@ async function withServer(fn) {
     if (url.pathname === "/api/runs/badrun")
       return json(200, { id: "badrun00", kind: "train", params: 2, format: "f32", step: 1, theta: { url: "/blob/theta" } });
     if (url.pathname === "/blob/theta") return json(404, { error: "theta expired" });
+    if (url.pathname === "/api/runs/nobestrun")
+      return json(200, { id: "nobest00", kind: "evolve", params: 2, format: "f64", step: 3, theta: { url: "/blob/current" } });
+    if (url.pathname === "/blob/current") { res.writeHead(200); return res.end(Buffer.from([9, 9])); }
     if (url.pathname === "/api/blobs") return json(200, { hash: "blobhash" });
     if (url.pathname === "/api/orders/quote") return json(200, { jobs: 1, cached: 0, bid: 1, full_cost: 1 });
     return json(404, { error: "nope" });
@@ -91,5 +94,15 @@ test("train-csv drops rows with an empty cell instead of reading it as 0", async
     const r = await run(["quote", "--train-csv", "data.csv"], cwd, server);
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stderr, /20 rows, 2 features, 2 classes/);
+  });
+});
+
+test("theta --best refuses when the run has no best yet, not saves the current theta as best", async () => {
+  await withServer(async (server) => {
+    const cwd = mkdtempSync(join(tmpdir(), "flyai-nobest-"));
+    const r = await run(["theta", "--run", "nobestrun", "--best"], cwd, server);
+    assert.notEqual(r.code, 0, r.stderr);
+    assert.match(r.stderr, /no best/);
+    assert.equal(existsSync(join(cwd, "theta-nobest00-best.f64")), false);
   });
 });
