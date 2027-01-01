@@ -716,7 +716,8 @@ export class World {
     this.emitters.length = 0;
     this.points.length = 0;
     for (const p of this.props) {
-      if (p.life !== Infinity) {
+      // a spider's life is its rearing timer, ticked in the spider section below, not a prop expiry
+      if (p.life !== Infinity && p.kind !== "spider") {
         p.life -= dt;
         if (p.life <= 0 && !p.brood) p.open = 0;
       }
