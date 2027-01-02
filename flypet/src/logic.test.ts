@@ -293,4 +293,9 @@ assert.equal(claimRetry(new Error("wrong secret")), false);
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
 
+// a non-finite fly value is unknown, not the richest tier
+assert.equal(watchMax(Infinity), 5);
+assert.equal(watchMax(-Infinity), 5);
+assert.equal(watchMax(NaN), 5);
+
 console.log("logic tests ok");
