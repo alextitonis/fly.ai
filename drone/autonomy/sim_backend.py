@@ -362,6 +362,8 @@ class SimBeacon(Beacon):
 
     def __init__(self, world: PatrolWorld, v: SimVehicle, seed: int, reach: float = 35.0, rate: float = 5.0, lose: float = 0.2,
                  bearing_sd: float = 1.5, depression_sd: float = 1.0, pitch: float = 30.0, hfov: float = 90.0, vfov: float = 60.0):
+        if not np.all(np.isfinite([reach, rate, lose, bearing_sd, depression_sd, pitch, hfov, vfov])) or reach <= 0 or rate <= 0 or not 0.0 <= lose <= 1.0 or min(bearing_sd, depression_sd) < 0 or not 0 < hfov <= 360 or not 0 < vfov <= 360:
+            raise ValueError("beacon needs positive reach/rate, lose inside 0..1 and real fields of view")   # lose>1: the dock light is never seen
         self.w, self.v = world, v
         self.rng = np.random.default_rng(seed + 52000)
         self.reach, self.rate, self.lose = reach, rate, lose
