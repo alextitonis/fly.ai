@@ -215,6 +215,10 @@ class FlyBrain:
     def cells(self, types: list[str], side: str | None = None) -> np.ndarray:
         """Neurons whose cell type is in `types`. A superclass name
         ("descending_neuron", "visual_projection", ...) selects the whole class."""
+        if side not in (None, "L", "R"):
+            # side="left"/"l"/"" used to match nothing (or, for "", everything):
+            # a silently empty or both-sides population instead of the side asked for.
+            raise ValueError(f'side must be "L", "R" or None, not {side!r}')
         mask = np.isin(self.cell_type, types)
         if self.superclass is not None:
             mask |= np.isin(self.superclass, types)

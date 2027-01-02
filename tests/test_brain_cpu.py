@@ -171,3 +171,14 @@ def test_bad_device_is_rejected(brain_dir):
     from flybrain import FlyBrain
     with pytest.raises(ValueError):
         FlyBrain(data=brain_dir, device="tpu")
+
+
+def test_cells_refuses_a_side_that_is_not_left_or_right(make_brain):
+    # side="left" silently returned no neurons and side="" both sides, so a
+    # misspelled side looked like an absent population (or a doubled one).
+    brain = make_brain()
+    for bad in ("left", "l", "X", ""):
+        with pytest.raises(ValueError, match="side must be"):
+            brain.cells(["LC4"], side=bad)
+    assert set(brain.cells(["LC4"], side="L")) == set(LC4["L"])
+    assert set(brain.cells(["LC4"])) == set(LC4["L"]) | set(LC4["R"])
