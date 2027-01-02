@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
+  LEN, TOKENS, cancelDigest, depositEthTx, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -56,5 +56,10 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+{
+  let negEth = false; try { depositEthTx(-5n); } catch { negEth = true; }
+  check("depositEthTx refuses a negative amount", negEth);
+  check("depositEthTx still builds a real deposit", depositEthTx(5n).value === 5n);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
