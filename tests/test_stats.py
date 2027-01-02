@@ -320,3 +320,11 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_sign_flip_refuses_a_non_whole_n_perm():
+    # int(2.5) silently ran 2 patterns and reported p_min = 1/3 for a 2.5-pattern request
+    for bad in (2.5, 9.9, True):
+        with pytest.raises(ValueError):
+            sign_flip(np.ones(20), n_perm=bad)
+    assert sign_flip(np.ones(20), n_perm=9).p_min == 0.1
