@@ -277,8 +277,19 @@ class Sleeper:
             # path, not only expert+context: learners such as LightGBM require
             # 2-D input, so predict(x) and non-expert predict(x, context=...)
             # otherwise hand the learner a 1-D array.
-            if self.experts and context is not None and np.ndim(context) == 0:
-                chain = self.chains.get(("expert", context), self.chains["all"])
+            if self.experts and context is not None:
+                # context may be one label or one label per row (as on the
+                # 2-D path below); a single sample takes a one-label row
+                # list too, instead of silently falling back to the shared
+                # chain and ignoring the expert it names.
+                if np.ndim(context) == 0:
+                    label = context
+                else:
+                    labels = np.asarray(context, dtype=object)
+                    if labels.shape != (1,):
+                        raise ValueError(f"context has {labels.size} labels for one sample")
+                    label = labels[0]
+                chain = self.chains.get(("expert", label), self.chains["all"])
             else:
                 chain = self.chains["all"]
             return self.learner.predict(chain, X[None])[0]
