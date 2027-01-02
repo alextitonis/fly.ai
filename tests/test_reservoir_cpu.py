@@ -319,6 +319,16 @@ def test_kfold_tests_every_sample_once_and_never_leaks():
     assert sorted(seen) == list(range(23))
 
 
+def test_folds_refuse_a_k_that_is_not_a_whole_number_of_at_least_2():
+    # k=1 silently yielded no splits, k=2.5 silently ran as k=2, and k=0 died
+    # inside array_split blaming "number sections", not k.
+    for bad in (1, 0, -1, 2.5, True):
+        with pytest.raises(ValueError, match="whole number of at least 2"):
+            list(folds(10, k=bad))
+    assert len(list(folds(10, k=2))) == 2
+    assert len(list(folds(10, k=20))) == 10    # k above n still caps at n
+
+
 def test_group_folds_hold_out_whole_groups():
     groups = np.array(["a", "a", "b", "c", "c", "c"])
     splits = list(folds(len(groups), groups=groups))

@@ -236,6 +236,12 @@ def folds(n: int, groups: np.ndarray | None = None, k: int = 5):
             if len(train):
                 yield train, test
     else:
+        if isinstance(k, bool) or int(k) != k or k < 2:
+            # k=1 yielded no splits at all (the one part is the whole sample, so
+            # it was skipped), k=2.5 silently became 2, and k<=0 died inside
+            # array_split with "number sections must be larger than 0" -- none of
+            # which names k as the problem. A k-fold needs a whole k of 2 or more.
+            raise ValueError(f"k must be a whole number of at least 2, got {k!r}")
         idx = np.arange(n)
         for part in np.array_split(idx, min(k, n)):
             if len(part) == 0 or len(part) == n:
