@@ -26,33 +26,27 @@ for step in range(50):                   # one second at 20 ms per step
         print(f"left giant fiber fired at {step * brain.dt:.2f} s")
 ```
 
-## What's new in 0.3.0
-
-New:
-
-* `flybrain.stats`: paired runs with matched blanks, exact sign-flip tests, Holm and BH corrections (below).
-* `flybrain.controls`: shuffled, rewired and random versions of the wiring to compare the real one against, each with
-  a report of what it kept.
-* `brain.refresh_csr()`: call it after changing the wiring of a `deterministic=True` or CUDA brain.
+## What's new in 0.3.1
 
 Results that can change:
 
-* Readouts drop components that are only rounding noise. With fewer samples than components, these could make
-  predictions wrong by a factor of millions. A readout also reports how many components it really kept.
-* The eye input is rescaled when `dt` isn't 0.020, like `tonic` already was.
-* `flybrain.sleep`: `r2` scores each output against its own mean, a new expert starts from the shared model, and small
-  nights and every context are checked before a night is accepted.
-* A neuron listed twice in `stimulate` or `inject` gets both amounts.
+* `flybrain.sleep`: the rows kept to check for forgetting are never trained on. A model with NaN or infinite
+  predictions is refused, and outputs that never change no longer distort `r2`. Small rehearsal samples don't always
+  leave out the same old contexts, and each expert counts its own nights between prunes. A model you supply skips the
+  scheduled prunes, which could forget what it already knew.
+* Readouts ignore neurons and components that stay steady in training, so one new spike can't blow up a prediction.
+* Logistic readouts with groups score folds fairly when a group, or the rest of the data, has only one class.
+* `FeatureDetectors`: a target that crosses from one eye to the other no longer looks like it is suddenly approaching.
 
 Fixes:
 
-* `stimulate` and `inject` take an empty list, or one neuron with an amount per fly. Changing the returned spikes no
-  longer affects the next step.
-* `Trace` accepts boolean masks and repeated neurons, and `Readout.load` finds files saved without `.npz`.
-* Filling the sleep memory is hundreds of times faster.
-* The web export is the same byte for byte each time, and only deletes its own old files.
-* An empty `FLY_DATA` counts as not set, and `flybrain build` recovers from interrupted downloads.
-* The reservoir benchmark was corrected and rerun (below).
+* Brain downloads and `flybrain build` stop after 60 seconds without data instead of hanging, and a cut-off source
+  file is refused.
+* `flybrain build` says pandas is missing before the 1.1 GB download, not after.
+* `~` works in `FLY_DATA` and in the data and export folders.
+* `Sleeper.predict` takes a single sample, with its context. An empty `wake` is skipped, and labels that don't match
+  the rows raise a clear error.
+* `controls.blank_rates` puts the brain back as it was.
 
 Most of these fixes came from outside contributors. Thank you.
 
