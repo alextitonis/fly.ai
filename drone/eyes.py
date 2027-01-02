@@ -126,6 +126,8 @@ class ColourEyes(PixelEyes):
 
 def merged(pillars: list[tuple[float, float]]) -> list[tuple[float, float]]:
     """A pillar across two cameras' seam comes as two pieces: one pillar, as wide as both."""
+    if any(not np.isfinite(b) or not np.isfinite(w_) or w_ <= 0 for b, w_ in pillars):
+        raise ValueError("pillar pieces need a finite bearing and a positive width")   # NaN sorts anywhere; zero widths divide by zero
     out: list[tuple[float, float]] = []
     for b, w_ in sorted(pillars):
         if out and b - w_ / 2 - (out[-1][0] + out[-1][1] / 2) < SEAM:
