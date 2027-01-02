@@ -66,6 +66,17 @@ def test_feature_detectors_reject_unknown_parameters(make_brain):
         FeatureDetectors(make_brain(), loom_gainz=1.0)
 
 
+def test_feature_detectors_refuse_a_nan_threat(make_brain):
+    # threat=nan clipped to nan, drove no LC4 at all, and left last["threatR"]
+    # nan -- the attack signal vanished silently instead of being refused.
+    fd = FeatureDetectors(make_brain())
+    with pytest.raises(ValueError, match="threat must not be nan"):
+        fd.inject(opp=(10.0, 10.0), threat=float("nan"))
+    assert fd.last["threatR"] == 0.0
+    fd.inject(opp=(10.0, 10.0), threat=2.0)    # above 1 still saturates
+    assert fd.last["threatR"] == pytest.approx(0.8)
+
+
 def test_feature_detectors_threat_respects_cap(make_brain):
     fd = FeatureDetectors(make_brain(), cap=0.2)
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]

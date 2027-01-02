@@ -102,6 +102,11 @@ class FeatureDetectors:
             return angle, max(0.0, angle - prev_angle) if prev_side == side else 0.0
 
         if opp is not None:
+            if np.isnan(np.asarray(threat, dtype=float)).any():
+                # clip(nan, 0, 1) is nan, so a nan threat drove nothing and left
+                # last["threatL/R"] nan for the display, with no sign the attack
+                # signal was lost. Refuse it before any state moves.
+                raise ValueError("threat must not be nan")
             dx, size = opp
             s = "L" if dx < 0 else "R"
             angle, growth = angle_and_growth("opp", s, dx, size)
