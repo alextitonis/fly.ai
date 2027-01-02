@@ -37,5 +37,20 @@ class BatchFailure(unittest.TestCase):
         with mock.patch.object(prices.requests, "get", side_effect=RuntimeError("down")):
             self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {})
 
+class MalformedPair(unittest.TestCase):
+    def test_junk_liquidity_pair_does_not_discard_the_round(self):
+        addr = prices.TOKENS[0][2]
+        ok = Resp([{"baseToken": {"address": addr}, "priceUsd": "100", "liquidity": {"usd": "n/a"}},
+                   {"baseToken": {"address": addr}, "priceUsd": "123.5", "liquidity": {"usd": 1000}},
+                   "junk", {"baseToken": "junk", "priceUsd": "1"}])
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp({"pairs": []})]):
+            self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {"ETH": 123.5})
+    def test_nan_liquidity_does_not_block_a_real_pair(self):
+        addr = prices.TOKENS[0][2]
+        ok = Resp([{"baseToken": {"address": addr}, "priceUsd": "100", "liquidity": {"usd": float("nan")}},
+                   {"baseToken": {"address": addr}, "priceUsd": "123.5", "liquidity": {"usd": 1000}}])
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp([])]):
+            self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {"ETH": 123.5})
+
 if __name__ == "__main__":
     unittest.main()
