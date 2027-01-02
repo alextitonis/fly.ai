@@ -111,6 +111,10 @@ def decode_shard(b: bytes) -> dict:
 
 def split(n: int, parts: int) -> Sequence[tuple]:
     """(start, end) of `parts` near-equal slices of n rows."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+        raise ValueError("n is a row count, 0 or more")
+    if isinstance(parts, bool) or not isinstance(parts, int) or parts < 1:
+        raise ValueError("parts is a whole number of slices, 1 or more")
     parts = max(1, min(parts, n))
     return [(i * n // parts, (i + 1) * n // parts) for i in range(parts)]
 
