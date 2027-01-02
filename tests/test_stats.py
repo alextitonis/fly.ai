@@ -320,3 +320,11 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_wilson_refuses_an_infinite_z():
+    # z=inf passed the positive check and silently returned (nan, nan) for a valid k/n
+    with pytest.raises(ValueError):
+        wilson(5, 10, z=float("inf"))
+    lo, hi = wilson(5, 10)
+    assert 0.0 < lo < 0.5 < hi < 1.0
