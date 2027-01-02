@@ -57,9 +57,12 @@ class Memory:
 
     @staticmethod
     def unit(counts: np.ndarray) -> np.ndarray:
+        counts = np.where(np.isfinite(counts), counts, 0.0)   # a NaN row stored here makes every later read NaN
         return counts / np.maximum(np.linalg.norm(counts, axis=1, keepdims=True), 1e-9)
 
     def teach(self, counts: np.ndarray, dopamine: float) -> None:
+        if not np.isfinite(dopamine):
+            return
         u = self.unit(counts)
         self.good += VALUE_LR * dopamine * u
         for f in range(len(u)):
