@@ -66,7 +66,9 @@ class Fleet:
         except urllib.error.HTTPError as e:
             text = e.read().decode(errors="replace")
             try:
-                text = json.loads(text).get("error", text)
+                parsed = json.loads(text)
+                if isinstance(parsed, dict):
+                    text = parsed.get("error", text)
             except ValueError:
                 pass
             raise ApiError(e.code, text) from None
