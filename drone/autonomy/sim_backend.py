@@ -117,6 +117,8 @@ class PatrolWorld(forest.ForestSim):
         return spec
 
     def move_targets(self, dt: float) -> None:
+        if not np.isfinite(dt) or dt < 0:
+            raise ValueError(f"target step dt must be finite and non-negative, not {dt}")   # NaN dt parks every animal at NaN for good
         for t in self.targets:
             if t["v"].any():
                 if self.target_rng.random() < dt / 8:      # animals change direction every ~8 s
