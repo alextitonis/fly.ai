@@ -171,16 +171,21 @@ export const setupTx = (phrase, owner, { vault = VAULT, chainId = CHAIN_ID } = {
 export const approveTx = (token, amount, { vault = VAULT } = {}) => tx(call("approve(address,uint256)", [address(vault), uint(amount)]), 0n, token);
 export const depositTx = (token, amount, { vault = VAULT } = {}) => tx(call("deposit(address,uint256)", [address(token), uint(amount)]), 0n, vault);
 export const depositEthTx = (amount, { vault = VAULT } = {}) => tx(call("depositETH()", []), amount, vault);
-export const withdrawTx = ({ tokens, amounts, to, deadline, sig, nextKey }, { vault = VAULT } = {}) =>
-  tx(call("withdraw(address[],uint256[],address,uint64,bytes32[],bytes32)", [
+export const withdrawTx = ({ tokens, amounts, to, deadline, sig, nextKey }, { vault = VAULT } = {}) => {
+  if (tokens.length !== amounts.length) throw new Error("tokens and amounts: same length");
+  if (!Array.isArray(sig) || sig.length !== LEN) throw new Error("a signature is 67 hashes");
+  return tx(call("withdraw(address[],uint256[],address,uint64,bytes32[],bytes32)", [
     { dyn: array(tokens.map(address)) }, { dyn: array(amounts.map((a) => uint(a))) }, address(to), uint(deadline, 64),
     { dyn: array(sig.map(b32)) }, b32(nextKey)]), 0n, vault);
+};
 /** Lost the phrase: from the owner's wallet, install key #index of a NEW phrase after 30 days (any signed action cancels). */
 export const startRecoveryTx = (key, { vault = VAULT } = {}) => tx(call("startRecovery(bytes32)", [b32(key)]), 0n, vault);
 export const finishRecoveryTx = ({ vault = VAULT } = {}) => tx(call("finishRecovery()", []), 0n, vault);
 /** Anyone may send this one (only the signature counts). */
-export const cancelRecoveryTx = ({ owner, deadline, sig, nextKey }, { vault = VAULT } = {}) =>
-  tx(call("cancelRecovery(address,uint64,bytes32[],bytes32)", [address(owner), uint(deadline, 64), { dyn: array(sig.map(b32)) }, b32(nextKey)]), 0n, vault);
+export const cancelRecoveryTx = ({ owner, deadline, sig, nextKey }, { vault = VAULT } = {}) => {
+  if (!Array.isArray(sig) || sig.length !== LEN) throw new Error("a signature is 67 hashes");
+  return tx(call("cancelRecovery(address,uint64,bytes32[],bytes32)", [address(owner), uint(deadline, 64), { dyn: array(sig.map(b32)) }, b32(nextKey)]), 0n, vault);
+};
 
 // ---- reading the vault, and preparing signed calls ----
 
