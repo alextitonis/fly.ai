@@ -27,6 +27,10 @@ class Command:
     yaw_rate: float = 0.0    # rad/s, + = left (counter-clockwise)
     left: float = 0.0        # m/s sideways, + = left (12-10: a quad can slide onto the pad; 0 everywhere else)
 
+    def __post_init__(self) -> None:
+        if not np.all(np.isfinite([self.forward, self.climb, self.yaw_rate, self.left])):
+            raise ValueError("command velocities must be finite")   # clip keeps NaN; MAVLink would send NaN setpoints
+
     def as_dict(self) -> dict:
         return {"forward": self.forward, "climb": self.climb, "yaw_rate": self.yaw_rate, "left": self.left}
 
