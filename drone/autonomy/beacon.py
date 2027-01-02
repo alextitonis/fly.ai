@@ -42,8 +42,8 @@ def fix_from(s: Sighting, x_heading: float, z: float, home: np.ndarray, mast: fl
              heading_sd: float) -> tuple[np.ndarray, np.ndarray] | None:
     """Position (home frame) and its 2 x 2 covariance from one sighting, or None if the geometry is useless."""
     dz = z - mast
-    if dz < 1.0 or s.depression < np.radians(2):
-        return None
+    if not np.all(np.isfinite([dz, s.bearing, s.depression])) or dz < 1.0 or not np.radians(2) <= s.depression < np.pi / 2:
+        return None   # past straight down the range goes negative: a position beyond the dock, not a fix
     rng = dz / np.tan(s.depression)
     a = x_heading + s.bearing                                 # direction from the drone to the light
     u = np.array([np.cos(a), np.sin(a)])
