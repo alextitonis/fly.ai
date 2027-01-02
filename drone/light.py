@@ -54,6 +54,8 @@ class Sky(fo.ForestSim):
 
 def place_led(rng, distance: float) -> tuple[float, float, np.ndarray, np.ndarray]:
     """Sample camera pose (az, el, here) and LED position staying in frame and above ground."""
+    if not np.isfinite(distance) or distance <= 0:
+        raise ValueError(f"distance must be positive, not {distance}")
     min_sin = (MIN_LED_HEIGHT - HEIGHT) / distance
     min_e2 = -90.0 if min_sin <= -1.0 else float(np.degrees(np.arcsin(np.clip(min_sin, -1.0, 1.0))))
     el_lo = max(-25.0, min_e2 - 22.0)
