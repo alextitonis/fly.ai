@@ -600,6 +600,8 @@ def payable(sale: dict) -> bool:
     if sale["status"] in ("SHIPPED", "PARTIALLY_DELIVERED", "DELIVERED", "COMPLETED"):
         return True
     ordered = dt.datetime.fromisoformat(sale["ordered_at"].replace("Z", "+00:00"))
+    if ordered.tzinfo is None:
+        ordered = ordered.replace(tzinfo=dt.timezone.utc)   # a zone-less stamp is UTC here, not a crash
     return dt.datetime.now(dt.timezone.utc) - ordered >= dt.timedelta(days=PAYABLE_AFTER_DAYS)
 
 
