@@ -311,6 +311,8 @@ class SimTruthDetector(Detector):
     needs_frame = False
 
     def __init__(self, world: PatrolWorld, v: SimVehicle, camera: Camera, seed: int, hit: float = 1.5, noise: float = 0.8, false_per_min: float = 0.3):
+        if not np.all(np.isfinite([hit, noise, false_per_min])) or min(hit, noise, false_per_min) < 0:
+            raise ValueError("truth detector rates must be non-negative and finite")   # a negative hit rate can never fire, silently
         self.w, self.v, self.cam = world, v, camera
         self.rng = np.random.default_rng(seed + 50000)
         self.hit, self.noise, self.false_rate = hit, noise, false_per_min / 60
