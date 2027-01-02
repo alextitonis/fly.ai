@@ -223,7 +223,10 @@ def predict(X: np.ndarray, y: np.ndarray, folds: int = 4, lam: float = 100.0) ->
 
 def bits(y: np.ndarray, pred: np.ndarray) -> float:
     """Information between message and decoded message, from the held-out confusion table. Small samples bias it up, for real and scrambled alike."""
-    n = y.max() + 1
+    y, pred = np.asarray(y), np.asarray(pred)
+    if y.shape != pred.shape or not y.size or y.min() < 0 or pred.min() < 0 or pred.max() > y.max():
+        raise ValueError("bits needs same-shaped, non-empty labels with predictions in range")   # a negative label wraps into the last class
+    n = int(y.max()) + 1
     c = np.zeros((n, n))
     np.add.at(c, (y, pred), 1)
     p = c / c.sum()
