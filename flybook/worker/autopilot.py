@@ -78,9 +78,17 @@ def owners(passes: list[dict]) -> dict[str, Flags]:
         wallet = str(p.get("owner") or "").lower()
         if not wallet.startswith("0x") or len(wallet) != 42 or p.get("listed"):
             continue
+        try:
+            int(wallet[2:], 16)
+        except ValueError:
+            continue   # 0x + 40 non-hex chars is not a wallet
         # the mine server sends the Flybook settings themselves ({missions, duels, breed}); accept them nested too
         s = p.get("settings") or {}
+        if not isinstance(s, dict):
+            continue   # one malformed pass must not stop every owner's pass
         s = s.get("flybook") or {} if "flybook" in s else s
+        if not isinstance(s, dict):
+            continue
         f = out.setdefault(wallet, Flags())
         f.missions |= bool(s.get("missions"))
         f.duels |= bool(s.get("duels"))
