@@ -17,6 +17,7 @@ Without KEEPER_KEY it only prints what it would post.
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -72,14 +73,15 @@ def call_uint(sig: str) -> int:
 def dexscreener() -> float | None:
     pairs = requests.get(f"https://api.dexscreener.com/tokens/v1/robinhood/{FLYAI}", timeout=12).json() or []
     best = sorted([p for p in pairs if (p.get("baseToken") or {}).get("address", "").lower() == FLYAI.lower()
-                   and float(p.get("priceUsd") or 0) > 0], key=lambda p: -((p.get("liquidity") or {}).get("usd") or 0))
+                   and math.isfinite(float(p.get("priceUsd") or 0)) and float(p.get("priceUsd") or 0) > 0],
+               key=lambda p: -((p.get("liquidity") or {}).get("usd") or 0))
     return float(best[0]["priceUsd"]) if best else None
 
 
 def gecko() -> float | None:
     r = requests.get(f"https://api.geckoterminal.com/api/v2/networks/robinhood/tokens/{FLYAI}", timeout=12).json()
     p = float((((r or {}).get("data") or {}).get("attributes") or {}).get("price_usd") or 0)
-    return p if p > 0 else None
+    return p if math.isfinite(p) and p > 0 else None
 
 
 def now() -> str:
