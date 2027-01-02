@@ -63,3 +63,15 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
 });
+
+test("discovery ignores a malformed creation log instead of throwing", () => {
+  const pad = (a: string) => "0x" + a.slice(2).padStart(64, "0");
+  const whype = "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234" as const;
+  const from = "0x0088bea218c283a939c93d7db8353cd87cdcf647" as const;
+  // the PairCreated topic with data too short for (address, uint256): a spoofed log, not a pool
+  assert.equal(parseLog({ address: from, topics: [TOPICS.v2, pad(whype), pad("0x1111111111111111111111111111111111111111")] as any,
+    data: "0x1234" as any, blockNumber: 1n }, whype), null);
+  // a short topic is no address either
+  assert.equal(parseLog({ address: from, topics: [TOPICS.v2, "0x1234", pad("0x1111111111111111111111111111111111111111")] as any,
+    data: ("0x" + "00".repeat(64)) as any, blockNumber: 1n }, whype), null);
+});
