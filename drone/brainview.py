@@ -17,9 +17,11 @@ class BrainView:
     def __init__(self, brain, highlights: dict, width: int = 640, height: int = 720, font=None):
         """highlights: name -> (neuron indices, (r, g, b), big): drawn in that colour when they spike; big ones are
         few neurons (descending) drawn as named discs."""
+        if width <= 40 or height <= 120:
+            raise ValueError(f"canvas must exceed its margins, not {width}x{height}")
         self.w, self.h, self.font = width, height, font
         p = brain.positions
-        ok = ~np.isnan(p).any(1)
+        ok = np.isfinite(p).all(1)   # an inf position collapses the scale and blanks the brain
         x, z = p[:, 0], p[:, 2]
         span_x, span_z = np.ptp(x[ok]), np.ptp(z[ok])
         scale = min((width - 40) / span_x, (height - 120) / span_z)
