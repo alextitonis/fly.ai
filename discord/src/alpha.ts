@@ -135,8 +135,17 @@ export function launchPost(name: string, sym: string, token: string): Post {
 
 /** "channel" or "channel:role", comma separated (ALPHA_CHANNEL_ID, ALPHA_PARTNERS). */
 export type Target = { channelId: string; role?: string };
-export const parseTargets = (...lists: (string | undefined)[]): Target[] => lists.flatMap((l) => (l ?? "").split(","))
-  .map((x) => x.trim()).filter(Boolean).map((x) => { const [channelId, role] = x.split(":"); return role ? { channelId: channelId!, role } : { channelId: channelId! }; });
+export const parseTargets = (...lists: (string | undefined)[]): Target[] => {
+  const byChannel = new Map<string, Target>();
+  for (const x of lists.flatMap((l) => (l ?? "").split(",")).map((x) => x.trim()).filter(Boolean)) {
+    const [channelId, role] = x.split(":");
+    if (!channelId) continue;   // a role with no channel posts nowhere
+    const have = byChannel.get(channelId);
+    if (!have) byChannel.set(channelId, role ? { channelId, role } : { channelId });
+    else if (role && !have.role) have.role = role;   // listed twice (own channel + partners): one post, ping kept
+  }
+  return [...byChannel.values()];
+};
 
 /** What goes to one channel: the card, plus the role's ping on a new post in a channel that has one. Nothing else can ping. */
 export function payloadFor(post: Post, t: Target, reply: boolean) {
