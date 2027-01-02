@@ -293,4 +293,9 @@ assert.equal(claimRetry(new Error("wrong secret")), false);
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
 
+// a corrupt stored best (Infinity survives Number(...) || 0) does not block records forever
+assert.deepEqual(swatEnd(7, Infinity), { best: 7, record: true, mood: "moon", line: "g.score", vars: { n: 7, best: 7 } });
+assert.deepEqual(swatEnd(NaN, 4), { best: 4, record: false, mood: "happy", line: "g.score", vars: { n: 0, best: 4 } });
+assert.deepEqual(crumbEnd(3, NaN), { best: 3, record: true, mood: "moon", line: "g.crumbScore", vars: { n: 3, best: 3 } });
+
 console.log("logic tests ok");
