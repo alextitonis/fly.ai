@@ -154,16 +154,28 @@ def _dexscreener(addresses: list[str], timeout: float) -> dict[str, float]:
         try:
             r = requests.get(DEXSCREENER + ",".join(batch), timeout=timeout, headers={"accept": "application/json"})
             r.raise_for_status()
-            pairs += r.json() or []
+            payload = r.json()
+            pairs += payload if isinstance(payload, list) else []   # a non-list payload is no pairs, not its keys
         except Exception as e:
             print(f"prices: DexScreener batch failed ({type(e).__name__}: {e}); keeping the batches that answered", flush=True)
     best: dict[str, tuple[float, float]] = {}                  # symbol -> (liquidity, price)
     for p in pairs:
-        symbol = BY_ADDRESS.get(((p.get("baseToken") or {}).get("address") or "").lower())
+        if not isinstance(p, dict):
+            continue
+        base = p.get("baseToken")
+        symbol = BY_ADDRESS.get(((base.get("address") if isinstance(base, dict) else None) or "").lower())
         price = _positive_price(p.get("priceUsd"))
         if not symbol or price is None:
             continue
-        liquidity = float((p.get("liquidity") or {}).get("usd") or 0)
+        # one malformed pair must not discard every batch that answered; junk/NaN liquidity is 0
+        # (NaN would win its symbol and no real pair could ever beat it)
+        liq = p.get("liquidity")
+        try:
+            liquidity = float(liq.get("usd") or 0) if isinstance(liq, dict) else 0.0
+        except (TypeError, ValueError):
+            liquidity = 0.0
+        if not math.isfinite(liquidity) or liquidity < 0:
+            liquidity = 0.0
         if symbol not in best or liquidity > best[symbol][0]:
             best[symbol] = (liquidity, price)
     return {s: price for s, (_, price) in best.items()}
