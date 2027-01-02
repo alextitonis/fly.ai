@@ -49,3 +49,10 @@ def test_list_of_numpy_rows_encodes_multi_output_regression_targets() -> None:
 def test_bool_list_stays_class_labels() -> None:
     d = decode_shard(encode_shard([[1.0], [2.0]], [True, False]))
     assert (d["y_kind"], d["y"]) == (0, [1, 0])
+
+
+def test_bytes_accepts_an_uppercase_hash() -> None:
+    local = Fleet(server="http://localhost")
+    assert local._bytes("AB" * 32) == "ab" * 32
+    assert local._bytes("aB" * 32) == "ab" * 32
+    assert local._bytes("ab" * 32) == "ab" * 32
