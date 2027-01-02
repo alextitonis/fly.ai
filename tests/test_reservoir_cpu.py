@@ -400,3 +400,14 @@ def test_grouped_logistic_cv_removes_leave_one_out_prior_shift():
     assert r_reg.cv_score > 0.7
     r_grid = Readout.fit(X_noisy, y8, kind="logistic", groups=g8)
     assert r_grid.lam >= 1.0
+
+
+def test_trace_refuses_fractional_idx_instead_of_truncating_it(make_brain):
+    # idx=[1.5] used to trace neuron 1 and idx=[-0.5] neuron 0: the float was
+    # truncated by astype(int64), so the trace silently watched a neuron the
+    # caller never named. Whole-valued floats stay accepted.
+    brain = make_brain()
+    for bad in ([1.5], [-0.5], [float("nan")], [float("inf")]):
+        with pytest.raises(ValueError, match="whole neuron indices"):
+            Trace(brain, idx=np.array(bad))
+    assert Trace(brain, idx=np.array([float(A), float(B)])).idx.tolist() == [A, B]

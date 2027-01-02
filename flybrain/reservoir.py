@@ -69,6 +69,12 @@ class Trace:
             if idx.shape != (brain.n,):
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
+        if idx.dtype.kind == "c" or (idx.dtype.kind == "f"
+                                      and not np.all(np.isfinite(idx) & (idx == np.floor(idx)))):
+            # astype(int64) would silently truncate 1.5 to neuron 1 (and -0.5 to
+            # neuron 0), tracing a neuron the caller never named; nan/inf cast to
+            # INT64_MIN and surface as a cryptic slot-array IndexError instead.
+            raise ValueError("idx must contain whole neuron indices, not fractional or non-finite values")
         self.idx = idx.astype(np.int64).ravel()
         if self.idx.size == 0:
             asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
