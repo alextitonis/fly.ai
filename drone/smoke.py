@@ -109,6 +109,9 @@ def pale_share(rgb: np.ndarray) -> float:
 
 
 def auc(score: np.ndarray, y: np.ndarray) -> float:
+    score, y = np.asarray(score, float), np.asarray(y)
+    if score.shape != y.shape or not np.isfinite(score).all() or not set(np.unique(y)) <= {0, 1} or len(np.unique(y)) < 2:
+        raise ValueError("auc needs finite scores and both 0 and 1 labels")   # one class divides by zero into a NaN score
     p, n = score[y == 1], score[y == 0]
     return float(((p[:, None] > n[None]).sum() + 0.5 * (p[:, None] == n[None]).sum()) / (len(p) * len(n)))
 
