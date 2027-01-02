@@ -421,8 +421,10 @@ def sale_rows(order: dict, ours: dict[str, dict]) -> list[dict]:
             continue
         qty = int(variant.get("quantity") or 0)
         price = float((variant.get("unitPrice") or variant.get("price") or {}).get("value") or 0)
+        if qty <= 0 or not (price > 0) or price == float("inf"):
+            continue   # an impossible line earns nothing (negative qty made negative profit)
         cost = (variant.get("unitCost") or {}).get("value")
-        each = price - float(cost) if cost is not None else mine["margin"]
+        each = price - float(cost) if cost is not None and 0 <= float(cost) else mine["margin"]
         profit = round(max(0.0, each) * qty, 2)
         rows.append({"order_id": order["id"], "variant_id": variant.get("id") or "", "fourthwall_id": offer["id"],
                      "design_id": mine["design_id"], "owner": mine["owner"], "quantity": qty, "unit_price": price,
