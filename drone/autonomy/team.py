@@ -172,6 +172,10 @@ class SimBus:
     `reach` m (sender where it sent, receiver where it is). `down` = (t0, t1): no message gets through then."""
 
     def __init__(self, seed: int, delay: float = 0.5, loss: float = 0.1, reach: float = 60.0, down: tuple | None = None):
+        if (not np.isfinite(delay) or delay < 0 or not np.isfinite(loss) or not 0.0 <= loss <= 1.0
+                or not np.isfinite(reach) or reach < 0
+                or (down is not None and (len(down) != 2 or not np.all(np.isfinite(down)) or down[0] > down[1]))):
+            raise ValueError("delay/reach non-negative, loss in [0, 1], down an ordered finite pair")   # NaN loss/reach is a silently perfect link
         self.rng = np.random.default_rng(seed + 53000)
         self.delay, self.loss, self.reach, self.down = delay, loss, reach, down
         self.queue: list[tuple] = []           # (deliver_t, sender, sender_xy, message)
