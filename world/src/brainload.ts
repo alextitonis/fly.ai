@@ -48,7 +48,8 @@ export async function fetchGz(urls: string[], label: string, totalMb: number, re
     }
   }
   const blob = new Blob(chunks as BlobPart[]);
-  if (!(chunks[0]?.[0] === 0x1f && chunks[0]?.[1] === 0x8b)) return blob.arrayBuffer();
+  const head = chunks.flatMap((c) => [...c.slice(0, 2)]).slice(0, 2);   // the magic may split across reader chunks
+  if (!(head[0] === 0x1f && head[1] === 0x8b)) return blob.arrayBuffer();
   return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 
