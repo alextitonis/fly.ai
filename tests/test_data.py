@@ -5,6 +5,7 @@ the build time), so a mismatch must warn, not overwrite.
 """
 import hashlib
 import importlib
+import io
 from pathlib import Path
 
 import pytest
@@ -89,10 +90,12 @@ def test_download_all_refetches_a_zero_byte_source(tmp_path, monkeypatch):
     raw.mkdir()
     (raw / "table.feather").write_bytes(b"")          # truncated earlier fetch
 
-    def fake_urlretrieve(url, partial, progress=None):
-        Path(partial).write_bytes(b"the real table")
+    def fake_urlopen(url, timeout=None):
+        response = io.BytesIO(b"the real table")
+        response.headers = {"Content-Length": "14"}
+        return response
 
-    monkeypatch.setattr(build_mod.urllib.request, "urlretrieve", fake_urlretrieve)
+    monkeypatch.setattr(build_mod.urllib.request, "urlopen", fake_urlopen)
     build_mod.download_all(raw)
     assert (raw / "table.feather").read_bytes() == b"the real table"
 

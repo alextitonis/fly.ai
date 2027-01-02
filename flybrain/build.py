@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -51,13 +52,27 @@ def download_all(raw: Path) -> None:
         # handing feather/zipfile an empty file on every later build.
         partial = target.with_suffix(target.suffix + ".part")
         print(f"downloading {name}")
-
-        def progress(blocks, block_size, total):
-            if total > 0:
-                print(f"\r  {min(blocks * block_size, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
-
         try:
-            urllib.request.urlretrieve(url, partial, progress)
+            # urlopen with a per-read timeout, not urlretrieve (which takes
+            # no timeout argument): a connection that stalls mid-body would
+            # otherwise block this ~1.1 GB fetch forever, with no error and
+            # no progress. Same fix as data.download() for the brain files;
+            # a slow but moving download is unaffected.
+            with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as out:
+                try:
+                    total = int(response.headers.get("Content-Length") or 0)
+                except ValueError:
+                    total = 0
+                done = 0
+                while chunk := response.read(1 << 20):
+                    out.write(chunk)
+                    done += len(chunk)
+                    if total > 0:
+                        print(f"\r  {min(done, total) / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="")
+                # read() just ends when the connection drops early: without this a cut-off
+                # table would be kept as complete (urlretrieve raised here itself)
+                if done < total:
+                    raise urllib.error.ContentTooShortError(f"{name}: got {done:,} of {total:,} bytes", None)
         except BaseException:
             # A failed fetch must not leave its .part behind: these sources
             # are ~1.1 GB, and the next build would download over it anyway.
