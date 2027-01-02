@@ -50,6 +50,12 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
     data = Path(data).expanduser()
+    if data.exists() and not data.is_dir():
+        # A config value pointing at a file (not a folder): mkdir would raise
+        # a bare FileExistsError that ensure_data does not wrap, so the user
+        # never sees the build-it-yourself guidance. RuntimeError is the
+        # download-failure type ensure_data already turns into that guidance.
+        raise RuntimeError(f"brain data folder {data} is a file, not a folder")
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name

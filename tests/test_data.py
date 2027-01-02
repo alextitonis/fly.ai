@@ -151,3 +151,16 @@ def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypa
         data_mod.download(target, url=source.as_uri(), force=True)
     assert (target / "brain.npz").read_bytes() == b"a local build"
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_a_data_path_that_is_a_file_fails_as_a_download_failure(tmp_path, monkeypatch):
+    # FLY_DATA / --data pointing at a file instead of a folder must surface
+    # through ensure_data's FileNotFoundError guidance, not a bare
+    # FileExistsError from mkdir that ensure_data does not wrap.
+    _, source, _ = _setup(tmp_path, monkeypatch, b"a local build")
+    not_a_folder = tmp_path / "brain.npz"
+    not_a_folder.write_bytes(b"a file, not a folder")
+    with pytest.raises(RuntimeError, match="is a file, not a folder"):
+        data_mod.download(not_a_folder, url=source.as_uri())
+    with pytest.raises(FileNotFoundError, match="is a file, not a folder"):
+        data_mod.ensure_data(not_a_folder)
