@@ -7,7 +7,8 @@ const DIR = process.env.DATA_DIR ?? null;
 
 export async function load<T>(name: string, fallback: T): Promise<T> {
   if (!DIR) return fallback;
-  return readFile(join(DIR, name), "utf8").then((s) => JSON.parse(s) as T).catch(() => fallback);
+  // a file holding JSON null parses fine but is no state: the fallback, like a missing file
+  return readFile(join(DIR, name), "utf8").then((s) => (JSON.parse(s) as T) ?? fallback).catch(() => fallback);
 }
 
 export async function save(name: string, value: unknown): Promise<void> {
