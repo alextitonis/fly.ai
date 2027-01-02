@@ -75,8 +75,9 @@ class Chooser:
             return
         # the shapes list is rebuilt from the cameras as the look goes on, so index i can point at another
         # colour mid-look: latch the shape when the look starts, and drive and credit that colour to the end
-        if self.look is None and shapes:
-            self.look = shapes[self.i % len(shapes)]
+        usable = [s for s in shapes if np.isfinite(s["hue"])]   # a NaN hue crashes key() and drives NaN for the whole look
+        if self.look is None and usable:
+            self.look = usable[self.i % len(usable)]
         self.current = self.look
         if self.current is not None:
             self.c.brain.v[self.c.cells] += self.c.drive(self.current["hue"])[:, None]
@@ -97,6 +98,7 @@ class Chooser:
             self.blink = BLINK_STEPS
 
     def pick(self, shapes: list[dict]) -> dict | None:
+        shapes = [s for s in shapes if np.isfinite(s["hue"])]
         if not shapes:
             return None
         best = max(shapes, key=lambda s: (round(self.value.get(self.key(s["hue"]), 0.0), 2), s["size"]))
