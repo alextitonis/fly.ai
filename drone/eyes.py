@@ -28,8 +28,11 @@ SIZE_SCALE = 1.8             # the colour test misses a beacon's dim rim: checke
 
 def use_cameras(names: tuple[str, ...]) -> None:
     """Fit the drone with these cameras: from then on the eyes only read these pictures."""
+    fitted = {n: ALL_CAMERAS[n] for n in names if n in ALL_CAMERAS}
+    if not names or len(fitted) != len(set(names)):
+        raise ValueError(f"cameras must be a non-empty pick from {sorted(ALL_CAMERAS)}, not {names}")   # clearing first would leave a blind drone
     CAMERAS.clear()
-    CAMERAS.update({n: ALL_CAMERAS[n] for n in names})
+    CAMERAS.update(fitted)
 
 
 def blobs(mask: np.ndarray) -> list[tuple[int, int]]:
