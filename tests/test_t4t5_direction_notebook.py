@@ -129,3 +129,17 @@ def test_malecns_h2_t4t5_input_matches_notebook_expected_direction():
         assert b_weight / all_t4t5 > 0.99
         assert abs(a_weight) < 0.001
         assert expected["H2"] == expected["T4b"] == expected["T5b"] == "BtF"
+
+
+def test_moving_above_blank_except_t5c_left():
+    # Results claimed every subtype fires above the blank for moving
+    # gratings, but T5c left is below it in the committed CSV.
+    import csv as _csv
+    with (NB_OUT / "t4t5_ds.csv").open(newline="", encoding="utf-8") as f:
+        rows = list(_csv.DictReader(f))
+    neg = [r for r in rows if float(r["moving_minus_blank"]) < 0]
+    assert [(r["type"], r["side"]) for r in neg] == [("T5c", "L")]
+    assert f"{float(neg[0]['moving_minus_blank']):+.4f}" == "-0.0017"
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    md = " ".join(" ".join("".join(c["source"]).split()) for c in nb["cells"] if c["cell_type"] == "markdown")
+    assert "15 of the 16 subtype" in md and "Every T4 and T5 subtype fires" not in md
