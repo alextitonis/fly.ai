@@ -119,6 +119,8 @@ class Pilot:
 
     def observe(self, fired) -> None:
         flies = fired if isinstance(fired, list) else [fired]
+        if not flies:
+            raise ValueError("observe needs at least one fly")
         c = np.zeros(len(GROUPS))
         for f in flies:
             self.mask[:] = False
@@ -127,6 +129,8 @@ class Pilot:
         self.hist.append(c / len(flies))
 
     def count(self, *groups: str, window: int = WINDOW) -> float:
+        if window < 1:
+            raise ValueError(f"window must be at least 1 step, not {window}")   # [-0:] is the whole history, not none of it
         recent = np.sum(list(self.hist)[-window:], axis=0)
         return float(sum(recent[GROUPS.index(g)] for g in groups))
 
