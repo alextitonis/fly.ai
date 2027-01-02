@@ -30,6 +30,8 @@ per drone, stepped in lockstep, so trees and the people and animals' moves are i
 """
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from .core import Command, Link, Vehicle
@@ -179,7 +181,7 @@ class SimBus:
 
     def post(self, sender: int, t: float, xy: np.ndarray, message: dict) -> None:
         self.sent += 1
-        self.queue.append((t + self.delay, sender, np.asarray(xy, float).copy(), message, set()))
+        self.queue.append((t + self.delay, sender, np.asarray(xy, float).copy(), copy.deepcopy(message), set()))   # not the caller's dict: later edits would rewrite it in the air
 
     def collect(self, me: int, t: float, xy: np.ndarray) -> list[dict]:
         """Messages due for drone `me` now; each message is tried once per receiver."""
@@ -192,7 +194,7 @@ class SimBus:
             if blocked or np.hypot(*(np.asarray(xy) - sxy)) > self.reach or self.rng.random() < self.loss:
                 self.lost += 1
             else:
-                out.append(msg)
+                out.append(copy.deepcopy(msg))   # each receiver its own copy, as a decoded packet would be
         self.queue = [q for q in self.queue if q[0] > t - 5.0]      # old messages: everyone has had their chance
         return out
 
