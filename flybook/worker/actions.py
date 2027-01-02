@@ -87,14 +87,19 @@ class ActionReader:
 
     def fit_values(self, X: np.ndarray) -> dict:
         """Resting statistics from rows of values() (readout.py passes flies in a patch that had nothing happen)."""
+        if not X.size or not np.all(np.isfinite(X)):
+            raise ValueError("resting values must be finite")   # a NaN baseline reads no actions, for good
         self.mean, self.sd = X.mean(0), np.maximum(X.std(0), SD_FLOOR)
         self.rest = {a["key"]: {"mean": round(float(m), 2), "sd": round(float(s), 2)} for a, m, s in zip(ACTIONS, self.mean, self.sd)}
         return self.rest
 
     def use(self, rest: dict) -> dict:
         """Resting statistics saved in model/vocab.json by readout.py, instead of fitting at startup."""
-        self.mean = np.array([rest[a["key"]]["mean"] for a in ACTIONS], float)
-        self.sd = np.maximum(np.array([rest[a["key"]]["sd"] for a in ACTIONS], float), SD_FLOOR)
+        mean = np.array([rest[a["key"]]["mean"] for a in ACTIONS], float)
+        sd = np.array([rest[a["key"]]["sd"] for a in ACTIONS], float)
+        if not (np.all(np.isfinite(mean)) and np.all(np.isfinite(sd))):
+            raise ValueError("saved resting baseline must be finite")
+        self.mean, self.sd = mean, np.maximum(sd, SD_FLOOR)
         self.rest = rest
         return rest
 
@@ -130,7 +135,7 @@ class ActionReader:
                 m, s = np.array(v["mean"], float), np.array(v["sd"], float)
             except (KeyError, TypeError, ValueError):
                 continue
-            if m.shape == (width,) and s.shape == (width,):
+            if m.shape == (width,) and s.shape == (width,) and np.all(np.isfinite(m)) and np.all(np.isfinite(s)):
                 self.own[k] = (m, np.maximum(s, SD_FLOOR))
         return len(self.own)
 
