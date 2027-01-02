@@ -253,6 +253,7 @@ export const SPLIT3 = [6000, 2500, 1500], SPLIT2 = [7000, 3000];
 
 /** The fee and each place's prize. What rounding leaves over goes to 1st, so fee + prizes is exactly the pot. */
 export function prizes(pot: bigint, feeBps: number, places: 2 | 3): { fee: bigint; prizes: bigint[] } {
+  if (pot < 0n || !Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10_000) throw new Error("a pot and a fee in basis points");
   const fee = (pot * BigInt(feeBps)) / 10_000n;
   const rest = pot - fee;
   const out = (places === 3 ? SPLIT3 : SPLIT2).map((bps) => (rest * BigInt(bps)) / 10_000n);
