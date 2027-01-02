@@ -242,7 +242,14 @@ def build_model(dim: int = 128, depth: int = 4, heads: int = 4, pred_depth: int 
 
 
 def eff_rank(z: np.ndarray) -> float:
+    z = np.asarray(z, float)
+    if z.size and not np.isfinite(z).all():
+        raise ValueError("latents must be finite to rank")   # NaN here is a broken encoder, not a collapsed one
+    if not z.size:
+        return 0.0
     s = np.linalg.svd(z - z.mean(0), compute_uv=False)
+    if not s.sum() > 0:
+        return 0.0   # a constant latent is rank 0, not 0/0 NaN
     p = s / s.sum()
     return float(np.exp(-(p * np.log(p + 1e-12)).sum()))
 
