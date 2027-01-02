@@ -20,7 +20,7 @@ type Candidate = { key: string; ca: string };
 /** The desk's newest tokens, not looked at this week, newest first. */
 export function candidates(d: Awaited<ReturnType<typeof desk>> | null, seen: Record<string, number>, now = Date.now()): Candidate[] {
   const out: Candidate[] = [];
-  for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token });
+  for (const f of [...(d?.alpha?.found ?? [])].sort((x, y) => y.at - x.at)) if (f.token && f.symbol) out.push({ key: `${alphaChain(f.symbol)}:${f.token.toLowerCase()}`, ca: f.token });   // a found entry with no address is skipped, not a crash for the run
   for (const t of d?.alpha?.fomo?.tokens ?? []) if (t.token) out.push({ key: `robinhood:${t.token.toLowerCase()}`, ca: t.token });
   const keys = new Set<string>();
   return out.filter((c) => !keys.has(c.key) && keys.add(c.key) && now - (seen[c.key] ?? 0) >= AGAIN_MS);
