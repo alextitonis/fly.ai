@@ -189,3 +189,13 @@ if __name__ == "__main__":
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
+
+
+def test_root_from_proof_refuses_a_hash_that_is_not_32_bytes():
+    for leaf, proof in [("0x1234", []), ("0x" + "11" * 32, [{"hash": "0x1234", "left": False}])]:
+        try:
+            root_from_proof(leaf, proof)
+            assert False, (leaf, proof)
+        except ValueError:
+            pass
+    assert root_from_proof("0x" + "11" * 32, []) == "0x" + "11" * 32
