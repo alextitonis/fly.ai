@@ -272,6 +272,8 @@ def brakebench(a) -> dict:
 
 
 def scatter_pillars(seed: int, n: int = 8, gap: float = 1.0) -> list[tuple[float, float]]:
+    if n < 0 or not np.isfinite(gap) or gap < 0:
+        raise ValueError("scatter_pillars needs n >= 0 and a finite, non-negative gap")
     rng = np.random.default_rng(seed + 90000)
     out: list[tuple[float, float]] = []
     for _ in range(20000):
@@ -281,6 +283,8 @@ def scatter_pillars(seed: int, n: int = 8, gap: float = 1.0) -> list[tuple[float
         # the drone restarts at the middle and the leader starts at (0.8, 0): both must start clear
         if np.hypot(*p) > 0.9 and np.hypot(p[0] - 0.8, p[1]) > 0.9 and all(np.hypot(*(p - np.array(q))) > gap for q in out):
             out.append((float(p[0]), float(p[1])))
+    if len(out) != n:
+        raise RuntimeError(f"could only place {len(out)} of {n} pillars at gap {gap}")   # a short arena would bench easier than named
     return out
 
 
