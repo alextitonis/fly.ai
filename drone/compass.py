@@ -85,9 +85,9 @@ def fields(brain) -> tuple[np.ndarray, np.ndarray]:
 def landmark(deg: np.ndarray, heading: float) -> np.ndarray:
     """Drive on each MeTu cell when the fly faces `heading` and the landmark sits at world angle 0."""
     rel = wrap(0.0 - heading)
-    if abs(rel) > FIELD:
+    if not np.isfinite(rel) or abs(rel) > FIELD:   # NaN heading: abs(rel) > FIELD is False, drive would be NaN everywhere
         return np.zeros_like(deg)
-    return DRIVE * np.exp(-0.5 * (wrap(deg - rel) / WIDTH) ** 2)
+    return np.where(np.isfinite(deg), DRIVE * np.exp(-0.5 * (wrap(deg - rel) / WIDTH) ** 2), 0.0)
 
 
 def run(brain, met, deg, seed: int, reps: int, idx: dict) -> dict:
