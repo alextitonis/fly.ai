@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flyai-compute"
-version = "0.1.0"
+version = "0.1.1"
 description = "Train small models and run batch jobs on the fly.ai browser compute network"
 readme = "README.md"
 requires-python = ">=3.9"

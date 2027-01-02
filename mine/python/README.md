@@ -5,7 +5,7 @@ thousands of browsers that run jobs for $FLYAI. Two miners must agree on every j
 that settle.
 
 ```sh
-pip install "git+https://github.com/alextitonis/fly.ai#subdirectory=mine/python"
+pip install flyai-compute
 ```
 
 There are no dependencies. numpy is used when it's installed.
