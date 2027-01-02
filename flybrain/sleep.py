@@ -431,7 +431,10 @@ class Sleeper:
             diffs = _blocks(self.metric, yv, candidate_pred, current_pred, self.blocks)
             d = dream(diffs, seed=self.seed + self.nights)
             out["recent"] = d
-            if d["p_worse"] is None:
+            # dream drops non-finite blocks, and even the MSE fallback can be NaN.
+            if not np.isfinite(candidate_pred).all():
+                why.append("non-finite predictions on tonight's held-out rows")
+            elif d["p_worse"] is None:
                 mc, mo = self.metric(yv, candidate_pred), self.metric(yv, current_pred)
                 if not (np.isfinite(mc) and np.isfinite(mo)):
                     mc, mo = neg_mse(yv, candidate_pred), neg_mse(yv, current_pred)
@@ -439,7 +442,7 @@ class Sleeper:
                     why.append("worse on tonight's held-out rows")
             elif d["p_worse"] >= self.p_worse:
                 why.append(f"worse on tonight's held-out rows (p {d['p_worse']:.2f})")
-            if not np.all(np.isfinite(diffs)):
+            if not why and not np.all(np.isfinite(diffs)):
                 # dream() drops non-finite block differences, e.g. r2 on a
                 # constant-target block. With enough varying blocks left the
                 # bootstrap still runs, so a candidate that is catastrophic
@@ -449,8 +452,7 @@ class Sleeper:
                 # constant-slice fallbacks above and on the old slice --
                 # also require the candidate to be no worse in neg_mse
                 # over the whole held-out slice.
-                if neg_mse(yv, candidate_pred) < neg_mse(yv, current_pred) and not any(
-                        w.startswith("worse on tonight") for w in why):
+                if neg_mse(yv, candidate_pred) < neg_mse(yv, current_pred):
                     why.append("worse on tonight's held-out rows")
         # forgetting is checked per context: a gain on one never pays for a loss on another
         out["old"] = {}
@@ -464,7 +466,9 @@ class Sleeper:
             if not (np.isfinite(sc) and np.isfinite(so)):
                 sc, so = neg_mse(oy, cand_old), neg_mse(oy, cur_old)
             out["old"][str(c)] = {"candidate": sc, "current": so}
-            if sc < so - self.old_tol:
+            if not np.isfinite(cand_old).all():
+                why.append(f"non-finite predictions on the old slice for {c}")
+            elif sc < so - self.old_tol:
                 why.append(f"forgets {c}: old slice {sc:.4f} < {so:.4f} - {self.old_tol}")
         out["accepted"], out["why"] = not why, why
         if not why:
