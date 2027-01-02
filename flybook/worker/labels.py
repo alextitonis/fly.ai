@@ -99,6 +99,8 @@ def patch_set(runner: PatchRunner, runs: int, seed0: int, live: list[dict], tag:
 
 def label(d: dict, rule: tuple[str, float]) -> np.ndarray:
     kind, threshold = rule
+    if kind not in ("peak", "total") or not np.isfinite(threshold):
+        raise ValueError(f"label rule must be peak/total with a finite threshold, not {rule}")   # a typo would label by total, silently
     value = d["peak"] if kind == "peak" else d["total"]
     truth = []
     for i, h in enumerate(d["hit"]):
