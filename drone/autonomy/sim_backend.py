@@ -135,6 +135,8 @@ class PatrolWorld(forest.ForestSim):
 
 class SimVehicle(Vehicle):
     def __init__(self, world: PatrolWorld, period: float = 0.02):
+        if not np.isfinite(period) or period <= 0:
+            raise ValueError(f"control period must be positive, not {period}")   # 0 freezes the clock, negative runs it backwards
         self.w, self.period = world, period
         self.ticks = max(1, round(period / world.dt))
         self.parked = False
