@@ -22,8 +22,16 @@ if (!programPath || programPath.startsWith("--")) {
   process.exit(1);
 }
 const program = readFileSync(programPath);
-const index = flag("index");
-const input = index !== undefined ? new Uint8Array(new Uint32Array([Number(index)]).buffer) : flag("input") ? readFileSync(flag("input")!) : new Uint8Array(0);
+const indexArg = flag("index");
+// the index is the job's identity: miners get it as a number, so their input bytes and seed key ("#<index>") both come
+// from that number. A spelling like 1.5, -1, 01 or abc would truncate into some index's bytes here while seeding
+// from the raw text, previewing a job no miner will ever run — refuse anything but the canonical index itself.
+const index = indexArg === undefined ? undefined : /^(0|[1-9]\d*)$/.test(indexArg) && Number(indexArg) <= 4294967295 ? Number(indexArg) : null;
+if (index === null || (args.includes("--index") && indexArg === undefined)) {
+  console.log("refused: --index must be a whole number from 0 to 4294967295 (the index miners are given)");
+  process.exit(1);
+}
+const input = index !== undefined ? new Uint8Array(new Uint32Array([index]).buffer) : flag("input") ? readFileSync(flag("input")!) : new Uint8Array(0);
 const maxOutput = Number(flag("max-output") ?? 4 * 1024 * 1024);
 
 try {
