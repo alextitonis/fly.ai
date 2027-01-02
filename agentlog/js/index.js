@@ -163,6 +163,9 @@ async function rootOnChain(contract, day, rpc) {
  * the Bitcoin proof independently).
  */
 export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
+  // the log under check is untrusted: a malformed one fails its checks, it doesn't crash the checker
+  if (!log || typeof log !== "object") log = {};
+  const trades = Array.isArray(log.trades) ? log.trades : [];
   const checks = [];
   const add = (id, ok, detail) => checks.push({ id, ok, detail });
   const isFly = log.fly != null;
@@ -177,7 +180,7 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const sw = Array.isArray(log.signed_wallets) ? log.signed_wallets : null;
   const setOk = !!sw && sw.length > 0 && sw.every((w) => /^0x[0-9a-f]{40}$/.test(w)) && JSON.stringify(sw) === JSON.stringify([...new Set(sw)].sort());
   const rs = Array.isArray(log.resolutions)
-    ? log.resolutions.map((r) => ({ day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as }))
+    ? log.resolutions.map((r) => (r && typeof r === "object" ? { day: String(r.day), wallet: String(r.wallet).toLowerCase(), as: r.as } : { day: "", wallet: "", as: null }))
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0))
     : null;
   const resOk = !v3 || (!!rs && rs.length > 0);
@@ -185,12 +188,12 @@ export async function checkLog(log, { rpc = RPC, onChain = true } = {}) {
   const ver = (v3 ? 3 : v2 ? 2 : 1) + (ident ? 2 : 0);
   const idf = fa != null ? { chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: fa } : {};
   const canonical = (v2 && !setOk) || !resOk || (ident && fa == null) ? null : isFly
-    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: log.trades.length, root: log.root })
-    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: log.trades.length, root: log.root });
+    ? JSON.stringify({ v: ver, kind: "fly.ai trade log", fly: Number(log.fly), ...idf, day: log.day, ...w, trades: trades.length, root: log.root })
+    : JSON.stringify({ v: ver, kind: "erc8004 trade log", chain: CHAIN_ID, registry: IDENTITY_REGISTRY, agent: Number(log.agent), day: log.day, ...w, trades: trades.length, root: log.root });
   add("message", log.message === canonical, log.message === canonical
-    ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${log.trades.length} trades and the root`
+    ? `signed text names ${isFly ? `fly #${log.fly}` : `agent ${log.agent}`}, ${log.day}, ${trades.length} trades and the root`
     : "the signed text doesn't match this log's id, day, count or root");
-  const computed = merkleRoot(log.trades);
+  const computed = merkleRoot(trades);
   add("lines", computed === log.root, computed === log.root ? "the trade lines hash to the signed root" : `the trade lines hash to ${computed}, not the signed root`);
   const leaf = leafOf(log.leaf_format, log.message, log.signature);
   const proofRoot = log.day_root && Array.isArray(log.proof) ? rootFromProof(leaf, log.proof) : null;
