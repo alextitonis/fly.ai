@@ -65,6 +65,8 @@ def steady(frames: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
 
 def patches(frames: list[np.ndarray]) -> list[dict]:
     """Every patch big enough to judge: pixels, the two measures, whether it's flame, and where its pixels are across the picture."""
+    if len(frames) < 2:
+        return []   # lag would be 0: keep is the mean of no frame pairs (NaN), silently not-flame
     masks, blurred = steady(frames)
     ever = (masks.sum(0) >= 2).astype(np.uint8)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(ever, connectivity=8)
