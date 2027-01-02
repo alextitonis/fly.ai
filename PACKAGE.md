@@ -66,8 +66,8 @@ Most of these fixes came from outside contributors. Thank you.
 * `Eyes`, `FeatureDetectors`: a visual encoder that drives the fly's visual projection neurons.
 * `Sleeper`, `RidgeHeads` (`flybrain.sleep`): continual learning without forgetting, for any model. `wake()` keeps
   the day's examples; `sleep()` adds new parameters on top of the old ones, rehearses a small memory that keeps every
-  context (season, task) in the mix, and refuses a night that would forget. `experts=True` keeps one model per
-  context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
+  context (season, task) in the mix, and refuses a night that forgets by more than `old_tol` on any
+  context. `experts=True` keeps one model per context. `sleep_example.py` in the repo: a connectome fly learns which smells mean food as the seasons change.
 * `flybrain.stats`: the statistics the notebooks share (see below).
 * `flybrain.controls`: `weight_shuffle`, `degree_preserving` and `erdos_renyi` control wirings, matched to the real
   one's input strength.

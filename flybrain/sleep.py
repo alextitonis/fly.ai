@@ -8,13 +8,14 @@ it for the small models this repo trains (connectome readouts, LightGBM predicto
       1. consolidate  ADD parameters instead of overwriting: a new head / new trees fitted on tonight's rows plus a
                       rehearsal sample of older rows, with every context (a season, a regime, a task) kept in the
                       sample even when it has not been seen for a while
-      2. prune        every `prune_every` nights (or past `max_size`) one fresh fit on the rehearsal memory instead, so
-                      the model doesn't grow forever
+      2. prune        every `prune_every` nights (or past `max_size`) one fresh fit (init=None) on tonight's
+                      training rows plus up to `rehearsal_cap` rehearsal rows instead, so the model doesn't
+                      grow forever; a chain seeded with a supplied model skips scheduled prunes
       3. dream        a block bootstrap of the candidate's paired score vs the current model: reshuffled blocks test
                       the candidate, they are never trained on
-      4. gate         the candidate replaces the model only if it is not worse on tonight's held-out rows (the newest
-                      `val_share` of each context, never trained on) AND not worse on ANY context's old held-out slice
-                      (no forgetting)
+      4. gate         the candidate is refused when the dream says P(worse on tonight's held-out rows, the newest
+                      `val_share` of each context, never trained on) >= `p_worse` (0.8), or when any context's
+                      old held-out slice drops by more than `old_tol` (0.01 metric units)
       5. remember     tonight's rows go to long-term memory: a per-context reservoir sample, part of it held out for
                       step 4 forever
     EXPERTS  Sleeper(..., experts=True): one model chain per context, each slept only on its own rows; predict(X,
