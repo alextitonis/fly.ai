@@ -20,6 +20,12 @@ const topicAddr = (t: Hex) => getAddress("0x" + t.slice(26));
 
 /** Turns one creation log into a route against HYPE, or null if neither side is HYPE / WHYPE. */
 export function parseLog(log: Pick<Log, "address" | "topics" | "data" | "blockNumber">, whype?: Address): Found | null {
+  // a log can claim a creation topic with truncated data/topics (anyone can emit one): that is no pool, not a
+  // throw — poll() has already advanced lastBlock, so a throw would skip the whole block range for good
+  try { return parseCreationLog(log, whype); } catch { return null; }
+}
+
+function parseCreationLog(log: Pick<Log, "address" | "topics" | "data" | "blockNumber">, whype?: Address): Found | null {
   const t = log.topics as Hex[];
   const factory = getAddress(log.address);
   const block = log.blockNumber ?? 0n;
