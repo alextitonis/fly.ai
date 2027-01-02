@@ -49,3 +49,21 @@ def test_list_of_numpy_rows_encodes_multi_output_regression_targets() -> None:
 def test_bool_list_stays_class_labels() -> None:
     d = decode_shard(encode_shard([[1.0], [2.0]], [True, False]))
     assert (d["y_kind"], d["y"]) == (0, [1, 0])
+
+
+def test_texts_pads_a_short_job_instead_of_shifting() -> None:
+    import json as _json
+
+    from flyai_compute.client import Order
+
+    class FakeFleet:
+        def blob(self, url):
+            return _json.dumps({"texts": {"u0": ["a", "b"], "u1": ["e", "f", "g", "h"]}[url]}).encode()
+
+    order = Order(FakeFleet(), {"id": "o1"})  # type: ignore[arg-type]
+    order.batch, order.prompts = 4, 8
+    order.results = lambda: [  # type: ignore[method-assign]
+        {"index": 0, "output": {"url": "u0"}},
+        {"index": 1, "output": {"url": "u1"}},
+    ]
+    assert order.texts() == ["a", "b", None, None, "e", "f", "g", "h"]
