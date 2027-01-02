@@ -27,7 +27,12 @@ export function burnedBy(rec: Receipt, wallet: string, token = FLYAI): bigint {
 }
 
 /** calldata for burn(amount) on the token */
-export const burnCall = (wei: bigint) => `${BURN_SELECTOR}${wei.toString(16).padStart(64, "0")}`;
+export const burnCall = (wei: bigint) => {
+  // a negative amount would put a literal "-" in the word, an overflowing one a word over 32 bytes:
+  // calldata nothing can execute, refused here where the amount is known
+  if (wei < 0n || wei >= 2n ** 256n) throw new Error(`burn amount out of uint256 range: ${wei}`);
+  return `${BURN_SELECTOR}${wei.toString(16).padStart(64, "0")}`;
+};
 
 /** One burn pays for one thing (#306): claim `tx` inside the caller's transaction; false = it already paid for something. */
 export async function claimBurn(q: { run: (sql: string, ...args: any[]) => Promise<number> }, tx: string, what: string): Promise<boolean> {
