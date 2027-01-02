@@ -108,7 +108,12 @@ export interface PriceSample { at: number; usd: number }
 
 /** $FLYAI against about an hour ago, at most once per window (the samples restart after a reaction). */
 export function readPrice(samples: PriceSample[], usd: number, now: number): { samples: PriceSample[]; reaction: Reaction | null } {
-  const kept = [...samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS), { at: now, usd }];
+  // a failed price fetch (NaN, 0, negative) is no price at all: pct would be NaN, every
+  // comparison with it is false, and the fall-through told the user the price had crashed
+  // by "NaN%" — and the stored NaN sample poisoned the next window the same way, since
+  // the old.usd <= 0 guard below does not catch NaN either
+  if (!Number.isFinite(usd) || usd <= 0) return { samples: samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS && Number.isFinite(s.usd) && s.usd > 0), reaction: null };
+  const kept = [...samples.filter((s) => now - s.at <= 2 * PRICE_WINDOW_MS && Number.isFinite(s.usd) && s.usd > 0), { at: now, usd }];
   // the newest sample at least a window old is the one closest to an hour ago; the oldest kept
   // sample can be nearly two windows old and would report a two-hour move as "this hour"
   const old = kept.filter((s) => now - s.at >= PRICE_WINDOW_MS).sort((a, b) => b.at - a.at)[0];
