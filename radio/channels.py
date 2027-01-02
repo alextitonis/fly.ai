@@ -8,6 +8,7 @@ mappings are invented here, just radio-show branding and a cast on top.
 """
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -27,6 +28,8 @@ class Member:
     def __init__(self, role: str, name: str, context: str, pitch: float = 1.0, tone: float = 1.0):
         if context not in CONTEXTS:
             raise ValueError(f"unknown context {context!r}, must be one of {list(CONTEXTS)}")
+        if not math.isfinite(pitch) or pitch <= 0 or not 0.0 <= tone <= 1.0:
+            raise ValueError(f"{name}: pitch must be positive and tone within 0..1, got pitch={pitch} tone={tone}")
         self.role, self.name, self.context, self.pitch, self.tone = role, name, context, pitch, tone
         self.column: int | None = None  # batch column, assigned by assign_columns()
 
@@ -37,8 +40,14 @@ class Show:
 
     def __init__(self, id: str, name: str, tagline: str, cast: list[Member],
                  turn_seconds: tuple[float, float] | None = None, noise: float = 0.03):
+        if not cast:
+            raise ValueError(f"{id}: a show needs at least one cast member")
         if turn_seconds is not None and len(cast) != 2:
             raise ValueError(f"{id}: turn_seconds needs exactly 2 cast members, got {len(cast)}")
+        if turn_seconds is not None and not all(math.isfinite(t) and t > 0 for t in turn_seconds):
+            raise ValueError(f"{id}: turn_seconds must be positive, got {turn_seconds}")
+        if not math.isfinite(noise) or noise < 0:
+            raise ValueError(f"{id}: noise must be non-negative, got {noise}")
         self.id, self.name, self.tagline, self.cast = id, name, tagline, cast
         self.turn_seconds, self.noise = turn_seconds, noise
 
