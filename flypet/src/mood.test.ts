@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { moneyMoves } from "./mood.ts";
 import { LANGS, STRINGS, detectLang, setLang, t, type Lang } from "./i18n.ts";
-import { NO_SEEN, PACE_PX, dayMood, paceTarget, readFlies, readPrice, tradeReaction, type Fly, type Trade } from "./mood.ts";
+import { NO_SEEN, PACE_PX, PRICE_WINDOW_MS, dayMood, paceTarget, readFlies, readPrice, tradeReaction, type Fly, type Trade } from "./mood.ts";
 
 const trade = (at: number, side: string, pnl: number | null = null, usd = 5): Trade => ({ at, symbol: "ANY.300a", side, usd, tx: null, pnl_pct: pnl });
 const fly = (trades: Trade[], profit = 0, value = 100, id = 318): Fly => ({ id, funded: true, value, profit, profit_pct: 0, profit_24h: 0, profit_7d: 0, active: true, trades });
