@@ -227,6 +227,8 @@ def deposit_tx(token: str, amount: int, vault: str = VAULT) -> dict:
 
 
 def deposit_eth_tx(amount: int, vault: str = VAULT) -> dict:
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+        raise ValueError(f"out of range for uint256: {amount}")   # value bypasses _uint, unlike deposit_tx's amount
     return _tx(_call("depositETH()", []), amount, vault)
 
 
