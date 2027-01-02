@@ -43,6 +43,8 @@ W, H, BW = 1280, 720, 640
 
 def script(n: int, seed: int) -> list[str]:
     """n left and n right swipes in random order, with a still hand before each."""
+    if n < 1:
+        raise ValueError(f"a measured run needs at least one swipe each way, not {n}")   # n<=0 is an empty script judged on nothing
     order = np.random.default_rng(seed).permutation(["swipe left"] * n + ["swipe right"] * n)
     return [x for s in order for x in ("still", str(s))]
 
