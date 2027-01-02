@@ -193,7 +193,8 @@ def learn(mind: dict, prices: dict[str, float], coin_flux: dict[str, float], lea
     Returns the mean dopamine of the trades judged this round (0 if none), which drives PAM in the next brain run."""
     t, learned, stats = mind["traits"], mind["learned"], mind["stats"]
     stats["rounds"] += 1
-    due = [o for o in learned["open"] if stats["rounds"] - o["round"] >= HORIZON and o["symbol"] in prices]
+    due = [o for o in learned["open"] if stats["rounds"] - o["round"] >= HORIZON
+           and math.isfinite(prices.get(o["symbol"], float("nan"))) and prices[o["symbol"]] > 0]   # a glitched price must not judge (and poison) the trade
     learned["open"] = [o for o in learned["open"] if o not in due][-50:]
     hits = []
     for o in due:
