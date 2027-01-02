@@ -189,3 +189,12 @@ if __name__ == "__main__":
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
+
+
+def test_check_log_reports_a_malformed_log_as_failed_not_throws():
+    for bad in [None, {}, {"fly": 1, "day": "2026-12-04", "message": "{}", "signature": "0x",
+                            "public_key": "0x", "root": "0x"},
+                {"fly": 1, "day": "2026-12-04", "message": "{}", "signature": "0x", "public_key": "0x",
+                 "root": "0x", "trades": [], "validation": "x", "completeness": "x", "bitcoin": "x"}]:
+        out = check_log(bad, on_chain=False)
+        assert out["ok"] is False and out["checks"]
