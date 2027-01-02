@@ -28,6 +28,12 @@ def _elo(fly: dict) -> int:
     return 1000 if elo is None else elo
 
 
+def _elo(fly: dict) -> int:
+    """A fly's rating; only a missing one defaults — a rating of exactly 0 is a rating."""
+    elo = fly.get("elo")
+    return 1000 if elo is None else elo
+
+
 def outcome(kind: str, a_step: int | None, b_step: int | None) -> float:
     """1 = a wins, 0 = b wins, 0.5 = draw. Steps are the first escape burst (None = never jumped)."""
     if a_step == b_step:
