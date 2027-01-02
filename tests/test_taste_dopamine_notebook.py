@@ -44,3 +44,36 @@ def test_bracket_less_mbons_still_count_towards_the_total():
     assert top == ""
     assert math.isnan(share)
     assert total == 30.0
+
+
+def test_headline_checker_claims_match_the_headline_and_csvs():
+    # The last cell rebuilds every quoted headline number from the committed
+    # CSVs and asserts each built string appears in the first markdown cell.
+    # Its scrambled-control claims once read "(43.7 Hz pooled)" and
+    # "rates (13 Holm calls)", neither of which the headline contains (it
+    # quotes both pooled rates and the 7 + 6 split), so re-running the cell
+    # failed its own assert despite the saved "all match" output.
+    import numpy as np
+    import pandas as pd
+
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    src = "".join(nb["cells"][-1]["source"])
+    part = src[src.index("import json"):src.index("missing =")]
+    out = NOTEBOOK.parent / "taste_dopamine"
+    for name in ("calls", "summary", "wiring", "literature", "dan_types",
+                 "settle", "compartments"):
+        part = part.replace(f'OUT / "{name}.csv"', repr(str(out / f"{name}.csv")))
+    part = part.replace('NB / "taste_dopamine.ipynb"', repr(str(NOTEBOOK)))
+    dan = pd.read_csv(out / "dan_types.csv")
+    namespace = {
+        "pd": pd, "np": np, "TYPES": list(dan.type),
+        "PAM_TYPES": list(dan[dan.family == "PAM"].type),
+        "PPL1_TYPES": list(dan[dan.family == "PPL1"].type),
+        "MODES": ("default", "sensory_off"),
+    }
+    exec(compile(part, str(NOTEBOOK), "exec"), namespace)
+    claims, md = namespace["claims"], namespace["md"]
+    assert [claim for claim in claims if claim not in md] == []
+    assert any("42.4 Hz" in claim for claim in claims)
+    assert any("7 + 6" in claim for claim in claims)
+    assert any("20 of the 23 PAM/PPL1 types" in claim for claim in claims)
