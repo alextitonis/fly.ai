@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runVault } from "./vault-cli.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import {
-  LEN, TOKENS, cancelDigest, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
+  LEN, TOKENS, cancelDigest, cancelRecoveryTx, digits, keyContext, keyHash, newPhrase, phraseKey, phraseValid, seedOf, setupTx, sign,
   verifyKeyHash, withdrawDigest, withdrawTx,
 } from "./vault.js";
 
@@ -56,5 +56,14 @@ check("vault CLI refuses --amount .", (await runVault(["deposit", "--token", "FL
 check("vault CLI refuses a valueless --raw", (await runVault(["deposit", "--token", "ETH", "--raw"])) === 2);
 check("vault CLI still takes --amount 1.5", (await runVault(["deposit", "--token", "FLYAI", "--amount", "1.5"])) === 0);
 
+{
+  const sig67 = Array.from({ length: LEN }, (_, j) => of(`s${j}`));
+  let mismatch = false; try { withdrawTx({ tokens: [TOKENS.FLYAI], amounts: [1n, 2n], to: w.owner, deadline: 99n, sig: sig67, nextKey: of("next") }, opts); } catch { mismatch = true; }
+  check("withdrawTx refuses mismatched tokens/amounts", mismatch);
+  let shortSig = false; try { withdrawTx({ tokens: [TOKENS.FLYAI], amounts: [1n], to: w.owner, deadline: 99n, sig: [of("s0")], nextKey: of("next") }, opts); } catch { shortSig = true; }
+  check("withdrawTx refuses a signature that isn't 67 hashes", shortSig);
+  let emptyCancel = false; try { cancelRecoveryTx({ owner: w.owner, deadline: 99n, sig: [], nextKey: of("next") }, opts); } catch { emptyCancel = true; }
+  check("cancelRecoveryTx refuses an empty signature", emptyCancel);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
