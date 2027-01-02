@@ -85,12 +85,13 @@ export function createAccount(o: AccountOptions) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
+    const reply = data && typeof data === "object" ? data : {};   // a JSON null/scalar body has no fields, it is not a crash on .error
     if (res.status === 401 && acct?.signedIn()) {
       await acct.signOut();
       throw new ApiError(401, t(`${p}.sessionExpired`));
     }
-    if (!res.ok) throw new ApiError(res.status, data.error ?? `HTTP ${res.status}`);
-    return data;
+    if (!res.ok) throw new ApiError(res.status, typeof reply.error === "string" && reply.error ? reply.error : `HTTP ${res.status}`);
+    return reply;
   }
 
   /**
