@@ -423,6 +423,7 @@ def decide(portfolio: dict, did: list[dict], drive: dict, prices: dict, mind: di
         _, action, symbol = options[0]
 
     bias = mind["learned"]["bias"].get(action, 1.0)
+    bias = min(max(bias, minds.BIAS_RANGE[0]), minds.BIAS_RANGE[1]) if math.isfinite(bias) else 1.0   # NaN would spend/sell everything (min drops it)
     total = value(portfolio, prices)
     state = minds.situation(drive, 1 - portfolio["eth"] / total if total > 0 else 0.0)
     note: dict = {"bias": round(bias, 3), "state": state}
