@@ -189,3 +189,13 @@ if __name__ == "__main__":
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
+
+
+def test_trade_line_refuses_a_chain_token_that_is_not_eip155_and_an_address():
+    for chain, token in [("foo", "bar"), ("eip155:4663", "0x1234"), ("4663", "0x" + "ab" * 20)]:
+        try:
+            trade_line(0, "X", "buy", chain=chain, token=token)
+            assert False, (chain, token)
+        except ValueError:
+            pass
+    assert trade_line(0, "X", "buy", chain="eip155:4663", token="0x" + "ab" * 20).endswith("|eip155:4663|0x" + "ab" * 20)
