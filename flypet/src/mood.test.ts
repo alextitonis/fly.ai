@@ -197,4 +197,18 @@ setLang("en");
   assert.equal(q.reactions.length, 0);
 }
 
+// a non-finite profit says nothing and does not poison the baseline
+{
+  let q = readFlies(NO_SEEN, [fly([], 10)], opts);
+  q = readFlies(q.seen, [fly([], NaN)], opts);
+  assert.equal(q.reactions.length, 0);
+  assert.equal(q.seen.profit, 10);
+  q = readFlies(q.seen, [fly([], 16)], opts);   // a real move still speaks, from the kept baseline
+  assert.deepEqual(q.reactions.map((x) => x.mood), ["moon"]);
+  // a non-finite first look stays a first look, not a NaN baseline
+  const f = readFlies(NO_SEEN, [fly([], Infinity)], opts);
+  assert.equal(f.seen.profit, null);
+  assert.equal(readFlies(f.seen, [fly([], 10)], opts).reactions.length, 0);
+}
+
 console.log("all passed");
