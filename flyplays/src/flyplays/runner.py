@@ -1,6 +1,7 @@
 """Play one game with one fly brain."""
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -37,6 +38,8 @@ def play(game: Game, fly: Fly | None = None, seed: int = 1, seconds: float = 60.
     The game's settings and any override apply to this play only: a reused fly gets its previous settings back
     afterwards, so one game's tuning (or a one-off override) doesn't leak into the next game it plays (from #487).
     """
+    if not math.isfinite(seconds) or (until is not None and not math.isfinite(until)):
+        raise ValueError("seconds and until must be finite")   # inf plays forever, nan returns a fake zero score
     saved = dict(fly.p) if getattr(fly, "p", None) is not None else None
     try:
         return _play(game, fly, seed, seconds, clip, until, settings, quiet)
