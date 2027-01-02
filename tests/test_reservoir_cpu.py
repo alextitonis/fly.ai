@@ -310,6 +310,16 @@ def test_auc():
     assert auc(y, np.array([0.5, 0.5, 0.5, 0.5])) == 0.5
 
 
+def test_auc_refuses_a_label_that_is_not_0_or_1():
+    # A stray label (2, -1, nan) sat in neither class while its score still took
+    # a rank, so auc([0, 1, 2], [0, 10, 5]) returned 2.0 -- an AUC above 1 --
+    # instead of refusing the label it cannot place.
+    for bad in (2, -1, float("nan")):
+        with pytest.raises(ValueError, match="labels must be 0 or 1"):
+            auc(np.array([0.0, 1.0, bad]), np.array([0.0, 10.0, 5.0]))
+    assert auc(np.array([False, True]), np.array([0.0, 1.0])) == 1.0
+
+
 def test_kfold_tests_every_sample_once_and_never_leaks():
     seen = []
     for train, test in folds(23, k=5):

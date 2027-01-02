@@ -212,7 +212,13 @@ def auc(y: np.ndarray, s: np.ndarray) -> float:
 
     """Area under the ROC curve. Tied scores share their average rank; nan if y has only one class."""
 
+    y = np.asarray(y)
     pos, neg = y == 1, y == 0
+    if not (pos | neg).all():
+        # A label outside {0, 1} is in neither class, but its score still takes a
+        # rank, so the "AUC" can come out above 1 (y=[0, 1, 2], s=[0, 10, 5]
+        # gave 2.0) instead of naming the bad label.
+        raise ValueError("auc labels must be 0 or 1")
 
     if pos.sum() == 0 or neg.sum() == 0:
         return float("nan")
