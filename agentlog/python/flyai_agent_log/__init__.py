@@ -69,6 +69,10 @@ def agent_file_entry(public_key: str, wallets: list[str] | None = None) -> dict:
     """The entry for your agent's registration file (merge it into the JSON your agentURI serves). `wallets`: other
     addresses your trades come from (a smart account, a trading wallet): every transaction your log cites must involve
     your owner, your ERC-8004 agentWallet or one of these, or validators treat the log as citing someone else's trades."""
+    # wallets are checked below; the key itself too — an ML-DSA-65 public key is 1952 bytes, anything else
+    # would be published into the agent file and only fail at registration (the JS package already refuses it)
+    if not re.fullmatch(r"0x[0-9a-fA-F]{3904}", str(public_key)):
+        raise ValueError(f"not an ML-DSA-65 public key (1952 bytes hex): {public_key}")
     q = {"alg": ALG, "publicKey": public_key.lower()}
     if wallets:
         for w in wallets:
