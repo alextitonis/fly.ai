@@ -248,7 +248,7 @@ def value(portfolio: dict, prices: dict) -> float:
 
 def set_eth_usd(price: float | None) -> None:
     """Remember the real ETH price: every new wallet starts with 1 ETH's worth of paper USDG."""
-    if price and price > 0:
+    if price and math.isfinite(price) and price > 0:
         _eth_usd[0] = round(float(price), 2)
 
 
