@@ -73,6 +73,8 @@ ALL_LEARNING = {"dopamine": True, "memory": True, "tubes": True}
 def learning_of(spec: str) -> dict[str, bool]:
     """'all', 'none', or a comma list of dopamine/memory/tubes (tick.py --market-learning)."""
     parts = {s.strip() for s in spec.split(",") if s.strip()}
+    if not parts or ("none" in parts and len(parts) > 1):
+        raise ValueError(f"unknown learning {spec!r}: use all, none or a comma list of {', '.join(ALL_LEARNING)}")
     if parts == {"all"}:
         return dict(ALL_LEARNING)
     if parts - set(ALL_LEARNING) - {"none"}:
