@@ -132,6 +132,8 @@ def trade_line(time, symbol: str, side: str, qty="", usd="", price="", tx: str =
     # one without the other would make a 9-field line the validators refuse
     if bool(chain) != bool(token):
         raise ValueError("chain and token go together (the 10-field line), or neither (8 fields)")
+    if chain and (not re.fullmatch(r"eip155:\d+", str(chain)) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(token))):
+        raise ValueError(f'chain is "eip155:<id>" and token its address, not {chain!r} / {token!r}')
     fields = [t, symbol, side, _field(qty), _field(usd), _field(price), _field(tx), _field(tag)]
     if chain:
         fields += [chain, token]
