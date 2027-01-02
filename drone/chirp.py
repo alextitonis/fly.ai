@@ -78,6 +78,8 @@ SETS = {"JO-A": ["JO-A"], "JO-B": ["JO-B"], "JO-C": ["JO-C"], "JO-E": ["JO-E"], 
 
 def mics(bearing: float, distance: float) -> tuple[float, float]:
     """Volts on the left and right ear neurons from a speaker at this bearing (+ = left): loudness falls with distance."""
+    if not np.all(np.isfinite([bearing, distance])) or distance < 0:
+        raise ValueError("mics needs a finite bearing and a non-negative distance")   # negative distance read as the loudest level
     level = LOUD / max(distance, 0.1)
     return level * (1 + np.sin(bearing)) / 2, level * (1 - np.sin(bearing)) / 2
 
