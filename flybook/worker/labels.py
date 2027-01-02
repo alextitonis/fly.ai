@@ -111,6 +111,8 @@ def label(d: dict, rule: tuple[str, float]) -> np.ndarray:
 
 
 def thresholds_at(translator, words, X, truth, precision: float) -> dict[str, float]:
+    if not np.isfinite(precision) or not 0.0 < precision <= 1.0:
+        raise ValueError(f"precision target must lie in (0, 1], not {precision}")   # <=0 accepts the weakest threshold, >1 none
     probs = translator.predict(features(X))
     top, score = probs.argmax(1), probs.max(1)
     out = {}
