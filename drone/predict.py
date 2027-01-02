@@ -107,13 +107,16 @@ class Tracker:
         self.pose = self.pose + cmd["forward"] * dt * np.array([np.cos(self.h), np.sin(self.h)])
 
     def see(self, t: Thing, dt: float) -> None:
+        if not np.all(np.isfinite([t.bearing, t.distance, t.size])):
+            return   # a NaN sighting would poison target/vel for good
         p = self.pose + t.distance * np.array([np.cos(self.h + t.bearing), np.sin(self.h + t.bearing)])
         if self.target is None or self.lost > 0.5:
             self.target = p
         else:
             was = self.target
             self.target = was + SEEN_SMOOTH * (p - was)
-            self.vel = self.vel + VEL_SMOOTH * ((self.target - was) / dt - self.vel)
+            if dt > 0:   # dt=0: velocity goes inf, the cap scales it to NaN, predictions are NaN for good
+                self.vel = self.vel + VEL_SMOOTH * ((self.target - was) / dt - self.vel)
             speed = float(np.hypot(*self.vel))
             if speed > VEL_CAP:
                 self.vel = self.vel * VEL_CAP / speed
