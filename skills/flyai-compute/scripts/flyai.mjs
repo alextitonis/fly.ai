@@ -314,7 +314,8 @@ if (command === "config") {
   out({ run: flag("run"), points: points.length, last: points[points.length - 1] ?? null });
 } else if (command === "theta") {
   const r = await call(`/api/runs/${flag("run")}?points=0`);
-  const url = has("best") && r.best?.url ? r.best.url : r.theta.url;
+  if (has("best") && !r.best?.url) throw new Error(`run ${r.id} has no best parameters yet (step ${r.step}): refusing to save the current theta as the best`);
+  const url = has("best") ? r.best.url : r.theta.url;
   const bytes = await download(url);
   const file = flag("out") ?? `theta-${r.id.slice(0, 8)}${has("best") ? "-best" : ""}.${r.kind === "evolve" ? "f64" : "f32"}`;
   writeFileSync(file, bytes);

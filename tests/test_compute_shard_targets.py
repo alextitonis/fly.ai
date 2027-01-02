@@ -49,3 +49,12 @@ def test_list_of_numpy_rows_encodes_multi_output_regression_targets() -> None:
 def test_bool_list_stays_class_labels() -> None:
     d = decode_shard(encode_shard([[1.0], [2.0]], [True, False]))
     assert (d["y_kind"], d["y"]) == (0, [1, 0])
+
+
+def test_bool_array_and_numpy_bool_list_stay_class_labels() -> None:
+    """The same booleans as a bool ndarray (or list(...) of one) must encode like
+    [True, False] does, not as float regression targets."""
+    for y in (np.array([True, False]), list(np.array([True, False]))):
+        assert label_classes(y) == 2
+        d = decode_shard(encode_shard([[1.0], [2.0]], y))
+        assert (d["y_kind"], d["y_dim"], d["y"]) == (0, 2, [1, 0])
