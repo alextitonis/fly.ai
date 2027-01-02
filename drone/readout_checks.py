@@ -38,6 +38,8 @@ def model():
 
 
 def x_of(counts: np.ndarray, frames: int | None = None) -> np.ndarray:
+    if frames is not None and not 1 <= frames <= counts.shape[1]:
+        raise ValueError(f"frames must be within the clip's {counts.shape[1]}, not {frames}")   # negative frames silently drop from the end
     return g.dn_features(counts[:, :frames])
 
 
