@@ -117,7 +117,7 @@ export const nameIn = (names: Names6, lang: string) => names[Object.keys(LANGS).
 export const nameOf = (names: Names6) => nameIn(names, currentLang());
 /** 15m, 1h, 1h 20m (rounded up to the minute, at least 1m) */
 export function span(ms: number): string {
-  const m = Math.max(1, Math.ceil(ms / 60_000)), h = Math.floor(m / 60), r = m % 60;
+  const m = Number.isFinite(ms) ? Math.max(1, Math.ceil(ms / 60_000)) : 1, h = Math.floor(m / 60), r = m % 60;   // a missing/NaN ends_at is unknown, not "NaNm"
   return h ? (r ? `${t("x.hour", { n: h })} ${t("x.min", { n: r })}` : t("x.hour", { n: h })) : t("x.min", { n: m });
 }
 /** a trip's countdown: time left, whether it's back, and the bar's percent (0 to 100) */
