@@ -66,7 +66,10 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
                 tempfile.NamedTemporaryFile(dir=data, prefix=f"{name}.", suffix=".part", delete=False) as out,
             ):
                 partial = Path(out.name)
-                total = int(response.headers.get("Content-Length") or 0)
+                try:
+                    total = max(0, int(response.headers.get("Content-Length") or 0))
+                except ValueError:
+                    total = 0   # a mirror's malformed header only costs the progress readout
                 done = 0
                 while chunk := response.read(1 << 20):
                     out.write(chunk)

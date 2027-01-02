@@ -151,3 +151,26 @@ def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypa
         data_mod.download(target, url=source.as_uri(), force=True)
     assert (target / "brain.npz").read_bytes() == b"a local build"
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_download_survives_a_malformed_content_length(tmp_path, monkeypatch):
+    # Content-Length only feeds the progress readout; a mirror sending a
+    # malformed one must not abort a download whose bytes pass the pinned
+    # checksum with a bare ValueError ensure_data does not wrap.
+    import io
+
+    good, _, target = _setup(tmp_path, monkeypatch, b"a local build")
+    (target / "brain.npz").unlink()
+
+    class _Response(io.BytesIO):
+        headers = {"Content-Length": "not-a-number"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.close()
+
+    monkeypatch.setattr(data_mod.urllib.request, "urlopen", lambda url: _Response(good))
+    data_mod.download(target, url="https://mirror.invalid/releases")
+    assert (target / "brain.npz").read_bytes() == good
