@@ -136,8 +136,12 @@ def _gecko(timeout: float, symbols: list[str] | None = None) -> dict[str, float]
         except Exception as e:
             print(f"prices: GeckoTerminal batch failed ({type(e).__name__}: {e}); keeping the batches that answered", flush=True)
             continue
-        for t in rows:
-            a = t.get("attributes") or {}
+        for t in rows if isinstance(rows, list) else []:
+            if not isinstance(t, dict):
+                continue
+            a = t.get("attributes")
+            if not isinstance(a, dict):
+                continue
             symbol = BY_ADDRESS.get((a.get("address") or "").lower())
             price = _positive_price(a.get("price_usd"))
             if symbol and price is not None:
