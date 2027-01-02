@@ -36,10 +36,14 @@ class Controller:
     z_max = 2.4                         # m: the target height's cap; the above-forest patrol raises it
 
     def reset(self, height: float) -> None:
+        if not np.isfinite(height):
+            raise ValueError(f"target height must be finite, not {height}")   # clip keeps NaN: z_target would stay NaN for good
         self.z_target = height
 
     def __call__(self, data, body: int, forward: float, climb: float, yaw_rate: float, dt: float, left: float = 0.0) -> np.ndarray:
         """left: m/s sideways (+ = left), 0 by default, as every flight before 12-10 flew."""
+        if not np.all(np.isfinite([forward, climb, yaw_rate, dt, left])) or dt < 0:
+            raise ValueError("flight command and dt must be finite, dt non-negative")   # a NaN here poisons z_target permanently
         forward = float(np.clip(forward, -MAX_SPEED, MAX_SPEED))
         left = float(np.clip(left, -MAX_SPEED, MAX_SPEED))
         climb = float(np.clip(climb, -MAX_CLIMB, MAX_CLIMB))
