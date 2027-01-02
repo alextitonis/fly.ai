@@ -83,5 +83,14 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   const noval = run("keygen", "--key", join(dir, "k3.json"), "--wallets", "--force");
   check("cli value-less --wallets writes no key", noval.status === 2 && !existsSync(join(dir, "k3.json")));
 }
+{
+  // a malformed published log fails its checks; the checker doesn't throw on the input it exists to judge
+  const bad1 = await checkLog({ fly: 1, day: "2026-12-04", message: "{}", signature: "0x", public_key: "0x", root: "0x" }, { onChain: false });
+  check("a log with no trades array fails, not throws", bad1.ok === false && bad1.checks.length > 0);
+  const bad2 = await checkLog({ fly: 1, day: "2026-12-04", message: "{}", signature: "0x", public_key: "0x", root: "0x", trades: [], resolutions: [null] }, { onChain: false });
+  check("a log with a null resolution fails, not throws", bad2.ok === false);
+  const bad3 = await checkLog(null, { onChain: false });
+  check("a null log fails, not throws", bad3.ok === false);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
