@@ -78,6 +78,10 @@ def guarded(name: str, fn) -> None:
 
 
 def start(names) -> list[threading.Thread]:
+    names = list(dict.fromkeys(names))   # one thread per loop, however often it is named
+    unknown = [n for n in names if n not in LOOPS]
+    if unknown:
+        raise ValueError(f"unknown job loop(s): {', '.join(unknown)} (have {', '.join(LOOPS)})")
     out = []
     for name in names:
         t = threading.Thread(target=guarded, args=(name, LOOPS[name]), name=name, daemon=True)
