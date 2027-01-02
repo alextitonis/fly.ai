@@ -96,6 +96,8 @@ class JepaGuard:
 
 class PlainBrake:
     def __init__(self, brain, volts: float = 0.8):
+        if not np.isfinite(volts) or volts <= 0:
+            raise ValueError(f"brake volts must be positive, not {volts}")   # negative/NaN volts injects a negative/NaN drive
         self.cells, self.volts = brain.cells(["DNpe023"]), volts
         self.steps = self.braking = 0
         self.trees: list = []
@@ -105,7 +107,7 @@ class PlainBrake:
 
     def extra(self, sim) -> list:
         self.steps += 1
-        near = [t.distance for t in self.trees if t.distance < CLOSE and abs(t.bearing) < CONE]
+        near = [t.distance for t in self.trees if 0 <= t.distance < CLOSE and np.isfinite(t.bearing) and abs(t.bearing) < CONE]   # a negative range would brake past full
         if not near:
             return []
         self.braking += 1
