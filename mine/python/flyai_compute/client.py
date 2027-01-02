@@ -237,7 +237,10 @@ class Order:
             n = max(n, -(-self.prompts // self.batch))
         texts: List[Optional[str]] = []
         for i in range(n):
-            texts += out.get(i, [None] * (self.batch or 1))
+            job = out.get(i, [])
+            if self.batch:  # a short settled job pads with None; concatenating it raw shifts every later answer
+                job = (job + [None] * self.batch)[: self.batch]
+            texts += job or [None] * (self.batch or 1)
         return texts[:self.prompts] if self.prompts is not None else texts
 
 
