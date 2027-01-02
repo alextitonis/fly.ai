@@ -161,7 +161,12 @@ def recall(mind: dict, state: list[float], action: str, median: bool = False) ->
     median (2026-10-06, the trading desks: one rug's log reward of -2.3 among 9 neighbours pulled the mean under
     -caution for every situation like it, so the live desk's fly vetoed nearly every buy, never traded, and so never
     remembered anything newer - the median weighs that rug as one bad memory of nine)."""
-    same = [m for m in mind["memory"] if m["action"] == action]
+    if int(mind["traits"]["k"]) < 1:
+        raise ValueError(f"memory k must be at least 1, not {mind['traits']['k']}")
+    if not all(math.isfinite(x) for x in state):
+        raise ValueError("memory state must be finite")
+    same = [m for m in mind["memory"] if m["action"] == action and math.isfinite(m["reward"])
+            and all(math.isfinite(x) for x in m["state"])]
     if not same:
         return None, 0
     near = sorted(same, key=lambda m: sum((a - b) ** 2 for a, b in zip(m["state"], state)))[: int(mind["traits"]["k"])]
