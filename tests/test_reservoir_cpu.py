@@ -29,6 +29,17 @@ def test_trace_picks_population_by_types_side_and_group(make_brain):
         Trace(brain, types=["LC4"], idx=np.array([0]))
 
 
+def test_trace_refuses_a_side_it_cannot_apply(make_brain):
+    brain = make_brain()
+    with pytest.raises(ValueError, match="side only restricts types"):
+        Trace(brain, group="escape_L", side="L")
+    with pytest.raises(ValueError, match="side only restricts types"):
+        Trace(brain, idx=np.array([A, B]), side="R")
+    with pytest.raises(ValueError, match='side must be "L" or "R"'):
+        Trace(brain, types=["LC4"], side="left")
+    assert set(Trace(brain, types=["LC4"], side="R").idx) == set(LC4["R"])
+
+
 def test_trace_boolean_mask_selects_the_masked_neurons(make_brain):
     brain = make_brain()
     mask = np.zeros(brain.n, bool)

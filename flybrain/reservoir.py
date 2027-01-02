@@ -60,6 +60,13 @@ class Trace:
                  aggregate: str = "mean"):
         if sum(x is not None for x in (types, group, idx)) != 1:
             raise ValueError("pass exactly one of types, group, idx")
+        if side is not None and types is None:
+            # side only restricts a types population; with group/idx it was
+            # silently dropped, so the trace covered both sides while the
+            # caller believed it was one-sided.
+            raise ValueError("side only restricts types; pass types with side, or drop side")
+        if side not in (None, "L", "R"):
+            raise ValueError(f'side must be "L" or "R", not {side!r}')
         if idx is None:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
