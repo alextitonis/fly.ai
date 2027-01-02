@@ -320,3 +320,12 @@ def test_paired_runs_boolean_mask_cells_read_the_masked_neurons(make_brain):
     assert np.array_equal(by_mask.blank, by_idx.blank)
     with pytest.raises(ValueError):
         paired_runs(brain, [], [], seeds=[0], steps=9, cells=np.array([True, False]))
+
+
+def test_paired_runs_refuses_a_fractional_steps(make_brain):
+    # int(3.9) silently ran a 3-step run, so rates were averaged over a shorter window than asked
+    brain = make_brain(batch=1)
+    with pytest.raises(ValueError):
+        paired_runs(brain, [], [], seeds=[0], steps=3.9, settle_s=0.0)
+    r = paired_runs(brain, [], [], seeds=[0], steps=9, settle_s=0.0)
+    assert r.steps == 9

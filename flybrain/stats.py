@@ -267,6 +267,8 @@ def paired_runs(brain, stim, blank, seeds: Sequence[int], steps: int, settle_s: 
     Tested on the CPU path; on CUDA the noise generator is copied with copy.deepcopy, which is untested.
     """
     seeds = np.asarray(list(seeds), dtype=np.int64)
+    if isinstance(steps, bool) or int(steps) != steps:
+        raise ValueError(f"steps must be a whole number, not {steps}")
     steps = int(steps)
     if steps < 3:
         raise ValueError("steps must be at least 3 (the settled rule compares thirds of the run)")
