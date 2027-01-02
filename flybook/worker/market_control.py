@@ -40,7 +40,10 @@ def main() -> None:
     elif command != "status":
         raise SystemExit(__doc__)
     rows = requests.get(f"{url}/rest/v1/market_control?select=*&id=eq.1", headers=headers, timeout=20).json()
-    row = rows[0] if rows else {"paused": False}
+    if not isinstance(rows, list):
+        # an error object, not rows: say what the server said instead of KeyError on rows[0]
+        raise SystemExit(f"market_control: {rows.get('message') if isinstance(rows, dict) else rows!r}")
+    row = rows[0] if rows and isinstance(rows[0], dict) else {"paused": False}
     print(f"market training is {'PAUSED' if row.get('paused') else 'running'}"
           + (f" ({row['note']})" if row.get("note") else "") + (f", since {row['updated_at']}" if row.get("updated_at") else ""))
 
