@@ -156,7 +156,8 @@ def main():
     for i in np.flatnonzero(~ok):
         p[i] = [0.3 if str(b.side[keep[i]]) == "L" else 0.7, 1.08 + 0.1 * rng.random()]
     if np.mean(p[[j for j, g in enumerate(keep) if str(b.side[g]) == "L" and ok[j]], 0]) > 0.5:
-        p[:, 0] = 1 - p[:, 0]                  # fly's left on the panel's left
+        p[ok, 0] = 1 - p[ok, 0]                # fly's left on the panel's left; cells without a
+        # position were already placed on their own side above, so flipping them too would swap them
 
     c = {
         "about": "Fly Lab circuit cut from the MaleCNS v1.0 connectome via flybrain; see roblox/tools/export_circuit.py",

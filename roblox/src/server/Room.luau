@@ -51,8 +51,19 @@ end
 
 -- golden fruit (shop) ignores the fruit limit and counts extra when eaten
 function Room.spawnFruit(avoid: { Vector3 }?, golden: boolean?)
-	if #Room.foods >= Config.MAX_FOOD and not golden then
-		return
+	if not golden then
+		-- golden fruit ignores the limit, so it must not use up the normal
+		-- fruit slots either: 3 golden (a shop drop) would otherwise block
+		-- the basket and auto-farm fruit until every golden one is eaten
+		local normal = 0
+		for _, f in ipairs(Room.foods) do
+			if not f:GetAttribute("Golden") then
+				normal += 1
+			end
+		end
+		if normal >= Config.MAX_FOOD then
+			return
+		end
 	end
 	local pos
 	for _ = 1, 20 do

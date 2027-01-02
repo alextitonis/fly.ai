@@ -82,8 +82,11 @@ export class FileSink implements Sink {
 
   async latestCheckpoint(): Promise<Checkpoint | null> {
     const files = readdirSync(join(this.dir, "checkpoints")).filter((f) => f.endsWith(".json")).sort();
-    if (!files.length) return null;
-    return JSON.parse(readFileSync(join(this.dir, "checkpoints", files[files.length - 1]), "utf8"));
+    for (const f of [...files].reverse()) {
+      try { return JSON.parse(readFileSync(join(this.dir, "checkpoints", f), "utf8")); }
+      catch { /* a checkpoint cut off mid-write: the one before it is still there */ }
+    }
+    return null;
   }
 
   async createRun(seed: number, gitSha: string, config: DbRow): Promise<string> {

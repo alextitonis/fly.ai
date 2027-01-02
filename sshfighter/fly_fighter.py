@@ -62,6 +62,7 @@ class Decoder:
         self.col = {g: i for i, g in enumerate(self.names)}
         self.groups = groups
         self.history = deque(maxlen=STEER_WINDOW)   # per step: (flies, groups) spike counts
+        self.pending = 0                            # brain steps observed since the last command
         self.last = {a: -10.0 for a in COOLDOWN}
         self.mask = np.zeros(n, bool)
 
@@ -73,6 +74,7 @@ class Decoder:
             for g, idx in self.groups.items():
                 counts[f, self.col[g]] = self.mask[idx].sum()
         self.history.append(counts)
+        self.pending += 1
 
     def count(self, *groups: str, window: int = STEER_WINDOW) -> np.ndarray:
         """Spikes of these groups over the last `window` steps, one number per fly."""
@@ -89,9 +91,16 @@ class Decoder:
                                  np.where(back > fwd, -facing, 0)))     # MDN moonwalk: back off (= block)
         options = (0, -1, 1)                                            # first = winner on a tie
         cmd["moveX"] = options[int(np.argmax([(move == m).sum() for m in options]))]
+        # A game frame is 1-2 brain steps (50 steps/s against 30 frames/s, up to 3 when lagging):
+        # punch/kick must count every step since the last command, or a spike in any but the
+        # final step of the frame is never seen by any command.
+        fresh = min(self.pending, len(self.history))
+        self.pending = 0
+        # fresh == 0 (no step since the last command) must not recount the last
+        # evaluated step; count(window=0) would slice [-0:] = the whole history.
         triggers = {"jump": c("escape_L", "escape_R", window=JUMP_WINDOW) >= JUMP_SPIKES,
-                    "punch": c("punch_L", "punch_R", window=1) > 0,
-                    "kick": c("kick_L", "kick_R", window=1) > 0}
+                    "punch": (c("punch_L", "punch_R", window=max(fresh, 1)) > 0) & (fresh > 0),
+                    "kick": (c("kick_L", "kick_R", window=max(fresh, 1)) > 0) & (fresh > 0)}
         for action, wants in triggers.items():
             if wants.mean() >= 0.5 and now - self.last[action] >= COOLDOWN[action]:
                 cmd[action] = True
@@ -167,6 +176,7 @@ class Fly:
         for _ in range(250):
             self.decoder.observe(self._flies(self.brain.step(self.eyes.drive([]))))
         self.game_time = self.brain.steps * self.brain.dt   # start the game clock after warm-up
+        self.decoder.pending = 0                            # warm-up spikes are not a command
 
     def _flies(self, fired) -> list[np.ndarray]:
         return fired if isinstance(fired, list) else [fired]
@@ -191,6 +201,7 @@ class Fly:
         self.step_ms = 0.9 * self.step_ms + 0.1 * (time.perf_counter() - t) * 1000
         you = state.get("you") or {}
         if state.get("phase") != "fight":
+            self.decoder.pending = 0                # steps outside a fight issue no command
             self.move_left = 0
             self.move_rel_sent, self.move_start_logged = 0, False
             return {"t": "input", "moveX": 0, "motion": "N"}
