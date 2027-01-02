@@ -227,8 +227,9 @@ def real_prices(coins: list[dict], live: dict[str, float], vols: dict | None = N
     out, events = [], []
     for symbol, name, address, category in live_prices.TOKENS:
         prev = (old.get(symbol) or {}).get("price")
-        price = live.get(symbol) or prev
-        if not price:
+        got = live.get(symbol)
+        price = got if got and math.isfinite(got) and got > 0 else prev   # a glitched feed keeps the last price
+        if not price or not math.isfinite(price) or price <= 0:
             continue
         regime = "calm"
         if prev:
