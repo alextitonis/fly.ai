@@ -105,9 +105,12 @@ def wallet_of(user: dict) -> str | None:
         if claims.get("chain", "ethereum") != "ethereum":
             continue
         for value in (claims.get("address"), data.get("sub")):
-            m = WALLET.search(str(value or ""))
-            if m:
-                return m.group(0).lower()
+            text = str(value or "")
+            for m in WALLET.finditer(text):
+                flanked = (m.start() and text[m.start() - 1] in "0123456789abcdefABCDEF") or \
+                          (m.end() < len(text) and text[m.end()] in "0123456789abcdefABCDEF")
+                if not flanked:   # 41+ hex digits is a hash, not a proven wallet: never truncate it into one
+                    return m.group(0).lower()
     return None
 
 
