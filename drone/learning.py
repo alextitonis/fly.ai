@@ -32,7 +32,7 @@ def learn(keys: list[int], dopamine: list[float], n_kc: int) -> None:
     """The dopamine that arrived now goes to the cells each fly's last look left active."""
     for key, d in zip(keys, dopamine):
         s = of(key, n_kc)
-        if s["elig"] is None or not d:
+        if s["elig"] is None or not d or not np.isfinite(d):   # NaN dopamine would make w NaN for good (clip keeps NaN)
             continue
         s["w"] *= DECAY
         s["w"] += np.float32(LR * d) * s["elig"]
@@ -45,7 +45,7 @@ def value(keys: list[int], kc_counts: np.ndarray, n_kc: int) -> np.ndarray:
     for i, key in enumerate(keys):
         s = of(key, n_kc)
         norm = np.linalg.norm(kc_counts[i])
-        if norm > 1e-9:
+        if norm > 1e-9 and np.isfinite(norm):   # inf counts give a NaN eligibility trace
             s["elig"] = (kc_counts[i] / norm).astype(np.float32)
             out[i] = float(np.tanh(s["w"] @ s["elig"]))
         else:
