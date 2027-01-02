@@ -266,7 +266,7 @@ export async function chatter(name: string, also: string[] = [], profile: Profil
       const silent = own.length ? "" : " Their own posts could not be read this time: say that if it matters, and never conclude from it that the team is silent or inactive.";
       const c = any ? clean(await ask(name, profile, numbers + silent, { own, past, replies, others, trouble: hits, news, web: web.text, site: page }, model), own, [...others, ...hits], news.length,
         { past, replies, sources: web.sources, siteRead: !!page }, now) : null;
-      cache.set(key, { at: now, c });
+      if (c) cache.set(key, { at: now, c });   // an empty read is a failed one: not kept, the next ask tries again
       if (cache.size > 200) cache.delete(cache.keys().next().value as string);
       await persist();
       return c;
