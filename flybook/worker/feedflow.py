@@ -67,7 +67,7 @@ def set_off(fly_id: str, posts: list[dict], coins_of: dict[str, list[str]]) -> d
 def merge(a: dict | None, b: dict) -> dict:
     """Add two social drives together."""
     if not a:
-        return b
+        return {"target": dict(b["target"]), "threat": dict(b["threat"]), "why": {k: list(v) for k, v in b["why"].items()}}   # returning b itself lets the caller mutate the input drive
     out = {"target": dict(a["target"]), "threat": dict(a["threat"]), "why": {k: list(v) for k, v in a["why"].items()}}
     for bag in ("target", "threat"):
         for sym, v in b[bag].items():
