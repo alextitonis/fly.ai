@@ -97,3 +97,18 @@ with tempfile.TemporaryDirectory() as folder:
         vault_cli.Vault, os.replace = real_vault, real_replace
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
+
+# appended by the withdraw/cancel array fix: run after the suite above
+from flyai_agent_log.vault import LEN as _LEN, TOKENS as _TOKENS, cancel_recovery_tx as _cancel_tx, withdraw_tx as _withdraw_tx
+_sig67 = ["0x" + "11" * 32] * _LEN
+_owner = "0x" + "22" * 20
+for _call in (lambda: _withdraw_tx([_TOKENS["FLYAI"]], [1, 2], _owner, 99, _sig67, "0x" + "33" * 32),
+              lambda: _withdraw_tx([_TOKENS["FLYAI"]], [1], _owner, 99, _sig67[:1], "0x" + "33" * 32),
+              lambda: _cancel_tx(_owner, 99, [], "0x" + "33" * 32)):
+    try:
+        _call()
+        raise AssertionError("not refused")
+    except ValueError:
+        pass
+assert _withdraw_tx([_TOKENS["FLYAI"]], [1], _owner, 99, _sig67, "0x" + "33" * 32)["to"]
+print("withdraw/cancel mismatched arrays and short signatures refused")
