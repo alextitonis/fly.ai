@@ -100,6 +100,8 @@ def windows(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 def auc(score: np.ndarray, y: np.ndarray) -> float:
     pos, neg = score[y], score[~y]
+    if not len(pos) or not len(neg) or not np.all(np.isfinite(score)):
+        raise ValueError("auc needs finite scores from both classes")   # NaN here reads as a measured miss
     return float(((pos[:, None] > neg[None]).sum() + 0.5 * (pos[:, None] == neg[None]).sum()) / (len(pos) * len(neg)))
 
 
