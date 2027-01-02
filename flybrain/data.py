@@ -22,8 +22,11 @@ from pathlib import Path
 # promises, not a literal "~" folder under the cwd that re-downloads 260 MB.
 DATA = Path(os.environ.get("FLY_DATA", "").strip() or Path.home() / "fly-data").expanduser()
 
-RELEASE_URL = os.environ.get("FLYBRAIN_DATA_URL",
-                             "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
+# Same blank-env rule as FLY_DATA above: a blank FLYBRAIN_DATA_URL entry is
+# unset, not an empty base URL that makes urlopen("/brain.npz") fail with a
+# bare "unknown url type" ValueError on the first FlyBrain().
+RELEASE_URL = (os.environ.get("FLYBRAIN_DATA_URL", "").strip()
+               or "https://github.com/alextitonis/fly.ai/releases/download/brain-v1")
 
 # sha256 of the prebuilt files (166,700 neurons, 25,582,938 connections)
 FILES = {
@@ -49,6 +52,9 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     """Fetch the prebuilt brain files into `data`, checking their sha256.
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
+    url = url.strip()
+    if not url:
+        raise ValueError("download url is blank; pass the release base URL or leave the default")
     data = Path(data).expanduser()
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():

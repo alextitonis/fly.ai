@@ -151,3 +151,26 @@ def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypa
         data_mod.download(target, url=source.as_uri(), force=True)
     assert (target / "brain.npz").read_bytes() == b"a local build"
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_blank_flybrain_data_url_env_falls_back_to_the_release(monkeypatch):
+    # A blank FLYBRAIN_DATA_URL (empty CI/Docker env entry) is unset, like a
+    # blank FLY_DATA: it must not become an empty base URL whose download
+    # dies with a bare "unknown url type: '/brain.npz'" ValueError.
+    monkeypatch.setenv("FLYBRAIN_DATA_URL", "  ")
+    try:
+        reloaded = importlib.reload(data_mod)
+        assert reloaded.RELEASE_URL == \
+            "https://github.com/alextitonis/fly.ai/releases/download/brain-v1"
+    finally:
+        monkeypatch.delenv("FLYBRAIN_DATA_URL", raising=False)
+        importlib.reload(data_mod)
+
+
+def test_download_refuses_a_blank_url_and_trims_a_padded_one(tmp_path, monkeypatch):
+    good, source, target = _setup(tmp_path, monkeypatch, b"a local build")
+    (target / "brain.npz").unlink()
+    with pytest.raises(ValueError, match="blank"):
+        data_mod.download(target, url="  ")
+    data_mod.download(target, url=f"  {source.as_uri()}  ")
+    assert (target / "brain.npz").read_bytes() == good
