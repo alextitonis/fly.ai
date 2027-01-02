@@ -81,6 +81,10 @@ export function readFlies(seen: Seen, flies: Fly[], opts: { notify: boolean; min
   fresh.sort((a, b) => a.t.at - b.t.at);
 
   const profit = flies.reduce((s, f) => s + f.profit, 0), value = flies.reduce((s, f) => s + f.value, 0);
+  // a non-finite profit/value (a feed glitch) is not a move: move would be NaN, every
+  // comparison with it is false, and the fall-through reacted "down $NaN" — then stored
+  // NaN as the baseline, so every later poll reacted the same way forever
+  if (!Number.isFinite(profit) || !Number.isFinite(value)) return { seen: { lastAt, lastKeys, profit: first ? null : seen.profit, ids }, reactions: [] };
   if (first) return { seen: { lastAt, lastKeys, profit, ids }, reactions: [] };
 
   const reactions: Reaction[] = [];
