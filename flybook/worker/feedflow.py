@@ -84,6 +84,8 @@ def crowd(coins: list[dict], likes: dict[str, int], comments: dict[str, int]) ->
         if not launches.live(c) or not c.get("creator"):
             continue
         n_likes, n_comments = likes.get(c["creator"], 0), comments.get(c["creator"], 0)
+        n_likes = n_likes if isinstance(n_likes, (int, float)) and n_likes == n_likes and abs(n_likes) != float("inf") and n_likes > 0 else 0   # NaN flow would poison the pool via buy()
+        n_comments = n_comments if isinstance(n_comments, (int, float)) and n_comments == n_comments and abs(n_comments) != float("inf") and n_comments > 0 else 0
         flow = min(CROWD_CAP, LIKE_ETH * n_likes + COMMENT_ETH * n_comments)
         if flow <= 0:
             continue
