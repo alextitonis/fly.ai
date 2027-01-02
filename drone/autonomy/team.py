@@ -164,7 +164,7 @@ def pad_offsets(n: int) -> list[np.ndarray]:
 def station_clear(offsets: list[np.ndarray]) -> float:
     """How far the sim keeps trees off the station's first pad: CLEAR_STATION, or PAD_GAP past the farthest pad, whichever is
     more, so every pad has at least a solo pad's clearing (5-6 pads sit 4 m out, on the edge of the old 4 m clearing, #387)."""
-    return max(CLEAR_STATION, max(float(np.hypot(*o)) for o in offsets) + PAD_GAP)
+    return max([CLEAR_STATION] + [float(np.hypot(*o)) + PAD_GAP for o in offsets])   # no pads yet: the solo clearing, not an empty-max crash
 
 
 class SimBus:
