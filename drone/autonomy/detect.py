@@ -46,6 +46,8 @@ class SmokeDetector(Detector):
     kind = "fire"
 
     def __init__(self, looks: int = 6, cutoff: float | None = None, every: int = 25, max_gap: float = 10.0):
+        if looks < 1 or every < 1 or (cutoff is not None and not np.isfinite(cutoff)) or not np.isfinite(max_gap) or max_gap < 0:
+            raise ValueError("looks/every at least 1, cutoff finite, max_gap non-negative")   # looks=0 reports a fire on the mean of no scores
         import sys
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
