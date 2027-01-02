@@ -347,6 +347,8 @@ class FireEyes(PixelEyes):
         best, moving = None, None
         for name, centre in cameras.items():
             for q in flame.patches(frames[name]):
+                if not np.isfinite(q["x"]) or not 0 <= int(q["x"]) < len(self.column):
+                    continue   # a negative x wraps to the far column: a fire on the wrong side
                 bearing = _wrap(centre + float(self.column[int(q["x"])]))
                 if q["flame"] and (best is None or q["n"] > best[0]):
                     best = (q["n"], bearing)
