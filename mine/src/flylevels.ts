@@ -31,9 +31,12 @@ export const flyLevelOf = (xp: number) => Math.floor(Math.sqrt(Math.max(0, xp) /
 export const flyLevelXp = (level: number) => FLY_RATES.levelBase * level * level;
 
 export function flyLevel(s: FlyStats, m: Moves | undefined, now: number): FlyLevel {
-  const days = m?.firstDeposit ? Math.max(0, Math.floor((now - m.firstDeposit) / DAY)) : 0;
-  const trades = Math.max(0, Number(s.trades) || 0);
-  const xp = Math.round(days * FLY_RATES.day + trades * FLY_RATES.trade + Math.max(0, Number(s.profit) || 0) * FLY_RATES.profitUsd);
+  // Number(x) || 0 catches NaN but not Infinity: an infinite stat would make xp/level/next
+  // infinite (JSON null) and poison the squad sums — non-finite counts as none
+  const finite = (x: number) => (Number.isFinite(x) ? x : 0);
+  const days = m?.firstDeposit ? finite(Math.max(0, Math.floor((now - m.firstDeposit) / DAY))) : 0;
+  const trades = Math.max(0, finite(Number(s.trades) || 0));
+  const xp = Math.round(days * FLY_RATES.day + trades * FLY_RATES.trade + Math.max(0, finite(Number(s.profit) || 0)) * FLY_RATES.profitUsd);
   const level = flyLevelOf(xp);
   const titles: Title[] = [];
   // closed sells newest first (recent comes newest first from the desk)
