@@ -111,6 +111,8 @@ class Episodes:
 
     def cite(self, counts: np.ndarray, mean: np.ndarray, sd: np.ndarray, top: int = 5, min_z: float = 2.0) -> list[dict]:
         """The DN types that moved most against the resting brain, as {type, z}."""
+        if top < 1 or not np.isfinite(min_z) or min_z < 0:
+            raise ValueError("cite needs top >= 1 and a finite non-negative min_z")   # top=-1 drops the weakest, NaN min_z cites nothing
         z = (self.type_counts(counts) - mean) / np.maximum(sd, 1.0)
         order = np.argsort(-np.abs(z))[:top]
         return [{"type": str(self.types[i]), "z": round(float(z[i]), 1)} for i in order if abs(z[i]) >= min_z]
