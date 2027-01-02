@@ -400,3 +400,19 @@ def test_grouped_logistic_cv_removes_leave_one_out_prior_shift():
     assert r_reg.cv_score > 0.7
     r_grid = Readout.fit(X_noisy, y8, kind="logistic", groups=g8)
     assert r_grid.lam >= 1.0
+
+
+def test_trace_observe_refuses_the_wrong_number_of_flies(make_brain):
+    # A bare spike array on a batch=2 brain used to update only fly 0 while
+    # fly 1 silently decayed; three lists crashed on the trace axis. Refuse
+    # before decaying, so a refused observe leaves the trace untouched.
+    brain = make_brain(batch=2)
+    tr = Trace(brain, idx=np.array([A]), aggregate="batch")
+    assert tr.observe([np.array([A]), np.array([], np.int64)]).tolist() == [[1.0, 0.0]]
+    for bad in (np.array([A]), [np.array([A])] * 3):
+        with pytest.raises(ValueError, match="expected spike indices for 2 flies"):
+            tr.observe(bad)
+    assert tr.features().tolist() == [[1.0, 0.0]]
+    single = Trace(make_brain(), idx=np.array([A]))
+    with pytest.raises(ValueError, match="expected spike indices for 1 fly"):
+        single.observe([np.array([A]), np.array([A])])

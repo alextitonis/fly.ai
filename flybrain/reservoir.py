@@ -88,8 +88,14 @@ class Trace:
     def observe(self, fired) -> np.ndarray:
         """`fired`: whatever `FlyBrain.step()` returned -- one array of spike indices
         (batch 1), or a list of them, one per fly. Returns `features()`."""
-        self.trace *= self.decay
         flies = fired if isinstance(fired, list) else [fired]
+        if len(flies) != self.batch:
+            # A bare array on a batched brain used to update only fly 0 (the rest
+            # silently decayed), extra flies crashed on the trace's batch axis,
+            # and mean aggregation averaged however many lists it was handed.
+            raise ValueError(f"observe expected spike indices for {self.batch} "
+                             f"{'fly' if self.batch == 1 else 'flies'}, got {len(flies)}")
+        self.trace *= self.decay
         if self.aggregate == "mean":
             for f in flies:
                 slots = self.slot[f]
