@@ -83,5 +83,11 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   const noval = run("keygen", "--key", join(dir, "k3.json"), "--wallets", "--force");
   check("cli value-less --wallets writes no key", noval.status === 2 && !existsSync(join(dir, "k3.json")));
 }
+{
+  let shortLeaf = false; try { rootFromProof("0x1234", []); } catch { shortLeaf = true; }
+  check("a leaf that isn't 32 bytes is refused", shortLeaf);
+  let shortProof = false; try { rootFromProof("0x" + "11".repeat(32), [{ hash: "0x1234", left: false }]); } catch { shortProof = true; }
+  check("a proof hash that isn't 32 bytes is refused", shortProof);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
