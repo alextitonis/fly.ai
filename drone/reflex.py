@@ -47,14 +47,15 @@ def says(sig: np.ndarray) -> list[str]:
 
 def score(sig: np.ndarray, y: np.ndarray) -> dict:
     words = np.array(says(sig))
+    mean = lambda m: float(m.mean()) if len(m) else 0.0   # an absent gesture is 0, not NaN in the results
     out = {}
     for name in g.GESTURES:
         i = g.GESTURES.index(name)
-        out[name] = {"right": round(float((words[y == i] == "right").mean()), 2), "left": round(float((words[y == i] == "left").mean()), 2),
-                     "signal": round(float(sig[y == i].mean()), 1)}
+        out[name] = {"right": round(mean(words[y == i] == "right"), 2), "left": round(mean(words[y == i] == "left"), 2),
+                     "signal": round(mean(sig[y == i]), 1)}
     swipes = np.r_[words[y == g.GESTURES.index("swipe left")] == "left", words[y == g.GESTURES.index("swipe right")] == "right"]
     still = y == g.GESTURES.index("still")
-    return {"turns_right_way": round(float(swipes.mean()), 3), "still_turns": round(float((words[still] != "straight").mean()), 3), "by_gesture": out}
+    return {"turns_right_way": round(mean(swipes), 3), "still_turns": round(mean(words[still] != "straight"), 3), "by_gesture": out}
 
 
 def measure(args) -> None:
