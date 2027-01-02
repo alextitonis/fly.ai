@@ -189,3 +189,14 @@ if __name__ == "__main__":
     test_sign_day_uses_the_utc_day_of_an_aware_datetime()
     test_vault_phrase_force_tightens_an_existing_phrase_files_permissions()
     print("all ok")
+
+
+def test_a_day_that_does_not_exist_is_refused():
+    k = generate_key()
+    for bad in ["2027-02-30", "2026-13-01", "0000-01-01"]:
+        try:
+            sign_day(7, bad, [], k["secretKey"])
+            assert False, bad
+        except ValueError as e:
+            assert "YYYY-MM-DD" in str(e)
+    assert sign_day(7, "2026-12-03", [], k["secretKey"])["day"] == "2026-12-03"
