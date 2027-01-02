@@ -125,3 +125,16 @@ def test_feature_detectors_loom_and_chase_amounts_and_sides():
     # right cells and loom does not fire on either side.
     got = {int(idx[0]): float(amount) for idx, amount in fd.inject(opp=(20.0, 20.0), threat=0.5)}
     assert got == {7: pytest.approx(0.8), 3: pytest.approx(0.4)}
+
+
+def test_blob_refuses_values_outside_its_documented_ranges():
+    # darkness=2 rendered negative luminance (-0.9 at the centre) and then a
+    # clipped-maximum phantom transient when the blob left; a negative or nan
+    # half_width, a nan centre, and negative darkness all rendered invisible.
+    for kwargs in ({"darkness": 2.0}, {"darkness": -0.1}, {"darkness": float("nan")},
+                   {"half_width": -0.1}, {"half_width": float("nan")},
+                   {"center": float("nan")}, {"center": float("inf")}):
+        with pytest.raises(ValueError, match="Blob"):
+            Blob(**{"center": 0.0, "half_width": 0.1, "darkness": 1.0, **kwargs})
+    assert Blob(0.0, 0.0, 0.0).darkness == 0.0
+    assert Blob(0.0, 0.1, 1.0).darkness == 1.0

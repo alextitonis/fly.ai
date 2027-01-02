@@ -23,6 +23,18 @@ class Blob:
     half_width: float  # azimuth units
     darkness: float    # 0 = invisible, 1 = black
 
+    def __post_init__(self):
+        # Outside these ranges render() silently invents a scene: darkness > 1
+        # makes luminance negative (then a huge phantom transient when the blob
+        # leaves), darkness < 0 or a negative/nan half_width makes the blob
+        # invisible, and a nan center matches no photoreceptor at all.
+        if not np.isfinite(self.center):
+            raise ValueError(f"Blob center must be finite, not {self.center!r}")
+        if not np.isfinite(self.half_width) or self.half_width < 0:
+            raise ValueError(f"Blob half_width must be finite and non-negative, not {self.half_width!r}")
+        if not 0.0 <= self.darkness <= 1.0:
+            raise ValueError(f"Blob darkness must be between 0 and 1, not {self.darkness!r}")
+
 
 def render(azimuth: np.ndarray, blobs: list[Blob]) -> np.ndarray:
     lum = np.full(len(azimuth), BACKGROUND, np.float32)
