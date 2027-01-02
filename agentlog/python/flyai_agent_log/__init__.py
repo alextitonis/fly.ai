@@ -219,9 +219,14 @@ def leaf_of(fmt: str | None, message: str, signature: str) -> str:
 
 def root_from_proof(leaf: str, proof: list[dict]) -> str:
     """Walks a proof from the day endpoint up to the anchored root."""
-    h = _unhex(leaf)
+    def h32(x):   # a short hash hashed into the node still yields a root — of another tree
+        b = _unhex(x)
+        if len(b) != 32:
+            raise ValueError(f"not a 32-byte hash: {x}")
+        return b
+    h = h32(leaf)
     for p in proof:
-        h = _node(_unhex(p["hash"]), h) if p["left"] else _node(h, _unhex(p["hash"]))
+        h = _node(h32(p["hash"]), h) if p["left"] else _node(h, h32(p["hash"]))
     return _hex(h)
 
 
