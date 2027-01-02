@@ -9,7 +9,7 @@ import { codeOf, coinOf, domainAgeDays, flow, hostOf, launchesBy, oursOn, poolsO
 export type Target = { kind: "token" | "x" | "site" | "nft"; value: string;   // nft: an OpenSea slug, or "chain:0x…"
   chain?: string };   // a DexScreener chain id the asker means (the BNB Chain agent desk: "bsc"); none = any chain
 
-const DOMAIN = /\b((?:[a-z0-9-]+\.)+(?:com|io|ai|xyz|app|fun|finance|org|net|gg|co|lol|money|dev|meme|exchange|trade|fi|me|so|sh|tech|site|online))\b(\/\S*)?/i;
+const DOMAIN = /\b((?:[a-z0-9-]+\.)+(?:(?:co|com|org|net|gov|edu|ac|ne|or)\.(?:uk|jp|au|nz|br|in|za|kr|tr|il|id|th|sg|my|mx|ar|cn|hk|tw)|com|io|ai|xyz|app|fun|finance|org|net|gg|co|lol|money|dev|meme|exchange|trade|fi|me|so|sh|tech|site|online))(?!\.[a-z]{2,}\b)(\/\S*)?/i;   // a two-part suffix (brandnew.co.uk) is one site, not brandnew.co; the lookahead refuses a cut-down domain
 // exactly 40 hex: a pasted transaction hash (64 hex) is not a contract (from #1051)
 const ADDRESS = /(?<![0-9a-fA-F])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/;
 const SOLANA = /(?:^|\s)([1-9A-HJ-NP-Za-km-z]{32,44})(?=\s|$)/;   // base58: a Solana mint address
@@ -27,8 +27,9 @@ export function exactTarget(text: string): Target | null {
   // x.com/i/status/..., /home, /search are pages, not the accounts @i, @home (from #479)
   if (x && !/^(i|home|search|explore|notifications|messages|settings|compose|login|signup|share|intent|hashtag|lists|bookmarks|communities|jobs|premium|about|tos|privacy)$/i.test(x[1]!))
     return { kind: "x", value: x[1]! };
-  const chart = /(?<![a-z0-9-])dexscreener\.com\/[a-z0-9-]+\/([A-Za-z0-9]{32,66})/i.exec(t);
-  if (chart) return { kind: "token", value: chart[1]! };
+  const chart = /(?<![a-z0-9-])dexscreener\.com\/([a-z0-9-]+)\/([A-Za-z0-9]{32,66})/i.exec(t);
+  // the link names its chain: keep it, or findToken prefers the home chain and a same-address token there wins over the linked one
+  if (chart) return { kind: "token", value: chart[2]!, chain: chart[1]!.toLowerCase() };
   const address = ADDRESS.exec(t);
   if (address) return { kind: "token", value: address[0] };
   const mint = SOLANA.exec(t);

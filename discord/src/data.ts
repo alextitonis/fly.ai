@@ -19,7 +19,7 @@ async function getJSON<T>(url: string): Promise<T> {
     cache.set(url, { at: Date.now(), value });
     return value;
   } catch (err) {
-    if (hit) return hit.value as T;   // a slow or restarting source: the last answer beats none
+    if (hit) { cache.set(url, { at: Date.now(), value: hit.value }); return hit.value as T; }   // the last answer beats none — and is kept a cache minute, or every command re-waits on the failing source
     throw err;
   }
 }
@@ -33,6 +33,7 @@ export type Pair = {
   volume?: { h24?: number };
   liquidity?: { usd?: number };
   marketCap?: number;
+  fdv?: number;
   chainId?: string;
   baseToken?: { address?: string };
 };

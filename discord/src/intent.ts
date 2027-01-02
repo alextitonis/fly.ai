@@ -20,7 +20,8 @@ export function researchOf(text: string): string | null {
   const exact = exactTarget(text);
   if (exact?.kind === "nft") return /^[a-z_]+:0x/.test(exact.value)
     ? `https://opensea.io/item/${exact.value.replace(":", "/")}` : `https://opensea.io/collection/${exact.value}`;
-  if (exact) return exact.kind === "x" ? `@${exact.value}` : exact.value;
+  // a chart link's chain rides along as the link itself, so !research re-reads it instead of guessing the chain from the bare address
+  if (exact) return exact.kind === "x" ? `@${exact.value}` : exact.chain ? `https://dexscreener.com/${exact.chain}/${exact.value}` : exact.value;
   const said = legit ? legit[1]! : text;
   if (OURS.test(said)) return null;
   const name = said.replace(FILLER, " ").replace(/[?!.,:;"'’]/g, " ").replace(/\s+/g, " ").trim();
