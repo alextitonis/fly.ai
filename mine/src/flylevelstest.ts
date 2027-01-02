@@ -57,5 +57,9 @@ check("tie on score: more XP first", (() => {
 })());
 void qb;
 
+const inf = flyLevel({ holder: A, trades: Infinity, profit: Infinity }, m, NOW);
+check("non-finite trades/profit count as none, not an infinite level",
+  inf.xp === 300 && Number.isFinite(inf.level) && Number.isFinite(inf.next), JSON.stringify(inf));
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log("\nall passed");
