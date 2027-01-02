@@ -40,6 +40,17 @@ def test_trace_boolean_mask_selects_the_masked_neurons(make_brain):
         Trace(brain, idx=np.array([True, False]))
 
 
+def test_trace_negative_index_aliases_the_same_neuron(make_brain):
+    brain = make_brain()
+    tr = Trace(brain, idx=np.array([-1, brain.n - 1]))
+    assert tr.idx.tolist() == [brain.n - 1, brain.n - 1]
+    assert tr.observe(np.array([brain.n - 1])).tolist() == [1.0, 1.0]
+    with pytest.raises(IndexError):
+        Trace(brain, idx=np.array([brain.n]))
+    with pytest.raises(IndexError):
+        Trace(brain, idx=np.array([-brain.n - 1]))
+
+
 def test_trace_refuses_an_empty_population(make_brain):
     brain = make_brain()
     with pytest.raises(ValueError, match="empty neuron population"):

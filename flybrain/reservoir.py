@@ -70,6 +70,14 @@ class Trace:
                 raise ValueError(f"a boolean idx mask must have one entry per neuron ({brain.n}), got shape {idx.shape}")
             idx = np.flatnonzero(idx)
         self.idx = idx.astype(np.int64).ravel()
+        if self.idx.size:
+            # Canonicalise negative indices (-1 is the last neuron) before the
+            # duplicate handling below: left as-is, [-1, brain.n - 1] looks like
+            # two neurons to np.unique, slot[-1] and slot[brain.n - 1] collide,
+            # and the -1 entry stays at 0 forever.
+            if np.any((self.idx < -brain.n) | (self.idx >= brain.n)):
+                raise IndexError(f"neuron indices out of range for a brain with {brain.n} neurons")
+            self.idx = np.where(self.idx < 0, self.idx + brain.n, self.idx)
         if self.idx.size == 0:
             asked = f"types={types!r}" if types is not None else f"group={group!r}" if group is not None else "idx"
             raise ValueError(f"empty neuron population: {asked} resolved to no neurons")
