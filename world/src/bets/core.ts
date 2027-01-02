@@ -47,7 +47,8 @@ export function toWei(s: string): bigint | null {
   const a = amountText(s);
   if (a === null) return null;
   const [w, f = ""] = a.split(".");
-  return BigInt(w) * WEI + BigInt(f.padEnd(18, "0"));
+  const wei = BigInt(w) * WEI + BigInt(f.padEnd(18, "0"));
+  return wei < 2n ** 256n ? wei : null;   // a deposit encodes wei in one 32-byte word; more than that cannot be sent
 }
 
 export interface AccountOptions {
