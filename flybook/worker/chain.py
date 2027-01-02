@@ -59,7 +59,11 @@ def _post(payload: dict, timeout: float = 15) -> dict:
             if r.status_code in (401, 403, 429) or r.status_code >= 500:
                 raise requests.HTTPError(f"HTTP {r.status_code} from {url}")
             body = r.json()
-            err = body.get("error") if isinstance(body, dict) else None
+            if not isinstance(body, dict):
+                raise requests.HTTPError(f"malformed reply from {url}")   # not a JSON-RPC object: the next RPC
+            err = body.get("error")
+            if err and not isinstance(err, dict):
+                raise requests.HTTPError(f"malformed error from {url}")
             if err and (err.get("code") in (-32007, -32005) or "limit" in str(err.get("message", "")).lower()):
                 raise requests.HTTPError(f"rate limited by {url}")   # QuickNode's plan limit: the next RPC
             return body
