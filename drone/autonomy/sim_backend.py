@@ -222,6 +222,8 @@ class SimMotion(MotionSensor):
 
 class SimGps(GpsSensor):
     def __init__(self, v: SimVehicle, seed: int, rate: float = 5.0, noise: float = 1.5, bias: float = 1.0, lost_at: float | None = None, canopy_factor: float = 3.0):
+        if not np.all(np.isfinite([rate, noise, bias, canopy_factor])) or rate <= 0 or canopy_factor <= 0 or min(noise, bias) < 0 or (lost_at is not None and not np.isfinite(lost_at)):
+            raise ValueError("gps needs a positive rate/canopy factor and non-negative finite noise")   # rate<0: a fix every tick; noise<0 crashes the draw
         self.v, self.rate, self.noise, self.bias_size = v, rate, noise, bias
         self.rng = np.random.default_rng(seed + 49000)
         self.bias = self.rng.normal(0, bias, 2)
