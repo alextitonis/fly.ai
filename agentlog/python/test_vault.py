@@ -97,3 +97,14 @@ with tempfile.TemporaryDirectory() as folder:
         vault_cli.Vault, os.replace = real_vault, real_replace
 print(f"{failed} FAILED" if failed else "all ok")
 sys.exit(1 if failed else 0)
+
+# appended by the deposit_eth_tx negative-amount fix: run after the suite above
+from flyai_agent_log.vault import deposit_eth_tx as _deposit_eth_tx
+for _bad in (-5, 1.5, True):
+    try:
+        _deposit_eth_tx(_bad)
+        raise AssertionError(_bad)
+    except ValueError:
+        pass
+assert _deposit_eth_tx(5)["value"] == 5
+print("deposit_eth_tx negative amount refused")
