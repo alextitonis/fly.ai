@@ -184,7 +184,7 @@ export function applySettingsCard(fresh: any, before: any, after: any): any {
  * $100 / $500 — exactly $100 is still 5, exactly $500 is still 10. Unknown (null/undefined,
  * before the feed loads) falls back to the smallest cap, never a bigger one. */
 export function watchMax(value: number | null | undefined): number {
-  if (value == null) return 5;
+  if (value == null || !Number.isFinite(value)) return 5;   // unknown or corrupt (NaN/Infinity): the smallest cap, never a bigger one
   if (value > 500) return 15;
   if (value > 100) return 10;
   return 5;
