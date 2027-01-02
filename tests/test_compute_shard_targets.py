@@ -14,6 +14,16 @@ from flyai_compute import Fleet, mlp  # noqa: E402
 from flyai_compute.data import decode_shard, encode_shard, label_classes  # noqa: E402
 
 
+def test_encode_shard_refuses_fractional_classes() -> None:
+    import pytest
+
+    x = [[1.0, 2.0], [3.0, 4.0]]
+    assert decode_shard(encode_shard(x, [0, 1], classes=3))["y_dim"] == 3
+    for bad in (2.5, 0, -1, True, "3"):
+        with pytest.raises(ValueError):
+            encode_shard(x, [0, 1], classes=bad)
+
+
 def test_numpy_integer_scalar_sequence_encodes_as_class_labels() -> None:
     """In NumPy 2.x isinstance(np.int64(0), int) is False; sequences of numpy integer
     scalars (e.g. list(y_arr)) must still infer class count and encode y_kind=0 labels."""
