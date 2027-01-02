@@ -49,3 +49,27 @@ def test_list_of_numpy_rows_encodes_multi_output_regression_targets() -> None:
 def test_bool_list_stays_class_labels() -> None:
     d = decode_shard(encode_shard([[1.0], [2.0]], [True, False]))
     assert (d["y_kind"], d["y"]) == (0, [1, 0])
+
+
+def test_nonobject_json_error_body_still_raises_api_error() -> None:
+    import io
+    import urllib.error
+    import urllib.request
+
+    from flyai_compute.client import ApiError
+
+    local = Fleet(server="http://localhost")
+    real = urllib.request.urlopen
+    for body in (b'["boom"]', b'"boom"', b"42", b'{"error": "desk is down"}', b"plain boom"):
+        def boom(req, timeout=None, body=body):
+            raise urllib.error.HTTPError(req.full_url, 502, "Bad Gateway", {}, io.BytesIO(body))
+
+        urllib.request.urlopen = boom  # type: ignore[misc]
+        try:
+            local.config()
+        except ApiError as e:
+            assert e.status == 502 and any(x in str(e) for x in ("boom", "desk is down", "42"))
+        else:
+            raise AssertionError(f"error body {body!r} did not raise ApiError")
+        finally:
+            urllib.request.urlopen = real  # type: ignore[misc]
