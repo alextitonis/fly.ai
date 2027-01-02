@@ -100,7 +100,16 @@ def decode_shard(b: bytes) -> dict:
     """A shard back as {rows, x_dim, y_kind, y_dim, x: [[...]], y: [...]}."""
     if b[:8] != MAGIC:
         raise ValueError("not a FLYDATA1 shard")
+    if len(b) < 24:
+        raise ValueError("truncated FLYDATA1 shard")
     rows, xd, kind, yd = struct.unpack_from("<4I", b, 8)
+    if kind not in (0, 1):
+        raise ValueError(f"unknown y_kind {kind} (0 labels, 1 floats)")
+    # the exact length the header promises: a truncated shard used to surface a bare
+    # struct.error, and trailing bytes were silently ignored
+    want = 24 + rows * xd * 4 + (rows * 4 if kind == 0 else rows * yd * 4)
+    if len(b) != want:
+        raise ValueError(f"FLYDATA1 shard is {len(b)} bytes, its header promises {want}")
     xs = struct.unpack_from(f"<{rows * xd}f", b, 24)
     at = 24 + rows * xd * 4
     ys = struct.unpack_from(f"<{rows}I", b, at) if kind == 0 else struct.unpack_from(f"<{rows * yd}f", b, at)
