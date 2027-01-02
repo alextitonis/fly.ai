@@ -48,6 +48,9 @@ function load<T>(key: string, fallback: T): T {
   } catch { return fallback; }
 }
 const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
+/** a reply body as a record: JSON `null`/an array/a scalar parses fine but has no .error to read —
+ *  without this, `json.error` throws a TypeError that masks the server status being reported */
+const asRecord = (json: unknown): Record<string, any> => (json != null && typeof json === "object" && !Array.isArray(json) ? json as Record<string, any> : {});
 
 export function prefs(): Prefs {
   let had = true;
@@ -84,7 +87,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
-  const json = await res.json().catch(() => ({}));
+  const json = asRecord(await res.json().catch(() => ({})));
   if (!res.ok) throw new Error(json.error ?? `the server said ${res.status}`);
   return json as T;
 }
@@ -99,7 +102,7 @@ async function minerCall<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
-  const json = await res.json().catch(() => ({}));
+  const json = asRecord(await res.json().catch(() => ({})));
   if (!res.ok) throw new Error(json.error ?? `the server said ${res.status}`);
   return json as T;
 }
@@ -130,7 +133,7 @@ async function authed<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(body === undefined ? 40_000 : 60_000),
   });
-  const json = await res.json().catch(() => ({}));
+  const json = asRecord(await res.json().catch(() => ({})));
   if (res.status === 401) {   // a newer sign-in saved while this call was out stays: only clear the token this call used
     if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
     throw new SignedOut(json.error ?? "signed out");
@@ -185,7 +188,7 @@ async function coachCall<T>(path: string, body?: unknown, method?: "DELETE"): Pr
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(60_000),
   });
-  const json = await res.json().catch(() => ({}));
+  const json = asRecord(await res.json().catch(() => ({})));
   if (res.status === 401) {
     if (prefs().petToken === token) setPrefs({ petToken: null, petTokenUntil: 0 });
     throw new SignedOut(json.detail ?? "signed out");
