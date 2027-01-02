@@ -339,6 +339,8 @@ class SimPadFinder(PadFinder):
     needs_frame = False
 
     def __init__(self, world: PatrolWorld, camera: Camera, seed: int, marker: float = 0.6, pixels: int = 640, min_px: float = 20.0):
+        if not np.all(np.isfinite([marker, pixels, min_px])) or min(marker, pixels, min_px) <= 0:
+            raise ValueError("pad finder needs a positive marker, pixel count and min_px")   # min_px<=0 reads the pad from any height
         self.w, self.cam = world, camera
         self.rng = np.random.default_rng(seed + 51000)
         self.marker, self.pixels, self.min_px = marker, pixels, min_px
