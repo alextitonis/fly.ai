@@ -75,12 +75,16 @@ def calibrate_cached(brain, trials: int = CALIBRATION_TRIALS, seed: int = 7,
     # the lists JSON deserializes them into, and the cache would always look stale.
     fp = json.loads(json.dumps(fingerprint(brain.dt, trials, seed)))
     if cache and not force and META_PATH.exists() and READOUT_PATH.exists():
-        meta = json.loads(META_PATH.read_text())
-        if meta.get("fingerprint") == fp:
-            print(f"radio: using cached caption readout from {meta.get('trained_at', 'unknown time')} "
-                  f"(cross-validated score {meta['cv_score']:.3f})", flush=True)
-            return Readout.load(READOUT_PATH), float(meta["rest"])
-        print("radio: cached readout is stale (contexts/dt/trials/seed changed) -- recalibrating", flush=True)
+        try:
+            meta = json.loads(META_PATH.read_text())
+            if meta.get("fingerprint") == fp:
+                print(f"radio: using cached caption readout from {meta.get('trained_at', 'unknown time')} "
+                      f"(cross-validated score {meta['cv_score']:.3f})", flush=True)
+                return Readout.load(READOUT_PATH), float(meta["rest"])
+        except Exception as err:   # a cache cut off mid-write must cost a recalibration, not the station
+            print(f"radio: cached readout unreadable ({err!r}) -- recalibrating", flush=True)
+        else:
+            print("radio: cached readout is stale (contexts/dt/trials/seed changed) -- recalibrating", flush=True)
 
     readout, rest = calibrate(brain, trials=trials, seed=seed)
     if cache:
