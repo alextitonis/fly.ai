@@ -62,6 +62,7 @@ class FollowSenses(Senses):
         self.loom_cap = self.threat_cap = CAP
 
     def inject(self, things: list[Thing], wind=None, match_pillars: bool = False) -> list:
+        things = [t for t in things if np.all(np.isfinite([t.bearing, t.distance, t.size]))]   # a NaN size poisons the smoothed size for good
         leader = next((t for t in things if t.kind == "leader"), None)
         seen = [Thing("fruit", t.bearing, t.distance, t.size) if t.kind == "leader" else t for t in things
                 if not (match_pillars and t.kind == "pillar")]
