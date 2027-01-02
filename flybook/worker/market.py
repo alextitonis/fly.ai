@@ -149,7 +149,7 @@ def fly_vols(history: list[dict]) -> dict[str, float]:
     moves: dict[str, list[float]] = {}
     for new, old in zip(history, history[1:VOL_WINDOW + 1]):
         for s, p in new.items():
-            if s not in KIND and p and old.get(s) and p > 0 and old[s] > 0:
+            if s not in KIND and p and old.get(s) and math.isfinite(p) and math.isfinite(old[s]) and p > 0 and old[s] > 0:
                 moves.setdefault(s, []).append(math.log(p / old[s]))
     return {s: math.sqrt(sum(m * m for m in ms) / len(ms)) for s, ms in moves.items() if len(ms) >= VOL_MIN_N}
 
@@ -174,9 +174,10 @@ def zscores(prices: dict, history: list[dict], vols: dict | None = None) -> dict
     vols (fly_vols): fly coins' own usual moves; None keeps the old fixed VOL_FLY."""
     old = history[-1] if history else {}
     span = math.sqrt(max(1, len(history)))
-    moves = {s: math.log(prices[s] / old[s]) / (vol_of(s, vols) * span) for s in prices if old.get(s) and prices[s] > 0}
+    ok = lambda a, b: a and b and math.isfinite(a) and math.isfinite(b) and a > 0 and b > 0
+    moves = {s: math.log(prices[s] / old[s]) / (vol_of(s, vols) * span) for s in prices if ok(prices[s], old.get(s))}
     last = history[0] if history else {}
-    chop = [abs(math.log(prices[s] / last[s])) / vol_of(s, vols) for s in prices if last.get(s) and prices[s] > 0]
+    chop = [abs(math.log(prices[s] / last[s])) / vol_of(s, vols) for s in prices if ok(prices[s], last.get(s))]
     return {"move": moves, "chop": float(np.mean(chop)) if chop else 0.0}
 
 
