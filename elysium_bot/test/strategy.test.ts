@@ -63,3 +63,21 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
 });
+
+test("a partial exit that rounds to zero tokens sells the whole bag, not half its value for nothing", async () => {
+  const { Bot } = await import("../src/bot.js");
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const bot: any = new Bot({ ...cfg, dataDir: mkdtempSync(join(tmpdir(), "elysium-")) }, false);
+  bot.chain.chainId = 1;
+  const h = { ...pos({ tokens: "1", spentHype: 1 }), route: { kind: 2, pool: "0x" + "11".repeat(20),
+    token: "0x" + "22".repeat(20), quote: "0x" + "33".repeat(20), v2FeeBps: 30,
+    key: { currency0: "0x" + "00".repeat(20), currency1: "0x" + "00".repeat(20), fee: 0, tickSpacing: 0, hooks: "0x" + "00".repeat(20) } } };
+  bot.state = { chainId: 1, mode: "paper", paperBalance: 10, spentTotal: 1, buys: [], open: [h], closed: [] };
+  await bot.exit(h, 0.5, "take profit 2x", 2);
+  // the whole 1-unit bag went for its full value: nothing is left open still holding the token
+  assert.equal(bot.state.open.length, 0);
+  assert.equal(bot.state.closed.length, 1);
+  assert.equal(bot.state.paperBalance, 12);
+});
