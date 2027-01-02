@@ -50,17 +50,22 @@ def eligible(flies: list[dict], now: dt.datetime) -> list[dict]:
     return out
 
 
+def _placed(f: dict) -> bool:
+    x, y = f.get("x"), f.get("y")
+    return isinstance(x, (int, float)) and isinstance(y, (int, float)) and np.isfinite([x, y]).all()   # a half-written position must not crash mating
+
+
 def brain_pairs(readers: list[str], pool: dict[str, dict]) -> list[tuple[dict, dict]]:
     """Each fly that read 'mate' pairs with the nearest eligible fly of another owner within REACH in its patch."""
     used: set[str] = set()
     pairs = []
     for rid in readers:
         a = pool.get(rid)
-        if not a or rid in used or a.get("x") is None:
+        if not a or rid in used or not _placed(a):
             continue
         best, best_d = None, REACH
         for b in pool.values():
-            if b["id"] in used or b["id"] == rid or b["owner"] == a["owner"] or b["patch_id"] != a["patch_id"] or b.get("x") is None:
+            if b["id"] in used or b["id"] == rid or b["owner"] == a["owner"] or b["patch_id"] != a["patch_id"] or not _placed(b):
                 continue
             d = float(np.hypot(b["x"] - a["x"], b["y"] - a["y"]))
             if d <= best_d:
