@@ -68,6 +68,8 @@ class Leader:
         return all(_segment_gap(a, b, np.array(q)) > 0.45 for q in self.pillars)
 
     def step(self, dt: float) -> None:
+        if not np.isfinite(dt) or dt < 0:
+            raise ValueError(f"dt must be finite and non-negative, not {dt}")   # negative flies it backwards; NaN loses it for good
         d = self.goal - self.pos[:2]
         if np.hypot(*d) < 0.25 or not self._clear(self.pos[:2], self.goal):
             self._waypoint()
