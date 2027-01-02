@@ -117,6 +117,8 @@ def pixel_to_angles(u: float, v: float, cam: ForwardCamera) -> tuple[float, floa
 
 def angles_to_pixel(bearing: float, depression: float, cam: ForwardCamera) -> tuple[float, float] | None:
     """Inverse of pixel_to_angles, or None if the ray is behind the camera."""
+    if not np.all(np.isfinite([bearing, depression])):
+        return None   # NaN slips past the zc test below and comes back as a NaN pixel
     th = cam.pitch
     fwd = np.cos(depression) * np.cos(bearing)
     left = np.cos(depression) * np.sin(bearing)
