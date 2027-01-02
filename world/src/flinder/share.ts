@@ -12,7 +12,10 @@ export const emptyStats = (): Stats => ({ swipes: 0, rights: 0, supers: 0, match
 export interface BoardRow extends Stats { key: string; name: string; color: string; pic: string; at: number }
 const KEY = "flinder-board";
 export function loadBoard(): BoardRow[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "[]") as BoardRow[]; } catch { return []; }
+  try {
+    const rows: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(rows) ? rows.filter((r): r is BoardRow => !!r && typeof r === "object") : [];
+  } catch { return []; }
 }
 /** Saves this swiper's stats (one row per fly, the 20 most recent kept). */
 export function saveBoard(p: Profile, s: Stats, pic: string): BoardRow[] {
