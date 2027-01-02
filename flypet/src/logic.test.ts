@@ -293,4 +293,8 @@ assert.equal(claimRetry(new Error("wrong secret")), false);
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
 
+// a non-finite duration floors like a negative one, never "NaNm"/"Infinityh"
+assert.equal(span(NaN), "1m");
+assert.equal(span(Infinity), "1m");
+
 console.log("logic tests ok");
