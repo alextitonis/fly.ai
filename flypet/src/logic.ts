@@ -136,10 +136,11 @@ export const claimRetry = (err: unknown) => err instanceof TypeError || (err as 
 
 export function addWatch(watch: string[] | undefined, token: string, max: number): string[] | null {
   const lower = token.toLowerCase();
-  const have = (watch ?? []).map((x) => x.toLowerCase());
-  if (have.includes(lower)) return watch ?? [];
+  // a doubled saved entry counts once (as in toggleFly), or it eats a cap slot a new token needs
+  const have = [...new Set((watch ?? []).map((x) => x.toLowerCase()))];
+  if (have.includes(lower)) return have;
   if (have.length >= max) return null;
-  return [...(watch ?? []), lower];
+  return [...have, lower];
 }
 
 export function hasPendingWatch(msgs: { status: string | null; card: { kind: string; token?: string } | null }[], token: string): boolean {
