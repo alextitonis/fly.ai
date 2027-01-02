@@ -49,3 +49,14 @@ def test_list_of_numpy_rows_encodes_multi_output_regression_targets() -> None:
 def test_bool_list_stays_class_labels() -> None:
     d = decode_shard(encode_shard([[1.0], [2.0]], [True, False]))
     assert (d["y_kind"], d["y"]) == (0, [1, 0])
+
+
+def test_complete_refuses_an_empty_order() -> None:
+    local = Fleet(server="http://localhost")
+    for prompts, batch in ((["a"], -1), (["a"], 0), (["a"], 2.5), (["a"], True), ([], 16)):
+        try:
+            local.complete(prompts, batch=batch)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"complete({prompts!r}, batch={batch!r}) did not refuse")
