@@ -25,6 +25,8 @@ CONE = np.radians(45)
 
 class JepaGuard:
     def __init__(self, brain, model: str = "cols", volts: float = 0.8, thr: float = 0.5):
+        if not np.isfinite(volts) or volts <= 0 or not np.isfinite(thr) or not 0.0 <= thr <= 1.0:
+            raise ValueError("guard needs positive volts and a threshold inside 0..1")   # thr>1: the brake can never fire, silently
         import torch
         self.torch = torch
         ck = torch.load(MODELS / f"{model}.pt", map_location="cuda")
