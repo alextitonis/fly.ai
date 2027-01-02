@@ -195,6 +195,8 @@ def probe(path: Path) -> tuple[float, float]:
 
 
 def frames(path: Path, w: int, h: int, fps: float, seconds: float | None):
+    if w < 1 or h < 1 or not np.isfinite(fps) or fps <= 0 or (seconds is not None and (not np.isfinite(seconds) or seconds <= 0)):
+        raise ValueError("frames needs a real size, a positive fps and positive seconds")   # otherwise the clip silently measures nothing
     cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vf", f"fps={fps},scale={w}:{h}:flags=bilinear",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
     if seconds is not None:
