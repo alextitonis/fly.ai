@@ -11,7 +11,17 @@ if str(COMPUTE_DIR) not in sys.path:
     sys.path.insert(0, str(COMPUTE_DIR))
 
 from flyai_compute import Fleet, mlp  # noqa: E402
-from flyai_compute.data import decode_shard, encode_shard, label_classes  # noqa: E402
+from flyai_compute.data import decode_shard, encode_shard, label_classes, split  # noqa: E402
+
+
+def test_split_refuses_negative_rows_and_fractional_parts() -> None:
+    import pytest
+
+    assert split(10, 3) == [(0, 3), (3, 6), (6, 10)]
+    assert split(0, 3) == [(0, 0)]
+    for n, parts in [(-5, 2), (10, 0), (10, -1), (10, 2.5), (10.5, 2), (10, True)]:
+        with pytest.raises(ValueError):
+            split(n, parts)
 
 
 def test_numpy_integer_scalar_sequence_encodes_as_class_labels() -> None:
