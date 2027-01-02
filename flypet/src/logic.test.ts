@@ -293,4 +293,9 @@ assert.equal(claimRetry(new Error("wrong secret")), false);
 assert.equal(speakable("go → left, then up ↑"), "go left, then up");
 assert.equal(speakable("✓ good\n→ heal more"), "good heal more");
 
+// a doubled saved entry counts once towards the cap, like a doubled fly id in toggleFly
+assert.deepEqual(addWatch([A, A, B], C, 3), [A, B, C]);
+assert.deepEqual(addWatch([A, A], A, 5), [A]);
+assert.equal(addWatch([A, A, B, C], D, 3), null);   // three distinct already: still full
+
 console.log("logic tests ok");
