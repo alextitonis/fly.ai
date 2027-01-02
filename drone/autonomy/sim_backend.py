@@ -246,6 +246,8 @@ class SimGps(GpsSensor):
 
 class SimBattery(Battery):
     def __init__(self, v: SimVehicle, flight_time: float, charge_time: float, start: float = 1.0):
+        if not np.all(np.isfinite([flight_time, charge_time, start])) or flight_time <= 0 or charge_time <= 0 or not 0.0 <= start <= 1.0:
+            raise ValueError("battery needs positive flight/charge times and a start inside 0..1")   # 0 divides by zero, NaN charge is NaN for good
         self.v, self.flight_time, self.charge_time = v, flight_time, charge_time
         self.charge = start
         self.last = v.t
@@ -255,7 +257,7 @@ class SimBattery(Battery):
         if self.v.parked:
             self.charge = min(1.0, self.charge + dt / self.charge_time)
         else:
-            self.charge -= dt / self.flight_time * (1 + 0.3 * max(0.0, self.v.last_cmd.climb))
+            self.charge = max(0.0, self.charge - dt / self.flight_time * (1 + 0.3 * max(0.0, self.v.last_cmd.climb)))   # level() promises 0..1
 
     def level(self) -> float:
         self._update()
