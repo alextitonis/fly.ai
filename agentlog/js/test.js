@@ -83,5 +83,11 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   const noval = run("keygen", "--key", join(dir, "k3.json"), "--wallets", "--force");
   check("cli value-less --wallets writes no key", noval.status === 2 && !existsSync(join(dir, "k3.json")));
 }
+{
+  let badChain = false; try { tradeLine({ time: 0, symbol: "X", side: "buy", chain: "foo", token: "bar" }); } catch { badChain = true; }
+  check("a chain/token that isn't eip155:<id> and an address is refused", badChain);
+  let badToken = false; try { tradeLine({ time: 0, symbol: "X", side: "buy", chain: "eip155:4663", token: "0x1234" }); } catch { badToken = true; }
+  check("a token that isn't an address is refused", badToken);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
