@@ -317,6 +317,8 @@ export class Bot {
 
   private async exit(h: Held, part: number, why: string, value: number) {
     const tokens = BigInt(h.tokens);
+    // a partial sell of a tiny bag can round to 0 tokens: selling nothing must not credit part of the value
+    if (part < 1 && (tokens * BigInt(Math.round(part * 10_000))) / 10_000n === 0n) part = 1;
     const amount = part >= 1 ? tokens : (tokens * BigInt(Math.round(part * 10_000))) / 10_000n;
     let out = value * (part >= 1 ? 1 : part);
     let tx = "paper";
