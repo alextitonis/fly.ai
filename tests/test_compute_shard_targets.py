@@ -14,6 +14,24 @@ from flyai_compute import Fleet, mlp  # noqa: E402
 from flyai_compute.data import decode_shard, encode_shard, label_classes  # noqa: E402
 
 
+def test_decode_shard_refuses_unknown_kind_and_wrong_length() -> None:
+    import struct as _struct
+
+    import pytest
+
+    good = encode_shard([[1.0, 2.0], [3.0, 4.0]], [0, 1])
+    assert decode_shard(good)["y"] == [0, 1]
+    bad_kind = good[:16] + _struct.pack("<I", 2) + good[20:]
+    with pytest.raises(ValueError):
+        decode_shard(bad_kind)
+    with pytest.raises(ValueError):
+        decode_shard(good[:-1])
+    with pytest.raises(ValueError):
+        decode_shard(good + b"\x00")
+    with pytest.raises(ValueError):
+        decode_shard(good[:12])
+
+
 def test_numpy_integer_scalar_sequence_encodes_as_class_labels() -> None:
     """In NumPy 2.x isinstance(np.int64(0), int) is False; sequences of numpy integer
     scalars (e.g. list(y_arr)) must still infer class count and encode y_kind=0 labels."""
