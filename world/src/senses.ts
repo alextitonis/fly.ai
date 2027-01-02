@@ -137,7 +137,10 @@ export class OdourField {
         this.pc[i] = e.channel;
         this.page[i] = 0;
       }
-      this.pending.set(key, due);
+      // A whole puff still due here was blocked by the cap: drop it, don't bank it.
+      // Banked debt lets the earliest emitters monopolise every freed slot while it
+      // lasts, starving later sources for as long as a busy world sits at the cap.
+      this.pending.set(key, Math.min(due, 1));
     }
     // advect, spread, retire
     const wander = p.wander * Math.sqrt(dt);
