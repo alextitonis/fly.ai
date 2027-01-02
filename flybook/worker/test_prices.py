@@ -37,5 +37,15 @@ class BatchFailure(unittest.TestCase):
         with mock.patch.object(prices.requests, "get", side_effect=RuntimeError("down")):
             self.assertEqual(prices._dexscreener([t[2] for t in prices.TOKENS], 5), {})
 
+class MalformedGeckoRow(unittest.TestCase):
+    def setUp(self):
+        prices._gecko_cache.clear(); prices._gecko_quiet_until = 0.0
+    def test_malformed_second_batch_keeps_the_first(self):
+        addr = prices.TOKENS[0][2]
+        ok = Resp({"data": [{"attributes": {"address": addr, "price_usd": "99"}}, "junk",
+                            {"attributes": "junk"}]})
+        with mock.patch.object(prices.requests, "get", side_effect=[ok, Resp({"data": {"x": 1}})]):
+            self.assertEqual(prices._gecko(5, [t[0] for t in prices.TOKENS]), {"ETH": 99.0})
+
 if __name__ == "__main__":
     unittest.main()
