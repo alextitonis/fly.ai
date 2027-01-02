@@ -63,3 +63,9 @@ test("adaptive hold: a dead token goes at STALE_MIN, a mover stays", () => {
   assert.equal(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 2 * 60_000), null);
   assert.match(exitRule(c, pos({ peakValue: 1.2 }), 1.18, 30 * 60_000)?.why ?? "", /max hold/);
 });
+
+test("entry gate refuses a zero buy instead of passing it at -Infinity% loss", () => {
+  const g = entryGate(cfg, 0n, trip(1000n * E, (96n * E) / 100n), trip(50n * E, E / 21n));
+  assert.equal(g.ok, false);
+  assert.match(g.why, /not positive/);
+});
