@@ -96,7 +96,11 @@ Could not match, or only partly:
   connection count: 25,582,938 → 25,494,871 (about 0.34% fewer).
 * **Positive control.** MN9 R's five strongest excitatory inputs (DNge062, CB0553, CB0493, CB0893, DNge080;
   all left), driven at the same rates.
-* **Statistics.** Every paired Wilcoxon test is one member of a single family of **77**: 76 tests (each
+* **Statistics.** The p-values are `scipy.stats.wilcoxon` with `zero_method="zsplit"` and `method` left at
+  scipy's default (`"auto"`). That choice matters at the borderline: 22 rows have every paired difference
+  positive, yet the 20-seed ones report p = 5e-05 to 8.6e-05 (scipy's normal approximation), not the exact
+  floor 2/2^20 = 1.9e-06, while the 10-seed dt rows report p = 0.002, the exact floor 2/2^10. Every paired
+  Wilcoxon test is one member of a single family of **77**: 76 tests (each
   input group × rate above 0 Hz, on every brain, positive controls included) plus one post hoc test of
   contralateral vs ipsilateral change (added after seeing the first results). Holm (family-wise error) and Benjamini–Hochberg (false discovery rate)
   are applied across all 77. They are written out in the notebook and checked against the worked example in
