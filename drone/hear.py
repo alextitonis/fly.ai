@@ -121,6 +121,8 @@ def yaw(trace: np.ndarray) -> np.ndarray:
 
 
 def rolling(trace: np.ndarray, cols: list[int], window: int) -> np.ndarray:
+    if not 1 <= window <= trace.shape[1] or any(not 0 <= c < trace.shape[2] for c in cols):
+        raise ValueError("rolling needs 1 <= window <= trace length and columns in range")   # a negative column wraps to another group
     x = trace[..., cols].sum(-1)
     c = np.cumsum(np.c_[np.zeros(len(x), x.dtype), x], 1)
     return (c[:, window:] - c[:, :-window]).max(1)
