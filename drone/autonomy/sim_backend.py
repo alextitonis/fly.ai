@@ -277,6 +277,8 @@ class SimDownCamera(Camera):
     """The down camera's real picture (MuJoCo render). Only made when a detector asks for frames: rendering costs CPU."""
 
     def __init__(self, v: SimVehicle, width: int = 320, height: int = 240, fps: float | None = None):
+        if width < 1 or height < 1 or (fps is not None and (not np.isfinite(fps) or fps <= 0)):
+            raise ValueError("down camera needs a real size and a positive fps")   # fps=0 divides by zero, NaN fps serves one frame forever
         self.v, self.width, self.height = v, width, height
         self.hfov = np.radians(forest.EYE_FOVY * 0.75 * width / height)   # ~5% wider than the true pinhole value (69.9 deg); kept so
                                                                            # tests 1-4 reproduce. ArucoPadFinder reads ~7% long with it
