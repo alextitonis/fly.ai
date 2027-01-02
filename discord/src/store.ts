@@ -26,5 +26,6 @@ export async function append(name: string, row: unknown): Promise<void> {
 export async function lines<T>(name: string): Promise<T[]> {
   if (!DIR) return [];
   const text = await readFile(join(DIR, name), "utf8").catch(() => "");
-  return text.split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as T]; } catch { return []; } });
+  // a line that parses to null/a scalar/an array is no row either: readers read .ca/.at off it
+  return text.split("\n").filter(Boolean).flatMap((l) => { try { const v = JSON.parse(l); return v && typeof v === "object" && !Array.isArray(v) ? [v as T] : []; } catch { return []; } });
 }
