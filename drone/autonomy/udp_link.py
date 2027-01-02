@@ -77,6 +77,10 @@ class UdpLink(Link):
             raise ValueError(f"delay must be non-negative, not {delay}")
         if reach is not None and (not math.isfinite(reach) or reach < 0.0):
             raise ValueError(f"reach must be non-negative, not {reach}")
+        if max_age is not None and (not math.isfinite(max_age) or max_age < 0.0):
+            raise ValueError(f"max_age must be non-negative, not {max_age}")   # NaN max_age never drops a stale message
+        if down is not None and (len(down) != 2 or not all(math.isfinite(t) for t in down) or down[0] > down[1]):
+            raise ValueError(f"down must be an ordered finite pair, not {down}")
 
         self.group = group
         self.iface = iface
