@@ -197,4 +197,17 @@ setLang("en");
   assert.equal(q.reactions.length, 0);
 }
 
+// a non-finite or non-positive price says nothing and is not stored as a sample
+{
+  const H = PRICE_WINDOW_MS;
+  for (const bad of [NaN, Infinity, 0, -1]) {
+    const p = readPrice([{ at: 0, usd: 1 }], bad, H);
+    assert.equal(p.reaction, null);
+    assert.deepEqual(p.samples, [{ at: 0, usd: 1 }]);
+  }
+  // a NaN sample already stored does not poison the next window either
+  assert.equal(readPrice([{ at: 0, usd: NaN }], 1, H).reaction, null);
+  assert.equal(readPrice([{ at: 0, usd: 1 }], 1.2, H).reaction?.mood, "moon");
+}
+
 console.log("all passed");
