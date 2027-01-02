@@ -83,5 +83,11 @@ check("pq-leaf-v2 leaf matches the vector", attestationLeaf(v.message, v.signatu
   const noval = run("keygen", "--key", join(dir, "k3.json"), "--wallets", "--force");
   check("cli value-less --wallets writes no key", noval.status === 2 && !existsSync(join(dir, "k3.json")));
 }
+{
+  let badPk = false; try { agentFileEntry("hello"); } catch { badPk = true; }
+  check("a public key that isn't an ML-DSA-65 key is refused", badPk);
+  let shortPk = false; try { agentFileEntry("0x" + "ab".repeat(32)); } catch { shortPk = true; }
+  check("a 32-byte public key is refused", shortPk);
+}
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);
