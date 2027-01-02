@@ -31,6 +31,8 @@ def git_sha() -> str:
 
 def collect(eps: Episodes, trials: int, seed0: int, tag: str) -> tuple[np.ndarray, np.ndarray]:
     W, per = eps.words, eps.brain.batch // len(eps.words)
+    if trials < 1 or per < 1:
+        raise ValueError(f"need at least 1 trial per word and 1 fly per word per batch, not trials={trials}, per={per}")
     X, y, t0 = [], [], time.perf_counter()
     rounds = -(-trials // per)
     for r in range(rounds):
