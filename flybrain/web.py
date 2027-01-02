@@ -1,6 +1,6 @@
 """Export the brain for a browser: `flybrain export --web <folder>`.
 
-Writes two gzipped files a web page can fetch and run without Python. They are named .bin, not
+Writes gzipped weights.N.bin parts plus meta.bin, and a brain.json index, that a web page can fetch and run without Python. They are named .bin, not
 .bin.gz, because dev servers send .gz files with Content-Encoding: gzip and the browser then
 unpacks them itself; readers should check for the gzip magic bytes (1f 8b) instead.
 

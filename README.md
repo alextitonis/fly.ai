@@ -373,8 +373,8 @@ curl -L -o optic-columns.xlsx https://raw.githubusercontent.com/flyconnectome/20
 ```
 
 Then `python -m flybrain build` builds the network in about a minute. It writes
-`weights.npz` (205 MB, the signed and normalized connection matrix) and `brain.npz` (neuron
-types, sides, positions, readout groups, eye layout) into `$FLY_DATA`. Expect exactly
+`weights.npz` (205 MB, the signed and normalized connection matrix), `brain.npz` (neuron
+types, sides, positions, readout groups, eye layout) and `brain.json` (counts) into `$FLY_DATA`. Expect exactly
 **166,700 neurons and 25,582,938 connections**. If you get different numbers, the data changed.
 
 **Other ways to explore the same data**, without downloading anything:

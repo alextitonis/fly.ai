@@ -5,7 +5,7 @@ synapse-count weights, sign from predicted neurotransmitter, per-neuron input
 normalization. Also records where each photoreceptor sits in the eye so a
 1-D "scene" (opponent to the left/right, near/far) can be projected onto it.
 
-Output: <DATA>/brain.npz  (weights as CSR, neuron groups, eye azimuths)
+Output: <DATA>/weights.npz (weights as CSR), brain.npz (neuron groups, eye azimuths), brain.json
 
     flybrain build [--data DIR]      (needs pip install "flybrain[build]")
 """

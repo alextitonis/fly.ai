@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> None:
     info.add_argument("--data", type=Path, default=DATA)
 
     export = sub.add_parser("export", help="write compact brain files a web page can run (see flybrain/web.py)")
-    export.add_argument("--web", type=Path, required=True, help="folder to write weights.bin and meta.bin (gzipped) to")
+    export.add_argument("--web", type=Path, required=True, help="folder to write weights.N.bin parts, meta.bin and brain.json to")
     export.add_argument("--data", type=Path, default=DATA)
     export.add_argument("--sensory-input", action="store_true",
                         help="keep synapses onto sensory neurons (default: drop them, as FlyBrain(sensory_input=False))")
