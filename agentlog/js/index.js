@@ -107,8 +107,10 @@ export function verifyDay(signed, agentId, publicKey) {
 
 /** Walks a proof from the day endpoint up to the anchored root. */
 export function rootFromProof(leafHex, proof) {
-  let h = unhex(leafHex);
-  for (const p of proof) h = p.left ? node(unhex(p.hash), h) : node(h, unhex(p.hash));
+  // a short hash would be zero-padded into the node buffer and still yield a root — of another tree
+  const h32 = (x) => { const b = unhex(x); if (b.length !== 32) throw new Error(`not a 32-byte hash: ${x}`); return b; };
+  let h = h32(leafHex);
+  for (const p of proof) h = p?.left ? node(h32(p.hash), h) : node(h, h32(p?.hash));
   return hex(h);
 }
 
