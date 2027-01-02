@@ -32,9 +32,21 @@ FILES = {
 }
 
 
+def _data_path(data: Path | str) -> Path:
+    # A blank string argument is unset, exactly like a blank FLY_DATA above:
+    # Path("") is ".", so has_data("") would report whatever brain files happen
+    # to sit in the cwd and ensure_data("")/download("") would fetch ~260 MB
+    # into it, instead of using the default folder. Surrounding whitespace is
+    # likewise config noise (an env entry interpolated into a script), not part
+    # of the folder name. An explicit Path(".") still means the cwd.
+    if isinstance(data, str):
+        data = data.strip() or DATA
+    return Path(data).expanduser()
+
+
 def has_data(data: Path | str = DATA) -> bool:
     """True if both brain files are in `data`."""
-    return all((Path(data).expanduser() / name).exists() for name in FILES)
+    return all((_data_path(data) / name).exists() for name in FILES)
 
 
 def _sha256(path: Path) -> str:
@@ -49,7 +61,7 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
     """Fetch the prebuilt brain files into `data`, checking their sha256.
     Files already there are kept unless force=True: a locally built file never
     matches the pinned release sha256, so a mismatch only warns and is never auto-replaced."""
-    data = Path(data).expanduser()
+    data = _data_path(data)
     data.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
         target = data / name
@@ -88,7 +100,7 @@ def download(data: Path | str = DATA, url: str = RELEASE_URL, force: bool = Fals
 
 def ensure_data(data: Path | str | None = None) -> Path:
     """The data folder, downloading the prebuilt brain first if it isn't there yet."""
-    data = DATA if data is None else Path(data).expanduser()
+    data = DATA if data is None else _data_path(data)
     if has_data(data):
         return data
     print(f"flybrain: no brain files in {data}; downloading the prebuilt brain (~260 MB, once)", file=sys.stderr)

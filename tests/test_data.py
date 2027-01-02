@@ -151,3 +151,24 @@ def test_download_refuses_bytes_that_fail_the_pinned_checksum(tmp_path, monkeypa
         data_mod.download(target, url=source.as_uri(), force=True)
     assert (target / "brain.npz").read_bytes() == b"a local build"
     assert sorted(p.name for p in target.iterdir()) == ["brain.npz"]
+
+
+def test_blank_data_folder_means_the_default_not_the_cwd(tmp_path, monkeypatch):
+    # A blank FLY_DATA env entry already falls back to ~/fly-data (above); a
+    # blank string passed explicitly -- e.g. FlyBrain(data=os.environ.get(
+    # "FLY_DATA", "")) -- must do the same. Path("") is ".", so before this
+    # has_data("") answered for the cwd and ensure_data("") returned ".",
+    # downloading the brain into whatever directory the process sat in.
+    default = tmp_path / "fly-data"
+    default.mkdir()
+    for name in data_mod.FILES:
+        (default / name).write_bytes(b"x")
+    monkeypatch.setattr(data_mod, "DATA", default)
+    monkeypatch.chdir(tmp_path)          # cwd holds no brain files of its own
+    assert data_mod.has_data("")
+    assert data_mod.has_data("   ")
+    assert data_mod.ensure_data("") == default
+    assert data_mod.ensure_data("  ") == default
+    # An explicit "." still means the cwd, and a padded real path is trimmed.
+    assert not data_mod.has_data(".")
+    assert data_mod.ensure_data(f"  {default}  ") == default
