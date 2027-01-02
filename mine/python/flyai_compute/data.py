@@ -65,7 +65,9 @@ def encode_shard(x: Any, y: Any, classes: int = None) -> bytes:
     if labels is not None:
         if len(labels) != rows:
             raise ValueError("one label per row")
-        k = classes if classes is not None else max(labels) + 1
+        if classes is not None and (isinstance(classes, bool) or not _is_int(classes) or classes < 1):
+            raise ValueError("classes is a whole number of classes, 1 or more")
+        k = int(classes) if classes is not None else max(labels) + 1
         if min(labels) < 0 or max(labels) >= k:
             raise ValueError(f"labels must be 0..{k - 1}")
         return MAGIC + struct.pack("<4I", rows, cols, 0, k) + xb + struct.pack(f"<{rows}I", *labels)
