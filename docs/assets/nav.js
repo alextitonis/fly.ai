@@ -742,7 +742,7 @@
     if (!badgesJs) {
       badgesJs = new Promise((ok) => {
         const tag = document.createElement("script");
-        tag.src = NAV_SRC ? new URL("flybadges.js?v=20261221a", NAV_SRC).href : "/assets/flybadges.js?v=20261221a";
+        tag.src = NAV_SRC ? new URL("flybadges.js?v=20270102a", NAV_SRC).href : "/assets/flybadges.js?v=20270102a";
         tag.onload = ok;
         tag.onerror = ok;
         (document.body || document.head).append(tag);

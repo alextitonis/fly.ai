@@ -31,7 +31,8 @@
     "revoked": "已移除",
     "team": "不适用于团队钱包",
     "closed": "未获得",
-    "invite": "仅限邀请"
+    "invite": "仅限邀请",
+    "working": "尚未获得"
   },
   "holders": "{n} 位持有者",
   "rarity": {

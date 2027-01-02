@@ -485,7 +485,8 @@
     "revoked": "Kaldırıldı",
     "team": "Ekip cüzdanları için değil",
     "closed": "Kazanılmadı",
-    "invite": "Yalnızca davetle"
+    "invite": "Yalnızca davetle",
+    "working": "Henüz kazanılmadı"
   },
   "lock": {
     "button": "🔒 {amount} FLYAI kilitli",

@@ -485,7 +485,8 @@
     "revoked": "Đã bị gỡ",
     "team": "Không dành cho ví của đội",
     "closed": "Chưa đạt",
-    "invite": "Chỉ theo lời mời"
+    "invite": "Chỉ theo lời mời",
+    "working": "Chưa đạt được"
   },
   "lock": {
     "button": "🔒 {amount} FLYAI đã khóa",

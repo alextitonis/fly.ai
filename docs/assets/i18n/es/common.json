@@ -485,7 +485,8 @@
     "revoked": "Retirada",
     "team": "No para wallets del equipo",
     "closed": "No ganada",
-    "invite": "Solo por invitación"
+    "invite": "Solo por invitación",
+    "working": "Aún no ganada"
   },
   "lock": {
     "button": "🔒 {amount} FLYAI bloqueados",

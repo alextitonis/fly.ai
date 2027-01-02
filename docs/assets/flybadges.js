@@ -17,7 +17,7 @@
     title: "Your badges", count: "{n} of {of} in your wallet", loading: "Loading…", soon: "Badges open soon.",
     ready: "{n} ready to claim", open: "See all badges", close: "Close", failed: "Couldn't load your badges.",
     held: "In your wallet", claimable: "Ready to claim", progress: "{days} of {need} days", progressPayouts: "{n} of {need} payouts", progressReferrals: "{n} of {need} referrals",
-    revoked: "Removed", team: "Not for team wallets", closed: "Not earned", invite: "Invite only", holders: "Holders: {n}",
+    revoked: "Removed", team: "Not for team wallets", closed: "Not earned", invite: "Invite only", working: "Not yet earned", holders: "Holders: {n}",
     common: "Common", uncommon: "Uncommon", rare: "Rare", legendary: "Legendary",
   };
 

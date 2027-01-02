@@ -31,7 +31,8 @@
     "revoked": "Đã bị gỡ",
     "team": "Không dành cho ví của đội ngũ",
     "closed": "Chưa kiếm được",
-    "invite": "Chỉ theo lời mời"
+    "invite": "Chỉ theo lời mời",
+    "working": "Chưa đạt được"
   },
   "holders": "Holder: {n}",
   "rarity": {

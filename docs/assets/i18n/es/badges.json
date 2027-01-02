@@ -31,7 +31,8 @@
     "revoked": "Retirada",
     "team": "No para wallets del equipo",
     "closed": "No ganada",
-    "invite": "Solo por invitación"
+    "invite": "Solo por invitación",
+    "working": "Aún no ganada"
   },
   "holders": "Poseedores: {n}",
   "rarity": {
