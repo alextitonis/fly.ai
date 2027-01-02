@@ -194,6 +194,8 @@ class SimVehicle(Vehicle):
 class SimMotion(MotionSensor):
     def __init__(self, v: SimVehicle, seed: int, flow_noise: float = 0.1, scale: float = 0.08, bias: float = 0.1, tau: float = 30.0,
                  gyro_bias: float = 0.003, mag_noise: float = 3.0, mag_offset: float = 5.0):
+        if not np.isfinite(tau) or tau <= 0 or not np.all(np.isfinite([flow_noise, scale, bias, gyro_bias, mag_noise, mag_offset])) or min(flow_noise, scale, bias, gyro_bias, mag_noise) < 0:
+            raise ValueError("motion noise needs a positive tau and non-negative finite scales")   # tau<0: sqrt(1-a*a) is NaN, bias NaN for good
         self.v = v
         self.rng = np.random.default_rng(seed + 48000)
         self.flow_noise, self.scale_sd, self.bias_sd, self.tau = flow_noise, scale, bias, tau
