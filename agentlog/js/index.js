@@ -54,6 +54,8 @@ export function tradeLine({ time, symbol, side, qty = "", usd = "", price = "", 
   // the 10-field form names the token contract the trade moved (chain "eip155:<id>", token its address);
   // one without the other would make a 9-field line the validators refuse
   if (!!chain !== !!token) throw new Error("chain and token go together (the 10-field line), or neither (8 fields)");
+  if (chain && (!/^eip155:\d+$/.test(chain) || !/^0x[0-9a-fA-F]{40}$/.test(token)))
+    throw new Error(`chain is "eip155:<id>" and token its address, not ${JSON.stringify(chain)} / ${JSON.stringify(token)}`);
   const fields = [t, symbol, side, qty, usd, price, tx, tag, ...(chain ? [chain, token] : [])]
     .map((f) => (f === null || f === undefined ? "" : String(f)));
   for (const f of fields) if (/[|\r\n]/.test(f)) throw new Error(`a field can't contain | or a line break: ${JSON.stringify(f)}`);
