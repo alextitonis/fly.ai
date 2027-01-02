@@ -55,6 +55,14 @@ def test_trace_refuses_an_empty_population(make_brain):
         Trace(brain, group="empty")
 
 
+def test_trace_refuses_a_non_positive_tau(make_brain):
+    brain = make_brain()
+    for tau in (0.0, -0.1, float("nan")):
+        with pytest.raises(ValueError, match="tau must be positive"):
+            Trace(brain, idx=np.array([A]), tau=tau)
+    assert Trace(brain, idx=np.array([A]), tau=0.1).observe(np.array([A])).tolist() == [1.0]
+
+
 def test_trace_batch_mean_and_per_fly(make_brain):
     brain = make_brain(batch=2)
     fired = [np.array([A]), np.array([], np.int64)]

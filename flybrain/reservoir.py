@@ -64,6 +64,11 @@ class Trace:
             idx = brain.groups[group] if group is not None else brain.cells(types, side=side)
         if aggregate not in ("mean", "batch"):
             raise ValueError('aggregate must be "mean" or "batch"')
+        if not tau > 0:
+            # tau=0 divided by zero below, a negative tau made the "decaying"
+            # trace grow every step (decay > 1), and nan poisoned every
+            # feature with nan -- all silently or cryptically.
+            raise ValueError(f"tau must be positive, not {tau!r}")
         idx = np.asarray(idx)
         if idx.dtype == bool:
             if idx.shape != (brain.n,):
