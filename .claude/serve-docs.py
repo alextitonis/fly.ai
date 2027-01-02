@@ -20,9 +20,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
 
-    def proxy(self, url):
+    def proxy(self, url, data=None, content_type=None):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "fly-local-preview"})
+            headers = {"User-Agent": "fly-local-preview"}
+            if content_type:
+                headers["Content-Type"] = content_type
+            req = urllib.request.Request(url, data=data, headers=headers)
             with urllib.request.urlopen(req, timeout=20) as r:
                 body, status, ctype = r.read(), r.status, r.headers.get("Content-Type", "")
         except urllib.error.HTTPError as e:
@@ -50,6 +53,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # the games): borrow the live copy, or the nav's Sign in does nothing here
             return self.proxy(SITE + self.path)
         return super().do_GET()
+
+    def do_POST(self):
+        # The proxied routes are apps, not static files: without this every
+        # POST from the Trader Flies working copy (or to /mapi/*, or to a
+        # live-only page) got BaseHTTPRequestHandler's 501 here, while the
+        # same request works on the live site. Forward body and type as-is.
+        path = self.path.split("?", 1)[0]
+        if path == "/traderflies" or path.startswith("/traderflies/"):
+            url = APP + self.path
+        elif path.startswith("/mapi/"):
+            url = MINE + self.path[len("/mapi"):]
+        elif not os.path.exists(os.path.join(ROOT, path.lstrip("/"))):
+            url = SITE + self.path
+        else:
+            return self.send_error(501, "POST to a static local file")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        data = self.rfile.read(length) if length > 0 else b""
+        return self.proxy(url, data=data, content_type=self.headers.get("Content-Type"))
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")   # always the working copy
